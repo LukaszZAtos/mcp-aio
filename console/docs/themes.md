@@ -92,6 +92,44 @@ least 4.5:1, accent on background at least 4.5:1 (text) and on surface at least
 | solarized | 12.05 | 6.24 | 6.53 | 5.75 |
 | pastel | 12.33 | 6.34 | 6.99 | 7.49 |
 
+## Regression guard
+
+Suite 82 stops a colour from creeping back into a view. It reads every
+`.ts` and `.tsx` file under `src/` line by line and fails with `file:line`, the
+rule and the line itself when it finds:
+
+| Rule | Example it rejects | Use instead |
+| --- | --- | --- |
+| `dark-variant` | `dark:bg-surface` | one theme-aware class |
+| `palette-colour` | `bg-white`, `text-slate-500`, `border-zinc-400`, `bg-zinc-900` | `bg-surface`, `text-muted-ink`, `border-line`, `bg-raised` |
+| `literal-colour` | `bg-[#111827]`, `text-[#ff0000]` | a token class or `var(--bg)` |
+| `chart-colour` | `#3b82f6`, `rgb(59,130,246)`, `hsl(...)` | `var(--chart-1)` … `var(--chart-6)` |
+
+The semantic names are `bg`, `surface`, `raised`, `line`, `line-strong`, `ink`,
+`muted-ink`, `accent`, `accent-2`, `accent-soft`, `ok`, `ok-soft`, `warn`,
+`warn-soft`, `danger`, `danger-soft`, `on-accent` and `code`. The token block in
+`src/index.css` is where a colour value belongs; the guard does not scan CSS.
+
+The test also feeds the guard three deliberately bad virtual files (a `dark:`
+variant, a palette shade and a hard-coded chart colour) and prints each hit. If
+the guard stops catching them, the suite fails before it reaches the real tree.
+
+Exceptions live in `THEME_GUARD_EXCEPTIONS` in
+`tests/self-improvement.test.ts`: a path, a line marker, a rule and a written
+reason. There is one entry — the preview swatches in `src/lib/theme.ts`, which
+must show another theme's colours before that theme is selected. Add an entry
+only when no token can express the value, and keep it to one line.
+
+### When the guard is red
+
+1. Read the reported `file:line`. The message names the rule and quotes the line.
+2. Replace the colour with the semantic class from the table, or use
+   `var(--chart-N)` for a chart series.
+3. If the value truly cannot be a token, add one narrow exception with a reason.
+   Do not widen the regex or silence the rule.
+4. Run `npm test`; suite 82 must print its three `theme guard rejects …` lines
+   and then pass on the clean tree.
+
 ## Proof
 
 `console/docs/proof-themes/` holds a screenshot of every theme on three routes

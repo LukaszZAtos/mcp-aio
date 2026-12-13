@@ -123,7 +123,7 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
           )}
 
           {error && (
-            <div role="alert" className="border-2 border-red-800 bg-red-950/40 p-3 text-body text-red-400">
+            <div role="alert" className="border-2 border-danger bg-danger/40 p-3 text-body text-danger">
               {error}
             </div>
           )}

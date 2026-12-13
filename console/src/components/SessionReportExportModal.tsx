@@ -147,25 +147,25 @@ export function SessionReportExportModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="session-report-export-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-raised/75 p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-5xl rounded-lg bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div className="w-full max-w-5xl rounded-lg bg-surface border border-line shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+        <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-3 bg-raised/70">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-600" />
+              <FileText className="w-4 h-4 text-accent" />
               <h2
                 id="session-report-export-modal-title"
-                className="text-sm font-semibold text-slate-900"
+                className="text-sm font-semibold text-ink"
               >
                 Eksport Raportu Audytowego Sesji Dojo (PDF 1.4 / Markdown)
               </h2>
-              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
+              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-accent/15 text-accent border border-accent/30">
                 SHA-256 Sealed Audit
               </span>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-ink">
               Kompiluje logi wykonania Dojo i ślady protokołu MCP, topologię grafu pamięci oraz punkty kontrolne ewolucji skilli do czystego pliku PDF lub Markdown.
             </p>
           </div>
@@ -174,24 +174,24 @@ export function SessionReportExportModal({
             type="button"
             onClick={onClose}
             aria-label="Zamknij okno eksportu raportu sesji"
-            className="p-1.5 rounded-md border border-slate-300 text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-md border border-line text-muted-ink hover:text-ink hover:bg-raised cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Configuration Bar */}
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-b border-line bg-surface flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-xs">
-              <span className="font-medium text-slate-700">Sesja / Przebieg Dojo:</span>
+              <span className="font-medium text-ink">Sesja / Przebieg Dojo:</span>
               <select
                 value={targetRunId}
                 onChange={(e) => {
                   setTargetRunId(e.target.value)
                   void compileReport(e.target.value)
                 }}
-                className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
               >
                 {availableRuns.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -207,7 +207,7 @@ export function SessionReportExportModal({
                   type="checkbox"
                   checked={includeExecutionLogs}
                   onChange={(e) => setIncludeExecutionLogs(e.target.checked)}
-                  className="rounded border-slate-300"
+                  className="rounded border-line"
                 />
                 <span>Logi wykonania Dojo</span>
               </label>
@@ -216,7 +216,7 @@ export function SessionReportExportModal({
                   type="checkbox"
                   checked={includeMemoryGraph}
                   onChange={(e) => setIncludeMemoryGraph(e.target.checked)}
-                  className="rounded border-slate-300"
+                  className="rounded border-line"
                 />
                 <span>Graf pamięci</span>
               </label>
@@ -225,7 +225,7 @@ export function SessionReportExportModal({
                   type="checkbox"
                   checked={includeSkillCheckpoints}
                   onChange={(e) => setIncludeSkillCheckpoints(e.target.checked)}
-                  className="rounded border-slate-300"
+                  className="rounded border-line"
                 />
                 <span>Checkpointy ewolucji skilli</span>
               </label>
@@ -235,7 +235,7 @@ export function SessionReportExportModal({
               type="button"
               disabled={loading}
               onClick={() => void compileReport()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Przelicz raport
@@ -247,7 +247,7 @@ export function SessionReportExportModal({
               type="button"
               disabled={!report || loading}
               onClick={handleDownloadMarkdown}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-slate-900 text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-raised text-on-accent hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Pobierz Markdown (.md)
@@ -257,7 +257,7 @@ export function SessionReportExportModal({
               type="button"
               disabled={!report || loading}
               onClick={handleDownloadPdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Pobierz Raport PDF (.pdf)
@@ -268,13 +268,13 @@ export function SessionReportExportModal({
         {/* Body */}
         <div className="p-5 overflow-y-auto flex-1 space-y-4">
           {error && (
-            <div className="p-3.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
+            <div className="p-3.5 rounded-md bg-danger-soft border border-danger-soft text-xs text-danger">
               {error}
             </div>
           )}
 
           {downloadedNotice && (
-            <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 flex items-center justify-between gap-2">
+            <div className="p-3 rounded-md bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-2">
               <span className="font-medium">{downloadedNotice}</span>
               <span className="font-mono text-[11px]">
                 SHA-256: {report?.reportSha256.slice(0, 20)}…
@@ -284,56 +284,56 @@ export function SessionReportExportModal({
 
           {loading && !report ? (
             <div className="space-y-3 py-6">
-              <div className="h-16 rounded-md bg-slate-100 animate-pulse" />
-              <div className="h-56 rounded-md bg-slate-100 animate-pulse" />
+              <div className="h-16 rounded-md bg-raised animate-pulse" />
+              <div className="h-56 rounded-md bg-raised animate-pulse" />
             </div>
           ) : report ? (
             <>
               {/* Summary Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block">Dziennik Wykonania Dojo</span>
+                <div className="p-3 rounded-md bg-raised border border-line">
+                  <span className="text-muted-ink block">Dziennik Wykonania Dojo</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5">
                     {report.executionLogs.stepsCount} kroków · {report.executionLogs.toolCallsCount} wywołań MCP
                   </p>
-                  <span className="text-[11px] font-mono text-slate-500">
+                  <span className="text-[11px] font-mono text-muted-ink">
                     Ślady protokołu: {report.executionLogs.correlatedTraces.length} · Błędy: {report.executionLogs.errorStepsCount}
                   </span>
                 </div>
 
-                <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block">Topologia Grafu Pamięci</span>
+                <div className="p-3 rounded-md bg-raised border border-line">
+                  <span className="text-muted-ink block">Topologia Grafu Pamięci</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5">
                     {report.memoryGraph.totalGraphNodesCount} węzłów · {report.memoryGraph.totalGraphEdgesCount} krawędzi
                   </p>
-                  <span className="text-[11px] font-mono text-slate-500">
+                  <span className="text-[11px] font-mono text-muted-ink">
                     Notatki sesyjne: {report.memoryGraph.sessionMemoriesCount}
                   </span>
                 </div>
 
-                <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block">Checkpointy Ewolucji Skilli</span>
-                  <p className="text-sm font-semibold font-mono tabular-nums mt-0.5 text-emerald-600">
+                <div className="p-3 rounded-md bg-raised border border-line">
+                  <span className="text-muted-ink block">Checkpointy Ewolucji Skilli</span>
+                  <p className="text-sm font-semibold font-mono tabular-nums mt-0.5 text-ok">
                     {report.skillEvolutionCheckpoints.totalCheckpointsCount} pkt · +{report.skillEvolutionCheckpoints.avgSuccessRateLiftPct}% lift
                   </p>
-                  <span className="text-[11px] font-mono text-slate-500">
+                  <span className="text-[11px] font-mono text-muted-ink">
                     Redukcja tokenów: -{report.skillEvolutionCheckpoints.avgTokenReductionPct}%
                   </span>
                 </div>
 
-                <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block">Artefakty PDF 1.4 & SHA-256</span>
+                <div className="p-3 rounded-md bg-raised border border-line">
+                  <span className="text-muted-ink block">Artefakty PDF 1.4 & SHA-256</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5">
                     {report.pdfPageCount} str. · {(report.pdfByteSize / 1024).toFixed(1)} KB
                   </p>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="text-[10px] font-mono text-slate-500 truncate">
+                    <span className="text-[10px] font-mono text-muted-ink truncate">
                       {report.reportSha256.slice(0, 18)}…
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleCopyText('sha', report.reportSha256)}
-                      className="text-[10px] text-blue-600 hover:underline cursor-pointer shrink-0"
+                      className="text-[10px] text-accent hover:underline cursor-pointer shrink-0"
                     >
                       {copiedKey === 'sha' ? 'Skopiowano' : 'Kopiuj SHA'}
                     </button>
@@ -342,15 +342,15 @@ export function SessionReportExportModal({
               </div>
 
               {/* View Mode Switcher */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-                <div className="inline-flex p-1 rounded-md bg-slate-100 border border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
+                <div className="inline-flex p-1 rounded-md bg-raised border border-line">
                   <button
                     type="button"
                     onClick={() => setActiveTab('structured')}
                     className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
                       activeTab === 'structured'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
+                        ? 'bg-surface text-ink shadow-xs'
+                        : 'text-ink'
                     }`}
                   >
                     <Layers className="w-3.5 h-3.5" />
@@ -361,8 +361,8 @@ export function SessionReportExportModal({
                     onClick={() => setActiveTab('markdown')}
                     className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
                       activeTab === 'markdown'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
+                        ? 'bg-surface text-ink shadow-xs'
+                        : 'text-ink'
                     }`}
                   >
                     <FileCode2 className="w-3.5 h-3.5" />
@@ -373,8 +373,8 @@ export function SessionReportExportModal({
                     onClick={() => setActiveTab('pdf_meta')}
                     className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
                       activeTab === 'pdf_meta'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
+                        ? 'bg-surface text-ink shadow-xs'
+                        : 'text-ink'
                     }`}
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
@@ -382,29 +382,29 @@ export function SessionReportExportModal({
                   </button>
                 </div>
 
-                <div className="text-[11px] font-mono text-slate-500">
-                  Pliki docelowe: <code className="text-slate-700">{report.markdownFileName}</code> /{' '}
-                  <code className="text-slate-700">{report.pdfFileName}</code>
+                <div className="text-[11px] font-mono text-muted-ink">
+                  Pliki docelowe: <code className="text-ink">{report.markdownFileName}</code> /{' '}
+                  <code className="text-ink">{report.pdfFileName}</code>
                 </div>
               </div>
 
               {activeTab === 'structured' && (
                 <div className="space-y-4">
                   {/* Section 1: Execution Logs */}
-                  <div className="rounded-md border border-slate-200 overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <div className="rounded-md border border-line overflow-hidden">
+                    <div className="px-4 py-2.5 bg-raised border-b border-line flex items-center justify-between">
                       <div className="flex items-center gap-2 text-xs font-semibold">
-                        <Terminal className="w-3.5 h-3.5 text-blue-600" />
+                        <Terminal className="w-3.5 h-3.5 text-accent" />
                         <span>1. Dziennik Wykonania Dojo (Dojo Execution Logs & Protocol Traces)</span>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-500">
+                      <span className="text-[11px] font-mono text-muted-ink">
                         {report.executionLogs.steps.length} kroków · {report.tokensUsed} tok · {report.totalDurationMs} ms
                       </span>
                     </div>
                     <div className="overflow-x-auto max-h-60">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="border-b border-slate-200 bg-slate-50/50 text-[11px] text-slate-500">
+                          <tr className="border-b border-line bg-raised/50 text-[11px] text-muted-ink">
                             <th className="py-2 px-3 font-mono">#</th>
                             <th className="py-2 px-3">Rodzaj</th>
                             <th className="py-2 px-3">Operacja / Krok</th>
@@ -413,20 +413,20 @@ export function SessionReportExportModal({
                             <th className="py-2 px-3 font-mono text-right">Tokeny</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody className="divide-y divide-line">
                           {report.executionLogs.steps.map((step) => (
-                            <tr key={step.stepIndex} className="hover:bg-slate-50/80">
-                              <td className="py-2 px-3 font-mono tabular-nums text-slate-500">
+                            <tr key={step.stepIndex} className="hover:bg-raised/80">
+                              <td className="py-2 px-3 font-mono tabular-nums text-muted-ink">
                                 {step.stepIndex}
                               </td>
                               <td className="py-2 px-3 font-mono text-[11px]">
                                 <span
                                   className={
                                     step.kind === 'error'
-                                      ? 'text-red-600 font-semibold'
+                                      ? 'text-danger font-semibold'
                                       : step.kind === 'final_answer'
-                                        ? 'text-emerald-600 font-semibold'
-                                        : 'text-slate-700'
+                                        ? 'text-ok font-semibold'
+                                        : 'text-ink'
                                   }
                                 >
                                   {step.kind}
@@ -435,7 +435,7 @@ export function SessionReportExportModal({
                               <td className="py-2 px-3 max-w-md truncate" title={step.title}>
                                 {step.title}
                               </td>
-                              <td className="py-2 px-3 font-mono text-[11px] text-blue-600">
+                              <td className="py-2 px-3 font-mono text-[11px] text-accent">
                                 {step.tool || '—'}
                               </td>
                               <td className="py-2 px-3 font-mono tabular-nums text-right">
@@ -452,33 +452,33 @@ export function SessionReportExportModal({
                   </div>
 
                   {/* Section 2: Memory Graph */}
-                  <div className="rounded-md border border-slate-200 overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <div className="rounded-md border border-line overflow-hidden">
+                    <div className="px-4 py-2.5 bg-raised border-b border-line flex items-center justify-between">
                       <div className="flex items-center gap-2 text-xs font-semibold">
-                        <GitBranch className="w-3.5 h-3.5 text-indigo-600" />
+                        <GitBranch className="w-3.5 h-3.5 text-accent" />
                         <span>2. Graf Pamięci i Relacje Semantyczne (Memory Graph Nodes & Edges)</span>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-500">
+                      <span className="text-[11px] font-mono text-muted-ink">
                         {report.memoryGraph.nodes.length} węzłów · {report.memoryGraph.edges.length} krawędzi
                       </span>
                     </div>
                     <div className="p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                        <span className="text-[11px] font-semibold text-slate-500 block">
+                        <span className="text-[11px] font-semibold text-muted-ink block">
                           Węzły Grafu Pamięci (Memory & Entity Nodes)
                         </span>
                         {report.memoryGraph.nodes.map((node) => (
                           <div
                             key={`${node.kind}:${node.id}`}
-                            className="p-2 rounded bg-slate-50 border border-slate-200 space-y-0.5"
+                            className="p-2 rounded bg-raised border border-line space-y-0.5"
                           >
                             <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                              <span className="font-semibold text-slate-900 truncate">
+                              <span className="font-semibold text-ink truncate">
                                 [{node.kind}] {node.id}
                               </span>
-                              <span className="text-slate-500 shrink-0">deg={node.degree}</span>
+                              <span className="text-muted-ink shrink-0">deg={node.degree}</span>
                             </div>
-                            <p className="text-[11px] text-slate-600 line-clamp-1">
+                            <p className="text-[11px] text-ink line-clamp-1">
                               {node.excerpt}
                             </p>
                           </div>
@@ -486,24 +486,24 @@ export function SessionReportExportModal({
                       </div>
 
                       <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                        <span className="text-[11px] font-semibold text-slate-500 block">
+                        <span className="text-[11px] font-semibold text-muted-ink block">
                           Krawędzie Relacji Grafu Wiedzy (Semantic Edges)
                         </span>
                         {report.memoryGraph.edges.map((edge) => (
                           <div
                             key={edge.id}
-                            className="p-2 rounded bg-slate-50 border border-slate-200 space-y-0.5 font-mono text-[11px]"
+                            className="p-2 rounded bg-raised border border-line space-y-0.5 font-mono text-[11px]"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="truncate">
                                 {edge.fromKind}:{edge.fromId} → {edge.toKind}:{edge.toId}
                               </span>
-                              <span className="text-indigo-600 font-semibold shrink-0">
+                              <span className="text-accent font-semibold shrink-0">
                                 {edge.relation}
                               </span>
                             </div>
                             {edge.note && (
-                              <p className="text-[10px] font-sans text-slate-500 truncate">{edge.note}</p>
+                              <p className="text-[10px] font-sans text-muted-ink truncate">{edge.note}</p>
                             )}
                           </div>
                         ))}
@@ -512,13 +512,13 @@ export function SessionReportExportModal({
                   </div>
 
                   {/* Section 3: Skill Evolution Checkpoints */}
-                  <div className="rounded-md border border-slate-200 overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <div className="rounded-md border border-line overflow-hidden">
+                    <div className="px-4 py-2.5 bg-raised border-b border-line flex items-center justify-between">
                       <div className="flex items-center gap-2 text-xs font-semibold">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                        <Sparkles className="w-3.5 h-3.5 text-ok" />
                         <span>3. Punkty Kontrolne Ewolucji Skilli (Skill Evolution Checkpoints)</span>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-500">
+                      <span className="text-[11px] font-mono text-muted-ink">
                         {report.skillEvolutionCheckpoints.checkpoints.length} punktów kontrolnych
                       </span>
                     </div>
@@ -526,22 +526,22 @@ export function SessionReportExportModal({
                       {report.skillEvolutionCheckpoints.checkpoints.map((cp) => (
                         <div
                           key={cp.checkpointId}
-                          className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5 text-xs"
+                          className="p-3 rounded-md bg-raised border border-line space-y-1.5 text-xs"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="font-mono font-semibold text-slate-900">
+                            <div className="font-mono font-semibold text-ink">
                               #{cp.sessionNumber} · {cp.skillName} ({cp.fromVersion} → {cp.toVersion})
                             </div>
                             <div className="flex items-center gap-2 font-mono text-[11px]">
-                              <span className="text-emerald-600 font-semibold">
+                              <span className="text-ok font-semibold">
                                 +{cp.successRateLiftPct}% skuteczności
                               </span>
-                              <span className="text-blue-600">
+                              <span className="text-accent">
                                 -{cp.tokenReductionPct}% tokenów
                               </span>
                             </div>
                           </div>
-                          <p className="text-[11px] text-slate-600">
+                          <p className="text-[11px] text-ink">
                             <strong>Root-Cause:</strong> {cp.rootCauseAnalysis}
                           </p>
                           {cp.parameterTweaksSummary.length > 0 && (
@@ -549,7 +549,7 @@ export function SessionReportExportModal({
                               {cp.parameterTweaksSummary.map((tw, idx) => (
                                 <span
                                   key={idx}
-                                  className="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]"
+                                  className="px-2 py-0.5 rounded bg-surface border border-line font-mono text-[10px]"
                                 >
                                   {tw.parameter}: {tw.beforeValue} → {tw.afterValue}
                                 </span>
@@ -566,19 +566,19 @@ export function SessionReportExportModal({
               {activeTab === 'markdown' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-slate-500">
+                    <span className="text-xs font-mono text-muted-ink">
                       {report.markdownFileName} ({report.markdownContent.length} znaków)
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleCopyText('md', report.markdownContent)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer"
                     >
                       {copiedKey === 'md' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       {copiedKey === 'md' ? 'Skopiowano Markdown' : 'Kopiuj cały Markdown'}
                     </button>
                   </div>
-                  <pre tabIndex={0} className="p-4 rounded-md bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto max-h-96 leading-relaxed whitespace-pre-wrap">
+                  <pre tabIndex={0} className="p-4 rounded-md bg-raised text-ink font-mono text-xs overflow-x-auto max-h-96 leading-relaxed whitespace-pre-wrap">
                     {report.markdownContent}
                   </pre>
                 </div>
@@ -586,33 +586,33 @@ export function SessionReportExportModal({
 
               {activeTab === 'pdf_meta' && (
                 <div className="space-y-4 text-xs">
-                  <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="p-4 rounded-md bg-raised border border-line space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-semibold text-slate-900">
+                      <h3 className="font-semibold text-ink">
                         Weryfikacja Binarnego Dokumentu PDF 1.4
                       </h3>
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 font-mono text-[11px]">
+                      <span className="px-2 py-0.5 rounded bg-ok/15 text-ok font-mono text-[11px]">
                         %PDF-1.4 Binary Stream Verified
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-[11px] pt-1">
                       <div>
-                        <span className="text-slate-500 block">Nazwa pliku PDF:</span>
+                        <span className="text-muted-ink block">Nazwa pliku PDF:</span>
                         <strong>{report.pdfFileName}</strong>
                       </div>
                       <div>
-                        <span className="text-slate-500 block">Rozmiar i paginacja:</span>
+                        <span className="text-muted-ink block">Rozmiar i paginacja:</span>
                         <strong>
                           {report.pdfByteSize} bajtów ({report.pdfPageCount} stron A4)
                         </strong>
                       </div>
                       <div>
-                        <span className="text-slate-500 block">Bezpośredni URL pobierania:</span>
+                        <span className="text-muted-ink block">Bezpośredni URL pobierania:</span>
                         <a
                           href={`/api/dojo/session-report/download/${encodeURIComponent(report.runId)}?format=pdf`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-blue-600 underline"
+                          className="text-accent underline"
                         >
                           /api/dojo/session-report/download/{report.runId}?format=pdf
                         </a>
@@ -621,33 +621,33 @@ export function SessionReportExportModal({
                   </div>
 
                   <div className="space-y-2">
-                    <h3 className="font-semibold text-slate-800">
+                    <h3 className="font-semibold text-ink">
                       Historia wyeksportowanych raportów audytowych sesji ({history.length})
                     </h3>
                     {history.length === 0 ? (
-                      <p className="text-slate-500">Brak wcześniejszych eksportów.</p>
+                      <p className="text-muted-ink">Brak wcześniejszych eksportów.</p>
                     ) : (
-                      <div className="divide-y divide-slate-200 border border-slate-200 rounded-md max-h-56 overflow-y-auto">
+                      <div className="divide-y divide-line border border-line rounded-md max-h-56 overflow-y-auto">
                         {history.map((item) => (
                           <div
                             key={item.reportId}
                             className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]"
                           >
                             <div>
-                              <span className="font-semibold text-slate-900">
+                              <span className="font-semibold text-ink">
                                 {item.runTitle}
                               </span>{' '}
-                              <span className="text-slate-500">({item.runId})</span>
-                              <div className="text-[10px] text-slate-500">
+                              <span className="text-muted-ink">({item.runId})</span>
+                              <div className="text-[10px] text-muted-ink">
                                 Kroki: {item.stepsCount} · Węzły grafu: {item.memoryNodesCount} · Krawędzie:{' '}
                                 {item.memoryEdgesCount} · Checkpointy: {item.checkpointsCount}
                               </div>
                             </div>
                             <div className="text-right">
-                              <span className="block text-slate-700">
+                              <span className="block text-ink">
                                 PDF: {(item.pdfByteSize / 1024).toFixed(1)} KB ({item.pdfPageCount} str.)
                               </span>
-                              <span className="text-[10px] text-slate-500">
+                              <span className="text-[10px] text-muted-ink">
                                 {formatTimestamp(item.generatedAt)} · SHA: {item.reportSha256.slice(0, 12)}…
                               </span>
                             </div>

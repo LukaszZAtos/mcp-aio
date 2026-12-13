@@ -168,13 +168,13 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
         <button
           type="button"
           onClick={() => setShowConfigPopover(true)}
-          className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/95 px-3 py-2 text-xs text-zinc-400 shadow-xl backdrop-blur transition-colors hover:border-zinc-700 hover:text-zinc-200"
+          className="flex items-center gap-2 rounded-lg border border-line-strong bg-raised/95 px-3 py-2 text-xs text-muted-ink shadow-xl backdrop-blur transition-colors hover:border-line-strong hover:text-ink"
           title="Resource Notification Service — monitoruje budżet tokenów i pamięci (próg 80%)"
         >
-          <Bell className="h-3.5 w-3.5 text-emerald-400" />
+          <Bell className="h-3.5 w-3.5 text-ok" />
           <span>Resource Governor · Próg {thresholdPct}%</span>
           {pausedNotifications.length > 0 && (
-            <span className="font-mono text-[11px] text-amber-300 tabular-nums">
+            <span className="font-mono text-[11px] text-warn tabular-nums">
               · {pausedNotifications.length} wstrzym.
             </span>
           )}
@@ -189,21 +189,21 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
       className="flex max-h-[calc(100vh-6rem)] w-full max-w-md flex-col gap-2.5 overflow-y-auto px-4 pb-4 sm:ml-auto sm:pr-6"
     >
       {/* Top control bar for Resource Notification Service */}
-      <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950/95 px-3.5 py-2 shadow-xl backdrop-blur">
+      <div className="flex items-center justify-between rounded-lg border border-line-strong bg-raised/95 px-3.5 py-2 shadow-xl backdrop-blur">
         <div className="flex items-center gap-2 text-xs">
           <Bell
             className={`h-3.5 w-3.5 ${
               activeToasts.some((t) => t.severity === 'critical')
-                ? 'text-rose-400'
+                ? 'text-danger'
                 : activeToasts.length > 0
-                  ? 'text-amber-400'
-                  : 'text-emerald-400'
+                  ? 'text-warn'
+                  : 'text-ok'
             }`}
           />
-          <span className="font-semibold text-zinc-100">
+          <span className="font-semibold text-ink">
             Resource Notification Service
           </span>
-          <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+          <span className="font-mono text-[11px] text-muted-ink tabular-nums">
             · próg {thresholdPct}% · {activeToasts.length} aktywne
           </span>
         </div>
@@ -212,7 +212,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
           <button
             type="button"
             onClick={() => setShowConfigPopover((prev) => !prev)}
-            className="rounded p-1 text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-200"
+            className="rounded p-1 text-muted-ink transition-colors hover:bg-raised hover:text-ink"
             title="Ustawienia progu powiadomień (80%) i test symulacji"
           >
             <Sliders className="h-3.5 w-3.5" />
@@ -220,7 +220,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
           <button
             type="button"
             onClick={() => setMinimized((prev) => !prev)}
-            className="rounded p-1 text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-200"
+            className="rounded p-1 text-muted-ink transition-colors hover:bg-raised hover:text-ink"
             title={minimized ? 'Rozwiń powiadomienia toast' : 'Zwiń powiadomienia toast'}
           >
             {minimized ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -230,28 +230,28 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
 
       {/* Config & Simulation Drawer */}
       {showConfigPopover && (
-        <div className="rounded-lg border border-zinc-800 bg-zinc-950/95 p-3.5 text-xs text-zinc-300 shadow-2xl backdrop-blur">
+        <div className="rounded-lg border border-line-strong bg-raised/95 p-3.5 text-xs text-ink shadow-2xl backdrop-blur">
           <div className="mb-2 flex items-center justify-between">
-            <span className="font-semibold text-zinc-100">
+            <span className="font-semibold text-ink">
               Konfiguracja Pollingu Global Resource Governor
             </span>
             <button
               type="button"
               onClick={() => setShowConfigPopover(false)}
-              className="rounded p-0.5 text-zinc-500 hover:text-zinc-300"
+              className="rounded p-0.5 text-muted-ink hover:text-ink"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <p className="mb-2.5 text-[11px] leading-relaxed text-zinc-400">
+          <p className="mb-2.5 text-[11px] leading-relaxed text-muted-ink">
             Serwis odpytuje Globalny Zarządcę Zasobów co{' '}
-            <span className="font-mono text-zinc-200 tabular-nums">
+            <span className="font-mono text-ink tabular-nums">
               {Math.round(report.config.pollingIntervalMs / 1000)}s
             </span>{' '}
             i generuje powiadomienie toast, gdy agent osiągnie próg budżetu tokenów lub pamięci.
           </p>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-zinc-400">Próg alertu budżetu:</span>
+            <span className="text-[11px] text-muted-ink">Próg alertu budżetu:</span>
             <div className="flex items-center gap-1">
               {[75, 80, 85, 90].map((pct) => (
                 <button
@@ -260,8 +260,8 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   onClick={() => void handleUpdateThreshold(pct)}
                   className={`rounded px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${
                     thresholdPct === pct
-                      ? 'bg-amber-500/20 font-semibold text-amber-300 ring-1 ring-amber-500/40'
-                      : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                      ? 'bg-warn/20 font-semibold text-warn ring-1 ring-warn/40'
+                      : 'bg-raised text-muted-ink hover:bg-raised hover:text-ink'
                   }`}
                 >
                   {pct}%
@@ -269,12 +269,12 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
               ))}
             </div>
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5">
+          <div className="flex items-center justify-between gap-2 border-t border-line-strong/80 pt-2.5">
             <button
               type="button"
               disabled={simulating}
               onClick={() => void handleSimulate80PctSpike()}
-              className="flex items-center gap-1.5 rounded bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-amber-300 ring-1 ring-amber-500/30 transition-colors hover:bg-zinc-800 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded bg-raised px-2.5 py-1.5 text-[11px] font-medium text-warn ring-1 ring-warn/30 transition-colors hover:bg-raised disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>{simulating ? 'Generowanie...' : 'Symuluj skok ≥85% budżetu'}</span>
@@ -286,7 +286,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   setShowConfigPopover(false)
                   onNavigate('orchestrator')
                 }}
-                className="text-[11px] font-medium text-sky-400 hover:text-sky-300"
+                className="text-[11px] font-medium text-accent hover:text-accent"
               >
                 Otwórz Zarządcę Zasobów →
               </button>
@@ -299,21 +299,21 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
       {recentPauseFeedback && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-emerald-500/40 bg-zinc-950/95 p-3 text-xs text-emerald-200 shadow-2xl backdrop-blur"
+          className="flex items-start gap-2.5 rounded-lg border border-ok/40 bg-raised/95 p-3 text-xs text-ok shadow-2xl backdrop-blur"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-emerald-300">
+            <div className="font-semibold text-ok">
               Zadanie wstrzymane w Globalnym Zarządcy Zasobów
             </div>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-300">
+            <p className="mt-0.5 text-[11px] leading-relaxed text-ink">
               {recentPauseFeedback.message}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setRecentPauseFeedback(null)}
-            className="rounded p-0.5 text-zinc-400 hover:text-zinc-200"
+            className="rounded p-0.5 text-muted-ink hover:text-ink"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -331,10 +331,10 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
             <div
               key={notif.id}
               role="alert"
-              className={`rounded-lg border bg-zinc-950/95 p-3.5 shadow-2xl backdrop-blur transition-all ${
+              className={`rounded-lg border bg-raised/95 p-3.5 shadow-2xl backdrop-blur transition-all ${
                 isCritical
-                  ? 'border-rose-500/50 ring-1 ring-rose-500/20'
-                  : 'border-amber-500/40 ring-1 ring-amber-500/15'
+                  ? 'border-danger/50 ring-1 ring-danger/20'
+                  : 'border-warn/40 ring-1 ring-warn/15'
               }`}
             >
               {/* Toast Header */}
@@ -342,17 +342,17 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                 <div className="flex items-center gap-2">
                   <AlertTriangle
                     className={`h-4 w-4 shrink-0 ${
-                      isCritical ? 'text-rose-400' : 'text-amber-400'
+                      isCritical ? 'text-danger' : 'text-warn'
                     }`}
                   />
                   <div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-zinc-100">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-ink">
                       <span>{notif.agentName}</span>
-                      <span className="font-mono text-[11px] font-normal text-zinc-400 tabular-nums">
+                      <span className="font-mono text-[11px] font-normal text-muted-ink tabular-nums">
                         · {notif.utilizationPct}% budżetu (próg {notif.thresholdPct}%)
                       </span>
                     </div>
-                    <div className="text-[11px] text-zinc-400">
+                    <div className="text-[11px] text-muted-ink">
                       {notif.projectName} ·{' '}
                       {notif.resourceType === 'memory_budget'
                         ? 'Budżet pamięci RAM/Context'
@@ -367,7 +367,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   type="button"
                   disabled={isDismissing}
                   onClick={() => void handleDismiss(notif.id)}
-                  className="rounded p-1 text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-zinc-300"
+                  className="rounded p-1 text-muted-ink transition-colors hover:bg-raised hover:text-ink"
                   title="Ukryj powiadomienie"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -375,62 +375,62 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
               </div>
 
               {/* Message */}
-              <p className="mt-2 text-xs leading-relaxed text-zinc-200">
+              <p className="mt-2 text-xs leading-relaxed text-ink">
                 {notif.message}
               </p>
 
               {/* Token & Memory Utilization Progress Bars */}
-              <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded border border-zinc-800/90 bg-zinc-900/60 p-2 text-[11px]">
+              <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded border border-line-strong/90 bg-raised/60 p-2 text-[11px]">
                 <div>
-                  <div className="flex items-center justify-between text-zinc-400">
+                  <div className="flex items-center justify-between text-muted-ink">
                     <span className="flex items-center gap-1">
-                      <Cpu className="h-3 w-3 text-amber-400" />
+                      <Cpu className="h-3 w-3 text-warn" />
                       <span>Tokeny</span>
                     </span>
-                    <span className="font-mono font-semibold text-zinc-200 tabular-nums">
+                    <span className="font-mono font-semibold text-ink tabular-nums">
                       {notif.tokenUtilizationPct}%
                     </span>
                   </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-raised">
                     <div
                       className={`h-full transition-all ${
                         notif.tokenUtilizationPct >= 90
-                          ? 'bg-rose-500'
+                          ? 'bg-danger'
                           : notif.tokenUtilizationPct >= 80
-                            ? 'bg-amber-400'
-                            : 'bg-sky-400'
+                            ? 'bg-warn'
+                            : 'bg-accent'
                       }`}
                       style={{ width: `${Math.min(100, notif.tokenUtilizationPct)}%` }}
                     />
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-zinc-500 tabular-nums">
+                  <div className="mt-0.5 font-mono text-[10px] text-muted-ink tabular-nums">
                     {notif.tokensUsed.toLocaleString()} / {notif.maxTokenBudget.toLocaleString()} tok.
                   </div>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between text-zinc-400">
+                  <div className="flex items-center justify-between text-muted-ink">
                     <span className="flex items-center gap-1">
-                      <HardDrive className="h-3 w-3 text-sky-400" />
+                      <HardDrive className="h-3 w-3 text-accent" />
                       <span>Pamięć</span>
                     </span>
-                    <span className="font-mono font-semibold text-zinc-200 tabular-nums">
+                    <span className="font-mono font-semibold text-ink tabular-nums">
                       {notif.memoryUtilizationPct}%
                     </span>
                   </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-raised">
                     <div
                       className={`h-full transition-all ${
                         notif.memoryUtilizationPct >= 90
-                          ? 'bg-rose-500'
+                          ? 'bg-danger'
                           : notif.memoryUtilizationPct >= 80
-                            ? 'bg-amber-400'
-                            : 'bg-emerald-400'
+                            ? 'bg-warn'
+                            : 'bg-ok'
                       }`}
                       style={{ width: `${Math.min(100, notif.memoryUtilizationPct)}%` }}
                     />
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-zinc-500 tabular-nums">
+                  <div className="mt-0.5 font-mono text-[10px] text-muted-ink tabular-nums">
                     {Math.round(notif.memoryBytesUsed / 1024)} KB / {Math.round(notif.maxMemoryBytes / 1024)} KB
                   </div>
                 </div>
@@ -444,8 +444,8 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   onClick={() => void handlePauseTask(notif)}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
                     isCritical
-                      ? 'bg-rose-600 text-white hover:bg-rose-500'
-                      : 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
+                      ? 'bg-danger text-on-accent hover:bg-danger'
+                      : 'bg-warn text-ink hover:bg-warn'
                   }`}
                 >
                   <PauseCircle className="h-3.5 w-3.5" />
@@ -460,10 +460,10 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                     onClick={() =>
                       onNavigate(notif.taskKind === 'dojo_run' ? 'dojo' : 'orchestrator')
                     }
-                    className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+                    className="flex items-center gap-1 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs text-ink transition-colors hover:border-line-strong hover:text-ink"
                     title="Przejdź do szczegółów zadania"
                   >
-                    <Activity className="h-3.5 w-3.5 text-zinc-400" />
+                    <Activity className="h-3.5 w-3.5 text-muted-ink" />
                     <span>Inspekcja</span>
                   </button>
                 )}

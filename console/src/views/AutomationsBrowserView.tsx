@@ -259,15 +259,15 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-surface border border-line rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold">Automatyzacje (Cron &amp; Webhooki) i Interaktywna Przeglądarka</h2>
-          <p className="text-xs font-mono tabular-nums text-slate-500 mt-0.5">
+          <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
             Cron: {cronJobs.length} · Webhooki: {webhooks.length} · Historia: {executions.length} · Sesje CDP: {browserState?.sessions.length ?? 0}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100">
+          <div className="flex items-center gap-1 p-1 rounded-md bg-raised">
             {(
               [
                 ['cron', `Cron (${cronJobs.length})`],
@@ -282,8 +282,8 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                 onClick={() => setTab(id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded cursor-pointer whitespace-nowrap ${
                   tab === id
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-surface text-ink shadow-sm'
+                    : 'text-ink hover:text-ink'
                 }`}
               >
                 {label}
@@ -293,7 +293,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="p-2 rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+            className="p-2 rounded-md border border-line hover:bg-raised cursor-pointer"
             aria-label="Odśwież automatyzacje"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -302,42 +302,42 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
           {feedback}
         </div>
       )}
 
       {tab === 'cron' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200">
+          <section className="lg:col-span-7 bg-surface border border-line rounded-lg overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-line">
               <h3 className="text-sm font-semibold">Zaplanowane zadania cykliczne</h3>
             </div>
             {cronJobs.length === 0 ? (
-              <p className="p-6 text-xs text-slate-500">
+              <p className="p-6 text-xs text-muted-ink">
                 Brak zadań cron. Utwórz harmonogram po prawej stronie, aby okresowo uruchamiać narzędzia MCP lub agenta AI.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-line">
                 {cronJobs.map((job) => (
                   <div key={job.id} className="p-4 flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <Clock className="w-3.5 h-3.5 text-muted-ink shrink-0" />
                         <span className="text-xs font-semibold">{job.name}</span>
-                        <span className={`text-[11px] font-mono ${job.enabled ? 'text-emerald-600' : 'text-slate-500'}`}>
+                        <span className={`text-[11px] font-mono ${job.enabled ? 'text-ok' : 'text-muted-ink'}`}>
                           {job.enabled ? 'aktywny' : 'wstrzymany'}
                         </span>
                       </div>
-                      <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
                         Harmonogram: {job.cronExpr || `co ${job.intervalMinutes} min`} · Cel: {job.actionType === 'mcp_tool' ? job.toolName : 'agent_run'} · Wykonań: {job.runCount}
                       </p>
-                      <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
                         Następne: {formatTimestamp(job.nextRunAt)} · Ostatnie: {formatTimestamp(job.lastRunAt)} ({job.lastStatus})
                       </p>
                     </div>
@@ -346,7 +346,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         type="button"
                         disabled={busy === job.id}
                         onClick={() => void handleRunCronNow(job.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                       >
                         <Play className="w-3 h-3" />
                         <span>Uruchom</span>
@@ -355,7 +355,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         type="button"
                         disabled={busy === job.id}
                         onClick={() => void handleToggleCron(job)}
-                        className="px-2.5 py-1.5 text-xs rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="px-2.5 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                       >
                         {job.enabled ? 'Pauza' : 'Wznów'}
                       </button>
@@ -363,7 +363,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         type="button"
                         disabled={busy === job.id}
                         onClick={() => void handleDeleteCron(job.id)}
-                        className="p-1.5 rounded border border-slate-300 text-red-600 hover:bg-red-50 cursor-pointer"
+                        className="p-1.5 rounded border border-line text-danger hover:bg-danger-soft cursor-pointer"
                         aria-label={`Usuń zadanie ${job.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -377,11 +377,11 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
 
           <form
             onSubmit={(e) => void handleCreateCron(e)}
-            className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-3"
+            className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-3"
           >
             <h3 className="text-sm font-semibold">Nowe zadanie cykliczne</h3>
             <div>
-              <label htmlFor="cron-name" className="block text-xs text-slate-600 mb-1">
+              <label htmlFor="cron-name" className="block text-xs text-ink mb-1">
                 Nazwa zadania
               </label>
               <input
@@ -390,12 +390,12 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                 value={cronName}
                 onChange={(e) => setCronName(e.target.value)}
                 placeholder="np. Audyt repozytorium co godzinę"
-                className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="cron-interval" className="block text-xs text-slate-600 mb-1">
+                <label htmlFor="cron-interval" className="block text-xs text-ink mb-1">
                   Interwał (minuty)
                 </label>
                 <input
@@ -405,11 +405,11 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   max={10080}
                   value={cronInterval}
                   onChange={(e) => setCronInterval(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
               <div>
-                <label htmlFor="cron-expr" className="block text-xs text-slate-600 mb-1">
+                <label htmlFor="cron-expr" className="block text-xs text-ink mb-1">
                   Lub wyrażenie cron (5 pól)
                 </label>
                 <input
@@ -417,19 +417,19 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   value={cronExpr}
                   onChange={(e) => setCronExpr(e.target.value)}
                   placeholder="*/30 * * * *"
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="cron-action" className="block text-xs text-slate-600 mb-1">
+              <label htmlFor="cron-action" className="block text-xs text-ink mb-1">
                 Typ akcji
               </label>
               <select
                 id="cron-action"
                 value={cronActionType}
                 onChange={(e) => setCronActionType(e.target.value as 'mcp_tool' | 'agent_run')}
-                className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
               >
                 <option value="mcp_tool">Wywołanie narzędzia MCP</option>
                 <option value="agent_run">Uruchomienie agenta AI (Gemini)</option>
@@ -437,7 +437,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             </div>
             {cronActionType === 'mcp_tool' ? (
               <div>
-                <label htmlFor="cron-tool" className="block text-xs text-slate-600 mb-1">
+                <label htmlFor="cron-tool" className="block text-xs text-ink mb-1">
                   Nazwa narzędzia MCP
                 </label>
                 <input
@@ -445,12 +445,12 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   required
                   value={cronToolName}
                   onChange={(e) => setCronToolName(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
             ) : (
               <div>
-                <label htmlFor="cron-prompt" className="block text-xs text-slate-600 mb-1">
+                <label htmlFor="cron-prompt" className="block text-xs text-ink mb-1">
                   Prompt dla agenta
                 </label>
                 <textarea
@@ -460,14 +460,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   value={cronPrompt}
                   onChange={(e) => setCronPrompt(e.target.value)}
                   placeholder="Sprawdź status Git i zaktualizuj otwarte zadania…"
-                  className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
             )}
             <button
               type="submit"
               disabled={busy === 'cron-create'}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Dodaj harmonogram</span>
@@ -480,49 +480,49 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 space-y-4">
             {createdWebhookSecret && (
-              <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 space-y-2 text-xs">
-                <p className="font-semibold text-amber-900">
+              <div className="p-4 rounded-lg bg-warn-soft border border-warn-soft space-y-2 text-xs">
+                <p className="font-semibold text-warn">
                   Jednorazowy token webhooka /api/hooks/{createdWebhookSecret.slug}
                 </p>
                 <div className="flex items-center gap-2">
-                  <code className="flex-1 p-2 rounded bg-slate-900 text-slate-100 font-mono break-all">
+                  <code className="flex-1 p-2 rounded bg-raised text-ink font-mono break-all">
                     {createdWebhookSecret.secret}
                   </code>
                   <button
                     type="button"
                     onClick={() => void copyTextSafe(createdWebhookSecret.secret)}
-                    className="px-2.5 py-2 rounded border border-amber-400 hover:bg-amber-100 cursor-pointer"
+                    className="px-2.5 py-2 rounded border border-warn hover:bg-warn-soft cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <p className="font-mono text-[11px] text-amber-800 break-all">
+                <p className="font-mono text-[11px] text-warn break-all">
                   curl -X POST &quot;{window.location.origin}/api/hooks/{createdWebhookSecret.slug}&quot; -H &quot;Content-Type: application/json&quot; -H &quot;X-Webhook-Token: {createdWebhookSecret.secret}&quot; -d &apos;&#123;&quot;title&quot;:&quot;Zdarzenie z webhooka&quot;&#125;&apos;
                 </p>
               </div>
             )}
 
-            <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-200">
+            <section className="bg-surface border border-line rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-line">
                 <h3 className="text-sm font-semibold">Aktywne punkty wejścia webhooków</h3>
               </div>
               {webhooks.length === 0 ? (
-                <p className="p-6 text-xs text-slate-500">
+                <p className="p-6 text-xs text-muted-ink">
                   Brak skonfigurowanych webhooków. Utwórz webhook po prawej stronie, aby zewnętrzne systemy mogły wyzwalać narzędzia MCP lub agenta.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-200">
+                <div className="divide-y divide-line">
                   {webhooks.map((wh) => (
                     <div key={wh.id} className="p-4 flex items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <Webhook className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <Webhook className="w-3.5 h-3.5 text-muted-ink shrink-0" />
                           <span className="text-xs font-semibold">{wh.name}</span>
                         </div>
-                        <p className="text-[11px] font-mono text-blue-600">
+                        <p className="text-[11px] font-mono text-accent">
                           POST /api/hooks/{wh.slug}
                         </p>
-                        <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                        <p className="text-[11px] font-mono tabular-nums text-muted-ink">
                           Cel: {wh.actionType === 'mcp_tool' ? wh.toolName : 'agent_run'} · Wywołań: {wh.triggerCount} · Prefiks tokenu: {wh.secretPrefix}… · Ostatnie: {formatTimestamp(wh.lastTriggeredAt)}
                         </p>
                       </div>
@@ -530,7 +530,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         type="button"
                         disabled={busy === wh.id}
                         onClick={() => void handleDeleteWebhook(wh.id)}
-                        className="p-1.5 rounded border border-slate-300 text-red-600 hover:bg-red-50 cursor-pointer"
+                        className="p-1.5 rounded border border-line text-danger hover:bg-danger-soft cursor-pointer"
                         aria-label={`Usuń webhook ${wh.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -544,12 +544,12 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
 
           <form
             onSubmit={(e) => void handleCreateWebhook(e)}
-            className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-3"
+            className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-3"
           >
             <h3 className="text-sm font-semibold">Nowy przychodzący webhook</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="wh-name" className="block text-xs text-slate-600 mb-1">
+                <label htmlFor="wh-name" className="block text-xs text-ink mb-1">
                   Nazwa
                 </label>
                 <input
@@ -558,11 +558,11 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   value={whName}
                   onChange={(e) => setWhName(e.target.value)}
                   placeholder="np. Alerty CI/CD"
-                  className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
               <div>
-                <label htmlFor="wh-slug" className="block text-xs text-slate-600 mb-1">
+                <label htmlFor="wh-slug" className="block text-xs text-ink mb-1">
                   Slug URL
                 </label>
                 <input
@@ -571,19 +571,19 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   value={whSlug}
                   onChange={(e) => setWhSlug(e.target.value)}
                   placeholder="ci-alerts"
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="wh-action" className="block text-xs text-slate-600 mb-1">
+              <label htmlFor="wh-action" className="block text-xs text-ink mb-1">
                 Typ akcji
               </label>
               <select
                 id="wh-action"
                 value={whActionType}
                 onChange={(e) => setWhActionType(e.target.value as 'mcp_tool' | 'agent_run')}
-                className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
               >
                 <option value="mcp_tool">Wywołanie narzędzia MCP</option>
                 <option value="agent_run">Uruchomienie agenta AI</option>
@@ -591,7 +591,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             </div>
             {whActionType === 'mcp_tool' ? (
               <div>
-                <label htmlFor="wh-tool" className="block text-xs text-slate-600 mb-1">
+                <label htmlFor="wh-tool" className="block text-xs text-ink mb-1">
                   Nazwa narzędzia MCP
                 </label>
                 <input
@@ -599,12 +599,12 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   required
                   value={whToolName}
                   onChange={(e) => setWhToolName(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
             ) : (
               <div>
-                <label htmlFor="wh-prompt" className="block text-xs text-slate-600 mb-1">
+                <label htmlFor="wh-prompt" className="block text-xs text-ink mb-1">
                   Szablon promptu (użyj {'{{payload}}'})
                 </label>
                 <textarea
@@ -613,14 +613,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   rows={3}
                   value={whPrompt}
                   onChange={(e) => setWhPrompt(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
             )}
             <button
               type="submit"
               disabled={busy === 'wh-create'}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Wygeneruj webhook</span>
@@ -630,17 +630,17 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       )}
 
       {tab === 'history' && (
-        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200">
+        <section className="bg-surface border border-line rounded-lg overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-line">
             <h3 className="text-sm font-semibold">Historia uruchomień automatyzacji</h3>
           </div>
           {executions.length === 0 ? (
-            <p className="p-6 text-xs text-slate-500">Brak zarejestrowanych wykonań cron lub webhooków.</p>
+            <p className="p-6 text-xs text-muted-ink">Brak zarejestrowanych wykonań cron lub webhooków.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
+                  <tr className="border-b border-line text-muted-ink">
                     <th className="py-2.5 px-5 font-medium">Źródło</th>
                     <th className="py-2.5 px-4 font-medium">Status</th>
                     <th className="py-2.5 px-4 font-medium">Podsumowanie</th>
@@ -648,18 +648,18 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     <th className="py-2.5 px-5 font-medium text-right">Data</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-line">
                   {executions.map((ex) => (
                     <tr key={ex.id}>
                       <td className="py-2.5 px-5 font-mono">
                         {ex.sourceType} · {ex.sourceName}
                       </td>
-                      <td className={`py-2.5 px-4 font-mono ${ex.status === 'ok' ? 'text-emerald-600' : 'text-red-600'}`}>
+                      <td className={`py-2.5 px-4 font-mono ${ex.status === 'ok' ? 'text-ok' : 'text-danger'}`}>
                         {ex.status}
                       </td>
-                      <td className="py-2.5 px-4 max-w-md truncate text-slate-600">{ex.summary}</td>
+                      <td className="py-2.5 px-4 max-w-md truncate text-ink">{ex.summary}</td>
                       <td className="py-2.5 px-4 font-mono tabular-nums text-right">{ex.durationMs} ms</td>
-                      <td className="py-2.5 px-5 font-mono tabular-nums text-right text-slate-500">
+                      <td className="py-2.5 px-5 font-mono tabular-nums text-right text-muted-ink">
                         {formatTimestamp(ex.createdAt)}
                       </td>
                     </tr>
@@ -674,23 +674,23 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       {tab === 'browser' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5 space-y-4">
-            <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+            <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-blue-600" />
+                <Globe className="w-4 h-4 text-accent" />
                 <h3 className="text-sm font-semibold">Silnik Przeglądarki CDP</h3>
               </div>
-              <p className="text-xs font-mono text-slate-500">
+              <p className="text-xs font-mono text-muted-ink">
                 Status hosta:{' '}
-                <span className={browserState?.browserAvailable ? 'text-emerald-600' : 'text-amber-600'}>
+                <span className={browserState?.browserAvailable ? 'text-ok' : 'text-warn'}>
                   {browserState?.browserAvailable ? `dostępny (${browserState.browserVersion ?? browserState.browserCommand})` : 'brak binarium Chromium'}
                 </span>
               </p>
               {browserState?.browserHint && (
-                <p className="text-xs text-slate-500 leading-relaxed">{browserState.browserHint}</p>
+                <p className="text-xs text-muted-ink leading-relaxed">{browserState.browserHint}</p>
               )}
 
               <form onSubmit={(e) => void handleStartBrowserSession(e)} className="pt-2 space-y-2.5">
-                <label htmlFor="cdp-url" className="block text-xs text-slate-600">
+                <label htmlFor="cdp-url" className="block text-xs text-ink">
                   Otwórz nową interaktywną sesję (http/https)
                 </label>
                 <div className="flex gap-2">
@@ -700,12 +700,12 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     type="url"
                     value={browserUrl}
                     onChange={(e) => setBrowserUrl(e.target.value)}
-                    className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                    className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                   />
                   <button
                     type="submit"
                     disabled={busy === 'browser-start' || !browserState?.browserAvailable}
-                    className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                    className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                   >
                     Start
                   </button>
@@ -713,24 +713,24 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               </form>
             </section>
 
-            <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-200">
+            <section className="bg-surface border border-line rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-line">
                 <h3 className="text-sm font-semibold">Aktywne sesje ({browserState?.sessions.length ?? 0})</h3>
               </div>
               {(browserState?.sessions.length ?? 0) === 0 ? (
-                <p className="p-5 text-xs text-slate-500">Brak otwartych sesji przeglądarki.</p>
+                <p className="p-5 text-xs text-muted-ink">Brak otwartych sesji przeglądarki.</p>
               ) : (
-                <div className="divide-y divide-slate-200">
+                <div className="divide-y divide-line">
                   {browserState!.sessions.map((s) => (
                     <div key={s.id} className="p-4 flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
                         <p className="font-mono font-semibold truncate">{s.id}</p>
-                        <p className="text-[11px] font-mono text-slate-500 truncate">{s.url}</p>
+                        <p className="text-[11px] font-mono text-muted-ink truncate">{s.url}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleCloseBrowserSession(s.id)}
-                        className="px-2.5 py-1 text-[11px] rounded border border-red-300 text-red-600 cursor-pointer"
+                        className="px-2.5 py-1 text-[11px] rounded border border-danger text-danger cursor-pointer"
                       >
                         Zamknij
                       </button>
@@ -741,16 +741,16 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             </section>
           </div>
 
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
             {!activeSnapshot ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Uruchom sesję przeglądarki po lewej stronie lub wywołaj narzędzie <code className="font-mono">browser_session_start</code>, aby klikać elementy, wypełniać formularze i analizować strukturę DOM.
               </p>
             ) : (
               <>
-                <div className="pb-3 border-b border-slate-200">
+                <div className="pb-3 border-b border-line">
                   <h3 className="text-sm font-semibold">{activeSnapshot.title || activeSnapshot.url}</h3>
-                  <p className="text-xs font-mono text-slate-500 truncate">{activeSnapshot.url}</p>
+                  <p className="text-xs font-mono text-muted-ink truncate">{activeSnapshot.url}</p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -759,14 +759,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     value={selectorInput}
                     onChange={(e) => setSelectorInput(e.target.value)}
                     placeholder="Selektor CSS (np. #submit)"
-                    className="px-3 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                    className="px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                   />
                   <input
                     type="text"
                     value={typeTextInput}
                     onChange={(e) => setTypeTextInput(e.target.value)}
                     placeholder="Tekst do wpisania (opcjonalnie)"
-                    className="px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                    className="px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -774,7 +774,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     type="button"
                     disabled={Boolean(busy)}
                     onClick={() => void handleBrowserAction('click')}
-                    className="px-3 py-1.5 text-xs rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                    className="px-3 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                   >
                     Kliknij selektor
                   </button>
@@ -782,7 +782,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     type="button"
                     disabled={Boolean(busy)}
                     onClick={() => void handleBrowserAction('type')}
-                    className="px-3 py-1.5 text-xs rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                    className="px-3 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                   >
                     Wpisz tekst
                   </button>
@@ -790,7 +790,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     type="button"
                     disabled={Boolean(busy)}
                     onClick={() => void handleBrowserAction('inspect')}
-                    className="px-3 py-1.5 text-xs rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                    className="px-3 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                   >
                     Odśwież DOM
                   </button>
@@ -798,22 +798,22 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
 
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium">Interaktywne elementy DOM ({activeSnapshot.interactiveElements.length})</p>
-                  <div className="max-h-48 overflow-y-auto divide-y divide-slate-200 border border-slate-200 rounded-md">
+                  <div className="max-h-48 overflow-y-auto divide-y divide-line border border-line rounded-md">
                     {activeSnapshot.interactiveElements.map((el, i) => (
                       <button
                         key={`${el.selector}-${i}`}
                         type="button"
                         onClick={() => setSelectorInput(el.selector)}
-                        className="w-full px-3 py-1.5 text-left text-[11px] hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer"
+                        className="w-full px-3 py-1.5 text-left text-[11px] hover:bg-raised flex items-center justify-between gap-2 cursor-pointer"
                       >
-                        <span className="font-mono text-blue-600 truncate">{el.selector}</span>
-                        <span className="text-slate-500 truncate">{el.text || el.tag}</span>
+                        <span className="font-mono text-accent truncate">{el.selector}</span>
+                        <span className="text-muted-ink truncate">{el.text || el.tag}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <pre tabIndex={0} className="p-3 rounded-md bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-56 whitespace-pre-wrap">
+                <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-56 whitespace-pre-wrap">
                   {activeSnapshot.text}
                 </pre>
               </>

@@ -323,7 +323,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
 
   if (loading && !report) {
     return (
-      <div className="bg-white border border-slate-200 rounded-lg p-6 text-xs text-slate-500">
+      <div className="bg-surface border border-line rounded-lg p-6 text-xs text-muted-ink">
         Ładowanie telemetrii 10 Filarów Wartości MCP…
       </div>
     )
@@ -335,71 +335,71 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
     <div className="space-y-6">
       {/* 10-Pillar KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-          <p className="text-xs text-slate-500">01–02. Schematy i Samonaprawa</p>
-          <p className="text-lg font-bold font-mono tabular-nums mt-1 text-emerald-600">
+        <div className="bg-surface border border-line rounded-lg p-3.5">
+          <p className="text-xs text-muted-ink">01–02. Schematy i Samonaprawa</p>
+          <p className="text-lg font-bold font-mono tabular-nums mt-1 text-ok">
             {sum?.avgToolClarityScorePct ?? 0}% klarowności
           </p>
-          <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-1">
+          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
             Uleczone: {sum?.healedToolsCount ?? 0} · Oszczędzone retry: -{sum?.totalTurnsSavedByRecovery ?? 0} tur
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-          <p className="text-xs text-slate-500">03–05. Rollback, Kompresor i PTC</p>
-          <p className="text-lg font-bold font-mono tabular-nums mt-1 text-blue-600">
+        <div className="bg-surface border border-line rounded-lg p-3.5">
+          <p className="text-xs text-muted-ink">03–05. Rollback, Kompresor i PTC</p>
+          <p className="text-lg font-bold font-mono tabular-nums mt-1 text-accent">
             -{((sum?.totalCompactionTokensSaved ?? 0) + (sum?.totalPipelineTokensSaved ?? 0)).toLocaleString()} tok.
           </p>
-          <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-1">
+          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
             Rollbacki: {sum?.rolledBackTransactionsCount ?? 0} · Potoki PTC: {sum?.batchPipelinesExecutedCount ?? 0}
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-          <p className="text-xs text-slate-500">06. Firewall Prompt Injection</p>
-          <p className="text-lg font-bold font-mono tabular-nums mt-1 text-amber-600">
+        <div className="bg-surface border border-line rounded-lg p-3.5">
+          <p className="text-xs text-muted-ink">06. Firewall Prompt Injection</p>
+          <p className="text-lg font-bold font-mono tabular-nums mt-1 text-warn">
             {sum?.injectionThreatsBlockedCount ?? 0} zagrożeń zablok.
           </p>
-          <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-1">
+          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
             Skany ładunków zewnętrznych: {sum?.injectionScansCount ?? 0}
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-          <p className="text-xs text-slate-500">07–08. Blast Radius i Router</p>
+        <div className="bg-surface border border-line rounded-lg p-3.5">
+          <p className="text-xs text-muted-ink">07–08. Blast Radius i Router</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1">
             {sum?.blastRadiusAnalysesCount ?? 0} analiz · {sum?.lethalTrifectaClampsCount ?? 0} odcięć
           </p>
-          <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-1">
+          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
             Wysokie ryzyko zmian: {sum?.highRiskBlastCount ?? 0} · Trasy: {sum?.semanticRoutesCount ?? 0}
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-          <p className="text-xs text-slate-500">09–10. Watchdog i Kontrakty</p>
-          <p className="text-lg font-bold font-mono tabular-nums mt-1 text-emerald-600">
+        <div className="bg-surface border border-line rounded-lg p-3.5">
+          <p className="text-xs text-muted-ink">09–10. Watchdog i Kontrakty</p>
+          <p className="text-lg font-bold font-mono tabular-nums mt-1 text-ok">
             {sum?.deadlocksAutoHealedCount ?? 0} uzdrowień · {sum?.contractChecksCount ?? 0} audytów
           </p>
-          <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-1">
+          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
             Wykryte dryfy kontraktów: {sum?.contractDriftsDetectedCount ?? 0}
           </p>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
           {feedback}
         </div>
       )}
 
       {/* Pillar Selector Tabs (01 to 10) */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-slate-100">
+      <div className="bg-surface border border-line rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised">
           {[
             { id: 1 as const, label: '01. Audytor Docstringów' },
             { id: 2 as const, label: '02. Playbooki Błędów' },
@@ -418,8 +418,8 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               onClick={() => setActivePillar(p.id)}
               className={`px-2.5 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activePillar === p.id
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-surface text-ink shadow-sm'
+                  : 'text-ink hover:text-ink'
               }`}
             >
               {p.label}
@@ -430,7 +430,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <button
           type="button"
           onClick={() => void loadReport()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-slate-300 hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer whitespace-nowrap shrink-0"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>Odśwież</span>
@@ -439,19 +439,19 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
 
       {/* Pillar 1: Tool Quality Auditor & Docstring Auto-Healer */}
       {activePillar === 1 && report && (
-        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200">
+        <section className="bg-surface border border-line rounded-lg overflow-hidden">
+          <div className="px-5 py-4 border-b border-line">
             <h3 className="text-sm font-semibold">
               01. Audytor Zapachów Schematu MCP i Auto-Healer Kontraktów Operacyjnych
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-muted-ink mt-0.5">
               Eliminuje niejednoznaczne opisy narzędzi poprzez automatyczną syntezę sekcji [WHEN], [PARAMS] oraz [RECOVERY].
             </p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
+                <tr className="border-b border-line text-muted-ink">
                   <th className="py-2.5 px-4 font-medium">Narzędzie MCP</th>
                   <th className="py-2.5 px-4 font-medium">Wykryte zapachy schematu</th>
                   <th className="py-2.5 px-4 font-medium text-right">Klarowność</th>
@@ -459,18 +459,18 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   <th className="py-2.5 px-4 font-medium text-right">Akcja</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-line">
                 {report.toolAudit.map((item) => (
-                  <tr key={item.toolName} className="hover:bg-slate-50/70">
+                  <tr key={item.toolName} className="hover:bg-raised/70">
                     <td className="py-3 px-4 align-top font-mono font-semibold whitespace-nowrap">
                       {item.toolName}
-                      <span className="block text-[11px] font-normal text-slate-500">
+                      <span className="block text-[11px] font-normal text-muted-ink">
                         grupa: {item.group} · ~{item.estimatedSchemaTokens} tok.
                       </span>
                     </td>
-                    <td className="py-3 px-4 align-top text-slate-600 font-mono">
+                    <td className="py-3 px-4 align-top text-ink font-mono">
                       {item.smells.length === 0 ? (
-                        <span className="text-emerald-600">Brak zapachów (zweryfikowano)</span>
+                        <span className="text-ok">Brak zapachów (zweryfikowano)</span>
                       ) : (
                         item.smells.join(' · ')
                       )}
@@ -479,14 +479,14 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       <span
                         className={
                           item.clarityScore >= 85
-                            ? 'text-emerald-600'
-                            : 'text-amber-600'
+                            ? 'text-ok'
+                            : 'text-warn'
                         }
                       >
                         {item.clarityScore}%
                       </span>
                     </td>
-                    <td className="py-3 px-4 align-top max-w-md text-slate-600">
+                    <td className="py-3 px-4 align-top max-w-md text-ink">
                       <p className="line-clamp-2">{item.enrichedDescription ?? item.description}</p>
                     </td>
                     <td className="py-3 px-4 align-top text-right">
@@ -494,7 +494,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         type="button"
                         disabled={busyKey === `heal_${item.toolName}`}
                         onClick={() => void handleHealTool(item)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>{item.isHealed ? 'Odśwież kontrakt' : 'Auto-Heal Docstring'}</span>
@@ -511,10 +511,10 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       {/* Pillar 2: Autonomous Error Recovery & Self-Healing Playbook Engine */}
       {activePillar === 2 && report && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
               <h3 className="text-sm font-semibold">02. Klasyfikator Błędów i Generator Playbooków Samonaprawy</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-ink mt-0.5">
                 Przekształca surowy błąd narzędzia MCP w deterministyczne kolejne wywołanie z poprawionymi argumentami.
               </p>
             </div>
@@ -525,7 +525,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   type="text"
                   value={diagToolName}
                   onChange={(e) => setDiagToolName(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface font-mono text-xs"
                 />
               </div>
               <div>
@@ -534,7 +534,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   rows={3}
                   value={diagErrorMsg}
                   onChange={(e) => setDiagErrorMsg(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface font-mono text-xs"
                 />
               </div>
               <div>
@@ -543,14 +543,14 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   type="text"
                   value={diagArgsJson}
                   onChange={(e) => setDiagArgsJson(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface font-mono text-xs"
                 />
               </div>
               <button
                 type="button"
                 disabled={busyKey === 'diagnose'}
                 onClick={() => void handleDiagnoseError()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Wrench className="w-3.5 h-3.5" />
                 <span>Generuj Playbook Samonaprawy</span>
@@ -558,25 +558,25 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             </div>
           </section>
 
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
             <h3 className="text-sm font-semibold">Ostatnie Diagnozy i Playbooki Odzyskiwania</h3>
-            <div className="divide-y divide-slate-200">
+            <div className="divide-y divide-line">
               {report.recentDiagnoses.map((d) => (
                 <div key={d.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-slate-900">
+                    <span className="font-mono font-semibold text-ink">
                       {d.toolName} · {d.category}
                     </span>
-                    <span className="font-mono tabular-nums text-emerald-600">
+                    <span className="font-mono tabular-nums text-ok">
                       Oszczędność: -{d.estimatedTurnsSaved} tury retry · {formatTimestamp(d.diagnosedAt)}
                     </span>
                   </div>
-                  <p className="text-slate-600">{d.rootCauseSummary}</p>
-                  <div className="p-2.5 rounded bg-slate-50 border border-slate-200 font-mono text-[11px] space-y-1">
-                    <p className="text-blue-600">
+                  <p className="text-ink">{d.rootCauseSummary}</p>
+                  <div className="p-2.5 rounded bg-raised border border-line font-mono text-[11px] space-y-1">
+                    <p className="text-accent">
                       Rekomendowane następne narzędzie: {d.suggestedNextTool}
                     </p>
-                    <p className="text-slate-500">
+                    <p className="text-muted-ink">
                       Poprawione argumenty: {JSON.stringify(d.correctedArgsTemplate)}
                     </p>
                   </div>
@@ -590,10 +590,10 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       {/* Pillar 3: Transactional Workspace Checkpoint & Atomic Rollback Guard */}
       {activePillar === 3 && report && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
               <h3 className="text-sm font-semibold">03. Transakcyjna Ochrona Plików z Atomowym Rollbackiem</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-ink mt-0.5">
                 Zapisuje zrzut pre-image SHA-256 wskazanych plików przed wielokrokową edycją agenta i pozwala wycofać zmiany jednym kliknięciem.
               </p>
             </div>
@@ -604,7 +604,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   type="text"
                   value={txLabel}
                   onChange={(e) => setTxLabel(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface text-xs"
                 />
               </div>
               <div>
@@ -613,14 +613,14 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   type="text"
                   value={txPathsText}
                   onChange={(e) => setTxPathsText(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface font-mono text-xs"
                 />
               </div>
               <button
                 type="button"
                 disabled={busyKey === 'tx_begin'}
                 onClick={() => void handleBeginTransaction()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Play className="w-3.5 h-3.5" />
                 <span>Otwórz Transakcję (Snapshot Pre-Image)</span>
@@ -628,20 +628,20 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             </div>
           </section>
 
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
             <h3 className="text-sm font-semibold">Rejestr Transakcji Przestrzeni Roboczej</h3>
             {report.transactions.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Brak zarejestrowanych transakcji. Otwórz transakcję przed wieloplikową refaktoryzacją.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-line">
                 {report.transactions.map((tx) => (
                   <div key={tx.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-semibold">{tx.label}</span>
-                        <span className="text-slate-500 font-mono ml-2">
+                        <span className="text-muted-ink font-mono ml-2">
                           ({tx.id} · status: {tx.status})
                         </span>
                       </div>
@@ -650,14 +650,14 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                           <button
                             type="button"
                             onClick={() => void handleResolveTransaction(tx.id, 'commit')}
-                            className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+                            className="px-3 py-1 rounded bg-ok hover:bg-ok text-on-accent text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
                           >
                             Commit SHA-256
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleResolveTransaction(tx.id, 'rollback')}
-                            className="inline-flex items-center gap-1 px-3 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 px-3 py-1 rounded bg-warn hover:bg-warn text-on-accent text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
                           >
                             <RotateCcw className="w-3 h-3" />
                             <span>Atomowy Rollback</span>
@@ -665,11 +665,11 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         </div>
                       )}
                     </div>
-                    <p className="font-mono text-[11px] text-slate-500">
+                    <p className="font-mono text-[11px] text-muted-ink">
                       Pliki ({tx.files.length}): {tx.files.map((f) => f.relativePath).join(', ')}
                     </p>
                     {tx.resolutionSummary && (
-                      <p className="text-slate-600">{tx.resolutionSummary}</p>
+                      <p className="text-ink">{tx.resolutionSummary}</p>
                     )}
                   </div>
                 ))}
@@ -682,10 +682,10 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       {/* Pillar 4: Working-Memory Context Compactor */}
       {activePillar === 4 && report && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-4 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
               <h3 className="text-sm font-semibold">04. Kompresor Kontekstu Sesji i Pakiet Kontynuacji</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-ink mt-0.5">
                 Destyluje ślady wykonania, fakty z pamięci, kryteria celów i wskaźniki artefaktów do zwięzłego briefu poniżej 600 tokenów.
               </p>
             </div>
@@ -696,7 +696,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   type="text"
                   value={compactSessionId}
                   onChange={(e) => setCompactSessionId(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface font-mono text-xs"
                 />
               </div>
               <div>
@@ -705,14 +705,14 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   type="text"
                   value={compactTopic}
                   onChange={(e) => setCompactTopic(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface text-xs"
                 />
               </div>
               <button
                 type="button"
                 disabled={busyKey === 'compact'}
                 onClick={() => void handleCompactSession()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Generuj Pakiet Kontynuacji</span>
@@ -720,10 +720,10 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             </div>
           </section>
 
-          <section className="lg:col-span-8 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-8 bg-surface border border-line rounded-lg p-5 space-y-4">
             <h3 className="text-sm font-semibold">Wygenerowane Pakiety Kontynuacji Sesji</h3>
             {report.compactedPackets.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Brak wygenerowanych pakietów. Kliknij „Generuj Pakiet Kontynuacji”, aby skompaktować bieżącą sesję.
               </p>
             ) : (
@@ -731,7 +731,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 {report.compactedPackets.map((pkt) => (
                   <div
                     key={pkt.id}
-                    className="p-4 rounded border border-slate-200 space-y-2 text-xs"
+                    className="p-4 rounded border border-line space-y-2 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-semibold">
@@ -741,13 +741,13 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       <button
                         type="button"
                         onClick={() => void handleCopy(pkt.id, pkt.compactBriefMarkdown)}
-                        className="inline-flex items-center gap-1 text-blue-600 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {copiedId === pkt.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         <span>{copiedId === pkt.id ? 'Skopiowano' : 'Kopiuj Markdown'}</span>
                       </button>
                     </div>
-                    <pre tabIndex={0} className="p-3 rounded bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto max-h-64 whitespace-pre-wrap">
+                    <pre tabIndex={0} className="p-3 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto max-h-64 whitespace-pre-wrap">
                       {pkt.compactBriefMarkdown}
                     </pre>
                   </div>
@@ -761,12 +761,12 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       {/* Pillar 5: Programmatic Multi-Tool Batch Pipeline Executor */}
       {activePillar === 5 && report && (
         <div className="space-y-4">
-          <section className="bg-white border border-slate-200 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+          <section className="bg-surface border border-line rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-sm font-semibold">
                 05. Jednoturowe Potoki Wielonarzędziowe (Programmatic Tool Calling)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Wykonuje sekwencję wywołań MCP (`env_overview` → `memory_list` → `goal_list`) w jednym żądaniu HTTP/MCP, zwracając wyłącznie przefiltrowany wywar do okna kontekstowego.
               </p>
             </div>
@@ -775,13 +775,13 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 type="text"
                 value={pipeTitle}
                 onChange={(e) => setPipeTitle(e.target.value)}
-                className="px-3 py-1.5 rounded border border-slate-300 bg-white text-xs w-72"
+                className="px-3 py-1.5 rounded border border-line bg-surface text-xs w-72"
               />
               <button
                 type="button"
                 disabled={busyKey === 'pipeline'}
                 onClick={() => void handleRunSamplePipeline()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Play className="w-3.5 h-3.5" />
                 <span>Uruchom Potok 1-Turowy</span>
@@ -789,21 +789,21 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             </div>
           </section>
 
-          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+          <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
             <h3 className="text-sm font-semibold">Historia Wykonanych Potoków Wielonarzędziowych</h3>
             {report.batchPipelines.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Brak uruchomionych potoków. Kliknij „Uruchom Potok 1-Turowy”, aby przetestować wykonanie bez pośrednich tur LLM.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-line">
                 {report.batchPipelines.map((pipe) => (
                   <div key={pipe.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold">
                         {pipe.title} ({pipe.succeededStepsCount}/{pipe.stepsCount} kroków OK)
                       </span>
-                      <span className="font-mono tabular-nums text-emerald-600">
+                      <span className="font-mono tabular-nums text-ok">
                         Uniknięte tury LLM: {pipe.llmTurnsAvoided} · Oszczędność: -{pipe.estimatedTokensSaved} tok. (
                         {pipe.totalDurationMs} ms)
                       </span>
@@ -812,12 +812,12 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       {pipe.stepOutputs.map((st) => (
                         <div
                           key={st.stepIndex}
-                          className="p-2.5 rounded border border-slate-200 bg-slate-50 font-mono text-[11px]"
+                          className="p-2.5 rounded border border-line bg-raised font-mono text-[11px]"
                         >
                           <p className="font-semibold">
                             #{st.stepIndex} {st.toolName} ({st.status} · {st.durationMs} ms)
                           </p>
-                          <p className="text-slate-500 line-clamp-2 mt-1">{st.distilledOutput}</p>
+                          <p className="text-muted-ink line-clamp-2 mt-1">{st.distilledOutput}</p>
                         </div>
                       ))}
                     </div>
@@ -832,10 +832,10 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       {/* Pillar 6: Indirect Prompt Injection & Lethal-Trifecta Firewall */}
       {activePillar === 6 && report && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
               <h3 className="text-sm font-semibold">06. Firewall Indirect Prompt Injection i Lethal-Trifecta</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-ink mt-0.5">
                 Skanuje niezaufane wyjścia (`web_fetch`, `http_request`, zewnętrzne MCP) pod kątem nadpisania instrukcji, steganografii znaków zero-width oraz prób eksfiltracji sekretów.
               </p>
             </div>
@@ -846,7 +846,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   type="text"
                   value={injSourceTool}
                   onChange={(e) => setInjSourceTool(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface font-mono text-xs"
                 />
               </div>
               <div>
@@ -855,14 +855,14 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   rows={4}
                   value={injPayload}
                   onChange={(e) => setInjPayload(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface font-mono text-xs"
                 />
               </div>
               <button
                 type="button"
                 disabled={busyKey === 'injection'}
                 onClick={() => void handleScanInjection()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
                 <span>Skanuj i Neutralizuj Ładunek</span>
@@ -870,24 +870,24 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             </div>
           </section>
 
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
             <h3 className="text-sm font-semibold">Rejestr Skanów Firewalla Indirect Prompt Injection</h3>
-            <div className="divide-y divide-slate-200">
+            <div className="divide-y divide-line">
               {report.injectionScans.map((scan) => (
                 <div key={scan.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono font-semibold">
                       {scan.sourceTool} · werdykt: {scan.verdict} (ryzyko: {scan.threatScore}/100)
                     </span>
-                    <span className="font-mono text-slate-500">
+                    <span className="font-mono text-muted-ink">
                       Zredagowane sekcje: {scan.redactedSpansCount} · {formatTimestamp(scan.scannedAt)}
                     </span>
                   </div>
-                  <p className="font-mono text-[11px] text-amber-600">
+                  <p className="font-mono text-[11px] text-warn">
                     Wykryte wektory: {scan.detectedThreats.length > 0 ? scan.detectedThreats.join(', ') : 'brak (czysty)'}
                     {scan.lethalTrifectaDetected ? ' · [LETHAL-TRIFECTA EXFILTRATION]' : ''}
                   </p>
-                  <pre tabIndex={0} className="p-2.5 rounded bg-slate-50 border border-slate-200 font-mono text-[11px] whitespace-pre-wrap">
+                  <pre tabIndex={0} className="p-2.5 rounded bg-raised border border-line font-mono text-[11px] whitespace-pre-wrap">
                     {scan.sanitizedPayload}
                   </pre>
                 </div>
@@ -900,10 +900,10 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       {/* Pillar 7: Pre-Mutation Blast Radius & Dependency Impact Analyzer */}
       {activePillar === 7 && report && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
               <h3 className="text-sm font-semibold">07. Analizator Promienia Rażenia Zmian (Blast Radius)</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-ink mt-0.5">
                 Przed edycją plików wyznacza zależne moduły TS/JS, kolizje dzierżaw ścieżek innych agentów oraz wymagane komendy weryfikacyjne.
               </p>
             </div>
@@ -914,14 +914,14 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   type="text"
                   value={blastPathsText}
                   onChange={(e) => setBlastPathsText(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface font-mono text-xs"
                 />
               </div>
               <button
                 type="button"
                 disabled={busyKey === 'blast'}
                 onClick={() => void handleAnalyzeBlastRadius()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Activity className="w-3.5 h-3.5" />
                 <span>Oblicz Promień Rażenia</span>
@@ -929,28 +929,28 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             </div>
           </section>
 
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
             <h3 className="text-sm font-semibold">Wyniki Analizy Promienia Rażenia</h3>
             {report.blastRadiusAnalyses.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Brak wykonanych analiz. Podaj ścieżki plików i kliknij „Oblicz Promień Rażenia”.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-line">
                 {report.blastRadiusAnalyses.map((b) => (
                   <div key={b.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-semibold">
                         Pliki: {b.targetPaths.join(', ')}
                       </span>
-                      <span className="font-mono tabular-nums text-amber-600">
+                      <span className="font-mono tabular-nums text-warn">
                         Poziom ryzyka: {b.riskTier.toUpperCase()} ({b.blastScore}/100)
                       </span>
                     </div>
-                    <p className="text-slate-600 font-mono text-[11px]">
+                    <p className="text-ink font-mono text-[11px]">
                       Zależne moduły ({b.dependentModules.length}): {b.dependentModules.slice(0, 6).join(', ') || 'brak'}
                     </p>
-                    <p className="text-slate-500 font-mono text-[11px]">
+                    <p className="text-muted-ink font-mono text-[11px]">
                       Rekomendowane testy: {b.recommendedVerificationCommands.join(' · ')}
                     </p>
                   </div>
@@ -964,10 +964,10 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       {/* Pillar 8: Adaptive Semantic Task & Model Tier Router */}
       {activePillar === 8 && report && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
               <h3 className="text-sm font-semibold">08. Adaptacyjny Semantyczny Router Zadań i Uprawnień</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-ink mt-0.5">
                 Dobiera tier modelu (`fast_flash`, `balanced_pro`, `deep_reasoning`) oraz profil MCP o minimalnych uprawnieniach, automatycznie odcinając grupę `secrets` przy aktywnym dostępie do sieci (`http`/`web`).
               </p>
             </div>
@@ -978,7 +978,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   rows={3}
                   value={routeTaskPrompt}
                   onChange={(e) => setRouteTaskPrompt(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface text-xs"
                 />
               </div>
               <div>
@@ -987,14 +987,14 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   type="text"
                   value={routeGroupsText}
                   onChange={(e) => setRouteGroupsText(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-slate-300 bg-white font-mono text-xs"
+                  className="w-full px-3 py-2 rounded border border-line bg-surface font-mono text-xs"
                 />
               </div>
               <button
                 type="button"
                 disabled={busyKey === 'route'}
                 onClick={() => void handleSemanticRoute()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Wyznacz Trasę i Profil Least-Privilege</span>
@@ -1002,22 +1002,22 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             </div>
           </section>
 
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
             <h3 className="text-sm font-semibold">Decyzje Semantycznego Routera Zadań</h3>
-            <div className="divide-y divide-slate-200">
+            <div className="divide-y divide-line">
               {report.semanticRoutes.map((rt) => (
                 <div key={rt.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono font-semibold">
                       Tier: {rt.recommendedModelTier} · Profil MCP: {rt.recommendedMcpProfile}
                     </span>
-                    <span className="font-mono tabular-nums text-emerald-600">
+                    <span className="font-mono tabular-nums text-ok">
                       Schemat: {rt.estimatedSchemaTokensBefore} → {rt.estimatedSchemaTokensAfter} tok. (-{rt.estimatedSavingsPct}%)
                     </span>
                   </div>
-                  <p className="text-slate-600">{rt.rationale}</p>
+                  <p className="text-ink">{rt.rationale}</p>
                   {rt.clampedForbiddenGroups.length > 0 && (
-                    <p className="font-mono text-[11px] text-amber-600">
+                    <p className="font-mono text-[11px] text-warn">
                       Odcięte grupy (Lethal-Trifecta Guard): {rt.clampedForbiddenGroups.join(', ')}
                     </p>
                   )}
@@ -1031,12 +1031,12 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       {/* Pillar 9: Multi-Agent Deadlock & Stall Watchdog */}
       {activePillar === 9 && report && (
         <div className="space-y-4">
-          <section className="bg-white border border-slate-200 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+          <section className="bg-surface border border-line rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-sm font-semibold">
                 09. Watchdog Zakleszczeń Wieloagentowych (Wait-For Graph Cycle Breaker)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Wykrywa cykliczne zależności `dependsOnWorkstreams` między agentami w Orkiestratorze oraz automatycznie przerywa cykl i publikuje dyrektywę handoff.
               </p>
             </div>
@@ -1044,31 +1044,31 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               type="button"
               disabled={busyKey === 'watchdog'}
               onClick={() => void handleWatchdogScan()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5" />
               <span>Skanuj i Uzdrów Zakleszczenia</span>
             </button>
           </section>
 
-          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+          <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
             <h3 className="text-sm font-semibold">Historia Audytów Watchdoga Orkiestracji</h3>
             {report.watchdogScans.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Brak wykonanych skanów Watchdoga. Kliknij „Skanuj i Uzdrów Zakleszczenia”, aby przeanalizować aktywne projekty.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-line">
                 {report.watchdogScans.map((ws) => (
                   <div key={ws.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-semibold">
                         Projekty: {ws.projectsScanned} · Status: {ws.status} · Auto-uzdrowienia: {ws.autoHealedCount}
                       </span>
-                      <span className="font-mono text-slate-500">{formatTimestamp(ws.scannedAt)}</span>
+                      <span className="font-mono text-muted-ink">{formatTimestamp(ws.scannedAt)}</span>
                     </div>
                     {ws.circularDeadlocksDetected.map((c, idx) => (
-                      <p key={idx} className="font-mono text-[11px] text-amber-600">
+                      <p key={idx} className="font-mono text-[11px] text-warn">
                         [{c.projectName}] Cykl: {c.cycleAgentIds.join(' -> ')} · {c.brokenEdgeDescription}
                       </p>
                     ))}
@@ -1083,12 +1083,12 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       {/* Pillar 10: Live Contract & Schema Drift Verifier */}
       {activePillar === 10 && report && (
         <div className="space-y-4">
-          <section className="bg-white border border-slate-200 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+          <section className="bg-surface border border-line rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-sm font-semibold">
                 10. Weryfikator Kontraktów na Żywo i Detektor Dryfu Schematów SHA-256
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Audytuje piny SHA-256 zewnętrznych serwerów Mostu MCP, kontrakty międzyagentowe Orkiestratora oraz kryteria plikowe Celów względem rzeczywistej zawartości przestrzeni roboczej.
               </p>
             </div>
@@ -1096,21 +1096,21 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               type="button"
               disabled={busyKey === 'contracts'}
               onClick={() => void handleVerifyContracts()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Check className="w-3.5 h-3.5" />
               <span>Zweryfikuj Kontrakty i Piny SHA-256</span>
             </button>
           </section>
 
-          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+          <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
             <h3 className="text-sm font-semibold">Raporty Integralności Kontraktów</h3>
             {report.contractChecks.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Brak uruchomionych audytów kontraktów. Kliknij „Zweryfikuj Kontrakty i Piny SHA-256”.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-line">
                 {report.contractChecks.map((ck) => (
                   <div key={ck.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1118,19 +1118,19 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         Sprawdzone kontrakty: {ck.totalContractsChecked} · Zweryfikowane: {ck.verifiedCount} · Dryf:{' '}
                         {ck.driftedCount}
                       </span>
-                      <span className="font-mono text-slate-500">{formatTimestamp(ck.checkedAt)}</span>
+                      <span className="font-mono text-muted-ink">{formatTimestamp(ck.checkedAt)}</span>
                     </div>
                     <div className="space-y-1.5">
                       {ck.findings.slice(0, 8).map((f, idx) => (
                         <div
                           key={idx}
-                          className="p-2.5 rounded border border-slate-200 bg-slate-50 font-mono text-[11px]"
+                          className="p-2.5 rounded border border-line bg-raised font-mono text-[11px]"
                         >
                           <span
                             className={
                               f.status === 'verified'
-                                ? 'text-emerald-600 font-semibold'
-                                : 'text-amber-600 font-semibold'
+                                ? 'text-ok font-semibold'
+                                : 'text-warn font-semibold'
                             }
                           >
                             [{f.source} · {f.status}]

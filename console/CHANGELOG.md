@@ -3,6 +3,28 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.31 - 2026-12-13
+
+### Theme colours are now a hard guard
+
+- **Guard, not a one-time grep.** Suite 82 reads every `.ts` and `.tsx` line in
+  `console/src` and fails with `file:line`, the rule and the line on any
+  `dark:` variant, Tailwind palette shade (`bg-white`, `text-slate-500`,
+  `border-zinc-400`), arbitrary colour class (`bg-[#111827]`) or hard-coded
+  chart colour (hex, `rgb(...)`, `hsl(...)`). It is listed in
+  `docs/suite-catalog.md` and documented in `docs/themes.md`.
+- **Proves itself.** The suite feeds the guard three deliberately bad virtual
+  files and prints each rejection before it scans the real tree, so a broken
+  guard fails the build instead of passing silently.
+- **Narrow exceptions.** `THEME_GUARD_EXCEPTIONS` holds a path, a line marker,
+  a rule and a reason. One entry exists: the preview swatches in
+  `src/lib/theme.ts`, which must show another theme's colours before selection.
+- **Palette classes are gone.** All 11,915 `bg-*`/`text-*`/`border-*` palette
+  utilities were replaced with semantic names (`bg-surface`, `bg-raised`,
+  `text-ink`, `text-muted-ink`, `border-line`, `border-line-strong`,
+  `bg-accent`, `text-ok`, `text-warn`, `text-danger`, ...). Server chart
+  fallbacks and D3 strokes read `var(--chart-N)`/`var(--bg)`.
+
 ## 0.1.30 - 2026-12-13
 
 ### Eight themes, one token set

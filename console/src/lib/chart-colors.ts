@@ -13,10 +13,10 @@ function read(token: string, fallback: string): string {
 
 /** The six series colours of the active theme, as d3 can parse them. */
 export function chartPalette(): string[] {
-  return TOKENS.map((token) => read(token, '#888888'))
+  return TOKENS.map((token) => read(token, 'currentColor'))
 }
 
 /** One theme colour by token name, e.g. `chartColor('accent')`. */
-export function chartColor(name: string, fallback = '#888888'): string {
+export function chartColor(name: string, fallback = 'currentColor'): string {
   return read(`--${name}`, fallback)
 }

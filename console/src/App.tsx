@@ -338,7 +338,7 @@ export default function App() {
             </div>
             {authError ? (
               <>
-                <p className="text-lead text-red-400">Błąd uruchamiania konsoli</p>
+                <p className="text-lead text-danger">Błąd uruchamiania konsoli</p>
                 <p className="text-body text-ph-dim">{authError}</p>
                 <button
                   type="button"
@@ -375,7 +375,7 @@ export default function App() {
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-bg/50 lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
@@ -441,7 +441,7 @@ export default function App() {
         <div className="space-y-3 border-t-2 border-ph-faint p-3 text-xs">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className={`text-body ${sseConnected ? 'text-emerald-400' : 'text-amber-400'}`}>
+              <p className={`text-body ${sseConnected ? 'text-ok' : 'text-warn'}`}>
                 Strumień: {sseConnected ? 'Połączono' : 'Rozłączono'}
               </p>
               <p className="font-mono text-micro tabular-nums text-ph-dim">

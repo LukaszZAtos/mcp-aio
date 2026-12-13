@@ -290,15 +290,15 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
   return (
     <div className="space-y-6">
       {/* Top Action Header */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-surface border border-line rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-blue-600 shrink-0" />
+            <Users className="w-4 h-4 text-accent shrink-0" />
             <h2 className="text-sm font-semibold">
               Współpraca Agentów na Żywo — współdzielona sesja MCP i wymiana rozumowania
             </h2>
           </div>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-ink">
             Dwa wyspecjalizowane agenty (Alpha i Beta) pracują naprzemiennie we wspólnej sesji serwerowej, współdzieląc narzędzia MCP, pamięć roboczą, Bramkę Zgód oraz syntezę końcową.
           </p>
         </div>
@@ -307,7 +307,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
           <button
             type="button"
             onClick={() => void loadListAndMeta()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Odśwież
@@ -315,7 +315,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
           <button
             type="button"
             onClick={() => setShowNewForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
             {showNewForm ? 'Zamknij konfigurator sesji' : 'Nowa sesja dwóch agentów'}
@@ -324,7 +324,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-3">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -333,7 +333,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-3">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -345,11 +345,11 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
       {showNewForm && (
         <form
           onSubmit={handleStartCollaboration}
-          className="bg-white border border-slate-200 rounded-lg p-5 space-y-5"
+          className="bg-surface border border-line rounded-lg p-5 space-y-5"
         >
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-6">
-              <label htmlFor="collab-title" className="block text-xs font-medium text-slate-700 mb-1">
+              <label htmlFor="collab-title" className="block text-xs font-medium text-ink mb-1">
                 Tytuł wspólnej sesji
               </label>
               <input
@@ -357,11 +357,11 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
             </div>
             <div className="md:col-span-3">
-              <label htmlFor="collab-rounds" className="block text-xs font-medium text-slate-700 mb-1">
+              <label htmlFor="collab-rounds" className="block text-xs font-medium text-ink mb-1">
                 Rundy wymiany (1–8)
               </label>
               <input
@@ -371,11 +371,11 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                 max={8}
                 value={maxRounds}
                 onChange={(e) => setMaxRounds(Number.parseInt(e.target.value, 10) || 2)}
-                className="w-full px-3 py-2 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
               />
             </div>
             <div className="md:col-span-3">
-              <label htmlFor="collab-budget" className="block text-xs font-medium text-slate-700 mb-1">
+              <label htmlFor="collab-budget" className="block text-xs font-medium text-ink mb-1">
                 Wspólny budżet tokenów
               </label>
               <input
@@ -386,13 +386,13 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                 step={2000}
                 value={maxTokenBudget}
                 onChange={(e) => setMaxTokenBudget(Number.parseInt(e.target.value, 10) || 36000)}
-                className="w-full px-3 py-2 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="collab-problem" className="block text-xs font-medium text-slate-700 mb-1">
+            <label htmlFor="collab-problem" className="block text-xs font-medium text-ink mb-1">
               Złożony problem do rozwiązania przez zespół Alpha + Beta
             </label>
             <textarea
@@ -400,15 +400,15 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
               rows={3}
               value={problemPrompt}
               onChange={(e) => setProblemPrompt(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+              className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
             />
           </div>
 
           {/* Side-by-side Agent Alpha & Agent Beta Role Configuration */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-slate-200">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-line">
             {/* Agent Alpha */}
             <div className="space-y-3">
-              <p className="text-xs font-semibold text-blue-600">
+              <p className="text-xs font-semibold text-accent">
                 Konfiguracja Agenta Alpha (inicjator rundy i syntezy)
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -418,7 +418,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   value={alphaName}
                   onChange={(e) => setAlphaName(e.target.value)}
                   placeholder="Nazwa Agenta Alpha"
-                  className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
                 <input
                   type="text"
@@ -426,7 +426,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   value={alphaRole}
                   onChange={(e) => setAlphaRole(e.target.value)}
                   placeholder="Rola, np. Architekt"
-                  className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
               <textarea
@@ -434,14 +434,14 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                 aria-label="Instrukcja roli Agenta Alpha"
                 value={alphaPersona}
                 onChange={(e) => setAlphaPersona(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
               />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <select
                   aria-label="Skill Agenta Alpha"
                   value={alphaSkill}
                   onChange={(e) => setAlphaSkill(e.target.value)}
-                  className="px-2 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="">(Brak skilla)</option>
                   {skills.map((s) => (
@@ -454,7 +454,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   aria-label="Dostawca AI Agenta Alpha"
                   value={alphaProvider}
                   onChange={(e) => setAlphaProvider(e.target.value)}
-                  className="px-2 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="">
                     Domyślny ({providers.find((p) => p.id === defaultProviderId)?.name ?? 'AI'})
@@ -473,14 +473,14 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   value={alphaModel}
                   onChange={(e) => setAlphaModel(e.target.value)}
                   placeholder="Model (opcjonalnie)"
-                  className="px-2 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
             </div>
 
             {/* Agent Beta */}
             <div className="space-y-3">
-              <p className="text-xs font-semibold text-emerald-600">
+              <p className="text-xs font-semibold text-ok">
                 Konfiguracja Agenta Beta (weryfikator narzędziowy i krytyk)
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -490,7 +490,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   value={betaName}
                   onChange={(e) => setBetaName(e.target.value)}
                   placeholder="Nazwa Agenta Beta"
-                  className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
                 <input
                   type="text"
@@ -498,7 +498,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   value={betaRole}
                   onChange={(e) => setBetaRole(e.target.value)}
                   placeholder="Rola, np. Audytor"
-                  className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
               <textarea
@@ -506,14 +506,14 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                 aria-label="Instrukcja roli Agenta Beta"
                 value={betaPersona}
                 onChange={(e) => setBetaPersona(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
               />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <select
                   aria-label="Skill Agenta Beta"
                   value={betaSkill}
                   onChange={(e) => setBetaSkill(e.target.value)}
-                  className="px-2 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="">(Brak skilla)</option>
                   {skills.map((s) => (
@@ -526,7 +526,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   aria-label="Dostawca AI Agenta Beta"
                   value={betaProvider}
                   onChange={(e) => setBetaProvider(e.target.value)}
-                  className="px-2 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="">
                     Domyślny ({providers.find((p) => p.id === defaultProviderId)?.name ?? 'AI'})
@@ -545,15 +545,15 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   value={betaModel}
                   onChange={(e) => setBetaModel(e.target.value)}
                   placeholder="Model (opcjonalnie)"
-                  className="px-2 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
             </div>
           </div>
 
           {toolGroups.length > 0 && (
-            <div className="pt-2 border-t border-slate-200">
-              <p className="text-xs font-medium text-slate-700 mb-1.5">
+            <div className="pt-2 border-t border-line">
+              <p className="text-xs font-medium text-ink mb-1.5">
                 Współdzielone grupy narzędzi MCP dostępne dla obu agentów:
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -566,8 +566,8 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                       onClick={() => toggleGroup(g.group)}
                       className={`px-2.5 py-1 text-xs font-mono rounded border transition-colors cursor-pointer ${
                         checked
-                          ? 'bg-blue-600/15 border-blue-500 text-blue-700'
-                          : 'bg-slate-50 border-slate-300 text-slate-500'
+                          ? 'bg-accent/15 border-accent text-accent'
+                          : 'bg-raised border-line text-muted-ink'
                       }`}
                     >
                       {g.group} ({g.tools.length})
@@ -582,14 +582,14 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
             <button
               type="button"
               onClick={() => setShowNewForm(false)}
-              className="px-4 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+              className="px-4 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               Anuluj
             </button>
             <button
               type="submit"
               disabled={launching}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
               {launching ? 'Uruchamianie sesji…' : 'Rozpocznij współpracę Alpha + Beta'}
@@ -600,9 +600,9 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
 
       {/* Master-Detail: Sessions List (Left) & Shared Collaboration Room (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-4 bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="p-4 border-b border-slate-200 space-y-2.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <section className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
+          <div className="p-4 border-b border-line space-y-2.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
               Sesje współpracy ({sessions.length})
             </h3>
             <div className="flex flex-wrap gap-1">
@@ -613,8 +613,8 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   onClick={() => setStatusFilter(opt.value)}
                   className={`px-2 py-1 text-xs rounded-md cursor-pointer ${
                     statusFilter === opt.value
-                      ? 'bg-slate-900 text-white font-medium'
-                      : 'text-slate-600 hover:bg-slate-100'
+                      ? 'bg-raised text-on-accent font-medium'
+                      : 'text-ink hover:bg-raised'
                   }`}
                 >
                   {opt.label}
@@ -626,22 +626,22 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
           {loading ? (
             <div className="p-4 space-y-2">
               {[1, 2, 3].map((n) => (
-                <div key={n} className="h-16 rounded bg-slate-100 animate-pulse" />
+                <div key={n} className="h-16 rounded bg-raised animate-pulse" />
               ))}
             </div>
           ) : filteredSessions.length === 0 ? (
-            <div className="p-6 text-xs text-slate-500 space-y-3">
+            <div className="p-6 text-xs text-muted-ink space-y-3">
               <p>Brak sesji współpracy agentów dla wybranego filtra.</p>
               <button
                 type="button"
                 onClick={() => setShowNewForm(true)}
-                className="px-3 py-1.5 rounded-md bg-blue-600 text-white font-medium cursor-pointer"
+                className="px-3 py-1.5 rounded-md bg-accent text-on-accent font-medium cursor-pointer"
               >
                 Utwórz pierwszą sesję Alpha + Beta
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-slate-200 max-h-[600px] overflow-y-auto">
+            <div className="divide-y divide-line max-h-[600px] overflow-y-auto">
               {filteredSessions.map((item) => {
                 const active = item.id === selectedId
                 return (
@@ -653,19 +653,19 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                       setStickToBottom(true)
                     }}
                     className={`w-full px-4 py-3.5 text-left transition-colors cursor-pointer ${
-                      active ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                      active ? 'bg-accent-soft/70' : 'hover:bg-raised'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-semibold line-clamp-1">{item.title}</p>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-500 shrink-0">
+                      <span className="text-[11px] font-mono tabular-nums text-muted-ink shrink-0">
                         {item.status}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 mt-1 truncate">
+                    <p className="text-[11px] text-ink mt-1 truncate">
                       {item.agentAlpha.name} ↔ {item.agentBeta.name}
                     </p>
-                    <p className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                    <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
                       runda {item.currentRound}/{item.maxRounds} · {item.turns.length} wpisów · {item.tokensUsed} tok
                     </p>
                   </button>
@@ -678,22 +678,22 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
         {/* Active Collaboration Room */}
         <section className="lg:col-span-8 space-y-4">
           {!activeSession ? (
-            <div className="bg-white border border-slate-200 rounded-lg p-8 text-sm text-slate-500">
+            <div className="bg-surface border border-line rounded-lg p-8 text-sm text-muted-ink">
               Wybierz sesję współpracy po lewej stronie lub skonfiguruj nową parę agentów Alpha + Beta.
             </div>
           ) : (
-            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+            <div className="bg-surface border border-line rounded-lg p-5 space-y-5">
               {/* Session Header */}
-              <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+              <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
                 <div className="space-y-1 min-w-0">
                   <h3 className="text-base font-semibold break-words">{activeSession.title}</h3>
-                  <p className="text-xs text-slate-600">
-                    <span className="font-semibold text-blue-600">{activeSession.agentAlpha.name}</span>{' '}
+                  <p className="text-xs text-ink">
+                    <span className="font-semibold text-accent">{activeSession.agentAlpha.name}</span>{' '}
                     ({activeSession.agentAlpha.role}) ↔{' '}
-                    <span className="font-semibold text-emerald-600">{activeSession.agentBeta.name}</span>{' '}
+                    <span className="font-semibold text-ok">{activeSession.agentBeta.name}</span>{' '}
                     ({activeSession.agentBeta.role})
                   </p>
-                  <p className="text-xs font-mono tabular-nums text-slate-500">
+                  <p className="text-xs font-mono tabular-nums text-muted-ink">
                     ID: {activeSession.id} · Sesja MCP: {activeSession.sessionId} · Stan: <strong>{activeSession.status}</strong> · Runda:{' '}
                     {activeSession.currentRound}/{activeSession.maxRounds} · Tokeny: {activeSession.tokensUsed}/
                     {activeSession.maxTokenBudget}
@@ -704,17 +704,17 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   <button
                     type="button"
                     onClick={() => onNavigate('interaction-log', activeSession.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
                   >
-                    <MessageSquareText className="w-3.5 h-3.5 text-blue-600" />
+                    <MessageSquareText className="w-3.5 h-3.5 text-accent" />
                     Log Interakcji ({activeSession.id})
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('timeline', activeSession.sessionId)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
                   >
-                    <History className="w-3.5 h-3.5 text-blue-600" />
+                    <History className="w-3.5 h-3.5 text-accent" />
                     Oś czasu (Timeline)
                   </button>
 
@@ -723,7 +723,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                       type="button"
                       disabled={activeSession.status === 'cancelling'}
                       onClick={() => void handleCancelSession(activeSession.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-red-600 hover:bg-red-500 text-white disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
                     >
                       <Square className="w-3.5 h-3.5" />
                       {activeSession.status === 'cancelling' ? 'Zatrzymywanie (cancelling)…' : 'Anuluj współpracę'}
@@ -733,24 +733,24 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
               </div>
 
               {/* Problem Prompt */}
-              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs">
-                <span className="font-semibold text-slate-700">Wspólny cel sesji: </span>
-                <span className="text-slate-600 whitespace-pre-wrap">{activeSession.problemPrompt}</span>
+              <div className="p-3 rounded-md bg-raised border border-line text-xs">
+                <span className="font-semibold text-ink">Wspólny cel sesji: </span>
+                <span className="text-ink whitespace-pre-wrap">{activeSession.problemPrompt}</span>
               </div>
 
               {/* Inline Approval Gate if awaiting_approval */}
               {activeSession.status === 'awaiting_approval' && activeSession.pendingApprovalId && (
-                <div className="p-4 rounded-md bg-amber-50 border border-amber-300 space-y-3">
+                <div className="p-4 rounded-md bg-warn-soft border border-warn space-y-3">
                   <div className="flex items-start gap-2.5">
-                    <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <ShieldAlert className="w-5 h-5 text-warn shrink-0 mt-0.5" />
                     <div className="text-xs space-y-1">
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-ink">
                         Współpraca wstrzymana na Bramce Zgód ({activeSession.pendingApprovalId})
                       </p>
                       {(selectedDetail?.approvals ?? [])
                         .filter((a) => a.id === activeSession.pendingApprovalId)
                         .map((a) => (
-                          <div key={a.id} className="space-y-1 text-slate-700">
+                          <div key={a.id} className="space-y-1 text-ink">
                             <p>{a.reason}</p>
                             <p className="font-mono break-all">
                               Agent: {a.agent} · Narzędzie: {a.tool} · sha256:{a.paramsHash.slice(0, 14)} · Argumenty:{' '}
@@ -764,14 +764,14 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                     <button
                       type="button"
                       onClick={() => void handleInlineApproval(activeSession.pendingApprovalId!, 'approved')}
-                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent cursor-pointer"
                     >
                       Zatwierdź i wznów współpracę
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleInlineApproval(activeSession.pendingApprovalId!, 'rejected')}
-                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent cursor-pointer"
                     >
                       Odrzuć wywołanie narzędzia
                     </button>
@@ -780,7 +780,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
               )}
 
               {activeSession.errorReason && (
-                <div className="p-3.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+                <div className="p-3.5 rounded-md bg-danger-soft border border-danger-soft text-xs text-danger flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div>
                     <p className="font-semibold">Przyczyna przerwania współpracy:</p>
@@ -792,14 +792,14 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
               {/* Chronological Multi-Agent Dialogue & Tool Exchange Stream */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <h4 className="font-semibold text-slate-700">
+                  <h4 className="font-semibold text-ink">
                     Strumień wymiany rozumowania i narzędzi MCP ({activeSession.turns.length})
                   </h4>
                   {!stickToBottom && (
                     <button
                       type="button"
                       onClick={() => setStickToBottom(true)}
-                      className="text-blue-600 underline cursor-pointer"
+                      className="text-accent underline cursor-pointer"
                     >
                       Przewiń do najnowszych wpisów
                     </button>
@@ -809,10 +809,10 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                 <div
                   ref={streamContainerRef}
                   onScroll={handleStreamScroll}
-                  className="max-h-[460px] overflow-y-auto rounded-md bg-slate-50 border border-slate-200 p-4 space-y-3 select-text"
+                  className="max-h-[460px] overflow-y-auto rounded-md bg-raised border border-line p-4 space-y-3 select-text"
                 >
                   {activeSession.turns.length === 0 ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted-ink">
                       Inicjalizacja wspólnej sesji MCP dla agentów…
                     </p>
                   ) : (
@@ -822,29 +822,29 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                       const isOperator = turn.speaker === 'operator'
                       const isTool = turn.kind === 'tool_call' || turn.kind === 'tool_result'
                       const speakerColor = isAlpha
-                        ? 'text-blue-700'
+                        ? 'text-accent'
                         : isBeta
-                          ? 'text-emerald-700'
+                          ? 'text-ok'
                           : isOperator
-                            ? 'text-amber-700'
-                            : 'text-slate-600'
+                            ? 'text-warn'
+                            : 'text-ink'
 
                       return (
                         <div
                           key={turn.index}
-                          className="p-3.5 rounded-md bg-white border border-slate-200 space-y-1.5 text-xs"
+                          className="p-3.5 rounded-md bg-surface border border-line space-y-1.5 text-xs"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              {isTool && <Terminal className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                              {isTool && <Terminal className="w-3.5 h-3.5 text-muted-ink shrink-0" />}
                               <span className={`font-semibold ${speakerColor}`}>{turn.speakerName}</span>
-                              <span className="text-slate-400">·</span>
-                              <span className="font-mono text-[11px] text-slate-500">
+                              <span className="text-muted-ink">·</span>
+                              <span className="font-mono text-[11px] text-muted-ink">
                                 runda {turn.round} · {turn.kind}
                                 {turn.tool ? ` (${turn.tool})` : ''}
                               </span>
                             </div>
-                            <span className="font-mono tabular-nums text-[11px] text-slate-400">
+                            <span className="font-mono tabular-nums text-[11px] text-muted-ink">
                               {formatTimestamp(turn.ts)}
                               {turn.durationMs !== undefined ? ` · ${turn.durationMs} ms` : ''}
                               {turn.tokens ? ` · ${turn.tokens} tok` : ''}
@@ -852,7 +852,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                           </div>
 
                           {turn.argsSummary && (
-                            <pre tabIndex={0} className="p-2 rounded bg-slate-900 text-slate-200 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-all">
+                            <pre tabIndex={0} className="p-2 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-all">
                               args: {turn.argsSummary}
                             </pre>
                           )}
@@ -860,8 +860,8 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                           <div
                             className={
                               isTool
-                                ? 'p-2.5 rounded bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words max-h-52 overflow-y-auto'
-                                : 'text-slate-700 whitespace-pre-wrap leading-relaxed break-words'
+                                ? 'p-2.5 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words max-h-52 overflow-y-auto'
+                                : 'text-ink whitespace-pre-wrap leading-relaxed break-words'
                             }
                           >
                             {turn.content}
@@ -875,20 +875,20 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
 
               {/* Final Shared Synthesis */}
               {activeSession.sharedSynthesis && (
-                <div className="p-4 rounded-md bg-emerald-50/70 border border-emerald-300 space-y-2 text-xs">
-                  <div className="flex items-center gap-2 font-semibold text-emerald-900">
+                <div className="p-4 rounded-md bg-ok-soft/70 border border-ok space-y-2 text-xs">
+                  <div className="flex items-center gap-2 font-semibold text-ok">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
                     <span>Uzgodniona synteza końcowa zespołu ({activeSession.agentAlpha.name} + {activeSession.agentBeta.name})</span>
                   </div>
-                  <div className="text-slate-800 whitespace-pre-wrap leading-relaxed">
+                  <div className="text-ink whitespace-pre-wrap leading-relaxed">
                     {activeSession.sharedSynthesis}
                   </div>
                 </div>
               )}
 
               {/* Live Mid-Session Operator Steering Bar */}
-              <form onSubmit={handleSendOperatorMessage} className="pt-3 border-t border-slate-200 flex items-center gap-2">
-                <MessageSquarePlus className="w-4 h-4 text-slate-400 shrink-0" />
+              <form onSubmit={handleSendOperatorMessage} className="pt-3 border-t border-line flex items-center gap-2">
+                <MessageSquarePlus className="w-4 h-4 text-muted-ink shrink-0" />
                 <label htmlFor="collab-operator-note" className="sr-only">
                   Wskazówka operatora dla współpracujących agentów
                 </label>
@@ -903,12 +903,12 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                       ? 'Wstrzyknij wskazówkę lub dodatkowe ograniczenie dla kolejnej tury agenta…'
                       : 'Sesja zakończona — wskazówki na żywo dostępne podczas aktywnej współpracy'
                   }
-                  className="flex-1 px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300 disabled:opacity-50"
+                  className="flex-1 px-3 py-2 text-xs rounded-md bg-raised border border-line disabled:opacity-50"
                 />
                 <button
                   type="submit"
                   disabled={!isSessionActive || sendingMessage || operatorMessage.trim().length < 2}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   Wyślij wskazówkę

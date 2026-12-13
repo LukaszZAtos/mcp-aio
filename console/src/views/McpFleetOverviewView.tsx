@@ -60,12 +60,12 @@ function getSampleBarHeightClass(sample: McpFleetHeartbeatSample): string {
 
 function getSampleBarColorClass(sample: McpFleetHeartbeatSample): string {
   if (sample.status === 'disconnected' || sample.rttMs === null) {
-    return 'bg-red-500'
+    return 'bg-danger'
   }
   if (sample.status === 'high_latency') {
-    return 'bg-amber-500'
+    return 'bg-warn'
   }
-  return 'bg-emerald-500'
+  return 'bg-ok'
 }
 
 export function McpFleetOverviewView({
@@ -384,26 +384,26 @@ export function McpFleetOverviewView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="p-5 rounded-lg bg-white border border-slate-200 flex flex-wrap items-start justify-between gap-4">
+      <div className="p-5 rounded-lg bg-surface border border-line flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5 max-w-3xl">
           <div className="flex flex-wrap items-center gap-2">
-            <Globe className="w-5 h-5 text-blue-600" />
-            <h1 className="text-base font-semibold text-slate-900">
+            <Globe className="w-5 h-5 text-accent" />
+            <h1 className="text-base font-semibold text-ink">
               Przegląd Floty Serwerów MCP (MCP Fleet Overview)
             </h1>
-            <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-blue-500/15 text-blue-700 border border-blue-500/30">
+            <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-accent/15 text-accent border border-accent/30">
               Stdio + Streamable HTTP + Mostek MCP
             </span>
             <span
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-mono rounded border ${
                 livePollingEnabled
-                  ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
-                  : 'bg-slate-200 text-slate-600 border-slate-300'
+                  ? 'bg-ok/15 text-ok border-ok/30'
+                  : 'bg-raised text-ink border-line'
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  livePollingEnabled ? 'bg-emerald-500 animate-ping' : 'bg-slate-400'
+                  livePollingEnabled ? 'bg-ok animate-ping' : 'bg-raised'
                 }`}
               />
               {livePollingEnabled
@@ -411,7 +411,7 @@ export function McpFleetOverviewView({
                 : 'Real-Time Heartbeat Monitor: PAUSED'}
             </span>
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <p className="text-xs text-ink leading-relaxed">
             Centralny widok operacyjny agregujący aktywne połączenia z serwerami MCP, monitorujący w czasie rzeczywistym opóźnienie pulsu (Heartbeat RTT Latency), automatycznie alarmujący o rozłączeniu dowolnego serwera MCP oraz zestawiający Success Rate (%) i latencję dla każdego narzędzia.
           </p>
         </div>
@@ -421,7 +421,7 @@ export function McpFleetOverviewView({
             type="button"
             disabled={pollingHeartbeat}
             onClick={() => void executeHeartbeatPoll(false)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
           >
             <HeartPulse className={`w-3.5 h-3.5 ${pollingHeartbeat ? 'animate-ping' : ''}`} />
             {pollingHeartbeat ? 'Odpytywanie Heartbeat…' : 'Odpytaj Heartbeat Teraz'}
@@ -431,7 +431,7 @@ export function McpFleetOverviewView({
             type="button"
             disabled={probing}
             onClick={() => void handleProbeFleet(selectedServerId)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
           >
             <Radio className={`w-3.5 h-3.5 ${probing ? 'animate-ping' : ''}`} />
             {probing ? 'Sondowanie floty…' : 'Sondowanie Zdrowia Floty (Health Probe)'}
@@ -445,7 +445,7 @@ export function McpFleetOverviewView({
               setTracedToolServerId((prev) => prev ?? firstTool?.serverId)
               setTelemetryDrawerOpen(true)
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-blue-500/40 bg-blue-500/10 text-blue-700 hover:bg-blue-500/20 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 cursor-pointer whitespace-nowrap"
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>Live JSON-RPC Telemetry</span>
@@ -457,7 +457,7 @@ export function McpFleetOverviewView({
               setAuditExportServerScope(selectedServerId)
               setAuditExportModalOpen(true)
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer whitespace-nowrap"
           >
             <FileDown className="w-3.5 h-3.5" />
             <span>Eksportuj Raport Audytowy PDF</span>
@@ -466,9 +466,9 @@ export function McpFleetOverviewView({
           <button
             type="button"
             onClick={() => onNavigate('mcp-catalog')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
           >
-            <Server className="w-3.5 h-3.5 text-indigo-600" />
+            <Server className="w-3.5 h-3.5 text-accent" />
             Katalog, Mostek i Scaffolder MCP
           </button>
 
@@ -476,7 +476,7 @@ export function McpFleetOverviewView({
             type="button"
             disabled={loading}
             onClick={() => void loadFleetOverview()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Odśwież
@@ -489,21 +489,21 @@ export function McpFleetOverviewView({
         <div
           role="alert"
           aria-live="assertive"
-          className="p-4 rounded-lg bg-red-50 border-2 border-red-500/80 space-y-3"
+          className="p-4 rounded-lg bg-danger-soft border-2 border-danger/80 space-y-3"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-2.5">
-              <AlertOctagon className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+              <AlertOctagon className="w-5 h-5 text-danger shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xs font-bold uppercase tracking-wide text-red-900">
+                  <h2 className="text-xs font-bold uppercase tracking-wide text-danger">
                     Automatyczny Alarm Monitora Floty MCP: Wykryto Rozłączenie lub Degradację Serwera ({activeAlerts.length})
                   </h2>
-                  <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-red-600 text-white">
+                  <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-danger text-on-accent">
                     ROZŁĄCZONE SERWERY: {disconnectedCount}
                   </span>
                 </div>
-                <p className="text-xs text-red-800">
+                <p className="text-xs text-danger">
                   Monitor Heartbeat w czasie rzeczywistym wykrył utratę połączenia lub przekroczenie progu SLA RTT dla serwerów MCP. Wywołania narzędzi na rozłączonych węzłach są zagrożone do czasu ponownego zestawienia sesji.
                 </p>
               </div>
@@ -513,7 +513,7 @@ export function McpFleetOverviewView({
               type="button"
               disabled={alertActionBusyId === 'all:reconnect_and_resolve'}
               onClick={() => void handleAlertAction('all', 'reconnect_and_resolve')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-red-600 hover:bg-red-500 text-white disabled:opacity-50 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-danger hover:bg-danger text-on-accent disabled:opacity-50 cursor-pointer shrink-0"
             >
               <PlugZap className="w-3.5 h-3.5" />
               {alertActionBusyId === 'all:reconnect_and_resolve'
@@ -522,7 +522,7 @@ export function McpFleetOverviewView({
             </button>
           </div>
 
-          <div className="divide-y divide-red-200/80 border-t border-red-200 pt-2 space-y-2">
+          <div className="divide-y divide-danger-soft/80 border-t border-danger-soft pt-2 space-y-2">
             {activeAlerts.map((alert) => (
               <div
                 key={alert.alertId}
@@ -533,25 +533,25 @@ export function McpFleetOverviewView({
                     <span
                       className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded uppercase ${
                         alert.severity === 'critical'
-                          ? 'bg-red-600 text-white'
-                          : 'bg-amber-500 text-slate-950'
+                          ? 'bg-danger text-on-accent'
+                          : 'bg-warn text-ink'
                       }`}
                     >
                       {alert.alertKind === 'server_disconnected' ? 'DISCONNECTED' : 'HIGH LATENCY'}
                     </span>
-                    <span className="font-semibold text-red-950">
+                    <span className="font-semibold text-danger">
                       {alert.serverName}
                     </span>
-                    <span className="font-mono text-[11px] text-red-700">
+                    <span className="font-mono text-[11px] text-danger">
                       ({alert.serverId} · {alert.transport})
                     </span>
                     {alert.status === 'acknowledged' && (
-                      <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-amber-500/20 text-amber-800 border border-amber-500/40">
+                      <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-warn/20 text-warn border border-warn/40">
                         POTWIERDZONY (ACKNOWLEDGED)
                       </span>
                     )}
                   </div>
-                  <p className="text-red-800 font-mono text-[11px]">
+                  <p className="text-danger font-mono text-[11px]">
                     Przyczyna: {alert.reason} · Utracone cykle Heartbeat:{' '}
                     <strong>{alert.consecutiveMissedHeartbeats}</strong> · Wykryto:{' '}
                     {formatTimestamp(alert.triggeredAt)}
@@ -564,7 +564,7 @@ export function McpFleetOverviewView({
                       type="button"
                       disabled={alertActionBusyId === `${alert.alertId}:acknowledge`}
                       onClick={() => void handleAlertAction(alert.alertId, 'acknowledge')}
-                      className="px-2.5 py-1 text-[11px] font-medium rounded border border-red-400 text-red-900 hover:bg-red-100 disabled:opacity-50 cursor-pointer"
+                      className="px-2.5 py-1 text-[11px] font-medium rounded border border-danger text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
                     >
                       Potwierdź Alert (Acknowledge)
                     </button>
@@ -573,7 +573,7 @@ export function McpFleetOverviewView({
                     type="button"
                     disabled={alertActionBusyId === `${alert.alertId}:reconnect_and_resolve`}
                     onClick={() => void handleAlertAction(alert.alertId, 'reconnect_and_resolve')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                   >
                     <PlugZap className="w-3 h-3" />
                     Wymuś Reconnect i Przywróć
@@ -588,16 +588,16 @@ export function McpFleetOverviewView({
       {error && (
         <div
           role="alert"
-          className="p-4 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700"
+          className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger"
         >
           {error}
         </div>
       )}
 
       {probeBanner && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-2">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-ok" />
             <span>{probeBanner}</span>
           </div>
           {overview?.lastProbeReceipt && (
@@ -612,78 +612,78 @@ export function McpFleetOverviewView({
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-24 rounded-lg bg-slate-100 animate-pulse" />
+              <div key={n} className="h-24 rounded-lg bg-raised animate-pulse" />
             ))}
           </div>
-          <div className="h-80 rounded-lg bg-slate-100 animate-pulse" />
+          <div className="h-80 rounded-lg bg-raised animate-pulse" />
         </div>
       ) : overview ? (
         <>
           {/* Fleet KPI Summary Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-lg bg-white border border-slate-200 space-y-1">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="p-4 rounded-lg bg-surface border border-line space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-ink">
                 <span>Zarejestrowane Serwery MCP</span>
-                <Server className="w-4 h-4 text-blue-600" />
+                <Server className="w-4 h-4 text-accent" />
               </div>
-              <p className="text-xl font-bold font-mono tabular-nums text-slate-900">
+              <p className="text-xl font-bold font-mono tabular-nums text-ink">
                 {overview.fleetSummary.onlineServersCount} / {overview.fleetSummary.totalRegisteredServers}{' '}
                 <span
                   className={`text-xs font-normal ${
                     disconnectedCount > 0
-                      ? 'text-red-600 font-semibold'
-                      : 'text-emerald-600'
+                      ? 'text-danger font-semibold'
+                      : 'text-ok'
                   }`}
                 >
                   {disconnectedCount > 0 ? `(${disconnectedCount} rozłączony)` : 'online'}
                 </span>
               </p>
-              <p className="text-[11px] font-mono text-slate-500">
+              <p className="text-[11px] font-mono text-muted-ink">
                 Narzędzia w katalogu floty: {overview.fleetSummary.totalRegisteredToolsCount} ({overview.fleetSummary.activeToolsCalledCount} aktywnych)
               </p>
             </div>
 
-            <div className="p-4 rounded-lg bg-white border border-slate-200 space-y-1">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="p-4 rounded-lg bg-surface border border-line space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-ink">
                 <span>Średni Puls Heartbeat RTT</span>
-                <HeartPulse className="w-4 h-4 text-emerald-600" />
+                <HeartPulse className="w-4 h-4 text-ok" />
               </div>
-              <p className="text-xl font-bold font-mono tabular-nums text-slate-900">
+              <p className="text-xl font-bold font-mono tabular-nums text-ink">
                 {overview.heartbeatMonitor?.fleetAvgHeartbeatRttMs ?? 0} ms{' '}
-                <span className="text-xs font-normal text-slate-500">
+                <span className="text-xs font-normal text-muted-ink">
                   (max {overview.heartbeatMonitor?.fleetMaxHeartbeatRttMs ?? 0} ms)
                 </span>
               </p>
-              <p className="text-[11px] font-mono text-slate-500">
+              <p className="text-[11px] font-mono text-muted-ink">
                 Cykle pollingu: {overview.heartbeatMonitor?.totalPollCyclesCount ?? 0} · Aktywne alerty:{' '}
-                <strong className={activeAlerts.length > 0 ? 'text-red-500' : 'text-emerald-500'}>
+                <strong className={activeAlerts.length > 0 ? 'text-danger' : 'text-ok'}>
                   {activeAlerts.length}
                 </strong>
               </p>
             </div>
 
-            <div className="p-4 rounded-lg bg-white border border-slate-200 space-y-1">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="p-4 rounded-lg bg-surface border border-line space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-ink">
                 <span>Skuteczność Wywołań Narzędzi</span>
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <ShieldCheck className="w-4 h-4 text-ok" />
               </div>
-              <p className="text-xl font-bold font-mono tabular-nums text-emerald-600">
+              <p className="text-xl font-bold font-mono tabular-nums text-ok">
                 {overview.fleetSummary.fleetSuccessRatePct}%
               </p>
-              <p className="text-[11px] font-mono tabular-nums text-slate-500">
+              <p className="text-[11px] font-mono tabular-nums text-muted-ink">
                 {overview.fleetSummary.totalSuccessCalls} OK / {overview.fleetSummary.totalToolCalls} wywołań ({overview.fleetSummary.totalErrorCalls} błędów)
               </p>
             </div>
 
-            <div className="p-4 rounded-lg bg-white border border-slate-200 space-y-1">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="p-4 rounded-lg bg-surface border border-line space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-ink">
                 <span>Średnie Opóźnienie na Narzędzie</span>
-                <Clock className="w-4 h-4 text-amber-500" />
+                <Clock className="w-4 h-4 text-warn" />
               </div>
-              <p className="text-xl font-bold font-mono tabular-nums text-slate-900">
+              <p className="text-xl font-bold font-mono tabular-nums text-ink">
                 {overview.fleetSummary.fleetAvgLatencyMs} ms
               </p>
-              <p className="text-[11px] font-mono tabular-nums text-slate-500">
+              <p className="text-[11px] font-mono tabular-nums text-muted-ink">
                 Mediana p50: {overview.fleetSummary.fleetP50LatencyMs} ms · p95: {overview.fleetSummary.fleetP95LatencyMs} ms
               </p>
             </div>
@@ -691,19 +691,19 @@ export function McpFleetOverviewView({
 
           {/* Real-Time MCP Server Analytics Panel (Tool Invocation Frequency & Error Rates per MCP Server) */}
           {overview.serverAnalytics && (
-            <div className="p-5 rounded-lg bg-white border border-slate-200 space-y-4">
+            <div className="p-5 rounded-lg bg-surface border border-line space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <BarChart3 className="w-4 h-4 text-indigo-600" />
-                    <h2 className="text-sm font-semibold text-slate-900">
+                    <BarChart3 className="w-4 h-4 text-accent" />
+                    <h2 className="text-sm font-semibold text-ink">
                       Analityka Serwerów MCP w Czasie Rzeczywistym (Tool Invocation Frequency & Error Rates per Server)
                     </h2>
-                    <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-indigo-500/15 text-indigo-700 border border-indigo-500/30">
+                    <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-accent/15 text-accent border border-accent/30">
                       Okno: {overview.serverAnalytics.windowMinutes} min · Live Sync
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-ink">
                     Rozbicie częstotliwości wywołań narzędzi (invocations/min, udział we flocie, rozkład czasowy i najaktywniejsze narzędzia) oraz wskaźników błędów (JSON-RPC protocol, timeout, policy block) dla każdego serwera MCP.
                   </p>
                 </div>
@@ -713,7 +713,7 @@ export function McpFleetOverviewView({
                     value={analyticsServerFilter}
                     onChange={(e) => setAnalyticsServerFilter(e.target.value)}
                     aria-label="Filtruj analitykę według serwera MCP"
-                    className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300 font-mono"
+                    className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line font-mono"
                   >
                     <option value="all">
                       Wszystkie serwery MCP ({overview.serverAnalytics.servers.length})
@@ -729,7 +729,7 @@ export function McpFleetOverviewView({
                     type="button"
                     disabled={refreshingAnalytics}
                     onClick={() => void handleRefreshServerAnalytics()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${refreshingAnalytics ? 'animate-spin' : ''}`}
@@ -743,7 +743,7 @@ export function McpFleetOverviewView({
                       setAuditExportServerScope(analyticsServerFilter)
                       setAuditExportModalOpen(true)
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                   >
                     <FileDown className="w-3.5 h-3.5" />
                     Eksportuj PDF z Analityką i JSON-RPC
@@ -752,49 +752,49 @@ export function McpFleetOverviewView({
               </div>
 
               {/* Fleet Analytics Totals Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3 rounded-lg bg-raised border border-line text-xs">
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-slate-500">Łączna Częstotliwość Floty</span>
-                  <div className="font-mono font-bold text-base text-indigo-600">
+                  <span className="text-[11px] text-muted-ink">Łączna Częstotliwość Floty</span>
+                  <div className="font-mono font-bold text-base text-accent">
                     {overview.serverAnalytics.fleetTotals.fleetInvocationsPerMin} wyw./min
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500">
+                  <div className="text-[11px] font-mono text-muted-ink">
                     Suma wywołań: {overview.serverAnalytics.fleetTotals.totalInvocations}
                   </div>
                 </div>
 
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-slate-500">Wskaźnik Błędów Floty (Error Rate)</span>
+                  <span className="text-[11px] text-muted-ink">Wskaźnik Błędów Floty (Error Rate)</span>
                   <div
                     className={`font-mono font-bold text-base ${
                       overview.serverAnalytics.fleetTotals.fleetErrorRatePct > 10
-                        ? 'text-red-600'
-                        : 'text-emerald-600'
+                        ? 'text-danger'
+                        : 'text-ok'
                     }`}
                   >
                     {overview.serverAnalytics.fleetTotals.fleetErrorRatePct}%
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500">
+                  <div className="text-[11px] font-mono text-muted-ink">
                     Łącznie błędów: {overview.serverAnalytics.fleetTotals.totalErrors}
                   </div>
                 </div>
 
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-slate-500">Najwyższa Częstotliwość Wywołań</span>
-                  <div className="font-semibold text-slate-900 truncate">
+                  <span className="text-[11px] text-muted-ink">Najwyższa Częstotliwość Wywołań</span>
+                  <div className="font-semibold text-ink truncate">
                     {overview.serverAnalytics.fleetTotals.highestFrequencyServerName}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500">
+                  <div className="text-[11px] font-mono text-muted-ink">
                     ID: {overview.serverAnalytics.fleetTotals.highestFrequencyServerId}
                   </div>
                 </div>
 
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-slate-500">Najwyższy Wskaźnik Błędów</span>
-                  <div className="font-semibold text-slate-900 truncate">
+                  <span className="text-[11px] text-muted-ink">Najwyższy Wskaźnik Błędów</span>
+                  <div className="font-semibold text-ink truncate">
                     {overview.serverAnalytics.fleetTotals.highestErrorRateServerName}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500">
+                  <div className="text-[11px] font-mono text-muted-ink">
                     ID: {overview.serverAnalytics.fleetTotals.highestErrorRateServerId}
                   </div>
                 </div>
@@ -810,30 +810,30 @@ export function McpFleetOverviewView({
                   .map((srv: McpFleetServerAnalyticsEntry) => (
                     <div
                       key={srv.serverId}
-                      className="p-4 rounded-lg bg-slate-50/70 border border-slate-200 space-y-3.5"
+                      className="p-4 rounded-lg bg-raised/70 border border-line space-y-3.5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="space-y-0.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-slate-900">
+                            <span className="text-xs font-bold text-ink">
                               {srv.serverName}
                             </span>
-                            <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-slate-200 text-slate-700">
+                            <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-raised text-ink">
                               {srv.transport}
                             </span>
                             <span
                               className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded uppercase ${
                                 srv.healthStatus === 'healthy'
-                                  ? 'bg-emerald-500/15 text-emerald-700'
+                                  ? 'bg-ok/15 text-ok'
                                   : srv.healthStatus === 'degraded'
-                                    ? 'bg-amber-500/15 text-amber-700'
-                                    : 'bg-red-500/15 text-red-700'
+                                    ? 'bg-warn/15 text-warn'
+                                    : 'bg-danger/15 text-danger'
                               }`}
                             >
                               {srv.healthStatus}
                             </span>
                           </div>
-                          <div className="text-[11px] font-mono text-slate-500">
+                          <div className="text-[11px] font-mono text-muted-ink">
                             {srv.serverId} · Aktywne narzędzia: {srv.activeToolsInvokedCount}/
                             {srv.registeredToolsCount} ({srv.toolUtilizationPct}% użycia)
                           </div>
@@ -846,7 +846,7 @@ export function McpFleetOverviewView({
                               setAuditExportServerScope(srv.serverId)
                               setAuditExportModalOpen(true)
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono font-semibold rounded border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 hover:bg-indigo-500/20 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono font-semibold rounded border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 cursor-pointer"
                           >
                             <FileDown className="w-3 h-3" />
                             <span>Audyt PDF</span>
@@ -856,66 +856,66 @@ export function McpFleetOverviewView({
 
                       {/* Frequency & Error Rate KPI Row */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                        <div className="p-2 rounded bg-white border border-slate-200">
-                          <div className="text-[10px] text-slate-500">Wywołania (Share)</div>
-                          <div className="font-bold text-slate-900">
+                        <div className="p-2 rounded bg-surface border border-line">
+                          <div className="text-[10px] text-muted-ink">Wywołania (Share)</div>
+                          <div className="font-bold text-ink">
                             {srv.totalInvocations}{' '}
-                            <span className="text-[10px] font-normal text-indigo-600">
+                            <span className="text-[10px] font-normal text-accent">
                               ({srv.fleetInvocationSharePct}%)
                             </span>
                           </div>
                         </div>
 
-                        <div className="p-2 rounded bg-white border border-slate-200">
-                          <div className="text-[10px] text-slate-500">Częstotliwość / Peak</div>
-                          <div className="font-bold text-blue-600">
+                        <div className="p-2 rounded bg-surface border border-line">
+                          <div className="text-[10px] text-muted-ink">Częstotliwość / Peak</div>
+                          <div className="font-bold text-accent">
                             {srv.invocationsPerMin}/m{' '}
-                            <span className="text-[10px] font-normal text-slate-500">
+                            <span className="text-[10px] font-normal text-muted-ink">
                               (max {srv.peakInvocationsPerMin})
                             </span>
                           </div>
                         </div>
 
-                        <div className="p-2 rounded bg-white border border-slate-200">
-                          <div className="text-[10px] text-slate-500">Error Rate (%)</div>
+                        <div className="p-2 rounded bg-surface border border-line">
+                          <div className="text-[10px] text-muted-ink">Error Rate (%)</div>
                           <div
                             className={`font-bold ${
                               srv.errorRatePct > 10
-                                ? 'text-red-600'
+                                ? 'text-danger'
                                 : srv.errorRatePct > 0
-                                  ? 'text-amber-600'
-                                  : 'text-emerald-600'
+                                  ? 'text-warn'
+                                  : 'text-ok'
                             }`}
                           >
                             {srv.errorRatePct}% ({srv.failedInvocations} err)
                           </div>
                         </div>
 
-                        <div className="p-2 rounded bg-white border border-slate-200">
-                          <div className="text-[10px] text-slate-500">Latencja Śr / p95</div>
-                          <div className="font-bold text-slate-900">
+                        <div className="p-2 rounded bg-surface border border-line">
+                          <div className="text-[10px] text-muted-ink">Latencja Śr / p95</div>
+                          <div className="font-bold text-ink">
                             {srv.avgLatencyMs} / {srv.p95LatencyMs} ms
                           </div>
                         </div>
                       </div>
 
                       {/* Error Rate Classification Breakdown */}
-                      <div className="p-2.5 rounded bg-white border border-slate-200 space-y-1.5">
+                      <div className="p-2.5 rounded bg-surface border border-line space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                          <span className="font-semibold text-slate-700">
+                          <span className="font-semibold text-ink">
                             Rozkład Błędów Serwera (Error Breakdown):
                           </span>
                           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
-                            <span className="px-1.5 py-0.5 rounded bg-red-500/15 text-red-700">
+                            <span className="px-1.5 py-0.5 rounded bg-danger/15 text-danger">
                               JSON-RPC Protocol: {srv.errorBreakdown.rpcProtocolErrorsCount}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700">
+                            <span className="px-1.5 py-0.5 rounded bg-warn/15 text-warn">
                               Timeouts: {srv.errorBreakdown.timeoutErrorsCount}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-700">
+                            <span className="px-1.5 py-0.5 rounded bg-accent/15 text-accent">
                               Policy Blocks: {srv.errorBreakdown.policyBlockErrorsCount}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+                            <span className="px-1.5 py-0.5 rounded bg-raised text-ink">
                               Validation: {srv.errorBreakdown.validationErrorsCount}
                             </span>
                           </div>
@@ -926,17 +926,17 @@ export function McpFleetOverviewView({
                           {srv.invocationTimelineBuckets.map((bucket) => (
                             <div
                               key={bucket.bucketLabel}
-                              className="flex-1 p-1.5 rounded bg-slate-50 border border-slate-200/70 text-center font-mono"
+                              className="flex-1 p-1.5 rounded bg-raised border border-line/70 text-center font-mono"
                             >
-                              <div className="text-[9px] text-slate-400">{bucket.bucketLabel}</div>
-                              <div className="text-[11px] font-semibold text-slate-800">
+                              <div className="text-[9px] text-muted-ink">{bucket.bucketLabel}</div>
+                              <div className="text-[11px] font-semibold text-ink">
                                 {bucket.invocationsCount} wyw.
                               </div>
                               <div
                                 className={`text-[9px] ${
                                   bucket.errorCallsCount > 0
-                                    ? 'text-red-500 font-semibold'
-                                    : 'text-emerald-600'
+                                    ? 'text-danger font-semibold'
+                                    : 'text-ok'
                                 }`}
                               >
                                 {bucket.errorCallsCount} err ({bucket.errorRatePct}%)
@@ -948,16 +948,16 @@ export function McpFleetOverviewView({
 
                       {/* Top Invoked Tools per Server */}
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <div className="flex items-center justify-between text-[11px] text-muted-ink">
                           <span className="font-semibold flex items-center gap-1">
-                            <TrendingUp className="w-3 h-3 text-blue-500" />
+                            <TrendingUp className="w-3 h-3 text-accent" />
                             Najczęściej Wywoływane Narzędzia na Serwerze ({srv.topInvokedTools.length})
                           </span>
                           <span className="font-mono text-[10px]">
                             Kliknij narzędzie, aby zbadać ramki JSON-RPC 2.0
                           </span>
                         </div>
-                        <div className="divide-y divide-slate-200 rounded border border-slate-200 bg-white">
+                        <div className="divide-y divide-line rounded border border-line bg-surface">
                           {srv.topInvokedTools.slice(0, 4).map((tool) => (
                             <div
                               key={tool.toolName}
@@ -971,29 +971,29 @@ export function McpFleetOverviewView({
                                     setTracedToolServerId(srv.serverId)
                                     setTelemetryDrawerOpen(true)
                                   }}
-                                  className="font-semibold text-blue-600 hover:underline truncate cursor-pointer"
+                                  className="font-semibold text-accent hover:underline truncate cursor-pointer"
                                 >
                                   {tool.toolName}
                                 </button>
-                                <span className="text-[10px] text-slate-400">({tool.toolGroup})</span>
+                                <span className="text-[10px] text-muted-ink">({tool.toolGroup})</span>
                               </div>
                               <div className="flex items-center gap-3 text-[11px] tabular-nums">
-                                <span className="text-slate-800 font-semibold">
+                                <span className="text-ink font-semibold">
                                   {tool.invocationsCount} wyw. ({tool.serverInvocationSharePct}%)
                                 </span>
-                                <span className="text-blue-600">
+                                <span className="text-accent">
                                   {tool.invocationsPerMin}/m
                                 </span>
                                 <span
                                   className={
                                     tool.errorRatePct > 0
-                                      ? 'text-red-600 font-semibold'
-                                      : 'text-emerald-600'
+                                      ? 'text-danger font-semibold'
+                                      : 'text-ok'
                                   }
                                 >
                                   {tool.errorRatePct}% err
                                 </span>
-                                <span className="text-slate-500">{tool.avgLatencyMs} ms</span>
+                                <span className="text-muted-ink">{tool.avgLatencyMs} ms</span>
                               </div>
                             </div>
                           ))}
@@ -1007,22 +1007,22 @@ export function McpFleetOverviewView({
 
           {/* Real-Time Server Heartbeat Latency & Disconnect Polling Monitor */}
           {overview.heartbeatMonitor && (
-            <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-surface border border-line rounded-lg overflow-hidden">
+              <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <HeartPulse className="w-4 h-4 text-emerald-600" />
-                    <h2 className="text-xs font-semibold text-slate-900">
+                    <HeartPulse className="w-4 h-4 text-ok" />
+                    <h2 className="text-xs font-semibold text-ink">
                       Monitor Pulsu w Czasie Rzeczywistym (Real-Time Server Heartbeat Latency & Disconnect Monitor)
                     </h2>
-                    <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-100 text-slate-600">
+                    <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-raised text-ink">
                       Cykl #{overview.heartbeatMonitor.totalPollCyclesCount} · Ostatni puls:{' '}
                       {overview.heartbeatMonitor.lastPollAt
                         ? formatTimestamp(overview.heartbeatMonitor.lastPollAt)
                         : '—'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted-ink">
                     Ciągłe odpytywanie (polling) opóźnienia RTT dla każdego serwera MCP we flocie z automatycznym wyzwalaniem alarmu przy utracie połączenia (DISCONNECTED) lub przekroczeniu progu latencji ({latencyThresholdInput} ms).
                   </p>
                 </div>
@@ -1038,8 +1038,8 @@ export function McpFleetOverviewView({
                     }
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium border cursor-pointer ${
                       livePollingEnabled
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700'
-                        : 'bg-slate-100 border-slate-300 text-slate-700'
+                        ? 'bg-ok/15 border-ok/40 text-ok'
+                        : 'bg-raised border-line text-ink'
                     }`}
                   >
                     {livePollingEnabled ? (
@@ -1055,7 +1055,7 @@ export function McpFleetOverviewView({
                     )}
                   </button>
 
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-ink">
                     <span>Interwał:</span>
                     <select
                       value={pollIntervalMs}
@@ -1065,7 +1065,7 @@ export function McpFleetOverviewView({
                         })
                       }
                       aria-label="Interwał odpytywania Heartbeat"
-                      className="px-2 py-1 text-xs font-mono rounded bg-slate-50 border border-slate-300 text-slate-900"
+                      className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line text-ink"
                     >
                       <option value={3000}>co 3 s</option>
                       <option value={5000}>co 5 s</option>
@@ -1074,7 +1074,7 @@ export function McpFleetOverviewView({
                     </select>
                   </label>
 
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-ink">
                     <span>Próg alertu RTT:</span>
                     <select
                       value={latencyThresholdInput}
@@ -1084,7 +1084,7 @@ export function McpFleetOverviewView({
                         })
                       }
                       aria-label="Próg alertu opóźnienia Heartbeat RTT"
-                      className="px-2 py-1 text-xs font-mono rounded bg-slate-50 border border-slate-300 text-slate-900"
+                      className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line text-ink"
                     >
                       <option value={150}>150 ms</option>
                       <option value={250}>250 ms</option>
@@ -1106,10 +1106,10 @@ export function McpFleetOverviewView({
                       key={series.serverId}
                       className={`p-4 rounded-lg border space-y-3 ${
                         isDisconnected
-                          ? 'bg-red-50/60 border-red-400'
+                          ? 'bg-danger-soft/60 border-danger'
                           : isHighLatency
-                            ? 'bg-amber-50/50 border-amber-400'
-                            : 'bg-slate-50/70 border-slate-200'
+                            ? 'bg-warn-soft/50 border-warn'
+                            : 'bg-raised/70 border-line'
                       }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1118,20 +1118,20 @@ export function McpFleetOverviewView({
                             <span
                               className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                                 isDisconnected
-                                  ? 'bg-red-500 animate-ping'
+                                  ? 'bg-danger animate-ping'
                                   : isHighLatency
-                                    ? 'bg-amber-500'
-                                    : 'bg-emerald-500'
+                                    ? 'bg-warn'
+                                    : 'bg-ok'
                               }`}
                             />
-                            <span className="text-xs font-semibold text-slate-900 truncate">
+                            <span className="text-xs font-semibold text-ink truncate">
                               {series.serverName}
                             </span>
-                            <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-slate-200/80 text-slate-700">
+                            <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-raised/80 text-ink">
                               {series.transport}
                             </span>
                           </div>
-                          <p className="text-[11px] font-mono text-slate-500 truncate">
+                          <p className="text-[11px] font-mono text-muted-ink truncate">
                             {series.serverId} · {series.endpointOrCommand}
                           </p>
                         </div>
@@ -1139,10 +1139,10 @@ export function McpFleetOverviewView({
                         <span
                           className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded uppercase shrink-0 ${
                             isDisconnected
-                              ? 'bg-red-600 text-white'
+                              ? 'bg-danger text-on-accent'
                               : isHighLatency
-                                ? 'bg-amber-500/20 text-amber-800 border border-amber-500/40'
-                                : 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30'
+                                ? 'bg-warn/20 text-warn border border-warn/40'
+                                : 'bg-ok/15 text-ok border border-ok/30'
                           }`}
                         >
                           {isDisconnected
@@ -1155,42 +1155,42 @@ export function McpFleetOverviewView({
 
                       {/* Heartbeat RTT Metrics */}
                       <div className="grid grid-cols-4 gap-2 text-[11px] font-mono tabular-nums">
-                        <div className="p-2 rounded bg-white border border-slate-200/80">
-                          <span className="text-[10px] text-slate-500 block">Ostatni RTT</span>
+                        <div className="p-2 rounded bg-surface border border-line/80">
+                          <span className="text-[10px] text-muted-ink block">Ostatni RTT</span>
                           <strong
                             className={
                               isDisconnected
-                                ? 'text-red-600'
+                                ? 'text-danger'
                                 : isHighLatency
-                                  ? 'text-amber-600'
-                                  : 'text-emerald-600'
+                                  ? 'text-warn'
+                                  : 'text-ok'
                             }
                           >
                             {series.lastRttMs !== null ? `${series.lastRttMs} ms` : 'TIMEOUT'}
                           </strong>
                         </div>
 
-                        <div className="p-2 rounded bg-white border border-slate-200/80">
-                          <span className="text-[10px] text-slate-500 block">Min / Śr / Max</span>
-                          <strong className="text-slate-900">
+                        <div className="p-2 rounded bg-surface border border-line/80">
+                          <span className="text-[10px] text-muted-ink block">Min / Śr / Max</span>
+                          <strong className="text-ink">
                             {series.minRttMs}/{series.avgRttMs}/{series.maxRttMs}ms
                           </strong>
                         </div>
 
-                        <div className="p-2 rounded bg-white border border-slate-200/80">
-                          <span className="text-[10px] text-slate-500 block">Jitter RTT</span>
-                          <strong className="text-slate-900">
+                        <div className="p-2 rounded bg-surface border border-line/80">
+                          <span className="text-[10px] text-muted-ink block">Jitter RTT</span>
+                          <strong className="text-ink">
                             ±{series.jitterMs} ms
                           </strong>
                         </div>
 
-                        <div className="p-2 rounded bg-white border border-slate-200/80">
-                          <span className="text-[10px] text-slate-500 block">Uptime Pulsu</span>
+                        <div className="p-2 rounded bg-surface border border-line/80">
+                          <span className="text-[10px] text-muted-ink block">Uptime Pulsu</span>
                           <strong
                             className={
                               series.uptimePct >= 95
-                                ? 'text-emerald-600'
-                                : 'text-amber-600'
+                                ? 'text-ok'
+                                : 'text-warn'
                             }
                           >
                             {series.uptimePct}%
@@ -1200,13 +1200,13 @@ export function McpFleetOverviewView({
 
                       {/* Rolling Heartbeat Latency Sparkbars */}
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                        <div className="flex items-center justify-between text-[10px] font-mono text-muted-ink">
                           <span>Historia próbek Heartbeat RTT ({series.recentSamples.length} ostatnich cykli)</span>
                           <span>
                             Błędy z rzędu: {series.consecutiveFailures}
                           </span>
                         </div>
-                        <div className="h-9 px-2 py-1 rounded bg-white border border-slate-200/80 flex items-end gap-1 overflow-hidden">
+                        <div className="h-9 px-2 py-1 rounded bg-surface border border-line/80 flex items-end gap-1 overflow-hidden">
                           {series.recentSamples.map((sample) => (
                             <div
                               key={sample.sampleId}
@@ -1222,8 +1222,8 @@ export function McpFleetOverviewView({
                       </div>
 
                       {/* Connection Fault Drill & Recovery Controls */}
-                      <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 text-[11px]">
-                        <span className="font-mono text-[10px] text-slate-500">
+                      <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 text-[11px]">
+                        <span className="font-mono text-[10px] text-muted-ink">
                           Test automatycznego wykrywania awarii połączenia:
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1232,7 +1232,7 @@ export function McpFleetOverviewView({
                               type="button"
                               disabled={faultActionBusyId === `${series.serverId}:reconnect`}
                               onClick={() => void handleSimulateFault(series.serverId, 'reconnect')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                             >
                               <PlugZap className="w-3 h-3" />
                               Przywróć Połączenie (Reconnect)
@@ -1245,7 +1245,7 @@ export function McpFleetOverviewView({
                                 onClick={() =>
                                   void handleSimulateFault(series.serverId, 'latency_spike')
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-amber-400/80 text-amber-800 hover:bg-amber-50 disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-warn/80 text-warn hover:bg-warn-soft disabled:opacity-50 cursor-pointer"
                               >
                                 <Zap className="w-3 h-3" />
                                 Test Skoku Latencji
@@ -1256,7 +1256,7 @@ export function McpFleetOverviewView({
                                 onClick={() =>
                                   void handleSimulateFault(series.serverId, 'disconnect')
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-danger text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
                               >
                                 <WifiOff className="w-3 h-3" />
                                 Symuluj Rozłączenie
@@ -1272,10 +1272,10 @@ export function McpFleetOverviewView({
 
               {/* Recent Disconnect Alerts Audit Log */}
               {overview.heartbeatMonitor.recentAlertsHistory.length > 0 && (
-                <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/50 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-slate-500">
-                    <span className="font-semibold flex items-center gap-1.5 text-slate-700">
-                      <BellRing className="w-3.5 h-3.5 text-amber-500" />
+                <div className="px-4 py-3 border-t border-line bg-raised/50 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] text-muted-ink">
+                    <span className="font-semibold flex items-center gap-1.5 text-ink">
+                      <BellRing className="w-3.5 h-3.5 text-warn" />
                       Dziennik Zdarzeń Alertów Rozłączenia i Latencji ({overview.heartbeatMonitor.recentAlertsHistory.length})
                     </span>
                     <span className="font-mono text-[10px]">
@@ -1286,30 +1286,30 @@ export function McpFleetOverviewView({
                     {overview.heartbeatMonitor.recentAlertsHistory.slice(0, 4).map((hist) => (
                       <div
                         key={hist.alertId}
-                        className="p-2 rounded bg-white border border-slate-200 flex items-center justify-between gap-2 text-[11px]"
+                        className="p-2 rounded bg-surface border border-line flex items-center justify-between gap-2 text-[11px]"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span
                               className={`px-1.5 py-0.5 text-[9px] font-mono font-bold rounded uppercase ${
                                 hist.status === 'resolved'
-                                  ? 'bg-emerald-500/15 text-emerald-700'
+                                  ? 'bg-ok/15 text-ok'
                                   : hist.status === 'acknowledged'
-                                    ? 'bg-amber-500/15 text-amber-700'
-                                    : 'bg-red-500/15 text-red-700'
+                                    ? 'bg-warn/15 text-warn'
+                                    : 'bg-danger/15 text-danger'
                               }`}
                             >
                               {hist.status}
                             </span>
-                            <span className="font-semibold text-slate-800 truncate">
+                            <span className="font-semibold text-ink truncate">
                               {hist.serverName}
                             </span>
                           </div>
-                          <p className="text-[10px] font-mono text-slate-500 truncate">
+                          <p className="text-[10px] font-mono text-muted-ink truncate">
                             {hist.reason}
                           </p>
                         </div>
-                        <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                        <span className="font-mono text-[10px] text-muted-ink shrink-0">
                           {formatTimestamp(hist.resolvedAt ?? hist.triggeredAt)}
                         </span>
                       </div>
@@ -1323,13 +1323,13 @@ export function McpFleetOverviewView({
           {/* Registered Servers Grid + Active Connections Table */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Registered MCP Servers column */}
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div className="lg:col-span-5 bg-surface border border-line rounded-lg overflow-hidden">
+              <div className="px-4 py-3.5 border-b border-line flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-xs font-semibold text-slate-900">
+                  <h2 className="text-xs font-semibold text-ink">
                     Zarejestrowane Serwery MCP ({overview.servers.length})
                   </h2>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted-ink">
                     Kliknij węzeł serwera, aby przefiltrować połączenia i telemetrię narzędzi
                   </p>
                 </div>
@@ -1337,14 +1337,14 @@ export function McpFleetOverviewView({
                   <button
                     type="button"
                     onClick={() => setSelectedServerId('all')}
-                    className="px-2 py-1 text-[11px] font-medium rounded bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                    className="px-2 py-1 text-[11px] font-medium rounded bg-raised hover:bg-raised cursor-pointer"
                   >
                     Pokaż wszystkie
                   </button>
                 )}
               </div>
 
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-line">
                 {overview.servers.map((srv) => {
                   const isSelected = selectedServerId === srv.serverId
                   return (
@@ -1356,8 +1356,8 @@ export function McpFleetOverviewView({
                       }
                       className={`w-full p-4 text-left transition-colors cursor-pointer space-y-2.5 ${
                         isSelected
-                          ? 'bg-blue-50/70'
-                          : 'hover:bg-slate-50'
+                          ? 'bg-accent-soft/70'
+                          : 'hover:bg-raised'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -1366,32 +1366,32 @@ export function McpFleetOverviewView({
                             <span
                               className={`w-2 h-2 rounded-full shrink-0 ${
                                 srv.healthStatus === 'healthy'
-                                  ? 'bg-emerald-500'
+                                  ? 'bg-ok'
                                   : srv.healthStatus === 'degraded'
-                                    ? 'bg-amber-500'
-                                    : 'bg-red-500'
+                                    ? 'bg-warn'
+                                    : 'bg-danger'
                               }`}
                             />
-                            <span className="text-xs font-semibold text-slate-900 truncate">
+                            <span className="text-xs font-semibold text-ink truncate">
                               {srv.serverName}
                             </span>
                           </div>
-                          <p className="text-[11px] font-mono text-slate-500 truncate">
+                          <p className="text-[11px] font-mono text-muted-ink truncate">
                             {srv.endpointOrCommand}
                           </p>
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                          <span className="px-1.5 py-0.5 rounded bg-raised text-ink">
                             {srv.transport}
                           </span>
                           <span
                             className={`px-1.5 py-0.5 rounded font-semibold ${
                               srv.healthStatus === 'healthy'
-                                ? 'bg-emerald-500/15 text-emerald-700'
+                                ? 'bg-ok/15 text-ok'
                                 : srv.healthStatus === 'degraded'
-                                  ? 'bg-amber-500/15 text-amber-700'
-                                  : 'bg-red-500/15 text-red-700'
+                                  ? 'bg-warn/15 text-warn'
+                                  : 'bg-danger/15 text-danger'
                             }`}
                           >
                             {srv.healthStatus}
@@ -1400,33 +1400,33 @@ export function McpFleetOverviewView({
                       </div>
 
                       <div className="grid grid-cols-4 gap-2 pt-1 text-[11px] font-mono tabular-nums">
-                        <div className="p-1.5 rounded bg-slate-50 border border-slate-200/70">
-                          <span className="text-[10px] text-slate-500 block">Połączenia</span>
-                          <strong className="text-slate-900">
+                        <div className="p-1.5 rounded bg-raised border border-line/70">
+                          <span className="text-[10px] text-muted-ink block">Połączenia</span>
+                          <strong className="text-ink">
                             {srv.activeConnectionsCount} sesji
                           </strong>
                         </div>
-                        <div className="p-1.5 rounded bg-slate-50 border border-slate-200/70">
-                          <span className="text-[10px] text-slate-500 block">Narzędzia</span>
-                          <strong className="text-slate-900">
+                        <div className="p-1.5 rounded bg-raised border border-line/70">
+                          <span className="text-[10px] text-muted-ink block">Narzędzia</span>
+                          <strong className="text-ink">
                             {srv.registeredToolsCount}
                           </strong>
                         </div>
-                        <div className="p-1.5 rounded bg-slate-50 border border-slate-200/70">
-                          <span className="text-[10px] text-slate-500 block">Skuteczność</span>
-                          <strong className="text-emerald-600">
+                        <div className="p-1.5 rounded bg-raised border border-line/70">
+                          <span className="text-[10px] text-muted-ink block">Skuteczność</span>
+                          <strong className="text-ok">
                             {srv.successRatePct}%
                           </strong>
                         </div>
-                        <div className="p-1.5 rounded bg-slate-50 border border-slate-200/70">
-                          <span className="text-[10px] text-slate-500 block">Śr. / p95</span>
-                          <strong className="text-slate-900">
+                        <div className="p-1.5 rounded bg-raised border border-line/70">
+                          <span className="text-[10px] text-muted-ink block">Śr. / p95</span>
+                          <strong className="text-ink">
                             {srv.avgLatencyMs} / {srv.p95LatencyMs}ms
                           </strong>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                      <div className="flex items-center justify-between text-[10px] font-mono text-muted-ink">
                         <span>
                           Pin SHA-256: {srv.pinnedFingerprint ? `${srv.pinnedFingerprint}…` : 'unpinned'} ({srv.pinStatus})
                         </span>
@@ -1439,30 +1439,30 @@ export function McpFleetOverviewView({
             </div>
 
             {/* Active Server Connections column */}
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="lg:col-span-7 bg-surface border border-line rounded-lg overflow-hidden">
+              <div className="px-4 py-3.5 border-b border-line flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-xs font-semibold text-slate-900">
+                  <h2 className="text-xs font-semibold text-ink">
                     Aktywne Połączenia Sesji Agentów ({filteredConnections.length})
                   </h2>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted-ink">
                     Połączenia utrzymywane przez agentów przez Streamable HTTP (/mcp), procesy Stdio oraz sesje Dojo
                   </p>
                 </div>
-                <span className="text-[11px] font-mono text-slate-500">
+                <span className="text-[11px] font-mono text-muted-ink">
                   Filtr serwera: {selectedServerId === 'all' ? 'Wszystkie serwery' : selectedServerId}
                 </span>
               </div>
 
               {filteredConnections.length === 0 ? (
-                <div className="p-6 text-xs text-slate-500">
+                <div className="p-6 text-xs text-muted-ink">
                   Brak aktywnych połączeń dla wybranego serwera MCP.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] text-slate-500">
+                      <tr className="border-b border-line bg-raised/70 text-[11px] text-muted-ink">
                         <th className="py-2.5 px-3">Sesja / Klient Agenta</th>
                         <th className="py-2.5 px-3">Serwer MCP & Transport</th>
                         <th className="py-2.5 px-3 font-mono">Profil</th>
@@ -1472,46 +1472,46 @@ export function McpFleetOverviewView({
                         <th className="py-2.5 px-3 font-mono">Ostatnie Narzędzie</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-line">
                       {filteredConnections.map((conn) => (
                         <tr
                           key={conn.connectionId}
-                          className="hover:bg-slate-50/70"
+                          className="hover:bg-raised/70"
                         >
                           <td className="py-2.5 px-3">
-                            <div className="font-semibold text-slate-900">
+                            <div className="font-semibold text-ink">
                               {conn.agentLabel}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-500">
+                            <div className="text-[11px] font-mono text-muted-ink">
                               {conn.sessionId}
                             </div>
                           </td>
                           <td className="py-2.5 px-3">
-                            <div className="text-slate-800 truncate max-w-[190px]">
+                            <div className="text-ink truncate max-w-[190px]">
                               {conn.serverName}
                             </div>
-                            <span className="text-[10px] font-mono text-slate-500">
+                            <span className="text-[10px] font-mono text-muted-ink">
                               {conn.transport}
                             </span>
                           </td>
                           <td className="py-2.5 px-3 font-mono text-[11px]">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100">
+                            <span className="px-1.5 py-0.5 rounded bg-raised">
                               {conn.profileId}
                             </span>
                           </td>
                           <td className="py-2.5 px-3 font-mono tabular-nums text-right">
                             {conn.toolCallCount}
                             {conn.errorCount > 0 && (
-                              <span className="text-red-500 ml-1">({conn.errorCount} err)</span>
+                              <span className="text-danger ml-1">({conn.errorCount} err)</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 font-mono tabular-nums text-right text-emerald-600 font-semibold">
+                          <td className="py-2.5 px-3 font-mono tabular-nums text-right text-ok font-semibold">
                             {conn.successRatePct}%
                           </td>
                           <td className="py-2.5 px-3 font-mono tabular-nums text-right">
                             {conn.avgLatencyMs} ms
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-[11px] text-blue-600">
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-accent">
                             {conn.lastTool || '—'}
                           </td>
                         </tr>
@@ -1524,29 +1524,29 @@ export function McpFleetOverviewView({
           </div>
 
           {/* Per-Tool Call Success Rates and Average Latency Table */}
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-surface border border-line rounded-lg overflow-hidden">
+            <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-xs font-semibold text-slate-900 flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-blue-600" />
+                <h2 className="text-xs font-semibold text-ink flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-accent" />
                   <span>
                     Skuteczność Wywołań i Średnie Opóźnienia na Narzędzie MCP ({filteredTools.length} narzędzi)
                   </span>
                 </h2>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted-ink">
                   Zestawienie Success Rate (%), średniego opóźnienia (avg ms), percentyli p50/p95 oraz zużycia tokenów dla każdego narzędzia we flocie
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2 pointer-events-none" />
                   <input
                     type="search"
                     value={toolSearch}
                     onChange={(e) => setToolSearch(e.target.value)}
                     placeholder="Szukaj narzędzia lub grupy…"
-                    className="pl-8 pr-3 py-1 text-xs rounded-md bg-slate-50 border border-slate-300"
+                    className="pl-8 pr-3 py-1 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
 
@@ -1554,7 +1554,7 @@ export function McpFleetOverviewView({
                   value={selectedGroup}
                   onChange={(e) => setSelectedGroup(e.target.value)}
                   aria-label="Filtruj po grupie narzędzi"
-                  className="px-2.5 py-1 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-2.5 py-1 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="all">Wszystkie grupy ({availableGroups.length})</option>
                   {availableGroups.map((g) => (
@@ -1565,7 +1565,7 @@ export function McpFleetOverviewView({
                 </select>
 
                 <div className="inline-flex items-center gap-1 text-xs">
-                  <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                  <ArrowUpDown className="w-3.5 h-3.5 text-muted-ink" />
                   <select
                     value={sortBy}
                     onChange={(e) =>
@@ -1574,7 +1574,7 @@ export function McpFleetOverviewView({
                       )
                     }
                     aria-label="Sortuj tabelę narzędzi"
-                    className="px-2.5 py-1 text-xs rounded-md bg-slate-50 border border-slate-300"
+                    className="px-2.5 py-1 text-xs rounded-md bg-raised border border-line"
                   >
                     <option value="calls">Sortuj: Liczba wywołań (malejąco)</option>
                     <option value="latency_desc">Sortuj: Śr. opóźnienie (od najwolniejszych)</option>
@@ -1586,14 +1586,14 @@ export function McpFleetOverviewView({
             </div>
 
             {filteredTools.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500">
+              <div className="p-8 text-center text-xs text-muted-ink">
                 Brak narzędzi pasujących do wybranego filtra floty MCP.
               </div>
             ) : (
               <div className="overflow-x-auto max-h-[540px]">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-500 sticky top-0">
+                    <tr className="border-b border-line bg-raised text-[11px] text-muted-ink sticky top-0">
                       <th className="py-2.5 px-3 font-mono">Narzędzie MCP</th>
                       <th className="py-2.5 px-3">Serwer we Flocie</th>
                       <th className="py-2.5 px-3 font-mono">Grupa</th>
@@ -1606,13 +1606,13 @@ export function McpFleetOverviewView({
                       <th className="py-2.5 px-3 font-mono text-right">JSON-RPC 2.0</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-line">
                     {filteredTools.map((tool) => (
                       <tr
                         key={`${tool.serverId}:${tool.toolName}`}
-                        className="hover:bg-slate-50/70"
+                        className="hover:bg-raised/70"
                       >
-                        <td className="py-2.5 px-3 font-mono font-semibold text-blue-600">
+                        <td className="py-2.5 px-3 font-mono font-semibold text-accent">
                           <button
                             type="button"
                             onClick={() => {
@@ -1626,71 +1626,71 @@ export function McpFleetOverviewView({
                           </button>
                         </td>
                         <td className="py-2.5 px-3">
-                          <div className="text-slate-800 truncate max-w-[210px]">
+                          <div className="text-ink truncate max-w-[210px]">
                             {tool.serverName}
                           </div>
-                          <span className="text-[10px] font-mono text-slate-500">
+                          <span className="text-[10px] font-mono text-muted-ink">
                             {tool.transport}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-ink">
                           {tool.toolGroup}
                         </td>
                         <td className="py-2.5 px-3 font-mono tabular-nums text-right">
-                          <span className="font-semibold text-slate-900">
+                          <span className="font-semibold text-ink">
                             {tool.totalCalls}
                           </span>{' '}
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-muted-ink">
                             ({tool.successCount} ok / {tool.errorCount} err)
                           </span>
                         </td>
                         <td className="py-2.5 px-3 font-mono tabular-nums text-right">
                           <div className="inline-flex items-center gap-2">
-                            <div className="w-16 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                            <div className="w-16 h-1.5 rounded-full bg-raised overflow-hidden">
                               <div
                                 className={`h-full ${
                                   tool.successRatePct >= 95
-                                    ? 'w-full bg-emerald-500'
+                                    ? 'w-full bg-ok'
                                     : tool.successRatePct >= 80
-                                      ? 'w-4/5 bg-emerald-500'
+                                      ? 'w-4/5 bg-ok'
                                       : tool.successRatePct >= 60
-                                        ? 'w-3/5 bg-amber-500'
-                                        : 'w-2/5 bg-red-500'
+                                        ? 'w-3/5 bg-warn'
+                                        : 'w-2/5 bg-danger'
                                 }`}
                               />
                             </div>
                             <span
                               className={`font-semibold ${
                                 tool.successRatePct >= 92
-                                  ? 'text-emerald-600'
+                                  ? 'text-ok'
                                   : tool.successRatePct >= 75
-                                    ? 'text-amber-600'
-                                    : 'text-red-600'
+                                    ? 'text-warn'
+                                    : 'text-danger'
                               }`}
                             >
                               {tool.successRatePct}%
                             </span>
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 font-mono tabular-nums text-right font-semibold text-slate-900">
+                        <td className="py-2.5 px-3 font-mono tabular-nums text-right font-semibold text-ink">
                           {tool.avgLatencyMs} ms
                         </td>
-                        <td className="py-2.5 px-3 font-mono tabular-nums text-right text-[11px] text-slate-500">
+                        <td className="py-2.5 px-3 font-mono tabular-nums text-right text-[11px] text-muted-ink">
                           {tool.p50LatencyMs} / {tool.p95LatencyMs} / {tool.maxLatencyMs} ms
                         </td>
-                        <td className="py-2.5 px-3 font-mono tabular-nums text-right text-slate-600">
+                        <td className="py-2.5 px-3 font-mono tabular-nums text-right text-ink">
                           {tool.avgTokens} tok
                         </td>
                         <td className="py-2.5 px-3 font-mono text-right">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                               tool.healthStatus === 'optimal'
-                                ? 'bg-emerald-500/15 text-emerald-700'
+                                ? 'bg-ok/15 text-ok'
                                 : tool.healthStatus === 'warning'
-                                  ? 'bg-amber-500/15 text-amber-700'
+                                  ? 'bg-warn/15 text-warn'
                                   : tool.healthStatus === 'critical'
-                                    ? 'bg-red-500/15 text-red-700'
-                                    : 'bg-slate-200 text-slate-500'
+                                    ? 'bg-danger/15 text-danger'
+                                    : 'bg-raised text-muted-ink'
                             }`}
                           >
                             {tool.healthStatus}
@@ -1704,9 +1704,9 @@ export function McpFleetOverviewView({
                               setTracedToolServerId(tool.serverId)
                               setTelemetryDrawerOpen(true)
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded border border-line hover:bg-raised text-ink cursor-pointer whitespace-nowrap"
                           >
-                            <Terminal className="w-3 h-3 text-blue-600" />
+                            <Terminal className="w-3 h-3 text-accent" />
                             <span>Trace RPC</span>
                           </button>
                         </td>

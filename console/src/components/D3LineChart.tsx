@@ -130,7 +130,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
 
     const gridGroup = g
       .append('g')
-      .attr('class', 'd3-grid text-slate-200')
+      .attr('class', 'd3-grid text-ink')
       .call(yAxisGrid);
     gridGroup.select('.domain').remove();
     gridGroup.selectAll('line').style('stroke', 'currentColor').attr('stroke-dasharray', '2,3');
@@ -149,7 +149,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
 
     const yAxisGroup = g
       .append('g')
-      .attr('class', 'text-slate-400')
+      .attr('class', 'text-muted-ink')
       .call(yAxis);
     yAxisGroup.select('.domain').remove();
     yAxisGroup
@@ -171,7 +171,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
     const xAxisGroup = g
       .append('g')
       .attr('transform', `translate(0,${innerHeight})`)
-      .attr('class', 'text-slate-400')
+      .attr('class', 'text-muted-ink')
       .call(xAxis);
     xAxisGroup.select('.domain').style('stroke', 'currentColor').attr('stroke-opacity', 0.25);
     xAxisGroup
@@ -273,8 +273,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
           .attr('r', idx === 0 ? 3.2 : 2.6)
           .style('fill', s.color)
           .style('stroke', 'var(--text)')
-          .attr('stroke-width', 1.2)
-          .attr('class', 'dark:stroke-slate-950');
+          .attr('stroke-width', 1.2);
       }
     });
 
@@ -294,8 +293,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
         .attr('r', 4)
         .style('fill', s.color)
         .style('stroke', 'var(--text)')
-        .attr('stroke-width', 1.5)
-        .attr('class', 'dark:stroke-slate-950'),
+        .attr('stroke-width', 1.5),
     );
 
     const bisectDate = d3.bisector<Date, Date>((d) => d).left;
@@ -357,31 +355,31 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
 
       {!hasAnyPoints && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="text-xs text-slate-400">{emptyLabel}</span>
+          <span className="text-xs text-muted-ink">{emptyLabel}</span>
         </div>
       )}
 
       {hover && (
         <div
-          className="pointer-events-none absolute top-2 z-20 min-w-[164px] rounded-md border border-slate-200 bg-white/95 px-2.5 py-2 shadow-sm backdrop-blur-xs"
+          className="pointer-events-none absolute top-2 z-20 min-w-[164px] rounded-md border border-line bg-surface/95 px-2.5 py-2 shadow-sm backdrop-blur-xs"
           style={{
             left: hover.xPx > width * 0.62 ? Math.max(8, hover.xPx - 180) : Math.min(width - 176, hover.xPx + 12),
           }}
         >
-          <div className="mb-1 border-b border-slate-100 pb-1 font-mono text-[11px] font-medium tabular-nums text-slate-600">
+          <div className="mb-1 border-b border-line pb-1 font-mono text-[11px] font-medium tabular-nums text-ink">
             {hover.date}
           </div>
           <div className="space-y-1">
             {hover.values.map((item) => (
               <div key={item.id} className="flex items-center justify-between gap-3 text-[11px]">
-                <span className="flex items-center gap-1.5 truncate text-slate-600">
+                <span className="flex items-center gap-1.5 truncate text-ink">
                   <span
                     className="inline-block h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: item.color }}
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                <span className="font-mono font-semibold tabular-nums text-ink">
                   {item.value === null ? '—' : formatValue(item.value)}
                 </span>
               </div>

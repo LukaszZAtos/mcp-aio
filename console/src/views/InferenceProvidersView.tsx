@@ -539,14 +539,14 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
   return (
     <div className="space-y-6">
       {/* Header & Quick Add Bar */}
-      <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+      <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-base font-semibold flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-blue-600" />
+              <Cpu className="w-4 h-4 text-accent" />
               Router API Inferencji AI &amp; Monitor Przepustowości (D3.js)
             </h2>
-            <p className="text-xs text-slate-600 max-w-2xl">
+            <p className="text-xs text-ink max-w-2xl">
               Podpinaj dowolne API modeli językowych: OpenRouter, Nous Research, UnoRouter, Mistral AI, Anthropic, OpenAI, Groq, DeepSeek, Together AI, xAI lub własny endpoint OpenAI-compatible i monitoruj w czasie rzeczywistym wydajność <code className="font-mono">tok/s</code> oraz latencję <code className="font-mono">p50/p95</code>.
             </p>
           </div>
@@ -554,14 +554,14 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             <button
               type="button"
               onClick={() => void loadData()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Odśwież
             </button>
             <button
               type="button"
               onClick={() => onNavigate('access')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               <KeyRound className="w-3.5 h-3.5" /> Skarbiec sekretów
             </button>
@@ -569,8 +569,8 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         </div>
 
         {/* Preset Quick-Add Grid */}
-        <div className="space-y-2 pt-2 border-t border-slate-200">
-          <p className="text-xs font-medium text-slate-700">
+        <div className="space-y-2 pt-2 border-t border-line">
+          <p className="text-xs font-medium text-ink">
             Szybkie podpięcie dostawcy (kliknij szablon, aby skonfigurować):
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
@@ -579,13 +579,13 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 key={preset.presetId}
                 type="button"
                 onClick={() => openPresetForm(preset)}
-                className="px-3 py-2 text-left rounded-md border border-slate-200 bg-slate-50 hover:border-blue-500 transition-colors cursor-pointer"
+                className="px-3 py-2 text-left rounded-md border border-line bg-raised hover:border-accent transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-xs font-semibold truncate">{preset.name}</span>
-                  <Plus className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <Plus className="w-3.5 h-3.5 text-accent shrink-0" />
                 </div>
-                <span className="text-[11px] font-mono text-slate-500 truncate block mt-0.5">
+                <span className="text-[11px] font-mono text-muted-ink truncate block mt-0.5">
                   {preset.defaultModel}
                 </span>
               </button>
@@ -595,7 +595,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       </section>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-4">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-4">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -604,7 +604,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
           <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -614,34 +614,34 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
       {/* Real-Time D3.js Latency & Token-per-Second Monitor Dashboard */}
       {monitor && (
-        <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Gauge className="w-4 h-4 text-blue-600" />
+                <Gauge className="w-4 h-4 text-accent" />
                 <h3 className="text-sm font-semibold">
                   Monitor Latencji i Przepustowości w Czasie Rzeczywistym (D3.js Line Chart)
                 </h3>
                 {autoMonitorEnabled && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded bg-emerald-500/15 text-emerald-600">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded bg-ok/15 text-ok">
                     <Radio className="w-3 h-3 animate-pulse" /> LIVE 5s
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-ink">
                 Porównanie wydajności <span className="font-mono">tokeny/sekundę (tok/s)</span>, czasu pierwszego tokenu (<span className="font-mono">TTFT</span>) oraz całkowitego opóźnienia odpowiedzi dla wszystkich skonfigurowanych endpointów modeli.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-md border border-slate-300 overflow-hidden text-xs">
+              <div className="inline-flex rounded-md border border-line overflow-hidden text-xs">
                 <button
                   type="button"
                   onClick={() => setChartMetric('tokensPerSec')}
                   className={`px-2.5 py-1.5 font-medium cursor-pointer ${
                     chartMetric === 'tokensPerSec'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      ? 'bg-accent text-on-accent'
+                      : 'bg-raised text-ink hover:bg-raised'
                   }`}
                 >
                   Przepustowość (tok/s)
@@ -649,10 +649,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 <button
                   type="button"
                   onClick={() => setChartMetric('latencyMs')}
-                  className={`px-2.5 py-1.5 font-medium border-l border-slate-300 cursor-pointer ${
+                  className={`px-2.5 py-1.5 font-medium border-l border-line cursor-pointer ${
                     chartMetric === 'latencyMs'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      ? 'bg-accent text-on-accent'
+                      : 'bg-raised text-ink hover:bg-raised'
                   }`}
                 >
                   Latencja E2E (ms)
@@ -660,10 +660,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 <button
                   type="button"
                   onClick={() => setChartMetric('ttftMs')}
-                  className={`px-2.5 py-1.5 font-medium border-l border-slate-300 cursor-pointer ${
+                  className={`px-2.5 py-1.5 font-medium border-l border-line cursor-pointer ${
                     chartMetric === 'ttftMs'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      ? 'bg-accent text-on-accent'
+                      : 'bg-raised text-ink hover:bg-raised'
                   }`}
                 >
                   TTFT (ms)
@@ -674,7 +674,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 type="button"
                 disabled={probingLatency}
                 onClick={() => void handleRunLatencyProbe(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5" />
                 {probingLatency ? 'Sondowanie…' : 'Sonda Benchmarkowa'}
@@ -685,8 +685,8 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 onClick={() => setAutoMonitorEnabled((v) => !v)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
                   autoMonitorEnabled
-                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700'
-                    : 'border-slate-300 hover:bg-slate-100'
+                    ? 'border-ok bg-ok/10 text-ok'
+                    : 'border-line hover:bg-raised'
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
@@ -697,50 +697,50 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
           {/* KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">
                 Średnia przepustowość (wszystkie endpointy)
               </span>
-              <span className="text-lg font-bold font-mono tabular-nums text-blue-600">
+              <span className="text-lg font-bold font-mono tabular-nums text-accent">
                 {monitor.totals.overallAvgTokensPerSec.toFixed(1)} tok/s
               </span>
-              <span className="text-[11px] font-mono text-slate-500 block">
+              <span className="text-[11px] font-mono text-muted-ink block">
                 Szczyt: {monitor.totals.overallPeakTokensPerSec.toFixed(1)} tok/s
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">
                 Najszybszy endpoint modelu
               </span>
               <span className="text-sm font-semibold font-mono truncate block">
                 {fastestEndpoint ? `${fastestEndpoint.providerName} (${fastestEndpoint.model})` : '—'}
               </span>
-              <span className="text-[11px] font-mono text-emerald-600 block">
+              <span className="text-[11px] font-mono text-ok block">
                 {fastestEndpoint ? `${fastestEndpoint.avgTokensPerSec.toFixed(1)} tok/s (śr.)` : '—'}
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">
                 Latencja odpowiedzi p50 / p95
               </span>
               <span className="text-lg font-bold font-mono tabular-nums">
                 {monitor.totals.overallP50LatencyMs} ms
               </span>
-              <span className="text-[11px] font-mono text-slate-500 block">
+              <span className="text-[11px] font-mono text-muted-ink block">
                 p95: {monitor.totals.overallP95LatencyMs} ms
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">
                 Skuteczność i próbki telemetryczne
               </span>
-              <span className="text-lg font-bold font-mono tabular-nums text-emerald-600">
+              <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 {monitor.totals.overallSuccessRatePct}%
               </span>
-              <span className="text-[11px] font-mono text-slate-500 block">
+              <span className="text-[11px] font-mono text-muted-ink block">
                 {monitor.totals.totalSamples} pomiarów · {monitor.totals.endpointsCount} modeli
               </span>
             </div>
@@ -760,8 +760,8 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                     onClick={() => toggleEndpointVisibility(ep.endpointKey)}
                     className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-mono border transition-opacity cursor-pointer ${
                       hidden
-                        ? 'opacity-40 border-slate-300 bg-slate-100'
-                        : 'border-slate-300 bg-slate-50'
+                        ? 'opacity-40 border-line bg-raised'
+                        : 'border-line bg-raised'
                     }`}
                   >
                     <span
@@ -769,21 +769,21 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                       style={{ backgroundColor: ep.color }}
                     />
                     <span className="font-semibold">{ep.providerName}</span>
-                    <span className="text-slate-500">({ep.model})</span>
-                    <span className="font-semibold text-blue-600">
+                    <span className="text-muted-ink">({ep.model})</span>
+                    <span className="font-semibold text-accent">
                       {latestTok.toFixed(1)} tok/s
                     </span>
                   </button>
                 )
               })}
             </div>
-            <span className="text-[11px] font-mono text-slate-500">
+            <span className="text-[11px] font-mono text-muted-ink">
               Oś Y: {metricLabel}
             </span>
           </div>
 
           {/* D3.js Multi-Series Line Chart SVG */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+          <div className="rounded-lg border border-line bg-raised/70 p-3">
             {d3ChartLayout ? (
               <div className="space-y-2">
                 <svg
@@ -802,14 +802,14 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                           y1={0}
                           y2={0}
                           stroke="currentColor"
-                          className="text-slate-200"
+                          className="text-ink"
                           strokeDasharray="3 3"
                         />
                         <text
                           x={-8}
                           y={4}
                           textAnchor="end"
-                          className="fill-slate-500 text-[10px] font-mono"
+                          className="fill-muted-ink text-[10px] font-mono"
                         >
                           {Math.round(tick.value)} {metricUnit}
                         </text>
@@ -825,13 +825,13 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                           y1={0}
                           y2={5}
                           stroke="currentColor"
-                          className="text-slate-300"
+                          className="text-ink"
                         />
                         <text
                           x={0}
                           y={18}
                           textAnchor="middle"
-                          className="fill-slate-500 text-[10px] font-mono"
+                          className="fill-muted-ink text-[10px] font-mono"
                         >
                           {tick.label}
                         </text>
@@ -892,7 +892,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 </svg>
 
                 {/* Hover Inspector Strip */}
-                <div className="px-3 py-2 rounded bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <div className="px-3 py-2 rounded bg-surface border border-line flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                   {hoveredSample ? (
                     <>
                       <div className="flex flex-wrap items-center gap-2">
@@ -903,42 +903,42 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                         <span className="font-semibold">
                           {hoveredSample.endpoint.providerName} ({hoveredSample.endpoint.model})
                         </span>
-                        <span className="text-slate-400">·</span>
-                        <span className="text-blue-600 font-semibold">
+                        <span className="text-muted-ink">·</span>
+                        <span className="text-accent font-semibold">
                           {hoveredSample.sample.tokensPerSec.toFixed(1)} tok/s
                         </span>
-                        <span className="text-slate-400">·</span>
+                        <span className="text-muted-ink">·</span>
                         <span>Latencja: {hoveredSample.sample.latencyMs} ms</span>
-                        <span className="text-slate-400">·</span>
+                        <span className="text-muted-ink">·</span>
                         <span>TTFT: {hoveredSample.sample.ttftMs} ms</span>
-                        <span className="text-slate-400">·</span>
+                        <span className="text-muted-ink">·</span>
                         <span>
                           Tokeny: {hoveredSample.sample.promptTokens} in / {hoveredSample.sample.completionTokens} out
                         </span>
                       </div>
-                      <span className="text-slate-500">
+                      <span className="text-muted-ink">
                         {formatTimestamp(hoveredSample.sample.ts)} · {hoveredSample.sample.source}
                       </span>
                     </>
                   ) : (
-                    <span className="text-slate-500">
+                    <span className="text-muted-ink">
                       Najedź kursorem na punkt pomiarowy na wykresie D3, aby odczytać dokładny profil TTFT, tok/s i rozmiar wygenerowanego okna tokenów.
                     </span>
                   )}
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-500 py-8 text-center">
+              <p className="text-xs text-muted-ink py-8 text-center">
                 Brak widocznych serii na wykresie. Włącz przynajmniej jeden endpoint modelu powyżej.
               </p>
             )}
           </div>
 
           {/* Per-Endpoint Telemetry Comparison Table */}
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
+          <div className="overflow-x-auto border border-line rounded-lg">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-mono text-slate-500">
+                <tr className="border-b border-line bg-raised text-[11px] font-mono text-muted-ink">
                   <th className="py-2.5 px-3">Endpoint Modelu</th>
                   <th className="py-2.5 px-3 text-right">Aktualnie (tok/s)</th>
                   <th className="py-2.5 px-3 text-right">Średnio / p95 (tok/s)</th>
@@ -947,25 +947,25 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   <th className="py-2.5 px-3 text-right">Skuteczność</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 font-mono">
+              <tbody className="divide-y divide-line font-mono">
                 {monitor.endpoints.map((ep) => {
                   const latestSample = ep.samples[ep.samples.length - 1]
                   const latestTok = latestSample?.tokensPerSec ?? ep.avgTokensPerSec
                   return (
-                    <tr key={ep.endpointKey} className="hover:bg-slate-50/80">
+                    <tr key={ep.endpointKey} className="hover:bg-raised/80">
                       <td className="py-2.5 px-3">
                         <div className="flex items-center gap-2">
                           <span
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: ep.color }}
                           />
-                          <span className="font-sans font-semibold text-slate-900">
+                          <span className="font-sans font-semibold text-ink">
                             {ep.providerName}
                           </span>
-                          <span className="text-slate-500">{ep.model}</span>
+                          <span className="text-muted-ink">{ep.model}</span>
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-semibold text-blue-600 tabular-nums">
+                      <td className="py-2.5 px-3 text-right font-semibold text-accent tabular-nums">
                         {latestTok.toFixed(1)} tok/s
                       </td>
                       <td className="py-2.5 px-3 text-right tabular-nums">
@@ -974,11 +974,11 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                       <td className="py-2.5 px-3 text-right tabular-nums">
                         {ep.p50LatencyMs} ms / {ep.p95LatencyMs} ms
                       </td>
-                      <td className="py-2.5 px-3 text-right tabular-nums text-slate-500">
+                      <td className="py-2.5 px-3 text-right tabular-nums text-muted-ink">
                         {ep.avgTtftMs} ms
                       </td>
                       <td className="py-2.5 px-3 text-right tabular-nums">
-                        <span className={ep.successRatePct >= 95 ? 'text-emerald-600' : 'text-amber-600'}>
+                        <span className={ep.successRatePct >= 95 ? 'text-ok' : 'text-warn'}>
                           {ep.successRatePct}% ({ep.samplesCount} próbek)
                         </span>
                       </td>
@@ -995,7 +995,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       {showForm && (
         <form
           onSubmit={handleSaveProvider}
-          className="bg-white border border-blue-300 rounded-lg p-5 space-y-4"
+          className="bg-surface border border-accent rounded-lg p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">
@@ -1007,7 +1007,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 setShowForm(false)
                 setEditingId(null)
               }}
-              className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
+              className="text-xs text-muted-ink hover:text-ink cursor-pointer"
             >
               Zamknij
             </button>
@@ -1024,7 +1024,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
             </div>
 
@@ -1037,7 +1037,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={apiFormat}
                 disabled={Boolean(editingId)}
                 onChange={(e) => setApiFormat(e.target.value as 'openai-compatible' | 'anthropic')}
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300 disabled:opacity-60"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line disabled:opacity-60"
               >
                 <option value="openai-compatible">openai-compatible (/chat/completions)</option>
                 <option value="anthropic">anthropic (/v1/messages)</option>
@@ -1055,7 +1055,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={defaultModel}
                 onChange={(e) => setDefaultModel(e.target.value)}
                 placeholder="np. Hermes-4-70B, mistral-large-latest, anthropic/claude-sonnet-4"
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
           </div>
@@ -1072,7 +1072,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
                 placeholder="https://openrouter.ai/api/v1"
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
 
@@ -1086,12 +1086,12 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={modelsText}
                 onChange={(e) => setModelsText(e.target.value)}
                 placeholder="Hermes-4-70B, Hermes-4-405B"
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-200">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-line">
             <div>
               <label htmlFor="inf-secret-name" className="block text-xs font-medium mb-1">
                 Nazwa sekretu w Skarbcu (AES-256)
@@ -1103,7 +1103,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={secretName}
                 onChange={(e) => setSecretName(e.target.value)}
                 placeholder="np. openrouter-api-key"
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
               <datalist id="vault-secret-options">
                 {(data?.availableSecrets ?? []).map((s) => (
@@ -1123,7 +1123,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
                 placeholder={editingId ? 'Zostaw puste, aby zachować obecny klucz' : 'Wklej klucz (zostanie zaszyfrowany)'}
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
 
@@ -1137,7 +1137,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={envVarName}
                 onChange={(e) => setEnvVarName(e.target.value.toUpperCase())}
                 placeholder="np. OPENROUTER_API_KEY"
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
           </div>
@@ -1153,7 +1153,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={refererHeader}
                 onChange={(e) => setRefererHeader(e.target.value)}
                 placeholder="https://twoja-domena.pl"
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
             <div>
@@ -1166,7 +1166,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={titleHeader}
                 onChange={(e) => setTitleHeader(e.target.value)}
                 placeholder="MCP-AIO"
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
           </div>
@@ -1177,7 +1177,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 type="checkbox"
                 checked={setAsDefault}
                 onChange={(e) => setSetAsDefault(e.target.checked)}
-                className="rounded border-slate-300"
+                className="rounded border-line"
               />
               <span>Ustaw jako domyślnego dostawcę AI dla Poligonu i Refleksji</span>
             </label>
@@ -1189,14 +1189,14 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   setShowForm(false)
                   setEditingId(null)
                 }}
-                className="px-4 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                className="px-4 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
                 Anuluj
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
               >
                 {saving ? 'Zapisywanie…' : editingId ? 'Zapisz zmiany' : 'Dodaj dostawcę AI'}
               </button>
@@ -1207,12 +1207,12 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
       {/* Main Grid: Configured Providers + Live Multi-Model Test Playground */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+        <section className="lg:col-span-7 bg-surface border border-line rounded-lg overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-line flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">
               Skonfigurowani dostawcy inferencji ({data?.providers.length ?? 0})
             </h3>
-            <span className="text-xs font-mono text-slate-500">
+            <span className="text-xs font-mono text-muted-ink">
               MCP: ai_provider_list · ai_complete
             </span>
           </div>
@@ -1220,11 +1220,11 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           {loading ? (
             <div className="p-5 space-y-3">
               {[1, 2].map((n) => (
-                <div key={n} className="h-20 rounded bg-slate-100 animate-pulse" />
+                <div key={n} className="h-20 rounded bg-raised animate-pulse" />
               ))}
             </div>
           ) : (
-            <div className="divide-y divide-slate-200">
+            <div className="divide-y divide-line">
               {(data?.providers ?? []).map((p) => (
                 <div key={p.id} className="p-4 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1232,19 +1232,19 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold">{p.name}</span>
                         {p.isDefault && (
-                          <span className="text-[11px] font-mono font-semibold text-blue-600">
+                          <span className="text-[11px] font-mono font-semibold text-accent">
                             [DOMYŚLNY]
                           </span>
                         )}
                         {!p.enabled && (
-                          <span className="text-[11px] font-mono text-slate-500">[WYŁĄCZONY]</span>
+                          <span className="text-[11px] font-mono text-muted-ink">[WYŁĄCZONY]</span>
                         )}
                       </div>
-                      <p className="text-xs font-mono text-slate-500 break-all">
+                      <p className="text-xs font-mono text-muted-ink break-all">
                         {p.apiFormat} · {p.baseUrl}
                       </p>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                        <span className={p.configured ? 'text-emerald-600 font-medium' : 'text-amber-600 font-medium'}>
+                        <span className={p.configured ? 'text-ok font-medium' : 'text-warn font-medium'}>
                           {p.configured
                             ? p.credentialSource === 'secret_store'
                               ? `Klucz gotowy (Skarbiec: ${p.secretName})`
@@ -1253,12 +1253,12 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                               ? 'Brak klucza serwera (Settings > Secrets)'
                               : `Brak klucza (${p.secretName || p.envVarName || 'nieprzypisany'})`}
                         </span>
-                        <span className="text-slate-400">·</span>
-                        <span className="font-mono text-slate-600">
+                        <span className="text-muted-ink">·</span>
+                        <span className="font-mono text-ink">
                           Model: {p.defaultModel}
                         </span>
-                        <span className="text-slate-400">·</span>
-                        <span className="font-mono text-slate-500">{p.models.length} modeli</span>
+                        <span className="text-muted-ink">·</span>
+                        <span className="font-mono text-muted-ink">{p.models.length} modeli</span>
                       </div>
                     </div>
 
@@ -1267,7 +1267,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                         <button
                           type="button"
                           onClick={() => void handleSetDefault(p.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                         >
                           <Star className="w-3.5 h-3.5" /> Domyślny
                         </button>
@@ -1276,7 +1276,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                         type="button"
                         disabled={testingId === p.id || !p.configured}
                         onClick={() => void handleTestProvider(p.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-40 cursor-pointer"
                       >
                         <Play className="w-3 h-3" />
                         {testingId === p.id ? 'Test…' : 'Testuj'}
@@ -1286,7 +1286,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                           type="button"
                           disabled={fetchingModelsId === p.id || !p.configured}
                           onClick={() => void handleFetchModels(p.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised disabled:opacity-40 cursor-pointer"
                         >
                           <RefreshCw className={`w-3 h-3 ${fetchingModelsId === p.id ? 'animate-spin' : ''}`} />
                           Modele
@@ -1297,7 +1297,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                           <button
                             type="button"
                             onClick={() => openEditForm(p)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                             title="Edytuj konfigurację"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -1305,14 +1305,14 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                           <button
                             type="button"
                             onClick={() => void handleToggleEnabled(p)}
-                            className="px-2 py-1 text-xs rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                            className="px-2 py-1 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                           >
                             {p.enabled ? 'Wyłącz' : 'Włącz'}
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleDeleteProvider(p)}
-                            className="p-1.5 text-xs rounded-md border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="p-1.5 text-xs rounded-md border border-danger-soft text-danger hover:bg-danger-soft cursor-pointer"
                             title="Usuń dostawcę"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1325,12 +1325,12 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   {/* Built-in Gemini model selector (no API key input — managed strictly via server env) */}
                   {p.builtin && (
                     <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
-                      <span className="text-slate-500">Domyślny model Gemini:</span>
+                      <span className="text-muted-ink">Domyślny model Gemini:</span>
                       <select
                         aria-label="Domyślny model Gemini"
                         value={p.defaultModel}
                         onChange={(e) => void handleUpdateBuiltinModel(p, e.target.value)}
-                        className="px-2.5 py-1 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                        className="px-2.5 py-1 text-xs font-mono rounded-md bg-raised border border-line"
                       >
                         {p.models.map((m) => (
                           <option key={m} value={m}>
@@ -1342,11 +1342,11 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   )}
 
                   {p.lastTestedAt && (
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-500">
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-muted-ink">
                       {p.lastTestOk ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-ok shrink-0" />
                       ) : (
-                        <XCircle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                        <XCircle className="w-3.5 h-3.5 text-danger shrink-0" />
                       )}
                       <span className="truncate">
                         Ostatni test ({formatTimestamp(p.lastTestedAt)}):{' '}
@@ -1361,10 +1361,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         </section>
 
         {/* Interactive Inference Test Console */}
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
           <div className="space-y-1">
             <h3 className="text-sm font-semibold">Szybki test modelu (Serwerowy proxy inferencji)</h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-ink">
               Wyślij testowe zapytanie przez wybrany endpoint API. Każdy pomiar automatycznie zasila wykres D3 Monitora Latencji.
             </p>
           </div>
@@ -1381,7 +1381,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   setPlayProviderId(e.target.value)
                   setPlayModel('')
                 }}
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               >
                 {(data?.providers ?? []).map((p) => (
                   <option key={p.id} value={p.id}>
@@ -1402,7 +1402,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 value={playModel}
                 onChange={(e) => setPlayModel(e.target.value)}
                 placeholder={selectedPlayProvider?.defaultModel || 'Domyślny model dostawcy'}
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
               <datalist id="play-model-options">
                 {(selectedPlayProvider?.models ?? []).map((m) => (
@@ -1420,14 +1420,14 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 rows={3}
                 value={playPrompt}
                 onChange={(e) => setPlayPrompt(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
             </div>
 
             <button
               type="submit"
               disabled={playRunning || !selectedPlayProvider?.configured}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-4 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-4 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-40 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               {playRunning ? 'Generowanie odpowiedzi…' : 'Wyślij zapytanie przez router AI'}
@@ -1435,23 +1435,23 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           </form>
 
           {lastTestResult && !playOutput && (
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs space-y-1 font-mono">
+            <div className="p-3 rounded-md bg-raised border border-line text-xs space-y-1 font-mono">
               <p className="font-semibold">
                 Wynik testu: {lastTestResult.providerName} · {lastTestResult.ok ? 'OK' : 'BŁĄD'} ({lastTestResult.latencyMs} ms)
               </p>
-              {lastTestResult.replyExcerpt && <p className="text-slate-600">{lastTestResult.replyExcerpt}</p>}
+              {lastTestResult.replyExcerpt && <p className="text-ink">{lastTestResult.replyExcerpt}</p>}
               {lastTestResult.discoveredModelsCount !== null && (
-                <p className="text-slate-500">Wykryto modeli z /models: {lastTestResult.discoveredModelsCount}</p>
+                <p className="text-muted-ink">Wykryto modeli z /models: {lastTestResult.discoveredModelsCount}</p>
               )}
             </div>
           )}
 
           {playOutput && (
-            <div className="space-y-2 pt-2 border-t border-slate-200">
-              <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+            <div className="space-y-2 pt-2 border-t border-line">
+              <p className="text-[11px] font-mono text-muted-ink tabular-nums">
                 {playOutput.providerName} · {playOutput.model} · {playOutput.durationMs} ms · ~{playOutput.usageTokens} tok
               </p>
-              <pre tabIndex={0} className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap break-words max-h-72 overflow-y-auto">
+              <pre tabIndex={0} className="p-3.5 rounded-md bg-raised text-ink text-xs font-mono whitespace-pre-wrap break-words max-h-72 overflow-y-auto">
                 {playOutput.text}
               </pre>
             </div>

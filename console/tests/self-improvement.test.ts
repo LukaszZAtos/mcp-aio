@@ -13367,6 +13367,7 @@ async function runTests(): Promise<void> {
     await runStoreQuarantineSuite(tempRoot)
     await runDocsContractSuite(tempRoot)
     await runThemeSuite()
+    await runThemeGuardSuite()
     await runIrreversibleRegistrySuite(tempRoot)
     await runHardenedSandboxSuite(tempRoot)
     await runAuditBundleSuite(tempRoot)
@@ -13379,7 +13380,7 @@ async function runTests(): Promise<void> {
     await agentControlSuites.runAgentControlRestSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlViewSuite(tempRoot)
 
-    process.stdout.write('ALL 81 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 82 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -22076,6 +22077,65 @@ async function sourceFiles(directory: string): Promise<string[]> {
   return files
 }
 
+/**
+ * What a theme guard must catch. The patterns are deliberately broad: a
+ * `dark:` variant, a Tailwind palette shade (`bg-white`, `text-slate-900`,
+ * `border-zinc-400`, ...), an arbitrary colour class (`bg-[#123456]`) and any
+ * six- or eight-digit hex literal in a component (a chart colour, an inline
+ * style). A theme colour is a token name such as `bg-surface`, `text-ink` or
+ * `var(--accent)`; nothing else belongs in a view.
+ */
+const THEME_PALETTE_GUARD = /\b(?:bg|text|border|divide|fill|stroke|from|via|to|ring|outline|shadow|decoration)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|rose|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink)-\d{2,3})\b/
+const THEME_HEX_GUARD = /#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\b/
+
+interface ThemeViolation {
+  file: string
+  line: number
+  rule: 'dark-variant' | 'palette-colour' | 'literal-colour' | 'chart-colour'
+  detail: string
+}
+
+/** Narrow, explicit exceptions: a path, a line marker and the reason. */
+const THEME_GUARD_EXCEPTIONS: Array<{ path: string; marker: string; rule: ThemeViolation['rule']; reason: string }> = [
+  {
+    path: 'src/lib/theme.ts',
+    marker: 'swatches:',
+    rule: 'chart-colour',
+    reason: 'the preview swatches show another theme before it is selected; they are not component colour',
+  },
+]
+
+function scanThemeSource(file: string, text: string): ThemeViolation[] {
+  const violations: ThemeViolation[] = []
+  const lines = text.split('\n')
+  lines.forEach((line, index) => {
+    const exception = THEME_GUARD_EXCEPTIONS.find((entry) => file.endsWith(entry.path) && line.includes(entry.marker))
+    if (/(^|[\s"'`])dark:[^\s"'`]+/.test(line)) {
+      violations.push({ file, line: index + 1, rule: 'dark-variant', detail: line.trim().slice(0, 160) })
+    }
+    if (THEME_PALETTE_GUARD.test(line)) {
+      violations.push({ file, line: index + 1, rule: 'palette-colour', detail: line.trim().slice(0, 160) })
+    }
+    const arbitrary = /\b(?:bg|text|border|divide|fill|stroke|from|via|to|ring|outline|shadow|decoration)-\[#[0-9a-fA-F]{3,8}\]/
+    if (arbitrary.test(line)) {
+      violations.push({ file, line: index + 1, rule: 'literal-colour', detail: line.trim().slice(0, 160) })
+    }
+    if (THEME_HEX_GUARD.test(line) && !(exception?.rule === 'chart-colour')) {
+      violations.push({ file, line: index + 1, rule: 'chart-colour', detail: line.trim().slice(0, 160) })
+    }
+    if (/(?:^|[^\w-])(?:rgba?|hsla?)\(/.test(line) && !(exception?.rule === 'chart-colour')) {
+      violations.push({ file, line: index + 1, rule: 'chart-colour', detail: line.trim().slice(0, 160) })
+    }
+  })
+  return violations
+}
+
+function formatThemeViolations(violations: ThemeViolation[]): string {
+  return violations
+    .map((v) => `${v.file}:${v.line}: ${v.rule}: ${v.detail}`)
+    .join('\n')
+}
+
 async function runThemeSuite(): Promise<void> {
   const css = await readFile(join(process.cwd(), 'src', 'index.css'), 'utf8')
   const themeModule = await readFile(join(process.cwd(), 'src', 'lib', 'theme.ts'), 'utf8')
@@ -22105,18 +22165,47 @@ async function runThemeSuite(): Promise<void> {
     assert.ok(css.includes(`--chart-${chart}:`), `--chart-${chart} exists so charts follow the theme`)
   }
 
-  const files = await sourceFiles(join(process.cwd(), 'src'))
-  const offenders: string[] = []
-  for (const file of files) {
-    const text = await readFile(file, 'utf8')
-    if (/(^|\s)dark:[^\s"'`]+/.test(text)) offenders.push(`${file.replace(process.cwd() + '/', '')} (dark:)`)
-    if (/(bg|text|border|fill|stroke)-\[#[0-9a-fA-F]{3,8}\]/.test(text)) offenders.push(`${file.replace(process.cwd() + '/', '')} (literal colour class)`)
-  }
-  assert.deepEqual(offenders, [], 'no view carries a dark: variant or a literal colour class')
-
   assert.ok(html.includes('data-theme="phosphor"'), 'the document starts on the default theme')
   assert.ok(boot.includes("localStorage.getItem('theme.name')"), 'the boot script reads the saved theme before first paint')
   assert.ok(boot.includes('dataset.theme = theme'), 'the boot script sets the theme before React mounts')
 
-  process.stdout.write('ok   8 themes, every contrast pair on or above its threshold, no dark: variant, saved before paint\n')
+  process.stdout.write('ok   8 themes, every contrast pair on or above its threshold, no dark: variant or palette colour, saved before paint\n')
+}
+
+/**
+ * 82. Theme colour guard: every source line of every component is read and any
+ * `dark:` variant, palette shade, arbitrary colour class, hex literal or
+ * functional colour fails with its file, line and rule. Three virtual bad files
+ * prove the guard rejects each trap before the real tree is scanned.
+ */
+async function runThemeGuardSuite(): Promise<void> {
+  const fixtures: Array<[string, string, ThemeViolation['rule']]> = [
+    ['src/views/BadDark.tsx', 'export const A = () => <div className="dark:bg-slate-900" />', 'dark-variant'],
+    ['src/views/BadPalette.tsx', 'export const B = () => <p className="bg-white text-slate-500 border-zinc-400" />', 'palette-colour'],
+    ['src/views/BadChart.tsx', "const series = [{ stroke: '#3b82f6', fill: 'text-[#ff0000]' }]", 'chart-colour'],
+  ]
+  for (const [path, source, rule] of fixtures) {
+    const found = scanThemeSource(path, source)
+    assert.ok(
+      found.some((violation) => violation.rule === rule && violation.file === path && violation.line === 1),
+      `the theme guard rejects ${rule} in ${path}`,
+    )
+    process.stdout.write(`ok   theme guard rejects ${rule}: ${formatThemeViolations(found).split('\n')[0]}\n`)
+  }
+
+  // The token block in index.css is where colour values belong; the guard reads
+  // the components and helpers that use them.
+  const files = (await sourceFiles(join(process.cwd(), 'src'))).filter((file) => /\.(ts|tsx)$/.test(file))
+  const violations: ThemeViolation[] = []
+  for (const file of files) {
+    const relative = file.replace(process.cwd() + '/', '')
+    violations.push(...scanThemeSource(relative, await readFile(file, 'utf8')))
+  }
+  assert.deepEqual(
+    violations,
+    [],
+    `no view names a dark: variant, a palette shade, an arbitrary colour or a hex chart colour. Fix the line or add a narrow, justified exception.\n${formatThemeViolations(violations)}`,
+  )
+
+  process.stdout.write('ok   theme colour guard: clean src, three bad fixtures rejected\n')
 }

@@ -432,7 +432,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted-ink">
           Każda zmiana instrukcji <code className="font-mono">SKILL.md</code> tworzy niezmienną migawkę wersji, umożliwiając porównanie diff, rollback, deduplikację między przestrzeniami nazw i testy regresyjne.
         </p>
         <div className="flex items-center gap-2 shrink-0">
@@ -441,8 +441,8 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             onClick={() => setShowBenchmarkSuitePanel((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               showBenchmarkSuitePanel
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
+                ? 'bg-accent text-on-accent border-accent'
+                : 'bg-surface text-ink border-line hover:bg-raised'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -451,7 +451,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           <button
             type="button"
             onClick={() => setShowSkillBuilderModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-ok/40 bg-ok/10 text-ok hover:bg-ok/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FlaskConical className="w-3.5 h-3.5" />
             <span>Skill Builder (Live Sandbox)</span>
@@ -465,8 +465,8 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             }}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               showPruningPanel
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
+                ? 'bg-raised text-on-accent border-line-strong'
+                : 'bg-surface text-ink border-line hover:bg-raised'
             }`}
           >
             <GitCompare className="w-3.5 h-3.5" />
@@ -477,7 +477,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           <button
             type="button"
             onClick={() => setShowNewSkill((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             {showNewSkill ? 'Anuluj nowy skill' : 'Nowy skill'}
@@ -496,17 +496,17 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       )}
 
       {showPruningPanel && (
-        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <section className="bg-surface border border-line rounded-lg overflow-hidden">
+          <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-sm font-semibold text-ink">
                 Automatyczny Skill Pruning — konsolidacja logiki narzędzi między przestrzeniami nazw
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
+              <p className="text-xs text-muted-ink mt-0.5 font-mono tabular-nums">
                 Przeskanowane skille: {pruningReport?.totalSkillsScanned ?? 0} · Przestrzenie nazw agentów:{' '}
                 {pruningReport?.totalNamespacesCount ?? 0} · Wykryte klastry duplikatów:{' '}
                 {pruningReport?.clustersCount ?? 0} · Szacowana redukcja kontekstu:{' '}
-                <span className="text-emerald-600 font-semibold">
+                <span className="text-ok font-semibold">
                   -{pruningReport?.totalEstimatedTokenSavings ?? 0} tok
                 </span>
               </p>
@@ -515,7 +515,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               type="button"
               disabled={pruningLoading}
               onClick={() => void loadPruningReport()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${pruningLoading ? 'animate-spin' : ''}`} />
               <span>{pruningLoading ? 'Skanowanie…' : 'Odśwież analizę duplikatów'}</span>
@@ -523,15 +523,15 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           </div>
 
           {!pruningReport || pruningReport.clusters.length === 0 ? (
-            <div className="p-6 text-xs text-slate-500">
+            <div className="p-6 text-xs text-muted-ink">
               Brak zduplikowanych łańcuchów wywołań narzędziowych pomiędzy przestrzeniami nazw agentów. Gdy pojawią się skille dzielące powtarzalną logikę narzędzi MCP, moduł zaproponuje tutaj wyodrębnienie współdzielonego komponentu biblioteki MCP.
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+            <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line">
               {/* Left: Duplicate Tool Logic Clusters Table */}
               <div className="lg:col-span-6 overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+                  <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                     <tr>
                       <th className="px-4 py-2.5">Klaster i Wspólne Narzędzia</th>
                       <th className="px-4 py-2.5">Przestrzenie Nazw</th>
@@ -539,7 +539,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       <th className="px-4 py-2.5 text-right">Zysk Tokenów</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-line">
                     {pruningReport.clusters.map((cluster) => {
                       const active = cluster.id === selectedClusterId
                       return (
@@ -548,28 +548,28 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           onClick={() => selectPruningCluster(cluster)}
                           className={`cursor-pointer transition-colors ${
                             active
-                              ? 'bg-blue-50/70'
-                              : 'hover:bg-slate-50'
+                              ? 'bg-accent-soft/70'
+                              : 'hover:bg-raised'
                           }`}
                         >
                           <td className="px-4 py-3">
-                            <p className="font-semibold text-slate-900">{cluster.title}</p>
-                            <p className="font-mono text-[11px] text-slate-500 mt-0.5">
+                            <p className="font-semibold text-ink">{cluster.title}</p>
+                            <p className="font-mono text-[11px] text-muted-ink mt-0.5">
                               {cluster.sharedTools.length > 0
                                 ? cluster.sharedTools.join(' · ')
                                 : `grupa: ${cluster.primaryToolGroup}`}
                             </p>
                           </td>
-                          <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
+                          <td className="px-4 py-3 font-mono text-[11px] text-ink">
                             {cluster.agentNamespaces.join(' · ')}
-                            <span className="block text-slate-400">
+                            <span className="block text-muted-ink">
                               {cluster.memberSkills.map((m) => m.slug).join(', ')}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-blue-600">
+                          <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-accent">
                             {cluster.similarityScorePct}%
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-emerald-600">
+                          <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-ok">
                             -{cluster.estimatedTokenSavings} tok
                           </td>
                         </tr>
@@ -588,16 +588,16 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   if (!activeCluster) return null
                   return (
                     <>
-                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
                         <div>
-                          <h3 className="text-xs font-semibold text-slate-900">
+                          <h3 className="text-xs font-semibold text-ink">
                             Konsolidacja do współdzielonego komponentu biblioteki MCP
                           </h3>
-                          <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-0.5">
                             Skille źródłowe: {activeCluster.memberSkills.map((m) => `${m.slug} (${m.namespace})`).join(' · ')}
                           </p>
                         </div>
-                        <span className="text-xs font-mono tabular-nums font-semibold text-emerald-600">
+                        <span className="text-xs font-mono tabular-nums font-semibold text-ok">
                           Oszczędność -{activeCluster.estimatedTokenSavings} tok
                         </span>
                       </div>
@@ -609,7 +609,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                             type="text"
                             value={consolidateName}
                             onChange={(e) => setConsolidateName(e.target.value)}
-                            className="w-full px-2.5 py-1.5 font-mono text-xs rounded-md bg-slate-50 border border-slate-300"
+                            className="w-full px-2.5 py-1.5 font-mono text-xs rounded-md bg-raised border border-line"
                           />
                         </div>
                         <div>
@@ -618,7 +618,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                             type="text"
                             value={consolidateDesc}
                             onChange={(e) => setConsolidateDesc(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                            className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                           />
                         </div>
                       </div>
@@ -631,17 +631,17 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           rows={6}
                           value={consolidateInstructions}
                           onChange={(e) => setConsolidateInstructions(e.target.value)}
-                          className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300 leading-relaxed"
+                          className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line leading-relaxed"
                         />
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                        <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                        <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
                           <input
                             type="checkbox"
                             checked={pruneMembersToggle}
                             onChange={(e) => setPruneMembersToggle(e.target.checked)}
-                            className="rounded border-slate-300"
+                            className="rounded border-line"
                           />
                           <span>Zrefaktoruj skille członkowskie (zastąp duplikaty delegacją do biblioteki)</span>
                         </label>
@@ -650,7 +650,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           type="button"
                           disabled={consolidating}
                           onClick={() => void handleConsolidateCluster(activeCluster)}
-                          className="px-4 py-2 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                          className="px-4 py-2 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                         >
                           {consolidating ? 'Konsolidowanie…' : 'Skonsoliduj do biblioteki MCP'}
                         </button>
@@ -665,12 +665,12 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       )}
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok">
           {feedback}
         </div>
       )}
@@ -678,7 +678,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       {showNewSkill && (
         <form
           onSubmit={handleCreateSkill}
-          className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
+          className="bg-surface border border-line rounded-lg p-5 space-y-4"
         >
           <h2 className="text-sm font-semibold">Utwórz nowy skill (procedurę agenta)</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -690,7 +690,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="np. api-security-review"
-                className="w-full px-3 py-2 text-sm font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-sm font-mono rounded-md bg-raised border border-line"
               />
             </div>
             <div>
@@ -701,7 +701,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder="Jednozdaniowy opis celu procedury"
-                className="w-full px-3 py-2 text-sm rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line"
               />
             </div>
           </div>
@@ -713,20 +713,20 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               value={newInstructions}
               onChange={(e) => setNewInstructions(e.target.value)}
               placeholder="# Kroki procedury..."
-              className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+              className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
             />
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowNewSkill(false)}
-              className="px-3.5 py-2 text-xs rounded-md border border-slate-300 cursor-pointer"
+              className="px-3.5 py-2 text-xs rounded-md border border-line cursor-pointer"
             >
               Anuluj
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+              className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               Zapisz jako v1
             </button>
@@ -735,17 +735,17 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       )}
 
       {/* Vector Semantic Search Bar */}
-      <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+      <section className="bg-surface border border-line rounded-lg p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+            <Sparkles className="w-4 h-4 text-accent shrink-0" />
             <h2 className="text-sm font-semibold">Wyszukiwanie semantyczne skilli (podobieństwo wektorowe)</h2>
           </div>
           <button
             type="button"
             disabled={reindexingVectors}
             onClick={() => void handleReindexVectors()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className={`w-3 h-3 ${reindexingVectors ? 'animate-spin' : ''}`} />
             {reindexingVectors ? 'Indeksowanie…' : 'Przeindeksuj wektory'}
@@ -754,14 +754,14 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
 
         <form onSubmit={handleSemanticSubmit} className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[240px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-muted-ink absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={semanticQuery}
               onChange={(e) => setSemanticQuery(e.target.value)}
               placeholder='Opisz intencję lub cel agenta, np. "bezpieczny audyt repozytorium i zapis wniosków"…'
               aria-label="Semantyczne wyszukiwanie skilli po intencji"
-              className="w-full pl-9 pr-8 py-2 text-sm rounded-md bg-slate-50 border border-slate-300 focus:outline-none focus:border-blue-500"
+              className="w-full pl-9 pr-8 py-2 text-sm rounded-md bg-raised border border-line focus:outline-none focus:border-accent"
             />
             {semanticQuery && (
               <button
@@ -771,7 +771,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   setSemanticQuery('')
                   setSemanticResult(null)
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-ink hover:text-ink cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -780,13 +780,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           <button
             type="submit"
             disabled={semanticSearching || semanticQuery.trim().length < 2}
-            className="px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             {semanticSearching ? 'Dopasowuję wektory…' : 'Szukaj po intencji'}
           </button>
         </form>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-ink">
           <span>Przykładowe intencje:</span>
           {[
             'bezpieczny audyt repozytorium i kontrola kodu',
@@ -800,7 +800,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 setSemanticQuery(example)
                 void runSemanticSearch(example)
               }}
-              className="px-2 py-0.5 rounded border border-slate-200 text-slate-600 hover:border-blue-400 hover:text-blue-600 transition-colors cursor-pointer"
+              className="px-2 py-0.5 rounded border border-line text-ink hover:border-accent hover:text-accent transition-colors cursor-pointer"
             >
               {example}
             </button>
@@ -808,34 +808,34 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         </div>
 
         {semanticResult && (
-          <div className="pt-3 border-t border-slate-200 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500">
+          <div className="pt-3 border-t border-line space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-muted-ink">
               <span>
                 Dopasowania: {semanticResult.hits.length} / {semanticResult.totalSkills} skilli · Silnik wektorowy:{' '}
-                <strong className="text-slate-800">{semanticResult.engine}</strong> ({semanticResult.indexedSkills} zindeksowanych)
+                <strong className="text-ink">{semanticResult.engine}</strong> ({semanticResult.indexedSkills} zindeksowanych)
               </span>
               <button
                 type="button"
                 onClick={() => setSemanticResult(null)}
-                className="text-slate-500 hover:text-slate-800 underline cursor-pointer font-sans"
+                className="text-muted-ink hover:text-ink underline cursor-pointer font-sans"
               >
                 Zamknij wyniki
               </button>
             </div>
 
             {semanticResult.hits.length === 0 ? (
-              <p className="text-xs text-slate-500 py-1">
+              <p className="text-xs text-muted-ink py-1">
                 Nie znaleziono skilli o wystarczającym podobieństwie wektorowym dla podanej intencji. Spróbuj opisać zadanie szerszymi pojęciami lub utwórz nowy skill.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200 border border-slate-200 rounded-md overflow-hidden">
+              <div className="divide-y divide-line border border-line rounded-md overflow-hidden">
                 {semanticResult.hits.map((hit) => (
                   <div
                     key={hit.slug}
                     className={`p-3 flex flex-wrap items-start justify-between gap-3 transition-colors ${
                       selectedSlug === hit.slug
-                        ? 'bg-blue-50/60'
-                        : 'bg-slate-50/40'
+                        ? 'bg-accent-soft/60'
+                        : 'bg-raised/40'
                     }`}
                   >
                     <div className="space-y-1 min-w-0 flex-1">
@@ -843,29 +843,29 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         <button
                           type="button"
                           onClick={() => setSelectedSlug(hit.slug)}
-                          className="text-xs font-semibold font-mono text-slate-900 hover:text-blue-600 cursor-pointer"
+                          className="text-xs font-semibold font-mono text-ink hover:text-accent cursor-pointer"
                         >
                           {hit.name}
                         </button>
-                        <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                        <span className="text-[11px] font-mono tabular-nums text-muted-ink">
                           {hit.latestVersion}
                         </span>
-                        <span className="text-[11px] font-mono tabular-nums font-semibold text-blue-600">
+                        <span className="text-[11px] font-mono tabular-nums font-semibold text-accent">
                           cosine {hit.similarityPct}% ({hit.similarity.toFixed(2)})
                         </span>
                       </div>
-                      <div className="w-40 h-1 rounded-full bg-slate-200 overflow-hidden">
+                      <div className="w-40 h-1 rounded-full bg-raised overflow-hidden">
                         <div
-                          className="h-full bg-blue-600"
+                          className="h-full bg-accent"
                           style={{ width: `${Math.max(4, Math.min(100, hit.similarityPct))}%` }}
                         />
                       </div>
-                      <p className="text-xs text-slate-600 line-clamp-2">
+                      <p className="text-xs text-ink line-clamp-2">
                         {hit.excerpt || hit.description}
                       </p>
                       {(Array.isArray(hit.matchedConcepts) && hit.matchedConcepts.length > 0) ||
                       (Array.isArray(hit.matchedTerms) && hit.matchedTerms.length > 0) ? (
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-muted-ink">
                           {Array.isArray(hit.matchedConcepts) && hit.matchedConcepts.length > 0
                             ? `Obszar intencji: ${hit.matchedConcepts.join(', ')}`
                             : ''}
@@ -886,14 +886,14 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       <button
                         type="button"
                         onClick={() => setSelectedSlug(hit.slug)}
-                        className="px-2.5 py-1 text-xs font-medium rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer"
                       >
                         Inspekcjonuj
                       </button>
                       <button
                         type="button"
                         onClick={() => onNavigate('dojo')}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded text-blue-600 hover:bg-blue-50 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded text-accent hover:bg-accent-soft cursor-pointer"
                       >
                         Dojo <ArrowUpRight className="w-3 h-3" />
                       </button>
@@ -909,22 +909,22 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       {/* Master-Detail Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Skills List */}
-        <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-slate-200">
+        <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-line">
             <h2 className="text-sm font-semibold">Biblioteka skilli ({skills.length})</h2>
           </div>
           {loading ? (
             <div className="p-4 space-y-2">
               {[1, 2].map((n) => (
-                <div key={n} className="h-14 rounded bg-slate-100 animate-pulse" />
+                <div key={n} className="h-14 rounded bg-raised animate-pulse" />
               ))}
             </div>
           ) : skills.length === 0 ? (
-            <div className="p-5 text-xs text-slate-500">
+            <div className="p-5 text-xs text-muted-ink">
               Brak zapisanych skilli. Utwórz pierwszy skill lub zaimportuj go ze źródeł w zakładce Narzędzia i Pliki.
             </div>
           ) : (
-            <div className="divide-y divide-slate-200">
+            <div className="divide-y divide-line">
               {skills.map((s) => {
                 const semHit = semanticResult?.hits.find((h) => h.slug === s.slug)
                 return (
@@ -933,21 +933,21 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                     type="button"
                     onClick={() => setSelectedSlug(s.slug)}
                     className={`w-full px-4 py-3.5 text-left transition-colors cursor-pointer ${
-                      selectedSlug === s.slug ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                      selectedSlug === s.slug ? 'bg-accent-soft/70' : 'hover:bg-raised'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold font-mono truncate">{s.name}</span>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-500 shrink-0">
+                      <span className="text-[11px] font-mono tabular-nums text-muted-ink shrink-0">
                         {semHit ? (
-                          <span className="text-blue-600 font-semibold mr-1.5">
+                          <span className="text-accent font-semibold mr-1.5">
                             {semHit.similarityPct}%
                           </span>
                         ) : null}
                         {s.latestVersion ?? 'v1'} · {s.versionCount ?? 1} wer.
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-1 line-clamp-2">{s.description}</p>
+                    <p className="text-xs text-muted-ink mt-1 line-clamp-2">{s.description}</p>
                   </button>
                 )
               })}
@@ -956,27 +956,27 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         </aside>
 
         {/* Skill Inspector */}
-        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+        <div className="lg:col-span-8 bg-surface border border-line rounded-lg p-5 space-y-5">
           {!detail ? (
-            <p className="text-sm text-slate-500">Wybierz skill z listy po lewej stronie.</p>
+            <p className="text-sm text-muted-ink">Wybierz skill z listy po lewej stronie.</p>
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+              <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
                 <div>
                   <h2 className="text-base font-semibold font-mono">{detail.skill.name}</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-muted-ink mt-0.5">
                     Aktualna wersja: <span className="font-mono">{detail.skill.latestVersion ?? 'v1'}</span> · Autorzy: {(Array.isArray(detail.skill.authors) ? detail.skill.authors.join(', ') : '') || '—'} · Aktualizacja: {formatTimestamp(detail.skill.updatedAt)}
                   </p>
                 </div>
 
-                <div className="inline-flex p-1 rounded-md bg-slate-100 border border-slate-200">
+                <div className="inline-flex p-1 rounded-md bg-raised border border-line">
                   <button
                     type="button"
                     onClick={() => setActiveTab('instructions')}
                     className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
                       activeTab === 'instructions'
-                        ? 'bg-white text-slate-900'
-                        : 'text-slate-600'
+                        ? 'bg-surface text-ink'
+                        : 'text-ink'
                     }`}
                   >
                     Edycja i Historia ({detail.versions.length})
@@ -986,8 +986,8 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                     onClick={() => setActiveTab('diff')}
                     className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
                       activeTab === 'diff'
-                        ? 'bg-white text-slate-900'
-                        : 'text-slate-600'
+                        ? 'bg-surface text-ink'
+                        : 'text-ink'
                     }`}
                   >
                     Porównanie wersji (Diff)
@@ -997,8 +997,8 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                     onClick={() => setActiveTab('evals')}
                     className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
                       activeTab === 'evals'
-                        ? 'bg-white text-slate-900'
-                        : 'text-slate-600'
+                        ? 'bg-surface text-ink'
+                        : 'text-ink'
                     }`}
                   >
                     Benchmarki ({displayedSuites.length})
@@ -1016,7 +1016,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         type="text"
                         value={editDesc}
                         onChange={(e) => setEditDesc(e.target.value)}
-                        className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                        className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
                       />
                     </div>
                     <div>
@@ -1026,7 +1026,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         rows={10}
                         value={editInstructions}
                         onChange={(e) => setEditInstructions(e.target.value)}
-                        className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300 leading-relaxed"
+                        className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line leading-relaxed"
                       />
                     </div>
                     <div className="flex flex-wrap items-end gap-3">
@@ -1038,13 +1038,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           value={editReason}
                           onChange={(e) => setEditReason(e.target.value)}
                           placeholder="Np. dodano weryfikację ścieżek przed edycją"
-                          className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                          className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
                         />
                       </div>
                       <button
                         type="submit"
                         disabled={savingSkill}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                       >
                         <Save className="w-3.5 h-3.5" />
                         {savingSkill ? 'Zapisywanie…' : 'Zapisz nową wersję'}
@@ -1053,12 +1053,12 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   </form>
 
                   {/* Immutable Version History */}
-                  <div className="pt-4 border-t border-slate-200 space-y-2.5">
+                  <div className="pt-4 border-t border-line space-y-2.5">
                     <div className="flex items-center gap-1.5">
-                      <History className="w-4 h-4 text-slate-500" />
+                      <History className="w-4 h-4 text-muted-ink" />
                       <h3 className="text-xs font-semibold">Historia niezmiennych migawek wersji</h3>
                     </div>
-                    <div className="divide-y divide-slate-200 border border-slate-200 rounded-md">
+                    <div className="divide-y divide-line border border-line rounded-md">
                       {detail.versions.map((ver, idx) => (
                         <div key={ver.versionId} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                           <div className="space-y-0.5 min-w-0">
@@ -1066,7 +1066,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                               {ver.versionId} · hash {ver.contentHash} · {ver.chars} znaków
                               {idx === 0 ? ' (aktywna)' : ''}
                             </p>
-                            <p className="text-slate-600">
+                            <p className="text-ink">
                               {ver.reason ?? 'Aktualizacja'} · autor: {ver.author ?? '—'} · {formatTimestamp(ver.createdAt)}
                             </p>
                           </div>
@@ -1074,7 +1074,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                             <button
                               type="button"
                               onClick={() => handleRollback(ver.versionId)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               <RotateCcw className="w-3.5 h-3.5" /> Przywróć {ver.versionId}
                             </button>
@@ -1089,13 +1089,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               {activeTab === 'diff' && (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-3 text-xs">
-                    <GitCompare className="w-4 h-4 text-blue-600" />
+                    <GitCompare className="w-4 h-4 text-accent" />
                     <label className="flex items-center gap-2">
-                      <span className="text-slate-500">Bazowa:</span>
+                      <span className="text-muted-ink">Bazowa:</span>
                       <select
                         value={diffFrom}
                         onChange={(e) => setDiffFrom(e.target.value)}
-                        className="px-2.5 py-1 font-mono rounded-md bg-slate-50 border border-slate-300"
+                        className="px-2.5 py-1 font-mono rounded-md bg-raised border border-line"
                       >
                         {detail.versions.map((v) => (
                           <option key={v.versionId} value={v.versionId}>{v.versionId}</option>
@@ -1103,11 +1103,11 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       </select>
                     </label>
                     <label className="flex items-center gap-2">
-                      <span className="text-slate-500">Docelowa:</span>
+                      <span className="text-muted-ink">Docelowa:</span>
                       <select
                         value={diffTo}
                         onChange={(e) => setDiffTo(e.target.value)}
-                        className="px-2.5 py-1 font-mono rounded-md bg-slate-50 border border-slate-300"
+                        className="px-2.5 py-1 font-mono rounded-md bg-raised border border-line"
                       >
                         {detail.versions.map((v) => (
                           <option key={v.versionId} value={v.versionId}>{v.versionId}</option>
@@ -1115,27 +1115,27 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       </select>
                     </label>
                     {diffResult && (
-                      <span className="font-mono tabular-nums text-slate-500 ml-auto">
-                        <span className="text-emerald-600">+{diffResult.addedLines}</span>
+                      <span className="font-mono tabular-nums text-muted-ink ml-auto">
+                        <span className="text-ok">+{diffResult.addedLines}</span>
                         {' / '}
-                        <span className="text-red-600">-{diffResult.removedLines}</span> linii
+                        <span className="text-danger">-{diffResult.removedLines}</span> linii
                       </span>
                     )}
                   </div>
 
                   {!diffResult ? (
-                    <p className="text-xs text-slate-500">Wybierz dwie różne wersje, aby zobaczyć różnice wiersz po wierszu.</p>
+                    <p className="text-xs text-muted-ink">Wybierz dwie różne wersje, aby zobaczyć różnice wiersz po wierszu.</p>
                   ) : (
-                    <div className="rounded-md border border-slate-200 overflow-x-auto bg-slate-950 text-slate-100 font-mono text-xs">
+                    <div className="rounded-md border border-line overflow-x-auto bg-raised text-ink font-mono text-xs">
                       {diffResult.lines.map((line, i) => (
                         <div
                           key={i}
                           className={`px-3 py-0.5 whitespace-pre-wrap break-words flex gap-3 ${
                             line.type === 'add'
-                              ? 'bg-emerald-950/60 text-emerald-200'
+                              ? 'bg-ok/60 text-ok'
                               : line.type === 'remove'
-                                ? 'bg-red-950/60 text-red-200'
-                                : 'text-slate-400'
+                                ? 'bg-danger/60 text-danger'
+                                : 'text-muted-ink'
                           }`}
                         >
                           <span className="w-8 text-right select-none opacity-60 tabular-nums shrink-0">
@@ -1159,11 +1159,11 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 <div className="space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-slate-500">Wersja testowana w benchmarku:</span>
+                      <span className="text-muted-ink">Wersja testowana w benchmarku:</span>
                       <select
                         value={benchmarkVersion}
                         onChange={(e) => setBenchmarkVersion(e.target.value)}
-                        className="px-2.5 py-1 font-mono rounded-md bg-slate-50 border border-slate-300"
+                        className="px-2.5 py-1 font-mono rounded-md bg-raised border border-line"
                       >
                         <option value="latest">Najnowsza ({detail.skill.latestVersion ?? 'v1'})</option>
                         {detail.versions.map((v) => (
@@ -1174,7 +1174,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                     <button
                       type="button"
                       onClick={() => setShowNewSuite((v) => !v)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" /> Nowy zestaw asercji
                     </button>
@@ -1183,7 +1183,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   {showNewSuite && (
                     <form
                       onSubmit={handleCreateSuite}
-                      className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3"
+                      className="p-4 rounded-md bg-raised border border-line space-y-3"
                     >
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <input
@@ -1191,14 +1191,14 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           value={suiteName}
                           onChange={(e) => setSuiteName(e.target.value)}
                           placeholder="Nazwa benchmarku"
-                          className="px-3 py-1.5 text-xs rounded-md bg-white border border-slate-300"
+                          className="px-3 py-1.5 text-xs rounded-md bg-surface border border-line"
                         />
                         <input
                           type="text"
                           value={suiteDesc}
                           onChange={(e) => setSuiteDesc(e.target.value)}
                           placeholder="Co weryfikuje test?"
-                          className="px-3 py-1.5 text-xs rounded-md bg-white border border-slate-300"
+                          className="px-3 py-1.5 text-xs rounded-md bg-surface border border-line"
                         />
                       </div>
                       <textarea
@@ -1206,13 +1206,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         value={suitePrompt}
                         onChange={(e) => setSuitePrompt(e.target.value)}
                         placeholder="Prompt zadania uruchamianego w benchmarku…"
-                        className="w-full px-3 py-1.5 text-xs rounded-md bg-white border border-slate-300"
+                        className="w-full px-3 py-1.5 text-xs rounded-md bg-surface border border-line"
                       />
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                         <select
                           value={assertionKind}
                           onChange={(e) => setAssertionKind(e.target.value as EvalAssertionKind)}
-                          className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
+                          className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                         >
                           <option value="no_tool_errors">no_tool_errors</option>
                           <option value="tool_called">tool_called</option>
@@ -1226,21 +1226,21 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           value={assertionTarget}
                           onChange={(e) => setAssertionTarget(e.target.value)}
                           placeholder="Wartość / cel asercji"
-                          className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
+                          className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                         />
                         <input
                           type="text"
                           value={assertionDesc}
                           onChange={(e) => setAssertionDesc(e.target.value)}
                           placeholder="Opis kryterium"
-                          className="px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
+                          className="px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                         />
                       </div>
                       <div className="flex justify-end gap-2">
                         <button type="button" onClick={() => setShowNewSuite(false)} className="px-3 py-1.5 text-xs cursor-pointer">
                           Anuluj
                         </button>
-                        <button type="submit" className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 text-white cursor-pointer">
+                        <button type="submit" className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent text-on-accent cursor-pointer">
                           Zapisz zestaw
                         </button>
                       </div>
@@ -1252,19 +1252,19 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                     {displayedSuites.map((suite) => (
                       <div
                         key={suite.id}
-                        className="p-4 rounded-md border border-slate-200 space-y-2"
+                        className="p-4 rounded-md border border-line space-y-2"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <h4 className="text-xs font-semibold">{suite.name}</h4>
-                            <p className="text-xs text-slate-500 mt-0.5">{suite.description}</p>
+                            <p className="text-xs text-muted-ink mt-0.5">{suite.description}</p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
                               disabled={runningSuiteId === suite.id}
                               onClick={() => handleRunSuite(suite.id)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                             >
                               <Play className="w-3.5 h-3.5" />
                               {runningSuiteId === suite.id ? 'Uruchamianie…' : `Uruchom (${benchmarkVersion})`}
@@ -1273,13 +1273,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                               type="button"
                               aria-label={`Usuń zestaw ${suite.name}`}
                               onClick={() => handleDeleteSuite(suite.id)}
-                              className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer"
+                              className="p-1.5 text-muted-ink hover:text-danger cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </div>
-                        <ul className="text-[11px] font-mono text-slate-500 space-y-0.5">
+                        <ul className="text-[11px] font-mono text-muted-ink space-y-0.5">
                           {suite.assertions.map((a) => (
                             <li key={a.id}>
                               [{a.kind}: {a.target}] — {a.description}
@@ -1291,39 +1291,39 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   </div>
 
                   {/* Historical Eval Results Comparison */}
-                  <div className="pt-3 border-t border-slate-200 space-y-2">
+                  <div className="pt-3 border-t border-line space-y-2">
                     <h3 className="text-xs font-semibold">Historia wyników benchmarków (dowody weryfikacji)</h3>
                     {displayedResults.length === 0 ? (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-ink">
                         Brak ukończonych uruchomień benchmarku dla tego skilla. Uruchom powyższy zestaw, aby porównać skuteczność i koszt tokenów między wersjami.
                       </p>
                     ) : (
-                      <div className="divide-y divide-slate-200 border border-slate-200 rounded-md">
+                      <div className="divide-y divide-line border border-line rounded-md">
                         {displayedResults.map((res) => (
                           <div key={res.id} className="p-3.5 space-y-2 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2 font-mono">
                                 {res.passed ? (
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                  <CheckCircle2 className="w-4 h-4 text-ok shrink-0" />
                                 ) : (
-                                  <XCircle className="w-4 h-4 text-red-600 shrink-0" />
+                                  <XCircle className="w-4 h-4 text-danger shrink-0" />
                                 )}
                                 <span className="font-semibold">
                                   {res.passed ? 'ZALICZONY' : 'NIEZALICZONY'} ({res.passedAssertions}/{res.totalAssertions})
                                 </span>
-                                <span className="text-slate-500">
+                                <span className="text-muted-ink">
                                   · wersja {res.skillVersion ?? 'latest'} · {res.tokensUsed} tok · {res.durationMs} ms
                                 </span>
                               </div>
                               <button
                                 type="button"
                                 onClick={() => onNavigate('dojo', res.runId)}
-                                className="text-blue-600 hover:underline font-mono cursor-pointer"
+                                className="text-accent hover:underline font-mono cursor-pointer"
                               >
                                 Proces {res.runId}
                               </button>
                             </div>
-                            <div className="space-y-1 pl-6 text-[11px] font-mono text-slate-500">
+                            <div className="space-y-1 pl-6 text-[11px] font-mono text-muted-ink">
                               {res.assertionOutcomes.map((o) => (
                                 <p key={o.assertionId}>
                                   [{o.passed ? 'PASS' : 'FAIL'}] {o.description} — {o.evidence}

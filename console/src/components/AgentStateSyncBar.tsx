@@ -49,27 +49,27 @@ const DOMAIN_BADGE_MAP: Record<
 > = {
   policy: {
     label: 'Polityka Bezpieczeństwa',
-    colorClass: 'bg-amber-500/15 text-amber-700 border-amber-500/30',
+    colorClass: 'bg-warn/15 text-warn border-warn/30',
   },
   skill: {
     label: 'Skill / Narzędzie',
-    colorClass: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30',
+    colorClass: 'bg-ok/15 text-ok border-ok/30',
   },
   universal_registry: {
     label: 'Universal Registry',
-    colorClass: 'bg-violet-500/15 text-violet-700 border-violet-500/30',
+    colorClass: 'bg-accent/15 text-accent border-accent/30',
   },
   shared_memory: {
     label: 'Wspólna Pamięć MCP',
-    colorClass: 'bg-blue-500/15 text-blue-700 border-blue-500/30',
+    colorClass: 'bg-accent/15 text-accent border-accent/30',
   },
   blackboard: {
     label: 'Tablica Blackboard',
-    colorClass: 'bg-cyan-500/15 text-cyan-700 border-cyan-500/30',
+    colorClass: 'bg-accent/15 text-accent border-accent/30',
   },
   agent_session: {
     label: 'Sesja Agenta / Karta',
-    colorClass: 'bg-slate-500/15 text-slate-700 border-slate-500/30',
+    colorClass: 'bg-raised/15 text-ink border-line/30',
   },
 }
 
@@ -237,17 +237,17 @@ export function AgentStateSyncBar({
       <button
         type="button"
         onClick={() => setDrawerOpen(true)}
-        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-xs transition-colors cursor-pointer"
+        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-ok/30 bg-ok/10 hover:bg-ok/15 text-xs transition-colors cursor-pointer"
         title="Otwórz Agent State Sync (BroadcastChannel Cross-Tab & Multi-Session Monitor)"
       >
-        <Radio className="w-3.5 h-3.5 text-emerald-600 animate-pulse shrink-0" />
-        <span className="font-medium text-emerald-800 hidden sm:inline">
+        <Radio className="w-3.5 h-3.5 text-ok animate-pulse shrink-0" />
+        <span className="font-medium text-ok hidden sm:inline">
           State Sync
         </span>
-        <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-emerald-600/20 text-emerald-900">
+        <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-ok/20 text-ok">
           rev #{rev}
         </span>
-        <span className="hidden lg:inline font-mono text-[11px] text-slate-600">
+        <span className="hidden lg:inline font-mono text-[11px] text-ink">
           {sessionsCount} sesji · {tabsCount} kart
         </span>
       </button>
@@ -260,11 +260,11 @@ export function AgentStateSyncBar({
           <div
             role="status"
             aria-live="polite"
-            className="flex flex-col gap-1.5 border-b-2 border-emerald-400/50 bg-emerald-950/30 px-4 py-2.5 text-body sm:px-6"
+            className="flex flex-col gap-1.5 border-b-2 border-ok/50 bg-ok/30 px-4 py-2.5 text-body sm:px-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-1.5 text-ph">
-                <Radio className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                <Radio className="h-3.5 w-3.5 shrink-0 text-ok" aria-hidden="true" />
                 <span className="truncate font-mono text-micro uppercase tracking-wide">
                   BroadcastChannel State Sync (rev #{lastLiveAlert.monotonicRevision ?? rev})
                 </span>
@@ -273,7 +273,7 @@ export function AgentStateSyncBar({
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
-                  className="cursor-pointer text-micro text-emerald-300 hover:underline"
+                  className="cursor-pointer text-micro text-ok hover:underline"
                 >
                   Szczegóły →
                 </button>
@@ -297,24 +297,24 @@ export function AgentStateSyncBar({
 
       {/* Expandable Agent State Sync Drawer Modal */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-end p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-bg/60 flex items-center justify-end p-0 sm:p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Agent State Sync — Monitor BroadcastChannel i Sesji Agentów"
-            className="w-full max-w-3xl h-full sm:h-[90vh] bg-white border border-slate-200 sm:rounded-lg flex flex-col overflow-hidden shadow-2xl"
+            className="w-full max-w-3xl h-full sm:h-[90vh] bg-surface border border-line sm:rounded-lg flex flex-col overflow-hidden shadow-2xl"
           >
             {/* Header */}
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+            <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-md bg-emerald-600/15 border border-emerald-500/30 text-emerald-600 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-md bg-ok/15 border border-ok/30 text-ok flex items-center justify-center shrink-0">
                   <Radio className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-sm font-semibold truncate">
                     Agent State Sync Service (Cross-Tab BroadcastChannel API)
                   </h2>
-                  <p className="text-xs text-slate-500 font-mono truncate">
+                  <p className="text-xs text-muted-ink font-mono truncate">
                     Kanał: {AGENT_STATE_SYNC_CHANNEL_NAME} · Karta lokalna: {localTabId} ·{' '}
                     {bcSupported ? 'Natywny BroadcastChannel aktywny' : 'Tryb Storage Fallback'}
                   </p>
@@ -325,7 +325,7 @@ export function AgentStateSyncBar({
                   type="button"
                   onClick={() => void reconcileCurrentTabSession(0)}
                   disabled={syncing}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 text-xs font-medium hover:bg-slate-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-line text-xs font-medium hover:bg-raised cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                   <span>Reconcile</span>
@@ -333,7 +333,7 @@ export function AgentStateSyncBar({
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className="p-1.5 rounded border border-slate-300 text-slate-500 hover:text-slate-900 cursor-pointer"
+                  className="p-1.5 rounded border border-line text-muted-ink hover:text-ink cursor-pointer"
                   aria-label="Zamknij panel Agent State Sync"
                 >
                   <X className="w-4 h-4" />
@@ -345,20 +345,20 @@ export function AgentStateSyncBar({
             <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
               {/* Top Metrics Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3 rounded-md border border-slate-200 bg-slate-50/70">
-                  <span className="text-[11px] text-slate-500 block">
+                <div className="p-3 rounded-md border border-line bg-raised/70">
+                  <span className="text-[11px] text-muted-ink block">
                     Monotoniczna Rewizja Stanu
                   </span>
-                  <span className="text-base font-bold font-mono tabular-nums text-emerald-600">
+                  <span className="text-base font-bold font-mono tabular-nums text-ok">
                     rev #{rev}
                   </span>
-                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                  <span className="text-[11px] text-muted-ink block mt-0.5">
                     Ostatni sync: {formatRelativeSeconds(statusReport?.lastEventAt)}
                   </span>
                 </div>
 
-                <div className="p-3 rounded-md border border-slate-200 bg-slate-50/70">
-                  <span className="text-[11px] text-slate-500 block">
+                <div className="p-3 rounded-md border border-line bg-raised/70">
+                  <span className="text-[11px] text-muted-ink block">
                     Wektor Stanu SHA-256
                   </span>
                   <div className="flex items-center gap-1.5 mt-0.5">
@@ -375,52 +375,52 @@ export function AgentStateSyncBar({
                             setTimeout(() => setCopiedHash(false), 1800)
                           }
                         }}
-                        className="p-1 rounded hover:bg-slate-200 cursor-pointer"
+                        className="p-1 rounded hover:bg-raised cursor-pointer"
                         title="Skopiuj pełny skrót SHA-256 wektora stanu"
                       >
                         <Copy className="w-3 h-3" />
                       </button>
                     )}
                   </div>
-                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                  <span className="text-[11px] text-muted-ink block mt-0.5">
                     {copiedHash ? 'Skopiowano SHA-256!' : 'Polityki + Skille + Pamięć'}
                   </span>
                 </div>
 
-                <div className="p-3 rounded-md border border-slate-200 bg-slate-50/70">
-                  <span className="text-[11px] text-slate-500 block">
+                <div className="p-3 rounded-md border border-line bg-raised/70">
+                  <span className="text-[11px] text-muted-ink block">
                     Zsynchronizowane Sesje Agentów
                   </span>
-                  <span className="text-base font-bold font-mono tabular-nums text-blue-600">
+                  <span className="text-base font-bold font-mono tabular-nums text-accent">
                     {sessionsCount} aktywne
                   </span>
-                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                  <span className="text-[11px] text-muted-ink block mt-0.5">
                     100% zgodności wektora
                   </span>
                 </div>
 
-                <div className="p-3 rounded-md border border-slate-200 bg-slate-50/70">
-                  <span className="text-[11px] text-slate-500 block">
+                <div className="p-3 rounded-md border border-line bg-raised/70">
+                  <span className="text-[11px] text-muted-ink block">
                     Połączone Karty / Instancje
                   </span>
-                  <span className="text-base font-bold font-mono tabular-nums text-violet-600">
+                  <span className="text-base font-bold font-mono tabular-nums text-accent">
                     {tabsCount} instancje
                   </span>
-                  <span className="text-[11px] text-slate-500 font-mono truncate block mt-0.5">
+                  <span className="text-[11px] text-muted-ink font-mono truncate block mt-0.5">
                     Ta karta: {localTabId}
                   </span>
                 </div>
               </div>
 
               {/* Interactive Cross-Tab Broadcast Simulator & Instant Propagator */}
-              <div className="p-4 rounded-lg border border-blue-500/30 bg-blue-500/5 space-y-3">
+              <div className="p-4 rounded-lg border border-accent/30 bg-accent/5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-                      <Send className="w-3.5 h-3.5 text-blue-600" />
+                    <h3 className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                      <Send className="w-3.5 h-3.5 text-accent" />
                       <span>Natychmiastowy Broadcast Zmiany Stanu (Polityka / Skill / Wspólna Pamięć MCP)</span>
                     </h3>
-                    <p className="text-[11px] text-slate-600 mt-0.5">
+                    <p className="text-[11px] text-ink mt-0.5">
                       Wyślij aktualizację przez <code className="font-mono">BroadcastChannel({AGENT_STATE_SYNC_CHANNEL_NAME})</code> oraz rejestr MCP — wszystkie otwarte karty i aktywne sesje agentów otrzymają nową rewizję natychmiast.
                     </p>
                   </div>
@@ -428,21 +428,21 @@ export function AgentStateSyncBar({
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('policy')}
-                      className="px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-800 text-[11px] font-medium hover:bg-amber-500/20 cursor-pointer"
+                      className="px-2 py-1 rounded border border-warn/40 bg-warn/10 text-warn text-[11px] font-medium hover:bg-warn/20 cursor-pointer"
                     >
                       Preset: Zmiana Polityki
                     </button>
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('skill')}
-                      className="px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-800 text-[11px] font-medium hover:bg-emerald-500/20 cursor-pointer"
+                      className="px-2 py-1 rounded border border-ok/40 bg-ok/10 text-ok text-[11px] font-medium hover:bg-ok/20 cursor-pointer"
                     >
                       Preset: Dodanie Skilla
                     </button>
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('memory')}
-                      className="px-2 py-1 rounded border border-blue-500/40 bg-blue-500/10 text-blue-800 text-[11px] font-medium hover:bg-blue-500/20 cursor-pointer"
+                      className="px-2 py-1 rounded border border-accent/40 bg-accent/10 text-accent text-[11px] font-medium hover:bg-accent/20 cursor-pointer"
                     >
                       Preset: Pamięć MCP
                     </button>
@@ -451,13 +451,13 @@ export function AgentStateSyncBar({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    <label className="block text-[11px] font-medium text-ink mb-1">
                       Domena stanu MCP
                     </label>
                     <select
                       value={broadcastDomain}
                       onChange={(e) => setBroadcastDomain(e.target.value as AgentStateSyncDomain)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                     >
                       <option value="policy">policy (Polityka bezpieczeństwa)</option>
                       <option value="skill">skill (Nowy lub zmieniony Skill)</option>
@@ -467,52 +467,52 @@ export function AgentStateSyncBar({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    <label className="block text-[11px] font-medium text-ink mb-1">
                       Klucz encji (reguła / slug skilla / klucz pamięci)
                     </label>
                     <input
                       type="text"
                       value={broadcastEntityKey}
                       onChange={(e) => setBroadcastEntityKey(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    <label className="block text-[11px] font-medium text-ink mb-1">
                       Operacja (action)
                     </label>
                     <input
                       type="text"
                       value={broadcastAction}
                       onChange={(e) => setBroadcastAction(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs font-mono"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-ink mb-1">
                     Opis propagowanej zmiany stanu
                   </label>
                   <input
                     type="text"
                     value={broadcastSummary}
                     onChange={(e) => setBroadcastSummary(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                   />
                 </div>
 
                 {actionError && (
-                  <p className="text-xs text-red-600 font-medium">{actionError}</p>
+                  <p className="text-xs text-danger font-medium">{actionError}</p>
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
                     <input
                       type="checkbox"
                       checked={simulateRemoteWindow}
                       onChange={(e) => setSimulateRemoteWindow(e.target.checked)}
-                      className="rounded border-slate-300"
+                      className="rounded border-line"
                     />
                     <span>
                       Symuluj emisję z drugiego otwartego okna operatora (<code className="font-mono">tab_remote_window_2</code>)
@@ -523,7 +523,7 @@ export function AgentStateSyncBar({
                     type="button"
                     onClick={() => void handleDispatchCrossTabBroadcast()}
                     disabled={broadcastBusy}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer disabled:opacity-50"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>
@@ -539,18 +539,18 @@ export function AgentStateSyncBar({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold flex items-center gap-1.5">
-                    <Users className="w-4 h-4 text-emerald-600" />
+                    <Users className="w-4 h-4 text-ok" />
                     <span>Aktywne Sesje Agentów i Instancje Kart (Hot-Synced Sessions)</span>
                   </h3>
-                  <span className="text-[11px] text-slate-500 font-mono">
+                  <span className="text-[11px] text-muted-ink font-mono">
                     Wszystkie sesje na rewizji #{rev}
                   </span>
                 </div>
 
-                <div className="border border-slate-200 rounded-lg overflow-x-auto overflow-y-hidden">
+                <div className="border border-line rounded-lg overflow-x-auto overflow-y-hidden">
                   <table className="w-full min-w-[520px] text-left border-collapse">
                     <thead>
-                      <tr className="bg-slate-100/80 border-b border-slate-200 text-[11px] text-slate-500">
+                      <tr className="bg-raised/80 border-b border-line text-[11px] text-muted-ink">
                         <th className="py-2 px-3 font-medium">Sesja / Agent</th>
                         <th className="py-2 px-3 font-medium">Karta (Tab ID)</th>
                         <th className="py-2 px-3 font-medium">Rewizja / Status</th>
@@ -558,17 +558,17 @@ export function AgentStateSyncBar({
                         <th className="py-2 px-3 font-medium">Zamontowane Skille i Pamięć</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-line">
                       {(statusReport?.activeSessionSubscriptions ?? []).map((sub) => (
-                        <tr key={sub.sessionId} className="hover:bg-slate-50/70">
+                        <tr key={sub.sessionId} className="hover:bg-raised/70">
                           <td className="py-2.5 px-3 align-top">
-                            <div className="font-mono font-semibold text-xs text-slate-900">
+                            <div className="font-mono font-semibold text-xs text-ink">
                               {sub.agentId}
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-[11px] text-muted-ink">
                               {sub.agentRole}
                             </div>
-                            <div className="text-[10px] font-mono text-slate-400">
+                            <div className="text-[10px] font-mono text-muted-ink">
                               {sub.sessionId}
                             </div>
                           </td>
@@ -576,8 +576,8 @@ export function AgentStateSyncBar({
                             <span
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border ${
                                 sub.tabInstanceId === localTabId
-                                  ? 'bg-blue-500/15 text-blue-700 border-blue-500/30'
-                                  : 'bg-slate-500/10 text-slate-700 border-slate-500/20'
+                                  ? 'bg-accent/15 text-accent border-accent/30'
+                                  : 'bg-raised/10 text-ink border-line/20'
                               }`}
                             >
                               {sub.tabInstanceId}
@@ -585,11 +585,11 @@ export function AgentStateSyncBar({
                             </span>
                           </td>
                           <td className="py-2.5 px-3 align-top">
-                            <div className="inline-flex items-center gap-1 text-emerald-600 font-mono font-semibold">
+                            <div className="inline-flex items-center gap-1 text-ok font-mono font-semibold">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>rev #{sub.lastSyncedRevision}</span>
                             </div>
-                            <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                            <div className="text-[10px] font-mono text-muted-ink mt-0.5">
                               sha256:{sub.lastSyncedStateVectorSha256.slice(0, 8)}
                             </div>
                           </td>
@@ -599,7 +599,7 @@ export function AgentStateSyncBar({
                               {sub.appliedPolicySnapshot.denyRulesCount} blokad)
                             </div>
                             {sub.appliedPolicySnapshot.lastPolicyEventId && (
-                              <div className="text-[10px] font-mono text-amber-600">
+                              <div className="text-[10px] font-mono text-warn">
                                 Ost. polityka: {sub.appliedPolicySnapshot.lastPolicyEventId}
                               </div>
                             )}
@@ -609,18 +609,18 @@ export function AgentStateSyncBar({
                               {sub.appliedSkillSlugs.slice(0, 4).map((slug) => (
                                 <span
                                   key={slug}
-                                  className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 font-mono text-[10px]"
+                                  className="px-1.5 py-0.5 rounded bg-ok/10 border border-ok/25 text-ok font-mono text-[10px]"
                                 >
                                   {slug}
                                 </span>
                               ))}
                               {sub.appliedSkillSlugs.length > 4 && (
-                                <span className="text-[10px] font-mono text-slate-500">
+                                <span className="text-[10px] font-mono text-muted-ink">
                                   +{sub.appliedSkillSlugs.length - 4} więcej
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] font-mono text-slate-500">
+                            <div className="text-[10px] font-mono text-muted-ink">
                               Klucze wspólnej pamięci MCP: {sub.appliedMemoryKeysCount}
                             </div>
                           </td>
@@ -635,7 +635,7 @@ export function AgentStateSyncBar({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold flex items-center gap-1.5">
-                    <Activity className="w-4 h-4 text-blue-600" />
+                    <Activity className="w-4 h-4 text-accent" />
                     <span>Dziennik Zdarzeń Agent State Sync (BroadcastChannel &amp; MCP Shared Memory Ledger)</span>
                   </h3>
                   <div className="flex items-center gap-2">
@@ -647,7 +647,7 @@ export function AgentStateSyncBar({
                             setDrawerOpen(false)
                             onNavigate('approvals')
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] text-amber-600 hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] text-warn hover:underline cursor-pointer"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>Bramka Zgód</span>
@@ -658,7 +658,7 @@ export function AgentStateSyncBar({
                             setDrawerOpen(false)
                             onNavigate('skills')
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] text-emerald-600 hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] text-ok hover:underline cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>Skille</span>
@@ -669,7 +669,7 @@ export function AgentStateSyncBar({
                             setDrawerOpen(false)
                             onNavigate('coordination-hub')
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] text-accent hover:underline cursor-pointer"
                         >
                           <Database className="w-3.5 h-3.5" />
                           <span>Koordynacja MCP</span>
@@ -683,9 +683,9 @@ export function AgentStateSyncBar({
                   {(statusReport?.recentEvents ?? []).length === 0 && (
                     <div
                       data-testid="state-sync-empty"
-                      className="p-3 rounded-lg border border-dashed border-slate-300 text-xs text-slate-600 space-y-1"
+                      className="p-3 rounded-lg border border-dashed border-line text-xs text-ink space-y-1"
                     >
-                      <p className="font-semibold text-slate-700">Brak zdarzeń synchronizacji</p>
+                      <p className="font-semibold text-ink">Brak zdarzeń synchronizacji</p>
                       <p>
                         Świeży home nie ma historii. Pierwsze zdarzenie pojawi się, gdy agent zapisze notatkę,
                         zaktualizuje skill albo zmieni politykę.
@@ -701,11 +701,11 @@ export function AgentStateSyncBar({
                     return (
                       <div
                         key={ev.id}
-                        className="p-3 rounded-lg border border-slate-200 bg-slate-50/50 space-y-1.5"
+                        className="p-3 rounded-lg border border-line bg-raised/50 space-y-1.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono font-bold text-xs text-emerald-600">
+                            <span className="font-mono font-bold text-xs text-ok">
                               rev #{ev.monotonicRevision}
                             </span>
                             <span
@@ -713,23 +713,23 @@ export function AgentStateSyncBar({
                             >
                               {badge.label}
                             </span>
-                            <span className="font-mono text-xs font-semibold text-slate-900">
+                            <span className="font-mono text-xs font-semibold text-ink">
                               {ev.entityKey}
                             </span>
-                            <span className="font-mono text-[11px] text-slate-500">
+                            <span className="font-mono text-[11px] text-muted-ink">
                               ({ev.action})
                             </span>
                           </div>
-                          <span className="text-[11px] font-mono text-slate-500">
+                          <span className="text-[11px] font-mono text-muted-ink">
                             {formatTimestamp(ev.createdAt)}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-700 leading-relaxed">
+                        <p className="text-xs text-ink leading-relaxed">
                           {ev.summary}
                         </p>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 pt-0.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-muted-ink pt-0.5">
                           <span>
-                            Karta źródłowa: <strong className="text-slate-700">{ev.originTabId}</strong> · Aktor: {ev.originActor}
+                            Karta źródłowa: <strong className="text-ink">{ev.originTabId}</strong> · Aktor: {ev.originActor}
                           </span>
                           <span>
                             Zaktualizowane sesje ({ev.propagatedCount}): {ev.propagatedAgentSessionIds.join(', ')} · sha256:{ev.stateVectorSha256.slice(0, 10)}
@@ -741,19 +741,19 @@ export function AgentStateSyncBar({
 
                   {recentBusFrames.length > 0 && (
                     <div className="pt-2">
-                      <h4 className="text-[11px] font-semibold text-slate-500 mb-1.5">
+                      <h4 className="text-[11px] font-semibold text-muted-ink mb-1.5">
                         Odebrane ramki lokalnej szyny BroadcastChannel w tej karcie ({recentBusFrames.length})
                       </h4>
                       <div className="space-y-1">
                         {recentBusFrames.slice(0, 5).map((frame) => (
                           <div
                             key={frame.frameId}
-                            className="px-2.5 py-1.5 rounded border border-slate-200 bg-white flex items-center justify-between gap-2 font-mono text-[11px]"
+                            className="px-2.5 py-1.5 rounded border border-line bg-surface flex items-center justify-between gap-2 font-mono text-[11px]"
                           >
                             <span className="truncate">
                               [{frame.type}] {frame.domain} → {frame.entityKey} ({frame.originTabId})
                             </span>
-                            <span className="text-slate-400 shrink-0">
+                            <span className="text-muted-ink shrink-0">
                               {formatRelativeSeconds(frame.emittedAt)}
                             </span>
                           </div>

@@ -170,10 +170,10 @@ const STATUS_RING: Record<AgentState, string> = {
 }
 
 function stateClass(state: AgentState): string {
-  if (state === 'working') return 'border-emerald-400/60 text-emerald-300'
-  if (state === 'waiting') return 'border-amber-400/60 text-amber-300'
-  if (state === 'blocked') return 'border-violet-400/60 text-violet-300'
-  if (state === 'error') return 'border-red-400/70 text-red-300'
+  if (state === 'working') return 'border-ok/60 text-ok'
+  if (state === 'waiting') return 'border-warn/60 text-warn'
+  if (state === 'blocked') return 'border-accent/60 text-accent'
+  if (state === 'error') return 'border-danger/70 text-danger'
   return 'border-ph-faint text-ph-dim'
 }
 
@@ -205,7 +205,7 @@ function FleetTile({
         <p className="text-micro uppercase tracking-wide text-ph-dim">{label}</p>
         <p
           className={`font-mono text-2xl tabular-nums ${
-            tone === 'danger' ? 'text-red-300' : tone === 'warning' ? 'text-amber-300' : 'text-ph'
+            tone === 'danger' ? 'text-danger' : tone === 'warning' ? 'text-warn' : 'text-ph'
           }`}
         >
           {value}
@@ -513,20 +513,20 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
       </div>
 
       {error && (
-        <div role="alert" className="border-2 border-red-500/70 bg-red-950/30 p-3.5 text-body text-red-300">
+        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-danger">
           {error}
         </div>
       )}
       {notice && (
-        <div role="status" className="border-2 border-emerald-400/50 bg-emerald-950/20 p-3 text-body text-emerald-200">
+        <div role="status" className="border-2 border-ok/50 bg-ok/20 p-3 text-body text-ok">
           {notice}
         </div>
       )}
 
       {consent && (
-        <div role="alertdialog" aria-label={AGENT_TEXT.consent.title} className="border-2 border-amber-400/70 bg-amber-950/20 p-4">
+        <div role="alertdialog" aria-label={AGENT_TEXT.consent.title} className="border-2 border-warn/70 bg-warn/20 p-4">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+            <ShieldAlert className="h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
             <h3 className="text-lead uppercase tracking-wide">{AGENT_TEXT.consent.title}</h3>
           </div>
           <p className="mt-2 text-body text-ph-dim">{AGENT_TEXT.consent.body}</p>
@@ -567,16 +567,16 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
       )}
 
       {revealedToken && (
-        <div role="dialog" aria-label={AGENT_TEXT.token.onceTitle} className="border-2 border-emerald-400/60 bg-emerald-950/20 p-4">
+        <div role="dialog" aria-label={AGENT_TEXT.token.onceTitle} className="border-2 border-ok/60 bg-ok/20 p-4">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+            <KeyRound className="h-4 w-4 shrink-0 text-ok" aria-hidden="true" />
             <h3 className="text-lead uppercase tracking-wide">
               {AGENT_TEXT.token.onceTitle} · {revealedToken.agentName}
             </h3>
           </div>
           <p className="mt-1 text-body text-ph-dim">{AGENT_TEXT.token.onceBody}</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <code className="min-w-0 flex-1 overflow-x-auto border border-ph-faint bg-black/40 px-3 py-2 font-mono text-body">
+            <code className="min-w-0 flex-1 overflow-x-auto border border-ph-faint bg-bg/40 px-3 py-2 font-mono text-body">
               {revealedToken.token}
             </code>
             <div className="flex shrink-0 gap-2">
@@ -610,7 +610,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                 value={form.name}
                 onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
                 maxLength={80}
-                className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
               />
               <span className="mt-0.5 block text-micro text-ph-dim">{AGENT_TEXT.form.nameHint}</span>
             </label>
@@ -620,7 +620,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                 value={form.role}
                 onChange={(event) => setForm((current) => ({ ...current, role: event.target.value }))}
                 maxLength={120}
-                className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
               />
               <span className="mt-0.5 block text-micro text-ph-dim">{AGENT_TEXT.form.roleHint}</span>
             </label>
@@ -630,7 +630,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                 value={form.description}
                 onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
                 maxLength={1000}
-                className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
               />
             </label>
             <label className="block min-w-0 text-body">
@@ -639,7 +639,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                 value={form.model}
                 onChange={(event) => setForm((current) => ({ ...current, model: event.target.value }))}
                 maxLength={120}
-                className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
               />
               <span className="mt-0.5 block text-micro text-ph-dim">{AGENT_TEXT.form.modelHint}</span>
             </label>
@@ -648,7 +648,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
               <select
                 value={form.mcpProfile}
                 onChange={(event) => setForm((current) => ({ ...current, mcpProfile: event.target.value }))}
-                className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
               >
                 <option value="">—</option>
                 {profiles.map((profile) => (
@@ -666,7 +666,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                 step="0.01"
                 value={form.maxCostUsd}
                 onChange={(event) => setForm((current) => ({ ...current, maxCostUsd: event.target.value }))}
-                className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
               />
             </label>
             <label className="block min-w-0 text-body">
@@ -676,7 +676,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                 min={1}
                 value={form.maxTasksPerDay}
                 onChange={(event) => setForm((current) => ({ ...current, maxTasksPerDay: event.target.value }))}
-                className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
               />
             </label>
             <label className="block min-w-0 text-body">
@@ -686,7 +686,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                 min={1}
                 value={form.tokenExpiresInDays}
                 onChange={(event) => setForm((current) => ({ ...current, tokenExpiresInDays: event.target.value }))}
-                className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
               />
               <span className="mt-0.5 block text-micro text-ph-dim">{AGENT_TEXT.form.expiresHint}</span>
             </label>
@@ -1001,7 +1001,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                               type="button"
                               onClick={() => void revokeToken(agent)}
                               disabled={busy === `revoke-${agent.id}`}
-                              className="inline-flex min-h-7 cursor-pointer items-center gap-1 border border-red-400/50 px-1.5 text-micro text-red-300 hover:bg-red-950/30 disabled:opacity-50"
+                              className="inline-flex min-h-7 cursor-pointer items-center gap-1 border border-danger/50 px-1.5 text-micro text-danger hover:bg-danger/30 disabled:opacity-50"
                             >
                               {AGENT_TEXT.registry.revoke}
                             </button>
@@ -1142,7 +1142,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                       onChange={(event) => setCommandForm((current) => ({ ...current, text: event.target.value }))}
                       rows={3}
                       maxLength={4000}
-                      className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                      className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
                     />
                   </label>
                   <div className="flex flex-wrap items-end gap-3">
@@ -1153,7 +1153,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                         onChange={(event) =>
                           setCommandForm((current) => ({ ...current, priority: event.target.value as 'low' | 'normal' | 'high' }))
                         }
-                        className="mt-1 border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                        className="mt-1 border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
                       >
                         <option value="low">low</option>
                         <option value="normal">normal</option>
@@ -1191,9 +1191,9 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                             <span
                               className={`border px-1 py-0.5 font-mono ${
                                 command.status === 'failed'
-                                  ? 'border-red-400/60 text-red-300'
+                                  ? 'border-danger/60 text-danger'
                                   : command.status === 'done'
-                                    ? 'border-emerald-400/50 text-emerald-300'
+                                    ? 'border-ok/50 text-ok'
                                     : 'border-ph-faint text-ph-dim'
                               }`}
                             >
@@ -1201,7 +1201,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                             </span>
                             <span className="font-mono text-ph-dim">{command.priority}</span>
                             {command.requiresApproval && (
-                              <span className="inline-flex items-center gap-1 text-amber-300">
+                              <span className="inline-flex items-center gap-1 text-warn">
                                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                                 privileged
                               </span>
@@ -1210,7 +1210,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                           </div>
                           <p className="mt-1 break-words">{command.text}</p>
                           {command.resultSummary && <p className="mt-1 text-ph-dim">Result: {command.resultSummary}</p>}
-                          {command.error && <p className="mt-1 text-red-300">Error: {command.error}</p>}
+                          {command.error && <p className="mt-1 text-danger">Error: {command.error}</p>}
                         </li>
                       ))}
                     </ul>
@@ -1234,7 +1234,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                   value={swarmForm.name}
                   onChange={(event) => setSwarmForm((current) => ({ ...current, name: event.target.value }))}
                   maxLength={80}
-                  className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                  className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
                 />
               </label>
               <label className="block min-w-0 text-body xl:col-span-2">
@@ -1243,7 +1243,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                   value={swarmForm.task}
                   onChange={(event) => setSwarmForm((current) => ({ ...current, task: event.target.value }))}
                   maxLength={4000}
-                  className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                  className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
                 />
               </label>
               <label className="block min-w-0 text-body">
@@ -1251,7 +1251,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                 <select
                   value={swarmForm.leadAgentId}
                   onChange={(event) => setSwarmForm((current) => ({ ...current, leadAgentId: event.target.value }))}
-                  className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                  className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
                 >
                   <option value="">—</option>
                   {agents
@@ -1268,7 +1268,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                 <select
                   value={swarmForm.mode}
                   onChange={(event) => setSwarmForm((current) => ({ ...current, mode: event.target.value as SwarmMode }))}
-                  className="mt-1 w-full border-2 border-ph-faint bg-black/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
+                  className="mt-1 w-full border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
                 >
                   {(Object.keys(AGENT_TEXT.swarms.modes) as SwarmMode[]).map((mode) => (
                     <option key={mode} value={mode}>

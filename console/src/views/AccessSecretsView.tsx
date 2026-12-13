@@ -183,45 +183,45 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
   }
 
   if (loading && tokens.length === 0 && secrets.length === 0) {
-    return <div className="h-64 rounded-lg bg-white border border-slate-200 animate-pulse" />
+    return <div className="h-64 rounded-lg bg-surface border border-line animate-pulse" />
   }
 
   return (
     <div className="space-y-6">
       {error && (
-        <div role="alert" className="p-3 rounded-md bg-red-50 border border-red-300 text-xs text-red-700">
+        <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger text-xs text-danger">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3 rounded-md bg-emerald-50 border border-emerald-300 text-xs text-emerald-700">
+        <div className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ok">
           {feedback}
         </div>
       )}
 
       {/* Newly minted token one-time banner */}
       {mintedResult && (
-        <div className="p-4 rounded-lg bg-blue-50 border border-blue-300 space-y-2.5">
+        <div className="p-4 rounded-lg bg-accent-soft border border-accent space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-blue-900">
+            <p className="text-xs font-semibold text-accent">
               Nowy token Bearer dla &ldquo;{mintedResult.record.label}&rdquo; (zapisz teraz — klucz nie jest przechowywany w postaci jawnej)
             </p>
             <button
               type="button"
               onClick={() => setMintedResult(null)}
-              className="text-xs text-slate-500 hover:underline cursor-pointer"
+              className="text-xs text-muted-ink hover:underline cursor-pointer"
             >
               Zamknij
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="flex-1 min-w-[200px] p-2.5 rounded bg-slate-950 text-emerald-300 text-xs font-mono overflow-x-auto">
+            <code className="flex-1 min-w-[200px] p-2.5 rounded bg-raised text-ok text-xs font-mono overflow-x-auto">
               {mintedResult.token}
             </code>
             <button
               type="button"
               onClick={() => void handleCopyText('token', mintedResult.token)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-blue-600 text-white hover:bg-blue-500 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-accent text-on-accent hover:bg-accent whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedKey === 'token' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               {copiedKey === 'token' ? 'Skopiowano' : 'Kopiuj token'}
@@ -229,7 +229,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             <button
               type="button"
               onClick={() => void handleCopyText('mcp-json', buildMintedClientJson(mintedResult))}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-blue-400 text-blue-800 hover:bg-blue-100 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-accent text-accent hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedKey === 'mcp-json' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               {copiedKey === 'mcp-json' ? 'Skopiowano JSON' : 'Kopiuj gotowy JSON (/mcp)'}
@@ -239,18 +239,18 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
       )}
 
       {/* Live External MCP Client Sessions Monitor */}
-      <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+      <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-blue-600 shrink-0" />
+            <Activity className="w-4 h-4 text-accent shrink-0" />
             <div>
               <h2 className="text-sm font-semibold">Aktywne i ostatnie sesje klientów zewnętrznych (/mcp)</h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Telemetria połączeń Streamable HTTP — profil, liczba wywołań narzędzi, blokady polityk tokenu i Bramka Zgód.
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-slate-600">
+          <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-ink">
             <span>
               Sesje: {mcpSessions?.summary.totalSessions ?? 0} (aktywne 5 min: {mcpSessions?.summary.activeLast5m ?? 0})
             </span>
@@ -258,7 +258,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             <button
               type="button"
               onClick={() => void loadData()}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-sans font-medium rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-sans font-medium rounded border border-line hover:bg-raised cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" /> Odśwież
             </button>
@@ -266,14 +266,14 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
         </div>
 
         {!mcpSessions || mcpSessions.sessions.length === 0 ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-ink">
             Brak zarejestrowanych wywołań zewnętrznych na endpoint <code className="font-mono">/mcp</code> od startu serwera. Wygeneruj token z zakresem <code className="font-mono">mcp:call</code> poniżej, aby podłączyć Cursor, Claude Code lub własnego agenta.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
+                <tr className="border-b border-line text-muted-ink">
                   <th className="py-2 pr-3 font-medium">Sesja / Agent</th>
                   <th className="py-2 pr-3 font-medium">Token</th>
                   <th className="py-2 pr-3 font-medium">Profil MCP</th>
@@ -282,20 +282,20 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                   <th className="py-2 font-medium text-right">Aktywność</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-line">
                 {mcpSessions.sessions.slice(0, 12).map((sess) => (
-                  <tr key={sess.sessionId} className="hover:bg-slate-50">
+                  <tr key={sess.sessionId} className="hover:bg-raised">
                     <td className="py-2.5 pr-3">
-                      <div className="font-mono font-medium text-slate-900">{sess.sessionId}</div>
-                      <div className="text-slate-500">{sess.agent}</div>
+                      <div className="font-mono font-medium text-ink">{sess.sessionId}</div>
+                      <div className="text-muted-ink">{sess.agent}</div>
                     </td>
-                    <td className="py-2.5 pr-3 font-mono text-slate-600">{sess.tokenLabel}</td>
+                    <td className="py-2.5 pr-3 font-mono text-ink">{sess.tokenLabel}</td>
                     <td className="py-2.5 pr-3">
                       <div className="font-mono tabular-nums">
                         {sess.profileId} ({sess.toolCount} narz.)
                       </div>
                       {sess.clampedByToken && (
-                        <div className="text-amber-700">Ograniczony polityką tokenu</div>
+                        <div className="text-warn">Ograniczony polityką tokenu</div>
                       )}
                     </td>
                     <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
@@ -303,23 +303,23 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                         {sess.toolCallCount} narz. / {sess.requestCount} żądań
                       </div>
                       {(sess.errorCount > 0 || sess.approvalWaitCount > 0) && (
-                        <div className="text-amber-700">
+                        <div className="text-warn">
                           błędy: {sess.errorCount} · zgody: {sess.approvalWaitCount}
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 pr-3 font-mono text-slate-600">
+                    <td className="py-2.5 pr-3 font-mono text-ink">
                       {sess.lastTool ?? sess.lastMethod ?? '—'}
                     </td>
                     <td className="py-2.5 text-right whitespace-nowrap">
-                      <div className="font-mono tabular-nums text-slate-500">
+                      <div className="font-mono tabular-nums text-muted-ink">
                         {formatRelativeSeconds(sess.lastSeenAt)}
                       </div>
                       {onNavigate && (
                         <button
                           type="button"
                           onClick={() => onNavigate('timeline', sess.sessionId)}
-                          className="inline-flex items-center gap-0.5 text-blue-600 hover:underline mt-0.5 cursor-pointer"
+                          className="inline-flex items-center gap-0.5 text-accent hover:underline mt-0.5 cursor-pointer"
                         >
                           Oś czasu <ArrowRight className="w-3 h-3" />
                         </button>
@@ -335,30 +335,30 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Agent & MCP HTTP Scoped Tokens */}
-        <section className="lg:col-span-6 bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+        <section className="lg:col-span-6 bg-surface border border-line rounded-lg p-5 space-y-5">
           <div className="flex items-center gap-2">
-            <Key className="w-4 h-4 text-blue-600" />
+            <Key className="w-4 h-4 text-accent" />
             <div>
               <h2 className="text-sm font-semibold">Tokeny dostępowe dla klientów MCP (/mcp)</h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Przechowywane wyłącznie jako skróty SHA-256. Użyj w nagłówku <code className="font-mono">Authorization: Bearer aenv_...</code>
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleCreateToken} className="space-y-3 pb-4 border-b border-slate-200">
+          <form onSubmit={handleCreateToken} className="space-y-3 pb-4 border-b border-line">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
                 value={tokenLabel}
                 onChange={(e) => setTokenLabel(e.target.value)}
                 placeholder="Etykieta (np. cursor-local)…"
-                className="sm:col-span-2 px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="sm:col-span-2 px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
               <select
                 value={tokenRole}
                 onChange={(e) => setTokenRole(e.target.value as 'agent' | 'admin')}
-                className="px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="px-3 py-2 text-xs rounded-md bg-raised border border-line"
               >
                 <option value="agent">Rola: Agent (zakresy)</option>
                 <option value="admin">Rola: Admin (pełna)</option>
@@ -376,8 +376,8 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                       onClick={() => toggleScope(sc)}
                       className={`px-2 py-1 text-xs font-mono rounded border cursor-pointer ${
                         active
-                          ? 'bg-blue-600/15 border-blue-500 text-blue-700'
-                          : 'border-slate-300 text-slate-500'
+                          ? 'bg-accent/15 border-accent text-accent'
+                          : 'border-line text-muted-ink'
                       }`}
                     >
                       {sc}
@@ -389,13 +389,13 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-600">
+                <span className="text-[11px] font-medium text-ink">
                   Blokada profilu MCP (maks. uprawnienia)
                 </span>
                 <select
                   value={tokenMcpProfile}
                   onChange={(e) => setTokenMcpProfile(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="">Bez blokady (wg żądania klienta)</option>
                   {mcpProfiles.map((prof) => (
@@ -407,7 +407,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-600">
+                <span className="text-[11px] font-medium text-ink">
                   Domyślne ID sesji MCP (opcjonalne)
                 </span>
                 <input
@@ -416,7 +416,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                   onChange={(e) => setTokenDefaultSession(e.target.value)}
                   placeholder="np. cursor-ci-bot"
                   maxLength={64}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </label>
             </div>
@@ -424,44 +424,44 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             <button
               type="submit"
               disabled={!tokenLabel.trim()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Wydaj nowy token Bearer
             </button>
           </form>
 
           {tokens.length === 0 ? (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-ink">
               Brak wydanych tokenów zewnętrznych. Utwórz token powyżej, aby podłączyć zewnętrznego klienta MCP.
             </p>
           ) : (
-            <div className="divide-y divide-slate-200">
+            <div className="divide-y divide-line">
               {tokens.map((tok) => (
                 <div key={tok.id} className="py-3 flex items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium">{tok.label}</span>
-                      <span className={`text-xs font-mono ${tok.active ? 'text-emerald-600' : 'text-red-600'}`}>
+                      <span className={`text-xs font-mono ${tok.active ? 'text-ok' : 'text-danger'}`}>
                         {tok.active ? 'aktywny' : tok.revokedAt ? 'unieważniony' : 'wygasł'}
                       </span>
                     </div>
-                    <p className="text-xs font-mono tabular-nums text-slate-500">
+                    <p className="text-xs font-mono tabular-nums text-muted-ink">
                       prefiks: {tok.prefix} · rola: {tok.role} · użyć: {tok.uses}
                     </p>
-                    <p className="text-xs font-mono text-slate-500 truncate">
+                    <p className="text-xs font-mono text-muted-ink truncate">
                       zakresy: {tok.scopes.join(', ')}
                     </p>
                     {tok.agentId && (
                       <button
                         type="button"
                         onClick={() => onNavigate?.('agents', tok.agentId ?? undefined)}
-                        className="text-xs font-mono text-blue-700 hover:underline cursor-pointer"
+                        className="text-xs font-mono text-accent hover:underline cursor-pointer"
                       >
                         Agent w rejestrze: {tok.agentId} →
                       </button>
                     )}
                     {(tok.mcpProfile || tok.mcpAllowedGroups || tok.defaultSessionId) && (
-                      <p className="text-xs font-mono text-blue-700">
+                      <p className="text-xs font-mono text-accent">
                         {tok.mcpProfile ? `limit profilu MCP: ${tok.mcpProfile}` : ''}
                         {tok.mcpAllowedGroups ? `${tok.mcpProfile ? ' · ' : ''}grupy: ${tok.mcpAllowedGroups.join(',')}` : ''}
                         {tok.defaultSessionId
@@ -474,7 +474,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                     <button
                       type="button"
                       onClick={() => void handleRevokeToken(tok.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-red-300 text-red-700 hover:bg-red-50 shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-danger text-danger hover:bg-danger-soft shrink-0 cursor-pointer"
                     >
                       <ShieldOff className="w-3.5 h-3.5" /> Unieważnij
                     </button>
@@ -487,32 +487,32 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
 
         {/* Right: AES-256-GCM Encrypted Secrets & Hosted Docker Apps */}
         <div className="lg:col-span-6 space-y-6">
-          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+          <section className="bg-surface border border-line rounded-lg p-5 space-y-5">
             <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4 text-emerald-600" />
+              <Lock className="w-4 h-4 text-ok" />
               <div>
                 <h2 className="text-sm font-semibold">Zaszyfrowany skarbiec sekretów (AES-256-GCM)</h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-ink">
                   Agenci używają w wywołaniach <code className="font-mono">http_request</code> zapisu <code className="font-mono">{'{{secret:nazwa}}'}</code>. Wartości nigdy nie wracają do kontekstu i są redagowane ze śladów.
                 </p>
               </div>
             </div>
 
-            <form onSubmit={handleSaveSecret} className="space-y-2.5 pb-4 border-b border-slate-200">
+            <form onSubmit={handleSaveSecret} className="space-y-2.5 pb-4 border-b border-line">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
                   value={secretName}
                   onChange={(e) => setSecretName(e.target.value)}
                   placeholder="Nazwa (np. github-token)…"
-                  className="px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                  className="px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
                 />
                 <input
                   type="password"
                   value={secretValue}
                   onChange={(e) => setSecretValue(e.target.value)}
                   placeholder="Wartość (min. 8 znaków)…"
-                  className="px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="px-3 py-2 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
               <input
@@ -520,18 +520,18 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 value={secretDesc}
                 onChange={(e) => setSecretDesc(e.target.value)}
                 placeholder="Opis przeznaczenia sekretu (opcjonalnie)…"
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="text-slate-500">Szablony Cloudflare:</span>
+                  <span className="text-muted-ink">Szablony Cloudflare:</span>
                   <button
                     type="button"
                     onClick={() => {
                       setSecretName('cloudflare-api-token')
                       setSecretDesc('Cloudflare API Token (Account → Cloudflare Pages → Edit)')
                     }}
-                    className="font-mono text-blue-600 hover:underline cursor-pointer"
+                    className="font-mono text-accent hover:underline cursor-pointer"
                   >
                     cloudflare-api-token
                   </button>
@@ -541,7 +541,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                       setSecretName('cloudflare-account-id')
                       setSecretDesc('Cloudflare Account ID dla publikacji Pages')
                     }}
-                    className="font-mono text-blue-600 hover:underline cursor-pointer"
+                    className="font-mono text-accent hover:underline cursor-pointer"
                   >
                     cloudflare-account-id
                   </button>
@@ -549,7 +549,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 <button
                   type="submit"
                   disabled={!secretName.trim() || secretValue.length < 8}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Zapisz zaszyfrowany sekret
                 </button>
@@ -557,17 +557,17 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             </form>
 
             {secrets.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Brak zapisanych sekretów w magazynie <code className="font-mono">secrets.json</code>.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-line">
                 {secrets.map((sec) => (
                   <div key={sec.name} className="py-3 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-mono font-medium">{sec.name}</p>
-                      {sec.description && <p className="text-xs text-slate-600">{sec.description}</p>}
-                      <p className="text-xs font-mono tabular-nums text-slate-500 mt-0.5">
+                      {sec.description && <p className="text-xs text-ink">{sec.description}</p>}
+                      <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
                         długość: {sec.length} zn. · autor: {sec.author} · {formatTimestamp(sec.updatedAt)}
                       </p>
                     </div>
@@ -575,7 +575,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                       type="button"
                       onClick={() => void handleDeleteSecret(sec.name)}
                       aria-label={`Usuń sekret ${sec.name}`}
-                      className="p-1.5 rounded text-slate-500 hover:text-red-600 cursor-pointer"
+                      className="p-1.5 rounded text-muted-ink hover:text-danger cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -586,15 +586,15 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
           </section>
 
           {/* Hosted Docker Apps honest status */}
-          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+          <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Container className="w-4 h-4 text-slate-600" />
+                <Container className="w-4 h-4 text-ink" />
                 <h2 className="text-sm font-semibold">Usługi i kontenery Docker (app_deploy)</h2>
               </div>
               <span
                 className={`text-xs font-mono ${
-                  appsData?.engine.available ? 'text-emerald-600' : 'text-amber-600'
+                  appsData?.engine.available ? 'text-ok' : 'text-warn'
                 }`}
               >
                 {appsData?.engine.available
@@ -604,25 +604,25 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             </div>
 
             {!appsData?.engine.available && (
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-ink">
                 {appsData?.engine.error || 'Kontenery nie mogą być uruchamiane w tym środowisku bez działającego demona Docker/Podman.'}
               </p>
             )}
 
             {appsData && appsData.apps.length > 0 ? (
-              <div className="divide-y divide-slate-200 pt-2">
+              <div className="divide-y divide-line pt-2">
                 {appsData.apps.map((app) => (
                   <div key={app.name} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                     <div>
                       <p className="font-mono font-medium">{app.name}</p>
-                      <p className="text-slate-500 font-mono">{app.image}</p>
+                      <p className="text-muted-ink font-mono">{app.image}</p>
                     </div>
                     <span className="font-mono">{app.status}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-500">Brak zarejestrowanych kontenerów aplikacji.</p>
+              <p className="text-xs text-muted-ink">Brak zarejestrowanych kontenerów aplikacji.</p>
             )}
           </section>
         </div>

@@ -39,55 +39,55 @@ interface WorkflowRoutingFlowchartPanelProps {
 function getNodeStatusClasses(status: FlowchartRoutingNodeStatus, isCurrentActiveHop: boolean) {
   if (isCurrentActiveHop || status === 'active_routing') {
     return {
-      rectFill: 'fill-blue-950/90',
-      rectStroke: 'stroke-blue-400',
-      badgeBg: 'fill-blue-600',
-      badgeText: 'fill-white',
-      titleFill: 'fill-blue-100',
-      subFill: 'fill-blue-300',
+      rectFill: 'fill-accent/90',
+      rectStroke: 'stroke-accent',
+      badgeBg: 'fill-accent',
+      badgeText: 'fill-surface',
+      titleFill: 'fill-accent',
+      subFill: 'fill-accent',
       statusLabel: 'AKTYWNY ROUTING',
     }
   }
   if (status === 'completed') {
     return {
-      rectFill: 'fill-emerald-950/85',
-      rectStroke: 'stroke-emerald-500/80',
-      badgeBg: 'fill-emerald-600',
-      badgeText: 'fill-white',
-      titleFill: 'fill-emerald-100',
-      subFill: 'fill-emerald-300/90',
+      rectFill: 'fill-ok/85',
+      rectStroke: 'stroke-ok/80',
+      badgeBg: 'fill-ok',
+      badgeText: 'fill-surface',
+      titleFill: 'fill-ok',
+      subFill: 'fill-ok/90',
       statusLabel: 'PRZEKAZANO',
     }
   }
   if (status === 'failed') {
     return {
-      rectFill: 'fill-red-950/85',
-      rectStroke: 'stroke-red-500',
-      badgeBg: 'fill-red-600',
-      badgeText: 'fill-white',
-      titleFill: 'fill-red-100',
-      subFill: 'fill-red-300',
+      rectFill: 'fill-danger/85',
+      rectStroke: 'stroke-danger',
+      badgeBg: 'fill-danger',
+      badgeText: 'fill-surface',
+      titleFill: 'fill-danger',
+      subFill: 'fill-danger',
       statusLabel: 'BŁĄD ŚCIEŻKI',
     }
   }
   if (status === 'queued') {
     return {
-      rectFill: 'fill-slate-900',
-      rectStroke: 'stroke-slate-700',
-      badgeBg: 'fill-slate-700',
-      badgeText: 'fill-slate-200',
-      titleFill: 'fill-slate-200',
-      subFill: 'fill-slate-400',
+      rectFill: 'fill-ink',
+      rectStroke: 'stroke-ink',
+      badgeBg: 'fill-ink',
+      badgeText: 'fill-ink',
+      titleFill: 'fill-ink',
+      subFill: 'fill-muted-ink',
       statusLabel: 'W KOLEJCE',
     }
   }
   return {
-    rectFill: 'fill-slate-900/90',
-    rectStroke: 'stroke-slate-700/80',
-    badgeBg: 'fill-slate-800',
-    badgeText: 'fill-slate-300',
-    titleFill: 'fill-slate-300',
-    subFill: 'fill-slate-400',
+    rectFill: 'fill-ink/90',
+    rectStroke: 'stroke-ink/80',
+    badgeBg: 'fill-ink',
+    badgeText: 'fill-ink',
+    titleFill: 'fill-ink',
+    subFill: 'fill-muted-ink',
     statusLabel: 'OCZEKUJE',
   }
 }
@@ -236,10 +236,10 @@ export function WorkflowRoutingFlowchartPanel({
 
   if (!report) {
     return (
-      <section className="bg-white border border-slate-200 rounded-lg p-5">
+      <section className="bg-surface border border-line rounded-lg p-5">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <RefreshCw className="w-4 h-4 animate-spin text-blue-500" />
+          <div className="flex items-center gap-2 text-xs text-muted-ink">
+            <RefreshCw className="w-4 h-4 animate-spin text-accent" />
             <span>Inicjalizacja interaktywnego grafu przepływu routingu agentów Dojo…</span>
           </div>
         </div>
@@ -313,29 +313,29 @@ export function WorkflowRoutingFlowchartPanel({
   return (
     <section
       aria-label="Interaktywna animacja routingu agentów Dojo w czasie rzeczywistym"
-      className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-xs"
+      className="bg-surface border border-line rounded-lg overflow-hidden shadow-xs"
     >
       {/* Top Header & Live Dojo Controls */}
-      <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4 bg-slate-50/70">
+      <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-4 bg-raised/70">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-blue-600/15 text-blue-700 border border-blue-500/30">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-accent/15 text-accent border border-accent/30">
               <GitBranch className="w-3.5 h-3.5" />
               LIVE AGENT ROUTING FLOWCHART
             </span>
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-sm font-semibold text-ink">
               Interaktywna Animacja Ścieżek Routingu Agentów ({report.workflowName})
             </h2>
             <span
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono ${
                 isLiveRunning
-                  ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/40'
-                  : 'bg-slate-200/80 text-slate-700'
+                  ? 'bg-ok/15 text-ok border border-ok/40'
+                  : 'bg-raised/80 text-ink'
               }`}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  isLiveRunning ? 'bg-emerald-400 animate-ping' : 'bg-blue-400'
+                  isLiveRunning ? 'bg-ok animate-ping' : 'bg-accent'
                 }`}
               />
               {isLiveRunning
@@ -343,7 +343,7 @@ export function WorkflowRoutingFlowchartPanel({
                 : `KROK ${report.activeHopIndex} / ${report.totalHopsCount}`}
             </span>
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-ink">
             Wizualizacja krok po kroku aktywnych decyzji routera Dojo, wywołań narzędzi MCP, zapytań RAG oraz bramek
             weryfikacji w trakcie przebiegu wykonawczego.
           </p>
@@ -357,7 +357,7 @@ export function WorkflowRoutingFlowchartPanel({
               setAutoPlayActive(true)
               void triggerStepAction('start_live_dojo_trace')
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
           >
             <Zap className="w-3.5 h-3.5" />
             Uruchom Żywy Przebieg Dojo z Animacją Routingu
@@ -368,8 +368,8 @@ export function WorkflowRoutingFlowchartPanel({
             onClick={() => setAutoPlayActive((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
               autoPlayActive
-                ? 'bg-amber-500/15 border-amber-500/50 text-amber-700'
-                : 'border-slate-300 hover:bg-slate-100 text-slate-700'
+                ? 'bg-warn/15 border-warn/50 text-warn'
+                : 'border-line hover:bg-raised text-ink'
             }`}
           >
             {autoPlayActive ? (
@@ -383,7 +383,7 @@ export function WorkflowRoutingFlowchartPanel({
             )}
           </button>
 
-          <div className="inline-flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
+          <div className="inline-flex items-center rounded-md border border-line bg-surface overflow-hidden">
             <button
               type="button"
               disabled={stepping || report.activeHopIndex <= 1}
@@ -392,11 +392,11 @@ export function WorkflowRoutingFlowchartPanel({
                 void triggerStepAction('jump_to_step', Math.max(1, report.activeHopIndex - 1))
               }}
               title="Poprzedni węzeł routingu"
-              className="px-2.5 py-1.5 text-xs hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1.5 text-xs hover:bg-raised disabled:opacity-40 cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <span className="px-2.5 py-1 text-[11px] font-mono tabular-nums border-x border-slate-200">
+            <span className="px-2.5 py-1 text-[11px] font-mono tabular-nums border-x border-line">
               Hop {report.activeHopIndex}/{report.totalHopsCount}
             </span>
             <button
@@ -407,7 +407,7 @@ export function WorkflowRoutingFlowchartPanel({
                 void triggerStepAction('advance_step')
               }}
               title="Następny węzeł routingu"
-              className="px-2.5 py-1.5 text-xs hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+              className="px-2.5 py-1.5 text-xs hover:bg-raised disabled:opacity-40 cursor-pointer"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -421,7 +421,7 @@ export function WorkflowRoutingFlowchartPanel({
               void triggerStepAction('reset_trace')
             }}
             title="Resetuj kursor ścieżki do kroku #1"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reset
           </button>
@@ -429,10 +429,10 @@ export function WorkflowRoutingFlowchartPanel({
       </div>
 
       {/* Telemetry & Linked Dojo Execution Selector Bar */}
-      <div className="px-5 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="px-5 py-2.5 border-b border-line bg-surface flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
-            <label htmlFor="dojo-routing-run-select" className="text-[11px] font-medium text-slate-500">
+            <label htmlFor="dojo-routing-run-select" className="text-[11px] font-medium text-muted-ink">
               Powiązany przebieg Dojo:
             </label>
             <select
@@ -443,7 +443,7 @@ export function WorkflowRoutingFlowchartPanel({
                 setSelectedDojoRunId(val)
                 void loadFlowchart(val)
               }}
-              className="px-2.5 py-1 text-xs font-mono rounded bg-slate-50 border border-slate-300"
+              className="px-2.5 py-1 text-xs font-mono rounded bg-raised border border-line"
             >
               {report.availableDojoRuns.length === 0 ? (
                 <option value="">(Brak przebiegów Dojo — kliknij Uruchom Żywy Przebieg)</option>
@@ -458,14 +458,14 @@ export function WorkflowRoutingFlowchartPanel({
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="dojo-routing-speed-select" className="text-[11px] font-medium text-slate-500">
+            <label htmlFor="dojo-routing-speed-select" className="text-[11px] font-medium text-muted-ink">
               Tempo animacji:
             </label>
             <select
               id="dojo-routing-speed-select"
               value={stepIntervalMs}
               onChange={(e) => setStepIntervalMs(Number(e.target.value))}
-              className="px-2 py-1 text-xs font-mono rounded bg-slate-50 border border-slate-300"
+              className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
             >
               <option value={800}>Szybkie (0.8s / hop)</option>
               <option value={1300}>Standardowe (1.3s / hop)</option>
@@ -475,20 +475,20 @@ export function WorkflowRoutingFlowchartPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-4 text-[11px] font-mono">
-          <span className="inline-flex items-center gap-1 text-slate-600">
-            <Activity className="w-3.5 h-3.5 text-blue-500" />
+          <span className="inline-flex items-center gap-1 text-ink">
+            <Activity className="w-3.5 h-3.5 text-accent" />
             Aktywna ścieżka:{' '}
-            <strong className="text-blue-600">
+            <strong className="text-accent">
               {report.activeRoutingPathIds.length} / {report.totalHopsCount} węzłów
             </strong>
           </span>
-          <span className="inline-flex items-center gap-1 text-slate-600">
-            <Clock className="w-3.5 h-3.5 text-emerald-500" />
+          <span className="inline-flex items-center gap-1 text-ink">
+            <Clock className="w-3.5 h-3.5 text-ok" />
             Skumulowana latencja:{' '}
             <strong className="tabular-nums">{report.totalRouteLatencyMs} ms</strong>
           </span>
-          <span className="inline-flex items-center gap-1 text-slate-600">
-            <Cpu className="w-3.5 h-3.5 text-purple-500" />
+          <span className="inline-flex items-center gap-1 text-ink">
+            <Cpu className="w-3.5 h-3.5 text-accent" />
             Tokeny na ścieżce:{' '}
             <strong className="tabular-nums">{report.totalRouteTokens} tok</strong>
           </span>
@@ -496,7 +496,7 @@ export function WorkflowRoutingFlowchartPanel({
             <button
               type="button"
               onClick={() => onNavigate('dojo', report.dojoRunId ?? undefined)}
-              className="inline-flex items-center gap-1 text-blue-600 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer"
             >
               Otwórz w Dojo ({report.dojoRunId}) <ExternalLink className="w-3 h-3" />
             </button>
@@ -507,14 +507,14 @@ export function WorkflowRoutingFlowchartPanel({
       {error && (
         <div
           role="alert"
-          className="mx-5 mt-3 p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700"
+          className="mx-5 mt-3 p-3 rounded-md bg-danger-soft border border-danger-soft text-xs text-danger"
         >
           {error}
         </div>
       )}
 
       {/* Interactive Multi-Lane SVG Flowchart Canvas */}
-      <div className="p-4 bg-[var(--bg-deep)] overflow-x-auto border-b border-slate-800">
+      <div className="p-4 bg-[var(--bg-deep)] overflow-x-auto border-b border-line-strong">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           className="w-full min-w-[860px] h-auto select-none"
@@ -531,7 +531,7 @@ export function WorkflowRoutingFlowchartPanel({
               markerHeight="6"
               orient="auto-start-reverse"
             >
-              <path d="M 0 1 L 10 5 L 0 9 z" className="fill-slate-600" />
+              <path d="M 0 1 L 10 5 L 0 9 z" className="fill-ink" />
             </marker>
             <marker
               id="arrow-traversed"
@@ -542,7 +542,7 @@ export function WorkflowRoutingFlowchartPanel({
               markerHeight="6"
               orient="auto-start-reverse"
             >
-              <path d="M 0 1 L 10 5 L 0 9 z" className="fill-emerald-400" />
+              <path d="M 0 1 L 10 5 L 0 9 z" className="fill-ok" />
             </marker>
             <marker
               id="arrow-active"
@@ -553,7 +553,7 @@ export function WorkflowRoutingFlowchartPanel({
               markerHeight="7"
               orient="auto-start-reverse"
             >
-              <path d="M 0 1 L 10 5 L 0 9 z" className="fill-blue-400" />
+              <path d="M 0 1 L 10 5 L 0 9 z" className="fill-accent" />
             </marker>
           </defs>
 
@@ -568,10 +568,10 @@ export function WorkflowRoutingFlowchartPanel({
                   width={svgWidth - 24}
                   height={132}
                   rx={8}
-                  className="fill-slate-900/45 stroke-slate-800/90"
+                  className="fill-ink/45 stroke-ink/90"
                   strokeWidth={1}
                 />
-                <text x={24} y={topY + 16} className="fill-slate-400 text-[10px] font-mono font-semibold">
+                <text x={24} y={topY + 16} className="fill-muted-ink text-[10px] font-mono font-semibold">
                   {lane.title.toUpperCase()} — {lane.subtitle}
                 </text>
               </g>
@@ -590,10 +590,10 @@ export function WorkflowRoutingFlowchartPanel({
             const isEdgeTraversed = edge.status === 'traversed'
 
             const strokeClass = isEdgeActive
-              ? 'stroke-blue-400'
+              ? 'stroke-accent'
               : isEdgeTraversed
-                ? 'stroke-emerald-400/90'
-                : 'stroke-slate-700'
+                ? 'stroke-ok/90'
+                : 'stroke-ink'
 
             const markerUrl = isEdgeActive
               ? 'url(#arrow-active)'
@@ -608,7 +608,7 @@ export function WorkflowRoutingFlowchartPanel({
                   <path
                     d={pathD}
                     fill="none"
-                    className={isEdgeActive ? 'stroke-blue-500/30' : 'stroke-emerald-500/20'}
+                    className={isEdgeActive ? 'stroke-accent/30' : 'stroke-ok/20'}
                     strokeWidth={isEdgeActive ? 9 : 6}
                     strokeLinecap="round"
                   />
@@ -628,7 +628,7 @@ export function WorkflowRoutingFlowchartPanel({
                 {(isEdgeActive || isEdgeTraversed) && (
                   <circle
                     r={isEdgeActive ? 5 : 3.5}
-                    className={isEdgeActive ? 'fill-blue-300 stroke-blue-500' : 'fill-emerald-300'}
+                    className={isEdgeActive ? 'fill-accent stroke-accent' : 'fill-ok'}
                     strokeWidth={1.5}
                   >
                     <animateMotion
@@ -641,7 +641,7 @@ export function WorkflowRoutingFlowchartPanel({
 
                 {/* Secondary trailing packet for active pulse edge */}
                 {isEdgeActive && (
-                  <circle r={3.5} className="fill-cyan-300">
+                  <circle r={3.5} className="fill-accent">
                     <animateMotion path={pathD} dur="1.15s" begin="0.55s" repeatCount="indefinite" />
                   </circle>
                 )}
@@ -657,10 +657,10 @@ export function WorkflowRoutingFlowchartPanel({
                       rx={4}
                       className={
                         isEdgeActive
-                          ? 'fill-blue-950 stroke-blue-400'
+                          ? 'fill-accent stroke-accent'
                           : isEdgeTraversed
-                            ? 'fill-emerald-950 stroke-emerald-500/70'
-                            : 'fill-slate-900 stroke-slate-700'
+                            ? 'fill-ok stroke-ok/70'
+                            : 'fill-ink stroke-ink'
                       }
                       strokeWidth={1}
                     />
@@ -670,10 +670,10 @@ export function WorkflowRoutingFlowchartPanel({
                       textAnchor="middle"
                       className={`text-[9px] font-mono ${
                         isEdgeActive
-                          ? 'fill-blue-200 font-semibold'
+                          ? 'fill-accent font-semibold'
                           : isEdgeTraversed
-                            ? 'fill-emerald-200'
-                            : 'fill-slate-400'
+                            ? 'fill-ok'
+                            : 'fill-muted-ink'
                       }`}
                     >
                       {edge.routeLabel.slice(0, 20)}
@@ -720,7 +720,7 @@ export function WorkflowRoutingFlowchartPanel({
                     height={NODE_HEIGHT + 10}
                     rx={12}
                     fill="none"
-                    className="stroke-blue-400/70"
+                    className="stroke-accent/70"
                     strokeWidth={2}
                     strokeDasharray="8 4"
                   />
@@ -755,7 +755,7 @@ export function WorkflowRoutingFlowchartPanel({
                   #{node.stepNumber}
                 </text>
 
-                <text x={42} y={21} className="fill-slate-400 text-[9px] font-mono font-semibold">
+                <text x={42} y={21} className="fill-muted-ink text-[9px] font-mono font-semibold">
                   {getKindBadgeLabel(node.nodeKind)}
                 </text>
 
@@ -766,12 +766,12 @@ export function WorkflowRoutingFlowchartPanel({
                   r={4.5}
                   className={
                     node.isCurrentActiveHop
-                      ? 'fill-blue-400'
+                      ? 'fill-accent'
                       : node.status === 'completed'
-                        ? 'fill-emerald-400'
+                        ? 'fill-ok'
                         : node.status === 'failed'
-                          ? 'fill-red-400'
-                          : 'fill-slate-600'
+                          ? 'fill-danger'
+                          : 'fill-ink'
                   }
                 />
 
@@ -791,25 +791,25 @@ export function WorkflowRoutingFlowchartPanel({
                   y1={69}
                   x2={NODE_WIDTH - 10}
                   y2={69}
-                  className="stroke-slate-700/80"
+                  className="stroke-ink/80"
                   strokeWidth={1}
                 />
 
                 {/* Bottom Metadata Row: Status + Latency + Tokens */}
-                <text x={12} y={84} className="fill-slate-300 text-[9px] font-mono font-semibold">
+                <text x={12} y={84} className="fill-ink text-[9px] font-mono font-semibold">
                   {style.statusLabel}
                 </text>
                 <text
                   x={NODE_WIDTH - 12}
                   y={84}
                   textAnchor="end"
-                  className="fill-slate-400 text-[9px] font-mono tabular-nums"
+                  className="fill-muted-ink text-[9px] font-mono tabular-nums"
                 >
                   {node.durationMs}ms · {node.tokensUsed}tok
                 </text>
 
                 {/* Role footer */}
-                <text x={12} y={97} className="fill-slate-400 text-[9px] font-mono">
+                <text x={12} y={97} className="fill-muted-ink text-[9px] font-mono">
                   Rola: {node.agentRole.slice(0, 26)}
                 </text>
               </g>
@@ -819,12 +819,12 @@ export function WorkflowRoutingFlowchartPanel({
       </div>
 
       {/* Step-by-Step Hop Timeline Strip */}
-      <div className="px-5 py-3 bg-slate-50 border-b border-slate-200">
+      <div className="px-5 py-3 bg-raised border-b border-line">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-ink">
             Oś Czasu Przeskoków Routingu (Kliknij krok, aby przełączyć aktywną ścieżkę)
           </span>
-          <span className="text-[11px] font-mono text-slate-500">
+          <span className="text-[11px] font-mono text-muted-ink">
             Aktualizacja: {formatTimestamp(report.generatedAt)} {loading ? '(odświeżanie…)' : ''}
           </span>
         </div>
@@ -843,17 +843,17 @@ export function WorkflowRoutingFlowchartPanel({
                   }}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono transition-colors cursor-pointer border ${
                     isActive
-                      ? 'bg-blue-600 text-white border-blue-500 font-semibold shadow-xs'
+                      ? 'bg-accent text-on-accent border-accent font-semibold shadow-xs'
                       : isCompleted
-                        ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/40 hover:bg-emerald-500/25'
-                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                        ? 'bg-ok/15 text-ok border-ok/40 hover:bg-ok/25'
+                        : 'bg-surface text-ink border-line hover:bg-raised'
                   }`}
                 >
                   <span className="tabular-nums">#{node.stepNumber}</span>
                   <span className="truncate max-w-[150px]">{node.label}</span>
-                  {isCompleted && !isActive && <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />}
+                  {isCompleted && !isActive && <CheckCircle2 className="w-3 h-3 text-ok shrink-0" />}
                 </button>
-                {idx < nodes.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                {idx < nodes.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-muted-ink shrink-0" />}
               </div>
             )
           })}
@@ -862,37 +862,37 @@ export function WorkflowRoutingFlowchartPanel({
 
       {/* Active Hop Decision & Payload Inspector */}
       {activeNode && (
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-white">
-          <div className="lg:col-span-5 space-y-2.5 border-b lg:border-b-0 lg:border-r border-slate-200 pb-4 lg:pb-0 lg:pr-4">
+        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-surface">
+          <div className="lg:col-span-5 space-y-2.5 border-b lg:border-b-0 lg:border-r border-line pb-4 lg:pb-0 lg:pr-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
                 <Bot className="w-4 h-4" />
                 Inspektor Węzła Routingu #{activeNode.stepNumber}
               </span>
-              <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-slate-100 text-slate-700">
+              <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-raised text-ink">
                 {getKindBadgeLabel(activeNode.nodeKind)}
               </span>
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">{activeNode.label}</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Rola agenta: <span className="font-mono text-slate-700">{activeNode.agentRole}</span>
+              <h3 className="text-sm font-semibold text-ink">{activeNode.label}</h3>
+              <p className="text-xs text-muted-ink mt-0.5">
+                Rola agenta: <span className="font-mono text-ink">{activeNode.agentRole}</span>
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-              <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
-                <span className="block text-[10px] uppercase text-slate-500">Narzędzie / Skill MCP</span>
-                <span className="font-mono font-semibold text-slate-800 inline-flex items-center gap-1 mt-0.5">
-                  <Wrench className="w-3 h-3 text-blue-500" />
+              <div className="p-2.5 rounded bg-raised border border-line">
+                <span className="block text-[10px] uppercase text-muted-ink">Narzędzie / Skill MCP</span>
+                <span className="font-mono font-semibold text-ink inline-flex items-center gap-1 mt-0.5">
+                  <Wrench className="w-3 h-3 text-accent" />
                   {activeNode.toolOrSkillName ?? 'router_internal'}
                 </span>
               </div>
-              <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
-                <span className="block text-[10px] uppercase text-slate-500">Koszt i Latencja Węzła</span>
-                <span className="font-mono font-semibold text-slate-800 inline-flex items-center gap-1 mt-0.5 tabular-nums">
-                  <Sparkles className="w-3 h-3 text-emerald-500" />
+              <div className="p-2.5 rounded bg-raised border border-line">
+                <span className="block text-[10px] uppercase text-muted-ink">Koszt i Latencja Węzła</span>
+                <span className="font-mono font-semibold text-ink inline-flex items-center gap-1 mt-0.5 tabular-nums">
+                  <Sparkles className="w-3 h-3 text-ok" />
                   {activeNode.durationMs} ms · {activeNode.tokensUsed} tok
                 </span>
               </div>
@@ -900,17 +900,17 @@ export function WorkflowRoutingFlowchartPanel({
 
             <div className="space-y-1 text-xs pt-1">
               {activeIncomingEdge && (
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-600">
+                <div className="flex items-center justify-between text-[11px] font-mono text-ink">
                   <span>Wejście z krawędzi:</span>
-                  <span className="text-blue-600">
+                  <span className="text-accent">
                     {activeIncomingEdge.fromNodeId} → [{activeIncomingEdge.routeLabel}]
                   </span>
                 </div>
               )}
               {activeOutgoingEdge && (
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-600">
+                <div className="flex items-center justify-between text-[11px] font-mono text-ink">
                   <span>Przekierowanie dalej do:</span>
-                  <span className="text-emerald-600">
+                  <span className="text-ok">
                     [{activeOutgoingEdge.routeLabel}] → {activeOutgoingEdge.toNodeId}
                   </span>
                 </div>
@@ -919,29 +919,29 @@ export function WorkflowRoutingFlowchartPanel({
           </div>
 
           <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 flex flex-col justify-between">
+            <div className="p-3 rounded-md bg-raised border border-line flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] font-semibold text-slate-600">
+                  <span className="text-[11px] font-semibold text-ink">
                     Kontekst Wejściowy Routingu (Input Payload)
                   </span>
-                  <span className="text-[10px] font-mono text-slate-400">JSON / Prompt</span>
+                  <span className="text-[10px] font-mono text-muted-ink">JSON / Prompt</span>
                 </div>
-                <pre tabIndex={0} className="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words max-h-28 overflow-y-auto">
+                <pre tabIndex={0} className="text-[11px] font-mono text-ink whitespace-pre-wrap break-words max-h-28 overflow-y-auto">
                   {activeNode.inputPayloadExcerpt}
                 </pre>
               </div>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 flex flex-col justify-between">
+            <div className="p-3 rounded-md bg-raised border border-line flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] font-semibold text-slate-600">
+                  <span className="text-[11px] font-semibold text-ink">
                     Wynik Decyzji / Zwrot Węzła (Output Payload)
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-500">Verified Hop</span>
+                  <span className="text-[10px] font-mono text-ok">Verified Hop</span>
                 </div>
-                <pre tabIndex={0} className="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words max-h-28 overflow-y-auto">
+                <pre tabIndex={0} className="text-[11px] font-mono text-ink whitespace-pre-wrap break-words max-h-28 overflow-y-auto">
                   {activeNode.outputPayloadExcerpt}
                 </pre>
               </div>

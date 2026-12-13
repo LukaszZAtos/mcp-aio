@@ -76,11 +76,11 @@ const ENDPOINT_PALETTE: string[] = [
   'var(--chart-1)', // blue-500
   'var(--chart-3)', // emerald-500
   'var(--warn)', // amber-500
-  '#8B5CF6', // violet-500
-  '#EC4899', // pink-500
-  '#06B6D4', // cyan-500
-  '#F97316', // orange-500
-  '#14B8A6', // teal-500
+  'var(--chart-2)', // second accent
+  'var(--chart-6)', // code accent
+  'var(--chart-1)', // accent
+  'var(--chart-4)', // warning
+  'var(--chart-3)', // success
 ]
 
 function percentile(sorted: number[], p: number): number {

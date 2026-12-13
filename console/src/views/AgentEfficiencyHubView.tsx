@@ -403,7 +403,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
 
   if (loading && !report) {
     return (
-      <div className="bg-white border border-slate-200 rounded-lg p-6 text-xs text-slate-500">
+      <div className="bg-surface border border-line rounded-lg p-6 text-xs text-muted-ink">
         Ładowanie Audytu i 10 Filarów Efektywności Agentów AI…
       </div>
     )
@@ -416,16 +416,16 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
   return (
     <div className="space-y-5">
       {/* Top Header & KPI Summary */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+      <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-blue-600" />
-              <h2 className="text-base font-semibold text-slate-900">
+              <Sparkles className="w-4 h-4 text-accent" />
+              <h2 className="text-base font-semibold text-ink">
                 Audyt i 10 Nowych Filarów Efektywności Agentów AI (Agent Efficiency & Autonomy Hub)
               </h2>
             </div>
-            <p className="text-xs text-slate-600 max-w-4xl">
+            <p className="text-xs text-ink max-w-4xl">
               Kompleksowy audyt wąskich gardeł, na których agenci AI najczęściej tracą tokeny, czas lub ulegają awariom, połączony z 10 wdrożonymi end-to-end mechanizmami wykonawczymi MCP (`agent_efficiency_*`) i REST API (`/api/agent-efficiency/*`).
             </p>
           </div>
@@ -434,7 +434,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <button
               type="button"
               onClick={() => onNavigate('dojo')}
-              className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+              className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               Poligon i Porównanie A/B
             </button>
@@ -442,7 +442,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               type="button"
               disabled={loading || busy}
               onClick={() => void loadHubReport()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Odśwież telemetrię audytu
@@ -452,63 +452,63 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
 
         {/* High-density KPI Strip */}
         {summary && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3 border-t border-slate-200">
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">Wdrożone Filary Efektywności</span>
-              <span className="text-sm font-mono tabular-nums font-semibold text-emerald-600">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3 border-t border-line">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">Wdrożone Filary Efektywności</span>
+              <span className="text-sm font-mono tabular-nums font-semibold text-ok">
                 {summary.totalPillarsActive} / 10 AKTYWNYCH
               </span>
-              <span className="block text-[10px] font-mono tabular-nums text-slate-500">
+              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
                 {summary.totalEfficiencyInvocations} wywołań łącznie
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">Zaoszczędzone tokeny kontekstu</span>
-              <span className="text-sm font-mono tabular-nums font-semibold text-slate-900">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">Zaoszczędzone tokeny kontekstu</span>
+              <span className="text-sm font-mono tabular-nums font-semibold text-ink">
                 {summary.totalTokensSavedByHub.toLocaleString('pl-PL')} tok
               </span>
-              <span className="block text-[10px] font-mono tabular-nums text-slate-500">
+              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
                 Szkielety symboli + Pakowacz + Fuzzy Patch
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">Uniknięte błędy i pętle agentów</span>
-              <span className="text-sm font-mono tabular-nums font-semibold text-blue-600">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">Uniknięte błędy i pętle agentów</span>
+              <span className="text-sm font-mono tabular-nums font-semibold text-accent">
                 {summary.totalPreventedAgentFailures} awarii
               </span>
-              <span className="block text-[10px] font-mono tabular-nums text-slate-500">
+              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
                 Dry-Run + Auto-Repair JSON + Grounding
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">Rejestr Hipotez (Dead-Ends)</span>
-              <span className="text-sm font-mono tabular-nums font-semibold text-slate-900">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">Rejestr Hipotez (Dead-Ends)</span>
+              <span className="text-sm font-mono tabular-nums font-semibold text-ink">
                 {summary.confirmedHypothesesCount} potw. · {summary.refutedDeadEndsBlocked} obalonych
               </span>
-              <span className="block text-[10px] font-mono tabular-nums text-slate-500">
+              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
                 Blokada powtarzania ślepych uliczek
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">Uziemienie Referencji (Grounding)</span>
-              <span className="text-sm font-mono tabular-nums font-semibold text-emerald-600">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">Uziemienie Referencji (Grounding)</span>
+              <span className="text-sm font-mono tabular-nums font-semibold text-ok">
                 {summary.averageGroundingScorePct}% prawdy
               </span>
-              <span className="block text-[10px] font-mono tabular-nums text-slate-500">
+              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
                 Weryfikacja ścieżek i narzędzi MCP
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-[11px] text-slate-500 block">Deduplikacja Idempotentna</span>
-              <span className="text-sm font-mono tabular-nums font-semibold text-slate-900">
+            <div className="p-3 rounded-md bg-raised border border-line">
+              <span className="text-[11px] text-muted-ink block">Deduplikacja Idempotentna</span>
+              <span className="text-sm font-mono tabular-nums font-semibold text-ink">
                 {summary.idempotencyDeduplicatedReplays} powtórzeń
               </span>
-              <span className="block text-[10px] font-mono tabular-nums text-slate-500">
+              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
                 {summary.activeCheckpointQueuesCount} aktywne kursory wznowień
               </span>
             </div>
@@ -517,7 +517,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-4">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-4">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -526,7 +526,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       )}
 
       {actionMessage && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
           <span>{actionMessage}</span>
           <button type="button" onClick={() => setActionMessage(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -535,17 +535,17 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       )}
 
       {/* Executive Audit Matrix of the 10 Implemented Agent Efficiency Capabilities */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-surface border border-line rounded-lg overflow-hidden">
+        <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-semibold text-ink">
               Macierz Audytu: Czego potrzebują agenci AI do efektywnej pracy (10 Wdrożonych Mechanizmów)
             </h3>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-ink">
               Kliknij wybrany wiersz lub przycisk „Otwórz silnik”, aby przetestować mechanizm na żywo w interaktywnym stanowisku poniżej.
             </p>
           </div>
-          <span className="text-xs font-mono tabular-nums text-slate-500">
+          <span className="text-xs font-mono tabular-nums text-muted-ink">
             10 narzędzi MCP + 10 endpointów REST API
           </span>
         </div>
@@ -553,7 +553,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+              <tr className="border-b border-line bg-raised text-[11px] font-semibold text-muted-ink">
                 <th className="py-2.5 px-3 font-mono">#</th>
                 <th className="py-2.5 px-3">Filar Efektywności i Narzędzie MCP</th>
                 <th className="py-2.5 px-3">Zidentyfikowana Bariera Pracy Agenta (Audyt)</th>
@@ -562,7 +562,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 <th className="py-2.5 px-3 text-right">Akcja</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-line">
               {pillars.map((p) => {
                 const isSelected = activeTab === p.id
                 return (
@@ -571,33 +571,33 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     onClick={() => setActiveTab(p.id)}
                     className={`cursor-pointer transition-colors ${
                       isSelected
-                        ? 'bg-blue-50/70'
-                        : 'hover:bg-slate-50/80'
+                        ? 'bg-accent-soft/70'
+                        : 'hover:bg-raised/80'
                     }`}
                   >
-                    <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-slate-500">
+                    <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-muted-ink">
                       #{p.pillarNumber}
                     </td>
                     <td className="py-2.5 px-3">
-                      <p className="font-semibold text-slate-900">{p.title}</p>
-                      <p className="text-[11px] font-mono text-blue-600">
+                      <p className="font-semibold text-ink">{p.title}</p>
+                      <p className="text-[11px] font-mono text-accent">
                         {p.mcpToolName} · {p.apiEndpoint}
                       </p>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 max-w-xs">
+                    <td className="py-2.5 px-3 text-ink max-w-xs">
                       {p.agentPainPoint}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-700 max-w-xs">
+                    <td className="py-2.5 px-3 text-ink max-w-xs">
                       <p>{p.implementedMechanism}</p>
-                      <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                      <p className="text-[11px] text-ok font-medium mt-0.5">
                         → {p.measurableImpact}
                       </p>
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums">
-                      <span className="block font-semibold text-slate-900">
+                      <span className="block font-semibold text-ink">
                         {p.tokensSavedTotal.toLocaleString('pl-PL')} tok
                       </span>
-                      <span className="text-[11px] text-emerald-600">
+                      <span className="text-[11px] text-ok">
                         {p.preventedFailuresTotal} unikniętych awarii ({p.usageCount}×)
                       </span>
                     </td>
@@ -610,8 +610,8 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                         }}
                         className={`px-2.5 py-1 text-xs rounded border whitespace-nowrap cursor-pointer ${
                           isSelected
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'bg-white border-slate-300 text-slate-700'
+                            ? 'bg-accent text-on-accent border-accent'
+                            : 'bg-surface border-line text-ink'
                         }`}
                       >
                         {isSelected ? 'Aktywny poniżej' : 'Otwórz silnik'}
@@ -626,9 +626,9 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       </div>
 
       {/* Interactive Workbench for the Selected Pillar */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+      <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
         {/* Quick Pillar Selector Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-slate-200">
+        <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-line">
           {pillars.map((p) => (
             <button
               key={`tab-${p.id}`}
@@ -636,8 +636,8 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               onClick={() => setActiveTab(p.id)}
               className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                 activeTab === p.id
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
+                  ? 'bg-raised text-on-accent border-line-strong'
+                  : 'bg-raised border-line text-ink hover:text-ink'
               }`}
             >
               <span className="font-mono tabular-nums mr-1">#{p.pillarNumber}</span>
@@ -647,25 +647,25 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         </div>
 
         {activePillarMeta && (
-          <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="p-3.5 rounded-md bg-raised border border-line flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2 text-xs">
-                <span className="font-mono font-semibold text-blue-600">
+                <span className="font-mono font-semibold text-accent">
                   FILAR #{activePillarMeta.pillarNumber}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-ink">
                   {activePillarMeta.title}
                 </span>
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-ink">
                 Narzędzie MCP: <code className="font-mono">{activePillarMeta.mcpToolName}</code> · Endpoint:{' '}
                 <code className="font-mono">{activePillarMeta.apiEndpoint}</code>
               </p>
             </div>
-            <div className="text-xs font-mono tabular-nums text-slate-500">
+            <div className="text-xs font-mono tabular-nums text-muted-ink">
               Wywołania: <strong>{activePillarMeta.usageCount}</strong> · Zaoszczędzone:{' '}
-              <strong className="text-emerald-600">
+              <strong className="text-ok">
                 {activePillarMeta.tokensSavedTotal.toLocaleString('pl-PL')} tok
               </strong>
             </div>
@@ -676,53 +676,53 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         {activeTab === 'fuzzy_ast_patch' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="space-y-3">
-              <h4 className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-                <FileCode2 className="w-3.5 h-3.5 text-blue-600" />
+              <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                <FileCode2 className="w-3.5 h-3.5 text-accent" />
                 Testuj Rozmyte Łatanie Kodu z Auto-Naprawą Wcięć
               </h4>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Ścieżka docelowa
                 </label>
                 <input
                   type="text"
                   value={fpPath}
                   onChange={(e) => setFpPath(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Zawartość pliku (z głębokimi wcięciami 6 spacji)
                 </label>
                 <textarea
                   rows={4}
                   value={fpSource}
                   onChange={(e) => setFpSource(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-ink mb-1">
                     Szukany blok (bez wcięć — dryf whitespace)
                   </label>
                   <textarea
                     rows={3}
                     value={fpTarget}
                     onChange={(e) => setFpTarget(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-ink mb-1">
                     Nowy blok zastępujący
                   </label>
                   <textarea
                     rows={3}
                     value={fpReplacement}
                     onChange={(e) => setFpReplacement(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                   />
                 </div>
               </div>
@@ -730,7 +730,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 type="button"
                 disabled={busy}
                 onClick={() => void handleRunFuzzyPatch()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
                 Dopasuj i uzdrów wcięcia (Fuzzy Patch)
@@ -738,22 +738,22 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             </div>
 
             {fpResult && (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2.5 text-xs font-mono">
+              <div className="p-4 rounded-md bg-raised border border-line space-y-2.5 text-xs font-mono">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-emerald-600">
+                  <span className="font-semibold text-ok">
                     Strategia: {fpResult.matchStrategy} ({fpResult.matchConfidencePct}% ufności)
                   </span>
-                  <span className="tabular-nums text-slate-500">
+                  <span className="tabular-nums text-muted-ink">
                     Linie: L{fpResult.matchedStartLine}–L{fpResult.matchedEndLine} · Wcięcia uzdrowione:{' '}
                     {fpResult.indentationHealed ? 'TAK' : 'NIE'}
                   </span>
                 </div>
-                <pre tabIndex={0} className="p-2.5 rounded bg-white border border-slate-200 whitespace-pre-wrap text-[11px] text-slate-700">
+                <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap text-[11px] text-ink">
                   {fpResult.diffPreview}
                 </pre>
                 <div>
-                  <span className="text-[11px] text-slate-500 block mb-1">Wynikowy kod po wyrównaniu wcięć:</span>
-                  <pre tabIndex={0} className="p-2.5 rounded bg-white border border-slate-200 whitespace-pre-wrap text-[11px] text-emerald-700">
+                  <span className="text-[11px] text-muted-ink block mb-1">Wynikowy kod po wyrównaniu wcięć:</span>
+                  <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap text-[11px] text-ok">
                     {fpResult.repairedContentExcerpt}
                   </pre>
                 </div>
@@ -767,7 +767,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[240px]">
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Wybierz lub wpisz ścieżkę pliku z repozytorium do ekstrakcji szkieletu symboli
                 </label>
                 <div className="flex gap-2">
@@ -775,14 +775,14 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     type="text"
                     value={skelPath}
                     onChange={(e) => setSkelPath(e.target.value)}
-                    className="flex-1 px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                    className="flex-1 px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                   />
                   {['src/types.ts', 'server.ts', 'agent-env-mcp-server/src/runtime.ts'].map((preset) => (
                     <button
                       key={preset}
                       type="button"
                       onClick={() => setSkelPath(preset)}
-                      className="px-2.5 py-1.5 text-xs font-mono rounded border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                      className="px-2.5 py-1.5 text-xs font-mono rounded border border-line hover:bg-raised cursor-pointer"
                     >
                       {preset}
                     </button>
@@ -793,7 +793,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 type="button"
                 disabled={busy}
                 onClick={() => void handleRunSymbolSkeleton()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <Layers className="w-3.5 h-3.5" />
                 Wyodrębnij Szkielet Symboli
@@ -801,16 +801,16 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             </div>
 
             {skelResult && (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3">
+              <div className="p-4 rounded-md bg-raised border border-line space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
                   <span>
                     Plik: <strong>{skelResult.path}</strong> ({skelResult.totalLines} linii · {skelResult.symbolsCount} symboli)
                   </span>
-                  <span className="text-emerald-600 font-semibold">
+                  <span className="text-ok font-semibold">
                     Redukcja tokenów: −{skelResult.compressionRatioPct}% ({skelResult.originalEstimatedTokens.toLocaleString('pl-PL')} tok → {skelResult.skeletonEstimatedTokens.toLocaleString('pl-PL')} tok)
                   </span>
                 </div>
-                <pre tabIndex={0} className="p-3 rounded bg-white border border-slate-200 max-h-64 overflow-y-auto font-mono text-[11px] text-slate-700 whitespace-pre-wrap">
+                <pre tabIndex={0} className="p-3 rounded bg-surface border border-line max-h-64 overflow-y-auto font-mono text-[11px] text-ink whitespace-pre-wrap">
                   {skelResult.skeletonText}
                 </pre>
               </div>
@@ -823,36 +823,36 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Tożsamość agenta
                 </label>
                 <input
                   type="text"
                   value={dryAgentId}
                   onChange={(e) => setDryAgentId(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Krok #1 (fs_read — ścieżka istniejąca)
                 </label>
                 <input
                   type="text"
                   value={dryPath1}
                   onChange={(e) => setDryPath1(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Krok #2 (fs_edit — test detekcji ENOENT / Lease)
                 </label>
                 <input
                   type="text"
                   value={dryPath2}
                   onChange={(e) => setDryPath2(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                 />
               </div>
             </div>
@@ -860,14 +860,14 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               type="button"
               disabled={busy}
               onClick={() => void handleRunDryRun()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               Symuluj Plan Kroków (Dry-Run bez skutków ubocznych)
             </button>
 
             {dryResult && (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3">
+              <div className="p-4 rounded-md bg-raised border border-line space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
                   <span>
                     Wynik gotowości planu: <strong>{dryResult.readinessScorePct}%</strong> ({dryResult.readyStepsCount}/{dryResult.totalSteps} kroków gotowych)
@@ -875,19 +875,19 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                   <span
                     className={
                       dryResult.canProceedWithoutBlocker
-                        ? 'text-emerald-600 font-semibold'
-                        : 'text-amber-600 font-semibold'
+                        ? 'text-ok font-semibold'
+                        : 'text-warn font-semibold'
                     }
                   >
                     {dryResult.canProceedWithoutBlocker ? 'BRAK BLOKAD KRYTYCZNYCH' : `WYKRYTO BLOKADY (Brakujące pliki: ${dryResult.missingPathsCount})`}
                   </span>
                 </div>
-                <p className="text-xs text-slate-700">{dryResult.remediationAdvice}</p>
+                <p className="text-xs text-ink">{dryResult.remediationAdvice}</p>
                 <div className="space-y-2">
                   {dryResult.steps.map((st) => (
                     <div
                       key={st.stepIndex}
-                      className="p-2.5 rounded bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      className="p-2.5 rounded bg-surface border border-line flex flex-wrap items-center justify-between gap-2 text-xs"
                     >
                       <div className="font-mono">
                         <strong>#{st.stepIndex} {st.tool}</strong>{' '}
@@ -896,8 +896,8 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       <span
                         className={`font-mono text-[11px] font-semibold ${
                           st.verdict === 'ready'
-                            ? 'text-emerald-600'
-                            : 'text-amber-600'
+                            ? 'text-ok'
+                            : 'text-warn'
                         }`}
                       >
                         {st.verdict.toUpperCase()}
@@ -915,47 +915,47 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Tytuł hipotezy diagnostycznej
                 </label>
                 <input
                   type="text"
                   value={hypTitle}
                   onChange={(e) => setHypTitle(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Zaobserwowany fakt (Observation)
                 </label>
                 <input
                   type="text"
                   value={hypObs}
                   onChange={(e) => setHypObs(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Treść hipotezy do weryfikacji
                 </label>
                 <input
                   type="text"
                   value={hypStmt}
                   onChange={(e) => setHypStmt(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
                 />
               </div>
               <div className="flex items-end gap-2">
                 <div className="flex-1">
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-ink mb-1">
                     Status weryfikacji
                   </label>
                   <select
                     value={hypStatus}
                     onChange={(e) => setHypStatus(e.target.value as HypothesisStatus)}
-                    className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                    className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
                   >
                     <option value="untested">untested (Niesprawdzona)</option>
                     <option value="testing">testing (W trakcie badania)</option>
@@ -967,7 +967,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                   type="button"
                   disabled={busy}
                   onClick={() => void handleProposeHypothesis()}
-                  className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                 >
                   Zapisz hipotezę
                 </button>
@@ -978,29 +978,29 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               {(report?.hypotheses ?? []).map((h) => (
                 <div
                   key={h.id}
-                  className="p-3 rounded-md bg-slate-50 border border-slate-200 flex flex-wrap items-start justify-between gap-3 text-xs"
+                  className="p-3 rounded-md bg-raised border border-line flex flex-wrap items-start justify-between gap-3 text-xs"
                 >
                   <div className="space-y-1 max-w-3xl">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-slate-500">{h.id}</span>
+                      <span className="font-mono text-[11px] text-muted-ink">{h.id}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-slate-900">{h.title}</span>
+                      <span className="font-semibold text-ink">{h.title}</span>
                       <span
                         className={`font-mono text-[11px] font-semibold ${
                           h.status === 'confirmed'
-                            ? 'text-emerald-600'
+                            ? 'text-ok'
                             : h.status === 'refuted'
-                              ? 'text-red-600'
-                              : 'text-amber-600'
+                              ? 'text-danger'
+                              : 'text-warn'
                         }`}
                       >
                         [{h.status.toUpperCase()} · {h.confidencePct}%]
                       </span>
                     </div>
-                    <p className="text-slate-600">
+                    <p className="text-ink">
                       <strong>Obserwacja:</strong> {h.observation}
                     </p>
-                    <p className="text-slate-700">
+                    <p className="text-ink">
                       <strong>Hipoteza:</strong> {h.hypothesisStatement}
                     </p>
                   </div>
@@ -1008,14 +1008,14 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     <button
                       type="button"
                       onClick={() => void handleUpdateHypothesisStatus(h.id, 'confirmed')}
-                      className="px-2 py-1 text-[11px] rounded border border-emerald-300 text-emerald-700 cursor-pointer"
+                      className="px-2 py-1 text-[11px] rounded border border-ok text-ok cursor-pointer"
                     >
                       Potwierdź
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleUpdateHypothesisStatus(h.id, 'refuted')}
-                      className="px-2 py-1 text-[11px] rounded border border-red-300 text-red-700 cursor-pointer"
+                      className="px-2 py-1 text-[11px] rounded border border-danger text-danger cursor-pointer"
                     >
                       Obal (Zablokuj pętlę)
                     </button>
@@ -1031,18 +1031,18 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[240px]">
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Zapytanie kontekstowe (przeszukuje jednocześnie Vault, Cele, Skille i Pamięć)
                 </label>
                 <input
                   type="text"
                   value={packQuery}
                   onChange={(e) => setPackQuery(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
                 />
               </div>
               <div className="w-44">
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Twardy limit tokenów
                 </label>
                 <input
@@ -1051,30 +1051,30 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                   max={8000}
                   value={packBudget}
                   onChange={(e) => setPackBudget(Number(e.target.value) || 900)}
-                  className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded border border-line bg-surface"
                 />
               </div>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handleRunContextPack()}
-                className="px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                className="px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 Złóż Budżetowany Pakiet Kontekstu
               </button>
             </div>
 
             {packResult && (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+              <div className="p-4 rounded-md bg-raised border border-line space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                   <span>
                     Zapakowane fragmenty: <strong>{packResult.includedChunksCount}</strong> (pominięto ponad budżet: {packResult.omittedChunksCount})
                   </span>
-                  <span className="text-emerald-600 font-semibold">
+                  <span className="text-ok font-semibold">
                     Wykorzystanie budżetu: {packResult.totalTokensUsed} / {packResult.maxTokenBudget} tok ({packResult.budgetUtilizationPct}%)
                   </span>
                 </div>
-                <pre tabIndex={0} className="p-3 rounded bg-white border border-slate-200 whitespace-pre-wrap font-mono text-[11px] text-slate-700">
+                <pre tabIndex={0} className="p-3 rounded bg-surface border border-line whitespace-pre-wrap font-mono text-[11px] text-ink">
                   {packResult.compiledContextMarkdown}
                 </pre>
               </div>
@@ -1086,28 +1086,28 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         {activeTab === 'anti_hallucination_grounding' && (
           <div className="space-y-4">
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              <label className="block text-[11px] font-medium text-ink mb-1">
                 Szkic planu lub odpowiedzi agenta do weryfikacji uziemienia (ścieżki plików i nazwy narzędzi MCP)
               </label>
               <textarea
                 rows={3}
                 value={groundDraft}
                 onChange={(e) => setGroundDraft(e.target.value)}
-                className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
               />
             </div>
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleRunVerifyGrounding()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <SearchCheck className="w-3.5 h-3.5" />
               Zweryfikuj Uziemienie i Wykryj Halucynacje
             </button>
 
             {groundResult && (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3 text-xs">
+              <div className="p-4 rounded-md bg-raised border border-line space-y-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                   <span>
                     Grounding Score: <strong>{groundResult.groundingScorePct}%</strong> ({groundResult.verifiedCount} prawdziwych · {groundResult.hallucinatedCount} halucynacji)
@@ -1115,17 +1115,17 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                   <span
                     className={
                       groundResult.isSafeToPublish
-                        ? 'text-emerald-600 font-semibold'
-                        : 'text-red-600 font-semibold'
+                        ? 'text-ok font-semibold'
+                        : 'text-danger font-semibold'
                     }
                   >
                     {groundResult.isSafeToPublish ? '100% UZIEMIONE W REPOZYTORIUM' : 'WYKRYTO HALUCYNACJE REFERENCJI'}
                   </span>
                 </div>
-                <p className="text-slate-700">{groundResult.summary}</p>
+                <p className="text-ink">{groundResult.summary}</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="p-2.5 rounded bg-white border border-slate-200 space-y-1">
-                    <span className="font-semibold text-emerald-600 block">
+                  <div className="p-2.5 rounded bg-surface border border-line space-y-1">
+                    <span className="font-semibold text-ok block">
                       Potwierdzone referencje ({groundResult.verifiedReferences.length})
                     </span>
                     {groundResult.verifiedReferences.map((r, i) => (
@@ -1134,12 +1134,12 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       </div>
                     ))}
                   </div>
-                  <div className="p-2.5 rounded bg-white border border-slate-200 space-y-1">
-                    <span className="font-semibold text-red-600 block">
+                  <div className="p-2.5 rounded bg-surface border border-line space-y-1">
+                    <span className="font-semibold text-danger block">
                       Wykryte halucynacje i podpowiedzi ({groundResult.hallucinatedReferences.length})
                     </span>
                     {groundResult.hallucinatedReferences.map((r, i) => (
-                      <div key={`hal-${i}`} className="font-mono text-[11px] text-red-600">
+                      <div key={`hal-${i}`} className="font-mono text-[11px] text-danger">
                         ✕ [{r.refType}] &quot;{r.rawReference}&quot; → sugerowane: <strong>{r.closestValidSuggestion}</strong>
                       </div>
                     ))}
@@ -1155,14 +1155,14 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Prompt podzadania do klasyfikacji kosztowo-wydajnościowej
                 </label>
                 <input
                   type="text"
                   value={routePrompt}
                   onChange={(e) => setRoutePrompt(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
                 />
               </div>
               <div className="flex flex-wrap items-end gap-4">
@@ -1186,7 +1186,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                   type="button"
                   disabled={busy}
                   onClick={() => void handleRunModelRoute()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                 >
                   <Cpu className="w-3.5 h-3.5" />
                   Dobierz Tier Modelu
@@ -1195,17 +1195,17 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             </div>
 
             {routeResult && (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs font-mono tabular-nums">
+              <div className="p-4 rounded-md bg-raised border border-line space-y-2 text-xs font-mono tabular-nums">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
                     Klasyfikacja: <strong>{routeResult.complexityClassification}</strong> → Tier:{' '}
-                    <strong className="text-blue-600">{routeResult.recommendedTier}</strong>
+                    <strong className="text-accent">{routeResult.recommendedTier}</strong>
                   </span>
-                  <span className="text-emerald-600 font-semibold">
+                  <span className="text-ok font-semibold">
                     Oszczędność kosztu: −{routeResult.costSavingsPct}% (${routeResult.estimatedCostUsd} vs frontier ${routeResult.baselineFrontierCostUsd})
                   </span>
                 </div>
-                <p className="font-sans text-slate-700">
+                <p className="font-sans text-ink">
                   Wybrany model: <strong className="font-mono">{routeResult.primaryModel}</strong> (Failover:{' '}
                   <code className="font-mono">{routeResult.failoverModel}</code>) — {routeResult.rationale}
                 </p>
@@ -1218,20 +1218,20 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         {activeTab === 'malformed_json_auto_repair' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="space-y-3">
-              <label className="block text-[11px] font-medium text-slate-600">
+              <label className="block text-[11px] font-medium text-ink">
                 Uszkodzony payload JSON z odpowiedzi LLM (otoczki Markdown, komentarze //, brak cudzysłowów, wiszący przecinek, stringi liczbowe)
               </label>
               <textarea
                 rows={6}
                 value={jsonRawInput}
                 onChange={(e) => setJsonRawInput(e.target.value)}
-                className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
               />
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handleRunJsonRepair()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <Wrench className="w-3.5 h-3.5" />
                 Napraw Payload JSON w 0 ms
@@ -1239,16 +1239,16 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             </div>
 
             {jsonRepairResult && (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs font-mono">
+              <div className="p-4 rounded-md bg-raised border border-line space-y-2 text-xs font-mono">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-emerald-600 font-semibold">
+                  <span className="text-ok font-semibold">
                     Poprawny po naprawie: {jsonRepairResult.isValidAfterRepair ? 'TAK (100%)' : 'NIE'}
                   </span>
-                  <span className="text-slate-500">
+                  <span className="text-muted-ink">
                     Zastosowane reguły ({jsonRepairResult.repairsApplied.length}): {jsonRepairResult.repairsApplied.join(', ')}
                   </span>
                 </div>
-                <pre tabIndex={0} className="p-3 rounded bg-white border border-slate-200 whitespace-pre-wrap text-[11px] text-emerald-700">
+                <pre tabIndex={0} className="p-3 rounded bg-surface border border-line whitespace-pre-wrap text-[11px] text-ok">
                   {jsonRepairResult.repairedJsonString}
                 </pre>
               </div>
@@ -1261,25 +1261,25 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Tytuł kolejki wsadowej z kursorem wznowienia
                 </label>
                 <input
                   type="text"
                   value={ckptTitle}
                   onChange={(e) => setCkptTitle(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Lista elementów do przetworzenia (oddzielona przecinkami)
                 </label>
                 <input
                   type="text"
                   value={ckptItemsRaw}
                   onChange={(e) => setCkptItemsRaw(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                 />
               </div>
             </div>
@@ -1289,7 +1289,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 type="button"
                 disabled={busy}
                 onClick={() => void handleCheckpointAction('create')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <ListChecks className="w-3.5 h-3.5" />
                 Utwórz nową kolejkę Checkpoint Cursor
@@ -1298,7 +1298,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 type="button"
                 disabled={busy}
                 onClick={() => void handleCheckpointAction('advance', report?.checkpointQueues[0]?.queueId)}
-                className="px-3.5 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                className="px-3.5 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
                 Przesuń kursor o +1 element (Advance Cursor)
               </button>
@@ -1308,13 +1308,13 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               {(report?.checkpointQueues ?? []).map((q) => (
                 <div
                   key={q.queueId}
-                  className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs"
+                  className="p-3.5 rounded-md bg-raised border border-line space-y-2 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                     <span>
                       <strong>{q.title}</strong> ({q.queueId})
                     </span>
-                    <span className="text-emerald-600 font-semibold">
+                    <span className="text-ok font-semibold">
                       Postęp: {q.completedCount}/{q.totalItems} ({q.progressPct}%) · Następny przy wznowieniu:{' '}
                       {q.nextPendingItem ?? 'UKOŃCZONO'}
                     </span>
@@ -1325,8 +1325,8 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                         key={`${q.queueId}-${it.index}`}
                         className={`px-2 py-0.5 rounded border ${
                           it.status === 'completed'
-                            ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-700'
-                            : 'bg-white border-slate-300 text-slate-600'
+                            ? 'bg-ok/10 border-ok/40 text-ok'
+                            : 'bg-surface border-line text-ink'
                         }`}
                       >
                         #{it.index + 1} {it.item} [{it.status}]
@@ -1344,25 +1344,25 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Klucz idempotentności operacji (Idempotency Key)
                 </label>
                 <input
                   type="text"
                   value={idemKey}
                   onChange={(e) => setIdemKey(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-ink mb-1">
                   Chronione narzędzie ze skutkiem ubocznym
                 </label>
                 <input
                   type="text"
                   value={idemTool}
                   onChange={(e) => setIdemTool(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-slate-300 bg-white"
+                  className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                 />
               </div>
             </div>
@@ -1372,7 +1372,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 type="button"
                 disabled={busy}
                 onClick={() => void handleIdempotencyCheck('check_or_lock')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <GitCompare className="w-3.5 h-3.5" />
                 Sprawdź / Zablokuj Duplikat (check_or_lock)
@@ -1381,7 +1381,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 type="button"
                 disabled={busy}
                 onClick={() => void handleIdempotencyCheck('commit')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Zatwierdź Kanoniczny Wynik (commit)
@@ -1389,7 +1389,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             </div>
 
             {idemResult && (
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs font-mono tabular-nums">
+              <div className="p-4 rounded-md bg-raised border border-line space-y-2 text-xs font-mono tabular-nums">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
                     Klucz: <strong>{idemResult.idempotencyKey}</strong> · SHA-256: {idemResult.argsSha256.slice(0, 16)}…
@@ -1397,8 +1397,8 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                   <span
                     className={
                       idemResult.deduplicatedReplay
-                        ? 'text-emerald-600 font-semibold'
-                        : 'text-blue-600 font-semibold'
+                        ? 'text-ok font-semibold'
+                        : 'text-accent font-semibold'
                     }
                   >
                     {idemResult.deduplicatedReplay
@@ -1406,7 +1406,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       : 'PIERWSZE WYKONANIE / COMMIT'}
                   </span>
                 </div>
-                <p className="font-sans text-slate-700">{idemResult.message}</p>
+                <p className="font-sans text-ink">{idemResult.message}</p>
               </div>
             )}
           </div>

@@ -60,40 +60,40 @@ const STICKY_COLOR_STYLES: Record<
   }
 > = {
   amber: {
-    card: 'bg-amber-50/95 border-amber-300',
-    header: 'border-amber-200',
-    accentText: 'text-amber-800',
-    dot: 'bg-amber-500',
+    card: 'bg-warn-soft/95 border-warn',
+    header: 'border-warn-soft',
+    accentText: 'text-warn',
+    dot: 'bg-warn',
   },
   sky: {
-    card: 'bg-sky-50/95 border-sky-300',
-    header: 'border-sky-200',
-    accentText: 'text-sky-800',
-    dot: 'bg-sky-500',
+    card: 'bg-accent-soft/95 border-accent',
+    header: 'border-accent-soft',
+    accentText: 'text-accent',
+    dot: 'bg-accent',
   },
   emerald: {
-    card: 'bg-emerald-50/95 border-emerald-300',
-    header: 'border-emerald-200',
-    accentText: 'text-emerald-800',
-    dot: 'bg-emerald-500',
+    card: 'bg-ok-soft/95 border-ok',
+    header: 'border-ok-soft',
+    accentText: 'text-ok',
+    dot: 'bg-ok',
   },
   violet: {
-    card: 'bg-violet-50/95 border-violet-300',
-    header: 'border-violet-200',
-    accentText: 'text-violet-800',
-    dot: 'bg-violet-500',
+    card: 'bg-accent-soft/95 border-accent',
+    header: 'border-accent-soft',
+    accentText: 'text-accent',
+    dot: 'bg-accent',
   },
   rose: {
-    card: 'bg-rose-50/95 border-rose-300',
-    header: 'border-rose-200',
-    accentText: 'text-rose-800',
-    dot: 'bg-rose-500',
+    card: 'bg-danger-soft/95 border-danger',
+    header: 'border-danger-soft',
+    accentText: 'text-danger',
+    dot: 'bg-danger',
   },
   slate: {
-    card: 'bg-slate-100/95 border-slate-300',
-    header: 'border-slate-200',
-    accentText: 'text-slate-800',
-    dot: 'bg-slate-500',
+    card: 'bg-raised/95 border-line',
+    header: 'border-line',
+    accentText: 'text-ink',
+    dot: 'bg-raised',
   },
 }
 
@@ -676,16 +676,16 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
   return (
     <div className="space-y-6">
       {/* Top Toolbar: Board Picker, New Board & Serialize to Project Orchestrator CTA */}
-      <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+      <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Network className="w-4 h-4 text-blue-600" />
-              <h2 className="text-sm font-semibold text-slate-900">
+              <Network className="w-4 h-4 text-accent" />
+              <h2 className="text-sm font-semibold text-ink">
                 Agent Brainstorming — Kanwa Strategii i Animowany Routing Komunikatów A2A w Czasie Rzeczywistym
               </h2>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-ink">
               Przeciągaj węzły agentów oraz uchwyty portów połączeń (<code className="font-mono">● Port A2A →</code>), aby na żywo tworzyć animowane ścieżki routingu komunikatów, wizualizować pakiety przekazywania kontraktów i serializować graf do Project Orchestrator.
             </p>
           </div>
@@ -700,7 +700,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 setDraggingConnection(null)
                 setLastSerialization(null)
               }}
-              className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-50 border border-slate-300"
+              className="px-3 py-1.5 text-xs font-medium rounded-md bg-raised border border-line"
             >
               {boards.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -712,7 +712,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
             <button
               type="button"
               onClick={() => setShowNewBoardForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               Nowa tablica
@@ -722,7 +722,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               aria-label="Docelowa misja w Project Orchestrator"
               value={targetProjectId}
               onChange={(e) => setTargetProjectId(e.target.value)}
-              className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+              className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
             >
               <option value="new">+ Utwórz nową misję w Orkiestratorze</option>
               {projects.map((p) => (
@@ -736,7 +736,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               type="button"
               disabled={serializing || !activeBoard || activeBoard.stickyNotes.length === 0}
               onClick={() => void handleSerializeToOrchestrator()}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Send className="w-3.5 h-3.5" />
               {serializing ? 'Serializacja grafu…' : 'Serializuj do Kolejki Project Orchestrator'}
@@ -747,25 +747,25 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
         {showNewBoardForm && (
           <form
             onSubmit={(e) => void handleCreateBoard(e)}
-            className="p-3.5 rounded-md bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2.5 text-xs"
+            className="p-3.5 rounded-md bg-raised border border-line flex flex-wrap items-center gap-2.5 text-xs"
           >
             <input
               type="text"
               value={newBoardName}
               onChange={(e) => setNewBoardName(e.target.value)}
               placeholder="Nazwa nowej tablicy strategii…"
-              className="px-2.5 py-1.5 rounded border border-slate-300 bg-white min-w-[220px]"
+              className="px-2.5 py-1.5 rounded border border-line bg-surface min-w-[220px]"
             />
             <input
               type="text"
               value={newBoardDesc}
               onChange={(e) => setNewBoardDesc(e.target.value)}
               placeholder="Cel strategii wieloagentowej (opcjonalnie)…"
-              className="flex-1 min-w-[240px] px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+              className="flex-1 min-w-[240px] px-2.5 py-1.5 rounded border border-line bg-surface"
             />
             <button
               type="submit"
-              className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium cursor-pointer"
+              className="px-3 py-1.5 rounded bg-ok hover:bg-ok text-on-accent font-medium cursor-pointer"
             >
               Utwórz tablicę
             </button>
@@ -776,14 +776,14 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700"
+          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger"
         >
           {error}
         </div>
       )}
 
       {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex flex-wrap items-center justify-between gap-3">
           <span>{feedback}</span>
           <div className="flex items-center gap-3">
             {onNavigate && (
@@ -808,29 +808,29 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
 
       {/* Main Workbench: Free-Form Sticky Note & Animated Routing Canvas (Left 8 cols) + Inspector & Add Controls (Right 4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-8 bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <section className="lg:col-span-8 bg-surface border border-line rounded-lg overflow-hidden">
           {/* Canvas Action Bar */}
-          <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="px-5 py-3.5 border-b border-line flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-ink">
                 {activeBoard?.name ?? 'Kanwa strategii'}
               </span>
-              <span className="text-slate-400">·</span>
-              <span className="font-mono tabular-nums text-slate-500">
+              <span className="text-muted-ink">·</span>
+              <span className="font-mono tabular-nums text-muted-ink">
                 Węzły: {activeBoard?.stickyNotes.length ?? 0} · Ścieżki A2A:{' '}
                 {activeBoard?.arrows.length ?? 0}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="arrow-kind-select" className="text-slate-500">
+              <label htmlFor="arrow-kind-select" className="text-muted-ink">
                 Protokół połączenia:
               </label>
               <select
                 id="arrow-kind-select"
                 value={arrowKindToCreate}
                 onChange={(e) => setArrowKindToCreate(e.target.value as BrainstormingArrowKind)}
-                className="px-2 py-1 text-xs font-mono rounded bg-slate-50 border border-slate-300"
+                className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
               >
                 <option value="contract_handoff">contract_handoff (kontrakt danych)</option>
                 <option value="dependency">dependency (kolejność wykonania)</option>
@@ -841,32 +841,32 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 value={arrowLabelInput}
                 onChange={(e) => setArrowLabelInput(e.target.value)}
                 placeholder="Etykieta ścieżki (opcjonalnie)…"
-                className="px-2 py-1 text-xs rounded bg-slate-50 border border-slate-300 w-44"
+                className="px-2 py-1 text-xs rounded bg-raised border border-line w-44"
               />
             </div>
           </div>
 
           {/* Real-Time Message Routing Telemetry & Animation Control Bar */}
-          <div className="px-5 py-2.5 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="px-5 py-2.5 border-b border-line bg-raised/80 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-blue-700">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-accent">
                 <Radio className="w-3.5 h-3.5" />
                 <span>Real-Time A2A Routing</span>
               </span>
-              <span className="text-slate-400">·</span>
-              <span className="font-mono tabular-nums text-slate-600">
+              <span className="text-muted-ink">·</span>
+              <span className="font-mono tabular-nums text-ink">
                 Aktywny skok:{' '}
                 <strong>
                   #{routingTelemetry ? routingTelemetry.activeHopCursor + 1 : 1}/
                   {Math.max(1, activeBoard?.arrows.length ?? 1)}
                 </strong>
               </span>
-              <span className="text-slate-400">·</span>
-              <span className="font-mono tabular-nums text-emerald-700">
+              <span className="text-muted-ink">·</span>
+              <span className="font-mono tabular-nums text-ok">
                 Pakiety w locie: {routingTelemetry?.activeInTransitPacketsCount ?? 0}
               </span>
-              <span className="text-slate-400">·</span>
-              <span className="font-mono tabular-nums text-slate-500">
+              <span className="text-muted-ink">·</span>
+              <span className="font-mono tabular-nums text-muted-ink">
                 Śr. RTT: {routingTelemetry?.avgHopLatencyMs ?? 19} ms ·{' '}
                 {routingTelemetry?.totalRoutedTokens ?? 0} tok
               </span>
@@ -878,8 +878,8 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 onClick={() => setLiveRoutingAnimated((v) => !v)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0 ${
                   liveRoutingAnimated
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700'
-                    : 'border-slate-300 bg-white text-slate-600'
+                    ? 'border-ok/40 bg-ok/10 text-ok'
+                    : 'border-line bg-surface text-ink'
                 }`}
               >
                 {liveRoutingAnimated ? (
@@ -894,7 +894,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 type="button"
                 disabled={pulsingRoute || !activeBoard || activeBoard.arrows.length === 0}
                 onClick={() => void handleDispatchRoutingPulse('step_next_hop')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-blue-500/40 bg-blue-500/10 text-blue-700 hover:bg-blue-500/20 disabled:opacity-50 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 disabled:opacity-50 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Zap className="w-3 h-3" />
                 <span>Impuls skoku (Step Hop)</span>
@@ -904,7 +904,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 type="button"
                 disabled={pulsingRoute || !activeBoard || activeBoard.arrows.length === 0}
                 onClick={() => void handleDispatchRoutingPulse('broadcast_full_wave')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Activity className="w-3 h-3" />
                 <span>Rozgłoś falę A2A</span>
@@ -915,8 +915,8 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 onClick={() => setAutoPulseEnabled((v) => !v)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-mono cursor-pointer whitespace-nowrap shrink-0 ${
                   autoPulseEnabled
-                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-700'
-                    : 'border-slate-300 bg-white text-slate-600'
+                    ? 'border-warn/50 bg-warn/15 text-warn'
+                    : 'border-line bg-surface text-ink'
                 }`}
               >
                 <span>{autoPulseEnabled ? 'Auto-Pulse: ON' : 'Auto-Pulse: OFF'}</span>
@@ -925,7 +925,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
           </div>
 
           {(connectingFromNoteId || draggingConnection) && (
-            <div className="px-5 py-2 bg-blue-50 border-b border-blue-200 text-xs text-blue-800 flex items-center justify-between gap-2">
+            <div className="px-5 py-2 bg-accent-soft border-b border-accent-soft text-xs text-accent flex items-center justify-between gap-2">
               <span>
                 {draggingConnection ? (
                   <>
@@ -955,7 +955,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
           )}
 
           {/* Free-Form Interactive SVG Canvas (Zero inline style={{}} — uses SVG viewBox + pattern + foreignObject) */}
-          <div className="overflow-auto bg-slate-50">
+          <div className="overflow-auto bg-raised">
             <svg
               ref={svgCanvasRef}
               viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
@@ -972,7 +972,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                   height="20"
                   patternUnits="userSpaceOnUse"
                 >
-                  <circle cx="2" cy="2" r="1" fill="rgba(148, 163, 184, 0.3)" />
+                  <circle cx="2" cy="2" r="1" style={{ fill: 'var(--muted)' }} opacity={0.45} />
                 </pattern>
                 <marker
                   id="arrow-dependency"
@@ -1163,17 +1163,17 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                       className="overflow-visible"
                     >
                       <div
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/95 border shadow-xs text-[10px] font-mono max-w-[204px] ${
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface/95 border shadow-xs text-[10px] font-mono max-w-[204px] ${
                           isActiveRoute
-                            ? 'border-blue-500 text-blue-700 ring-1 ring-blue-500/30'
-                            : 'border-slate-300 text-slate-700'
+                            ? 'border-accent text-accent ring-1 ring-accent/30'
+                            : 'border-line text-ink'
                         }`}
                       >
                         <span className="truncate" title={arrow.label}>
                           {arrow.label}
                         </span>
                         {telemetryPath && (
-                          <span className="text-[9px] text-slate-500 shrink-0 tabular-nums">
+                          <span className="text-[9px] text-muted-ink shrink-0 tabular-nums">
                             {telemetryPath.avgLatencyMs}ms
                           </span>
                         )}
@@ -1181,7 +1181,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                           type="button"
                           onClick={() => void handleDeleteArrow(arrow.id)}
                           title="Usuń ścieżkę routingu"
-                          className="text-slate-400 hover:text-red-600 shrink-0 cursor-pointer"
+                          className="text-muted-ink hover:text-danger shrink-0 cursor-pointer"
                         >
                           ×
                         </button>
@@ -1279,11 +1279,11 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                         style.card
                       } ${
                         isHoveredDropTarget
-                          ? 'ring-2 ring-emerald-500 shadow-lg'
+                          ? 'ring-2 ring-ok shadow-lg'
                           : isSelected
-                            ? 'ring-2 ring-blue-600 shadow-md'
+                            ? 'ring-2 ring-accent shadow-md'
                             : 'hover:shadow-md'
-                      } ${isConnectingSource ? 'ring-2 ring-amber-500' : ''}`}
+                      } ${isConnectingSource ? 'ring-2 ring-warn' : ''}`}
                     >
                       {/* Sticky Note Header */}
                       <div
@@ -1309,8 +1309,8 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                             title="Przeciągnij uchwyt portu na inną karteczkę lub kliknij, aby połączyć ścieżką routingu A2A"
                             className={`px-1.5 py-0.5 rounded border text-[10px] font-medium cursor-crosshair ${
                               isConnectingSource
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-white/85 border-slate-300 hover:bg-blue-50'
+                                ? 'bg-accent text-on-accent border-accent'
+                                : 'bg-surface/85 border-line hover:bg-accent-soft'
                             }`}
                           >
                             <Link2 className="w-3 h-3 inline mr-0.5" />
@@ -1323,7 +1323,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                               void handleDeleteNote(note.id)
                             }}
                             title="Usuń karteczkę"
-                            className="p-0.5 text-slate-400 hover:text-red-600 cursor-pointer"
+                            className="p-0.5 text-muted-ink hover:text-danger cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -1332,14 +1332,14 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
 
                       {/* Sticky Note Body */}
                       <div className="p-3 space-y-2 text-xs">
-                        <p className="font-semibold text-slate-900 leading-snug line-clamp-2">
+                        <p className="font-semibold text-ink leading-snug line-clamp-2">
                           {note.title}
                         </p>
-                        <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
+                        <p className="text-[11px] text-ink line-clamp-2 leading-relaxed">
                           {note.objective}
                         </p>
 
-                        <div className="pt-1 border-t border-slate-200/70 flex items-center justify-between gap-2 text-[11px] font-mono text-slate-600">
+                        <div className="pt-1 border-t border-line/70 flex items-center justify-between gap-2 text-[11px] font-mono text-ink">
                           <span className="truncate" title={note.agentId}>
                             @{note.agentId} ({note.priority})
                           </span>
@@ -1357,15 +1357,15 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
 
           {/* Live A2A Message Routing Packet Inspector Strip */}
           {routingTelemetry && routingTelemetry.activePackets.length > 0 && (
-            <div className="px-5 py-3 border-t border-slate-200 bg-white space-y-2">
+            <div className="px-5 py-3 border-t border-line bg-surface space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  <Activity className="w-3.5 h-3.5 text-blue-600" />
+                <span className="font-semibold text-ink flex items-center gap-1.5">
+                  <Activity className="w-3.5 h-3.5 text-accent" />
                   <span>
                     Strumień Pakietów Routingu Komunikatów A2A ({routingTelemetry.activePackets.length})
                   </span>
                 </span>
-                <span className="font-mono text-slate-500">
+                <span className="font-mono text-muted-ink">
                   Przeciągnij przycisk „Port A2A →” między dwoma węzłami, aby utworzyć nową animowaną ścieżkę
                 </span>
               </div>
@@ -1373,17 +1373,17 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 {routingTelemetry.activePackets.slice(0, 4).map((pkt) => (
                   <div
                     key={pkt.packetId}
-                    className="p-2 rounded border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-2 text-[11px]"
+                    className="p-2 rounded border border-line bg-raised/70 flex items-start justify-between gap-2 text-[11px]"
                   >
                     <div className="space-y-0.5 min-w-0">
                       <div className="font-mono flex items-center gap-1.5">
-                        <span className="font-semibold text-blue-600">
+                        <span className="font-semibold text-accent">
                           @{pkt.fromAgentId} → @{pkt.toAgentId}
                         </span>
-                        <span className="text-slate-400">·</span>
-                        <span className="text-slate-500">{pkt.messageProtocol}</span>
+                        <span className="text-muted-ink">·</span>
+                        <span className="text-muted-ink">{pkt.messageProtocol}</span>
                       </div>
-                      <p className="text-slate-700 truncate" title={pkt.payloadSummary}>
+                      <p className="text-ink truncate" title={pkt.payloadSummary}>
                         {pkt.payloadSummary}
                       </p>
                     </div>
@@ -1391,13 +1391,13 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                       <span
                         className={`block font-semibold ${
                           pkt.status === 'in_transit'
-                            ? 'text-blue-600'
-                            : 'text-emerald-600'
+                            ? 'text-accent'
+                            : 'text-ok'
                         }`}
                       >
                         {pkt.status === 'in_transit' ? 'IN TRANSIT' : 'DELIVERED'}
                       </span>
-                      <span className="text-[10px] text-slate-500">
+                      <span className="text-[10px] text-muted-ink">
                         {pkt.latencyMs} ms · {pkt.tokensTransferred} tok
                       </span>
                     </div>
@@ -1407,7 +1407,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
             </div>
           )}
 
-          <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <div className="px-5 py-2.5 border-t border-line bg-raised/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink">
             <span className="inline-flex items-center gap-1.5">
               <Move className="w-3.5 h-3.5" />
               Przeciągaj węzły po kanwie · Przeciągnij uchwyt „Port A2A →” z węzła źródłowego na docelowy, aby animować połączenie i routing komunikatów.
@@ -1424,9 +1424,9 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
         {/* Right Column: Add Sticky Note & Selected Note Inspector */}
         <div className="lg:col-span-4 space-y-6">
           {/* Quick Add Sticky Note Form */}
-          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+          <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
             <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Plus className="w-4 h-4 text-blue-600" />
+              <Plus className="w-4 h-4 text-accent" />
               Dodaj nowy węzeł agenta (Sticky Note)
             </h3>
 
@@ -1434,7 +1434,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               <div>
                 <label
                   htmlFor="new-note-title"
-                  className="block text-[11px] font-medium text-slate-600 mb-1"
+                  className="block text-[11px] font-medium text-ink mb-1"
                 >
                   Tytuł kroku strategii
                 </label>
@@ -1444,7 +1444,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                   value={newNoteTitle}
                   onChange={(e) => setNewNoteTitle(e.target.value)}
                   placeholder="Np. 5. Walidacja regresji kontraktów API"
-                  className="w-full px-2.5 py-1.5 rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-2.5 py-1.5 rounded-md bg-raised border border-line"
                 />
               </div>
 
@@ -1452,7 +1452,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 <div>
                   <label
                     htmlFor="new-note-agent"
-                    className="block text-[11px] font-medium text-slate-600 mb-1"
+                    className="block text-[11px] font-medium text-ink mb-1"
                   >
                     Przypisany agent (agentId)
                   </label>
@@ -1461,13 +1461,13 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     type="text"
                     value={newNoteAgentId}
                     onChange={(e) => setNewNoteAgentId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 font-mono rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-2.5 py-1.5 font-mono rounded-md bg-raised border border-line"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="new-note-role"
-                    className="block text-[11px] font-medium text-slate-600 mb-1"
+                    className="block text-[11px] font-medium text-ink mb-1"
                   >
                     Rola w strumieniu
                   </label>
@@ -1476,7 +1476,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     type="text"
                     value={newNoteRole}
                     onChange={(e) => setNewNoteRole(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-2.5 py-1.5 rounded-md bg-raised border border-line"
                   />
                 </div>
               </div>
@@ -1485,7 +1485,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 <div>
                   <label
                     htmlFor="new-note-color"
-                    className="block text-[11px] font-medium text-slate-600 mb-1"
+                    className="block text-[11px] font-medium text-ink mb-1"
                   >
                     Kolor karteczki
                   </label>
@@ -1493,7 +1493,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     id="new-note-color"
                     value={newNoteColor}
                     onChange={(e) => setNewNoteColor(e.target.value as StickyNoteColor)}
-                    className="w-full px-2.5 py-1.5 rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-2.5 py-1.5 rounded-md bg-raised border border-line"
                   >
                     <option value="amber">amber (żółty)</option>
                     <option value="sky">sky (błękitny)</option>
@@ -1506,7 +1506,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 <div>
                   <label
                     htmlFor="new-note-priority"
-                    className="block text-[11px] font-medium text-slate-600 mb-1"
+                    className="block text-[11px] font-medium text-ink mb-1"
                   >
                     Priorytet zadania
                   </label>
@@ -1514,7 +1514,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     id="new-note-priority"
                     value={newNotePriority}
                     onChange={(e) => setNewNotePriority(e.target.value as BrainstormingPriority)}
-                    className="w-full px-2.5 py-1.5 font-mono rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-2.5 py-1.5 font-mono rounded-md bg-raised border border-line"
                   >
                     <option value="critical">critical</option>
                     <option value="high">high</option>
@@ -1526,7 +1526,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-slate-900 text-white hover:opacity-90 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-raised text-on-accent hover:opacity-90 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Umieść węzeł na kanwie
@@ -1535,14 +1535,14 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
           </section>
 
           {/* Selected Sticky Note Inspector */}
-          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+          <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
             <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Layers className="w-4 h-4 text-amber-500" />
+              <Layers className="w-4 h-4 text-warn" />
               Inspektor wybranego węzła
             </h3>
 
             {!selectedNote ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Kliknij dowolny węzeł na kanwie, aby edytować jego cel, izolację ścieżek zapisu (ownedPaths) i budżet tokenów.
               </p>
             ) : (
@@ -1550,7 +1550,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 <div>
                   <label
                     htmlFor="edit-note-title"
-                    className="block text-[11px] font-medium text-slate-600 mb-1"
+                    className="block text-[11px] font-medium text-ink mb-1"
                   >
                     Tytuł kroku
                   </label>
@@ -1559,14 +1559,14 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     type="text"
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-2.5 py-1.5 rounded-md bg-raised border border-line"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="edit-note-obj"
-                    className="block text-[11px] font-medium text-slate-600 mb-1"
+                    className="block text-[11px] font-medium text-ink mb-1"
                   >
                     Szczegółowy cel dla agenta
                   </label>
@@ -1575,7 +1575,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     rows={3}
                     value={editObjective}
                     onChange={(e) => setEditObjective(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-2.5 py-1.5 rounded-md bg-raised border border-line"
                   />
                 </div>
 
@@ -1583,7 +1583,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                   <div>
                     <label
                       htmlFor="edit-note-agent"
-                      className="block text-[11px] font-medium text-slate-600 mb-1"
+                      className="block text-[11px] font-medium text-ink mb-1"
                     >
                       Agent ID
                     </label>
@@ -1592,13 +1592,13 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                       type="text"
                       value={editAgentId}
                       onChange={(e) => setEditAgentId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 font-mono rounded-md bg-slate-50 border border-slate-300"
+                      className="w-full px-2.5 py-1.5 font-mono rounded-md bg-raised border border-line"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="edit-note-tokens"
-                      className="block text-[11px] font-medium text-slate-600 mb-1"
+                      className="block text-[11px] font-medium text-ink mb-1"
                     >
                       Szacowane tokeny
                     </label>
@@ -1607,7 +1607,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                       type="number"
                       value={editTokens}
                       onChange={(e) => setEditTokens(Number(e.target.value))}
-                      className="w-full px-2.5 py-1.5 font-mono rounded-md bg-slate-50 border border-slate-300"
+                      className="w-full px-2.5 py-1.5 font-mono rounded-md bg-raised border border-line"
                     />
                   </div>
                 </div>
@@ -1615,7 +1615,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 <div>
                   <label
                     htmlFor="edit-note-paths"
-                    className="block text-[11px] font-medium text-slate-600 mb-1"
+                    className="block text-[11px] font-medium text-ink mb-1"
                   >
                     Ścieżki wyłącznego zapisu (ownedPaths, po przecinku)
                   </label>
@@ -1624,13 +1624,13 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     type="text"
                     value={editOwnedPaths}
                     onChange={(e) => setEditOwnedPaths(e.target.value)}
-                    className="w-full px-2.5 py-1.5 font-mono rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-2.5 py-1.5 font-mono rounded-md bg-raised border border-line"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full px-3 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                  className="w-full px-3 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                 >
                   Zapisz parametry węzła
                 </button>
@@ -1641,16 +1641,16 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       </div>
 
       {/* Serialized Task Queue Output for Project Orchestrator */}
-      <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <section className="bg-surface border border-line rounded-lg overflow-hidden">
+        <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <GitBranch className="w-4 h-4 text-emerald-600" />
+              <GitBranch className="w-4 h-4 text-ok" />
               <h3 className="text-sm font-semibold">
                 Zserializowana Kolejka Zadań dla Project Orchestrator (Topologiczne Fale Wykonawcze)
               </h3>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-ink">
               Wynik konwersji grafu węzłów i ścieżek routingu na uporządkowane strumienie robocze (
               <code className="font-mono">AgentWorkstream</code>), kontrakty przekazania oraz zadania w{' '}
               <code className="font-mono">TaskStore</code>
@@ -1661,16 +1661,16 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
             <button
               type="button"
               onClick={() => onNavigate('orchestrator')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <Sparkles className="w-3.5 h-3.5 text-accent" />
               Przejdź do widoku Project Orchestrator
             </button>
           )}
         </div>
 
         {displayedQueue.length === 0 ? (
-          <div className="p-6 text-xs text-slate-500">
+          <div className="p-6 text-xs text-muted-ink">
             Ta tablica nie została jeszcze zserializowana. Kliknij przycisk{' '}
             <strong>„Serializuj do Kolejki Project Orchestrator”</strong> w górnym pasku, aby przekształcić węzły i ścieżki routingu w aktywne strumienie robocze i zadania.
           </div>
@@ -1678,7 +1678,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
+                <tr className="border-b border-line text-muted-ink">
                   <th className="py-3 px-5 font-medium">Kolejność / Fala</th>
                   <th className="py-3 px-4 font-medium">Zadanie i cel</th>
                   <th className="py-3 px-4 font-medium">Agent i rola</th>
@@ -1687,53 +1687,53 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                   <th className="py-3 px-5 font-medium text-right">Status w Orkiestratorze</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-line">
                 {displayedQueue.map((item) => (
-                  <tr key={item.noteId} className="hover:bg-slate-50">
+                  <tr key={item.noteId} className="hover:bg-raised">
                     <td className="py-3 px-5 font-mono tabular-nums">
-                      <span className="font-semibold text-blue-600">
+                      <span className="font-semibold text-accent">
                         #{item.queueOrder}
                       </span>{' '}
                       · Fala {item.executionWave}
                     </td>
                     <td className="py-3 px-4 max-w-xs">
-                      <p className="font-medium text-slate-900">{item.title}</p>
-                      <p className="text-[11px] text-slate-500 line-clamp-1">
+                      <p className="font-medium text-ink">{item.title}</p>
+                      <p className="text-[11px] text-muted-ink line-clamp-1">
                         {item.objective}
                       </p>
                     </td>
                     <td className="py-3 px-4 font-mono">
                       <span className="font-semibold">{item.agentId}</span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-[11px] text-muted-ink">
                         {item.role} ({item.priority})
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
+                    <td className="py-3 px-4 font-mono text-[11px] text-ink">
                       {item.dependsOnAgentIds.length > 0 ? (
                         <div>
                           Czeka na: <strong>{item.dependsOnAgentIds.join(', ')}</strong>
                         </div>
                       ) : (
-                        <span className="text-emerald-600">
+                        <span className="text-ok">
                           Start równoległy (Fala 1)
                         </span>
                       )}
                       {item.incomingHandoffContracts.length > 0 && (
-                        <div className="text-slate-500">
+                        <div className="text-muted-ink">
                           Kontrakt: {item.incomingHandoffContracts.join(', ')}
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
+                    <td className="py-3 px-4 font-mono text-[11px] text-ink">
                       {item.ownedPaths.join(', ')}
                     </td>
                     <td className="py-3 px-5 text-right font-mono">
-                      <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                      <span className="inline-flex items-center gap-1 text-ok font-semibold">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {item.status}
                       </span>
                       {item.workstreamId && (
-                        <span className="block text-[11px] text-slate-500">
+                        <span className="block text-[11px] text-muted-ink">
                           {item.workstreamId} {item.taskId ? `· ${item.taskId}` : ''}
                         </span>
                       )}

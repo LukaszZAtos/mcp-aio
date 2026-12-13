@@ -1123,14 +1123,14 @@ export function DojoRunsView({
     <div className="space-y-5">
       {/* Segmented interactive mode bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex p-1 rounded-lg bg-slate-200/70 border border-slate-200">
+        <div className="inline-flex p-1 rounded-lg bg-raised/70 border border-line">
           <button
             type="button"
             onClick={() => setMode('runner')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'runner'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink hover:text-ink'
             }`}
           >
             Scenariusze Agentowe (Poligon AI)
@@ -1140,8 +1140,8 @@ export function DojoRunsView({
             onClick={() => setMode('personas')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'personas'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink hover:text-ink'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -1152,8 +1152,8 @@ export function DojoRunsView({
             onClick={() => setMode('multimodal-drift')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'multimodal-drift'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink hover:text-ink'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -1169,8 +1169,8 @@ export function DojoRunsView({
             }}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'comparison'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink hover:text-ink'
             }`}
           >
             <History className="w-3.5 h-3.5" />
@@ -1181,8 +1181,8 @@ export function DojoRunsView({
             onClick={() => setMode('guardian')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'guardian'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink hover:text-ink'
             }`}
           >
             <ShieldAlert className="w-3.5 h-3.5" />
@@ -1193,8 +1193,8 @@ export function DojoRunsView({
             onClick={() => setMode('templates')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'templates'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink hover:text-ink'
             }`}
           >
             <FileCode2 className="w-3.5 h-3.5" />
@@ -1208,8 +1208,8 @@ export function DojoRunsView({
             }}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'profiler'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink hover:text-ink'
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
@@ -1220,8 +1220,8 @@ export function DojoRunsView({
             onClick={() => setMode('toolbench')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'toolbench'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink hover:text-ink'
             }`}
           >
             Bezpośredni Tester Narzędzi MCP ({catalogTools.length})
@@ -1233,7 +1233,7 @@ export function DojoRunsView({
             <button
               type="button"
               onClick={() => setShowExportSessionReportModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md bg-indigo-600/15 border border-indigo-500/60 text-indigo-700 hover:bg-indigo-600/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md bg-accent/15 border border-accent/60 text-accent hover:bg-accent/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Kompiluj logi wykonania Dojo, graf pamięci i checkpointy ewolucji skilli do raportu PDF lub Markdown"
             >
               <Download className="w-3.5 h-3.5" />
@@ -1252,16 +1252,16 @@ export function DojoRunsView({
               }
               className={`inline-flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 (autoScaleData?.governor.config.autoScaleConcurrencyEnabled ?? true)
-                  ? 'bg-emerald-50/80 border-emerald-400/70 text-emerald-800'
-                  : 'bg-slate-100 border-slate-300 text-slate-600'
+                  ? 'bg-ok-soft/80 border-ok/70 text-ok'
+                  : 'bg-raised border-line text-ink'
               }`}
               title="Przełącz dynamiczne skalowanie współbieżności instancji agentów na podstawie wolnej pamięci RAM i budżetu tokenów"
             >
               <span
                 className={`w-2 h-2 rounded-full ${
                   (autoScaleData?.governor.config.autoScaleConcurrencyEnabled ?? true)
-                    ? 'bg-emerald-500'
-                    : 'bg-slate-400'
+                    ? 'bg-ok'
+                    : 'bg-raised'
                 }`}
               />
               <span>Auto-Scale Concurrency</span>
@@ -1277,8 +1277,8 @@ export function DojoRunsView({
               onClick={() => setShowAutoScaleSettings((v) => !v)}
               className={`px-3 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 showAutoScaleSettings
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                  ? 'bg-raised text-on-accent border-line-strong'
+                  : 'bg-surface border-line text-ink hover:bg-raised'
               }`}
             >
               {showAutoScaleSettings ? 'Ukryj ustawienia Dojo' : 'Ustawienia Dojo (OOM & Limity)'}
@@ -1287,7 +1287,7 @@ export function DojoRunsView({
             <button
               type="button"
               onClick={() => setShowNewForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
               {showNewForm ? 'Zamknij formularz uruchomienia' : 'Nowy scenariusz w Poligonie'}
@@ -1297,7 +1297,7 @@ export function DojoRunsView({
       </div>
 
       {actionError && (
-        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-4">
+        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger flex items-center justify-between gap-4">
           <span>{actionError}</span>
           <button type="button" onClick={() => setActionError(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -1306,7 +1306,7 @@ export function DojoRunsView({
       )}
 
       {actionSuccess && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-4">
+        <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-4">
           <span>{actionSuccess}</span>
           <button type="button" onClick={() => setActionSuccess(null)} className="underline shrink-0 cursor-pointer">
             Ukryj
@@ -1319,7 +1319,7 @@ export function DojoRunsView({
           const rep = comparisonReport
           if (!rep) {
             return (
-              <div className="bg-white border border-slate-200 rounded-lg p-6 text-xs text-slate-500">
+              <div className="bg-surface border border-line rounded-lg p-6 text-xs text-muted-ink">
                 Ładowanie danych porównawczych przebiegów Dojo…
               </div>
             )
@@ -1335,16 +1335,16 @@ export function DojoRunsView({
           return (
             <div className="space-y-5">
               {/* Header & Side-by-Side Card-Based Run Selectors */}
-              <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+              <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <History className="w-4 h-4 text-blue-600" />
-                      <h2 className="text-base font-semibold text-slate-900">
+                      <History className="w-4 h-4 text-accent" />
+                      <h2 className="text-base font-semibold text-ink">
                         Porównanie Przebiegów Dojo (Card-Based Side-by-Side Comparison & Regression Detector)
                       </h2>
                     </div>
-                    <p className="text-xs text-slate-600 max-w-3xl">
+                    <p className="text-xs text-ink max-w-3xl">
                       Wybierz dwa historyczne przebiegi agenta obok siebie w układzie kafelkowym, aby przeanalizować delty zużycia tokenów, wariancję szybkości wykonania (tok/s, p95, odchylenie standardowe) oraz mutacje grafu pamięci i wykryć regresje wydajności.
                     </p>
                   </div>
@@ -1355,8 +1355,8 @@ export function DojoRunsView({
                       onClick={() => setShowDiffHighlightOverlay((v) => !v)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
                         showDiffHighlightOverlay
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-raised text-on-accent border-line-strong'
+                          : 'bg-surface border-line text-ink hover:bg-raised'
                       }`}
                     >
                       <FileCode2 className="w-3.5 h-3.5" />
@@ -1366,7 +1366,7 @@ export function DojoRunsView({
                       type="button"
                       disabled={comparisonBusy}
                       onClick={() => void handleLoadComparison(runB.id, runA.id)}
-                      className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                      className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                     >
                       Zamień przebiegi (A ↔ B)
                     </button>
@@ -1374,7 +1374,7 @@ export function DojoRunsView({
                       type="button"
                       disabled={comparisonBusy}
                       onClick={() => void handleLoadComparison(compareRunAId || runA.id, compareRunBId || runB.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${comparisonBusy ? 'animate-spin' : ''}`} />
                       Odśwież porównanie
@@ -1383,17 +1383,17 @@ export function DojoRunsView({
                 </div>
 
                 {/* Card-Based Side-by-Side Layout: Run A Card vs Run B Card */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-slate-200">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-line">
                   {/* Run A Card */}
-                  <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="p-4 rounded-lg bg-raised border border-line space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="dojo-compare-run-a"
-                        className="text-xs font-semibold text-slate-900"
+                        className="text-xs font-semibold text-ink"
                       >
                         Karta Przebiegu A (Bazowy / Referencyjny)
                       </label>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-600">
+                      <span className="text-[11px] font-mono tabular-nums text-ink">
                         Efektywność: <strong>{runA.efficiencyScore}/100</strong>
                       </span>
                     </div>
@@ -1406,7 +1406,7 @@ export function DojoRunsView({
                         setCompareRunAId(nextA)
                         void handleLoadComparison(nextA, runB.id)
                       }}
-                      className="w-full px-3 py-2 text-xs font-mono rounded-md bg-white border border-slate-300"
+                      className="w-full px-3 py-2 text-xs font-mono rounded-md bg-surface border border-line"
                     >
                       {availableRuns.map((item) => (
                         <option key={`a-${item.id}`} value={item.id}>
@@ -1417,36 +1417,36 @@ export function DojoRunsView({
 
                     {/* Side-by-Side Card Metric Tiles for Run A */}
                     <div className="grid grid-cols-3 gap-2.5">
-                      <div className="p-2.5 rounded-md bg-white border border-slate-200">
-                        <span className="text-[11px] text-slate-500 block">Zużycie tokenów A</span>
-                        <span className="text-xs font-mono tabular-nums font-semibold text-slate-900">
+                      <div className="p-2.5 rounded-md bg-surface border border-line">
+                        <span className="text-[11px] text-muted-ink block">Zużycie tokenów A</span>
+                        <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runA.tokensUsed.toLocaleString('pl-PL')} tok
                         </span>
-                        <span className="block text-[10px] font-mono tabular-nums text-slate-500">
+                        <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
                           {runA.tokenUtilizationPct}% budżetu ({runA.maxTokenBudget.toLocaleString('pl-PL')})
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-md bg-white border border-slate-200">
-                        <span className="text-[11px] text-slate-500 block">Szybkość wykonania A</span>
-                        <span className="text-xs font-mono tabular-nums font-semibold text-slate-900">
+                      <div className="p-2.5 rounded-md bg-surface border border-line">
+                        <span className="text-[11px] text-muted-ink block">Szybkość wykonania A</span>
+                        <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runA.totalLatencyMs.toLocaleString('pl-PL')} ms
                         </span>
-                        <span className="block text-[10px] font-mono tabular-nums text-slate-500">
+                        <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
                           {speedVar?.tokensPerSecA ?? 0} tok/s · p95: {runA.p95StepLatencyMs} ms
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-md bg-white border border-slate-200">
-                        <span className="text-[11px] text-slate-500 block">Graf pamięci i RAM A</span>
-                        <span className="text-xs font-mono tabular-nums font-semibold text-slate-900">
+                      <div className="p-2.5 rounded-md bg-surface border border-line">
+                        <span className="text-[11px] text-muted-ink block">Graf pamięci i RAM A</span>
+                        <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runA.peakMemoryMb} MB szczyt
                         </span>
-                        <span className="block text-[10px] font-mono tabular-nums text-slate-500">
+                        <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
                           {memGraph?.runAMutations.totalMutationCount ?? 0} mutacji grafu/pamięci
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
                       <span>Status: {runA.status}</span>
                       <span aria-hidden="true">·</span>
                       <span>Skill: {runA.skillSlug || 'brak'}</span>
@@ -1458,15 +1458,15 @@ export function DojoRunsView({
                   </div>
 
                   {/* Run B Card */}
-                  <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="p-4 rounded-lg bg-raised border border-line space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="dojo-compare-run-b"
-                        className="text-xs font-semibold text-slate-900"
+                        className="text-xs font-semibold text-ink"
                       >
                         Karta Przebiegu B (Porównywany / Kandydat)
                       </label>
-                      <span className="text-[11px] font-mono tabular-nums text-emerald-700">
+                      <span className="text-[11px] font-mono tabular-nums text-ok">
                         Efektywność: <strong>{runB.efficiencyScore}/100</strong> (Δ {deltas.efficiencyScoreB - deltas.efficiencyScoreA >= 0 ? `+${deltas.efficiencyScoreB - deltas.efficiencyScoreA}` : deltas.efficiencyScoreB - deltas.efficiencyScoreA})
                       </span>
                     </div>
@@ -1479,7 +1479,7 @@ export function DojoRunsView({
                         setCompareRunBId(nextB)
                         void handleLoadComparison(runA.id, nextB)
                       }}
-                      className="w-full px-3 py-2 text-xs font-mono rounded-md bg-white border border-slate-300"
+                      className="w-full px-3 py-2 text-xs font-mono rounded-md bg-surface border border-line"
                     >
                       {availableRuns.map((item) => (
                         <option key={`b-${item.id}`} value={item.id}>
@@ -1490,46 +1490,46 @@ export function DojoRunsView({
 
                     {/* Side-by-Side Card Metric Tiles for Run B with Delta Highlights */}
                     <div className="grid grid-cols-3 gap-2.5">
-                      <div className="p-2.5 rounded-md bg-white border border-slate-200">
-                        <span className="text-[11px] text-slate-500 block">Zużycie tokenów B (Δ)</span>
-                        <span className="text-xs font-mono tabular-nums font-semibold text-slate-900">
+                      <div className="p-2.5 rounded-md bg-surface border border-line">
+                        <span className="text-[11px] text-muted-ink block">Zużycie tokenów B (Δ)</span>
+                        <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runB.tokensUsed.toLocaleString('pl-PL')} tok
                         </span>
                         <span
                           className={`block text-[10px] font-mono tabular-nums font-semibold ${
                             deltas.tokenDelta <= 0
-                              ? 'text-emerald-600'
-                              : 'text-amber-600'
+                              ? 'text-ok'
+                              : 'text-warn'
                           }`}
                         >
                           {deltas.tokenDelta > 0 ? `+${deltas.tokenDelta.toLocaleString('pl-PL')}` : deltas.tokenDelta.toLocaleString('pl-PL')} tok ({deltas.tokenDeltaPct > 0 ? `+${deltas.tokenDeltaPct}` : deltas.tokenDeltaPct}%)
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-md bg-white border border-slate-200">
-                        <span className="text-[11px] text-slate-500 block">Szybkość wykonania B (Δ)</span>
-                        <span className="text-xs font-mono tabular-nums font-semibold text-slate-900">
+                      <div className="p-2.5 rounded-md bg-surface border border-line">
+                        <span className="text-[11px] text-muted-ink block">Szybkość wykonania B (Δ)</span>
+                        <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runB.totalLatencyMs.toLocaleString('pl-PL')} ms
                         </span>
                         <span
                           className={`block text-[10px] font-mono tabular-nums font-semibold ${
                             deltas.latencyDeltaMs <= 0
-                              ? 'text-emerald-600'
-                              : 'text-amber-600'
+                              ? 'text-ok'
+                              : 'text-warn'
                           }`}
                         >
                           {speedVar?.tokensPerSecB ?? 0} tok/s ({deltas.latencyDeltaPct > 0 ? `+${deltas.latencyDeltaPct}` : deltas.latencyDeltaPct}%)
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-md bg-white border border-slate-200">
-                        <span className="text-[11px] text-slate-500 block">Graf pamięci i RAM B (Δ)</span>
-                        <span className="text-xs font-mono tabular-nums font-semibold text-slate-900">
+                      <div className="p-2.5 rounded-md bg-surface border border-line">
+                        <span className="text-[11px] text-muted-ink block">Graf pamięci i RAM B (Δ)</span>
+                        <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runB.peakMemoryMb} MB szczyt
                         </span>
                         <span
                           className={`block text-[10px] font-mono tabular-nums font-semibold ${
                             deltas.memoryDeltaMb <= 0
-                              ? 'text-emerald-600'
-                              : 'text-amber-600'
+                              ? 'text-ok'
+                              : 'text-warn'
                           }`}
                         >
                           {memGraph?.runBMutations.totalMutationCount ?? 0} mutacji ({deltas.memoryDeltaPct > 0 ? `+${deltas.memoryDeltaPct}` : deltas.memoryDeltaPct}% RAM)
@@ -1537,7 +1537,7 @@ export function DojoRunsView({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
                       <span>Status: {runB.status}</span>
                       <span aria-hidden="true">·</span>
                       <span>Skill: {runB.skillSlug || 'brak'}</span>
@@ -1553,27 +1553,27 @@ export function DojoRunsView({
                 <div
                   className={`p-4 rounded-lg border space-y-3 ${
                     regAnalysis?.hasPerformanceRegression
-                      ? 'bg-amber-50/70 border-amber-300'
-                      : 'bg-emerald-50/60 border-emerald-300/80'
+                      ? 'bg-warn-soft/70 border-warn'
+                      : 'bg-ok-soft/60 border-ok/80'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-ink">
                           Detektor Regresji Wydajności (Performance Regression Analysis):{' '}
                           {regAnalysis?.hasPerformanceRegression
                             ? `WYKRYTO REGRESJĘ (${regAnalysis.regressionSeverity.toUpperCase()})`
                             : 'BRAK REGRESJI — Poprawa / Stabilność Wydajności'}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-ink">
                         {deltas.verdictSummary}
                       </p>
                     </div>
                     <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
                       <span>
-                        Werdykt: <strong className="text-slate-900">{deltas.winnerLabel}</strong>
+                        Werdykt: <strong className="text-ink">{deltas.winnerLabel}</strong>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
@@ -1581,8 +1581,8 @@ export function DojoRunsView({
                         <strong
                           className={
                             (regAnalysis?.regressionScoreDelta ?? 0) >= 0
-                              ? 'text-emerald-700'
-                              : 'text-amber-700'
+                              ? 'text-ok'
+                              : 'text-warn'
                           }
                         >
                           {(regAnalysis?.regressionScoreDelta ?? 0) >= 0
@@ -1595,29 +1595,29 @@ export function DojoRunsView({
                   </div>
 
                   {regAnalysis && regAnalysis.regressionFlags.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-line/70">
                       {regAnalysis.regressionFlags.map((flag) => (
                         <div
                           key={flag.id}
-                          className="p-3 rounded-md bg-white border border-slate-200 space-y-1"
+                          className="p-3 rounded-md bg-surface border border-line space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-slate-900">
+                            <span className="text-xs font-semibold text-ink">
                               {flag.title}
                             </span>
                             <span
                               className={`text-[11px] font-mono tabular-nums font-semibold shrink-0 ${
                                 flag.severity === 'info'
-                                  ? 'text-emerald-600'
+                                  ? 'text-ok'
                                   : flag.severity === 'regression'
-                                    ? 'text-red-600'
-                                    : 'text-amber-600'
+                                    ? 'text-danger'
+                                    : 'text-warn'
                               }`}
                             >
                               {flag.metricDeltaLabel}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-600">
+                          <p className="text-[11px] text-ink">
                             {flag.detail}
                           </p>
                         </div>
@@ -1635,26 +1635,26 @@ export function DojoRunsView({
                   return (
                     <div
                       key={mc.metric}
-                      className="p-3.5 rounded-lg bg-white border border-slate-200 space-y-1.5"
+                      className="p-3.5 rounded-lg bg-surface border border-line space-y-1.5"
                     >
-                      <span className="text-[11px] text-slate-500 block">
+                      <span className="text-[11px] text-muted-ink block">
                         {mc.label}
                       </span>
                       <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
-                        <span className="text-xs text-slate-600">
+                        <span className="text-xs text-ink">
                           A: {mc.metric === 'cost' ? `$${mc.valueA.toFixed(4)}` : `${mc.valueA.toLocaleString('pl-PL')} ${mc.unit}`}
                         </span>
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-ink">
                           B: {mc.metric === 'cost' ? `$${mc.valueB.toFixed(4)}` : `${mc.valueB.toLocaleString('pl-PL')} ${mc.unit}`}
                         </span>
                       </div>
                       <p
                         className={`text-xs font-mono tabular-nums font-semibold ${
                           isImprovement
-                            ? 'text-emerald-600'
+                            ? 'text-ok'
                             : isRegression
-                              ? 'text-amber-600'
-                              : 'text-slate-500'
+                              ? 'text-warn'
+                              : 'text-muted-ink'
                         }`}
                       >
                         Δ B vs A: {mc.delta > 0 ? '+' : ''}
@@ -1668,23 +1668,23 @@ export function DojoRunsView({
               {/* Execution Speed Variances & Token Consumption Deltas Card Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 {/* Left 7 Cols: Visual Side-by-Side Comparison Cards (Token Deltas, Execution Speed, Memory) */}
-                <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
+                  <h3 className="text-sm font-semibold text-ink">
                     Kafelkowe Porównanie Delt: Zużycie Tokenów, Wariancja Szybkości i Pamięć RAM
                   </h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {/* 1. Token Consumption Deltas */}
-                    <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="p-4 rounded-md bg-raised border border-line space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-ink">
                           1. Delta Tokenów
                         </span>
                         <span
                           className={`text-xs font-mono tabular-nums font-semibold ${
                             deltas.tokenDeltaPct <= 0
-                              ? 'text-emerald-600'
-                              : 'text-amber-600'
+                              ? 'text-ok'
+                              : 'text-warn'
                           }`}
                         >
                           {deltas.tokenDeltaPct > 0 ? `+${deltas.tokenDeltaPct}` : deltas.tokenDeltaPct}%
@@ -1694,12 +1694,12 @@ export function DojoRunsView({
                       <div className="space-y-2 text-xs font-mono tabular-nums">
                         <div>
                           <div className="flex justify-between mb-1">
-                            <span className="text-slate-600">A ({runA.tokenUtilizationPct}%)</span>
+                            <span className="text-ink">A ({runA.tokenUtilizationPct}%)</span>
                             <span className="font-semibold">{runA.tokensUsed.toLocaleString('pl-PL')} tok</span>
                           </div>
-                          <div className="h-2 rounded bg-slate-200 overflow-hidden">
+                          <div className="h-2 rounded bg-raised overflow-hidden">
                             <div
-                              className="h-full bg-slate-600"
+                              className="h-full bg-raised"
                               style={{ width: `${Math.min(100, Math.round((runA.tokensUsed / maxTokensPair) * 100))}%` }}
                             />
                           </div>
@@ -1707,12 +1707,12 @@ export function DojoRunsView({
 
                         <div>
                           <div className="flex justify-between mb-1">
-                            <span className="text-slate-600">B ({runB.tokenUtilizationPct}%)</span>
-                            <span className="font-semibold text-blue-600">{runB.tokensUsed.toLocaleString('pl-PL')} tok</span>
+                            <span className="text-ink">B ({runB.tokenUtilizationPct}%)</span>
+                            <span className="font-semibold text-accent">{runB.tokensUsed.toLocaleString('pl-PL')} tok</span>
                           </div>
-                          <div className="h-2 rounded bg-slate-200 overflow-hidden">
+                          <div className="h-2 rounded bg-raised overflow-hidden">
                             <div
-                              className="h-full bg-blue-600"
+                              className="h-full bg-accent"
                               style={{ width: `${Math.min(100, Math.round((runB.tokensUsed / maxTokensPair) * 100))}%` }}
                             />
                           </div>
@@ -1721,16 +1721,16 @@ export function DojoRunsView({
                     </div>
 
                     {/* 2. Execution Speed Variances */}
-                    <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="p-4 rounded-md bg-raised border border-line space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-ink">
                           2. Wariancja Szybkości
                         </span>
                         <span
                           className={`text-xs font-mono tabular-nums font-semibold ${
                             deltas.latencyDeltaPct <= 0
-                              ? 'text-emerald-600'
-                              : 'text-amber-600'
+                              ? 'text-ok'
+                              : 'text-warn'
                           }`}
                         >
                           {deltas.latencyDeltaPct > 0 ? `+${deltas.latencyDeltaPct}` : deltas.latencyDeltaPct}%
@@ -1740,12 +1740,12 @@ export function DojoRunsView({
                       <div className="space-y-2 text-xs font-mono tabular-nums">
                         <div>
                           <div className="flex justify-between mb-1">
-                            <span className="text-slate-600">A ({speedVar?.tokensPerSecA ?? 0} tok/s)</span>
+                            <span className="text-ink">A ({speedVar?.tokensPerSecA ?? 0} tok/s)</span>
                             <span className="font-semibold">{runA.totalLatencyMs.toLocaleString('pl-PL')} ms</span>
                           </div>
-                          <div className="h-2 rounded bg-slate-200 overflow-hidden">
+                          <div className="h-2 rounded bg-raised overflow-hidden">
                             <div
-                              className="h-full bg-slate-600"
+                              className="h-full bg-raised"
                               style={{ width: `${Math.min(100, Math.round((runA.totalLatencyMs / maxLatencyPair) * 100))}%` }}
                             />
                           </div>
@@ -1753,12 +1753,12 @@ export function DojoRunsView({
 
                         <div>
                           <div className="flex justify-between mb-1">
-                            <span className="text-slate-600">B ({speedVar?.tokensPerSecB ?? 0} tok/s)</span>
-                            <span className="font-semibold text-emerald-600">{runB.totalLatencyMs.toLocaleString('pl-PL')} ms</span>
+                            <span className="text-ink">B ({speedVar?.tokensPerSecB ?? 0} tok/s)</span>
+                            <span className="font-semibold text-ok">{runB.totalLatencyMs.toLocaleString('pl-PL')} ms</span>
                           </div>
-                          <div className="h-2 rounded bg-slate-200 overflow-hidden">
+                          <div className="h-2 rounded bg-raised overflow-hidden">
                             <div
-                              className="h-full bg-emerald-600"
+                              className="h-full bg-ok"
                               style={{ width: `${Math.min(100, Math.round((runB.totalLatencyMs / maxLatencyPair) * 100))}%` }}
                             />
                           </div>
@@ -1767,16 +1767,16 @@ export function DojoRunsView({
                     </div>
 
                     {/* 3. Memory Footprint Comparison */}
-                    <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="p-4 rounded-md bg-raised border border-line space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-ink">
                           3. Szczyt Pamięci RAM
                         </span>
                         <span
                           className={`text-xs font-mono tabular-nums font-semibold ${
                             deltas.memoryDeltaPct <= 0
-                              ? 'text-emerald-600'
-                              : 'text-amber-600'
+                              ? 'text-ok'
+                              : 'text-warn'
                           }`}
                         >
                           {deltas.memoryDeltaPct > 0 ? `+${deltas.memoryDeltaPct}` : deltas.memoryDeltaPct}%
@@ -1786,12 +1786,12 @@ export function DojoRunsView({
                       <div className="space-y-2 text-xs font-mono tabular-nums">
                         <div>
                           <div className="flex justify-between mb-1">
-                            <span className="text-slate-600">A (śr: {runA.avgMemoryMb} MB)</span>
+                            <span className="text-ink">A (śr: {runA.avgMemoryMb} MB)</span>
                             <span className="font-semibold">{runA.peakMemoryMb} MB</span>
                           </div>
-                          <div className="h-2 rounded bg-slate-200 overflow-hidden">
+                          <div className="h-2 rounded bg-raised overflow-hidden">
                             <div
-                              className="h-full bg-slate-600"
+                              className="h-full bg-raised"
                               style={{ width: `${Math.min(100, Math.round((runA.peakMemoryMb / maxMemPair) * 100))}%` }}
                             />
                           </div>
@@ -1799,12 +1799,12 @@ export function DojoRunsView({
 
                         <div>
                           <div className="flex justify-between mb-1">
-                            <span className="text-slate-600">B (śr: {runB.avgMemoryMb} MB)</span>
-                            <span className="font-semibold text-indigo-600">{runB.peakMemoryMb} MB</span>
+                            <span className="text-ink">B (śr: {runB.avgMemoryMb} MB)</span>
+                            <span className="font-semibold text-accent">{runB.peakMemoryMb} MB</span>
                           </div>
-                          <div className="h-2 rounded bg-slate-200 overflow-hidden">
+                          <div className="h-2 rounded bg-raised overflow-hidden">
                             <div
-                              className="h-full bg-indigo-600"
+                              className="h-full bg-accent"
                               style={{ width: `${Math.min(100, Math.round((runB.peakMemoryMb / maxMemPair) * 100))}%` }}
                             />
                           </div>
@@ -1816,16 +1816,16 @@ export function DojoRunsView({
 
                 {/* Right 5 Cols: Detailed Execution Speed Variance Breakdown Card */}
                 {speedVar && (
-                  <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+                  <div className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                      <h3 className="text-sm font-semibold text-ink">
                         Profil Wariancji Szybkości Wykonania (Execution Speed Variance)
                       </h3>
                       <span
                         className={`text-[11px] font-mono tabular-nums font-semibold ${
                           speedVar.speedRegressionDetected
-                            ? 'text-amber-600'
-                            : 'text-emerald-600'
+                            ? 'text-warn'
+                            : 'text-ok'
                         }`}
                       >
                         {speedVar.speedRegressionDetected ? 'WARIANCJA / SPOWOLNIENIE' : 'SZYBKOŚĆ OPTYMALNA'}
@@ -1833,46 +1833,46 @@ export function DojoRunsView({
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs font-mono tabular-nums">
-                      <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                        <span className="text-[11px] font-sans text-slate-500 block">Przepustowość (Throughput tok/s)</span>
-                        <span className="font-semibold text-slate-900">
+                      <div className="p-3 rounded-md bg-raised border border-line">
+                        <span className="text-[11px] font-sans text-muted-ink block">Przepustowość (Throughput tok/s)</span>
+                        <span className="font-semibold text-ink">
                           A: {speedVar.tokensPerSecA} → B: {speedVar.tokensPerSecB} tok/s
                         </span>
                         <span
                           className={`block text-[11px] ${
                             speedVar.throughputDeltaPct >= 0
-                              ? 'text-emerald-600'
-                              : 'text-amber-600'
+                              ? 'text-ok'
+                              : 'text-warn'
                           }`}
                         >
                           Δ {speedVar.throughputDeltaPct >= 0 ? `+${speedVar.throughputDeltaPct}` : speedVar.throughputDeltaPct}% tok/s
                         </span>
                       </div>
 
-                      <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                        <span className="text-[11px] font-sans text-slate-500 block">Średnia szybkość kroku (Avg Step)</span>
-                        <span className="font-semibold text-slate-900">
+                      <div className="p-3 rounded-md bg-raised border border-line">
+                        <span className="text-[11px] font-sans text-muted-ink block">Średnia szybkość kroku (Avg Step)</span>
+                        <span className="font-semibold text-ink">
                           A: {speedVar.avgStepSpeedMsA} ms → B: {speedVar.avgStepSpeedMsB} ms
                         </span>
-                        <span className="block text-[11px] text-slate-500">
+                        <span className="block text-[11px] text-muted-ink">
                           p95: {speedVar.p95StepSpeedMsA} ms vs {speedVar.p95StepSpeedMsB} ms
                         </span>
                       </div>
 
-                      <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                        <span className="text-[11px] font-sans text-slate-500 block">Odchylenie std. kroków (Jitter σ)</span>
-                        <span className="font-semibold text-slate-900">
+                      <div className="p-3 rounded-md bg-raised border border-line">
+                        <span className="text-[11px] font-sans text-muted-ink block">Odchylenie std. kroków (Jitter σ)</span>
+                        <span className="font-semibold text-ink">
                           A: ±{speedVar.stepSpeedStdDevMsA} ms · B: ±{speedVar.stepSpeedStdDevMsB} ms
                         </span>
                       </div>
 
-                      <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                        <span className="text-[11px] font-sans text-slate-500 block">Całkowita różnica czasu (Δ Latency)</span>
+                      <div className="p-3 rounded-md bg-raised border border-line">
+                        <span className="text-[11px] font-sans text-muted-ink block">Całkowita różnica czasu (Δ Latency)</span>
                         <span
                           className={`font-semibold ${
                             speedVar.latencyDeltaMs <= 0
-                              ? 'text-emerald-600'
-                              : 'text-amber-600'
+                              ? 'text-ok'
+                              : 'text-warn'
                           }`}
                         >
                           {speedVar.latencyDeltaMs > 0 ? `+${speedVar.latencyDeltaMs}` : speedVar.latencyDeltaMs} ms ({speedVar.latencyDeltaPct > 0 ? `+${speedVar.latencyDeltaPct}` : speedVar.latencyDeltaPct}%)
@@ -1880,7 +1880,7 @@ export function DojoRunsView({
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-ink">
                       {speedVar.varianceSummary}
                     </p>
                   </div>
@@ -1889,19 +1889,19 @@ export function DojoRunsView({
 
               {/* Memory Graph Mutations Side-by-Side Comparison Card Section */}
               {memGraph && (
-                <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+                <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                      <h3 className="text-sm font-semibold text-ink">
                         Mutacje Grafu Pamięci i Skarbca Wiedzy (Memory Graph Mutations A vs B)
                       </h3>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-ink">
                         Porównanie zapisanych kluczy pamięci MCP, artefaktów Knowledge Vault oraz węzłów i krawędzi Knowledge Graph między przebiegiem A i przebiegiem B.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums">
                       <span>
-                        Spójność mutacji: <strong className="text-slate-900">{memGraph.mutationConsistencyPct}%</strong>
+                        Spójność mutacji: <strong className="text-ink">{memGraph.mutationConsistencyPct}%</strong>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
@@ -1916,46 +1916,46 @@ export function DojoRunsView({
 
                   {/* Side-by-side Memory Graph Snapshot Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="p-3.5 rounded-md bg-raised border border-line space-y-2">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-ink">
                           Graf Pamięci Przebiegu A ({memGraph.runAMutations.totalMutationCount} mutacji)
                         </span>
-                        <span className="font-mono tabular-nums text-slate-500">
+                        <span className="font-mono tabular-nums text-muted-ink">
                           Krawędzie: {memGraph.runAMutations.graphEdgesLinked} · Payload: {memGraph.runAMutations.payloadBytesMutated} B
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
                         {memGraph.runAMutations.memoryKeysMutated.map((k) => (
-                          <span key={`a-mem-${k}`} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                          <span key={`a-mem-${k}`} className="px-2 py-0.5 rounded bg-surface border border-line text-ink">
                             mem:{k}
                           </span>
                         ))}
                         {memGraph.runAMutations.graphNodesMutated.map((n) => (
-                          <span key={`a-gn-${n}`} className="px-2 py-0.5 rounded bg-white border border-indigo-200 text-indigo-700">
+                          <span key={`a-gn-${n}`} className="px-2 py-0.5 rounded bg-surface border border-accent-soft text-accent">
                             {n}
                           </span>
                         ))}
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="p-3.5 rounded-md bg-raised border border-line space-y-2">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-ink">
                           Graf Pamięci Przebiegu B ({memGraph.runBMutations.totalMutationCount} mutacji)
                         </span>
-                        <span className="font-mono tabular-nums text-slate-500">
+                        <span className="font-mono tabular-nums text-muted-ink">
                           Krawędzie: {memGraph.runBMutations.graphEdgesLinked} · Payload: {memGraph.runBMutations.payloadBytesMutated} B
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
                         {memGraph.runBMutations.memoryKeysMutated.map((k) => (
-                          <span key={`b-mem-${k}`} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                          <span key={`b-mem-${k}`} className="px-2 py-0.5 rounded bg-surface border border-line text-ink">
                             mem:{k}
                           </span>
                         ))}
                         {memGraph.runBMutations.graphNodesMutated.map((n) => (
-                          <span key={`b-gn-${n}`} className="px-2 py-0.5 rounded bg-white border border-indigo-200 text-indigo-700">
+                          <span key={`b-gn-${n}`} className="px-2 py-0.5 rounded bg-surface border border-accent-soft text-accent">
                             {n}
                           </span>
                         ))}
@@ -1968,19 +1968,19 @@ export function DojoRunsView({
                     {memGraph.mutationDiffs.map((diff) => (
                       <div
                         key={diff.entityKey}
-                        className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5"
+                        className="p-3 rounded-md bg-raised border border-line space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-mono font-semibold text-slate-900 truncate">
+                          <span className="text-xs font-mono font-semibold text-ink truncate">
                             {diff.entityKey}
                           </span>
                           <span
                             className={`text-[10px] font-mono tabular-nums font-semibold shrink-0 ${
                               diff.status === 'added_in_b'
-                                ? 'text-emerald-600'
+                                ? 'text-ok'
                                 : diff.status === 'missing_in_b'
-                                  ? 'text-amber-600'
-                                  : 'text-blue-600'
+                                  ? 'text-warn'
+                                  : 'text-accent'
                             }`}
                           >
                             {diff.status === 'added_in_b'
@@ -1990,10 +1990,10 @@ export function DojoRunsView({
                                 : 'ZACHOWANA (A & B)'}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-[11px] text-ink">
                           {diff.summary}
                         </p>
-                        <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-slate-500">
+                        <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-muted-ink">
                           <span>
                             A: {diff.operationA} → B: {diff.operationB}
                           </span>
@@ -2003,7 +2003,7 @@ export function DojoRunsView({
                               setShowDiffHighlightOverlay(true)
                               setSelectedDiffArtifactId('diff_art_json_memory')
                             }}
-                            className="text-blue-600 hover:underline cursor-pointer"
+                            className="text-accent hover:underline cursor-pointer"
                           >
                             Pokaż Diff JSON
                           </button>
@@ -2030,46 +2030,46 @@ export function DojoRunsView({
                 )
 
                 return (
-                  <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+                  <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <FileCode2 className="w-4 h-4 text-blue-600" />
-                          <h3 className="text-sm font-semibold text-slate-900">
+                          <FileCode2 className="w-4 h-4 text-accent" />
+                          <h3 className="text-sm font-semibold text-ink">
                             Nakładka Diff Highlight (Kod i Pamięć JSON — Dlaczego jeden przebieg powiódł się, a drugi zawiódł)
                           </h3>
                         </div>
-                        <p className="text-xs text-slate-600 max-w-4xl">
+                        <p className="text-xs text-ink max-w-4xl">
                           Wizualna nakładka zmian w kodzie wykonawczym, argumentach narzędzi MCP oraz strukturze pamięci JSON między Przebiegiem A i Przebiegiem B z adnotacjami przyczyn źródłowych (root-cause).
                         </p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
-                        <span className="text-emerald-600 font-semibold">
+                        <span className="text-ok font-semibold">
                           +{diffOverlay.addedLinesCount} linii w B
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="text-red-600 font-semibold">
+                        <span className="text-danger font-semibold">
                           −{diffOverlay.removedLinesCount} linii z A
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="text-slate-500">
+                        <span className="text-muted-ink">
                           {diffOverlay.totalHunksCount} bloków diff · {diffOverlay.modifiedKeysCount} kluczy
                         </span>
                       </div>
                     </div>
 
                     {/* Root Cause Verdict Banner */}
-                    <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-1">
+                    <div className="p-3.5 rounded-md bg-raised border border-line space-y-1">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-ink">
                           Werdykt Przyczyny Źródłowej (Failure vs Success Root-Cause Analysis)
                         </span>
-                        <span className="font-mono text-[11px] text-blue-600">
+                        <span className="font-mono text-[11px] text-accent">
                           Kategoria: {diffOverlay.rootCauseCategory}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-700 leading-relaxed">
+                      <p className="text-xs text-ink leading-relaxed">
                         {diffOverlay.failureVsSuccessVerdict}
                       </p>
                     </div>
@@ -2092,8 +2092,8 @@ export function DojoRunsView({
                             onClick={() => setDiffOverlayCategoryFilter(cat.id)}
                             className={`px-2.5 py-1 text-xs rounded border cursor-pointer ${
                               diffOverlayCategoryFilter === cat.id
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-slate-50 border-slate-300 text-slate-700'
+                                ? 'bg-accent text-on-accent border-accent'
+                                : 'bg-raised border-line text-ink'
                             }`}
                           >
                             {cat.label}
@@ -2102,24 +2102,24 @@ export function DojoRunsView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer">
                           <input
                             type="checkbox"
                             checked={diffOnlyChangedLines}
                             onChange={(e) => setDiffOnlyChangedLines(e.target.checked)}
-                            className="rounded border-slate-300"
+                            className="rounded border-line"
                           />
                           <span>Tylko zmienione linie (+ / −)</span>
                         </label>
 
-                        <div className="inline-flex rounded-md border border-slate-300 overflow-hidden text-xs">
+                        <div className="inline-flex rounded-md border border-line overflow-hidden text-xs">
                           <button
                             type="button"
                             onClick={() => setDiffOverlayViewMode('overlay')}
                             className={`px-2.5 py-1 cursor-pointer ${
                               diffOverlayViewMode === 'overlay'
-                                ? 'bg-slate-900 text-white font-medium'
-                                : 'bg-white text-slate-600'
+                                ? 'bg-raised text-on-accent font-medium'
+                                : 'bg-surface text-ink'
                             }`}
                           >
                             Widok Nakładki (Unified Overlay)
@@ -2129,8 +2129,8 @@ export function DojoRunsView({
                             onClick={() => setDiffOverlayViewMode('split')}
                             className={`px-2.5 py-1 cursor-pointer ${
                               diffOverlayViewMode === 'split'
-                                ? 'bg-slate-900 text-white font-medium'
-                                : 'bg-white text-slate-600'
+                                ? 'bg-raised text-on-accent font-medium'
+                                : 'bg-surface text-ink'
                             }`}
                           >
                             Widok Obok Siebie (Split A vs B)
@@ -2152,21 +2152,21 @@ export function DojoRunsView({
                             onClick={() => setSelectedDiffArtifactId(art.id)}
                             className={`text-left p-3 rounded-md border transition-colors cursor-pointer space-y-1.5 ${
                               isSelected
-                                ? 'bg-blue-50/70 border-blue-500'
-                                : 'bg-slate-50 border-slate-200 hover:border-slate-400'
+                                ? 'bg-accent-soft/70 border-accent'
+                                : 'bg-raised border-line hover:border-line'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-                              <span className="text-slate-500 truncate">{art.targetKey}</span>
+                              <span className="text-muted-ink truncate">{art.targetKey}</span>
                               <span>
-                                <strong className="text-emerald-600">+{addedCnt}</strong> /{' '}
-                                <strong className="text-red-600">−{removedCnt}</strong>
+                                <strong className="text-ok">+{addedCnt}</strong> /{' '}
+                                <strong className="text-danger">−{removedCnt}</strong>
                               </span>
                             </div>
-                            <p className="text-xs font-semibold text-slate-900">
+                            <p className="text-xs font-semibold text-ink">
                               {art.title}
                             </p>
-                            <p className="text-[11px] text-slate-600 line-clamp-2">
+                            <p className="text-[11px] text-ink line-clamp-2">
                               {art.whyItMatters}
                             </p>
                           </button>
@@ -2176,59 +2176,59 @@ export function DojoRunsView({
 
                     {/* Active Diff Highlight Viewer */}
                     {activeArtifact && (
-                      <div className="rounded-md border border-slate-200 overflow-hidden bg-slate-50">
-                        <div className="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="rounded-md border border-line overflow-hidden bg-raised">
+                        <div className="px-4 py-2.5 border-b border-line flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-900">
+                            <span className="font-semibold text-ink">
                               {activeArtifact.title}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono text-slate-500">{activeArtifact.targetKey}</span>
+                            <span className="font-mono text-muted-ink">{activeArtifact.targetKey}</span>
                           </div>
-                          <span className="text-[11px] text-slate-600">
+                          <span className="text-[11px] text-ink">
                             Wpływ: <strong className="font-mono">{activeArtifact.impactOnOutcome}</strong>
                           </span>
                         </div>
 
-                        <div className="px-4 py-2 border-b border-slate-200 bg-white/60 text-xs text-slate-700">
+                        <div className="px-4 py-2 border-b border-line bg-surface/60 text-xs text-ink">
                           <strong>Dlaczego ta zmiana zadecydowała o wyniku:</strong> {activeArtifact.whyItMatters}
                         </div>
 
                         {diffOverlayViewMode === 'overlay' ? (
-                          <div className="overflow-x-auto max-h-[420px] overflow-y-auto font-mono text-xs divide-y divide-slate-200/60">
+                          <div className="overflow-x-auto max-h-[420px] overflow-y-auto font-mono text-xs divide-y divide-line/60">
                             {visibleLines.map((line, idx) => {
                               const rowClass =
                                 line.kind === 'added'
-                                  ? 'bg-emerald-500/10 text-emerald-900'
+                                  ? 'bg-ok/10 text-ok'
                                   : line.kind === 'removed'
-                                    ? 'bg-red-500/10 text-red-900'
-                                    : 'text-slate-700'
+                                    ? 'bg-danger/10 text-danger'
+                                    : 'text-ink'
                               const prefix = line.kind === 'added' ? '+' : line.kind === 'removed' ? '-' : ' '
                               return (
                                 <div
                                   key={`${activeArtifact.id}-line-${idx}`}
                                   className={`flex items-start gap-3 px-3 py-1 tabular-nums ${rowClass}`}
                                 >
-                                  <span className="w-8 text-right text-[11px] text-slate-400 select-none shrink-0">
+                                  <span className="w-8 text-right text-[11px] text-muted-ink select-none shrink-0">
                                     {line.lineNumberA ?? '·'}
                                   </span>
-                                  <span className="w-8 text-right text-[11px] text-slate-400 select-none shrink-0">
+                                  <span className="w-8 text-right text-[11px] text-muted-ink select-none shrink-0">
                                     {line.lineNumberB ?? '·'}
                                   </span>
                                   <span
                                     className={`w-4 font-bold select-none shrink-0 ${
                                       line.kind === 'added'
-                                        ? 'text-emerald-600'
+                                        ? 'text-ok'
                                         : line.kind === 'removed'
-                                          ? 'text-red-600'
-                                          : 'text-slate-400'
+                                          ? 'text-danger'
+                                          : 'text-muted-ink'
                                     }`}
                                   >
                                     {prefix}
                                   </span>
                                   <pre tabIndex={0} className="whitespace-pre-wrap break-all flex-1 font-mono">{line.content}</pre>
                                   {line.annotation && (
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/80 border border-slate-300 text-slate-600 shrink-0">
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface/80 border border-line text-ink shrink-0">
                                       {line.annotation}
                                     </span>
                                   )}
@@ -2237,20 +2237,20 @@ export function DojoRunsView({
                             })}
                           </div>
                         ) : (
-                          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 font-mono text-xs">
+                          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-line font-mono text-xs">
                             <div className="p-3 space-y-1.5 overflow-x-auto max-h-[420px] overflow-y-auto">
-                              <div className="text-[11px] font-semibold text-red-600 pb-1 border-b border-slate-200">
+                              <div className="text-[11px] font-semibold text-danger pb-1 border-b border-line">
                                 Przebieg A ({runA.id} — {runA.status})
                               </div>
-                              <pre tabIndex={0} className="whitespace-pre-wrap break-all text-slate-700">
+                              <pre tabIndex={0} className="whitespace-pre-wrap break-all text-ink">
                                 {activeArtifact.rawA}
                               </pre>
                             </div>
                             <div className="p-3 space-y-1.5 overflow-x-auto max-h-[420px] overflow-y-auto">
-                              <div className="text-[11px] font-semibold text-emerald-600 pb-1 border-b border-slate-200">
+                              <div className="text-[11px] font-semibold text-ok pb-1 border-b border-line">
                                 Przebieg B ({runB.id} — {runB.status})
                               </div>
-                              <pre tabIndex={0} className="whitespace-pre-wrap break-all text-slate-700">
+                              <pre tabIndex={0} className="whitespace-pre-wrap break-all text-ink">
                                 {activeArtifact.rawB}
                               </pre>
                             </div>
@@ -2263,12 +2263,12 @@ export function DojoRunsView({
               })()}
 
               {/* Step-by-Step Execution Alignment Table */}
-              <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-                <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">
+              <div className="bg-surface border border-line rounded-lg overflow-hidden">
+                <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-ink">
                     Zestawienie Krok po Kroku (Przebieg A vs Przebieg B)
                   </h3>
-                  <span className="text-xs font-mono tabular-nums text-slate-500">
+                  <span className="text-xs font-mono tabular-nums text-muted-ink">
                     Wyrównane kroki: {deltas.stepByStepAlignment.length}
                   </span>
                 </div>
@@ -2276,7 +2276,7 @@ export function DojoRunsView({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+                      <tr className="border-b border-line bg-raised text-[11px] font-semibold text-muted-ink">
                         <th className="py-2.5 px-3 font-mono">#</th>
                         <th className="py-2.5 px-3">Przebieg A — Krok i Narzędzie</th>
                         <th className="py-2.5 px-3 text-right font-mono">A (Tok / Czas / RAM)</th>
@@ -2285,27 +2285,27 @@ export function DojoRunsView({
                         <th className="py-2.5 px-3 text-right font-mono">Różnica (B − A)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-line">
                       {deltas.stepByStepAlignment.map((row) => (
-                        <tr key={row.stepIndex} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-3 font-mono tabular-nums text-slate-500">
+                        <tr key={row.stepIndex} className="hover:bg-raised/70">
+                          <td className="py-2.5 px-3 font-mono tabular-nums text-muted-ink">
                             #{row.stepIndex}
                           </td>
                           <td className="py-2.5 px-3">
                             {row.stepA ? (
                               <div className="space-y-0.5">
-                                <p className="font-medium text-slate-900">
+                                <p className="font-medium text-ink">
                                   {row.stepA.title}
                                 </p>
-                                <p className="text-[11px] font-mono text-slate-500">
+                                <p className="text-[11px] font-mono text-muted-ink">
                                   {row.stepA.kind} {row.stepA.tool ? `· ${row.stepA.tool}` : ''}
                                 </p>
                               </div>
                             ) : (
-                              <span className="text-slate-400 italic">— brak kroku —</span>
+                              <span className="text-muted-ink italic">— brak kroku —</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700">
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-ink">
                             {row.stepA
                               ? `${row.stepA.tokens} tok · ${row.stepA.durationMs} ms · ${row.stepA.memoryMb} MB`
                               : '—'}
@@ -2313,18 +2313,18 @@ export function DojoRunsView({
                           <td className="py-2.5 px-3">
                             {row.stepB ? (
                               <div className="space-y-0.5">
-                                <p className="font-medium text-slate-900">
+                                <p className="font-medium text-ink">
                                   {row.stepB.title}
                                 </p>
-                                <p className="text-[11px] font-mono text-slate-500">
+                                <p className="text-[11px] font-mono text-muted-ink">
                                   {row.stepB.kind} {row.stepB.tool ? `· ${row.stepB.tool}` : ''}
                                 </p>
                               </div>
                             ) : (
-                              <span className="text-slate-400 italic">— zakończono wcześniej —</span>
+                              <span className="text-muted-ink italic">— zakończono wcześniej —</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700">
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-ink">
                             {row.stepB
                               ? `${row.stepB.tokens} tok · ${row.stepB.durationMs} ms · ${row.stepB.memoryMb} MB`
                               : '—'}
@@ -2333,10 +2333,10 @@ export function DojoRunsView({
                             <span
                               className={
                                 row.tokenDiff < 0
-                                  ? 'text-emerald-600'
+                                  ? 'text-ok'
                                   : row.tokenDiff > 0
-                                    ? 'text-amber-600'
-                                    : 'text-slate-500'
+                                    ? 'text-warn'
+                                    : 'text-muted-ink'
                               }
                             >
                               {row.tokenDiff > 0 ? `+${row.tokenDiff}` : row.tokenDiff} tok ·{' '}
@@ -2367,16 +2367,16 @@ export function DojoRunsView({
           return (
             <div className="space-y-5">
               {/* Top Control & Configuration Strip for Agent Health Guardian */}
-              <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+              <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <ShieldAlert className="w-4 h-4 text-blue-600" />
-                      <h2 className="text-base font-semibold text-slate-900">
+                      <ShieldAlert className="w-4 h-4 text-accent" />
+                      <h2 className="text-base font-semibold text-ink">
                         Strażnik Zdrowia Agentów & Przeglądarka Cyklu Odzyskiwania (Health Guardian Logs & Recovery Efficacy)
                       </h2>
                     </div>
-                    <p className="text-xs text-slate-600 max-w-3xl">
+                    <p className="text-xs text-ink max-w-3xl">
                       Agreguje zdarzenia automatycznego resetu i ponowienia (auto-reset &amp; retry), wizualizuje 4-etapowy cykl odzyskiwania zawieszonych procesów i wylicza wskaźnik <strong>Recovery Efficacy Score</strong> dla każdej konfiguracji agenta.
                     </p>
                   </div>
@@ -2386,7 +2386,7 @@ export function DojoRunsView({
                       type="button"
                       disabled={guardianBusy}
                       onClick={() => void handleSimulateStuckRun()}
-                      className="px-3 py-2 text-xs font-medium rounded-md border border-amber-500/70 text-amber-800 hover:bg-amber-50 cursor-pointer"
+                      className="px-3 py-2 text-xs font-medium rounded-md border border-warn/70 text-warn hover:bg-warn-soft cursor-pointer"
                     >
                       Symuluj zawieszony proces z pętlą błędów
                     </button>
@@ -2394,7 +2394,7 @@ export function DojoRunsView({
                       type="button"
                       disabled={guardianBusy}
                       onClick={() => void handleScanHealthGuardian(false)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${guardianBusy ? 'animate-spin' : ''}`} />
                       Skanuj logi procesów teraz
@@ -2405,103 +2405,103 @@ export function DojoRunsView({
                 {/* Recovery Efficacy Score KPI Strip */}
                 {analytics && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
-                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-                      <span className="text-[11px] text-slate-500 block">
+                    <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
+                      <span className="text-[11px] text-muted-ink block">
                         Ogólny Wskaźnik Skuteczności Odzyskiwania (Recovery Efficacy Score)
                       </span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
-                        <span className="text-lg font-semibold text-emerald-600">
+                        <span className="text-lg font-semibold text-ok">
                           {analytics.overallRecoveryEfficacyScore}%
                         </span>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-muted-ink">
                           {analytics.recoveryCycles.filter((c) => c.cycleStatus === 'recovered').length}/{analytics.recoveryCycles.length || 1} odzyskanych
                         </span>
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-                      <span className="text-[11px] text-slate-500 block">
+                    <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
+                      <span className="text-[11px] text-muted-ink block">
                         Zagregowane Zdarzenia Auto-Reset i Retry
                       </span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
-                        <span className="text-lg font-semibold text-slate-900">
+                        <span className="text-lg font-semibold text-ink">
                           {analytics.totalAutoResetEvents} resetów · {analytics.totalRetryEvents} retry
                         </span>
-                        <span className="text-xs text-emerald-600">
+                        <span className="text-xs text-ok">
                           {analytics.successfulRecoveryRatePct}% sukcesu
                         </span>
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-                      <span className="text-[11px] text-slate-500 block">
+                    <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
+                      <span className="text-[11px] text-muted-ink block">
                         Średni Czas Odzyskania Procesu (MTTR)
                       </span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
-                        <span className="text-lg font-semibold text-slate-900">
+                        <span className="text-lg font-semibold text-ink">
                           {analytics.avgTimeToRecoverMs.toLocaleString('pl-PL')} ms
                         </span>
-                        <span className="text-xs text-slate-500">od detekcji do weryfikacji</span>
+                        <span className="text-xs text-muted-ink">od detekcji do weryfikacji</span>
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-                      <span className="text-[11px] text-slate-500 block">
+                    <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
+                      <span className="text-[11px] text-muted-ink block">
                         Zaoszczędzony Budżet Tokenów (Ominięte Pętle)
                       </span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
-                        <span className="text-lg font-semibold text-blue-600">
+                        <span className="text-lg font-semibold text-accent">
                           {analytics.totalTokensSavedByGuardian.toLocaleString('pl-PL')} tok
                         </span>
-                        <span className="text-xs text-slate-500">przerwane kaskady</span>
+                        <span className="text-xs text-muted-ink">przerwane kaskady</span>
                       </div>
                     </div>
                   </div>
                 )}
 
                 {/* Guardian Telemetry & Toggles */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-slate-200 items-center">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-line items-center">
                   <div className="md:col-span-6 flex flex-wrap items-center gap-4 text-xs">
-                    <label className="inline-flex items-center gap-2 font-medium text-slate-800 cursor-pointer">
+                    <label className="inline-flex items-center gap-2 font-medium text-ink cursor-pointer">
                       <input
                         type="checkbox"
                         checked={Boolean(gData?.config.enabled ?? true)}
                         disabled={guardianBusy}
                         onChange={(e) => void handleUpdateGuardianConfig({ enabled: e.target.checked })}
-                        className="rounded border-slate-300"
+                        className="rounded border-line"
                       />
                       <span>Monitoring pętli błędów aktywny</span>
                     </label>
 
-                    <label className="inline-flex items-center gap-2 font-medium text-slate-800 cursor-pointer">
+                    <label className="inline-flex items-center gap-2 font-medium text-ink cursor-pointer">
                       <input
                         type="checkbox"
                         checked={Boolean(gData?.config.autoResetAndRetry ?? false)}
                         disabled={guardianBusy}
                         onChange={(e) => void handleUpdateGuardianConfig({ autoResetAndRetry: e.target.checked })}
-                        className="rounded border-slate-300"
+                        className="rounded border-line"
                       />
                       <span>Automatyczny Reset-and-Retry przy skanie</span>
                     </label>
                   </div>
 
-                  <div className="md:col-span-6 flex flex-wrap items-center justify-end gap-3 text-xs font-mono tabular-nums text-slate-600">
+                  <div className="md:col-span-6 flex flex-wrap items-center justify-end gap-3 text-xs font-mono tabular-nums text-ink">
                     <span>Przeskanowane przebiegi: {gData?.totalRunsInspected ?? 0}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="text-amber-700 font-semibold">
+                    <span className="text-warn font-semibold">
                       Wykryte zawieszone: {gData?.activeStuckCount ?? 0}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="text-emerald-700 font-semibold">
+                    <span className="text-ok font-semibold">
                       Zresetowane i ponowione: {gData?.totalRetriedCount ?? 0}
                     </span>
                   </div>
                 </div>
 
                 {/* Threshold & Retry Parameter Controls */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-slate-200 items-end">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-line items-end">
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[11px] font-medium text-ink mb-1">
                       Próg powtórzeń błędu (2–8)
                     </label>
                     <input
@@ -2510,11 +2510,11 @@ export function DojoRunsView({
                       max={8}
                       value={guardianThresholdDraft}
                       onChange={(e) => setGuardianThresholdDraft(Number.parseInt(e.target.value, 10) || 2)}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[11px] font-medium text-ink mb-1">
                       Okno inspekcji kroków (3–20)
                     </label>
                     <input
@@ -2523,11 +2523,11 @@ export function DojoRunsView({
                       max={20}
                       value={guardianWindowDraft}
                       onChange={(e) => setGuardianWindowDraft(Number.parseInt(e.target.value, 10) || 6)}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[11px] font-medium text-ink mb-1">
                       Bonus kroków przy Retry (+kroków)
                     </label>
                     <input
@@ -2536,11 +2536,11 @@ export function DojoRunsView({
                       max={10}
                       value={guardianStepBonusDraft}
                       onChange={(e) => setGuardianStepBonusDraft(Number.parseInt(e.target.value, 10) || 2)}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[11px] font-medium text-ink mb-1">
                       Mnożnik budżetu tokenów przy Retry
                     </label>
                     <input
@@ -2550,7 +2550,7 @@ export function DojoRunsView({
                       step={0.05}
                       value={guardianTokenMultiplierDraft}
                       onChange={(e) => setGuardianTokenMultiplierDraft(Number.parseFloat(e.target.value) || 1.25)}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
                     />
                   </div>
                   <div>
@@ -2565,7 +2565,7 @@ export function DojoRunsView({
                           retryTokenBudgetMultiplier: guardianTokenMultiplierDraft,
                         })
                       }
-                      className="w-full py-1.5 px-3 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                      className="w-full py-1.5 px-3 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                     >
                       Zapisz parametry Guardian
                     </button>
@@ -2577,12 +2577,12 @@ export function DojoRunsView({
               {analytics && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                   {/* Left 5 Cols: Recovery Efficacy Score per Agent Configuration */}
-                  <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+                  <div className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                      <h3 className="text-sm font-semibold text-ink">
                         Skuteczność Odzyskiwania wg Konfiguracji Agenta (Recovery Efficacy Score)
                       </h3>
-                      <span className="text-xs font-mono tabular-nums text-slate-500">
+                      <span className="text-xs font-mono tabular-nums text-muted-ink">
                         {analytics.configEfficacyScores.length} konfiguracji
                       </span>
                     </div>
@@ -2591,40 +2591,40 @@ export function DojoRunsView({
                       {analytics.configEfficacyScores.map((cfg) => (
                         <div
                           key={cfg.configId}
-                          className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-2"
+                          className="p-3.5 rounded-md bg-raised border border-line space-y-2"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="text-xs font-semibold text-slate-900 font-mono">
+                              <p className="text-xs font-semibold text-ink font-mono">
                                 {cfg.configLabel}
                               </p>
-                              <p className="text-[11px] font-mono text-slate-500 truncate max-w-xs">
+                              <p className="text-[11px] font-mono text-muted-ink truncate max-w-xs">
                                 Wzorzec: {cfg.dominantErrorPattern}
                               </p>
                             </div>
                             <div className="text-right font-mono tabular-nums shrink-0">
-                              <span className="text-sm font-semibold text-emerald-600">
+                              <span className="text-sm font-semibold text-ok">
                                 {cfg.recoveryEfficacyScore}% ({cfg.efficacyGrade.toUpperCase()})
                               </span>
-                              <span className="block text-[10px] text-slate-500">
+                              <span className="block text-[10px] text-muted-ink">
                                 Recovery Efficacy
                               </span>
                             </div>
                           </div>
 
-                          <div className="h-1.5 rounded bg-slate-200 overflow-hidden">
+                          <div className="h-1.5 rounded bg-raised overflow-hidden">
                             <div
-                              className="h-full bg-emerald-600"
+                              className="h-full bg-ok"
                               style={{ width: `${Math.min(100, cfg.recoveryEfficacyScore)}%` }}
                             />
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500">
+                          <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
                             <span>Incydenty: {cfg.totalStuckIncidents}</span>
                             <span aria-hidden="true">·</span>
                             <span>Auto-Reset: {cfg.autoResetCount}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="text-emerald-600">
+                            <span className="text-ok">
                               Odzyskane: {cfg.successfulRecoveries}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -2632,7 +2632,7 @@ export function DojoRunsView({
                             <span aria-hidden="true">·</span>
                             <span>Zaoszczędzone: {cfg.totalTokensPreserved.toLocaleString('pl-PL')} tok</span>
                           </div>
-                          <p className="text-[11px] text-slate-600">
+                          <p className="text-[11px] text-ink">
                             {cfg.recommendedConfigTuning}
                           </p>
                         </div>
@@ -2641,12 +2641,12 @@ export function DojoRunsView({
                   </div>
 
                   {/* Right 7 Cols: 4-Stage Recovery Cycle Visualizer */}
-                  <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+                  <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                      <h3 className="text-sm font-semibold text-ink">
                         Wizualizacja 4-Etapowego Cyklu Odzyskiwania Procesów (Recovery Cycle Visualizer)
                       </h3>
-                      <span className="text-xs font-mono tabular-nums text-slate-500">
+                      <span className="text-xs font-mono tabular-nums text-muted-ink">
                         Cykle: {analytics.recoveryCycles.length}
                       </span>
                     </div>
@@ -2655,19 +2655,19 @@ export function DojoRunsView({
                       {analytics.recoveryCycles.map((cycle) => (
                         <div
                           key={cycle.incidentId}
-                          className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-3"
+                          className="p-3.5 rounded-md bg-raised border border-line space-y-3"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="space-y-0.5">
-                              <p className="text-xs font-semibold text-slate-900">
+                              <p className="text-xs font-semibold text-ink">
                                 {cycle.runTitle}
                               </p>
-                              <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500">
+                              <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
                                 <span>Run: {cycle.stuckRunId}</span>
                                 {cycle.retryRunId && (
                                   <>
                                     <span aria-hidden="true">→</span>
-                                    <span className="text-emerald-600">
+                                    <span className="text-ok">
                                       Retry: {cycle.retryRunId}
                                     </span>
                                   </>
@@ -2685,8 +2685,8 @@ export function DojoRunsView({
                               <span
                                 className={`font-semibold ${
                                   cycle.cycleStatus === 'recovered'
-                                    ? 'text-emerald-600'
-                                    : 'text-amber-600'
+                                    ? 'text-ok'
+                                    : 'text-warn'
                                 }`}
                               >
                                 Skuteczność cyklu: {cycle.recoveryEfficacyPct}%
@@ -2701,32 +2701,32 @@ export function DojoRunsView({
                                 key={`${cycle.incidentId}-stage-${st.stage}`}
                                 className={`p-2.5 rounded border text-xs space-y-1 ${
                                   st.status === 'completed'
-                                    ? 'bg-emerald-50/50 border-emerald-300/80'
+                                    ? 'bg-ok-soft/50 border-ok/80'
                                     : st.status === 'active'
-                                      ? 'bg-amber-50/60 border-amber-300'
-                                      : 'bg-white border-slate-200 opacity-75'
+                                      ? 'bg-warn-soft/60 border-warn'
+                                      : 'bg-surface border-line opacity-75'
                                 }`}
                               >
                                 <div className="flex items-center justify-between font-mono tabular-nums text-[10px]">
-                                  <span className="font-semibold text-slate-800">
+                                  <span className="font-semibold text-ink">
                                     ETAP {st.stage}/4
                                   </span>
                                   <span
                                     className={
                                       st.status === 'completed'
-                                        ? 'text-emerald-600 font-semibold'
+                                        ? 'text-ok font-semibold'
                                         : st.status === 'active'
-                                          ? 'text-amber-600 font-semibold'
-                                          : 'text-slate-400'
+                                          ? 'text-warn font-semibold'
+                                          : 'text-muted-ink'
                                     }
                                   >
                                     {st.metricBadge}
                                   </span>
                                 </div>
-                                <p className="font-semibold text-[11px] text-slate-900">
+                                <p className="font-semibold text-[11px] text-ink">
                                   {st.label}
                                 </p>
-                                <p className="text-[10px] text-slate-600 line-clamp-2">
+                                <p className="text-[10px] text-ink line-clamp-2">
                                   {st.detail}
                                 </p>
                               </div>
@@ -2742,26 +2742,26 @@ export function DojoRunsView({
               {/* Master-Detail Incidents & Reset-and-Retry Workflow */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* Left Column: Detected Stuck Process Incidents */}
-                <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg divide-y divide-slate-200">
+                <div className="lg:col-span-5 bg-surface border border-line rounded-lg divide-y divide-line">
                   <div className="p-4 flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                       Incydenty Zawieszonych Procesów ({incidents.length})
                     </h3>
-                    <span className="text-[11px] font-mono text-slate-500">
+                    <span className="text-[11px] font-mono text-muted-ink">
                       próg ≥ {gData?.config.repeatErrorThreshold ?? 2}x błąd
                     </span>
                   </div>
 
                   {incidents.length === 0 ? (
                     <div className="p-6 text-center space-y-2">
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-ink">
                         Brak wykrytych zawieszonych procesów z powtarzającymi się sekwencjami błędów.
                       </p>
                       <button
                         type="button"
                         disabled={guardianBusy}
                         onClick={() => void handleSimulateStuckRun()}
-                        className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                       >
                         Utwórz testowy zawieszony proces (3x ENOENT)
                       </button>
@@ -2776,28 +2776,28 @@ export function DojoRunsView({
                           onClick={() => setSelectedIncidentId(inc.id)}
                           className={`w-full text-left p-4 transition-colors cursor-pointer block ${
                             isSelected
-                              ? 'bg-blue-50/60'
-                              : 'hover:bg-slate-50'
+                              ? 'bg-accent-soft/60'
+                              : 'hover:bg-raised'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm font-semibold text-slate-900">
+                            <p className="text-sm font-semibold text-ink">
                               {inc.runTitle}
                             </p>
                             <span
                               className={`text-[11px] font-mono tabular-nums font-semibold shrink-0 ${
                                 inc.status === 'retried'
-                                  ? 'text-emerald-600'
-                                  : 'text-amber-600'
+                                  ? 'text-ok'
+                                  : 'text-warn'
                               }`}
                             >
                               {inc.status === 'retried' ? `RETRIED (#${inc.retryAttempt})` : 'STUCK DETECTED'}
                             </span>
                           </div>
-                          <p className="text-xs font-mono text-red-600 mt-1 truncate">
+                          <p className="text-xs font-mono text-danger mt-1 truncate">
                             {inc.errorSignature}
                           </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500">
+                          <div className="mt-2 flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
                             <span>Run: {inc.runId}</span>
                             <span aria-hidden="true">·</span>
                             <span>Powtórzenia: {inc.repeatingErrorCount}x</span>
@@ -2811,26 +2811,26 @@ export function DojoRunsView({
                 </div>
 
                 {/* Right Column: Selected Incident Log Evidence & Reset-and-Retry Parameters */}
-                <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+                <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-5">
                   {!activeIncident ? (
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-muted-ink">
                       Wybierz incydent zawieszonego procesu po lewej stronie lub kliknij „Symuluj zawieszony proces z pętlą błędów”, aby przetestować automatyczne wykrywanie i procedurę Reset-and-Retry.
                     </p>
                   ) : (
                     <>
-                      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+                      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
                         <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-muted-ink">
                             <span>incydent: {activeIncident.id}</span>
                             <span aria-hidden="true">·</span>
                             <span>proces: {activeIncident.runId}</span>
                             <span aria-hidden="true">·</span>
                             <span>próby retry: {activeIncident.retryAttempt}/{activeIncident.maxRetryAttempts}</span>
                           </div>
-                          <h3 className="text-base font-semibold text-slate-900">
+                          <h3 className="text-base font-semibold text-ink">
                             {activeIncident.runTitle}
                           </h3>
-                          <p className="text-xs font-mono text-red-600">
+                          <p className="text-xs font-mono text-danger">
                             Sygnatura pętli ({activeIncident.repeatingErrorCount}x powtórzenie): {activeIncident.errorSignature}
                           </p>
                         </div>
@@ -2840,7 +2840,7 @@ export function DojoRunsView({
                             type="button"
                             disabled={guardianBusy}
                             onClick={() => void handleTriggerResetAndRetry(activeIncident.id, activeIncident.runId)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${guardianBusy ? 'animate-spin' : ''}`} />
                             {activeIncident.status === 'retried'
@@ -2852,12 +2852,12 @@ export function DojoRunsView({
 
                       {/* Repeating Error Sequence Log Excerpts */}
                       <div className="space-y-2">
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                           Dowody z Logów Wykonawczych — Powtarzająca się Sekwencja Błędów ({activeIncident.errorExcerpts.length})
                         </h4>
-                        <div className="p-3.5 rounded-md bg-slate-900 text-slate-100 font-mono text-xs space-y-1.5">
+                        <div className="p-3.5 rounded-md bg-raised text-ink font-mono text-xs space-y-1.5">
                           {activeIncident.errorExcerpts.map((line, idx) => (
-                            <div key={idx} className="text-red-300">
+                            <div key={idx} className="text-danger">
                               {line}
                             </div>
                           ))}
@@ -2866,31 +2866,31 @@ export function DojoRunsView({
 
                       {/* Parameter Adjustments Applied by Health Guardian */}
                       <div className="space-y-2">
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                           Korekty Parametrów Procedury Reset-and-Retry
                         </h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono tabular-nums">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-md bg-raised border border-line text-xs font-mono tabular-nums">
                           <div>
-                            <span className="text-[11px] text-slate-500 block font-sans">Limit kroków wykonania</span>
-                            <span className="font-semibold text-slate-900">
+                            <span className="text-[11px] text-muted-ink block font-sans">Limit kroków wykonania</span>
+                            <span className="font-semibold text-ink">
                               {activeIncident.updatedPromptParameters.originalMaxSteps} → {activeIncident.updatedPromptParameters.updatedMaxSteps} kroków
                             </span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-slate-500 block font-sans">Budżet tokenów przebiegu</span>
-                            <span className="font-semibold text-slate-900">
+                            <span className="text-[11px] text-muted-ink block font-sans">Budżet tokenów przebiegu</span>
+                            <span className="font-semibold text-ink">
                               {activeIncident.updatedPromptParameters.originalMaxTokenBudget.toLocaleString('pl-PL')} → {activeIncident.updatedPromptParameters.updatedMaxTokenBudget.toLocaleString('pl-PL')} tok
                             </span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-slate-500 block font-sans">Grupy narzędzi diagnostycznych</span>
-                            <span className="font-semibold text-slate-900">
+                            <span className="text-[11px] text-muted-ink block font-sans">Grupy narzędzi diagnostycznych</span>
+                            <span className="font-semibold text-ink">
                               {activeIncident.updatedPromptParameters.updatedToolGroups.join(', ')}
                             </span>
                           </div>
                         </div>
 
-                        <ul className="space-y-1 text-xs text-slate-600">
+                        <ul className="space-y-1 text-xs text-ink">
                           {activeIncident.updatedPromptParameters.parameterAdjustments.map((adj, idx) => (
                             <li key={idx}>• {adj}</li>
                           ))}
@@ -2901,7 +2901,7 @@ export function DojoRunsView({
                       <div className="space-y-1.5">
                         <label
                           htmlFor="guardian-updated-prompt"
-                          className="block text-xs font-semibold text-slate-800"
+                          className="block text-xs font-semibold text-ink"
                         >
                           Zaktualizowany Prompt dla Przebiegu Naprawczego (z dyrektywą ominięcia pętli błędów)
                         </label>
@@ -2918,17 +2918,17 @@ export function DojoRunsView({
                               [activeIncident.id]: e.target.value,
                             }))
                           }
-                          className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                          className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
                         />
                       </div>
 
                       {/* Resolution Summary & Retry Run Link */}
                       {activeIncident.status === 'retried' && activeIncident.retryRunId && (
-                        <div className="p-4 rounded-md bg-emerald-50/70 border border-emerald-200 space-y-2">
-                          <p className="text-xs font-semibold text-emerald-900">
+                        <div className="p-4 rounded-md bg-ok-soft/70 border border-ok-soft space-y-2">
+                          <p className="text-xs font-semibold text-ok">
                             Procedura Reset-and-Retry wykonana pomyślnie (Nowy proces: {activeIncident.retryRunId})
                           </p>
-                          <p className="text-xs text-emerald-800">
+                          <p className="text-xs text-ok">
                             {activeIncident.resolutionSummary}
                           </p>
                           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -2938,7 +2938,7 @@ export function DojoRunsView({
                                 setSelectedRunId(activeIncident.retryRunId)
                                 setMode('runner')
                               }}
-                              className="px-3 py-1.5 text-xs font-medium rounded-md bg-emerald-700 hover:bg-emerald-600 text-white cursor-pointer"
+                              className="px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent cursor-pointer"
                             >
                               Otwórz przebieg naprawczy ({activeIncident.retryRunId}) w Poligonie
                             </button>
@@ -2950,7 +2950,7 @@ export function DojoRunsView({
                                 setMode('comparison')
                                 void handleLoadComparison(activeIncident.runId, activeIncident.retryRunId!)
                               }}
-                              className="px-3 py-1.5 text-xs font-medium rounded-md border border-emerald-700/60 text-emerald-800 hover:bg-emerald-100/60 cursor-pointer"
+                              className="px-3 py-1.5 text-xs font-medium rounded-md border border-ok/60 text-ok hover:bg-ok-soft/60 cursor-pointer"
                             >
                               Porównaj zawieszony proces z naprawczym (A/B)
                             </button>
@@ -2964,13 +2964,13 @@ export function DojoRunsView({
 
               {/* Aggregated Auto-Reset & Retry Logs Viewer */}
               {analytics && (
-                <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-                  <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="bg-surface border border-line rounded-lg overflow-hidden">
+                  <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                      <h3 className="text-sm font-semibold text-ink">
                         Przeglądarka Zagregowanych Logów Auto-Reset i Retry (Agent Health Guardian Logs Viewer)
                       </h3>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-ink">
                         Chronologiczny strumień zdarzeń detekcji pętli błędów, automatycznego resetu, mutacji promptu oraz weryfikacji odzyskania procesu.
                       </p>
                     </div>
@@ -2992,8 +2992,8 @@ export function DojoRunsView({
                           onClick={() => setGuardianLogFilter(tab.id)}
                           className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                             guardianLogFilter === tab.id
-                              ? 'bg-slate-900 text-white border-slate-900'
-                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                              ? 'bg-raised text-on-accent border-line-strong'
+                              : 'bg-raised border-line text-ink hover:bg-raised'
                           }`}
                         >
                           {tab.label}
@@ -3002,26 +3002,26 @@ export function DojoRunsView({
                     </div>
                   </div>
 
-                  <div className="divide-y divide-slate-200">
+                  <div className="divide-y divide-line">
                     {filteredLogs.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-500">
+                      <div className="p-6 text-center text-xs text-muted-ink">
                         Brak zdarzeń w logach Health Guardian dla wybranego filtru.
                       </div>
                     ) : (
                       filteredLogs.map((ev) => (
                         <div
                           key={ev.id}
-                          className="p-4 hover:bg-slate-50/70 flex flex-wrap items-start justify-between gap-3"
+                          className="p-4 hover:bg-raised/70 flex flex-wrap items-start justify-between gap-3"
                         >
                           <div className="space-y-1 max-w-3xl">
-                            <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-slate-500">
+                            <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
                               <span
                                 className={`font-semibold ${
                                   ev.eventType === 'recovery_verified'
-                                    ? 'text-emerald-600'
+                                    ? 'text-ok'
                                     : ev.eventType === 'stuck_detected'
-                                      ? 'text-amber-600'
-                                      : 'text-blue-600'
+                                      ? 'text-warn'
+                                      : 'text-accent'
                                 }`}
                               >
                                 [ETAP {ev.stageIndex}/4 · {ev.eventType.toUpperCase()}]
@@ -3039,20 +3039,20 @@ export function DojoRunsView({
                               <span aria-hidden="true">·</span>
                               <span>{formatTimestamp(ev.ts)}</span>
                             </div>
-                            <p className="text-xs font-semibold text-slate-900">
+                            <p className="text-xs font-semibold text-ink">
                               {ev.logMessage}
                             </p>
-                            <p className="text-xs font-mono text-slate-600">
+                            <p className="text-xs font-mono text-ink">
                               {ev.promptDiffExcerpt}
                             </p>
                           </div>
 
                           <div className="text-right font-mono tabular-nums text-xs shrink-0 space-y-0.5">
-                            <span className="block text-slate-700">
+                            <span className="block text-ink">
                               MTTR: {ev.durationToRecoverMs} ms
                             </span>
                             {ev.tokensSavedByEarlyReset > 0 && (
-                              <span className="block text-emerald-600 font-semibold">
+                              <span className="block text-ok font-semibold">
                                 Zaoszczędzone: +{ev.tokensSavedByEarlyReset.toLocaleString('pl-PL')} tok
                               </span>
                             )}
@@ -3100,16 +3100,16 @@ export function DojoRunsView({
           return (
             <div className="space-y-5">
               {/* Top control strip for Template Library */}
-              <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+              <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <FileCode2 className="w-4 h-4 text-blue-600" />
-                      <h2 className="text-base font-semibold text-slate-900">
+                      <FileCode2 className="w-4 h-4 text-accent" />
+                      <h2 className="text-base font-semibold text-ink">
                         Biblioteka Szablonów Przepływów Dojo (Reusable JSON Templates)
                       </h2>
                     </div>
-                    <p className="text-xs text-slate-600 max-w-3xl">
+                    <p className="text-xs text-ink max-w-3xl">
                       Zapisuj, eksportuj, importuj i wdrażaj jednym kliknięciem złożone wielokrokowe przepływy wykonawcze jako przenośne szablony JSON (<code className="font-mono">mcp-aio.dojo-template.v1</code>) z wbudowanymi bramkami weryfikacji.
                     </p>
                   </div>
@@ -3121,7 +3121,7 @@ export function DojoRunsView({
                         setShowImportTemplatePanel((v) => !v)
                         setShowSaveTemplatePanel(false)
                       }}
-                      className="px-3 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                      className="px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                     >
                       {showImportTemplatePanel ? 'Zamknij import JSON' : 'Importuj udostępniony JSON'}
                     </button>
@@ -3132,7 +3132,7 @@ export function DojoRunsView({
                         setShowSaveTemplatePanel((v) => !v)
                         setShowImportTemplatePanel(false)
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                     >
                       <FileCode2 className="w-3.5 h-3.5" />
                       {showSaveTemplatePanel ? 'Zamknij kreator szablonu' : 'Zapisz bieżący przepływ jako szablon JSON'}
@@ -3141,15 +3141,15 @@ export function DojoRunsView({
                 </div>
 
                 {/* Filter & Search bar */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-200">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-line">
                   <div className="md:col-span-5 relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={templateSearchQuery}
                       onChange={(e) => setTemplateSearchQuery(e.target.value)}
                       placeholder="Szukaj szablonu po nazwie, slugu, tagach lub narzędziu…"
-                      className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                      className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                     />
                   </div>
                   <div className="md:col-span-7 flex flex-wrap items-center gap-1.5">
@@ -3169,8 +3169,8 @@ export function DojoRunsView({
                         onClick={() => setTemplateCategoryFilter(cat)}
                         className={`px-2.5 py-1 text-xs rounded-md border transition-colors cursor-pointer ${
                           templateCategoryFilter === cat
-                            ? 'bg-slate-900 text-white border-slate-900 font-medium'
-                            : 'bg-slate-50 border-slate-300 text-slate-600 hover:text-slate-900'
+                            ? 'bg-raised text-on-accent border-line-strong font-medium'
+                            : 'bg-raised border-line text-ink hover:text-ink'
                         }`}
                       >
                         {CATEGORY_LABELS[cat]}
@@ -3183,10 +3183,10 @@ export function DojoRunsView({
                 {showImportTemplatePanel && (
                   <form
                     onSubmit={handleImportTemplateJson}
-                    className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3"
+                    className="p-4 rounded-md bg-raised border border-line space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-semibold text-slate-900">
+                      <h3 className="text-xs font-semibold text-ink">
                         Importuj udostępniony szablon JSON (mcp-aio.dojo-template.v1)
                       </h3>
                       <button
@@ -3196,7 +3196,7 @@ export function DojoRunsView({
                             setImportJsonText(JSON.stringify(activeTemplate, null, 2))
                           }
                         }}
-                        className="text-[11px] text-blue-600 hover:underline cursor-pointer"
+                        className="text-[11px] text-accent hover:underline cursor-pointer"
                       >
                         Wstaw przykładowy schemat z wybranego szablonu
                       </button>
@@ -3206,20 +3206,20 @@ export function DojoRunsView({
                       value={importJsonText}
                       onChange={(e) => setImportJsonText(e.target.value)}
                       placeholder='{"schemaVersion": "mcp-aio.dojo-template.v1", "name": "...", "executionConfig": {...}, "multiStepWorkflow": [...]}'
-                      className="w-full px-3 py-2 text-xs font-mono rounded-md bg-white border border-slate-300"
+                      className="w-full px-3 py-2 text-xs font-mono rounded-md bg-surface border border-line"
                     />
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setShowImportTemplatePanel(false)}
-                        className="px-3 py-1.5 text-xs rounded-md border border-slate-300 cursor-pointer"
+                        className="px-3 py-1.5 text-xs rounded-md border border-line cursor-pointer"
                       >
                         Anuluj
                       </button>
                       <button
                         type="submit"
                         disabled={templateBusy || !importJsonText.trim()}
-                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                       >
                         {templateBusy ? 'Importowanie…' : 'Zaimportuj szablon do biblioteki'}
                       </button>
@@ -3231,31 +3231,31 @@ export function DojoRunsView({
                 {showSaveTemplatePanel && (
                   <form
                     onSubmit={handleSaveCurrentAsTemplate}
-                    className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-4"
+                    className="p-4 rounded-md bg-raised border border-line space-y-4"
                   >
-                    <h3 className="text-xs font-semibold text-slate-900">
+                    <h3 className="text-xs font-semibold text-ink">
                       Zapisz wielokrokowy przepływ wykonawczy jako szablon JSON
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        <label className="block text-[11px] font-medium text-ink mb-1">
                           Nazwa szablonu
                         </label>
                         <input
                           type="text"
                           value={tplName}
                           onChange={(e) => setTplName(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
+                          className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        <label className="block text-[11px] font-medium text-ink mb-1">
                           Kategoria przepływu
                         </label>
                         <select
                           value={tplCategory}
                           onChange={(e) => setTplCategory(e.target.value as DojoTemplateCategory)}
-                          className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
+                          className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                         >
                           <option value="security_audit">Audyt Bezpieczeństwa & PolicyGate</option>
                           <option value="progressive_coding">Progresywne Kodowanie (L1/L2)</option>
@@ -3266,33 +3266,33 @@ export function DojoRunsView({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        <label className="block text-[11px] font-medium text-ink mb-1">
                           Tagi (rozdzielone przecinkami)
                         </label>
                         <input
                           type="text"
                           value={tplTagsRaw}
                           onChange={(e) => setTplTagsRaw(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      <label className="block text-[11px] font-medium text-ink mb-1">
                         Opis przeznaczenia szablonu
                       </label>
                       <input
                         type="text"
                         value={tplDescription}
                         onChange={(e) => setTplDescription(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                       />
                     </div>
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-slate-700">
+                        <span className="text-[11px] font-semibold text-ink">
                           Kroki przepływu wykonawczego i bramki weryfikacji ({tplWorkflowSteps.length})
                         </span>
                         <button
@@ -3310,7 +3310,7 @@ export function DojoRunsView({
                               },
                             ])
                           }
-                          className="px-2.5 py-1 text-[11px] rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                          className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised cursor-pointer"
                         >
                           + Dodaj krok przepływu
                         </button>
@@ -3320,10 +3320,10 @@ export function DojoRunsView({
                         {tplWorkflowSteps.map((step, idx) => (
                           <div
                             key={idx}
-                            className="p-3 rounded-md bg-white border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-2 items-start"
+                            className="p-3 rounded-md bg-surface border border-line grid grid-cols-1 md:grid-cols-12 gap-2 items-start"
                           >
                             <div className="md:col-span-3">
-                              <label className="block text-[10px] font-mono text-slate-500 mb-0.5">
+                              <label className="block text-[10px] font-mono text-muted-ink mb-0.5">
                                 Krok #{idx + 1} — Tytuł fazy
                               </label>
                               <input
@@ -3335,11 +3335,11 @@ export function DojoRunsView({
                                     prev.map((s, i) => (i === idx ? { ...s, phaseTitle: val } : s)),
                                   )
                                 }}
-                                className="w-full px-2 py-1 text-xs rounded bg-slate-50 border border-slate-300"
+                                className="w-full px-2 py-1 text-xs rounded bg-raised border border-line"
                               />
                             </div>
                             <div className="md:col-span-3">
-                              <label className="block text-[10px] font-mono text-slate-500 mb-0.5">
+                              <label className="block text-[10px] font-mono text-muted-ink mb-0.5">
                                 Cel operacyjny kroku
                               </label>
                               <input
@@ -3351,11 +3351,11 @@ export function DojoRunsView({
                                     prev.map((s, i) => (i === idx ? { ...s, objective: val } : s)),
                                   )
                                 }}
-                                className="w-full px-2 py-1 text-xs rounded bg-slate-50 border border-slate-300"
+                                className="w-full px-2 py-1 text-xs rounded bg-raised border border-line"
                               />
                             </div>
                             <div className="md:col-span-2">
-                              <label className="block text-[10px] font-mono text-slate-500 mb-0.5">
+                              <label className="block text-[10px] font-mono text-muted-ink mb-0.5">
                                 Narzędzie MCP
                               </label>
                               <input
@@ -3367,11 +3367,11 @@ export function DojoRunsView({
                                     prev.map((s, i) => (i === idx ? { ...s, recommendedTool: val } : s)),
                                   )
                                 }}
-                                className="w-full px-2 py-1 text-xs font-mono rounded bg-slate-50 border border-slate-300"
+                                className="w-full px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
                               />
                             </div>
                             <div className="md:col-span-3">
-                              <label className="block text-[10px] font-mono text-slate-500 mb-0.5">
+                              <label className="block text-[10px] font-mono text-muted-ink mb-0.5">
                                 Bramka weryfikacji (Verification Gate)
                               </label>
                               <input
@@ -3383,7 +3383,7 @@ export function DojoRunsView({
                                     prev.map((s, i) => (i === idx ? { ...s, verificationGate: val } : s)),
                                   )
                                 }}
-                                className="w-full px-2 py-1 text-xs rounded bg-slate-50 border border-slate-300"
+                                className="w-full px-2 py-1 text-xs rounded bg-raised border border-line"
                               />
                             </div>
                             <div className="md:col-span-1 flex justify-end pt-4">
@@ -3393,7 +3393,7 @@ export function DojoRunsView({
                                   onClick={() =>
                                     setTplWorkflowSteps((prev) => prev.filter((_, i) => i !== idx))
                                   }
-                                  className="text-[11px] text-red-600 hover:underline cursor-pointer"
+                                  className="text-[11px] text-danger hover:underline cursor-pointer"
                                 >
                                   Usuń
                                 </button>
@@ -3404,22 +3404,22 @@ export function DojoRunsView({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-200">
-                      <span className="text-[11px] font-mono text-slate-500">
+                    <div className="flex items-center justify-between pt-2 border-t border-line">
+                      <span className="text-[11px] font-mono text-muted-ink">
                         Konfiguracja bazowa: skill={chosenSkill || 'brak'} · grupy={selectedGroups.length} · maxSteps={maxSteps} · budżet={maxTokenBudget.toLocaleString('pl-PL')} tok
                       </span>
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => setShowSaveTemplatePanel(false)}
-                          className="px-3 py-1.5 text-xs rounded-md border border-slate-300 cursor-pointer"
+                          className="px-3 py-1.5 text-xs rounded-md border border-line cursor-pointer"
                         >
                           Anuluj
                         </button>
                         <button
                           type="submit"
                           disabled={templateBusy}
-                          className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                          className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                         >
                           {templateBusy ? 'Zapisywanie…' : 'Zapisz szablon JSON'}
                         </button>
@@ -3432,18 +3432,18 @@ export function DojoRunsView({
               {/* Master-Detail Template Library Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* Left column: Template Catalog List */}
-                <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg divide-y divide-slate-200">
+                <div className="lg:col-span-5 bg-surface border border-line rounded-lg divide-y divide-line">
                   <div className="p-4 flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                       Dostępne Szablony JSON ({filteredTemplates.length})
                     </h3>
-                    <span className="text-[11px] font-mono text-slate-500">
+                    <span className="text-[11px] font-mono text-muted-ink">
                       mcp-aio.dojo-template.v1
                     </span>
                   </div>
 
                   {filteredTemplates.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-500">
+                    <div className="p-6 text-center text-xs text-muted-ink">
                       Brak szablonów spełniających kryteria filtra.
                     </div>
                   ) : (
@@ -3456,22 +3456,22 @@ export function DojoRunsView({
                           onClick={() => setSelectedTemplateId(tpl.id)}
                           className={`w-full text-left p-4 transition-colors cursor-pointer block ${
                             isSelected
-                              ? 'bg-blue-50/60 border-l-2 border-l-blue-600'
-                              : 'hover:bg-slate-50'
+                              ? 'bg-accent-soft/60 border-l-2 border-l-blue-600'
+                              : 'hover:bg-raised'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm font-semibold text-slate-900">
+                            <p className="text-sm font-semibold text-ink">
                               {tpl.name}
                             </p>
-                            <span className="text-[11px] font-mono tabular-nums text-slate-500 shrink-0">
+                            <span className="text-[11px] font-mono tabular-nums text-muted-ink shrink-0">
                               v{tpl.version} · {tpl.multiStepWorkflow.length} kroków
                             </span>
                           </div>
-                          <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                          <p className="text-xs text-ink mt-1 line-clamp-2">
                             {tpl.description}
                           </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums text-slate-500">
+                          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums text-muted-ink">
                             <span>Kategoria: {tpl.category}</span>
                             <span aria-hidden="true">·</span>
                             <span>Wdrożenia: {tpl.deploymentsCount}</span>
@@ -3485,16 +3485,16 @@ export function DojoRunsView({
                 </div>
 
                 {/* Right column: Selected Template Multi-Step Workflow & JSON Export/Deploy */}
-                <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+                <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-5">
                   {!activeTemplate ? (
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-muted-ink">
                       Wybierz szablon z listy po lewej stronie, aby przejrzeć wielokrokowy przepływ wykonawczy lub wdrożyć go w Poligonie Dojo.
                     </p>
                   ) : (
                     <>
-                      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+                      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
                         <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-muted-ink">
                             <span>slug: {activeTemplate.slug}</span>
                             <span aria-hidden="true">·</span>
                             <span>wersja: v{activeTemplate.version}</span>
@@ -3503,10 +3503,10 @@ export function DojoRunsView({
                             <span aria-hidden="true">·</span>
                             <span>wdrożeń: {activeTemplate.deploymentsCount}</span>
                           </div>
-                          <h3 className="text-lg font-semibold text-slate-900">
+                          <h3 className="text-lg font-semibold text-ink">
                             {activeTemplate.name}
                           </h3>
-                          <p className="text-xs text-slate-600">
+                          <p className="text-xs text-ink">
                             {activeTemplate.description}
                           </p>
                         </div>
@@ -3516,7 +3516,7 @@ export function DojoRunsView({
                             type="button"
                             disabled={templateBusy}
                             onClick={() => void handleDeployTemplate(activeTemplate.id, false)}
-                            className="px-3 py-2 text-xs font-medium rounded-md border border-blue-500/70 text-blue-700 hover:bg-blue-50 cursor-pointer"
+                            className="px-3 py-2 text-xs font-medium rounded-md border border-accent/70 text-accent hover:bg-accent-soft cursor-pointer"
                           >
                             Wczytaj do formularza Poligonu
                           </button>
@@ -3524,7 +3524,7 @@ export function DojoRunsView({
                             type="button"
                             disabled={templateBusy}
                             onClick={() => void handleDeployTemplate(activeTemplate.id, true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                           >
                             <Play className="w-3.5 h-3.5" />
                             Wdróż i uruchom teraz
@@ -3533,28 +3533,28 @@ export function DojoRunsView({
                       </div>
 
                       {/* Execution Parameters Summary */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-slate-50 border border-slate-200 text-xs">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-raised border border-line text-xs">
                         <div>
-                          <span className="text-[11px] text-slate-500 block">Przypięty Skill</span>
-                          <span className="font-mono font-semibold text-slate-900">
+                          <span className="text-[11px] text-muted-ink block">Przypięty Skill</span>
+                          <span className="font-mono font-semibold text-ink">
                             {activeTemplate.executionConfig.skillSlug || 'brak'}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-slate-500 block">Limit kroków ReAct</span>
-                          <span className="font-mono tabular-nums font-semibold text-slate-900">
+                          <span className="text-[11px] text-muted-ink block">Limit kroków ReAct</span>
+                          <span className="font-mono tabular-nums font-semibold text-ink">
                             {activeTemplate.executionConfig.maxSteps} kroków
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-slate-500 block">Budżet tokenów</span>
-                          <span className="font-mono tabular-nums font-semibold text-slate-900">
+                          <span className="text-[11px] text-muted-ink block">Budżet tokenów</span>
+                          <span className="font-mono tabular-nums font-semibold text-ink">
                             {activeTemplate.executionConfig.maxTokenBudget.toLocaleString('pl-PL')} tok
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-slate-500 block">Grupy narzędzi MCP</span>
-                          <span className="font-mono font-semibold text-slate-900">
+                          <span className="text-[11px] text-muted-ink block">Grupy narzędzi MCP</span>
+                          <span className="font-mono font-semibold text-ink">
                             {activeTemplate.executionConfig.allowedToolGroups.join(', ')}
                           </span>
                         </div>
@@ -3563,31 +3563,31 @@ export function DojoRunsView({
                       {/* Ordered Multi-Step Workflow Phases */}
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                             Wielokrokowy Przepływ Wykonawczy ({activeTemplate.multiStepWorkflow.length} etapów)
                           </h4>
-                          <span className="text-[11px] font-mono text-slate-500">
+                          <span className="text-[11px] font-mono text-muted-ink">
                             Tagi: {activeTemplate.tags.join(', ')}
                           </span>
                         </div>
 
-                        <div className="divide-y divide-slate-200 border border-slate-200 rounded-md">
+                        <div className="divide-y divide-line border border-line rounded-md">
                           {activeTemplate.multiStepWorkflow.map((step) => (
                             <div key={step.stepOrder} className="p-3.5 space-y-1.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-xs font-semibold text-slate-900">
+                                <span className="text-xs font-semibold text-ink">
                                   Krok {step.stepOrder}: {step.phaseTitle}
                                 </span>
-                                <span className="text-[11px] font-mono text-blue-600">
+                                <span className="text-[11px] font-mono text-accent">
                                   narzędzie: {step.recommendedTool}
                                 </span>
                               </div>
-                              <p className="text-xs text-slate-600">
+                              <p className="text-xs text-ink">
                                 {step.objective}
                               </p>
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-500">
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-muted-ink">
                                 <span>Klucz artefaktu/pamięci: {step.expectedArtifactOrMemoryKey}</span>
-                                <span className="text-emerald-700">
+                                <span className="text-ok">
                                   Bramka: {step.verificationGate}
                                 </span>
                               </div>
@@ -3597,17 +3597,17 @@ export function DojoRunsView({
                       </div>
 
                       {/* Shareable JSON Bundle Actions & Raw Preview */}
-                      <div className="pt-3 border-t border-slate-200 space-y-3">
+                      <div className="pt-3 border-t border-line space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
                               onClick={() => void handleCopyTemplateJson(activeTemplate)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                             >
                               {copiedTemplateId === activeTemplate.id ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                  <Check className="w-3.5 h-3.5 text-ok" />
                                   Skopiowano pakiet JSON
                                 </>
                               ) : (
@@ -3620,7 +3620,7 @@ export function DojoRunsView({
                             <button
                               type="button"
                               onClick={() => setShowRawJsonPreview((v) => !v)}
-                              className="px-3 py-1.5 text-xs rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                              className="px-3 py-1.5 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                             >
                               {showRawJsonPreview ? 'Ukryj kod JSON' : 'Podgląd surowego JSON'}
                             </button>
@@ -3631,7 +3631,7 @@ export function DojoRunsView({
                               type="button"
                               disabled={templateBusy}
                               onClick={() => void handleDeleteTemplate(activeTemplate.id)}
-                              className="px-3 py-1.5 text-xs text-red-600 hover:underline cursor-pointer"
+                              className="px-3 py-1.5 text-xs text-danger hover:underline cursor-pointer"
                             >
                               Usuń własny szablon
                             </button>
@@ -3639,7 +3639,7 @@ export function DojoRunsView({
                         </div>
 
                         {showRawJsonPreview && (
-                          <pre tabIndex={0} className="p-3.5 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-auto max-h-72">
+                          <pre tabIndex={0} className="p-3.5 rounded-md bg-raised text-ink text-xs font-mono overflow-auto max-h-72">
                             {JSON.stringify(activeTemplate, null, 2)}
                           </pre>
                         )}
@@ -3665,22 +3665,22 @@ export function DojoRunsView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleInvokeTool}
-            className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4"
+            className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4"
           >
             <div className="flex items-center gap-2">
-              <Terminal className="w-4 h-4 text-blue-600" />
+              <Terminal className="w-4 h-4 text-accent" />
               <h2 className="text-sm font-semibold">Wywołaj pojedyncze narzędzie MCP</h2>
             </div>
 
             <div>
-              <label htmlFor="bench-tool" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="bench-tool" className="block text-xs font-medium text-ink mb-1.5">
                 Narzędzie z rejestru ({catalogTools.length})
               </label>
               <select
                 id="bench-tool"
                 value={benchTool}
                 onChange={(e) => setBenchTool(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-md bg-slate-50 border border-slate-300 font-mono"
+                className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line font-mono"
               >
                 {toolGroups.map((grp) => (
                   <optgroup key={grp.group} label={`Grupa: ${grp.group}`}>
@@ -3695,16 +3695,16 @@ export function DojoRunsView({
             </div>
 
             {activeBenchMeta && (
-              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                <p className="font-medium text-slate-800">{activeBenchMeta.title}</p>
-                <p className="text-slate-600 line-clamp-4 whitespace-pre-line">
+              <div className="p-3 rounded-md bg-raised border border-line text-xs space-y-1.5">
+                <p className="font-medium text-ink">{activeBenchMeta.title}</p>
+                <p className="text-ink line-clamp-4 whitespace-pre-line">
                   {activeBenchMeta.description}
                 </p>
               </div>
             )}
 
             <div>
-              <label htmlFor="bench-args" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="bench-args" className="block text-xs font-medium text-ink mb-1.5">
                 Argumenty wejściowe (JSON)
               </label>
               <textarea
@@ -3712,16 +3712,16 @@ export function DojoRunsView({
                 rows={5}
                 value={benchArgsRaw}
                 onChange={(e) => setBenchArgsRaw(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
               <input
                 type="checkbox"
                 checked={benchBypassGate}
                 onChange={(e) => setBenchBypassGate(e.target.checked)}
-                className="rounded border-slate-300"
+                className="rounded border-line"
               />
               <span>Wykonaj bezpośrednio z uprawnieniami operatora (pomiń kolejkę Bramki Zgód)</span>
             </label>
@@ -3729,24 +3729,24 @@ export function DojoRunsView({
             <button
               type="submit"
               disabled={benchRunning}
-              className="w-full py-2 px-4 rounded-md text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+              className="w-full py-2 px-4 rounded-md text-xs font-medium bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               {benchRunning ? 'Wykonywanie narzędzia…' : 'Uruchom narzędzie MCP'}
             </button>
           </form>
 
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5">
+          <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5">
             <h2 className="text-sm font-semibold mb-3">Surowa odpowiedź protokołu MCP i ślad</h2>
             {!benchOutput ? (
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-muted-ink">
                 Wybierz narzędzie po lewej stronie (np. <code className="font-mono">env_overview</code>, <code className="font-mono">skill_list</code>, <code className="font-mono">knowledge_context</code>) i uruchom je, aby zobaczyć dokładny wynik przekazywany do modelu oraz zapisany w rejestrze śladów.
               </p>
             ) : (
               <div className="space-y-3">
-                <div className="text-xs text-slate-500 font-mono tabular-nums">
+                <div className="text-xs text-muted-ink font-mono tabular-nums">
                   <span>Narzędzie: {benchOutput.tool}</span>
                   <span aria-hidden="true"> · </span>
-                  <span className={benchOutput.isError ? 'text-red-600' : 'text-emerald-600'}>
+                  <span className={benchOutput.isError ? 'text-danger' : 'text-ok'}>
                     Status: {benchOutput.isError ? 'isError=true' : 'ok'}
                   </span>
                   <span aria-hidden="true"> · </span>
@@ -3754,7 +3754,7 @@ export function DojoRunsView({
                   <span aria-hidden="true"> · </span>
                   <span>Sesja: {benchOutput.sessionId}</span>
                 </div>
-                <pre tabIndex={0} className="p-4 rounded-md bg-slate-900 text-slate-100 text-xs font-mono overflow-auto max-h-[480px] whitespace-pre-wrap break-words">
+                <pre tabIndex={0} className="p-4 rounded-md bg-raised text-ink text-xs font-mono overflow-auto max-h-[480px] whitespace-pre-wrap break-words">
                   {benchOutput.output}
                 </pre>
               </div>
@@ -3809,15 +3809,15 @@ export function DojoRunsView({
             const firstStuck = guardianData.incidents.find((i) => i.status === 'detected') ?? guardianData.incidents[0]
             if (!firstStuck) return null
             return (
-              <div className="p-4 rounded-lg bg-amber-50/80 border border-amber-300 flex flex-wrap items-center justify-between gap-4">
+              <div className="p-4 rounded-lg bg-warn-soft/80 border border-warn flex flex-wrap items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span className="text-xs font-semibold text-amber-900">
+                    <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
+                    <span className="text-xs font-semibold text-warn">
                       Agent Health Guardian: Wykryto {guardianData.activeStuckCount} zawieszony proces z powtarzającą się sekwencją błędów ({firstStuck.runId})
                     </span>
                   </div>
-                  <p className="text-xs font-mono text-amber-800">
+                  <p className="text-xs font-mono text-warn">
                     Sygnatura ({firstStuck.repeatingErrorCount}x błąd): {firstStuck.errorSignature}
                   </p>
                 </div>
@@ -3826,7 +3826,7 @@ export function DojoRunsView({
                     type="button"
                     disabled={guardianBusy}
                     onClick={() => void handleTriggerResetAndRetry(firstStuck.id, firstStuck.runId)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-amber-600 hover:bg-amber-500 text-white cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-warn hover:bg-warn text-on-accent cursor-pointer"
                   >
                     Uruchom Reset-and-Retry teraz
                   </button>
@@ -3836,7 +3836,7 @@ export function DojoRunsView({
                       setSelectedIncidentId(firstStuck.id)
                       setMode('guardian')
                     }}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md border border-amber-500/70 text-amber-900 hover:bg-amber-100/60 cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
                   >
                     Otwórz Health Guardian
                   </button>
@@ -3850,21 +3850,21 @@ export function DojoRunsView({
             const activeGov = simulatedGovernor ?? autoScaleData.governor
             const autoScaleEnabled = activeGov.config.autoScaleConcurrencyEnabled ?? activeGov.config.autoThrottleEnabled
             return (
-              <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+              <div className="bg-surface border border-line rounded-lg p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-semibold text-slate-900">
+                      <span className="font-semibold text-ink">
                         Auto-Scale Concurrency (Ochrona OOM i Budżetu Tokenów)
                       </span>
-                      <span aria-hidden="true" className="text-slate-400">·</span>
+                      <span aria-hidden="true" className="text-muted-ink">·</span>
                       <span
                         className={`font-mono tabular-nums font-medium ${
                           activeGov.metrics.oomPreventionActive
-                            ? 'text-red-600'
+                            ? 'text-danger'
                             : activeGov.metrics.tokenBudgetThrottled || activeGov.pressureLevel !== 'nominal'
-                              ? 'text-amber-600'
-                              : 'text-emerald-600'
+                              ? 'text-warn'
+                              : 'text-ok'
                         }`}
                       >
                         {activeGov.metrics.oomPreventionActive
@@ -3875,28 +3875,28 @@ export function DojoRunsView({
                       </span>
                       {simulatedGovernor && (
                         <>
-                          <span aria-hidden="true" className="text-slate-400">·</span>
-                          <span className="font-mono text-[11px] text-amber-600">
+                          <span aria-hidden="true" className="text-muted-ink">·</span>
+                          <span className="font-mono text-[11px] text-warn">
                             [Tryb symulacji przeciążenia]
                           </span>
                         </>
                       )}
                     </div>
-                    <p className="text-[11px] font-mono tabular-nums text-slate-600">
+                    <p className="text-[11px] font-mono tabular-nums text-ink">
                       Aktywne instancje równoległe:{' '}
-                      <strong className="text-slate-900">
+                      <strong className="text-ink">
                         {autoScaleData.runnerConcurrency.activeInstancesCount} / ×{activeGov.effectiveConcurrencyLimit}
                       </strong>{' '}
                       (pułap ×{activeGov.config.maxConcurrencyCeiling}) · W kolejce OOM:{' '}
-                      <strong className="text-slate-900">
+                      <strong className="text-ink">
                         {autoScaleData.runnerConcurrency.queuedInstancesCount}
                       </strong>{' '}
                       · Wolny RAM:{' '}
                       <strong
                         className={
                           activeGov.metrics.oomPreventionActive
-                            ? 'text-red-600'
-                            : 'text-slate-900'
+                            ? 'text-danger'
+                            : 'text-ink'
                         }
                       >
                         {activeGov.metrics.memoryAvailableMb} MB
@@ -3905,8 +3905,8 @@ export function DojoRunsView({
                       <strong
                         className={
                           activeGov.metrics.tokenBudgetThrottled
-                            ? 'text-amber-600'
-                            : 'text-slate-900'
+                            ? 'text-warn'
+                            : 'text-ink'
                         }
                       >
                         {activeGov.metrics.activeTokenBudgetCommitted.toLocaleString('pl-PL')} /{' '}
@@ -3917,40 +3917,40 @@ export function DojoRunsView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={autoScaleEnabled}
                         disabled={autoScaleBusy}
                         onChange={(e) => void handleToggleAutoScaleConcurrency(e.target.checked)}
-                        className="rounded border-slate-300"
+                        className="rounded border-line"
                       />
                       <span>Dynamiczne skalowanie instancji (Auto-Scale)</span>
                     </label>
                     <button
                       type="button"
                       onClick={() => setShowAutoScaleSettings((v) => !v)}
-                      className="px-2.5 py-1 text-xs rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                      className="px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                     >
                       {showAutoScaleSettings ? 'Zwiń konfigurację' : 'Konfiguruj progi OOM i tokenów'}
                     </button>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted-ink">
                   {activeGov.adaptationReason}
                 </p>
 
                 {showAutoScaleSettings && (
                   <form
                     onSubmit={handleSaveAutoScaleSettings}
-                    className="pt-3 border-t border-slate-200 space-y-3"
+                    className="pt-3 border-t border-line space-y-3"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div>
                         <label
                           htmlFor="autoscale-max-ceiling"
-                          className="block text-[11px] font-medium text-slate-700 mb-1"
+                          className="block text-[11px] font-medium text-ink mb-1"
                         >
                           Maks. instancje równoległe (1–6)
                         </label>
@@ -3961,14 +3961,14 @@ export function DojoRunsView({
                           max={6}
                           value={draftMaxConcurrencyCeiling}
                           onChange={(e) => setDraftMaxConcurrencyCeiling(Number.parseInt(e.target.value, 10) || 4)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor="autoscale-min-ram"
-                          className="block text-[11px] font-medium text-slate-700 mb-1"
+                          className="block text-[11px] font-medium text-ink mb-1"
                         >
                           Rezerwa wolnego RAM przed OOM (MB)
                         </label>
@@ -3980,14 +3980,14 @@ export function DojoRunsView({
                           step={32}
                           value={draftMinAvailableMemoryMb}
                           onChange={(e) => setDraftMinAvailableMemoryMb(Number.parseInt(e.target.value, 10) || 256)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor="autoscale-token-budget"
-                          className="block text-[11px] font-medium text-slate-700 mb-1"
+                          className="block text-[11px] font-medium text-ink mb-1"
                         >
                           Równoległy budżet tokenów (tok)
                         </label>
@@ -3999,14 +3999,14 @@ export function DojoRunsView({
                           step={6000}
                           value={draftMaxParallelTokenBudget}
                           onChange={(e) => setDraftMaxParallelTokenBudget(Number.parseInt(e.target.value, 10) || 96000)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor="autoscale-mem-pct"
-                          className="block text-[11px] font-medium text-slate-700 mb-1"
+                          className="block text-[11px] font-medium text-ink mb-1"
                         >
                           Próg utylizacji pamięci RAM (30–98%)
                         </label>
@@ -4017,7 +4017,7 @@ export function DojoRunsView({
                           max={98}
                           value={draftMemoryThresholdPct}
                           onChange={(e) => setDraftMemoryThresholdPct(Number.parseInt(e.target.value, 10) || 82)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
                         />
                       </div>
                     </div>
@@ -4028,7 +4028,7 @@ export function DojoRunsView({
                           type="button"
                           disabled={autoScaleBusy}
                           onClick={() => void handleSimulateAutoScaleLoad('oom_ram')}
-                          className="px-2.5 py-1 text-[11px] rounded-md border border-amber-400/70 text-amber-800 hover:bg-amber-50/60 cursor-pointer"
+                          className="px-2.5 py-1 text-[11px] rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
                         >
                           Testuj ochronę OOM (niski RAM)
                         </button>
@@ -4036,7 +4036,7 @@ export function DojoRunsView({
                           type="button"
                           disabled={autoScaleBusy}
                           onClick={() => void handleSimulateAutoScaleLoad('token_budget')}
-                          className="px-2.5 py-1 text-[11px] rounded-md border border-amber-400/70 text-amber-800 hover:bg-amber-50/60 cursor-pointer"
+                          className="px-2.5 py-1 text-[11px] rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
                         >
                           Testuj przeciążenie budżetu tokenów
                         </button>
@@ -4044,7 +4044,7 @@ export function DojoRunsView({
                           <button
                             type="button"
                             onClick={() => void handleSimulateAutoScaleLoad('reset')}
-                            className="px-2.5 py-1 text-[11px] rounded-md border border-slate-300 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            className="px-2.5 py-1 text-[11px] rounded-md border border-line text-ink hover:bg-raised cursor-pointer"
                           >
                             Przywróć odczyt rzeczywisty
                           </button>
@@ -4054,7 +4054,7 @@ export function DojoRunsView({
                       <button
                         type="submit"
                         disabled={autoScaleBusy}
-                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                       >
                         Zapisz progi Auto-Scale
                       </button>
@@ -4069,11 +4069,11 @@ export function DojoRunsView({
           {showNewForm && (
             <form
               onSubmit={handleStartRun}
-              className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
+              className="bg-surface border border-line rounded-lg p-5 space-y-4"
             >
               <h2 className="text-sm font-semibold">Konfiguracja procesu agentowego (z kontrolą budżetu i zgód)</h2>
               {draftBannerLabel && (
-                <div className="p-2.5 rounded-md border border-blue-300 bg-blue-50/70 text-xs text-blue-800 flex items-center justify-between gap-2">
+                <div className="p-2.5 rounded-md border border-accent bg-accent-soft/70 text-xs text-accent flex items-center justify-between gap-2">
                   <span>
                     Wstępnie wypełniono formularz ze źródła: <strong>{draftBannerLabel}</strong>
                     {activeSourceForkId ? ` (powiązanie z forkiem: ${activeSourceForkId})` : ''}
@@ -4092,7 +4092,7 @@ export function DojoRunsView({
               )}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label htmlFor="run-title" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="run-title" className="block text-xs font-medium text-ink mb-1">
                     Nazwa zadania
                   </label>
                   <input
@@ -4100,12 +4100,12 @@ export function DojoRunsView({
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="run-skill" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="run-skill" className="block text-xs font-medium text-ink mb-1">
                     Aktywny skill (procedura)
                   </label>
                   <select
@@ -4115,7 +4115,7 @@ export function DojoRunsView({
                       setChosenSkill(e.target.value)
                       setChosenVersion('latest')
                     }}
-                    className="w-full px-3 py-2 text-sm rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line"
                   >
                     <option value="">(Brak przypiętego skilla)</option>
                     {skills.map((s) => (
@@ -4127,7 +4127,7 @@ export function DojoRunsView({
                 </div>
 
                 <div>
-                  <label htmlFor="run-version" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="run-version" className="block text-xs font-medium text-ink mb-1">
                     Przypięta wersja skilla
                   </label>
                   <select
@@ -4135,7 +4135,7 @@ export function DojoRunsView({
                     value={chosenVersion}
                     disabled={!chosenSkill}
                     onChange={(e) => setChosenVersion(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-md bg-slate-50 border border-slate-300 font-mono disabled:opacity-50"
+                    className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line font-mono disabled:opacity-50"
                   >
                     <option value="latest">Najnowsza aktywna</option>
                     {skillVersions.map((v) => (
@@ -4150,13 +4150,13 @@ export function DojoRunsView({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label htmlFor="run-persona" className="block text-xs font-medium text-slate-700">
+                    <label htmlFor="run-persona" className="block text-xs font-medium text-ink">
                       Archetyp Behawioralny (Agent Persona Modeler YAML)
                     </label>
                     <button
                       type="button"
                       onClick={() => setMode('personas')}
-                      className="text-[11px] text-blue-600 hover:underline cursor-pointer"
+                      className="text-[11px] text-accent hover:underline cursor-pointer"
                     >
                       Edytuj szablony YAML →
                     </button>
@@ -4165,7 +4165,7 @@ export function DojoRunsView({
                     id="run-persona"
                     value={chosenPersonaSlug}
                     onChange={(e) => setChosenPersonaSlug(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line"
                   >
                     <option value="">
                       Auto-Inject Domyślny ({personaReport?.activeDefaultPersona?.name ?? 'Conservative Debugger'})
@@ -4180,13 +4180,13 @@ export function DojoRunsView({
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label htmlFor="run-provider" className="block text-xs font-medium text-slate-700">
+                    <label htmlFor="run-provider" className="block text-xs font-medium text-ink">
                       Dostawca AI (Inference API)
                     </label>
                     <button
                       type="button"
                       onClick={() => onNavigate('inference')}
-                      className="text-[11px] text-blue-600 hover:underline cursor-pointer"
+                      className="text-[11px] text-accent hover:underline cursor-pointer"
                     >
                       Zarządzaj dostawcami →
                     </button>
@@ -4198,7 +4198,7 @@ export function DojoRunsView({
                       setSelectedProviderId(e.target.value)
                       setSelectedModel('')
                     }}
-                    className="w-full px-3 py-2 text-sm rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line"
                   >
                     <option value="">
                       Domyślny dostawca ({inferenceProviders.find((p) => p.id === defaultProviderId)?.name ?? 'Gemini'})
@@ -4215,7 +4215,7 @@ export function DojoRunsView({
                 </div>
 
                 <div>
-                  <label htmlFor="run-model" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="run-model" className="block text-xs font-medium text-ink mb-1">
                     Model (opcjonalne nadpisanie)
                   </label>
                   <input
@@ -4225,7 +4225,7 @@ export function DojoRunsView({
                     value={selectedModel}
                     onChange={(e) => setSelectedModel(e.target.value)}
                     placeholder={activeSelectedProvider?.defaultModel || 'domyślny model dostawcy'}
-                    className="w-full px-3 py-2 text-sm font-mono rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-3 py-2 text-sm font-mono rounded-md bg-raised border border-line"
                   />
                   <datalist id="dojo-provider-models">
                     {activeSelectedProvider && (
@@ -4244,7 +4244,7 @@ export function DojoRunsView({
 
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                  <label htmlFor="run-prompt" className="block text-xs font-medium text-slate-700">
+                  <label htmlFor="run-prompt" className="block text-xs font-medium text-ink">
                     Polecenie wejściowe zadania
                   </label>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -4252,7 +4252,7 @@ export function DojoRunsView({
                       type="button"
                       disabled={skillSuggestionLoading || !prompt.trim()}
                       onClick={() => void handleAnalyzeSkillSuggestions()}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-indigo-300 text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-accent text-accent hover:bg-accent-soft disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       {skillSuggestionLoading
@@ -4262,7 +4262,7 @@ export function DojoRunsView({
                     <button
                       type="button"
                       onClick={() => setMode('multimodal-drift')}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-emerald-300 text-emerald-700 hover:bg-emerald-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-ok text-ok hover:bg-ok-soft whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <FileCode2 className="w-3.5 h-3.5" />
                       Multi-Modal Grounders (Kamera / Schowek / PDF)
@@ -4271,7 +4271,7 @@ export function DojoRunsView({
                       type="button"
                       disabled={optimizingPrompt || !prompt.trim()}
                       onClick={() => void handleOptimizeDraftPrompt()}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-blue-300 text-blue-700 hover:bg-blue-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-accent text-accent hover:bg-accent-soft disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       {optimizingPrompt ? 'Analizowanie śladów…' : 'Optymalizuj prompt i grupy ze śladów'}
@@ -4283,31 +4283,31 @@ export function DojoRunsView({
                   rows={inlineOptimization ? 6 : 3}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line"
                 />
                 {inlineOptimization && (
-                  <div className="mt-2 p-3 rounded-md bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                  <div className="mt-2 p-3 rounded-md bg-raised border border-line text-xs space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-medium text-slate-800">
+                      <p className="font-medium text-ink">
                         Zastosowano dyrektywy Trace Auto-Optimizer ({inlineOptimization.result.appliedDirectives.length})
                       </p>
                       <button
                         type="button"
                         onClick={handleRevertInlineOptimization}
-                        className="text-[11px] text-slate-600 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                        className="text-[11px] text-ink hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Cofnij do oryginału
                       </button>
                     </div>
-                    <p className="font-mono tabular-nums text-[11px] text-slate-600">
+                    <p className="font-mono tabular-nums text-[11px] text-ink">
                       Tokeny: {inlineOptimization.result.optimization.estimatedTokensBefore.toLocaleString('pl-PL')} →{' '}
                       {inlineOptimization.result.optimization.estimatedTokensAfter.toLocaleString('pl-PL')} (
-                      <span className="text-emerald-600">
+                      <span className="text-ok">
                         -{inlineOptimization.result.optimization.tokenSavingsPct}%
                       </span>
                       ) · Czas: {inlineOptimization.result.optimization.estimatedDurationMsBefore} →{' '}
                       {inlineOptimization.result.optimization.estimatedDurationMsAfter} ms (
-                      <span className="text-emerald-600">
+                      <span className="text-ok">
                         -{inlineOptimization.result.optimization.speedupPct}%
                       </span>
                       ) · Kotwice pamięci: {inlineOptimization.result.matchedMemories.length}
@@ -4316,7 +4316,7 @@ export function DojoRunsView({
                         : ''}
                     </p>
                     {inlineOptimization.result.matchedMemories.length > 0 && (
-                      <p className="text-[11px] font-mono text-slate-500 truncate">
+                      <p className="text-[11px] font-mono text-muted-ink truncate">
                         Wstrzyknięte klucze: {inlineOptimization.result.matchedMemories.map((m) => m.key).join(', ')}
                       </p>
                     )}
@@ -4326,7 +4326,7 @@ export function DojoRunsView({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                 <div>
-                  <label htmlFor="run-steps" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="run-steps" className="block text-xs font-medium text-ink mb-1">
                     Maksymalna liczba kroków (1–20)
                   </label>
                   <input
@@ -4336,11 +4336,11 @@ export function DojoRunsView({
                     max={20}
                     value={maxSteps}
                     onChange={(e) => setMaxSteps(Number.parseInt(e.target.value, 10) || 6)}
-                    className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-md bg-raised border border-line"
                   />
                 </div>
                 <div>
-                  <label htmlFor="run-tokens" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="run-tokens" className="block text-xs font-medium text-ink mb-1">
                     Budżet tokenów wyjść (500–150000)
                   </label>
                   <input
@@ -4351,7 +4351,7 @@ export function DojoRunsView({
                     step={1000}
                     value={maxTokenBudget}
                     onChange={(e) => setMaxTokenBudget(Number.parseInt(e.target.value, 10) || 24000)}
-                    className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-md bg-raised border border-line"
                   />
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
@@ -4362,7 +4362,7 @@ export function DojoRunsView({
                       setShowSaveTemplatePanel(true)
                       setMode('templates')
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                   >
                     <FileCode2 className="w-3.5 h-3.5" />
                     Zapisz jako szablon JSON
@@ -4370,33 +4370,33 @@ export function DojoRunsView({
                   <button
                     type="button"
                     onClick={() => setShowNewForm(false)}
-                    className="px-4 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                    className="px-4 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                   >
                     Anuluj
                   </button>
                   <button
                     type="submit"
                     disabled={launching}
-                    className="px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                   >
                     {launching ? 'Kolejkowanie…' : 'Uruchom proces'}
                   </button>
                 </div>
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-slate-200">
+              <div className="space-y-2 pt-2 border-t border-line">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-0.5">
-                    <p className="text-xs font-medium text-slate-700">
+                    <p className="text-xs font-medium text-ink">
                       Dozwolone grupy narzędzi MCP w tym uruchomieniu
                     </p>
-                    <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                    <p className="text-[11px] font-mono tabular-nums text-muted-ink">
                       Aktywne grupy: {selectedGroups.length} · Narzędzia: {schemaOverhead.selectedToolsCount} · Szacowany narzut schematu:{' '}
                       <span
                         className={
                           schemaOverhead.isHigh
-                            ? 'text-amber-600 font-semibold'
-                            : 'text-slate-700'
+                            ? 'text-warn font-semibold'
+                            : 'text-ink'
                         }
                       >
                         ~{schemaOverhead.estimatedTokensPerTurn.toLocaleString('pl-PL')} tok/turę
@@ -4408,14 +4408,14 @@ export function DojoRunsView({
                     <button
                       type="button"
                       onClick={() => applyGroupPreset(['memory', 'skills', 'evolution'])}
-                      className="px-2.5 py-1 text-[11px] rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Minimalny (3 grupy)
                     </button>
                     <button
                       type="button"
                       onClick={() => applyGroupPreset(['environment', 'files', 'memory', 'skills', 'sandbox', 'git'])}
-                      className="px-2.5 py-1 text-[11px] rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Audyt + Sandbox + Git
                     </button>
@@ -4424,7 +4424,7 @@ export function DojoRunsView({
                       onClick={() =>
                         applyGroupPreset(['memory', 'skills', 'orchestrator', 'graph', 'tasks', 'handovers'])
                       }
-                      className="px-2.5 py-1 text-[11px] rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Orkiestracja
                     </button>
@@ -4440,8 +4440,8 @@ export function DojoRunsView({
                         onClick={() => toggleGroup(g.group)}
                         className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded-md border transition-colors cursor-pointer ${
                           checked
-                            ? 'bg-blue-600/15 border-blue-500 text-blue-700'
-                            : 'bg-slate-50 border-slate-300 text-slate-500'
+                            ? 'bg-accent/15 border-accent text-accent'
+                            : 'bg-raised border-line text-muted-ink'
                         }`}
                       >
                         {g.group} ({g.tools.length})
@@ -4454,29 +4454,29 @@ export function DojoRunsView({
           )}
 
           {/* Dojo Skill Suggestion Engine (Universal Registry Unutilized MCP Tools & Skills) */}
-          <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+          <div className="bg-surface border border-line rounded-lg p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
-                  <span className="font-semibold text-slate-900">
+                  <Sparkles className="w-4 h-4 text-accent shrink-0" />
+                  <span className="font-semibold text-ink">
                     Dojo Skill Suggestion Engine (Niewykorzystane Narzędzia MCP z Universal Registry)
                   </span>
                   {skillSuggestionReport && (
                     <>
-                      <span aria-hidden="true" className="text-slate-400">·</span>
-                      <span className="font-mono tabular-nums text-emerald-600 font-semibold">
+                      <span aria-hidden="true" className="text-muted-ink">·</span>
+                      <span className="font-mono tabular-nums text-ok font-semibold">
                         +{skillSuggestionReport.recommendedDojoPatch.combinedSuccessRateLiftPct}% prognozowany wzrost skuteczności
                       </span>
-                      <span aria-hidden="true" className="text-slate-400">·</span>
-                      <span className="font-mono tabular-nums text-slate-500">
+                      <span aria-hidden="true" className="text-muted-ink">·</span>
+                      <span className="font-mono tabular-nums text-muted-ink">
                         {skillSuggestionReport.suggestedMcpTools.length} sugerowanych narzędzi MCP ·{' '}
                         {skillSuggestionReport.alreadyUtilizedMcpTools.length} już użytych
                       </span>
                     </>
                   )}
                 </div>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-ink">
                   Analizuje opis bieżącego zadania Dojo, odfiltrowuje narzędzia już wykorzystane przez agenta i rekomenduje najwyżej oceniane narzędzia MCP oraz skille z Universal Registry zwiększające szanse powodzenia.
                 </p>
               </div>
@@ -4492,7 +4492,7 @@ export function DojoRunsView({
                         : undefined,
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${skillSuggestionLoading ? 'animate-spin' : ''}`} />
                   {skillSuggestionLoading ? 'Analizowanie zadania…' : 'Analizuj opis zadania'}
@@ -4502,7 +4502,7 @@ export function DojoRunsView({
                     type="button"
                     disabled={skillSuggestionApplying}
                     onClick={() => void handleApplySkillSuggestion()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     {skillSuggestionApplying
@@ -4513,7 +4513,7 @@ export function DojoRunsView({
                 <button
                   type="button"
                   onClick={() => setShowSkillSuggestionPanel((v) => !v)}
-                  className="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                  className="px-2.5 py-1.5 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                 >
                   {showSkillSuggestionPanel ? 'Zwiń' : 'Rozwiń sugestie'}
                 </button>
@@ -4521,16 +4521,16 @@ export function DojoRunsView({
             </div>
 
             {lastSkillSuggestionReceipt && (
-              <div className="p-2.5 rounded-md bg-emerald-50/70 border border-emerald-300 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div className="p-2.5 rounded-md bg-ok-soft/70 border border-ok text-xs flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
-                  <span className="font-semibold text-emerald-900">
+                  <span className="font-semibold text-ok">
                     Wdrożono sugestię Universal Registry:{' '}
                     <code className="font-mono">
                       {lastSkillSuggestionReceipt.adoptedSkillSlug ?? 'unutilized-mcp-tools'}
                     </code>{' '}
                     (+{lastSkillSuggestionReceipt.estimatedSuccessRateLiftPct}% est. lift)
                   </span>
-                  <p className="text-[11px] font-mono tabular-nums text-emerald-800">
+                  <p className="text-[11px] font-mono tabular-nums text-ok">
                     Zaadoptowane narzędzia MCP: {lastSkillSuggestionReceipt.adoptedMcpTools.join(', ')} · Pokwitowanie SHA-256:{' '}
                     {lastSkillSuggestionReceipt.receiptSha256.slice(0, 16)}…
                   </p>
@@ -4538,7 +4538,7 @@ export function DojoRunsView({
                 <button
                   type="button"
                   onClick={() => setLastSkillSuggestionReceipt(null)}
-                  className="text-[11px] text-emerald-800 underline cursor-pointer"
+                  className="text-[11px] text-ok underline cursor-pointer"
                 >
                   Ukryj
                 </button>
@@ -4546,8 +4546,8 @@ export function DojoRunsView({
             )}
 
             {showSkillSuggestionPanel && skillSuggestionReport && (
-              <div className="pt-2 border-t border-slate-200 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500">
+              <div className="pt-2 border-t border-line space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-muted-ink">
                   <span>
                     Wykryte domeny zadania: {skillSuggestionReport.detectedTaskDomains.join(', ')}
                   </span>
@@ -4564,35 +4564,35 @@ export function DojoRunsView({
                   {skillSuggestionReport.suggestedMcpTools.map((toolSug) => (
                     <div
                       key={toolSug.toolName}
-                      className="p-3 rounded-md bg-slate-50 border border-slate-200 flex flex-col justify-between gap-2.5"
+                      className="p-3 rounded-md bg-raised border border-line flex flex-col justify-between gap-2.5"
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <code className="text-xs font-mono font-semibold text-indigo-700">
+                            <code className="text-xs font-mono font-semibold text-accent">
                               {toolSug.toolName}
                             </code>
-                            <span className="block text-[10px] font-mono text-slate-500">
+                            <span className="block text-[10px] font-mono text-muted-ink">
                               grupa: {toolSug.toolGroup} · skill: {toolSug.sourceSkillSlug}@{toolSug.sourceSkillSemver}
                             </span>
                           </div>
                           <div className="text-right font-mono tabular-nums shrink-0">
-                            <span className="text-xs font-semibold text-emerald-600 block">
+                            <span className="text-xs font-semibold text-ok block">
                               +{toolSug.estimatedSuccessRateLiftPct}% sukcesu
                             </span>
-                            <span className="text-[10px] text-slate-500">
+                            <span className="text-[10px] text-muted-ink">
                               trafność: {toolSug.relevanceScorePct}%
                             </span>
                           </div>
                         </div>
 
-                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                        <p className="text-[11px] text-ink leading-relaxed">
                           {toolSug.whySuggested}
                         </p>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono tabular-nums text-slate-500">
+                      <div className="pt-2 border-t border-line/80 flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono tabular-nums text-muted-ink">
                           Hist. skuteczność: {toolSug.historicalSuccessRatePct}% · Oszczędność: ~{toolSug.avgTokensSaved} tok
                         </span>
                         <button
@@ -4605,7 +4605,7 @@ export function DojoRunsView({
                               injectDirectiveIntoPrompt: true,
                             })
                           }
-                          className="px-2.5 py-1 text-[11px] font-medium rounded bg-indigo-600/15 border border-indigo-500/60 text-indigo-700 hover:bg-indigo-600/25 whitespace-nowrap cursor-pointer"
+                          className="px-2.5 py-1 text-[11px] font-medium rounded bg-accent/15 border border-accent/60 text-accent hover:bg-accent/25 whitespace-nowrap cursor-pointer"
                         >
                           + Dodaj do zadania
                         </button>
@@ -4619,16 +4619,16 @@ export function DojoRunsView({
 
           {/* Master-Detail Flow: Runs List -> Selected Run Lifecycle, Logs & Evidence */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="p-4 border-b border-slate-200 space-y-3">
+            <div className="lg:col-span-5 bg-surface border border-line rounded-lg overflow-hidden">
+              <div className="p-4 border-b border-line space-y-3">
                 <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <Search className="w-4 h-4 text-muted-ink absolute left-3 top-2.5 pointer-events-none" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Szukaj po tytule, ID lub skillu…"
-                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -4639,8 +4639,8 @@ export function DojoRunsView({
                       onClick={() => setStatusFilter(st.value)}
                       className={`px-2.5 py-1 text-xs rounded-md transition-colors cursor-pointer ${
                         statusFilter === st.value
-                          ? 'bg-slate-900 text-white font-medium'
-                          : 'text-slate-600 hover:bg-slate-100'
+                          ? 'bg-raised text-on-accent font-medium'
+                          : 'text-ink hover:bg-raised'
                       }`}
                     >
                       {st.label}
@@ -4652,24 +4652,24 @@ export function DojoRunsView({
               {loading ? (
                 <div className="p-4 space-y-2">
                   {[1, 2, 3].map((n) => (
-                    <div key={n} className="h-14 rounded bg-slate-100 animate-pulse" />
+                    <div key={n} className="h-14 rounded bg-raised animate-pulse" />
                   ))}
                 </div>
               ) : error ? (
-                <div className="p-5 text-xs text-red-600">{error}</div>
+                <div className="p-5 text-xs text-danger">{error}</div>
               ) : runs.length === 0 ? (
-                <div className="p-6 text-xs text-slate-500 space-y-3">
+                <div className="p-6 text-xs text-muted-ink space-y-3">
                   <p>Brak uruchomionych procesów w Poligonie.</p>
                   <button
                     type="button"
                     onClick={() => setShowNewForm(true)}
-                    className="px-3 py-1.5 rounded-md bg-blue-600 text-white font-medium cursor-pointer"
+                    className="px-3 py-1.5 rounded-md bg-accent text-on-accent font-medium cursor-pointer"
                   >
                     Uruchom pierwsze zadanie
                   </button>
                 </div>
               ) : filteredRuns.length === 0 ? (
-                <div className="p-6 text-xs text-slate-500 space-y-2">
+                <div className="p-6 text-xs text-muted-ink space-y-2">
                   <p>Brak procesów pasujących do aktualnego filtra.</p>
                   <button
                     type="button"
@@ -4677,13 +4677,13 @@ export function DojoRunsView({
                       setSearchQuery('')
                       setStatusFilter('all')
                     }}
-                    className="text-blue-600 underline cursor-pointer"
+                    className="text-accent underline cursor-pointer"
                   >
                     Wyczyść filtry
                   </button>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-200 max-h-[600px] overflow-y-auto">
+                <div className="divide-y divide-line max-h-[600px] overflow-y-auto">
                   {filteredRuns.map((run) => {
                     const active = run.id === selectedRunId
                     return (
@@ -4695,16 +4695,16 @@ export function DojoRunsView({
                           setStickToBottom(true)
                         }}
                         className={`w-full px-4 py-3.5 text-left transition-colors cursor-pointer ${
-                          active ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                          active ? 'bg-accent-soft/70' : 'hover:bg-raised'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-xs font-semibold line-clamp-1">{run.title}</p>
-                          <span className="text-[11px] font-mono tabular-nums shrink-0 text-slate-500">
+                          <span className="text-[11px] font-mono tabular-nums shrink-0 text-muted-ink">
                             {run.status}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-1 truncate">
+                        <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1 truncate">
                           {run.id} · kroki {run.stepsUsed}/{run.maxSteps} · {run.tokensUsed} tok
                           {run.model ? ` · ${run.model}` : ''}
                         </p>
@@ -4718,15 +4718,15 @@ export function DojoRunsView({
             {/* Selected Run Detail */}
             <div className="lg:col-span-7 space-y-4">
               {detailLoading && !selectedDetail ? (
-                <div className="p-6 rounded-lg bg-white border border-slate-200 space-y-3">
-                  <div className="h-6 w-2/3 rounded bg-slate-100 animate-pulse" />
-                  <div className="h-4 w-1/2 rounded bg-slate-100 animate-pulse" />
-                  <div className="h-48 rounded bg-slate-100 animate-pulse" />
+                <div className="p-6 rounded-lg bg-surface border border-line space-y-3">
+                  <div className="h-6 w-2/3 rounded bg-raised animate-pulse" />
+                  <div className="h-4 w-1/2 rounded bg-raised animate-pulse" />
+                  <div className="h-48 rounded bg-raised animate-pulse" />
                 </div>
               ) : detailError && !selectedDetail ? (
                 <div
                   role="alert"
-                  className="p-6 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 space-y-3"
+                  className="p-6 rounded-lg bg-danger-soft border border-danger-soft text-xs text-danger space-y-3"
                 >
                   <div className="flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -4739,22 +4739,22 @@ export function DojoRunsView({
                     <button
                       type="button"
                       onClick={() => void loadRunDetail(selectedRunId, false)}
-                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent cursor-pointer"
                     >
                       Ponów ładowanie szczegółów
                     </button>
                   )}
                 </div>
               ) : !selectedDetail ? (
-                <div className="p-8 rounded-lg bg-white border border-slate-200 text-sm text-slate-500">
+                <div className="p-8 rounded-lg bg-surface border border-line text-sm text-muted-ink">
                   Wybierz uruchomienie z listy po lewej stronie lub skonfiguruj nowy scenariusz w Poligonie.
                 </div>
               ) : (
-                <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+                <div className="bg-surface border border-line rounded-lg p-5 space-y-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
                     <div className="space-y-1.5 min-w-0">
                       <h2 className="text-base font-semibold break-words">{selectedDetail.run.title}</h2>
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-slate-500">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-muted-ink">
                         <span className="break-all">ID: {selectedDetail.run.id}</span>
                         <button
                           type="button"
@@ -4764,7 +4764,7 @@ export function DojoRunsView({
                               setTimeout(() => setCopiedIdKey(null), 1500)
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 text-[11px] hover:bg-slate-100 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line text-[11px] hover:bg-raised cursor-pointer"
                           title="Kopiuj pełne ID uruchomienia"
                         >
                           {copiedIdKey === 'runId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
@@ -4780,15 +4780,15 @@ export function DojoRunsView({
                               setTimeout(() => setCopiedIdKey(null), 1500)
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 text-[11px] hover:bg-slate-100 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line text-[11px] hover:bg-raised cursor-pointer"
                           title="Kopiuj pełne ID sesji"
                         >
                           {copiedIdKey === 'sessionId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                           {copiedIdKey === 'sessionId' ? 'Skopiowano' : 'Kopiuj sesję'}
                         </button>
                       </div>
-                      <p className="text-xs font-mono tabular-nums text-slate-500">
-                        Stan: <strong className="text-slate-900">{selectedDetail.run.status}</strong> ·
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
+                        Stan: <strong className="text-ink">{selectedDetail.run.status}</strong> ·
                         Kroki: {selectedDetail.run.stepsUsed}/{selectedDetail.run.maxSteps} · Tokeny wyjść:{' '}
                         {selectedDetail.run.tokensUsed}/{selectedDetail.run.maxTokenBudget} · Start:{' '}
                         {formatTimestamp(selectedDetail.run.startedAt ?? selectedDetail.run.createdAt)}
@@ -4808,7 +4808,7 @@ export function DojoRunsView({
                       <button
                         type="button"
                         onClick={() => setShowExportSessionReportModal(true)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                         title="Pobierz raport audytowy sesji Dojo jako PDF 1.4 lub Markdown"
                       >
                         <Download className="w-3.5 h-3.5" /> Eksportuj Raport (PDF / MD)
@@ -4817,9 +4817,9 @@ export function DojoRunsView({
                       <button
                         type="button"
                         onClick={() => onNavigate('timeline', selectedDetail.run.sessionId)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                       >
-                        <History className="w-3.5 h-3.5 text-blue-600" /> Oś czasu
+                        <History className="w-3.5 h-3.5 text-accent" /> Oś czasu
                       </button>
 
                       <button
@@ -4828,23 +4828,23 @@ export function DojoRunsView({
                           setProfilerRunId(selectedDetail.run.id)
                           setMode('profiler')
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                       >
-                        <Activity className="w-3.5 h-3.5 text-blue-600" /> Profiluj przebieg
+                        <Activity className="w-3.5 h-3.5 text-accent" /> Profiluj przebieg
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setMode('multimodal-drift')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                       >
-                        <ShieldAlert className="w-3.5 h-3.5 text-amber-600" /> Drift Detector
+                        <ShieldAlert className="w-3.5 h-3.5 text-warn" /> Drift Detector
                       </button>
 
                       <button
                         type="button"
                         onClick={() => void loadRunDetail(selectedDetail.run.id, false)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${detailLoading ? 'animate-spin' : ''}`} /> Synchronizuj
                       </button>
@@ -4854,7 +4854,7 @@ export function DojoRunsView({
                           type="button"
                           disabled={selectedDetail.run.status === 'cancelling'}
                           onClick={() => handleCancelRun(selectedDetail.run.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-red-600 hover:bg-red-500 text-white disabled:opacity-60 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:opacity-60 cursor-pointer"
                         >
                           <Square className="w-3.5 h-3.5" />
                           {selectedDetail.run.status === 'cancelling' ? 'Zatrzymywanie (cancelling)…' : 'Anuluj proces'}
@@ -4864,9 +4864,9 @@ export function DojoRunsView({
                       <button
                         type="button"
                         onClick={() => onNavigate('heatmap')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                       >
-                        <Flame className="w-3.5 h-3.5 text-amber-500" /> Mapa ciepła
+                        <Flame className="w-3.5 h-3.5 text-warn" /> Mapa ciepła
                       </button>
 
                       {['succeeded', 'failed', 'cancelled', 'timed_out'].includes(selectedDetail.run.status) && (
@@ -4874,7 +4874,7 @@ export function DojoRunsView({
                           type="button"
                           disabled={generatingReflection}
                           onClick={() => handleGenerateReflection(selectedDetail.run.sessionId)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           {generatingReflection ? 'Analiza…' : 'Refleksja z sesji'}
@@ -4885,33 +4885,33 @@ export function DojoRunsView({
 
                   {/* Separated Verification Status, Eval Assertions, Reflections & Spilled Artifacts Summary */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1">
-                      <span className="text-slate-500 block">Asercje ewaluacyjne (Eval Suite)</span>
+                    <div className="p-3 rounded-md bg-raised border border-line space-y-1">
+                      <span className="text-muted-ink block">Asercje ewaluacyjne (Eval Suite)</span>
                       {selectedDetail.evalRuns && selectedDetail.evalRuns.length > 0 ? (
                         <div>
                           <p
                             className={`font-mono font-semibold ${
                               selectedDetail.evalRuns[0]!.passed
-                                ? 'text-emerald-600'
-                                : 'text-amber-600'
+                                ? 'text-ok'
+                                : 'text-warn'
                             }`}
                           >
                             {selectedDetail.evalRuns[0]!.passed ? 'VERIFIED PASS' : 'ASSERTION FAIL'} (
                             {selectedDetail.evalRuns[0]!.passedAssertions}/{selectedDetail.evalRuns[0]!.totalAssertions} asercji)
                           </p>
-                          <p className="text-[11px] text-slate-500 truncate">
+                          <p className="text-[11px] text-muted-ink truncate">
                             Suite: {selectedDetail.evalRuns[0]!.suiteName}
                           </p>
                         </div>
                       ) : (
-                        <p className="font-mono text-slate-600">
+                        <p className="font-mono text-ink">
                           Brak przypiętego benchmarku (uruchomienie ad-hoc)
                         </p>
                       )}
                     </div>
 
-                    <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1">
-                      <span className="text-slate-500 block">Raporty refleksji i weryfikacji</span>
+                    <div className="p-3 rounded-md bg-raised border border-line space-y-1">
+                      <span className="text-muted-ink block">Raporty refleksji i weryfikacji</span>
                       {selectedDetail.reflections && selectedDetail.reflections.length > 0 ? (
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
@@ -4919,7 +4919,7 @@ export function DojoRunsView({
                               waga: {selectedDetail.reflections[0]!.severity} · status:{' '}
                               {selectedDetail.reflections[0]!.verificationStatus}
                             </p>
-                            <p className="text-[11px] text-slate-500 font-mono">
+                            <p className="text-[11px] text-muted-ink font-mono">
                               pewność: {selectedDetail.reflections[0]!.confidence} · dowody:{' '}
                               {selectedDetail.reflections[0]!.evidence.length}
                             </p>
@@ -4927,20 +4927,20 @@ export function DojoRunsView({
                           <button
                             type="button"
                             onClick={() => onNavigate('reflections', selectedDetail.reflections![0]!.id)}
-                            className="text-blue-600 hover:underline shrink-0 cursor-pointer"
+                            className="text-accent hover:underline shrink-0 cursor-pointer"
                           >
                             Otwórz →
                           </button>
                         </div>
                       ) : (
-                        <p className="font-mono text-slate-600">
+                        <p className="font-mono text-ink">
                           Brak raportu — użyj „Refleksja z sesji”
                         </p>
                       )}
                     </div>
 
-                    <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1">
-                      <span className="text-slate-500 block">Dowody i artefakty SHA-256</span>
+                    <div className="p-3 rounded-md bg-raised border border-line space-y-1">
+                      <span className="text-muted-ink block">Dowody i artefakty SHA-256</span>
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-mono font-semibold">
                           {selectedDetail.traces.length} śladów · {selectedDetail.artifacts?.length ?? 0} artefaktów
@@ -4956,13 +4956,13 @@ export function DojoRunsView({
                                 artifactId: selectedDetail.artifacts![0]!.id,
                               })
                             }
-                            className="inline-flex items-center gap-1 text-emerald-600 hover:underline shrink-0 cursor-pointer"
+                            className="inline-flex items-center gap-1 text-ok hover:underline shrink-0 cursor-pointer"
                           >
                             <FileCode2 className="w-3.5 h-3.5" /> Artefakty
                           </button>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500 font-mono">
+                      <p className="text-[11px] text-muted-ink font-mono">
                         Kroki z dowodem: {selectedDetail.run.steps.filter((s) => s.traceId || s.outputExcerpt).length}
                       </p>
                     </div>
@@ -4970,10 +4970,10 @@ export function DojoRunsView({
 
                   {/* Signed Auto-Snapshot Checkpoint Banner when milestone recorded */}
                   {selectedDetail.snapshots && selectedDetail.snapshots.length > 0 && (
-                    <div className="p-3 rounded-md bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="p-3 rounded-md bg-raised border border-line flex flex-wrap items-center justify-between gap-3 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
-                        <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span className="truncate font-mono text-[11px] text-slate-700">
+                        <Lock className="w-4 h-4 text-ok shrink-0" />
+                        <span className="truncate font-mono text-[11px] text-ink">
                           Podpisany Auto-Snapshot Ed25519: {selectedDetail.snapshots[0]!.id} · root{' '}
                           {selectedDetail.snapshots[0]!.envelope.stateRootHash.slice(0, 14)}…
                         </span>
@@ -4981,7 +4981,7 @@ export function DojoRunsView({
                       <button
                         type="button"
                         onClick={() => onNavigate('workspace', selectedDetail.snapshots![0]!.id)}
-                        className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap cursor-pointer"
+                        className="text-xs font-medium text-accent hover:underline whitespace-nowrap cursor-pointer"
                       >
                         Sprawdź podpis / przywróć
                       </button>
@@ -4990,17 +4990,17 @@ export function DojoRunsView({
 
                   {/* Inline Approval Gate if awaiting_approval */}
                   {selectedDetail.run.status === 'awaiting_approval' && selectedDetail.run.pendingApprovalId && (
-                    <div className="p-4 rounded-md bg-amber-50 border border-amber-300 space-y-3">
+                    <div className="p-4 rounded-md bg-warn-soft border border-warn space-y-3">
                       <div className="flex items-start gap-2.5">
-                        <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                        <ShieldAlert className="w-5 h-5 text-warn shrink-0 mt-0.5" />
                         <div className="text-xs space-y-1">
-                          <p className="font-semibold text-slate-900">
+                          <p className="font-semibold text-ink">
                             Proces wstrzymany na Bramce Zgód ({selectedDetail.run.pendingApprovalId})
                           </p>
                           {selectedDetail.approvals
                             .filter((a) => a.id === selectedDetail.run.pendingApprovalId)
                             .map((a) => (
-                              <div key={a.id} className="space-y-1 text-slate-700">
+                              <div key={a.id} className="space-y-1 text-ink">
                                 <p>{a.reason}</p>
                                 <p className="font-mono break-all">
                                   Narzędzie: {a.tool} · Skrót parametrów: {a.paramsHash.slice(0, 16)} · Argumenty: {a.argsSummary}
@@ -5013,14 +5013,14 @@ export function DojoRunsView({
                         <button
                           type="button"
                           onClick={() => handleInlineApproval(selectedDetail.run.pendingApprovalId!, 'approved')}
-                          className="px-3 py-1.5 text-xs font-medium rounded-md bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent cursor-pointer"
                         >
                           Zatwierdź i wznów wykonanie
                         </button>
                         <button
                           type="button"
                           onClick={() => handleInlineApproval(selectedDetail.run.pendingApprovalId!, 'rejected')}
-                          className="px-3 py-1.5 text-xs font-medium rounded-md bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent cursor-pointer"
                         >
                           Odrzuć wywołanie narzędzia
                         </button>
@@ -5030,7 +5030,7 @@ export function DojoRunsView({
 
                   {/* Error / Budget Exceeded Notice */}
                   {selectedDetail.run.errorReason && (
-                    <div className="p-3.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+                    <div className="p-3.5 rounded-md bg-danger-soft border border-danger-soft text-xs text-danger flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <div>
                         <p className="font-semibold">
@@ -5042,15 +5042,15 @@ export function DojoRunsView({
                   )}
 
                   {/* Prompt */}
-                  <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs">
-                    <span className="font-semibold text-slate-700">Zadanie wejściowe: </span>
-                    <span className="text-slate-600 whitespace-pre-wrap">{selectedDetail.run.prompt}</span>
+                  <div className="p-3 rounded-md bg-raised border border-line text-xs">
+                    <span className="font-semibold text-ink">Zadanie wejściowe: </span>
+                    <span className="text-ink whitespace-pre-wrap">{selectedDetail.run.prompt}</span>
                   </div>
 
                   {/* Searchable & Copyable Step Log Stream */}
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-xs font-semibold text-slate-700">
+                      <h3 className="text-xs font-semibold text-ink">
                         Dziennik kroków procesu i materiał dowodowy ({filteredSteps.length})
                       </h3>
                       <div className="flex items-center gap-2">
@@ -5059,7 +5059,7 @@ export function DojoRunsView({
                           value={stepSearch}
                           onChange={(e) => setStepSearch(e.target.value)}
                           placeholder="Filtruj logi…"
-                          className="px-2.5 py-1 text-xs rounded-md bg-slate-50 border border-slate-300"
+                          className="px-2.5 py-1 text-xs rounded-md bg-raised border border-line"
                         />
                         <button
                           type="button"
@@ -5072,7 +5072,7 @@ export function DojoRunsView({
                               setTimeout(() => setCopiedLog(false), 2000)
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                         >
                           {copiedLog ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                           {copiedLog ? 'Skopiowano' : 'Kopiuj log'}
@@ -5083,10 +5083,10 @@ export function DojoRunsView({
                     <div
                       ref={logContainerRef}
                       onScroll={handleLogScroll}
-                      className="max-h-[400px] overflow-y-auto rounded-md bg-slate-900 text-slate-100 p-3.5 space-y-3 font-mono text-xs select-text"
+                      className="max-h-[400px] overflow-y-auto rounded-md bg-raised text-ink p-3.5 space-y-3 font-mono text-xs select-text"
                     >
                       {filteredSteps.length === 0 ? (
-                        <p className="text-slate-400">Brak zarejestrowanych kroków dla bieżącego filtra.</p>
+                        <p className="text-muted-ink">Brak zarejestrowanych kroków dla bieżącego filtra.</p>
                       ) : (
                         filteredSteps.map((step) => {
                           const stepArtifactIds = extractArtifactIdsFromText(step.outputExcerpt, step.argsSummary)
@@ -5095,10 +5095,10 @@ export function DojoRunsView({
                             (step.tool && selectedDetail.traces.find((t) => t.tool === step.tool)) ||
                             null
                           return (
-                            <div key={step.index} className="pb-2.5 border-b border-slate-800 last:border-b-0 space-y-1">
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400">
+                            <div key={step.index} className="pb-2.5 border-b border-line-strong last:border-b-0 space-y-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-muted-ink">
                                 <span>
-                                  #{step.index} · {step.kind} · <strong className="text-slate-100">{step.title}</strong>
+                                  #{step.index} · {step.kind} · <strong className="text-ink">{step.title}</strong>
                                   {step.traceId ? ` · ślad ${step.traceId}` : ''}
                                 </span>
                                 <div className="flex items-center gap-2 shrink-0">
@@ -5129,7 +5129,7 @@ export function DojoRunsView({
                                           artifactId: stepArtifactIds[0] ?? null,
                                         })
                                       }
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-blue-300 text-[11px] font-sans cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-raised hover:bg-raised text-accent text-[11px] font-sans cursor-pointer"
                                     >
                                       <Eye className="w-3 h-3" />
                                       {step.truncated || stepArtifactIds.length > 0 ? 'Pełna treść / Artefakt' : 'Dowód'}
@@ -5138,12 +5138,12 @@ export function DojoRunsView({
                                 </div>
                               </div>
                               {step.argsSummary && (
-                                <pre tabIndex={0} className="mt-1 text-blue-300 whitespace-pre-wrap break-all">
+                                <pre tabIndex={0} className="mt-1 text-accent whitespace-pre-wrap break-all">
                                   args: {step.argsSummary}
                                 </pre>
                               )}
                               {step.outputExcerpt && (
-                                <pre tabIndex={0} className="mt-1 text-slate-300 whitespace-pre-wrap break-words">
+                                <pre tabIndex={0} className="mt-1 text-ink whitespace-pre-wrap break-words">
                                   {step.outputExcerpt}
                                   {step.truncated ? '\n[wyjście skrócone inline — kliknij „Pełna treść / Artefakt”, aby otworzyć widok dedykowany]' : ''}
                                 </pre>
@@ -5163,7 +5163,7 @@ export function DojoRunsView({
                             logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight
                           }
                         }}
-                        className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs text-accent hover:underline cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" /> Wróć do najnowszych zdarzeń
                       </button>
@@ -5172,9 +5172,9 @@ export function DojoRunsView({
 
                   {/* Final AI Synthesis explicitly separated from Raw Trace Evidence */}
                   {selectedDetail.run.finalOutput && (
-                    <div className="space-y-1.5 pt-2 border-t border-slate-200">
+                    <div className="space-y-1.5 pt-2 border-t border-line">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold text-slate-700">
+                        <h3 className="text-xs font-semibold text-ink">
                           Synteza końcowa agenta (interpretacja modelu — oddzielona od surowych śladów MCP)
                         </h3>
                         <button
@@ -5190,57 +5190,57 @@ export function DojoRunsView({
                               rawOutputOrExcerpt: selectedDetail.run.finalOutput,
                             })
                           }
-                          className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs text-accent hover:underline cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" /> Widok dedykowany
                         </button>
                       </div>
-                      <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 text-xs whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+                      <div className="p-3.5 rounded-md bg-raised border border-line text-xs whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
                         {selectedDetail.run.finalOutput}
                       </div>
                     </div>
                   )}
 
                   {/* Raw Protocol Traces with Full Inspector Action */}
-                  <div className="space-y-1.5 pt-2 border-t border-slate-200">
-                    <h3 className="text-xs font-semibold text-slate-700">
+                  <div className="space-y-1.5 pt-2 border-t border-line">
+                    <h3 className="text-xs font-semibold text-ink">
                       Powiązane surowe ślady protokołu MCP ({selectedDetail.traces.length})
                     </h3>
                     {selectedDetail.traces.length === 0 ? (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-ink">
                         Brak zarejestrowanych surowych śladów protokołu dla tej sesji.
                       </p>
                     ) : (
-                      <div className="max-h-52 overflow-y-auto divide-y divide-slate-200 border border-slate-200 rounded-md text-xs font-mono">
+                      <div className="max-h-52 overflow-y-auto divide-y divide-line border border-line rounded-md text-xs font-mono">
                         {selectedDetail.traces.map((tr) => (
                           <div
                             key={tr.id}
-                            className="px-3 py-2 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50"
+                            className="px-3 py-2 flex flex-wrap items-center justify-between gap-3 hover:bg-raised"
                           >
                             <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-slate-900">
+                                <span className="font-semibold text-ink">
                                   {tr.tool ?? tr.kind}
                                 </span>
                                 <span
                                   className={
                                     tr.status === 'error'
-                                      ? 'text-red-600 font-semibold'
-                                      : 'text-emerald-600'
+                                      ? 'text-danger font-semibold'
+                                      : 'text-ok'
                                   }
                                 >
                                   {tr.status}
                                 </span>
-                                <span className="text-slate-500">{tr.id}</span>
+                                <span className="text-muted-ink">{tr.id}</span>
                               </div>
                               {(tr.error || tr.args) && (
-                                <p className="text-[11px] text-slate-500 truncate">
+                                <p className="text-[11px] text-muted-ink truncate">
                                   {tr.error ? `Błąd: ${tr.error}` : `args: ${tr.args}`}
                                 </p>
                               )}
                             </div>
                             <div className="flex items-center gap-2.5 shrink-0">
-                              <span className="tabular-nums text-slate-500">
+                              <span className="tabular-nums text-muted-ink">
                                 {tr.durationMs ?? 0} ms · {tr.tokens ?? 0} tok
                               </span>
                               <button
@@ -5260,7 +5260,7 @@ export function DojoRunsView({
                                     errorText: tr.error ?? null,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 font-sans text-xs text-blue-600 hover:bg-slate-100 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line font-sans text-xs text-accent hover:bg-raised cursor-pointer"
                               >
                                 <Eye className="w-3 h-3" /> Inspekcja
                               </button>

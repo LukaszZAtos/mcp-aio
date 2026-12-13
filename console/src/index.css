@@ -400,6 +400,24 @@
   --font-sans: 'VT323', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --font-display: 'VT323', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
+  /* Semantic colour names. Views use only these; a palette shade never appears. */
+  --color-ink: var(--text);
+  --color-muted-ink: var(--muted);
+  --color-surface: var(--surface);
+  --color-raised: var(--surface-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-accent-soft: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  --color-ok: var(--success);
+  --color-ok-soft: color-mix(in srgb, var(--success) 15%, var(--surface));
+  --color-warn: var(--warn);
+  --color-warn-soft: color-mix(in srgb, var(--warn) 15%, var(--surface));
+  --color-danger: var(--error);
+  --color-danger-soft: color-mix(in srgb, var(--error) 15%, var(--surface));
+  --color-on-accent: var(--ph-ink);
+
   --color-ph: var(--ph);
   --color-ph-dim: var(--ph-dim);
   --color-ph-faint: var(--ph-faint);

@@ -27,26 +27,26 @@ function statusMeta(status: AgentHealthProfile['status']): {
     case 'healthy':
       return {
         label: 'Nominalny',
-        dotClass: 'bg-emerald-500',
-        textClass: 'text-emerald-600',
+        dotClass: 'bg-ok',
+        textClass: 'text-ok',
       }
     case 'degraded':
       return {
         label: 'Ostrzeżenie',
-        dotClass: 'bg-amber-500',
-        textClass: 'text-amber-600',
+        dotClass: 'bg-warn',
+        textClass: 'text-warn',
       }
     case 'critical':
       return {
         label: 'Krytyczny',
-        dotClass: 'bg-red-500',
-        textClass: 'text-red-600',
+        dotClass: 'bg-danger',
+        textClass: 'text-danger',
       }
     default:
       return {
         label: 'Bezczynny',
-        dotClass: 'bg-slate-400',
-        textClass: 'text-slate-500',
+        dotClass: 'bg-raised',
+        textClass: 'text-muted-ink',
       }
   }
 }
@@ -162,17 +162,17 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
       {/* Header & Controls */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+          <h2 className="text-lg font-semibold tracking-tight text-ink">
             Health Dashboard Agentów
           </h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-muted-ink">
             Skuteczność, częstotliwość błędów i statystyki użycia skilli dla poszczególnych agentów w oknie {days} dni.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex rounded-md border border-slate-200 bg-white p-0.5"
+            className="inline-flex rounded-md border border-line bg-surface p-0.5"
             role="group"
             aria-label="Zakres czasu"
           >
@@ -185,8 +185,8 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   onClick={() => setDays(tf.days)}
                   className={`rounded px-2.5 py-1 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
                     active
-                      ? 'bg-blue-600 font-medium text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-accent font-medium text-on-accent'
+                      : 'text-ink hover:text-ink'
                   }`}
                 >
                   {tf.label}
@@ -199,7 +199,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             type="button"
             onClick={() => void fetchHealth()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Odśwież
@@ -208,12 +208,12 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
       </div>
 
       {/* Individual Agent Selector Strip */}
-      <section className="rounded-lg border border-slate-200 bg-white p-4">
+      <section className="rounded-lg border border-line bg-surface p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
-            <Users className="h-3.5 w-3.5 text-slate-400" />
+          <div className="flex items-center gap-2 text-xs font-medium text-ink">
+            <Users className="h-3.5 w-3.5 text-muted-ink" />
             <span>Wybierz agenta</span>
-            <span className="font-mono tabular-nums text-slate-400">
+            <span className="font-mono tabular-nums text-muted-ink">
               · {data?.agents.length ?? 0} wykrytych
             </span>
           </div>
@@ -221,8 +221,8 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             <div className="flex items-center gap-2 text-xs">
               <span className={`inline-block h-2 w-2 rounded-full ${statusInfo.dotClass}`} />
               <span className={`font-medium ${statusInfo.textClass}`}>Status: {statusInfo.label}</span>
-              <span className="text-slate-400">·</span>
-              <span className="font-mono text-[11px] tabular-nums text-slate-500">
+              <span className="text-muted-ink">·</span>
+              <span className="font-mono text-[11px] tabular-nums text-muted-ink">
                 Aktywne dni: {activeDaysCount}/{days}
               </span>
             </div>
@@ -235,12 +235,12 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             onClick={() => setSelectedAgent('all')}
             className={`rounded-md border px-3 py-2 text-left transition-colors cursor-pointer ${
               activeAgentId === 'all'
-                ? 'border-blue-600 bg-blue-600/10 text-blue-700'
-                : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300'
+                ? 'border-accent bg-accent/10 text-accent'
+                : 'border-line bg-raised/60 text-ink hover:border-line'
             }`}
           >
             <div className="text-xs font-semibold">Wszyscy agenci</div>
-            <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+            <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-ink">
               Agregat ({days}d)
             </div>
           </button>
@@ -255,15 +255,15 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 onClick={() => setSelectedAgent(ag.agent)}
                 className={`rounded-md border px-3 py-2 text-left transition-colors cursor-pointer ${
                   active
-                    ? 'border-blue-600 bg-blue-600/10 text-blue-700'
-                    : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300'
+                    ? 'border-accent bg-accent/10 text-accent'
+                    : 'border-line bg-raised/60 text-ink hover:border-line'
                 }`}
               >
                 <div className="flex items-center gap-1.5 text-xs font-semibold">
                   <span className={`inline-block h-1.5 w-1.5 rounded-full ${st.dotClass}`} />
                   <span className="max-w-[160px] truncate">{ag.agent}</span>
                 </div>
-                <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+                <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-ink">
                   {ag.totalCalls} wyw. · {ag.successRate !== null ? `${ag.successRate}%` : '—'} · {ag.errorCount} błęd.
                 </div>
               </button>
@@ -273,12 +273,12 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
       </section>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50/70 px-4 py-3 text-xs text-red-700">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-danger">
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void fetchHealth()}
-            className="rounded border border-red-300 px-2.5 py-1 font-medium hover:bg-red-100 cursor-pointer"
+            className="rounded border border-danger px-2.5 py-1 font-medium hover:bg-danger-soft cursor-pointer"
           >
             Ponów
           </button>
@@ -292,13 +292,13 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="h-28 animate-pulse rounded-lg border border-slate-200 bg-white p-4"
+                className="h-28 animate-pulse rounded-lg border border-line bg-surface p-4"
               />
             ))}
           </div>
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <div className="h-72 animate-pulse rounded-lg border border-slate-200 bg-white" />
-            <div className="h-72 animate-pulse rounded-lg border border-slate-200 bg-white" />
+            <div className="h-72 animate-pulse rounded-lg border border-line bg-surface" />
+            <div className="h-72 animate-pulse rounded-lg border border-line bg-surface" />
           </div>
         </div>
       )}
@@ -307,82 +307,82 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
         <>
           {/* 4-Column KPI Strip */}
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="rounded-lg border border-line bg-surface p-4">
+              <div className="flex items-center justify-between text-xs text-muted-ink">
                 <span>Skuteczność ({days}d)</span>
-                <Activity className="h-3.5 w-3.5 text-emerald-500" />
+                <Activity className="h-3.5 w-3.5 text-ok" />
               </div>
               <div className="mt-2 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
+                <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-ink">
                   {profile.successRate !== null ? `${profile.successRate.toFixed(1)}%` : '—'}
                 </span>
                 <span className={`text-xs font-medium ${statusInfo.textClass}`}>{statusInfo.label}</span>
               </div>
-              <p className="mt-2 font-mono text-[11px] tabular-nums text-slate-500">
+              <p className="mt-2 font-mono text-[11px] tabular-nums text-muted-ink">
                 {formatNumber(profile.okCalls)} ok · {formatNumber(profile.totalCalls)} wywołań
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="rounded-lg border border-line bg-surface p-4">
+              <div className="flex items-center justify-between text-xs text-muted-ink">
                 <span>Częstotliwość błędów</span>
-                <AlertTriangle className="h-3.5 w-3.5 text-red-500" />
+                <AlertTriangle className="h-3.5 w-3.5 text-danger" />
               </div>
               <div className="mt-2 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
+                <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-ink">
                   {profile.errorsPerDay.toFixed(2)}
-                  <span className="ml-1 text-xs font-normal text-slate-400">/ dzień</span>
+                  <span className="ml-1 text-xs font-normal text-muted-ink">/ dzień</span>
                 </span>
                 <span
                   className={`font-mono text-xs font-medium tabular-nums ${
                     profile.errorCount > 0
-                      ? 'text-red-600'
-                      : 'text-emerald-600'
+                      ? 'text-danger'
+                      : 'text-ok'
                   }`}
                 >
                   {profile.errorRate.toFixed(1)}%
                 </span>
               </div>
-              <p className="mt-2 font-mono text-[11px] tabular-nums text-slate-500">
+              <p className="mt-2 font-mono text-[11px] tabular-nums text-muted-ink">
                 {formatNumber(profile.errorCount)} błędów łącznie · {profile.topErrors.length} unikalnych wzorców
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="rounded-lg border border-line bg-surface p-4">
+              <div className="flex items-center justify-between text-xs text-muted-ink">
                 <span>Użycie skilli</span>
-                <Sparkles className="h-3.5 w-3.5 text-blue-500" />
+                <Sparkles className="h-3.5 w-3.5 text-accent" />
               </div>
               <div className="mt-2 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
+                <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-ink">
                   {formatNumber(profile.skillUsageTotal)}
                 </span>
-                <span className="font-mono text-xs tabular-nums text-slate-500">
+                <span className="font-mono text-xs tabular-nums text-muted-ink">
                   {profile.uniqueSkillsUsed} unikalnych
                 </span>
               </div>
-              <p className="mt-2 truncate font-mono text-[11px] tabular-nums text-slate-500">
+              <p className="mt-2 truncate font-mono text-[11px] tabular-nums text-muted-ink">
                 {profile.skillUsage[0]
                   ? `Top: ${profile.skillUsage[0].skill} (${profile.skillUsage[0].count}×)`
                   : 'Brak zarejestrowanych użyć skilli'}
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="rounded-lg border border-line bg-surface p-4">
+              <div className="flex items-center justify-between text-xs text-muted-ink">
                 <span>Latencja i aktywność</span>
-                <Timer className="h-3.5 w-3.5 text-slate-400" />
+                <Timer className="h-3.5 w-3.5 text-muted-ink" />
               </div>
               <div className="mt-2 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
+                <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-ink">
                   {formatNumber(profile.avgLatencyMs)}
-                  <span className="ml-1 text-xs font-normal text-slate-400">ms</span>
+                  <span className="ml-1 text-xs font-normal text-muted-ink">ms</span>
                 </span>
-                <span className="font-mono text-xs tabular-nums text-slate-500">
+                <span className="font-mono text-xs tabular-nums text-muted-ink">
                   P95 {formatNumber(profile.p95LatencyMs)}ms
                 </span>
               </div>
-              <p className="mt-2 font-mono text-[11px] tabular-nums text-slate-500">
+              <p className="mt-2 font-mono text-[11px] tabular-nums text-muted-ink">
                 {formatNumber(profile.totalTokens)} tok · {profile.sessionsCount} sesji · {profile.runsCount} runs
               </p>
             </div>
@@ -390,17 +390,17 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
 
           {/* Primary D3 Line Charts: Success Rate & Error Frequency */}
           <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <div className="rounded-lg border border-slate-200 bg-white p-5">
+            <div className="rounded-lg border border-line bg-surface p-5">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-ink">
                     Skuteczność agenta (Success Rate)
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-muted-ink">
                     Dzienny procent wywołań zakończonych statusem OK w ostatnich {days} dniach.
                   </p>
                 </div>
-                <span className="font-mono text-xs tabular-nums text-slate-500">
+                <span className="font-mono text-xs tabular-nums text-muted-ink">
                   Cel SLO: 95%
                 </span>
               </div>
@@ -415,17 +415,17 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               />
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white p-5">
+            <div className="rounded-lg border border-line bg-surface p-5">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-ink">
                     Częstotliwość błędów (Error Frequency)
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-muted-ink">
                     Dzienna liczba błędów narzędzi i wyjątków w ostatnich {days} dniach.
                   </p>
                 </div>
-                <span className="font-mono text-xs tabular-nums text-slate-500">
+                <span className="font-mono text-xs tabular-nums text-muted-ink">
                   Łącznie: {formatNumber(profile.errorCount)}
                 </span>
               </div>
@@ -441,17 +441,17 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
           </section>
 
           {/* Full-width Multi-Series D3 Line Chart: Skill Usage Statistics */}
-          <section className="rounded-lg border border-slate-200 bg-white p-5">
+          <section className="rounded-lg border border-line bg-surface p-5">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
+                <h3 className="text-sm font-semibold text-ink">
                   Statystyki użycia skilli (Skill Usage Statistics)
                 </h3>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-muted-ink">
                   Dzienna liczba wywołań wszystkich skilli oraz najczęściej używanych pojedynczych procedur ({days} dni).
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-ink">
                 {skillUsageSeries.map((s) => (
                   <span key={s.id} className="inline-flex items-center gap-1.5">
                     <span
@@ -476,20 +476,20 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
 
           {/* Detail Tables: Skill Usage Breakdown & Top Error Signatures */}
           <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="rounded-lg border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+            <div className="rounded-lg border border-line bg-surface">
+              <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-ink">
                     Zestawienie skilli
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted-ink">
                     Udział i niezawodność poszczególnych skilli agenta
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('skills')}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-500 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent cursor-pointer"
                 >
                   <span>Skille</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -498,13 +498,13 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
 
               {profile.skillUsage.length === 0 ? (
                 <div className="px-5 py-10 text-center">
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-ink">
                     Ten agent nie wywołał jeszcze żadnego skilla w ostatnich {days} dniach.
                   </p>
                   <button
                     type="button"
                     onClick={() => onNavigate('dojo')}
-                    className="mt-3 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="mt-3 rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised cursor-pointer"
                   >
                     Uruchom zadanie w Poligonie
                   </button>
@@ -513,7 +513,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-500">
+                      <tr className="border-b border-line text-[11px] font-medium text-muted-ink">
                         <th className="px-5 py-2.5">Skill</th>
                         <th className="px-3 py-2.5 text-right">Użycia</th>
                         <th className="px-3 py-2.5 text-right">OK / Błąd</th>
@@ -521,28 +521,28 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                         <th className="px-5 py-2.5 text-right">Ostatnio</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-line">
                       {profile.skillUsage.map((sk) => {
                         const rate = sk.count > 0 ? Math.round((sk.successCount / sk.count) * 1000) / 10 : 100
                         return (
-                          <tr key={sk.skill} className="hover:bg-slate-50/70">
-                            <td className="max-w-[200px] truncate px-5 py-2.5 font-mono font-medium text-slate-800">
+                          <tr key={sk.skill} className="hover:bg-raised/70">
+                            <td className="max-w-[200px] truncate px-5 py-2.5 font-mono font-medium text-ink">
                               {sk.skill}
                             </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700">
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-ink">
                               {sk.count}
                             </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-500">
-                              <span className="text-emerald-600">{sk.successCount}</span>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted-ink">
+                              <span className="text-ok">{sk.successCount}</span>
                               {' / '}
-                              <span className={sk.errorCount > 0 ? 'text-red-600' : ''}>
+                              <span className={sk.errorCount > 0 ? 'text-danger' : ''}>
                                 {sk.errorCount}
                               </span>
                             </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-800">
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-ink">
                               {rate.toFixed(1)}%
                             </td>
-                            <td className="px-5 py-2.5 text-right font-mono text-[11px] tabular-nums text-slate-500">
+                            <td className="px-5 py-2.5 text-right font-mono text-[11px] tabular-nums text-muted-ink">
                               {formatTimestamp(sk.lastUsedAt)}
                             </td>
                           </tr>
@@ -554,20 +554,20 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               )}
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+            <div className="rounded-lg border border-line bg-surface">
+              <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-ink">
                     Najczęstsze błędy narzędzi
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted-ink">
                     Zgrupowane sygnatury błędów z okresu {days} dni
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('reflections')}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-500 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent cursor-pointer"
                 >
                   <span>Refleksja i Ślady</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -576,11 +576,11 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
 
               {profile.topErrors.length === 0 ? (
                 <div className="px-5 py-10 text-center">
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-ink">
                     Brak błędów dla wybranego agenta w ostatnich {days} dniach.
                   </p>
                   {profile.lastActiveAt && (
-                    <p className="mt-1 font-mono text-[11px] tabular-nums text-slate-400">
+                    <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-ink">
                       Ostatnia aktywność: {formatTimestamp(profile.lastActiveAt)}
                     </p>
                   )}
@@ -589,30 +589,30 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-500">
+                      <tr className="border-b border-line text-[11px] font-medium text-muted-ink">
                         <th className="px-5 py-2.5">Narzędzie i komunikat</th>
                         <th className="px-3 py-2.5 text-right">Liczba</th>
                         <th className="px-5 py-2.5 text-right">Ostatnio</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-line">
                       {profile.topErrors.map((errItem, idx) => (
                         <tr
                           key={`${errItem.tool}-${idx}`}
-                          className="hover:bg-slate-50/70"
+                          className="hover:bg-raised/70"
                         >
                           <td className="px-5 py-2.5">
-                            <div className="font-mono font-medium text-slate-800">
+                            <div className="font-mono font-medium text-ink">
                               {errItem.tool}
                             </div>
-                            <div className="mt-0.5 line-clamp-2 text-[11px] text-slate-500">
+                            <div className="mt-0.5 line-clamp-2 text-[11px] text-muted-ink">
                               {errItem.message}
                             </div>
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-red-600">
+                          <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-danger">
                             {errItem.count}
                           </td>
-                          <td className="whitespace-nowrap px-5 py-2.5 text-right font-mono text-[11px] tabular-nums text-slate-500">
+                          <td className="whitespace-nowrap px-5 py-2.5 text-right font-mono text-[11px] tabular-nums text-muted-ink">
                             {formatTimestamp(errItem.lastAt)}
                           </td>
                         </tr>

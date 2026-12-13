@@ -67,9 +67,9 @@ const STATE_LABEL: Record<ProductMetricView['state'], string> = {
 }
 
 function stateClass(state: ProductMetricView['state']): string {
-  if (state === 'ok') return 'border-emerald-400/60 text-emerald-300'
-  if (state === 'warning') return 'border-amber-400/60 text-amber-300'
-  if (state === 'critical') return 'border-red-400/70 text-red-300'
+  if (state === 'ok') return 'border-ok/60 text-ok'
+  if (state === 'warning') return 'border-warn/60 text-warn'
+  if (state === 'critical') return 'border-danger/70 text-danger'
   return 'border-ph-faint text-ph-dim'
 }
 
@@ -165,7 +165,7 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="border-2 border-red-500/70 bg-red-950/30 p-3.5 text-body text-red-300">
+        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-danger">
           {error}
         </div>
       )}
@@ -181,7 +181,7 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
           <section
             aria-label="Alerty SLO"
             className={`border-2 p-4 ${
-              alerts.length === 0 ? 'border-emerald-400/50 bg-emerald-950/20' : critical > 0 ? 'border-red-500/70 bg-red-950/20' : 'border-amber-400/60 bg-amber-950/20'
+              alerts.length === 0 ? 'border-ok/50 bg-ok/20' : critical > 0 ? 'border-danger/70 bg-danger/20' : 'border-warn/60 bg-warn/20'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -205,9 +205,9 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
                     className="flex flex-wrap items-start gap-2 border border-ph-faint bg-glass-2 px-3 py-2"
                   >
                     {alert.severity === 'critical' ? (
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" aria-hidden="true" />
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" aria-hidden="true" />
                     ) : (
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden="true" />
                     )}
                     <span className="font-mono text-micro text-ph">{alert.code}</span>
                     <span className="min-w-0 text-body text-ph-dim">{alert.message}</span>

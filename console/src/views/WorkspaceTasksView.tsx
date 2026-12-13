@@ -622,15 +622,15 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
   return (
     <div className="space-y-5">
       {/* Sub-navigation tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setTab('goals')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               tab === 'goals'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white border border-slate-200 text-slate-700'
+                ? 'bg-accent text-on-accent'
+                : 'bg-surface border border-line text-ink'
             }`}
           >
             <Target className="w-3.5 h-3.5" /> Cele i Weryfikacja ({goals.length})
@@ -640,8 +640,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             onClick={() => setTab('tasks')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               tab === 'tasks'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white border border-slate-200 text-slate-700'
+                ? 'bg-accent text-on-accent'
+                : 'bg-surface border border-line text-ink'
             }`}
           >
             <ListTodo className="w-3.5 h-3.5" /> Zadania i Przekazania ({tasks.length})
@@ -651,8 +651,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             onClick={() => setTab('snapshots')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               tab === 'snapshots'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white border border-slate-200 text-slate-700'
+                ? 'bg-accent text-on-accent'
+                : 'bg-surface border border-line text-ink'
             }`}
           >
             <Lock className="w-3.5 h-3.5" /> Auto-Snapshoty Ed25519 ({snapshots.length})
@@ -662,8 +662,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             onClick={() => setTab('files')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               tab === 'files'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white border border-slate-200 text-slate-700'
+                ? 'bg-accent text-on-accent'
+                : 'bg-surface border border-line text-ink'
             }`}
           >
             <FileText className="w-3.5 h-3.5" /> Pliki Robocze ({files.length})
@@ -673,8 +673,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             onClick={() => setTab('sources')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               tab === 'sources'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white border border-slate-200 text-slate-700'
+                ? 'bg-accent text-on-accent'
+                : 'bg-surface border border-line text-ink'
             }`}
           >
             <Globe className="w-3.5 h-3.5" /> Katalogi Skilli ({sources.length})
@@ -684,8 +684,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             onClick={() => setTab('sweeper')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               tab === 'sweeper'
-                ? 'bg-sky-600 text-white'
-                : 'bg-white border border-sky-500/40 text-sky-600'
+                ? 'bg-accent text-on-accent'
+                : 'bg-surface border border-accent/40 text-accent'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" /> Ephemeral Memory Sweeper (Idle Archiver)
@@ -695,25 +695,25 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
         <button
           type="button"
           onClick={() => void loadAll()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" /> Odśwież
         </button>
       </div>
 
       {error && (
-        <div role="alert" className="p-3 rounded-md bg-red-50 border border-red-300 text-xs text-red-700">
+        <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger text-xs text-danger">
           {error}
         </div>
       )}
       {feedback && (
-        <div className="p-3 rounded-md bg-emerald-50 border border-emerald-300 text-xs text-emerald-700">
+        <div className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ok">
           {feedback}
         </div>
       )}
 
       {loading && tasks.length === 0 && files.length === 0 ? (
-        <div className="h-48 rounded-lg bg-white border border-slate-200 animate-pulse" />
+        <div className="h-48 rounded-lg bg-surface border border-line animate-pulse" />
       ) : null}
 
       {/* TAB 0: Verifiable Goals & Execution Briefs */}
@@ -721,22 +721,22 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Goal List + Create Goal Form */}
           <div className="lg:col-span-5 space-y-5">
-            <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+            <section className="bg-surface border border-line rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold">Zdefiniowane cele ({goals.length})</h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted-ink">
                     Zasób MCP: <span className="font-mono">agentenv://goals</span> · Prompt:{' '}
                     <span className="font-mono">goal_execution_brief</span>
                   </p>
                 </div>
               </div>
               {goals.length === 0 ? (
-                <div className="p-4 text-xs text-slate-500">
+                <div className="p-4 text-xs text-muted-ink">
                   Brak zdefiniowanych celów. Utwórz poniżej cel z mierzalnymi kryteriami akceptacji (pliki, pamięć, skille, zadania, evale), aby agenci MCP mogli automatycznie weryfikować postęp.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-200">
+                <div className="divide-y divide-line">
                   {goals.map((g) => {
                     const passed = g.criteria.filter((c) => c.status === 'passed').length
                     return (
@@ -745,8 +745,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         onClick={() => setSelectedGoalId(g.id)}
                         className={`px-4 py-3 cursor-pointer transition-colors space-y-1.5 ${
                           selectedGoalId === g.id
-                            ? 'bg-blue-50/70'
-                            : 'hover:bg-slate-50'
+                            ? 'bg-accent-soft/70'
+                            : 'hover:bg-raised'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -754,35 +754,35 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           <span
                             className={`text-[11px] font-mono shrink-0 ${
                               g.status === 'achieved'
-                                ? 'text-emerald-600 font-semibold'
+                                ? 'text-ok font-semibold'
                                 : g.status === 'blocked'
-                                  ? 'text-red-600 font-semibold'
-                                  : 'text-blue-600'
+                                  ? 'text-danger font-semibold'
+                                  : 'text-accent'
                             }`}
                           >
                             {GOAL_STATUS_LABEL[g.status]}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 font-mono tabular-nums">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-ink font-mono tabular-nums">
                           <span>
                             {GOAL_PRIORITY_LABEL[g.priority]} · {passed}/{g.criteria.length} kryt.
                           </span>
                           <span>{g.progressPct}%</span>
                         </div>
-                        <div className="h-1.5 w-full rounded-sm bg-slate-200 overflow-hidden">
+                        <div className="h-1.5 w-full rounded-sm bg-raised overflow-hidden">
                           <div
                             className={`h-full transition-all ${
                               g.status === 'achieved'
-                                ? 'bg-emerald-500'
+                                ? 'bg-ok'
                                 : g.status === 'blocked'
-                                  ? 'bg-red-500'
-                                  : 'bg-blue-500'
+                                  ? 'bg-danger'
+                                  : 'bg-accent'
                             }`}
                             style={{ width: `${g.progressPct}%` }}
                           />
                         </div>
                         {g.nextAction && (
-                          <p className="text-[11px] text-slate-600 truncate">
+                          <p className="text-[11px] text-ink truncate">
                             Następny krok: {g.nextAction}
                           </p>
                         )}
@@ -796,12 +796,12 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             {/* Create Goal Form */}
             <form
               onSubmit={(e) => void handleCreateGoal(e)}
-              className="bg-white border border-slate-200 rounded-lg p-4 space-y-3"
+              className="bg-surface border border-line rounded-lg p-4 space-y-3"
             >
               <h3 className="text-sm font-semibold">Nowy cel z weryfikacją kryteriów</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="sm:col-span-2">
-                  <label htmlFor="goal-title" className="block text-xs text-slate-600 mb-1">
+                  <label htmlFor="goal-title" className="block text-xs text-ink mb-1">
                     Nazwa celu
                   </label>
                   <input
@@ -810,18 +810,18 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                     value={goalTitle}
                     onChange={(e) => setGoalTitle(e.target.value)}
                     placeholder="np. Wdrożyć moduł płatności i przejść eval"
-                    className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
                 <div>
-                  <label htmlFor="goal-priority" className="block text-xs text-slate-600 mb-1">
+                  <label htmlFor="goal-priority" className="block text-xs text-ink mb-1">
                     Priorytet
                   </label>
                   <select
                     id="goal-priority"
                     value={goalPriority}
                     onChange={(e) => setGoalPriority(e.target.value as GoalPriority)}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                   >
                     <option value="critical">Krytyczny</option>
                     <option value="high">Wysoki</option>
@@ -832,7 +832,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               </div>
 
               <div>
-                <label htmlFor="goal-objective" className="block text-xs text-slate-600 mb-1">
+                <label htmlFor="goal-objective" className="block text-xs text-ink mb-1">
                   Opis celu (co ma zostać osiągnięte)
                 </label>
                 <textarea
@@ -842,13 +842,13 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   value={goalObjective}
                   onChange={(e) => setGoalObjective(e.target.value)}
                   placeholder="Konkretny rezultat biznesowy lub techniczny dla agentów MCP…"
-                  className="w-full px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
 
-              <div className="space-y-2 pt-1 border-t border-slate-200">
+              <div className="space-y-2 pt-1 border-t border-line">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-700">
+                  <span className="text-xs font-medium text-ink">
                     Kryteria weryfikacji ({draftCriteria.length})
                   </span>
                   <button
@@ -859,7 +859,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         { title: '', kind: 'memory_key', target: '', expectedText: '' },
                       ])
                     }
-                    className="text-xs text-blue-600 hover:underline cursor-pointer"
+                    className="text-xs text-accent hover:underline cursor-pointer"
                   >
                     + Dodaj kryterium
                   </button>
@@ -867,7 +867,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 {draftCriteria.map((crit, idx) => (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-md bg-slate-50 border border-slate-200 space-y-2"
+                    className="p-2.5 rounded-md bg-raised border border-line space-y-2"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
@@ -878,7 +878,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           )
                         }
                         placeholder="Opis kryterium (np. Zapisano architekturę)"
-                        className="px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
+                        className="px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                       />
                       <select
                         value={crit.kind}
@@ -889,7 +889,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                             ),
                           )
                         }
-                        className="px-2.5 py-1.5 text-xs rounded-md bg-white border border-slate-300"
+                        className="px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                       >
                         <option value="file_exists">Plik istnieje (file_exists)</option>
                         <option value="memory_key">Klucz pamięci (memory_key)</option>
@@ -917,7 +917,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                                   ? 'Slug skilla'
                                   : 'ID zadania lub zestawu eval'
                           }
-                          className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
+                          className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                         />
                         {(crit.kind === 'file_exists' || crit.kind === 'memory_key' || crit.kind === 'skill_exists') && (
                           <input
@@ -928,7 +928,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                               )
                             }
                             placeholder="Opcjonalny oczekiwany tekst…"
-                            className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-white border border-slate-300"
+                            className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                           />
                         )}
                       </div>
@@ -937,7 +937,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 ))}
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
                 <input
                   type="checkbox"
                   checked={goalCreateTasks}
@@ -950,7 +950,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 <button
                   type="submit"
                   disabled={goalBusy === 'create'}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{goalBusy === 'create' ? 'Zapisywanie…' : 'Utwórz cel'}</span>
@@ -960,20 +960,20 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           </div>
 
           {/* Right: Selected Goal Workbench */}
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+          <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-5">
             {!selectedGoal ? (
-              <div className="text-xs text-slate-500 flex items-center gap-2">
+              <div className="text-xs text-muted-ink flex items-center gap-2">
                 <Target className="w-4 h-4 shrink-0" />
                 <span>Wybierz cel z listy po lewej lub zdefiniuj nowy, aby weryfikować kryteria i kopiować Brief MCP dla agentów.</span>
               </div>
             ) : (
               <>
-                <div className="pb-4 border-b border-slate-200 space-y-3">
+                <div className="pb-4 border-b border-line space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                       <h3 className="text-base font-semibold">{selectedGoal.title}</h3>
-                      <p className="text-xs text-slate-600">{selectedGoal.objective}</p>
-                      <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                      <p className="text-xs text-ink">{selectedGoal.objective}</p>
+                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
                         ID: {selectedGoal.id} · Priorytet: {GOAL_PRIORITY_LABEL[selectedGoal.priority]} · Postęp:{' '}
                         {selectedGoal.progressPct}% · URI: agentenv://goals/{selectedGoal.id}
                       </p>
@@ -984,7 +984,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         value={selectedGoal.status}
                         disabled={goalBusy === selectedGoal.id}
                         onChange={(e) => void handleGoalStatusChange(selectedGoal.id, e.target.value as GoalStatus)}
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-slate-50 border border-slate-300"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                       >
                         <option value="active">AKTYWNY</option>
                         <option value="achieved">OSIĄGNIĘTY</option>
@@ -996,7 +996,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         type="button"
                         disabled={goalBusy === selectedGoal.id}
                         onClick={() => void handleVerifyGoal(selectedGoal.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>{goalBusy === selectedGoal.id ? 'Weryfikacja…' : 'Weryfikuj na żywo'}</span>
@@ -1005,11 +1005,11 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         type="button"
                         disabled={goalBusy === `brief:${selectedGoal.id}`}
                         onClick={() => void handleCopyGoalBrief(selectedGoal.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {copiedGoalBriefId === selectedGoal.id ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-emerald-500" /> Skopiowano Brief
+                            <Check className="w-3.5 h-3.5 text-ok" /> Skopiowano Brief
                           </>
                         ) : (
                           <>
@@ -1021,7 +1021,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         type="button"
                         disabled={goalBusy === selectedGoal.id}
                         onClick={() => void handleDeleteGoal(selectedGoal.id)}
-                        className="p-1.5 rounded-md border border-slate-300 text-red-600 hover:bg-red-50 cursor-pointer"
+                        className="p-1.5 rounded-md border border-line text-danger hover:bg-danger-soft cursor-pointer"
                         aria-label="Usuń cel"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1030,9 +1030,9 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   </div>
 
                   {selectedGoal.nextAction && (
-                    <div className="px-3 py-2 rounded-md bg-slate-50 border border-slate-200 text-xs">
-                      <span className="font-semibold text-blue-600">Zalecany następny krok: </span>
-                      <span className="text-slate-700">{selectedGoal.nextAction}</span>
+                    <div className="px-3 py-2 rounded-md bg-raised border border-line text-xs">
+                      <span className="font-semibold text-accent">Zalecany następny krok: </span>
+                      <span className="text-ink">{selectedGoal.nextAction}</span>
                     </div>
                   )}
                 </div>
@@ -1040,25 +1040,25 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 {/* Criteria Checklist */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-ink">
                       Kryteria akceptacji ({selectedGoal.criteria.filter((c) => c.status === 'passed').length}/
                       {selectedGoal.criteria.length})
                     </h4>
                     <button
                       type="button"
                       onClick={() => onNavigate('dojo')}
-                      className="text-xs text-blue-600 hover:underline cursor-pointer"
+                      className="text-xs text-accent hover:underline cursor-pointer"
                     >
                       Otwórz Poligon (Dojo) →
                     </button>
                   </div>
 
                   {selectedGoal.criteria.length === 0 ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted-ink">
                       Brak kryteriów. Dodaj kryteria przez narzędzie <span className="font-mono">goal_update</span>.
                     </p>
                   ) : (
-                    <div className="divide-y divide-slate-200 border border-slate-200 rounded-md">
+                    <div className="divide-y divide-line border border-line rounded-md">
                       {selectedGoal.criteria.map((c) => (
                         <div key={c.id} className="px-3.5 py-2.5 flex items-start justify-between gap-3">
                           <div className="min-w-0 space-y-0.5">
@@ -1066,23 +1066,23 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                               <span
                                 className={`text-[11px] font-mono font-semibold ${
                                   c.status === 'passed'
-                                    ? 'text-emerald-600'
+                                    ? 'text-ok'
                                     : c.status === 'failed'
-                                      ? 'text-red-600'
-                                      : 'text-amber-600'
+                                      ? 'text-danger'
+                                      : 'text-warn'
                                 }`}
                               >
                                 {c.status === 'passed' ? 'ZALICZONE' : c.status === 'failed' ? 'NIEZALICZONE' : 'OCZEKUJE'}
                               </span>
                               <span className="text-xs font-medium">{c.title}</span>
                             </div>
-                            <p className="text-[11px] font-mono text-slate-500">
+                            <p className="text-[11px] font-mono text-muted-ink">
                               {CRITERION_KIND_LABEL[c.kind]}
                               {c.target ? ` · cel: ${c.target}` : ''}
                               {c.expectedText ? ` · wzorzec: "${c.expectedText}"` : ''}
                             </p>
                             {c.evidence && (
-                              <p className="text-[11px] text-slate-600 break-words">
+                              <p className="text-[11px] text-ink break-words">
                                 Dowód: {c.evidence}
                               </p>
                             )}
@@ -1092,7 +1092,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                               type="button"
                               disabled={goalBusy === selectedGoal.id}
                               onClick={() => void handleToggleManualCriterion(selectedGoal, c.id, c.status)}
-                              className="px-2.5 py-1 text-[11px] rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+                              className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               {c.status === 'passed' ? 'Cofnij' : 'Zatwierdź'}
                             </button>
@@ -1104,8 +1104,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 </div>
 
                 {/* Decision & Progress Log */}
-                <div className="pt-4 border-t border-slate-200 space-y-3">
-                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <div className="pt-4 border-t border-line space-y-3">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-ink">
                     Dziennik postępów, decyzji i blokerów ({selectedGoal.checkpoints.length})
                   </h4>
                   <form onSubmit={(e) => void handleAddGoalCheckpoint(e, selectedGoal.id)} className="space-y-2">
@@ -1113,7 +1113,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                       <select
                         value={checkpointKind}
                         onChange={(e) => setCheckpointKind(e.target.value as 'progress' | 'decision' | 'blocker')}
-                        className="px-2.5 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                        className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                       >
                         <option value="progress">Postęp</option>
                         <option value="decision">Decyzja</option>
@@ -1124,7 +1124,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         value={checkpointSummary}
                         onChange={(e) => setCheckpointSummary(e.target.value)}
                         placeholder="Co ustalono, zrobiono lub co blokuje realizację…"
-                        className="sm:col-span-3 px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                        className="sm:col-span-3 px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                       />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1132,12 +1132,12 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         value={checkpointNextStep}
                         onChange={(e) => setCheckpointNextStep(e.target.value)}
                         placeholder="Opcjonalny następny krok dla kolejnej sesji agenta…"
-                        className="flex-1 min-w-[200px] px-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                        className="flex-1 min-w-[200px] px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                       />
                       <button
                         type="submit"
                         disabled={goalBusy === `chk:${selectedGoal.id}`}
-                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Zapisz wpis
                       </button>
@@ -1145,28 +1145,28 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   </form>
 
                   {selectedGoal.checkpoints.length > 0 && (
-                    <div className="divide-y divide-slate-200 border border-slate-200 rounded-md max-h-56 overflow-y-auto">
+                    <div className="divide-y divide-line border border-line rounded-md max-h-56 overflow-y-auto">
                       {selectedGoal.checkpoints.map((ch) => (
                         <div key={ch.id} className="px-3.5 py-2 text-xs space-y-0.5">
                           <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
                             <span
                               className={
                                 ch.kind === 'blocker'
-                                  ? 'text-red-600 font-semibold'
+                                  ? 'text-danger font-semibold'
                                   : ch.kind === 'verification'
-                                    ? 'text-emerald-600 font-semibold'
+                                    ? 'text-ok font-semibold'
                                     : ch.kind === 'decision'
-                                      ? 'text-blue-600 font-semibold'
-                                      : 'text-slate-600'
+                                      ? 'text-accent font-semibold'
+                                      : 'text-ink'
                               }
                             >
                               {ch.kind.toUpperCase()} · {ch.agent}
                             </span>
-                            <span className="text-slate-400 tabular-nums">{formatTimestamp(ch.createdAt)}</span>
+                            <span className="text-muted-ink tabular-nums">{formatTimestamp(ch.createdAt)}</span>
                           </div>
-                          <p className="text-slate-700">{ch.summary}</p>
+                          <p className="text-ink">{ch.summary}</p>
                           {ch.nextStep && (
-                            <p className="text-[11px] text-slate-500">Następnie: {ch.nextStep}</p>
+                            <p className="text-[11px] text-muted-ink">Następnie: {ch.nextStep}</p>
                           )}
                         </div>
                       ))}
@@ -1185,7 +1185,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           <div className="lg:col-span-7 space-y-4">
             <form
               onSubmit={handleAddTask}
-              className="bg-white border border-slate-200 rounded-lg p-4 space-y-3"
+              className="bg-surface border border-line rounded-lg p-4 space-y-3"
             >
               <h2 className="text-sm font-semibold">Nowe zadanie we współdzielonym planie</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1194,12 +1194,12 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   value={taskTitle}
                   onChange={(e) => setTaskTitle(e.target.value)}
                   placeholder="Tytuł zadania (np. Zweryfikować eval v2)…"
-                  className="sm:col-span-2 px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="sm:col-span-2 px-3 py-2 text-xs rounded-md bg-raised border border-line"
                 />
                 <button
                   type="submit"
                   disabled={addingTask || !taskTitle.trim()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Dodaj zadanie
                 </button>
@@ -1209,12 +1209,12 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 value={taskNote}
                 onChange={(e) => setTaskNote(e.target.value)}
                 placeholder="Opcjonalna notatka kontekstowa dla kolejnej sesji…"
-                className="w-full px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
             </form>
 
-            <section className="bg-white border border-slate-200 rounded-lg">
-              <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <section className="bg-surface border border-line rounded-lg">
+              <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">Lista zadań ({filteredTasks.length})</h3>
                 <div className="flex items-center gap-1">
                   {(['all', 'todo', 'doing', 'done', 'dropped'] as const).map((st) => (
@@ -1224,8 +1224,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                       onClick={() => setTaskStatusFilter(st)}
                       className={`px-2 py-1 text-xs rounded cursor-pointer ${
                         taskStatusFilter === st
-                          ? 'bg-slate-900 text-white font-medium'
-                          : 'text-slate-600 hover:bg-slate-100'
+                          ? 'bg-raised text-on-accent font-medium'
+                          : 'text-ink hover:bg-raised'
                       }`}
                     >
                       {st === 'all' ? 'Wszystkie' : STATUS_LABEL[st]}
@@ -1235,24 +1235,24 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               </div>
 
               {filteredTasks.length === 0 ? (
-                <div className="p-6 text-xs text-slate-500">
+                <div className="p-6 text-xs text-muted-ink">
                   Brak zadań spełniających wybrane kryterium statusu.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-200">
+                <div className="divide-y divide-line">
                   {filteredTasks.map((t) => (
                     <div key={t.id} className="p-4 flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2">
                           {t.status === 'done' ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-ok shrink-0" />
                           ) : null}
-                          <p className={`text-sm font-medium ${t.status === 'done' ? 'line-through text-slate-500' : ''}`}>
+                          <p className={`text-sm font-medium ${t.status === 'done' ? 'line-through text-muted-ink' : ''}`}>
                             {t.title}
                           </p>
                         </div>
-                        {t.note && <p className="text-xs text-slate-600">{t.note}</p>}
-                        <p className="text-xs text-slate-500 font-mono">
+                        {t.note && <p className="text-xs text-ink">{t.note}</p>}
+                        <p className="text-xs text-muted-ink font-mono">
                           {t.id} · autor: {t.agent} · {formatTimestamp(t.updatedAt)}
                         </p>
                       </div>
@@ -1262,7 +1262,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           aria-label={`Status zadania ${t.title}`}
                           value={t.status}
                           onChange={(e) => void handleTaskStatus(t.id, e.target.value as TaskStatus)}
-                          className="px-2 py-1 text-xs rounded border border-slate-300 bg-slate-50"
+                          className="px-2 py-1 text-xs rounded border border-line bg-raised"
                         >
                           <option value="todo">Do zrobienia</option>
                           <option value="doing">W trakcie</option>
@@ -1273,7 +1273,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           type="button"
                           onClick={() => void handleTaskDelete(t.id)}
                           aria-label={`Usuń zadanie ${t.title}`}
-                          className="p-1.5 rounded text-slate-500 hover:text-red-600 cursor-pointer"
+                          className="p-1.5 rounded text-muted-ink hover:text-danger cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1287,44 +1287,44 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
 
           {/* Right column: Handover History */}
           <div className="lg:col-span-5">
-            <section className="bg-white border border-slate-200 rounded-lg">
-              <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+            <section className="bg-surface border border-line rounded-lg">
+              <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">Przekazania międzysesyjne (Handovers)</h3>
-                <span className="text-xs font-mono tabular-nums text-slate-500">{handovers.length}</span>
+                <span className="text-xs font-mono tabular-nums text-muted-ink">{handovers.length}</span>
               </div>
 
               {handovers.length === 0 ? (
-                <div className="p-6 text-xs text-slate-500">
+                <div className="p-6 text-xs text-muted-ink">
                   Brak zapisanych przekazań kontekstu. Agenci zapisują je przez narzędzie <code className="font-mono">handover_save</code>.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-200 max-h-[640px] overflow-y-auto">
+                <div className="divide-y divide-line max-h-[640px] overflow-y-auto">
                   {handovers.map((h) => (
                     <div key={h.id} className="p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-medium">{h.title}</p>
-                        <span className="text-xs font-mono text-slate-500 shrink-0">{h.sessionId}</span>
+                        <span className="text-xs font-mono text-muted-ink shrink-0">{h.sessionId}</span>
                       </div>
-                      {h.summary && <p className="text-xs text-slate-600 leading-relaxed">{h.summary}</p>}
+                      {h.summary && <p className="text-xs text-ink leading-relaxed">{h.summary}</p>}
                       {Array.isArray(h.done) && h.done.length > 0 && (
                         <div className="text-xs">
-                          <span className="font-medium text-emerald-600">Wykonano:</span>{' '}
-                          <span className="text-slate-600">{h.done.join(' · ')}</span>
+                          <span className="font-medium text-ok">Wykonano:</span>{' '}
+                          <span className="text-ink">{h.done.join(' · ')}</span>
                         </div>
                       )}
                       {Array.isArray(h.next) && h.next.length > 0 && (
                         <div className="text-xs">
-                          <span className="font-medium text-blue-600">Następny krok:</span>{' '}
-                          <span className="text-slate-600">{h.next.join(' · ')}</span>
+                          <span className="font-medium text-accent">Następny krok:</span>{' '}
+                          <span className="text-ink">{h.next.join(' · ')}</span>
                         </div>
                       )}
                       {Array.isArray(h.blockers) && h.blockers.length > 0 && (
-                        <div className="text-xs text-red-600">
+                        <div className="text-xs text-danger">
                           Blokery: {h.blockers.join(' · ')}
                         </div>
                       )}
                       {Array.isArray(h.artifacts) && h.artifacts.length > 0 && (
-                        <p className="text-xs font-mono text-slate-500 truncate">
+                        <p className="text-xs font-mono text-muted-ink truncate">
                           Artefakty: {h.artifacts.join(', ')}
                         </p>
                       )}
@@ -1340,24 +1340,24 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       {/* TAB 2: Workspace Safe File Explorer */}
       {tab === 'files' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg">
-            <div className="p-3 border-b border-slate-200 space-y-2">
-              <p className="text-xs font-mono text-slate-500 truncate" title={workspaceRoot}>
+          <div className="lg:col-span-5 bg-surface border border-line rounded-lg">
+            <div className="p-3 border-b border-line space-y-2">
+              <p className="text-xs font-mono text-muted-ink truncate" title={workspaceRoot}>
                 Katalog: {workspaceRoot || '.'}
               </p>
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-2.5" />
                 <input
                   type="search"
                   value={fileFilter}
                   onChange={(e) => setFileFilter(e.target.value)}
                   placeholder="Filtruj ścieżkę pliku…"
-                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-slate-50 border border-slate-300"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
             </div>
 
-            <div className="divide-y divide-slate-200 max-h-[560px] overflow-y-auto">
+            <div className="divide-y divide-line max-h-[560px] overflow-y-auto">
               {filteredFiles.map((entry) => (
                 <button
                   key={entry.path}
@@ -1366,48 +1366,48 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   onClick={() => entry.type === 'file' && void openWorkspaceFile(entry.path)}
                   className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 ${
                     entry.type === 'directory'
-                      ? 'text-slate-500 bg-slate-50/50 cursor-default'
+                      ? 'text-muted-ink bg-raised/50 cursor-default'
                       : selectedFilePath === entry.path
-                        ? 'bg-blue-50 text-blue-700 font-medium cursor-pointer'
-                        : 'hover:bg-slate-50 cursor-pointer'
+                        ? 'bg-accent-soft text-accent font-medium cursor-pointer'
+                        : 'hover:bg-raised cursor-pointer'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 min-w-0 font-mono truncate">
                     {entry.type === 'directory' ? (
-                      <Folder className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <Folder className="w-3.5 h-3.5 text-warn shrink-0" />
                     ) : (
-                      <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <FileText className="w-3.5 h-3.5 text-muted-ink shrink-0" />
                     )}
                     <span className="truncate">{entry.path}</span>
                   </span>
                   {entry.type === 'file' && (
-                    <span className="font-mono tabular-nums text-slate-500 shrink-0">{entry.size} B</span>
+                    <span className="font-mono tabular-nums text-muted-ink shrink-0">{entry.size} B</span>
                   )}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg">
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-4">
+          <div className="lg:col-span-7 bg-surface border border-line rounded-lg">
+            <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-4">
               <span className="text-xs font-mono font-medium truncate">
                 {filePreview ? filePreview.path : 'Podgląd pliku roboczego (tylko bezpieczne ścieżki)'}
               </span>
               {filePreview && (
-                <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+                <span className="text-xs font-mono tabular-nums text-muted-ink shrink-0">
                   {filePreview.totalChars} znaków{filePreview.truncated ? ' (przycięto podgląd do 40 KB)' : ''}
                 </span>
               )}
             </div>
             <div className="p-4">
               {loadingFile ? (
-                <p className="text-xs text-slate-500">Wczytywanie zawartości…</p>
+                <p className="text-xs text-muted-ink">Wczytywanie zawartości…</p>
               ) : filePreview ? (
-                <pre tabIndex={0} className="p-3 rounded-md bg-slate-950 text-slate-100 text-xs font-mono overflow-auto max-h-[540px] leading-relaxed">
+                <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-auto max-h-[540px] leading-relaxed">
                   {filePreview.content}
                 </pre>
               ) : (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-ink">
                   Wybierz plik z listy po lewej stronie. Pliki środowiskowe (.env) oraz zaszyfrowane sekrety są chronione przed odczytem.
                 </p>
               )}
@@ -1419,7 +1419,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       {/* TAB 3: Remote Skill Sources Catalog */}
       {tab === 'sources' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg divide-y divide-slate-200">
+          <div className="lg:col-span-4 bg-surface border border-line rounded-lg divide-y divide-line">
             {sources.map((src) => (
               <button
                 key={src.id}
@@ -1430,17 +1430,17 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 }}
                 className={`w-full p-4 text-left transition-colors cursor-pointer ${
                   selectedSourceId === src.id
-                    ? 'bg-blue-50'
-                    : 'hover:bg-slate-50'
+                    ? 'bg-accent-soft'
+                    : 'hover:bg-raised'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium">{src.label}</p>
-                  <span className="text-xs font-mono text-slate-500">{src.kind}</span>
+                  <span className="text-xs font-mono text-muted-ink">{src.kind}</span>
                 </div>
-                <p className="text-xs font-mono text-slate-500 truncate mt-1">{src.target}</p>
+                <p className="text-xs font-mono text-muted-ink truncate mt-1">{src.target}</p>
                 {src.cachedCount !== null && (
-                  <p className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
+                  <p className="text-xs text-muted-ink mt-1 font-mono tabular-nums">
                     W pamięci podręcznej: {src.cachedCount} pozycji
                   </p>
                 )}
@@ -1448,25 +1448,25 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             ))}
           </div>
 
-          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <div className="lg:col-span-8 bg-surface border border-line rounded-lg p-5 space-y-4">
             {selectedSource ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-semibold">{selectedSource.label}</h2>
-                    <p className="text-xs font-mono text-slate-500">{selectedSource.target}</p>
+                    <p className="text-xs font-mono text-muted-ink">{selectedSource.target}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onNavigate('skills')}
-                    className="text-xs font-medium text-blue-600 hover:underline cursor-pointer"
+                    className="text-xs font-medium text-accent hover:underline cursor-pointer"
                   >
                     Otwórz lokalne Skille
                   </button>
                 </div>
 
                 {selectedSource.kind === 'mcp' ? (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-ink">
                     To źródło jest oficjalnym rejestrem serwerów MCP. Użyj narzędzia <code className="font-mono">tool_search</code> w Poligonie, aby wyszukać zewnętrzne integracje MCP.
                   </p>
                 ) : (
@@ -1480,12 +1480,12 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           ? 'Wpisz frazę wyszukiwania (wymagana dla skills.sh, np. playwright)…'
                           : 'Filtruj skille w repozytorium (opcjonalnie)…'
                       }
-                      className="flex-1 min-w-[220px] px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                      className="flex-1 min-w-[220px] px-3 py-2 text-xs rounded-md bg-raised border border-line"
                     />
                     <button
                       type="submit"
                       disabled={browsingSource}
-                      className="px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                      className="px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
                     >
                       {browsingSource ? 'Pobieranie…' : 'Przeglądaj katalog'}
                     </button>
@@ -1493,7 +1493,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                       type="button"
                       disabled={browsingSource}
                       onClick={() => void handleBrowseSource(undefined, true)}
-                      className="px-3 py-2 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                      className="px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
                     >
                       Odśwież źródło
                     </button>
@@ -1501,19 +1501,19 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 )}
 
                 {catalogSkills.length > 0 && (
-                  <div className="divide-y divide-slate-200 border-t border-slate-200 pt-2">
+                  <div className="divide-y divide-line border-t border-line pt-2">
                     {catalogSkills.map((item) => (
                       <div key={item.provenance + item.path} className="py-3 flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium">{item.name}</p>
-                          <p className="text-xs text-slate-600 mt-0.5">{item.description || item.path}</p>
-                          <p className="text-xs font-mono text-slate-500 mt-1 truncate">{item.provenance}</p>
+                          <p className="text-xs text-ink mt-0.5">{item.description || item.path}</p>
+                          <p className="text-xs font-mono text-muted-ink mt-1 truncate">{item.provenance}</p>
                         </div>
                         <button
                           type="button"
                           disabled={importingName === item.name}
                           onClick={() => void handleImportSkill(item.name)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" />
                           {importingName === item.name ? 'Importowanie…' : 'Importuj skill'}
@@ -1531,18 +1531,18 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       {tab === 'snapshots' && (
         <div className="space-y-6">
           {/* Policy & Manual Checkpoint Header */}
-          <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1 max-w-2xl">
                 <h2 className="text-sm font-semibold flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <ShieldCheck className="w-4 h-4 text-ok shrink-0" />
                   Kryptograficzne Punkty Kontrolne Auto-Snapshot (Ed25519 + SHA-256)
                 </h2>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-ink">
                   Automatyczny zapis i podpis cyfrowy stanu pamięci roboczej, grafu wiedzy oraz procedur skilli po osiągnięciu kamieni milowych w Poligonie Dojo. Każdy punkt kontrolny jest powiązany łańcuchem skrótów SHA-256 i weryfikowany przed przywróceniem.
                 </p>
                 {signingKeyInfo && (
-                  <p className="text-[11px] font-mono text-slate-500 pt-0.5">
+                  <p className="text-[11px] font-mono text-muted-ink pt-0.5">
                     Klucz podpisujący: {signingKeyInfo.keyId} · Odcisk: {signingKeyInfo.publicKeyFingerprint}
                   </p>
                 )}
@@ -1555,7 +1555,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                     disabled={savingSnapConfig}
                     checked={snapshotConfig.enabled}
                     onChange={(e) => void handleUpdateSnapshotConfig({ enabled: e.target.checked })}
-                    className="rounded border-slate-300"
+                    className="rounded border-line"
                   />
                   <span>Auto-Snapshot aktywny</span>
                 </label>
@@ -1563,9 +1563,9 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
             </div>
 
             {snapshotConfig && (
-              <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-200 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-line text-xs">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-slate-500">Wyzwalacze kamieni milowych:</span>
+                  <span className="text-muted-ink">Wyzwalacze kamieni milowych:</span>
                   {CONFIGURABLE_MILESTONES.map((ms) => {
                     const active = snapshotConfig.triggers.includes(ms)
                     return (
@@ -1581,8 +1581,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         }}
                         className={`px-2.5 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer ${
                           active
-                            ? 'bg-blue-600/10 border-blue-500 text-blue-700'
-                            : 'bg-slate-50 border-slate-300 text-slate-500'
+                            ? 'bg-accent/10 border-accent text-accent'
+                            : 'bg-raised border-line text-muted-ink'
                         }`}
                       >
                         {MILESTONE_LABELS[ms]}
@@ -1591,13 +1591,13 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   })}
                 </div>
 
-                <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-ink cursor-pointer">
                   <input
                     type="checkbox"
                     disabled={savingSnapConfig}
                     checked={snapshotConfig.dedupeIdenticalState}
                     onChange={(e) => void handleUpdateSnapshotConfig({ dedupeIdenticalState: e.target.checked })}
-                    className="rounded border-slate-300"
+                    className="rounded border-line"
                   />
                   <span>Pomijaj duplikaty bez zmian stanu</span>
                 </label>
@@ -1606,19 +1606,19 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
 
             <form
               onSubmit={(e) => void handleCreateManualSnapshot(e)}
-              className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-200"
+              className="flex flex-wrap items-center gap-2 pt-3 border-t border-line"
             >
               <input
                 type="text"
                 value={manualLabel}
                 onChange={(e) => setManualLabel(e.target.value)}
                 placeholder="Nazwa ręcznego punktu kontrolnego…"
-                className="flex-1 min-w-[240px] px-3 py-2 text-xs rounded-md bg-slate-50 border border-slate-300"
+                className="flex-1 min-w-[240px] px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
               <button
                 type="submit"
                 disabled={creatingSnapshot}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 {creatingSnapshot ? 'Podpisywanie…' : 'Zapisz podpisany snapshot'}
@@ -1628,9 +1628,9 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
 
           {/* Master-Detail: Checkpoints List -> Cryptographic Signature & Drift Inspector */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg divide-y divide-slate-200">
+            <div className="lg:col-span-5 bg-surface border border-line rounded-lg divide-y divide-line">
               {snapshots.length === 0 ? (
-                <div className="p-6 text-xs text-slate-500">
+                <div className="p-6 text-xs text-muted-ink">
                   Brak zapisanych punktów kontrolnych. Ukończ zadanie w Poligonie Dojo lub kliknij „Zapisz podpisany snapshot” powyżej.
                 </div>
               ) : (
@@ -1640,7 +1640,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                     <div
                       key={snap.id}
                       className={`p-4 flex items-start justify-between gap-3 transition-colors ${
-                        selected ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                        selected ? 'bg-accent-soft/70' : 'hover:bg-raised'
                       }`}
                     >
                       <button
@@ -1649,10 +1649,10 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         className="flex-1 text-left min-w-0 cursor-pointer space-y-1"
                       >
                         <p className="text-xs font-semibold truncate">{snap.label}</p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-muted-ink">
                           {MILESTONE_LABELS[snap.milestone] ?? snap.milestone} · {formatTimestamp(snap.createdAt)}
                         </p>
-                        <p className="text-[11px] font-mono tabular-nums text-slate-500 truncate">
+                        <p className="text-[11px] font-mono tabular-nums text-muted-ink truncate">
                           {snap.id} · root {snap.envelope.stateRootHash.slice(0, 12)}… · pamięć {snap.counts.memories} · krawędzie {snap.counts.graphEdges} · skille {snap.counts.skills}
                         </p>
                       </button>
@@ -1661,7 +1661,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         type="button"
                         aria-label={`Usuń snapshot ${snap.id}`}
                         onClick={() => void handleDeleteSnapshot(snap.id)}
-                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                        className="p-1 text-muted-ink hover:text-danger cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1671,24 +1671,24 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               )}
             </div>
 
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+            <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-5">
               {!snapshotDetail ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-ink">
                   Wybierz punkt kontrolny z listy po lewej stronie, aby sprawdzić podpis cyfrowy Ed25519, skróty SHA-256 oraz różnice względem bieżącej przestrzeni roboczej.
                 </p>
               ) : (
                 <>
-                  <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-line">
                     <div className="space-y-1 min-w-0">
                       <h3 className="text-sm font-semibold break-words">{snapshotDetail.snapshot.label}</h3>
-                      <p className="text-xs font-mono tabular-nums text-slate-500">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
                         {snapshotDetail.snapshot.id} · Autor: {snapshotDetail.snapshot.triggeredBy} · {formatTimestamp(snapshotDetail.snapshot.createdAt)}
                       </p>
                       {snapshotDetail.snapshot.runId && (
                         <button
                           type="button"
                           onClick={() => onNavigate('dojo', snapshotDetail.snapshot.runId!)}
-                          className="text-xs font-mono text-blue-600 hover:underline cursor-pointer"
+                          className="text-xs font-mono text-accent hover:underline cursor-pointer"
                         >
                           Powiązany przebieg Dojo: {snapshotDetail.snapshot.runId}
                         </button>
@@ -1700,9 +1700,9 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         type="button"
                         disabled={verifyingSnapshot}
                         onClick={() => void handleVerifySelectedSnapshot(snapshotDetail.snapshot.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 hover:bg-slate-100 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-ok" />
                         {verifyingSnapshot ? 'Weryfikacja…' : 'Zweryfikuj podpis'}
                       </button>
 
@@ -1710,7 +1710,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         type="button"
                         disabled={restoringSnapshot || snapshotDetail.verification?.valid === false}
                         onClick={() => void handleRestoreSnapshot(snapshotDetail.snapshot.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         {restoringSnapshot ? 'Przywracanie…' : 'Przywróć punkt kontrolny'}
@@ -1723,22 +1723,22 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                     <div
                       className={`p-3.5 rounded-md border text-xs space-y-1.5 ${
                         snapshotDetail.verification.valid
-                          ? 'bg-emerald-50/70 border-emerald-300'
-                          : 'bg-red-50/70 border-red-300'
+                          ? 'bg-ok-soft/70 border-ok'
+                          : 'bg-danger-soft/70 border-danger'
                       }`}
                     >
                       <p className="font-semibold flex items-center gap-1.5">
                         {snapshotDetail.verification.valid ? (
-                          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <ShieldCheck className="w-4 h-4 text-ok shrink-0" />
                         ) : (
-                          <ShieldAlert className="w-4 h-4 text-red-600 shrink-0" />
+                          <ShieldAlert className="w-4 h-4 text-danger shrink-0" />
                         )}
                         {snapshotDetail.verification.valid
                           ? 'Podpis cyfrowy Ed25519 zweryfikowany pomyślnie'
                           : 'Naruszenie integralności podpisu lub skrótów SHA-256'}
                       </p>
-                      <p className="text-slate-700">{snapshotDetail.verification.reason}</p>
-                      <p className="font-mono text-[11px] text-slate-500">
+                      <p className="text-ink">{snapshotDetail.verification.reason}</p>
+                      <p className="font-mono text-[11px] text-muted-ink">
                         Algorytm: {snapshotDetail.verification.algorithm} · Odcisk klucza: {snapshotDetail.verification.publicKeyFingerprint} · Łańcuch: {snapshotDetail.verification.chainValid ? 'spójny' : 'przerwany'}
                       </p>
                     </div>
@@ -1747,29 +1747,29 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   {/* Cryptographic Envelope Digests */}
                   <div className="space-y-2 text-xs">
                     <p className="font-semibold">Koperta kryptograficzna (SHA-256 + Ed25519)</p>
-                    <div className="p-3 rounded-md bg-slate-50 border border-slate-200 font-mono text-[11px] space-y-1 break-all">
+                    <div className="p-3 rounded-md bg-raised border border-line font-mono text-[11px] space-y-1 break-all">
                       <p>
-                        <span className="text-slate-500">State Root Hash:</span>{' '}
+                        <span className="text-muted-ink">State Root Hash:</span>{' '}
                         {snapshotDetail.snapshot.envelope.stateRootHash}
                       </p>
                       <p>
-                        <span className="text-slate-500">Memory Digest ({snapshotDetail.snapshot.counts.memories}):</span>{' '}
+                        <span className="text-muted-ink">Memory Digest ({snapshotDetail.snapshot.counts.memories}):</span>{' '}
                         {snapshotDetail.snapshot.envelope.memoryDigest}
                       </p>
                       <p>
-                        <span className="text-slate-500">Graph Digest ({snapshotDetail.snapshot.counts.graphEdges}):</span>{' '}
+                        <span className="text-muted-ink">Graph Digest ({snapshotDetail.snapshot.counts.graphEdges}):</span>{' '}
                         {snapshotDetail.snapshot.envelope.graphDigest}
                       </p>
                       <p>
-                        <span className="text-slate-500">Skills Digest ({snapshotDetail.snapshot.counts.skills}):</span>{' '}
+                        <span className="text-muted-ink">Skills Digest ({snapshotDetail.snapshot.counts.skills}):</span>{' '}
                         {snapshotDetail.snapshot.envelope.skillsDigest}
                       </p>
                       <p>
-                        <span className="text-slate-500">Poprzedni Snapshot:</span>{' '}
+                        <span className="text-muted-ink">Poprzedni Snapshot:</span>{' '}
                         {snapshotDetail.snapshot.envelope.previousSnapshotId ?? 'genesis (pierwszy punkt łańcucha)'}
                       </p>
                       <p>
-                        <span className="text-slate-500">Podpis Ed25519:</span>{' '}
+                        <span className="text-muted-ink">Podpis Ed25519:</span>{' '}
                         {snapshotDetail.snapshot.envelope.signature}
                       </p>
                     </div>
@@ -1777,28 +1777,28 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
 
                   {/* Drift vs Current Live Workspace */}
                   {snapshotDetail.diff && (
-                    <div className="space-y-2 pt-2 border-t border-slate-200 text-xs">
+                    <div className="space-y-2 pt-2 border-t border-line text-xs">
                       <p className="font-semibold">Porównanie ze stanem bieżącym przestrzeni roboczej</p>
                       {snapshotDetail.diff.identicalToLive ? (
-                        <p className="text-emerald-600">
+                        <p className="text-ok">
                           Bieżący stan pamięci, grafu wiedzy i skilli jest identyczny z tym punktem kontrolnym.
                         </p>
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono tabular-nums text-[11px]">
-                          <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
-                            <p className="font-sans text-slate-500">Pamięć (live vs snapshot)</p>
+                          <div className="p-2.5 rounded bg-raised border border-line">
+                            <p className="font-sans text-muted-ink">Pamięć (live vs snapshot)</p>
                             <p className="mt-0.5">
                               +{snapshotDetail.diff.memories.addedInLive.length} dodane · ~{snapshotDetail.diff.memories.modifiedInLive.length} zmienione · -{snapshotDetail.diff.memories.removedInLive.length} usunięte
                             </p>
                           </div>
-                          <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
-                            <p className="font-sans text-slate-500">Skille (live vs snapshot)</p>
+                          <div className="p-2.5 rounded bg-raised border border-line">
+                            <p className="font-sans text-muted-ink">Skille (live vs snapshot)</p>
                             <p className="mt-0.5">
                               +{snapshotDetail.diff.skills.addedInLive.length} dodane · ~{snapshotDetail.diff.skills.modifiedInLive.length} zmienione · -{snapshotDetail.diff.skills.removedInLive.length} usunięte
                             </p>
                           </div>
-                          <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
-                            <p className="font-sans text-slate-500">Krawędzie grafu</p>
+                          <div className="p-2.5 rounded bg-raised border border-line">
+                            <p className="font-sans text-muted-ink">Krawędzie grafu</p>
                             <p className="mt-0.5">
                               +{snapshotDetail.diff.graphEdges.addedInLive} dodane · -{snapshotDetail.diff.graphEdges.removedInLive} usunięte
                             </p>

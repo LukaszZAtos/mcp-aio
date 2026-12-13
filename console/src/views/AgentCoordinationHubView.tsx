@@ -75,20 +75,20 @@ const BLACKBOARD_STATUS_META: Record<
   verified: {
     label: 'Potwierdzony fakt (Verified)',
     badgeClass:
-      'bg-emerald-500/10 text-emerald-700 border-emerald-500/30',
+      'bg-ok/10 text-ok border-ok/30',
   },
   in_progress: {
     label: 'W trakcie weryfikacji (In Progress)',
-    badgeClass: 'bg-sky-500/10 text-sky-700 border-sky-500/30',
+    badgeClass: 'bg-accent/10 text-accent border-accent/30',
   },
   hypothesis: {
     label: 'Hipoteza robocza (Hypothesis)',
     badgeClass:
-      'bg-amber-500/10 text-amber-700 border-amber-500/30',
+      'bg-warn/10 text-warn border-warn/30',
   },
   blocked: {
     label: 'Zablokowane (Blocked)',
-    badgeClass: 'bg-rose-500/10 text-rose-700 border-rose-500/30',
+    badgeClass: 'bg-danger/10 text-danger border-danger/30',
   },
 }
 
@@ -1266,7 +1266,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
   if (loading && !data) {
     return (
-      <div className="bg-white border border-slate-200 rounded-lg p-6 text-sm text-slate-500">
+      <div className="bg-surface border border-line rounded-lg p-6 text-sm text-muted-ink">
         Ładowanie Centrum Koordynacji i Wspólnego Środowiska Agentów…
       </div>
     )
@@ -1274,16 +1274,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
   if (error && !data) {
     return (
-      <div className="bg-white border border-rose-300 rounded-lg p-6 space-y-3">
-        <div className="flex items-center gap-2 text-rose-600 font-semibold text-sm">
+      <div className="bg-surface border border-danger rounded-lg p-6 space-y-3">
+        <div className="flex items-center gap-2 text-danger font-semibold text-sm">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>Błąd pobierania danych koordynacji wieloagentowej</span>
         </div>
-        <p className="text-xs text-slate-600">{error}</p>
+        <p className="text-xs text-ink">{error}</p>
         <button
           type="button"
           onClick={() => void loadHub()}
-          className="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer"
+          className="px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer"
         >
           Ponów próbę
         </button>
@@ -1298,21 +1298,21 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   return (
     <div className="space-y-6">
       {/* Header & Top Summary Bar */}
-      <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+      <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 text-[11px] font-mono uppercase tracking-wider rounded bg-blue-500/10 text-blue-600 border border-blue-500/20">
+              <span className="px-2 py-0.5 text-[11px] font-mono uppercase tracking-wider rounded bg-accent/10 text-accent border border-accent/20">
                 Multi-Agent Coordination &amp; Shared Env Hub
               </span>
-              <span className="text-xs font-mono text-slate-500">
+              <span className="text-xs font-mono text-muted-ink">
                 SHA-256: {manifest.manifestFingerprintSha256.slice(0, 16)}…
               </span>
             </div>
             <h2 className="text-base font-bold tracking-tight">
               Centrum Koordynacji Pracy Agentów AI, Wspólnego Środowiska, Narzędzi i Skilli
             </h2>
-            <p className="text-xs text-slate-600 max-w-3xl">
+            <p className="text-xs text-ink max-w-3xl">
               Jednolite środowisko wykonawcze MCP umożliwiające wielu agentom AI współdzielenie
               potwierdzonych faktów na tablicy Blackboard, bezkolizyjne blokowanie zasobów
               semantycznych, głosowanie nad kontraktami RFC, aukcyjny podział zadań oraz
@@ -1324,7 +1324,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             <button
               type="button"
               onClick={() => void loadHub()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-100 text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Odśwież manifest</span>
@@ -1332,7 +1332,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             <button
               type="button"
               onClick={() => onNavigate('mcp-catalog')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-100 text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer"
             >
               <Boxes className="w-3.5 h-3.5" />
               <span>Katalog MCP ({manifest.environmentReadiness.totalRegisteredTools})</span>
@@ -1341,7 +1341,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               type="button"
               disabled={federatingToolbelt}
               onClick={() => void handleFederateSwarmToolbelt()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-ok hover:bg-ok text-on-accent text-xs font-medium disabled:opacity-50 cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>
@@ -1351,7 +1351,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             <button
               type="button"
               onClick={() => onNavigate('skills')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Biblioteka Skilli ({manifest.environmentReadiness.activeSkillsCount})</span>
@@ -1360,77 +1360,77 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
         </div>
 
         {/* Key Operational Metrics Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-200">
-          <div className="p-3 rounded-md bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] text-slate-500 block">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-line">
+          <div className="p-3 rounded-md bg-raised border border-line/80">
+            <span className="text-[11px] text-muted-ink block">
               Gotowość i Doktor Środowiska
             </span>
-            <span className="text-lg font-bold font-mono tabular-nums text-emerald-600">
+            <span className="text-lg font-bold font-mono tabular-nums text-ok">
               {doctorReport.healthScorePct}%
             </span>
-            <span className="text-[11px] text-slate-500 block">
+            <span className="text-[11px] text-muted-ink block">
               {manifest.environmentReadiness.totalRegisteredTools} narzędzi /{' '}
               {manifest.environmentReadiness.totalRegisteredToolGroups} grup
             </span>
           </div>
 
-          <div className="p-3 rounded-md bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] text-slate-500 block">
+          <div className="p-3 rounded-md bg-raised border border-line/80">
+            <span className="text-[11px] text-muted-ink block">
               Fakty na Blackboardzie
             </span>
             <span className="text-lg font-bold font-mono tabular-nums">
               {manifest.activeCoordinationState.verifiedFactsCount} /{' '}
               {manifest.activeCoordinationState.activeBlackboardSlotsCount}
             </span>
-            <span className="text-[11px] text-slate-500 block">
+            <span className="text-[11px] text-muted-ink block">
               potwierdzonych ustaleń
             </span>
           </div>
 
-          <div className="p-3 rounded-md bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] text-slate-500 block">
+          <div className="p-3 rounded-md bg-raised border border-line/80">
+            <span className="text-[11px] text-muted-ink block">
               Blokady Semantyczne
             </span>
-            <span className="text-lg font-bold font-mono tabular-nums text-amber-600">
+            <span className="text-lg font-bold font-mono tabular-nums text-warn">
               {manifest.activeCoordinationState.activeSemanticLocksCount}
             </span>
-            <span className="text-[11px] text-slate-500 block">
+            <span className="text-[11px] text-muted-ink block">
               aktywnych rezerwacji
             </span>
           </div>
 
-          <div className="p-3 rounded-md bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] text-slate-500 block">
+          <div className="p-3 rounded-md bg-raised border border-line/80">
+            <span className="text-[11px] text-muted-ink block">
               Agenci Online &amp; Handoffy
             </span>
-            <span className="text-lg font-bold font-mono tabular-nums text-blue-600">
+            <span className="text-lg font-bold font-mono tabular-nums text-accent">
               {data.agentPresence.length} / {data.handoffCapsules.length}
             </span>
-            <span className="text-[11px] text-slate-500 block">
+            <span className="text-[11px] text-muted-ink block">
               aktywnych agentów / kapsuł SHA-256
             </span>
           </div>
 
-          <div className="p-3 rounded-md bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] text-slate-500 block">
+          <div className="p-3 rounded-md bg-raised border border-line/80">
+            <span className="text-[11px] text-muted-ink block">
               Pakiety Ról i Playbooki
             </span>
             <span className="text-lg font-bold font-mono tabular-nums">
               {data.capabilityBundles.length} / {data.playbooks.length}
             </span>
-            <span className="text-[11px] text-slate-500 block">
+            <span className="text-[11px] text-muted-ink block">
               ról / wielokrokowych potoków
             </span>
           </div>
 
-          <div className="p-3 rounded-md bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] text-slate-500 block">
+          <div className="p-3 rounded-md bg-raised border border-line/80">
+            <span className="text-[11px] text-muted-ink block">
               Wspólna Pamięć &amp; Reguły
             </span>
             <span className="text-lg font-bold font-mono tabular-nums">
               {manifest.environmentReadiness.sharedMemoryEntriesCount}
             </span>
-            <span className="text-[11px] text-slate-500 block">
+            <span className="text-[11px] text-muted-ink block">
               rekordów / {manifest.environmentReadiness.activePolicyRulesCount} reguł
             </span>
           </div>
@@ -1438,7 +1438,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
         {/* Navigation Tabs */}
         <div
-          className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200"
+          className="flex flex-wrap items-center gap-2 pt-2 border-t border-line"
           role="tablist"
           aria-label="Moduły Centrum Koordynacji Agentów"
         >
@@ -1449,8 +1449,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             onClick={() => setActiveTab('environment')}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'environment'
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-accent text-on-accent'
+                : 'bg-raised text-ink hover:bg-raised'
             }`}
           >
             <Server className="w-3.5 h-3.5" />
@@ -1464,8 +1464,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             onClick={() => setActiveTab('blackboard_locks')}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'blackboard_locks'
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-accent text-on-accent'
+                : 'bg-raised text-ink hover:bg-raised'
             }`}
           >
             <Lock className="w-3.5 h-3.5" />
@@ -1482,8 +1482,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             onClick={() => setActiveTab('consensus')}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'consensus'
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-accent text-on-accent'
+                : 'bg-raised text-ink hover:bg-raised'
             }`}
           >
             <Scale className="w-3.5 h-3.5" />
@@ -1497,8 +1497,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             onClick={() => setActiveTab('bundles')}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'bundles'
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-accent text-on-accent'
+                : 'bg-raised text-ink hover:bg-raised'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -1512,8 +1512,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             onClick={() => setActiveTab('presence_handoff')}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'presence_handoff'
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-accent text-on-accent'
+                : 'bg-raised text-ink hover:bg-raised'
             }`}
           >
             <Network className="w-3.5 h-3.5" />
@@ -1530,8 +1530,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             onClick={() => setActiveTab('playbooks')}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'playbooks'
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-accent text-on-accent'
+                : 'bg-raised text-ink hover:bg-raised'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -1545,8 +1545,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             onClick={() => setActiveTab('universal_registry')}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'universal_registry'
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-accent text-on-accent'
+                : 'bg-raised text-ink hover:bg-raised'
             }`}
           >
             <PackagePlus className="w-3.5 h-3.5" />
@@ -1561,8 +1561,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
         <div
           className={`p-3.5 rounded-lg border text-xs flex items-center justify-between gap-3 ${
             actionBanner.kind === 'ok'
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700'
-              : 'bg-rose-500/10 border-rose-500/30 text-rose-700'
+              ? 'bg-ok/10 border-ok/30 text-ok'
+              : 'bg-danger/10 border-danger/30 text-danger'
           }`}
         >
           <span>{actionBanner.text}</span>
@@ -1580,11 +1580,11 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       {activeTab === 'environment' && (
         <div className="space-y-6">
           {/* Environment Dependency Doctor & Auto-Provisioner Card */}
-          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                  <ShieldCheck className="w-4 h-4 text-ok" />
                   <h3 className="text-sm font-bold">
                     Doktor Zależności Wspólnego Środowiska i Auto-Provisioner Skilli (Environment
                     Dependency Doctor)
@@ -1592,14 +1592,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-mono font-semibold ${
                       doctorReport.missingSkillsCount === 0
-                        ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/30'
-                        : 'bg-amber-500/10 text-amber-700 border border-amber-500/30'
+                        ? 'bg-ok/10 text-ok border border-ok/30'
+                        : 'bg-warn/10 text-warn border border-warn/30'
                     }`}
                   >
                     Zdrowie: {doctorReport.healthScorePct}%
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-muted-ink mt-0.5">
                   Weryfikuje spójność wszystkich pakietów ról ({doctorReport.bundlesAuditedCount}),
                   wielokrokowych Playbooków ({doctorReport.playbooksAuditedCount}) oraz plików
                   SKILL.md w SkillStore ({doctorReport.installedSkillsCount} zainstalowanych).
@@ -1611,7 +1611,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   type="button"
                   disabled={doctorRunning}
                   onClick={() => void handleRunEnvDoctor(false)}
-                  className="px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-100 text-xs font-medium cursor-pointer"
+                  className="px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer"
                 >
                   {doctorRunning ? 'Skanowanie…' : 'Skanuj Zależności'}
                 </button>
@@ -1619,7 +1619,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   type="button"
                   disabled={doctorRunning}
                   onClick={() => void handleRunEnvDoctor(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-ok hover:bg-ok text-on-accent text-xs font-semibold cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Napraw i Dozbrój Brakujące Skille (Auto-Provision)</span>
@@ -1628,8 +1628,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             </div>
 
             {doctorReport.issues.length === 0 ? (
-              <div className="p-3.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-800 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+              <div className="p-3.5 rounded-md bg-ok/10 border border-ok/25 text-xs text-ok flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-ok shrink-0" />
                 <span>
                   Wszystkie skille wymagane przez Pakiety Ról i Playbooki są zainstalowane w
                   SkillStore, a grupy narzędzi MCP i okna kontekstowe agentów są w normie.
@@ -1642,26 +1642,26 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     key={issue.id}
                     className={`p-3 rounded-md border text-xs space-y-1 ${
                       issue.status === 'provisioned'
-                        ? 'bg-emerald-500/5 border-emerald-500/30'
-                        : 'bg-amber-500/5 border-amber-500/30'
+                        ? 'bg-ok/5 border-ok/30'
+                        : 'bg-warn/5 border-warn/30'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <code className="font-mono font-semibold text-blue-600">
+                      <code className="font-mono font-semibold text-accent">
                         {issue.targetSlugOrKey}
                       </code>
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase ${
                           issue.status === 'provisioned'
-                            ? 'bg-emerald-500/15 text-emerald-700'
-                            : 'bg-amber-500/15 text-amber-700'
+                            ? 'bg-ok/15 text-ok'
+                            : 'bg-warn/15 text-warn'
                         }`}
                       >
                         {issue.status === 'provisioned' ? 'AUTO-PROVISIONED' : issue.kind}
                       </span>
                     </div>
-                    <p className="text-slate-700">{issue.description}</p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-ink">{issue.description}</p>
+                    <p className="text-[11px] text-muted-ink">
                       Wymagane przez: {issue.referencedBy}
                     </p>
                   </div>
@@ -1671,19 +1671,19 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold flex items-center gap-2">
-                    <Terminal className="w-4 h-4 text-blue-500" />
+                    <Terminal className="w-4 h-4 text-accent" />
                     <span>Zunifikowane Punkty Podłączenia Środowiska MCP (1-Click Endpoints)</span>
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-muted-ink mt-0.5">
                     Wszystkie agenty podłączone do poniższych punktów współdzielą ten sam katalog
                     narzędzi, bibliotekę skilli, graf pamięci oraz tablicę Blackboard.
                   </p>
                 </div>
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-slate-100 text-slate-600">
+                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-raised text-ink">
                   sesja: {manifest.sharedSessionId}
                 </span>
               </div>
@@ -1717,18 +1717,18 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 ].map((endpoint) => (
                   <div
                     key={endpoint.key}
-                    className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-1.5"
+                    className="p-3.5 rounded-md bg-raised border border-line space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold">{endpoint.label}</span>
                       <button
                         type="button"
                         onClick={() => void handleCopyText(endpoint.key, endpoint.value)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100 text-[11px] font-medium cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-line hover:bg-raised text-[11px] font-medium cursor-pointer"
                       >
                         {copiedKey === endpoint.key ? (
                           <>
-                            <Check className="w-3 h-3 text-emerald-500" />
+                            <Check className="w-3 h-3 text-ok" />
                             <span>Skopiowano</span>
                           </>
                         ) : (
@@ -1739,17 +1739,17 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         )}
                       </button>
                     </div>
-                    <p className="text-[11px] text-slate-500">{endpoint.desc}</p>
-                    <div className="px-2.5 py-1.5 rounded bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto">
+                    <p className="text-[11px] text-muted-ink">{endpoint.desc}</p>
+                    <div className="px-2.5 py-1.5 rounded bg-raised text-ink font-mono text-xs overflow-x-auto">
                       {endpoint.value}
                     </div>
                   </div>
                 ))}
               </div>
 
-              <div className="p-3.5 rounded-md bg-blue-500/5 border border-blue-500/20 space-y-1.5">
+              <div className="p-3.5 rounded-md bg-accent/5 border border-accent/20 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold flex items-center gap-1.5 text-blue-700">
+                  <span className="text-xs font-semibold flex items-center gap-1.5 text-accent">
                     <KeyRound className="w-3.5 h-3.5" />
                     <span>Kryptograficzny Fingerprint Manifestu Wspólnego Środowiska (SHA-256)</span>
                   </span>
@@ -1758,15 +1758,15 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     onClick={() =>
                       void handleCopyText('fingerprint', manifest.manifestFingerprintSha256)
                     }
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-blue-500/30 text-[11px] text-blue-700 hover:bg-blue-500/10 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-accent/30 text-[11px] text-accent hover:bg-accent/10 cursor-pointer"
                   >
                     {copiedKey === 'fingerprint' ? 'Skopiowano SHA-256' : 'Kopiuj SHA-256'}
                   </button>
                 </div>
-                <p className="font-mono text-xs break-all text-slate-700">
+                <p className="font-mono text-xs break-all text-ink">
                   {manifest.manifestFingerprintSha256}
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted-ink">
                   Agenty porównują ten skrót poprzez narzędzie MCP{' '}
                   <code className="font-mono">agent_shared_env_bootstrap</code>, aby upewnić się, że
                   korzystają z identycznej wersji katalogu narzędzi, skilli i reguł bezpieczeństwa.
@@ -1775,18 +1775,18 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             </div>
 
             <div className="lg:col-span-5 space-y-6">
-              <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+              <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <FileCheck2 className="w-4 h-4 text-emerald-500" />
+                  <FileCheck2 className="w-4 h-4 text-ok" />
                   <span>Protokół Onboardingu Nowego Agenta do Wspólnego Środowiska</span>
                 </h3>
-                <ol className="space-y-2.5 text-xs text-slate-700">
+                <ol className="space-y-2.5 text-xs text-ink">
                   {manifest.quickOnboardingInstructions.map((step, idx) => (
                     <li
                       key={idx}
-                      className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80 flex items-start gap-2.5"
+                      className="p-2.5 rounded-md bg-raised border border-line/80 flex items-start gap-2.5"
                     >
-                      <span className="w-5 h-5 rounded-full bg-blue-600/15 text-blue-600 font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-5 h-5 rounded-full bg-accent/15 text-accent font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                       <span className="leading-relaxed">{step}</span>
@@ -1795,9 +1795,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </ol>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+              <div className="bg-surface border border-line rounded-lg p-5 space-y-3">
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <Network className="w-4 h-4 text-blue-500" />
+                  <Network className="w-4 h-4 text-accent" />
                   <span>Narzędzia MCP Koordynacji Wieloagentowej (16 narzędzi)</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -1869,12 +1869,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   ].map((tool) => (
                     <div
                       key={tool.name}
-                      className="p-2.5 rounded border border-slate-200 bg-slate-50/70"
+                      className="p-2.5 rounded border border-line bg-raised/70"
                     >
-                      <code className="font-mono text-[11px] font-semibold text-blue-600 block">
+                      <code className="font-mono text-[11px] font-semibold text-accent block">
                         {tool.name}
                       </code>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-muted-ink">
                         {tool.desc}
                       </span>
                     </div>
@@ -1891,13 +1891,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Blackboard Table & Filters */}
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold">
                     Współdzielona Tablica Faktów i Hipotez (Shared Agent Blackboard)
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-ink">
                     Każdy wpis rozróżnia hipotezę od potwierdzonego ustalenia z dowodami i jest
                     automatycznie replikowany do MemoryStore (<code className="font-mono">blackboard/*</code>).
                   </p>
@@ -1907,14 +1907,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               {/* Filter Bar */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative flex-1 min-w-[200px]">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={bbSearch}
                     onChange={(e) => setBbSearch(e.target.value)}
                     placeholder="Szukaj po kluczu, tytule, przestrzeni lub agencie…"
                     aria-label="Szukaj na tablicy Blackboard"
-                    className="w-full pl-8 pr-3 py-1.5 rounded-md border border-slate-300 bg-white text-xs"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-md border border-line bg-surface text-xs"
                   />
                 </div>
                 {(['all', 'verified', 'in_progress', 'hypothesis', 'blocked'] as const).map(
@@ -1925,8 +1925,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       onClick={() => setBbStatusFilter(st)}
                       className={`px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
                         bbStatusFilter === st
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-slate-100 text-slate-700'
+                          ? 'bg-accent text-on-accent'
+                          : 'bg-raised text-ink'
                       }`}
                     >
                       {st === 'all'
@@ -1944,7 +1944,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               </div>
 
               {filteredBlackboardSlots.length === 0 ? (
-                <div className="p-6 rounded-md border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                <div className="p-6 rounded-md border border-dashed border-line text-center text-xs text-muted-ink">
                   Brak wpisów na tablicy Blackboard pasujących do wybranego filtra.
                 </div>
               ) : (
@@ -1958,16 +1958,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         onClick={() => setSelectedSlotKey(slot.key)}
                         className={`p-3.5 rounded-md border transition-colors cursor-pointer ${
                           isSelected
-                            ? 'border-blue-500 bg-blue-500/5'
-                            : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
+                            ? 'border-accent bg-accent/5'
+                            : 'border-line bg-raised/60 hover:border-line'
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <code className="font-mono text-xs font-semibold text-blue-600">
+                            <code className="font-mono text-xs font-semibold text-accent">
                               {slot.key}
                             </code>
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-200/70 text-slate-700">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-raised/70 text-ink">
                               v{slot.version}
                             </span>
                           </div>
@@ -1978,10 +1978,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           </span>
                         </div>
                         <p className="text-xs font-semibold mt-1">{slot.title}</p>
-                        <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                        <p className="text-xs text-ink mt-1 line-clamp-2">
                           {slot.summary}
                         </p>
-                        <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-200/70 text-[11px] text-slate-500">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-line/70 text-[11px] text-muted-ink">
                           <span>
                             Właściciel: <strong className="font-medium">{slot.ownerRole}</strong> (
                             <code className="font-mono">{slot.ownerAgentId}</code>)
@@ -2001,35 +2001,35 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             {/* Selected Blackboard Inspector & Publish Form */}
             <div className="lg:col-span-5 space-y-6">
               {selectedSlot && (
-                <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+                <div className="bg-surface border border-line rounded-lg p-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-ink">
                       Szczegóły i Dowody Ustalenia
                     </span>
-                    <code className="text-xs font-mono text-blue-600">
+                    <code className="text-xs font-mono text-accent">
                       {selectedSlot.key} (v{selectedSlot.version})
                     </code>
                   </div>
                   <h4 className="text-sm font-bold">{selectedSlot.title}</h4>
-                  <p className="text-xs text-slate-700 leading-relaxed">
+                  <p className="text-xs text-ink leading-relaxed">
                     {selectedSlot.summary}
                   </p>
-                  <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-200">
+                  <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-line">
                     <div>
-                      <span className="text-[11px] text-slate-500 block">Przestrzeń nazw:</span>
+                      <span className="text-[11px] text-muted-ink block">Przestrzeń nazw:</span>
                       <code className="font-mono">{selectedSlot.namespace}</code>
                     </div>
                     <div>
-                      <span className="text-[11px] text-slate-500 block">Poziom pewności:</span>
+                      <span className="text-[11px] text-muted-ink block">Poziom pewności:</span>
                       <span className="font-mono font-semibold">{selectedSlot.confidencePct}%</span>
                     </div>
                   </div>
                   <div>
-                    <span className="text-[11px] text-slate-500 block mb-1">
+                    <span className="text-[11px] text-muted-ink block mb-1">
                       Referencje dowodowe (pliki / ślady / kontrakty):
                     </span>
                     {selectedSlot.evidenceRefs.length === 0 ? (
-                      <span className="text-xs text-amber-600">
+                      <span className="text-xs text-warn">
                         Brak podpiętych dowodów (oznaczono jawnie jako brak dowodu)
                       </span>
                     ) : (
@@ -2037,7 +2037,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         {selectedSlot.evidenceRefs.map((ref) => (
                           <code
                             key={ref}
-                            className="px-2 py-0.5 rounded bg-slate-100 font-mono text-[11px]"
+                            className="px-2 py-0.5 rounded bg-raised font-mono text-[11px]"
                           >
                             {ref}
                           </code>
@@ -2047,10 +2047,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   </div>
                   {Object.keys(selectedSlot.structuredPayload).length > 0 && (
                     <div>
-                      <span className="text-[11px] text-slate-500 block mb-1">
+                      <span className="text-[11px] text-muted-ink block mb-1">
                         Strukturalny Payload JSON:
                       </span>
-                      <pre tabIndex={0} className="p-2.5 rounded bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto max-h-40">
+                      <pre tabIndex={0} className="p-2.5 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto max-h-40">
                         {JSON.stringify(selectedSlot.structuredPayload, null, 2)}
                       </pre>
                     </div>
@@ -2060,10 +2060,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
               <form
                 onSubmit={(e) => void handleUpsertBlackboard(e)}
-                className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
+                className="bg-surface border border-line rounded-lg p-5 space-y-3"
               >
                 <h4 className="text-sm font-bold flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-blue-500" />
+                  <Plus className="w-4 h-4 text-accent" />
                   <span>Opublikuj lub Zaktualizuj Fakt na Tablicy Blackboard</span>
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2074,7 +2074,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       required
                       value={bbKey}
                       onChange={(e) => setBbKey(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-xs"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono text-xs"
                     />
                   </label>
                   <label className="block text-xs space-y-1">
@@ -2082,7 +2082,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     <select
                       value={bbStatus}
                       onChange={(e) => setBbStatus(e.target.value as BlackboardSlotStatus)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                     >
                       <option value="verified">Potwierdzony fakt (verified)</option>
                       <option value="in_progress">W trakcie weryfikacji (in_progress)</option>
@@ -2100,7 +2100,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={bbTitle}
                     onChange={(e) => setBbTitle(e.target.value)}
                     placeholder="np. Kontrakt sesji MCP Streamable HTTP zweryfikowany"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                   />
                 </label>
 
@@ -2112,7 +2112,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={bbSummary}
                     onChange={(e) => setBbSummary(e.target.value)}
                     placeholder="Opisz dokładnie ustalenie, parametry kontraktu oraz co zostało potwierdzone…"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                   />
                 </label>
 
@@ -2123,7 +2123,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={bbOwnerId}
                       onChange={(e) => setBbOwnerId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-xs"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono text-xs"
                     />
                   </label>
                   <label className="block text-xs space-y-1">
@@ -2132,7 +2132,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={bbOwnerRole}
                       onChange={(e) => setBbOwnerRole(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                     />
                   </label>
                   <label className="block text-xs space-y-1">
@@ -2143,7 +2143,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       max={100}
                       value={bbConfidence}
                       onChange={(e) => setBbConfidence(Number(e.target.value))}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-xs"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono text-xs"
                     />
                   </label>
                 </div>
@@ -2154,14 +2154,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     type="text"
                     value={bbEvidenceRefs}
                     onChange={(e) => setBbEvidenceRefs(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-xs"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono text-xs"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={bbSubmitting}
-                  className="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                  className="w-full py-2 rounded-md bg-accent hover:bg-accent disabled:opacity-50 text-on-accent text-xs font-semibold cursor-pointer"
                 >
                   {bbSubmitting
                     ? 'Zapisywanie na tablicy Blackboard…'
@@ -2173,15 +2173,15 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
           {/* Distributed Semantic Intent Locks Section */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-amber-500" />
+                  <Lock className="w-4 h-4 text-warn" />
                   <span>
                     Rozproszone Blokady Semantyczne (Distributed Semantic Intent Locks)
                   </span>
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-ink">
                   Chronią funkcje, kontrakty API, schematy migracji i skille współdzielone przed
                   jednoczesną, sprzeczną edycją przez dwa agenty. Po zwolnieniu blokady pierwszy
                   agent z kolejki oczekujących automatycznie przejmuje rezerwację.
@@ -2189,7 +2189,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               </div>
 
               {activeSemanticLocks.length === 0 ? (
-                <div className="p-6 rounded-md border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                <div className="p-6 rounded-md border border-dashed border-line text-center text-xs text-muted-ink">
                   Brak aktywnych blokad semantycznych — wszystkie zasoby są wolne.
                 </div>
               ) : (
@@ -2197,14 +2197,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   {activeSemanticLocks.map((lock) => (
                     <div
                       key={lock.id}
-                      className="p-3.5 rounded-md border border-slate-200 bg-slate-50/70 space-y-2"
+                      className="p-3.5 rounded-md border border-line bg-raised/70 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <code className="font-mono text-xs font-bold text-amber-600">
+                          <code className="font-mono text-xs font-bold text-warn">
                             {lock.resourceKey}
                           </code>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-200">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-raised">
                             {lock.resourceKind}
                           </span>
                         </div>
@@ -2213,21 +2213,21 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           onClick={() =>
                             void handleReleaseLock(lock.resourceKey, lock.holderAgentId)
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 hover:bg-rose-500/10 hover:border-rose-500/40 hover:text-rose-600 text-[11px] font-medium cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-line hover:bg-danger/10 hover:border-danger/40 hover:text-danger text-[11px] font-medium cursor-pointer"
                         >
                           <Unlock className="w-3 h-3" />
                           <span>Zwolnij blokadę</span>
                         </button>
                       </div>
 
-                      <p className="text-xs text-slate-700">
+                      <p className="text-xs text-ink">
                         {lock.intentDescription}
                       </p>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/70">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink pt-1 border-t border-line/70">
                         <span>
                           Właściciel blokady:{' '}
-                          <strong className="text-slate-800">
+                          <strong className="text-ink">
                             {lock.holderRole}
                           </strong>{' '}
                           (<code className="font-mono">{lock.holderAgentId}</code>)
@@ -2236,7 +2236,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       </div>
 
                       {lock.waitingAgentIds.length > 0 && (
-                        <div className="px-2.5 py-1.5 rounded bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-700 flex items-center justify-between">
+                        <div className="px-2.5 py-1.5 rounded bg-warn/10 border border-warn/30 text-[11px] text-warn flex items-center justify-between">
                           <span>
                             Kolejka oczekujących agentów (automatyczny awans po zwolnieniu):
                           </span>
@@ -2253,13 +2253,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
             <form
               onSubmit={(e) => void handleAcquireLock(e)}
-              className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-3"
+              className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-3"
             >
               <h4 className="text-sm font-bold flex items-center gap-2">
-                <Lock className="w-4 h-4 text-amber-500" />
+                <Lock className="w-4 h-4 text-warn" />
                 <span>Zarezerwuj Zasób Semantyczny (Acquire Lock / Queue)</span>
               </h4>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Jeśli zasób jest już trzymany przez innego agenta, podany agent zostanie dopisany do
                 kolejki oczekujących (<code className="font-mono">waitingAgentIds</code>).
               </p>
@@ -2273,7 +2273,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={lockKey}
                     onChange={(e) => setLockKey(e.target.value)}
                     placeholder="np. symbol:buildMcpServerInstance"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-xs"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono text-xs"
                   />
                 </label>
                 <label className="block text-xs space-y-1">
@@ -2281,7 +2281,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <select
                     value={lockKind}
                     onChange={(e) => setLockKind(e.target.value as SemanticResourceKind)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                   >
                     <option value="code_symbol">Symbol / Funkcja (code_symbol)</option>
                     <option value="api_contract">Kontrakt API (api_contract)</option>
@@ -2300,7 +2300,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={lockAgentId}
                     onChange={(e) => setLockAgentId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-xs"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono text-xs"
                   />
                 </label>
                 <label className="block text-xs space-y-1">
@@ -2309,7 +2309,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     type="text"
                     value={lockRole}
                     onChange={(e) => setLockRole(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                   />
                 </label>
                 <label className="block text-xs space-y-1">
@@ -2320,7 +2320,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     max={180}
                     value={lockTtlMinutes}
                     onChange={(e) => setLockTtlMinutes(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-xs"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono text-xs"
                   />
                 </label>
               </div>
@@ -2332,14 +2332,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   required
                   value={lockIntent}
                   onChange={(e) => setLockIntent(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                  className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                 />
               </label>
 
               <button
                 type="submit"
                 disabled={lockSubmitting}
-                className="w-full py-2 rounded-md bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                className="w-full py-2 rounded-md bg-warn hover:bg-warn disabled:opacity-50 text-on-accent text-xs font-semibold cursor-pointer"
               >
                 {lockSubmitting
                   ? 'Rezerwowanie zasobu…'
@@ -2353,18 +2353,18 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       {/* TAB 3: MULTI-AGENT CONSENSUS & QUORUM VOTING (RFC) */}
       {activeTab === 'consensus' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <div className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold">Propozycje Konsensusu Wieloagentowego (RFC)</h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-ink">
                   Ważone głosowanie agentów nad decyzjami architektonicznymi i kontraktami.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowNewProposalForm((v) => !v)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Nowe RFC</span>
@@ -2374,9 +2374,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             {showNewProposalForm && (
               <form
                 onSubmit={(e) => void handleCreateProposal(e)}
-                className="p-3.5 rounded-md border border-blue-500/30 bg-blue-500/5 space-y-2.5 text-xs"
+                className="p-3.5 rounded-md border border-accent/30 bg-accent/5 space-y-2.5 text-xs"
               >
-                <h4 className="font-bold text-blue-700">
+                <h4 className="font-bold text-accent">
                   Otwórz nową propozycję RFC dla zespołu agentów
                 </h4>
                 <input
@@ -2385,13 +2385,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   value={newRfcTitle}
                   onChange={(e) => setNewRfcTitle(e.target.value)}
                   placeholder="Tytuł RFC, np. Wybór formatu wersjonowania kontraktów API"
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     value={newRfcCategory}
                     onChange={(e) => setNewRfcCategory(e.target.value as ConsensusCategory)}
-                    className="px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="px-2.5 py-1.5 rounded border border-line bg-surface"
                   >
                     <option value="architecture_contract">Kontrakt Architektoniczny</option>
                     <option value="schema_migration">Migracja Schematu</option>
@@ -2403,7 +2403,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={newRfcAuthorId}
                     onChange={(e) => setNewRfcAuthorId(e.target.value)}
                     placeholder="ID Agenta autora"
-                    className="px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                    className="px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                   />
                 </div>
                 <textarea
@@ -2412,7 +2412,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   value={newRfcProblem}
                   onChange={(e) => setNewRfcProblem(e.target.value)}
                   placeholder="Opis problemu technicznego wymagającego decyzji kworum…"
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                 />
                 <div className="space-y-1.5">
                   <input
@@ -2421,14 +2421,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={newRfcOption1Label}
                     onChange={(e) => setNewRfcOption1Label(e.target.value)}
                     placeholder="Opcja A — nazwa rozwiązania"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <input
                     type="text"
                     value={newRfcOption1Summary}
                     onChange={(e) => setNewRfcOption1Summary(e.target.value)}
                     placeholder="Opcja A — podsumowanie techniczne"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -2438,20 +2438,20 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={newRfcOption2Label}
                     onChange={(e) => setNewRfcOption2Label(e.target.value)}
                     placeholder="Opcja B — nazwa rozwiązania"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <input
                     type="text"
                     value={newRfcOption2Summary}
                     onChange={(e) => setNewRfcOption2Summary(e.target.value)}
                     placeholder="Opcja B — podsumowanie techniczne"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={rfcSubmitting}
-                  className="w-full py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+                  className="w-full py-1.5 rounded bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
                   {rfcSubmitting ? 'Publikowanie RFC…' : 'Opublikuj Propozycję RFC'}
                 </button>
@@ -2472,21 +2472,21 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     }}
                     className={`p-3.5 rounded-md border transition-colors cursor-pointer ${
                       isSelected
-                        ? 'border-blue-500 bg-blue-500/5'
-                        : 'border-slate-200 bg-slate-50/60'
+                        ? 'border-accent bg-accent/5'
+                        : 'border-line bg-raised/60'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-200">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-raised">
                         {prop.category}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded text-[11px] font-medium border ${
                           prop.status === 'quorum_reached'
-                            ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30'
+                            ? 'bg-ok/10 text-ok border-ok/30'
                             : prop.status === 'open'
-                              ? 'bg-amber-500/10 text-amber-700 border-amber-500/30'
-                              : 'bg-rose-500/10 text-rose-700 border-rose-500/30'
+                              ? 'bg-warn/10 text-warn border-warn/30'
+                              : 'bg-danger/10 text-danger border-danger/30'
                         }`}
                       >
                         {prop.status === 'quorum_reached'
@@ -2499,7 +2499,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       </span>
                     </div>
                     <h4 className="text-xs font-bold mt-1.5">{prop.title}</h4>
-                    <p className="text-[11px] text-slate-500 mt-1">
+                    <p className="text-[11px] text-muted-ink mt-1">
                       Głosy: {prop.votes.length} / wymagane {prop.requiredVotersCount} • Poparcie:{' '}
                       {prop.approvalRatioPct}% (próg {prop.quorumThresholdPct}%)
                     </p>
@@ -2511,23 +2511,23 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
           <div className="lg:col-span-7 space-y-6">
             {selectedProposal && (
-              <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+              <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs font-mono text-slate-500">
+                    <span className="text-xs font-mono text-muted-ink">
                       ID: {selectedProposal.id} • Autor: {selectedProposal.proposerAgentId}
                     </span>
                     <h3 className="text-base font-bold mt-0.5">{selectedProposal.title}</h3>
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-700 bg-slate-50 p-3 rounded border border-slate-200">
+                <p className="text-xs text-ink bg-raised p-3 rounded border border-line">
                   {selectedProposal.problemStatement}
                 </p>
 
                 {selectedProposal.resolvedSynthesis && (
-                  <div className="p-3.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 flex items-start gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  <div className="p-3.5 rounded-md bg-ok/10 border border-ok/30 text-xs text-ok flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-ok shrink-0 mt-0.5" />
                     <div>
                       <span className="font-bold block">Werdykt i Synteza Konsensusu:</span>
                       <span>{selectedProposal.resolvedSynthesis}</span>
@@ -2536,7 +2536,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 )}
 
                 <div className="space-y-2.5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-ink">
                     Porównanie Wariantów Decyzji
                   </h4>
                   {selectedProposal.options.map((opt) => {
@@ -2550,18 +2550,18 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         key={opt.id}
                         className={`p-3.5 rounded-md border ${
                           isWinner
-                            ? 'border-emerald-500 bg-emerald-500/5'
-                            : 'border-slate-200 bg-slate-50/50'
+                            ? 'border-ok bg-ok/5'
+                            : 'border-line bg-raised/50'
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <code className="font-mono text-xs font-bold text-blue-600">
+                            <code className="font-mono text-xs font-bold text-accent">
                               [{opt.id}]
                             </code>
                             <span className="text-xs font-bold">{opt.label}</span>
                             {isWinner && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500 text-white">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-ok text-on-accent">
                                 WYBRANY WARIANT
                               </span>
                             )}
@@ -2570,7 +2570,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                             Waga głosów ZA: {totalWeight.toFixed(1)}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-600 mt-1">
+                        <p className="text-xs text-ink mt-1">
                           {opt.technicalSummary}
                         </p>
                       </div>
@@ -2581,10 +2581,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 {/* Cast Vote Form */}
                 <form
                   onSubmit={(e) => void handleCastVote(e)}
-                  className="p-4 rounded-md border border-slate-200 bg-slate-50/60 space-y-3"
+                  className="p-4 rounded-md border border-line bg-raised/60 space-y-3"
                 >
                   <h4 className="text-xs font-bold flex items-center gap-1.5">
-                    <Vote className="w-4 h-4 text-blue-500" />
+                    <Vote className="w-4 h-4 text-accent" />
                     <span>Oddaj Ważony Głos Agenta w tym RFC</span>
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -2595,7 +2595,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         required
                         value={voteAgentId}
                         onChange={(e) => setVoteAgentId(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                        className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                       />
                     </label>
                     <label className="space-y-1">
@@ -2604,7 +2604,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         type="text"
                         value={voteAgentRole}
                         onChange={(e) => setVoteAgentRole(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                        className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                       />
                     </label>
                     <label className="space-y-1">
@@ -2616,7 +2616,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         max={5}
                         value={voteWeight}
                         onChange={(e) => setVoteWeight(Number(e.target.value))}
-                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                        className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                       />
                     </label>
                   </div>
@@ -2627,7 +2627,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       <select
                         value={voteOptionId}
                         onChange={(e) => setVoteOptionId(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                        className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                       >
                         {selectedProposal.options.map((opt) => (
                           <option key={opt.id} value={opt.id}>
@@ -2643,7 +2643,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         onChange={(e) =>
                           setVoteChoice(e.target.value as ConsensusVoteChoice)
                         }
-                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                        className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                       >
                         <option value="approve">Popieram wariant (approve)</option>
                         <option value="reject">Zgłaszam sprzeciw / weto (reject)</option>
@@ -2661,14 +2661,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       required
                       value={voteRationale}
                       onChange={(e) => setVoteRationale(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                     />
                   </label>
 
                   <button
                     type="submit"
                     disabled={voteSubmitting}
-                    className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
+                    className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer"
                   >
                     {voteSubmitting ? 'Zapisywanie głosu…' : 'Zarejestruj Głos i Przelicz Kworum'}
                   </button>
@@ -2676,30 +2676,30 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                 {/* Existing Votes Audit Trail */}
                 <div className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-ink">
                     Rejestr Oddanych Głosów ({selectedProposal.votes.length})
                   </h4>
                   {selectedProposal.votes.map((v) => (
                     <div
                       key={`${v.agentId}-${v.votedAt}`}
-                      className="p-2.5 rounded border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                      className="p-2.5 rounded border border-line text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
                     >
                       <div>
                         <span className="font-semibold">{v.agentId}</span> •{' '}
-                        <span className="text-slate-500">{v.agentRole}</span>
-                        <p className="text-slate-600 mt-0.5">{v.rationale}</p>
+                        <span className="text-muted-ink">{v.agentRole}</span>
+                        <p className="text-ink mt-0.5">{v.rationale}</p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
-                        <span className="px-2 py-0.5 rounded bg-slate-100">
+                        <span className="px-2 py-0.5 rounded bg-raised">
                           Opcja: {v.selectedOptionId}
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded font-semibold ${
                             v.choice === 'approve'
-                              ? 'bg-emerald-500/10 text-emerald-600'
+                              ? 'bg-ok/10 text-ok'
                               : v.choice === 'reject'
-                                ? 'bg-rose-500/10 text-rose-600'
-                                : 'bg-slate-200'
+                                ? 'bg-danger/10 text-danger'
+                                : 'bg-raised'
                           }`}
                         >
                           {v.choice} (waga {v.weight})
@@ -2718,17 +2718,17 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       {activeTab === 'bundles' && (
         <div className="space-y-6">
           {/* Smart Task-to-Bundle Matcher */}
-          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-blue-500" />
+                  <Sparkles className="w-4 h-4 text-accent" />
                   <span>
                     Inteligentny Dobór Pakietu Narzędzi, Skilli i Pamięci do Zadania (Smart Task
                     Matcher)
                   </span>
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-ink">
                   Wpisz cel zadania dla agenta, aby automatycznie dobrać optymalny pakiet roli,
                   dodatkowe narzędzia MCP, skille z biblioteki oraz klucze na tablicy Blackboard.
                 </p>
@@ -2736,7 +2736,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <button
                 type="button"
                 onClick={() => setShowAssembleForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-100 text-xs font-medium cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer shrink-0"
               >
                 <PackagePlus className="w-3.5 h-3.5" />
                 <span>Złóż nowy pakiet roli</span>
@@ -2752,27 +2752,27 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 value={taskObjectiveInput}
                 onChange={(e) => setTaskObjectiveInput(e.target.value)}
                 placeholder="Opisz cel zadania, np. Wdróż nowy endpoint REST, testy E2E i zaktualizuj schemat bazy SQLite…"
-                className="flex-1 px-3 py-2 rounded-md border border-slate-300 bg-white text-xs"
+                className="flex-1 px-3 py-2 rounded-md border border-line bg-surface text-xs"
               />
               <button
                 type="submit"
                 disabled={matchingTask}
-                className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer shrink-0"
+                className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer shrink-0"
               >
                 {matchingTask ? 'Analizowanie zadania…' : 'Dobierz Pakiet Narzędzi i Skilli'}
               </button>
             </form>
 
             {matchResult && (
-              <div className="p-4 rounded-md bg-blue-500/5 border border-blue-500/30 space-y-3">
+              <div className="p-4 rounded-md bg-accent/5 border border-accent/30 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-mono uppercase text-blue-600 font-semibold">
+                    <span className="text-[11px] font-mono uppercase text-accent font-semibold">
                       Rekomendowany Pakiet Roli (Dopasowanie: {matchResult.matchScorePct}%)
                     </span>
                     <h4 className="text-sm font-bold">
                       {matchResult.recommendedBundle.name} —{' '}
-                      <span className="font-normal text-slate-600">
+                      <span className="font-normal text-ink">
                         {matchResult.recommendedBundle.targetRole}
                       </span>
                     </h4>
@@ -2785,27 +2785,27 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         matchResult.taskObjective,
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>Uruchom w Poligonie Dojo z tym Pakietem</span>
                   </button>
                 </div>
 
-                <p className="text-xs text-slate-700">
+                <p className="text-xs text-ink">
                   {matchResult.rationale}
                 </p>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-2 border-t border-blue-500/20">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-2 border-t border-accent/20">
                   <div>
-                    <span className="text-[11px] text-slate-500 block mb-1">
+                    <span className="text-[11px] text-muted-ink block mb-1">
                       Dodatkowe rekomendowane narzędzia MCP:
                     </span>
                     <div className="flex flex-wrap gap-1">
                       {matchResult.suggestedAdditionalTools.map((t) => (
                         <code
                           key={t}
-                          className="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-[11px]"
+                          className="px-2 py-0.5 rounded bg-surface border border-line font-mono text-[11px]"
                         >
                           {t}
                         </code>
@@ -2813,14 +2813,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
                   </div>
                   <div>
-                    <span className="text-[11px] text-slate-500 block mb-1">
+                    <span className="text-[11px] text-muted-ink block mb-1">
                       Pasujące Skille z biblioteki:
                     </span>
                     <div className="flex flex-wrap gap-1">
                       {matchResult.suggestedSkillSlugs.map((sk) => (
                         <code
                           key={sk}
-                          className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 font-mono text-[11px]"
+                          className="px-2 py-0.5 rounded bg-ok/10 text-ok font-mono text-[11px]"
                         >
                           {sk}
                         </code>
@@ -2828,14 +2828,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
                   </div>
                   <div>
-                    <span className="text-[11px] text-slate-500 block mb-1">
+                    <span className="text-[11px] text-muted-ink block mb-1">
                       Sugerowane klucze Blackboard:
                     </span>
                     <div className="flex flex-wrap gap-1">
                       {matchResult.suggestedBlackboardKeys.map((k) => (
                         <code
                           key={k}
-                          className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 font-mono text-[11px]"
+                          className="px-2 py-0.5 rounded bg-warn/10 text-warn font-mono text-[11px]"
                         >
                           {k}
                         </code>
@@ -2849,7 +2849,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             {showAssembleForm && (
               <form
                 onSubmit={(e) => void handleAssembleBundle(e)}
-                className="p-4 rounded-md border border-slate-300 bg-slate-50 space-y-3 text-xs"
+                className="p-4 rounded-md border border-line bg-raised space-y-3 text-xs"
               >
                 <h4 className="font-bold text-sm">
                   Złóż Nowy Współdzielony Pakiet Roli, Narzędzi i Skilli
@@ -2863,7 +2863,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       value={bundleName}
                       onChange={(e) => setBundleName(e.target.value)}
                       placeholder="np. Audytor Kontraktów API"
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                   <label className="space-y-1">
@@ -2874,7 +2874,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       value={bundleRole}
                       onChange={(e) => setBundleRole(e.target.value)}
                       placeholder="np. API Contract & Schema Specialist"
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                   <label className="space-y-1">
@@ -2883,7 +2883,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={bundleNamespace}
                       onChange={(e) => setBundleNamespace(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                 </div>
@@ -2896,7 +2896,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={bundleDesc}
                     onChange={(e) => setBundleDesc(e.target.value)}
                     placeholder="Opisz, jakie zadania rozwiązuje ten profil agenta…"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </label>
 
@@ -2907,7 +2907,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={bundleToolGroups}
                       onChange={(e) => setBundleToolGroups(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -2916,7 +2916,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={bundlePinnedTools}
                       onChange={(e) => setBundlePinnedTools(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -2925,7 +2925,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={bundleSkills}
                       onChange={(e) => setBundleSkills(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                 </div>
@@ -2933,7 +2933,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <button
                   type="submit"
                   disabled={bundleSubmitting}
-                  className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
                   {bundleSubmitting ? 'Tworzenie pakietu…' : 'Zapisz Pakiet w Katalogu Ról'}
                 </button>
@@ -2946,43 +2946,43 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             {data.capabilityBundles.map((bundle) => (
               <div
                 key={bundle.slug}
-                className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between space-y-4"
+                className="bg-surface border border-line rounded-lg p-5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <code className="text-xs font-mono text-blue-600 font-semibold">
+                        <code className="text-xs font-mono text-accent font-semibold">
                           {bundle.slug}
                         </code>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-100">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-raised">
                           profil: {bundle.recommendedMcpProfile}
                         </span>
                       </div>
                       <h4 className="text-sm font-bold mt-1">{bundle.name}</h4>
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-muted-ink">
                         {bundle.targetRole}
                       </span>
                     </div>
-                    <span className="px-2.5 py-1 rounded text-xs font-mono bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 shrink-0">
+                    <span className="px-2.5 py-1 rounded text-xs font-mono bg-ok/10 text-ok border border-ok/20 shrink-0">
                       ~{bundle.estimatedSchemaTokens} tok.
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-ink leading-relaxed">
                     {bundle.description}
                   </p>
 
                   <div className="space-y-2 text-xs">
                     <div>
-                      <span className="text-[11px] text-slate-500 block mb-1">
+                      <span className="text-[11px] text-muted-ink block mb-1">
                         Grupy narzędzi MCP ({bundle.toolGroups.length}):
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {bundle.toolGroups.map((g) => (
                           <span
                             key={g}
-                            className="px-2 py-0.5 rounded bg-slate-100 font-mono text-[11px]"
+                            className="px-2 py-0.5 rounded bg-raised font-mono text-[11px]"
                           >
                             {g}
                           </span>
@@ -2991,14 +2991,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
 
                     <div>
-                      <span className="text-[11px] text-slate-500 block mb-1">
+                      <span className="text-[11px] text-muted-ink block mb-1">
                         Przypięte narzędzia priorytetowe:
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {bundle.pinnedTools.map((pt) => (
                           <code
                             key={pt}
-                            className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 font-mono text-[11px]"
+                            className="px-2 py-0.5 rounded bg-accent/10 text-accent font-mono text-[11px]"
                           >
                             {pt}
                           </code>
@@ -3007,17 +3007,17 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
 
                     <div>
-                      <span className="text-[11px] text-slate-500 block mb-1">
+                      <span className="text-[11px] text-muted-ink block mb-1">
                         Zintegrowane Skille i Przestrzeń Pamięci:
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <code className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 font-mono text-[11px]">
+                        <code className="px-2 py-0.5 rounded bg-warn/10 text-warn font-mono text-[11px]">
                           ns: {bundle.memoryNamespacePrefix}
                         </code>
                         {bundle.skillSlugs.map((sk) => (
                           <code
                             key={sk}
-                            className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 font-mono text-[11px]"
+                            className="px-2 py-0.5 rounded bg-ok/10 text-ok font-mono text-[11px]"
                           >
                             skill:{sk}
                           </code>
@@ -3026,12 +3026,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-200 space-y-1">
-                    <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                  <div className="pt-2 border-t border-line space-y-1">
+                    <span className="text-[11px] font-semibold text-muted-ink flex items-center gap-1">
+                      <ShieldCheck className="w-3.5 h-3.5 text-ok" />
                       <span>Lista kontrolna gotowości roli:</span>
                     </span>
-                    <ul className="text-[11px] text-slate-600 list-disc list-inside space-y-0.5">
+                    <ul className="text-[11px] text-ink list-disc list-inside space-y-0.5">
                       {bundle.readinessChecklist.map((rule, i) => (
                         <li key={i}>{rule}</li>
                       ))}
@@ -3039,7 +3039,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-line flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() =>
@@ -3048,7 +3048,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         JSON.stringify(bundle, null, 2),
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 hover:bg-slate-100 text-xs font-medium cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-line hover:bg-raised text-xs font-medium cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     <span>
@@ -3061,7 +3061,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <button
                     type="button"
                     onClick={() => handleLaunchDojoWithBundle(bundle)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>Uruchom Agenta z tym Pakietem</span>
@@ -3078,16 +3078,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
         <div className="space-y-6">
           {/* Live Agent Presence & Heartbeat Registry */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold flex items-center gap-2">
-                    <Network className="w-4 h-4 text-blue-500" />
+                    <Network className="w-4 h-4 text-accent" />
                     <span>
                       Rejestr Żywej Obecności Agentów we Wspólnym Środowisku (Live Agent Presence)
                     </span>
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-ink">
                     Agenty zgłaszają swoje zamontowane grupy narzędzi MCP, skille oraz stopień
                     zapełnienia okna kontekstowego (<code className="font-mono">agent_presence_heartbeat</code>).
                   </p>
@@ -3098,17 +3098,17 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 {data.agentPresence.map((node) => (
                   <div
                     key={node.agentId}
-                    className="p-3.5 rounded-md border border-slate-200 bg-slate-50/70 space-y-2"
+                    className="p-3.5 rounded-md border border-line bg-raised/70 space-y-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
-                          <code className="font-mono text-xs font-bold text-blue-600">
+                          <code className="font-mono text-xs font-bold text-accent">
                             {node.agentId}
                           </code>
                           <span className="text-xs font-bold">{node.agentName}</span>
                         </div>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-muted-ink">
                           {node.role} • pakiet: <code className="font-mono">{node.activeBundleSlug}</code>
                         </span>
                       </div>
@@ -3116,32 +3116,32 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         <span
                           className={`px-2 py-0.5 rounded text-[11px] font-mono font-semibold ${
                             node.status === 'idle'
-                              ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/30'
+                              ? 'bg-ok/10 text-ok border border-ok/30'
                               : node.status === 'busy'
-                                ? 'bg-amber-500/10 text-amber-700 border border-amber-500/30'
-                                : 'bg-sky-500/10 text-sky-700 border border-sky-500/30'
+                                ? 'bg-warn/10 text-warn border border-warn/30'
+                                : 'bg-accent/10 text-accent border border-accent/30'
                           }`}
                         >
                           {node.status.toUpperCase()}
                         </span>
-                        <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-slate-200/70">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-raised/70">
                           Kontekst: {node.contextWindowUtilizationPct}%
                         </span>
                       </div>
                     </div>
 
                     {node.currentTaskSummary && (
-                      <p className="text-xs text-slate-700">
+                      <p className="text-xs text-ink">
                         Aktualne zadanie: {node.currentTaskSummary}
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-200/70">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink pt-1 border-t border-line/70">
                       <div className="flex flex-wrap gap-1">
                         {node.mountedToolGroups.map((g) => (
                           <span
                             key={g}
-                            className="px-1.5 py-0.5 rounded bg-slate-200/70 font-mono text-[10px]"
+                            className="px-1.5 py-0.5 rounded bg-raised/70 font-mono text-[10px]"
                           >
                             {g}
                           </span>
@@ -3149,7 +3149,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         {node.mountedSkillSlugs.map((sk) => (
                           <span
                             key={sk}
-                            className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 font-mono text-[10px]"
+                            className="px-1.5 py-0.5 rounded bg-ok/10 text-ok font-mono text-[10px]"
                           >
                             skill:{sk}
                           </span>
@@ -3163,9 +3163,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             </div>
 
             {/* Presence Heartbeat Form */}
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <Plus className="w-4 h-4 text-blue-500" />
+                <Plus className="w-4 h-4 text-accent" />
                 <span>Zarejestruj / Odśwież Obecność Agenta (Heartbeat)</span>
               </h3>
               <form onSubmit={(e) => void handleRegisterPresence(e)} className="space-y-3 text-xs">
@@ -3177,7 +3177,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       required
                       value={presAgentId}
                       onChange={(e) => setPresAgentId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3187,7 +3187,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       required
                       value={presAgentName}
                       onChange={(e) => setPresAgentName(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                 </div>
@@ -3200,7 +3200,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       required
                       value={presRole}
                       onChange={(e) => setPresRole(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3208,7 +3208,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     <select
                       value={presStatus}
                       onChange={(e) => setPresStatus(e.target.value as AgentPresenceStatus)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
                       <option value="idle">idle (gotowy)</option>
                       <option value="busy">busy (w trakcie zadania)</option>
@@ -3224,7 +3224,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       max={100}
                       value={presContextPct}
                       onChange={(e) => setPresContextPct(Number(e.target.value))}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                 </div>
@@ -3236,7 +3236,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={presToolGroups}
                       onChange={(e) => setPresToolGroups(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3245,7 +3245,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={presSkillSlugs}
                       onChange={(e) => setPresSkillSlugs(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                 </div>
@@ -3256,14 +3256,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     type="text"
                     value={presTaskSummary}
                     onChange={(e) => setPresTaskSummary(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={presSubmitting}
-                  className="w-full px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+                  className="w-full px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
                   {presSubmitting ? 'Rejestrowanie…' : 'Wyślij Heartbeat Obecności Agenta'}
                 </button>
@@ -3272,16 +3272,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           </div>
 
           {/* Capability-Scored Task Auction Engine */}
-          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <Scale className="w-4 h-4 text-blue-500" />
+                <Scale className="w-4 h-4 text-accent" />
                 <span>
                   Aukcyjny Przydział Zadań wg Kompetencji, Narzędzi i Wolnego Okna Kontekstowego
                   (Capability-Scored Task Auction)
                 </span>
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-ink">
                 Silnik aukcyjny ocenia każdego zarejestrowanego agenta pod kątem pokrycia wymaganych
                 grup narzędzi MCP (40%), skilli (30%), wolnego okna kontekstowego (20%) oraz
                 dostępności (10%) i automatycznie deleguje zadanie na tablicę Blackboard.
@@ -3299,7 +3299,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   required
                   value={auctionTitle}
                   onChange={(e) => setAuctionTitle(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                 />
               </label>
               <label className="md:col-span-4 space-y-1">
@@ -3309,7 +3309,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   required
                   value={auctionObjective}
                   onChange={(e) => setAuctionObjective(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                 />
               </label>
               <label className="md:col-span-2 space-y-1">
@@ -3318,7 +3318,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   type="text"
                   value={auctionToolGroups}
                   onChange={(e) => setAuctionToolGroups(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                  className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                 />
               </label>
               <label className="md:col-span-2 space-y-1">
@@ -3327,14 +3327,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   type="text"
                   value={auctionSkills}
                   onChange={(e) => setAuctionSkills(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                  className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                 />
               </label>
               <div className="md:col-span-1">
                 <button
                   type="submit"
                   disabled={auctionRunning}
-                  className="w-full px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+                  className="w-full px-3 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
                   {auctionRunning ? '…' : 'Aukcja'}
                 </button>
@@ -3342,17 +3342,17 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             </form>
 
             {auctionResult && (
-              <div className="p-4 rounded-md bg-emerald-500/5 border border-emerald-500/30 space-y-3">
+              <div className="p-4 rounded-md bg-ok/5 border border-ok/30 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-mono uppercase text-emerald-700 font-semibold">
+                    <span className="text-[11px] font-mono uppercase text-ok font-semibold">
                       Zwycięzca Aukcji Zadania ({auctionResult.winningScorePct}% dopasowania)
                     </span>
                     <h4 className="text-sm font-bold">
                       {auctionResult.winningAgentName} ({auctionResult.winningAgentId})
                     </h4>
                   </div>
-                  <code className="px-2.5 py-1 rounded bg-white border border-slate-200 text-xs font-mono">
+                  <code className="px-2.5 py-1 rounded bg-surface border border-line text-xs font-mono">
                     Blackboard: {auctionResult.blackboardDelegationKey}
                   </code>
                 </div>
@@ -3363,19 +3363,19 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       key={bid.agentId}
                       className={`p-3 rounded border ${
                         idx === 0
-                          ? 'border-emerald-500 bg-white'
-                          : 'border-slate-200 bg-slate-50/70'
+                          ? 'border-ok bg-surface'
+                          : 'border-line bg-raised/70'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold">
                           #{idx + 1} {bid.agentName}
                         </span>
-                        <span className="font-mono font-bold text-blue-600">
+                        <span className="font-mono font-bold text-accent">
                           {bid.totalFitScorePct}%
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-1">{bid.rationale}</p>
+                      <p className="text-[11px] text-muted-ink mt-1">{bid.rationale}</p>
                     </div>
                   ))}
                 </div>
@@ -3385,16 +3385,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
           {/* Zero-Loss Context Handoff Capsules with SHA-256 & Automatic Semantic Lock Transfer */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <KeyRound className="w-4 h-4 text-emerald-500" />
+                  <KeyRound className="w-4 h-4 text-ok" />
                   <span>
                     Bezstratne Kapsuły Przekazania Kontekstu i Blokad Semantycznych (SHA-256 Handoff
                     Capsules)
                   </span>
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-ink">
                   Każda kapsuła zawiera skrót kryptograficzny SHA-256 przekazywanego stanu i
                   automatycznie przepisuje aktywne blokady semantyczne z agenta przekazującego na
                   agenta przejmującego.
@@ -3405,41 +3405,41 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 {data.handoffCapsules.map((cap) => (
                   <div
                     key={cap.id}
-                    className="p-3.5 rounded-md border border-slate-200 bg-slate-50/70 space-y-2"
+                    className="p-3.5 rounded-md border border-line bg-raised/70 space-y-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-blue-500/10 text-blue-700 font-semibold">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-accent/10 text-accent font-semibold">
                           {cap.fromAgentId} → {cap.toAgentId}
                         </span>
                         <span className="text-xs font-bold">{cap.taskTitle}</span>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-500">
+                      <span className="text-[11px] font-mono text-muted-ink">
                         SHA-256: {cap.capsuleSha256.slice(0, 14)}…
                       </span>
                     </div>
 
-                    <p className="text-xs text-slate-700">
+                    <p className="text-xs text-ink">
                       {cap.executiveSummary}
                     </p>
 
                     <div className="text-xs space-y-1">
-                      <span className="text-[11px] font-semibold text-slate-500 block">
+                      <span className="text-[11px] font-semibold text-muted-ink block">
                         Kolejne kroki dla agenta przyjmującego ({cap.toAgentId}):
                       </span>
-                      <ul className="list-disc list-inside text-[11px] text-slate-600">
+                      <ul className="list-disc list-inside text-[11px] text-ink">
                         {cap.nextStepChecklist.map((step, i) => (
                           <li key={i}>{step}</li>
                         ))}
                       </ul>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/80 text-[11px] text-muted-ink">
                       <div className="flex flex-wrap gap-1.5">
-                        <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 font-mono">
+                        <span className="px-2 py-0.5 rounded bg-warn/10 text-warn font-mono">
                           Przeniesione blokady: {cap.transferredSemanticLocks.length}
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 font-mono">
+                        <span className="px-2 py-0.5 rounded bg-ok/10 text-ok font-mono">
                           Pakiet: {cap.recommendedBundleSlug}
                         </span>
                       </div>
@@ -3450,9 +3450,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <Unlock className="w-4 h-4 text-emerald-500" />
+                <Unlock className="w-4 h-4 text-ok" />
                 <span>Utwórz Kapsułę Handoff SHA-256 z Transferem Blokad</span>
               </h3>
               <form
@@ -3467,7 +3467,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       required
                       value={handoffFromId}
                       onChange={(e) => setHandoffFromId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3477,7 +3477,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       required
                       value={handoffToId}
                       onChange={(e) => setHandoffToId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                 </div>
@@ -3489,7 +3489,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={handoffTitle}
                     onChange={(e) => setHandoffTitle(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </label>
 
@@ -3500,7 +3500,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={handoffSummary}
                     onChange={(e) => setHandoffSummary(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </label>
 
@@ -3511,14 +3511,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={handoffNextSteps}
                     onChange={(e) => setHandoffNextSteps(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={handoffSubmitting}
-                  className="w-full px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+                  className="w-full px-4 py-2 rounded-md bg-ok hover:bg-ok text-on-accent font-semibold cursor-pointer"
                 >
                   {handoffSubmitting
                     ? 'Generowanie kapsuły SHA-256…'
@@ -3533,17 +3533,17 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       {/* TAB 6: SHARED COMPOSITE TOOL-SKILL PLAYBOOKS */}
       {activeTab === 'playbooks' && (
         <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-blue-500" />
+                  <Sparkles className="w-4 h-4 text-accent" />
                   <span>
                     Współdzielone Wielokrokowe Potoki Narzędzi i Skilli (Composite Tool-Skill
                     Playbooks)
                   </span>
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-ink">
                   Gotowe, wieloetapowe sekwencje łączące wywołania narzędzi MCP, dedykowane skille
                   oraz docelowe klucze weryfikacji na tablicy Blackboard dla całego zespołu agentów.
                 </p>
@@ -3551,7 +3551,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <button
                 type="button"
                 onClick={() => setShowPlaybookForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-100 text-xs font-medium cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Skomponuj nowy Playbook</span>
@@ -3561,7 +3561,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             {showPlaybookForm && (
               <form
                 onSubmit={(e) => void handleComposePlaybook(e)}
-                className="p-4 rounded-md border border-slate-300 bg-slate-50 space-y-3 text-xs"
+                className="p-4 rounded-md border border-line bg-raised space-y-3 text-xs"
               >
                 <h4 className="font-bold text-sm">
                   Skomponuj Nowy Wspólny Potok Narzędzi i Skilli (Playbook)
@@ -3575,7 +3575,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       value={pbName}
                       onChange={(e) => setPbName(e.target.value)}
                       placeholder="np. Potok Weryfikacji Schematów i Kontraktów MCP"
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3585,7 +3585,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       onChange={(e) =>
                         setPbCategory(e.target.value as SharedToolSkillPlaybook['category'])
                       }
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
                       <option value="coordination">coordination</option>
                       <option value="security_audit">security_audit</option>
@@ -3599,7 +3599,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={pbRoles}
                       onChange={(e) => setPbRoles(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                 </div>
@@ -3612,7 +3612,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={pbDesc}
                     onChange={(e) => setPbDesc(e.target.value)}
                     placeholder="Opisz, jak ten potok koordynuje narzędzia i skille…"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </label>
 
@@ -3623,7 +3623,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={pbToolGroups}
                       onChange={(e) => setPbToolGroups(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3632,7 +3632,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={pbSkills}
                       onChange={(e) => setPbSkills(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                 </div>
@@ -3646,14 +3646,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         required
                         value={pbStep1Title}
                         onChange={(e) => setPbStep1Title(e.target.value)}
-                        className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                        className="flex-1 px-2.5 py-1.5 rounded border border-line bg-surface"
                       />
                       <input
                         type="text"
                         required
                         value={pbStep1Tool}
                         onChange={(e) => setPbStep1Tool(e.target.value)}
-                        className="w-48 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                        className="w-48 px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                       />
                     </div>
                   </label>
@@ -3665,14 +3665,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         required
                         value={pbStep2Title}
                         onChange={(e) => setPbStep2Title(e.target.value)}
-                        className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                        className="flex-1 px-2.5 py-1.5 rounded border border-line bg-surface"
                       />
                       <input
                         type="text"
                         required
                         value={pbStep2Tool}
                         onChange={(e) => setPbStep2Tool(e.target.value)}
-                        className="w-48 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                        className="w-48 px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                       />
                     </div>
                   </label>
@@ -3681,7 +3681,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <button
                   type="submit"
                   disabled={pbSubmitting}
-                  className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
                   {pbSubmitting ? 'Zapisywanie Playbooka…' : 'Opublikuj Wspólny Playbook'}
                 </button>
@@ -3693,23 +3693,23 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             {data.playbooks.map((pb) => (
               <div
                 key={pb.slug}
-                className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
+                className="bg-surface border border-line rounded-lg p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <code className="text-xs font-mono text-blue-600 font-semibold">
+                      <code className="text-xs font-mono text-accent font-semibold">
                         {pb.slug}
                       </code>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-100">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-raised">
                         {pb.category}
                       </span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-700">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-ok/10 text-ok">
                         Oszczędność: ~{pb.estimatedTokensSaved} tokenów
                       </span>
                     </div>
                     <h4 className="text-sm font-bold mt-1">{pb.name}</h4>
-                    <p className="text-xs text-slate-600 mt-0.5">
+                    <p className="text-xs text-ink mt-0.5">
                       {pb.description}
                     </p>
                   </div>
@@ -3717,7 +3717,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <button
                     type="button"
                     onClick={() => handleLaunchDojoWithPlaybook(pb)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer shrink-0"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>Uruchom Potok w Poligonie Dojo</span>
@@ -3728,22 +3728,22 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   {pb.steps.map((step) => (
                     <div
                       key={step.stepOrder}
-                      className="p-3 rounded-md border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs"
+                      className="p-3 rounded-md border border-line bg-raised/70 space-y-1.5 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-bold text-blue-600">
+                        <span className="font-mono text-[11px] font-bold text-accent">
                           Krok #{step.stepOrder}
                         </span>
-                        <code className="px-1.5 py-0.5 rounded bg-slate-200/70 font-mono text-[10px]">
+                        <code className="px-1.5 py-0.5 rounded bg-raised/70 font-mono text-[10px]">
                           {step.toolName}
                         </code>
                       </div>
                       <p className="font-semibold">{step.title}</p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-muted-ink">
                         {step.purpose}
                       </p>
                       {step.blackboardOutputKey && (
-                        <div className="pt-1 border-t border-slate-200/70 text-[10px] font-mono text-emerald-700">
+                        <div className="pt-1 border-t border-line/70 text-[10px] font-mono text-ok">
                           Out: {step.blackboardOutputKey}
                         </div>
                       )}
@@ -3760,23 +3760,23 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       {activeTab === 'universal_registry' && (
         <div className="space-y-6">
           {/* Universal Registry Header, Search, Filter, Browse & Pull Target Agent & Register Form */}
-          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <PackagePlus className="w-4 h-4 text-blue-600" />
+                  <PackagePlus className="w-4 h-4 text-accent" />
                   <span>
                     MCP Universal Registry — Centralny Hub Narzędzi i Skilli z Wersjonowaniem Semantycznym, Grafem DAG oraz Systemem „Browse &amp; Pull” między Agentami
                   </span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-muted-ink mt-0.5">
                   Agenty przeglądają zweryfikowane skille i definicje narzędzi opublikowane przez innych agentów z zespołu, weryfikują je (<code className="font-mono">peer_verified</code> / <code className="font-mono">gold_standard</code>) i jednym kliknięciem pobierają (<code className="font-mono">Pull</code>) wraz z całym drzewem zależności DAG bezpośrednio na swój profil wykonawczy z pokwitowaniem SHA-256.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowUregForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>
@@ -3788,13 +3788,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             {/* Search, Category Filter & Target Agent for Browse & Pull */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div className="md:col-span-2 relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-3.5 h-3.5 text-muted-ink absolute left-3 top-2.5" />
                 <input
                   type="text"
                   value={uregQuery}
                   onChange={(e) => setUregQuery(e.target.value)}
                   placeholder="Szukaj po nazwie, slugu, zależnościach DAG lub narzędziach MCP…"
-                  className="w-full pl-8 pr-3 py-1.5 rounded-md border border-slate-300 bg-white text-xs"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-md border border-line bg-surface text-xs"
                 />
               </div>
               <select
@@ -3803,7 +3803,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   setUregCategoryFilter(e.target.value as 'all' | UniversalSkillCategory)
                 }
                 aria-label="Filtr kategorii w MCP Universal Registry"
-                className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs"
+                className="px-2.5 py-1.5 rounded-md border border-line bg-surface text-xs"
               >
                 <option value="all">Wszystkie kategorie ({(data.universalRegistry ?? []).length})</option>
                 <option value="coordination">Koordynacja Wieloagentowa (coordination)</option>
@@ -3813,14 +3813,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <option value="evaluation_qa">Weryfikacja i Testy E2E (evaluation_qa)</option>
               </select>
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                <span className="text-[11px] font-semibold text-muted-ink whitespace-nowrap">
                   Pull do Agenta:
                 </span>
                 <select
                   value={pullTargetAgentId}
                   onChange={(e) => setPullTargetAgentId(e.target.value)}
                   aria-label="Docelowy agent do operacji Pull"
-                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-blue-500/40 bg-blue-500/5 text-xs font-mono font-semibold text-blue-700"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-accent/40 bg-accent/5 text-xs font-mono font-semibold text-accent"
                 >
                   {(data.agentPresence ?? []).map((ag) => (
                     <option key={ag.agentId} value={ag.agentId}>
@@ -3837,7 +3837,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             {showUregForm && (
               <form
                 onSubmit={handleRegisterUniversalSkill}
-                className="p-4 rounded-md border border-slate-200 bg-slate-50/70 space-y-3 text-xs"
+                className="p-4 rounded-md border border-line bg-raised/70 space-y-3 text-xs"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <label className="space-y-1">
@@ -3848,7 +3848,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       value={uregName}
                       onChange={(e) => setUregName(e.target.value)}
                       placeholder="np. Zaawansowana Koordynacja Kontraktów API"
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3858,7 +3858,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       value={uregSlug}
                       onChange={(e) => setUregSlug(e.target.value)}
                       placeholder="np. multi-agent-orchestration"
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3868,7 +3868,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       onChange={(e) =>
                         setUregArtifactKind(e.target.value as 'skill' | 'tool_definition')
                       }
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
                       <option value="skill">Skill (SKILL.md + DAG)</option>
                       <option value="tool_definition">Wersjonowana definicja narzędzia MCP</option>
@@ -3879,7 +3879,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     <select
                       value={uregCat}
                       onChange={(e) => setUregCat(e.target.value as UniversalSkillCategory)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
                       <option value="coordination">coordination</option>
                       <option value="security_governance">security_governance</option>
@@ -3899,7 +3899,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       value={uregDesc}
                       onChange={(e) => setUregDesc(e.target.value)}
                       placeholder="Kiedy i dlaczego agent powinien wybrać ten skill…"
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3908,7 +3908,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={uregRequiresSkills}
                       onChange={(e) => setUregRequiresSkills(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3917,7 +3917,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={uregRequiresTools}
                       onChange={(e) => setUregRequiresTools(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                 </div>
@@ -3929,7 +3929,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={uregToolGroups}
                       onChange={(e) => setUregToolGroups(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3938,7 +3938,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={uregPinnedTools}
                       onChange={(e) => setUregPinnedTools(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3947,7 +3947,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={uregChangelog}
                       onChange={(e) => setUregChangelog(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                 </div>
@@ -3959,14 +3959,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={uregInstructions}
                     onChange={(e) => setUregInstructions(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={uregSubmitting}
-                  className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
                   {uregSubmitting
                     ? 'Rejestrowanie w MCP Universal Registry…'
@@ -3977,9 +3977,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
             {/* Active DAG Dependency Resolution Inspector */}
             {depResolution && (
-              <div className="p-4 rounded-md border border-blue-500/30 bg-blue-500/5 space-y-2.5 text-xs">
+              <div className="p-4 rounded-md border border-accent/30 bg-accent/5 space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-bold text-blue-700 flex items-center gap-2">
+                  <div className="font-bold text-accent flex items-center gap-2">
                     <Network className="w-4 h-4" />
                     <span>
                       Drzewo zależności DAG dla skilla: <code className="font-mono">{depResolution.rootSlug}</code>
@@ -3988,8 +3988,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <span
                     className={`px-2 py-0.5 rounded font-mono text-[11px] ${
                       depResolution.hasCycle
-                        ? 'bg-rose-500/15 text-rose-700'
-                        : 'bg-emerald-500/15 text-emerald-700'
+                        ? 'bg-danger/15 text-danger'
+                        : 'bg-ok/15 text-ok'
                     }`}
                   >
                     {depResolution.hasCycle
@@ -3998,20 +3998,20 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-slate-500">
+                  <span className="text-muted-ink">
                     Porządek topologiczny instalacji (installOrder):
                   </span>
                   {depResolution.installOrder.map((stepSlug, idx) => (
                     <span
                       key={stepSlug}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-[11px]"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface border border-line font-mono text-[11px]"
                     >
-                      <span className="text-blue-600 font-bold">#{idx + 1}</span>
+                      <span className="text-accent font-bold">#{idx + 1}</span>
                       <span>{stepSlug}</span>
                     </span>
                   ))}
                 </div>
-                <div className="text-[11px] text-slate-600">
+                <div className="text-[11px] text-ink">
                   Połączone grupy narzędzi MCP:{' '}
                   <code className="font-mono">{depResolution.combinedToolGroups.join(', ')}</code>
                 </div>
@@ -4035,28 +4035,28 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 .map((entry, rankIdx) => (
                   <div
                     key={entry.slug}
-                    className="p-4 rounded-lg border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between"
+                    className="p-4 rounded-lg border border-line bg-raised/50 space-y-3 flex flex-col justify-between"
                   >
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded bg-blue-600 text-white font-mono text-[11px] font-bold">
+                          <span className="px-2 py-0.5 rounded bg-accent text-on-accent font-mono text-[11px] font-bold">
                             #{rankIdx + 1} · Rank {entry.effectivenessRankScore}/100
                           </span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-200 font-mono text-[10px] uppercase">
+                          <span className="px-1.5 py-0.5 rounded bg-raised font-mono text-[10px] uppercase">
                             {entry.artifactKind === 'tool_definition' ? 'TOOL DEF' : 'SKILL'}
                           </span>
-                          <code className="text-xs font-mono font-bold text-blue-600">
+                          <code className="text-xs font-mono font-bold text-accent">
                             {entry.slug}
                           </code>
-                          <span className="px-2 py-0.5 rounded bg-slate-200/80 font-mono text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-raised/80 font-mono text-[11px]">
                             v{entry.semver} ({entry.latestVersionId})
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded font-mono text-[10px] font-semibold uppercase ${
                               entry.verificationStatus === 'gold_standard'
-                                ? 'bg-amber-500/15 text-amber-700 border border-amber-500/30'
-                                : 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30'
+                                ? 'bg-warn/15 text-warn border border-warn/30'
+                                : 'bg-ok/15 text-ok border border-ok/30'
                             }`}
                           >
                             {entry.verificationStatus === 'gold_standard'
@@ -4064,28 +4064,28 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                               : '✓ PEER VERIFIED'}
                           </span>
                         </div>
-                        <span className="text-[11px] font-mono text-slate-500">
+                        <span className="text-[11px] font-mono text-muted-ink">
                           Autor: {entry.authorAgentId} · SHA-256: {entry.contentSha256.slice(0, 8)}…
                         </span>
                       </div>
 
                       <h4 className="text-sm font-bold">{entry.name}</h4>
-                      <p className="text-xs text-slate-600">{entry.description}</p>
+                      <p className="text-xs text-ink">{entry.description}</p>
 
                       {/* Dependency DAG badges */}
                       <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
-                        <span className="font-semibold text-slate-500">
+                        <span className="font-semibold text-muted-ink">
                           Wymaga skilli (DAG):
                         </span>
                         {entry.requiresSkills.length === 0 ? (
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 font-mono">
+                          <span className="px-2 py-0.5 rounded bg-ok/10 text-ok font-mono">
                             Brak (Skill Bazowy / Root)
                           </span>
                         ) : (
                           entry.requiresSkills.map((dep) => (
                             <span
                               key={dep}
-                              className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 border border-amber-500/20 font-mono"
+                              className="px-2 py-0.5 rounded bg-warn/10 text-warn border border-warn/20 font-mono"
                             >
                               ↳ {dep}
                             </span>
@@ -4094,16 +4094,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       </div>
 
                       {/* Required Tools & Peer Verification Info */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink">
                         <span>
                           Zweryfikowali:{' '}
-                          <code className="font-mono text-slate-700">
+                          <code className="font-mono text-ink">
                             {(entry.verifiedByAgents ?? [entry.authorAgentId]).join(', ')}
                           </code>
                         </span>
                         <span>
                           Pobrano (Pulls):{' '}
-                          <strong className="font-mono text-blue-600">
+                          <strong className="font-mono text-accent">
                             {entry.pullCount ?? (entry.pulledByAgents ?? []).length}
                           </strong>{' '}
                           ({(entry.pulledByAgents ?? []).join(', ') || 'brak'})
@@ -4112,30 +4112,30 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                       {/* Usage & Effectiveness Telemetry */}
                       <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] font-mono">
-                        <div className="p-2 rounded bg-white border border-slate-200/70">
-                          <span className="text-slate-400 block">Skuteczność</span>
-                          <span className="font-bold text-emerald-600">
+                        <div className="p-2 rounded bg-surface border border-line/70">
+                          <span className="text-muted-ink block">Skuteczność</span>
+                          <span className="font-bold text-ok">
                             {entry.successRatePct}% ({entry.successCount}/{entry.usageCount})
                           </span>
                         </div>
-                        <div className="p-2 rounded bg-white border border-slate-200/70">
-                          <span className="text-slate-400 block">Oszczędność</span>
+                        <div className="p-2 rounded bg-surface border border-line/70">
+                          <span className="text-muted-ink block">Oszczędność</span>
                           <span className="font-bold">~{entry.avgTokensSaved} tok.</span>
                         </div>
-                        <div className="p-2 rounded bg-white border border-slate-200/70">
-                          <span className="text-slate-400 block">Śr. opóźnienie</span>
+                        <div className="p-2 rounded bg-surface border border-line/70">
+                          <span className="text-muted-ink block">Śr. opóźnienie</span>
                           <span className="font-bold">{entry.avgLatencyMs} ms</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/70">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line/70">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           disabled={pullingSlug === entry.slug}
                           onClick={() => void handlePullSkillToAgent(entry.slug)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-ok hover:bg-ok text-on-accent text-[11px] font-semibold cursor-pointer"
                         >
                           <Sparkles className="w-3 h-3" />
                           <span>
@@ -4148,7 +4148,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           type="button"
                           disabled={resolvingSlug === entry.slug}
                           onClick={() => void handleResolveSkillDeps(entry.slug, true)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-[11px] font-semibold cursor-pointer"
                         >
                           <Network className="w-3 h-3" />
                           <span>
@@ -4161,19 +4161,19 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           onClick={() =>
                             void handleVerifyUniversalSkill(entry.slug, 'gold_standard')
                           }
-                          className="px-2.5 py-1.5 rounded border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 text-[11px] font-medium cursor-pointer"
+                          className="px-2.5 py-1.5 rounded border border-warn/40 bg-warn/10 hover:bg-warn/20 text-warn text-[11px] font-medium cursor-pointer"
                         >
                           ★ Peer-Verify
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleRecordSkillUsage(entry.slug, true)}
-                          className="px-2 py-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 text-[11px] font-medium cursor-pointer"
+                          className="px-2 py-1.5 rounded border border-ok/40 bg-ok/10 hover:bg-ok/20 text-ok text-[11px] font-medium cursor-pointer"
                         >
                           +1 Użycie
                         </button>
                       </div>
-                      <span className="text-[11px] text-slate-400 font-mono">
+                      <span className="text-[11px] text-muted-ink font-mono">
                         Wersji: {entry.versions.length}
                       </span>
                     </div>
@@ -4185,16 +4185,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           {/* Shared Team Environment Packs Assembler & Cross-Agent Pull Receipts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Shared Team Environment Packs Assembler */}
-            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-emerald-500" />
+                    <Layers className="w-4 h-4 text-ok" />
                     <span>
                       Pakiety Wspólnego Środowiska Zespołu (Shared Team Environment Packs)
                     </span>
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-muted-ink mt-0.5">
                     Jednym kliknięciem gromadzi zweryfikowane skille z Universal Registry, ich pełne
                     drzewo zależności DAG, grupy narzędzi MCP i klucze Blackboard dla całego zespołu.
                   </p>
@@ -4202,7 +4202,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <button
                   type="button"
                   onClick={() => setShowPackForm((v) => !v)}
-                  className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                  className="px-3 py-1.5 rounded-md bg-ok hover:bg-ok text-on-accent text-xs font-semibold cursor-pointer"
                 >
                   {showPackForm ? 'Ukryj formularz' : '+ Złóż Pakiet Środowiska'}
                 </button>
@@ -4211,7 +4211,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               {showPackForm && (
                 <form
                   onSubmit={handleAssembleEnvPack}
-                  className="p-3.5 rounded-md border border-slate-200 bg-slate-50/70 space-y-2.5 text-xs"
+                  className="p-3.5 rounded-md border border-line bg-raised/70 space-y-2.5 text-xs"
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
@@ -4220,13 +4220,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       value={packTitle}
                       onChange={(e) => setPackTitle(e.target.value)}
                       placeholder="Tytuł pakietu środowiska (np. Full-Stack & Security Squad Pack)…"
-                      className="px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                     <select
                       value={packProfileId}
                       onChange={(e) => setPackProfileId(e.target.value)}
                       aria-label="Profil połączenia MCP"
-                      className="px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
                       <option value="gateway">Profil Gateway (-94% tokenów schematu)</option>
                       <option value="coding">Profil Coding</option>
@@ -4239,32 +4239,32 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={packDesc}
                     onChange={(e) => setPackDesc(e.target.value)}
                     placeholder="Opis przeznaczenia pakietu dla zespołu agentów…"
-                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-500">Główne skille (automatycznie rozwiąże DAG)</span>
+                      <span className="text-[11px] text-muted-ink">Główne skille (automatycznie rozwiąże DAG)</span>
                       <input
                         type="text"
                         value={packRootSkills}
                         onChange={(e) => setPackRootSkills(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                        className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-500">Agenci do automatycznego zamontowania</span>
+                      <span className="text-[11px] text-muted-ink">Agenci do automatycznego zamontowania</span>
                       <input
                         type="text"
                         value={packTargetAgents}
                         onChange={(e) => setPackTargetAgents(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
+                        className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                       />
                     </label>
                   </div>
                   <button
                     type="submit"
                     disabled={packSubmitting}
-                    className="px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+                    className="px-3.5 py-1.5 rounded bg-ok hover:bg-ok text-on-accent font-semibold cursor-pointer"
                   >
                     {packSubmitting
                       ? 'Składanie pakietu i montowanie DAG…'
@@ -4277,42 +4277,42 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 {(data.sharedEnvPacks ?? []).map((pack) => (
                   <div
                     key={pack.id}
-                    className="p-3.5 rounded-md border border-slate-200 bg-slate-50/60 space-y-2 text-xs"
+                    className="p-3.5 rounded-md border border-line bg-raised/60 space-y-2 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-bold">{pack.title}</span>
-                        <code className="ml-2 text-[11px] font-mono text-blue-600">
+                        <code className="ml-2 text-[11px] font-mono text-accent">
                           {pack.slug}
                         </code>
                       </div>
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 font-mono text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-ok/15 text-ok font-mono text-[10px]">
                         Oszczędność kontekstu: -{pack.estimatedContextSavingsPct}% · SHA-256:{' '}
                         {pack.packSha256.slice(0, 10)}…
                       </span>
                     </div>
-                    <p className="text-slate-600">{pack.description}</p>
+                    <p className="text-ink">{pack.description}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {pack.resolvedTransitiveSkillSlugs.map((sk) => (
                         <span
                           key={`${pack.id}_${sk}`}
-                          className="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]"
+                          className="px-2 py-0.5 rounded bg-surface border border-line font-mono text-[10px]"
                         >
                           ✓ {sk}
                         </span>
                       ))}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-muted-ink">
                       <span>
                         Zamontowano u agentów:{' '}
-                        <code className="font-mono text-slate-700">
+                        <code className="font-mono text-ink">
                           {pack.mountedByAgents.join(', ')}
                         </code>
                       </span>
                       <button
                         type="button"
                         onClick={() => void handleCopyText(`pack_${pack.id}`, pack.cursorMcpJson)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-300 hover:bg-slate-100 text-[11px] font-mono cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-line hover:bg-raised text-[11px] font-mono cursor-pointer"
                       >
                         {copiedKey === `pack_${pack.id}` ? 'Skopiowano JSON' : 'Kopiuj mcp.json'}
                       </button>
@@ -4323,15 +4323,15 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             </div>
 
             {/* Cross-Agent Skill Pull Receipts Log (SHA-256) */}
-            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-bold flex items-center gap-2">
-                  <FileCheck2 className="w-4 h-4 text-blue-500" />
+                  <FileCheck2 className="w-4 h-4 text-accent" />
                   <span>
                     Rejestr Pokwitowań „Browse &amp; Pull” między Agentami (Pull Receipts SHA-256)
                   </span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-muted-ink mt-0.5">
                   Każde pobranie skilla lub definicji narzędzia przez agenta z zespołu zapisuje
                   kryptograficzne pokwitowanie SHA-256 z listą doinstalowanych zależności DAG.
                 </p>
@@ -4341,29 +4341,29 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 {(data.pullReceipts ?? []).map((rcp) => (
                   <div
                     key={rcp.id}
-                    className="p-3.5 rounded-md border border-slate-200 bg-slate-50/60 space-y-1.5 text-xs"
+                    className="p-3.5 rounded-md border border-line bg-raised/60 space-y-1.5 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold">
-                        <code className="font-mono text-emerald-600">
+                        <code className="font-mono text-ok">
                           {rcp.targetAgentId}
                         </code>{' '}
                         ← pull{' '}
-                        <code className="font-mono text-blue-600">
+                        <code className="font-mono text-accent">
                           {rcp.skillSlug}@{rcp.semver}
                         </code>
                       </span>
-                      <code className="font-mono text-[10px] text-slate-500">
+                      <code className="font-mono text-[10px] text-muted-ink">
                         SHA-256: {rcp.receiptSha256.slice(0, 14)}…
                       </code>
                     </div>
-                    <div className="text-[11px] text-slate-600">
+                    <div className="text-[11px] text-ink">
                       Rozwiązane i zamontowane drzewo DAG:{' '}
                       <code className="font-mono">
                         {rcp.resolvedDependencySlugs.join(' → ')}
                       </code>
                     </div>
-                    <div className="text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[11px] text-muted-ink flex flex-wrap items-center justify-between gap-2">
                       <span>
                         Autor źródłowy: <code className="font-mono">{rcp.sourceAuthorAgentId}</code> ·
                         Grupy MCP: <code className="font-mono">{rcp.mountedToolGroups.join(', ')}</code>
@@ -4379,12 +4379,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           {/* Cross-Agent Swarm Help & Peer-Review Queue + Shared Env Sync Checkpoints */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Swarm Help Queue */}
-            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-bold">
                   Kolejka Pomocy i Peer-Review w Roju Agentów (Cross-Agent Swarm Help)
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-muted-ink mt-0.5">
                   Gdy agent napotka blokadę lub wymaga weryfikacji bezpieczeństwa, zgłasza problem,
                   a system automatycznie dobiera pomocnika z najwyższym pokryciem skilli.
                 </p>
@@ -4398,13 +4398,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={helpTitle}
                     onChange={(e) => setHelpTitle(e.target.value)}
                     placeholder="Tytuł blokady lub prośby o peer-review…"
-                    className="sm:col-span-2 px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="sm:col-span-2 px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <select
                     value={helpCategory}
                     onChange={(e) => setHelpCategory(e.target.value as SwarmHelpCategory)}
                     aria-label="Kategoria zgłoszenia pomocy Swarm"
-                    className="px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="px-2.5 py-1.5 rounded border border-line bg-surface"
                   >
                     <option value="architecture_unblock">Odblokowanie architektury</option>
                     <option value="security_verification">Weryfikacja bezpieczeństwa</option>
@@ -4419,12 +4419,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     value={helpProblem}
                     onChange={(e) => setHelpProblem(e.target.value)}
                     placeholder="Szczegółowy opis problemu i oczekiwanego dowodu…"
-                    className="sm:col-span-2 px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="sm:col-span-2 px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <button
                     type="submit"
                     disabled={helpSubmitting}
-                    className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+                    className="px-3 py-1.5 rounded bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                   >
                     {helpSubmitting ? 'Wysyłanie…' : 'Zgłoś do Roju'}
                   </button>
@@ -4435,25 +4435,25 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 {(data.swarmHelpRequests ?? []).map((reqItem) => (
                   <div
                     key={reqItem.id}
-                    className="p-3.5 rounded-md border border-slate-200 bg-slate-50/60 space-y-2 text-xs"
+                    className="p-3.5 rounded-md border border-line bg-raised/60 space-y-2 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold">{reqItem.title}</span>
                       <span
                         className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase ${
                           reqItem.status === 'resolved'
-                            ? 'bg-emerald-500/15 text-emerald-700'
-                            : 'bg-amber-500/15 text-amber-700'
+                            ? 'bg-ok/15 text-ok'
+                            : 'bg-warn/15 text-warn'
                         }`}
                       >
                         {reqItem.status === 'resolved' ? 'Rozwiązane (Verified)' : `Otwarte · ${reqItem.urgency}`}
                       </span>
                     </div>
-                    <p className="text-slate-600">{reqItem.problemDescription}</p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+                    <p className="text-ink">{reqItem.problemDescription}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-muted-ink">
                       <span>
                         Zgłosił: <code className="font-mono">{reqItem.requesterAgentId}</code> → Dopasowany pomocnik:{' '}
-                        <code className="font-mono text-blue-600">
+                        <code className="font-mono text-accent">
                           {reqItem.matchedHelperName ?? 'auto'} ({reqItem.matchScorePct}%)
                         </code>
                       </span>
@@ -4461,12 +4461,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         <button
                           type="button"
                           onClick={() => void handleResolveSwarmHelp(reqItem)}
-                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+                          className="px-2.5 py-1 rounded bg-ok hover:bg-ok text-on-accent font-semibold cursor-pointer"
                         >
                           Rozwiąż i Opublikuj na Blackboard
                         </button>
                       ) : (
-                        <code className="font-mono text-emerald-600">
+                        <code className="font-mono text-ok">
                           {reqItem.blackboardSlotKey}
                         </code>
                       )}
@@ -4477,12 +4477,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             </div>
 
             {/* Shared Environment Workspace Sync Checkpoints */}
-            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-bold">
                   Atomowe Punkty Synchronizacji Wspólnego Środowiska (Sync Checkpoints SHA-256)
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-muted-ink mt-0.5">
                   Zapisuje migawkę wersji skilli w MCP Universal Registry, potwierdzonych faktów
                   Blackboard i aktywnych blokad semantycznych dla wszystkich agentów w sesji.
                 </p>
@@ -4495,12 +4495,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   value={checkpointLabel}
                   onChange={(e) => setCheckpointLabel(e.target.value)}
                   placeholder="Etykieta punktu synchronizacji…"
-                  className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                  className="flex-1 px-2.5 py-1.5 rounded border border-line bg-surface"
                 />
                 <button
                   type="submit"
                   disabled={checkpointSubmitting}
-                  className="px-3.5 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer shrink-0"
+                  className="px-3.5 py-1.5 rounded bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer shrink-0"
                 >
                   {checkpointSubmitting ? 'Tworzenie…' : 'Utwórz Sync Checkpoint'}
                 </button>
@@ -4510,11 +4510,11 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 {(data.syncCheckpoints ?? []).map((chk) => (
                   <div
                     key={chk.id}
-                    className="p-3.5 rounded-md border border-slate-200 bg-slate-50/60 space-y-2 text-xs"
+                    className="p-3.5 rounded-md border border-line bg-raised/60 space-y-2 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold">{chk.label}</span>
-                      <code className="font-mono text-[11px] text-blue-600">
+                      <code className="font-mono text-[11px] text-accent">
                         SHA-256: {chk.checkpointSha256.slice(0, 14)}…
                       </code>
                     </div>
@@ -4522,13 +4522,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       {chk.pinnedSkillVersions.map((pv) => (
                         <span
                           key={`${chk.id}_${pv.slug}`}
-                          className="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]"
+                          className="px-2 py-0.5 rounded bg-surface border border-line font-mono text-[10px]"
                         >
                           {pv.slug}@{pv.semver}
                         </span>
                       ))}
                     </div>
-                    <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                    <div className="text-[11px] text-muted-ink flex items-center justify-between">
                       <span>
                         Autor: <code className="font-mono">{chk.authorAgentId}</code> · Gotowość:{' '}
                         <strong>{chk.readinessScorePct}%</strong>

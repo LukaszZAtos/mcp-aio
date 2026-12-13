@@ -183,17 +183,17 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
   return (
     <div
       ref={containerRef}
-      className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70"
+      className="relative w-full overflow-hidden rounded-lg border border-line bg-raised/70"
       style={{ height }}
     >
       {/* Zoom controls */}
-      <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border border-slate-200 bg-white/95 p-0.5">
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border border-line bg-surface/95 p-0.5">
         <button
           type="button"
           onClick={() => handleZoomBy(1.2)}
           title="Powiększ DAG"
           aria-label="Powiększ DAG"
-          className="rounded p-1 text-slate-600 hover:bg-slate-100 cursor-pointer"
+          className="rounded p-1 text-ink hover:bg-raised cursor-pointer"
         >
           <ZoomIn className="h-3.5 w-3.5" />
         </button>
@@ -202,7 +202,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
           onClick={() => handleZoomBy(0.82)}
           title="Pomniejsz DAG"
           aria-label="Pomniejsz DAG"
-          className="rounded p-1 text-slate-600 hover:bg-slate-100 cursor-pointer"
+          className="rounded p-1 text-ink hover:bg-raised cursor-pointer"
         >
           <ZoomOut className="h-3.5 w-3.5" />
         </button>
@@ -211,14 +211,14 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
           onClick={handleResetZoom}
           title="Dopasuj widok"
           aria-label="Dopasuj widok"
-          className="rounded p-1 text-slate-600 hover:bg-slate-100 cursor-pointer"
+          className="rounded p-1 text-ink hover:bg-raised cursor-pointer"
         >
           <Maximize2 className="h-3.5 w-3.5" />
         </button>
       </div>
 
       {tasks.length === 0 ? (
-        <div className="flex h-full items-center justify-center text-xs text-slate-500">
+        <div className="flex h-full items-center justify-center text-xs text-muted-ink">
           Dodaj zadania, aby wyświetlić graf zależności DAG.
         </div>
       ) : (
@@ -273,7 +273,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                 <text
                   x={0}
                   y={10}
-                  className="fill-slate-500"
+                  className="fill-muted-ink"
                   style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '10px', fontWeight: 600 }}
                 >
                   Fala {col.wave + 1} · {col.count} {col.count === 1 ? 'zadanie' : 'równoległe'}
@@ -348,7 +348,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                     height={NODE_H}
                     rx={8}
                     ry={8}
-                    className="fill-white"
+                    className="fill-surface"
                     style={{ stroke: isSelected ? 'var(--chart-1)' : st.stroke }}
                     strokeWidth={isSelected ? 2.2 : 1.25}
                   />
@@ -366,7 +366,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                   <text
                     x={12}
                     y={21}
-                    className="fill-slate-500"
+                    className="fill-muted-ink"
                     style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '10px' }}
                   >
                     {node.key}
@@ -384,7 +384,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                   <text
                     x={12}
                     y={42}
-                    className="fill-slate-900"
+                    className="fill-ink"
                     style={{ fontSize: '12px', fontWeight: 600 }}
                   >
                     {titleClip}
@@ -393,7 +393,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                   <text
                     x={12}
                     y={60}
-                    className="fill-slate-500"
+                    className="fill-muted-ink"
                     style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '10px' }}
                   >
                     {metaLine || (node.dependsOn.length > 0 ? `zależy od: ${node.dependsOn.length}` : 'zadanie startowe')}

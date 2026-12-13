@@ -28,7 +28,8 @@ which is where a new suite is added, so a new block has one row here.
 | 78 | Agent Control Center through a real MCP client: create, inbox, result, swarm, stats. |
 | 79 | Agent Control Center REST: consent gate, scopes, routes. |
 | 80 | Agent Control Center view: layout, aria, English texts, version, documentation. |
-| 81 | Console themes: eight token sets, WCAG contrast for every pair, no `dark:` variant, saved before first paint. |
+| 81 | Console themes: eight token sets, WCAG contrast for every pair, saved before first paint. |
+| 82 | Theme colour guard: no `dark:` variant, palette shade, arbitrary class, hex or functional colour in `src/`; file and line reported; three bad fixtures rejected. |
 
 The suite catalogue is checked by `npm run verify:docs`: a new `// <n>.` block in
 either test file with `n` from 60 up fails the check until it has a row here.

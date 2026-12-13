@@ -110,13 +110,13 @@ const KNOWN_NAMESPACES: Record<
   'security-auditor': {
     label: 'Security Auditor (security-auditor/*)',
     agentRole: 'Granice Bezpieczeństwa & Sandboxy',
-    color: '#DC2626',
+    color: 'var(--chart-5)',
     description: 'Reguły izolacji procesów, walidacja danych wejściowych, polityki zgód i ochrona sekretów.',
   },
   'dojo-runner': {
     label: 'Dojo Runner (dojo-runner/*)',
     agentRole: 'Ewaluacje, Benchmarki & Budżety Tokenów',
-    color: '#D97706',
+    color: 'var(--chart-4)',
     description: 'Parametry uruchomień, limity kroków, optymalizacje latencji i wyniki przebiegów testowych.',
   },
   'mcp-dogfood': {
@@ -128,12 +128,12 @@ const KNOWN_NAMESPACES: Record<
   'shared-core': {
     label: 'Shared Core (shared-core/*)',
     agentRole: 'Wspólna Baza Wiedzy Wszystkich Agentów',
-    color: '#7C3AED',
+    color: 'var(--chart-2)',
     description: 'Skonsolidowane reguły między-agentowe powstałe w wyniku zapylania wiedzy (cross-pollination).',
   },
 }
 
-const FALLBACK_COLORS = ['#0284C7', '#0D9488', '#4F46E5', '#C026D3', '#E11D48']
+const FALLBACK_COLORS = ['var(--chart-1)', 'var(--chart-3)', 'var(--chart-2)', 'var(--chart-6)', 'var(--chart-5)']
 
 function safeTagsArray(raw: unknown): string[] {
   if (Array.isArray(raw)) {

@@ -28,7 +28,7 @@ export function SettingsModal({ open, theme, onSelect, onClose }: SettingsModalP
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:p-8">
+    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-bg/60 p-4 sm:p-8">
       <div
         role="dialog"
         aria-modal="true"

@@ -1555,7 +1555,7 @@ five checks and the restart), `npm-package.txt` (pack, install and probe output)
 `docker-lint.txt` (hadolint on the Dockerfile) and `verify-docs.txt` (the
 documentation contract on the same tree).
 
-## 25. Themes (0.1.30)
+## 25. Themes (0.1.31)
 
 Eight themes share one token set. `phosphor` is the default and keeps the exact
 colours the console had; paper, graphite, sand, nord, contrast, solarized and
@@ -1567,12 +1567,25 @@ the default palette.
 
 A theme is only colour: `--bg`, `--surface`, `--surface-2`, `--border`,
 `--border-strong`, `--text`, `--muted`, `--accent`, `--accent-2`, `--success`,
-`--warn`, `--error`, `--code`. The utility palette and the six chart series map
-onto those names, so views name no colour and carry no `dark:` variant. Suite 81
-reads the CSS, checks that every theme defines every token, computes the WCAG
-contrast of each pair and fails below 4.5:1 (3:1 for the accent on a surface),
-and fails on any `dark:` variant or literal colour class in `src/`. The table in
-`docs/themes.md` lists the measured ratios.
+`--warn`, `--error`, `--code`. Views use semantic classes (`bg-surface`,
+`text-ink`, `border-line`, ...) and the six chart series read `--chart-1..6`, so
+no view names a palette shade and none carries a `dark:` variant.
+
+Two suites protect this. Suite 81 reads the CSS, checks that every theme
+defines every token and fails below 4.5:1 (3:1 for the accent on a surface); the
+table in `docs/themes.md` lists the measured ratios. Suite 82 is the colour
+guard: it reads every `.ts`/`.tsx` line under `console/src` and fails on a
+`dark:` variant, a Tailwind palette shade (`bg-white`, `text-slate-500`,
+`border-zinc-400`), an arbitrary class (`bg-[#111827]`) or a hard-coded chart
+colour (a hex literal or `rgb(...)`/`hsl(...)`). The message gives `file:line`,
+the rule and the line. Three deliberately bad fixtures must fail before the
+real tree is scanned, so the guard cannot pass by accident.
+
+When suite 82 is red: read the reported line, replace the colour with the
+semantic class or `var(--chart-N)`, and run `npm test` again. The only exception
+is the preview swatch list in `src/lib/theme.ts`; exceptions live in
+`THEME_GUARD_EXCEPTIONS` with a path, a line marker, a rule and a reason. Do not
+widen the regex or silence the rule.
 
 Full guide: `docs/themes.md` — the token list, the contrast figures and the four
 steps that add a theme.

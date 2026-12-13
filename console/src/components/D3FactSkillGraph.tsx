@@ -676,15 +676,15 @@ const KIND_LABELS: Record<GraphEntityKind, string> = {
 }
 
 export const KIND_DOT_CLASS: Record<GraphEntityKind, string> = {
-  skill: 'bg-blue-500',
-  memory: 'bg-emerald-500',
-  reflection: 'bg-amber-500',
-  eval: 'bg-violet-500',
-  trace: 'bg-red-500',
-  task: 'bg-cyan-500',
-  run: 'bg-indigo-500',
-  session: 'bg-slate-500',
-  handover: 'bg-pink-500',
+  skill: 'bg-accent',
+  memory: 'bg-ok',
+  reflection: 'bg-warn',
+  eval: 'bg-accent',
+  trace: 'bg-danger',
+  task: 'bg-accent',
+  run: 'bg-accent',
+  session: 'bg-raised',
+  handover: 'bg-danger',
 }
 
 const TOOLTIP_WIDTH = 316
@@ -2755,7 +2755,7 @@ export function D3FactSkillGraph({
   )
 
   return (
-    <div ref={containerRef} className="relative bg-slate-950 select-none">
+    <div ref={containerRef} className="relative bg-raised select-none">
       {/* Top Overlay Toolbar: Pulse Mode + Force Simulation Physics & Drag Controls + D3 Cluster Layout + Zoom */}
       <div className="absolute top-2.5 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
@@ -2763,16 +2763,16 @@ export function D3FactSkillGraph({
           <div
             role="group"
             aria-label="Tryb animacji pulsowania węzłów D3"
-            className="inline-flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 rounded-md p-1 text-[11px] font-mono"
+            className="inline-flex items-center gap-1 bg-raised/90 border border-line-strong/80 rounded-md p-1 text-[11px] font-mono"
           >
-            <Activity className="w-3.5 h-3.5 text-emerald-400 ml-1 shrink-0" />
+            <Activity className="w-3.5 h-3.5 text-ok ml-1 shrink-0" />
             <button
               type="button"
               onClick={() => setPulseMode('adaptive')}
               className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 pulseMode === 'adaptive'
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-ok/20 text-ok border border-ok/40'
+                  : 'text-muted-ink hover:text-ink'
               }`}
               title="Subtelne pulsowanie dla hubów wiedzy, wybranych węzłów i trafień wyszukiwania"
             >
@@ -2783,8 +2783,8 @@ export function D3FactSkillGraph({
               onClick={() => setPulseMode('all')}
               className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 pulseMode === 'all'
-                  ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-accent/20 text-accent border border-accent/40'
+                  : 'text-muted-ink hover:text-ink'
               }`}
               title="Subtelne pulsowanie wszystkich widocznych węzłów"
             >
@@ -2795,8 +2795,8 @@ export function D3FactSkillGraph({
               onClick={() => setPulseMode('off')}
               className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 pulseMode === 'off'
-                  ? 'bg-slate-700 text-slate-100'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-raised text-ink'
+                  : 'text-muted-ink hover:text-ink'
               }`}
               title="Wyłącz animacje pulsowania węzłów"
             >
@@ -2808,14 +2808,14 @@ export function D3FactSkillGraph({
           <div
             role="group"
             aria-label="Sterowanie symulacją siłową D3 i przeciąganiem węzłów"
-            className="inline-flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 rounded-md p-1 text-[11px] font-mono"
+            className="inline-flex items-center gap-1 bg-raised/90 border border-line-strong/80 rounded-md p-1 text-[11px] font-mono"
           >
             <button
               type="button"
               onClick={handleReheatSimulation}
               aria-label="Impuls symulacji siłowej D3"
               title="Wstrząśnij i przelicz układ sprężysty (Reheat Force Simulation)"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-amber-300 hover:bg-amber-500/20 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-warn hover:bg-warn/20 cursor-pointer transition-colors"
             >
               <Flame className="w-3 h-3" />
               <span className="tabular-nums">
@@ -2830,8 +2830,8 @@ export function D3FactSkillGraph({
               title={isSimulationPaused ? 'Wznów ticki symulacji siłowej D3' : 'Zamroź bieżący układ siłowy'}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 isSimulationPaused
-                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                  ? 'bg-warn/20 text-warn border border-warn/40'
+                  : 'text-ink hover:text-on-accent hover:bg-raised'
               }`}
             >
               {isSimulationPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
@@ -2845,8 +2845,8 @@ export function D3FactSkillGraph({
               title="Automatycznie przypinaj współrzędne węzła (fx/fy) po przeciągnięciu myszą (dwuklik uwalnia węzeł)"
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 pinOnDrag
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-ok/20 text-ok border border-ok/40'
+                  : 'text-muted-ink hover:text-ink'
               }`}
             >
               <Anchor className="w-3 h-3" />
@@ -2860,8 +2860,8 @@ export function D3FactSkillGraph({
               title="Przeciągaj węzeł razem z jego powiązanymi sąsiadami 1-hop (lub przytrzymaj klawisz Shift podczas przeciągania)"
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                 clusterDragMode
-                  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-accent/20 text-accent border border-accent/40'
+                  : 'text-muted-ink hover:text-ink'
               }`}
             >
               <GitBranch className="w-3 h-3" />
@@ -2869,14 +2869,14 @@ export function D3FactSkillGraph({
             </button>
 
             {mode === 'semantic-clusters' ? (
-              <div className="inline-flex items-center gap-1 pl-1 border-l border-slate-700">
+              <div className="inline-flex items-center gap-1 pl-1 border-l border-line-strong">
                 <button
                   type="button"
                   onClick={() => setClusterLayoutStyle('force-hulls')}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                     clusterLayoutStyle === 'force-hulls'
-                      ? 'bg-violet-500/25 text-violet-200 border border-violet-400/50'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-accent/25 text-accent border border-accent/50'
+                      : 'text-muted-ink hover:text-ink'
                   }`}
                   title="Obwiednie klastrów semantycznych (d3.polygonHull) + przyciąganie siłowe D3"
                 >
@@ -2888,8 +2888,8 @@ export function D3FactSkillGraph({
                   onClick={() => setClusterLayoutStyle('dendrogram')}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                     clusterLayoutStyle === 'dendrogram'
-                      ? 'bg-violet-500/25 text-violet-200 border border-violet-400/50'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-accent/25 text-accent border border-accent/50'
+                      : 'text-muted-ink hover:text-ink'
                   }`}
                   title="Hierarchiczne drzewo klastrów (d3.hierarchy + d3.cluster): Domena → Skill → Ślady wykonania"
                 >
@@ -2902,7 +2902,7 @@ export function D3FactSkillGraph({
                 aria-label="Profil sprężystości symulacji siłowej"
                 value={physicsPreset}
                 onChange={(e) => setPhysicsPreset(e.target.value as ForcePhysicsPreset)}
-                className="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-300 text-[10px] font-mono cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-raised border border-line-strong text-ink text-[10px] font-mono cursor-pointer"
               >
                 <option value="balanced">Układ: Zbalansowany</option>
                 <option value="clustered">Układ: Zwarty</option>
@@ -2915,10 +2915,10 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={handleReleaseAllPinnedNodes}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-[11px] font-mono hover:bg-emerald-500/30 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ok/20 border border-ok/50 text-ok text-[11px] font-mono hover:bg-ok/30 cursor-pointer"
               title="Uwolnij wszystkie przypięte węzły (fx/fy) i pozwól symulacji siłowej wyznaczyć równowagę"
             >
-              <Unlock className="w-3 h-3 text-emerald-300" />
+              <Unlock className="w-3 h-3 text-ok" />
               <span>Uwolnij przypięte ({pinnedRefs.length})</span>
             </button>
           )}
@@ -2927,10 +2927,10 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={() => handleSelectCluster(null)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-violet-500/20 border border-violet-400/50 text-violet-200 text-[11px] font-mono hover:bg-violet-500/30 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-[11px] font-mono hover:bg-accent/30 cursor-pointer"
               title="Wyczyść izolację klastra semantycznego"
             >
-              <Layers className="w-3 h-3 text-violet-300" />
+              <Layers className="w-3 h-3 text-accent" />
               <span>
                 Klaster:{' '}
                 {semanticClusterData.clusters.find((c) => c.id === selectedClusterId)?.shortLabel ??
@@ -2944,23 +2944,23 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={() => setEgoSpotlightRef(null)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-500/20 border border-sky-400/50 text-sky-200 text-[11px] font-mono hover:bg-sky-500/30 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-[11px] font-mono hover:bg-accent/30 cursor-pointer"
               title="Wyłącz filtr sąsiedztwa 1-hop"
             >
-              <Crosshair className="w-3 h-3 text-sky-300" />
+              <Crosshair className="w-3 h-3 text-accent" />
               <span>Sąsiedztwo 1-hop: {egoSpotlightRef.slice(0, 22)}</span>
               <X className="w-3 h-3" />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 rounded-md p-1 pointer-events-auto">
+        <div className="flex items-center gap-1 bg-raised/90 border border-line-strong/80 rounded-md p-1 pointer-events-auto">
           <button
             type="button"
             onClick={() => handleZoom(1.25)}
             aria-label="Przybliż diagram"
             title="Przybliż"
-            className="p-1 text-slate-300 hover:text-white hover:bg-slate-800 rounded cursor-pointer"
+            className="p-1 text-ink hover:text-on-accent hover:bg-raised rounded cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
@@ -2969,7 +2969,7 @@ export function D3FactSkillGraph({
             onClick={() => handleZoom(0.8)}
             aria-label="Oddal diagram"
             title="Oddal"
-            className="p-1 text-slate-300 hover:text-white hover:bg-slate-800 rounded cursor-pointer"
+            className="p-1 text-ink hover:text-on-accent hover:bg-raised rounded cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
@@ -2978,7 +2978,7 @@ export function D3FactSkillGraph({
             onClick={handleResetZoom}
             aria-label="Zresetuj widok"
             title="Zresetuj widok"
-            className="p-1 text-slate-300 hover:text-white hover:bg-slate-800 rounded cursor-pointer"
+            className="p-1 text-ink hover:text-on-accent hover:bg-raised rounded cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
@@ -2992,21 +2992,21 @@ export function D3FactSkillGraph({
         !activeDrag && (
           <div
             aria-label="Telemetria przejść enter/exit i podświetlonych ścieżek D3"
-            className="absolute bottom-11 right-3 z-10 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-900/95 border border-amber-500/40 text-[10px] font-mono text-slate-200 pointer-events-none shadow-md"
+            className="absolute bottom-11 right-3 z-10 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-raised/95 border border-warn/40 text-[10px] font-mono text-ink pointer-events-none shadow-md"
           >
-            <Route className="w-3 h-3 text-amber-400 shrink-0" />
+            <Route className="w-3 h-3 text-warn shrink-0" />
             {transitionTelemetry.enteredCount > 0 && (
-              <span className="text-emerald-300 tabular-nums">
+              <span className="text-ok tabular-nums">
                 +{transitionTelemetry.enteredCount} enter
               </span>
             )}
             {transitionTelemetry.exitedCount > 0 && (
-              <span className="text-rose-300 tabular-nums">
+              <span className="text-danger tabular-nums">
                 -{transitionTelemetry.exitedCount} exit
               </span>
             )}
             {transitionTelemetry.activePathEdgesCount > 0 && (
-              <span className="text-amber-300 tabular-nums">
+              <span className="text-warn tabular-nums">
                 {transitionTelemetry.activePathEdgesCount} animowanych ścieżek
               </span>
             )}
@@ -3015,17 +3015,17 @@ export function D3FactSkillGraph({
 
       {/* Live Drag Coordinate & Elastic Tether HUD Pill */}
       {activeDrag && (
-        <div className="absolute bottom-11 left-3 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-900/95 border border-emerald-500/50 text-[11px] font-mono text-slate-100 pointer-events-none shadow-lg">
-          <Move className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="font-semibold text-emerald-300">{activeDrag.label}</span>
-          <span className="text-slate-400 tabular-nums">
+        <div className="absolute bottom-11 left-3 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-raised/95 border border-ok/50 text-[11px] font-mono text-ink pointer-events-none shadow-lg">
+          <Move className="w-3.5 h-3.5 text-ok" />
+          <span className="font-semibold text-ok">{activeDrag.label}</span>
+          <span className="text-muted-ink tabular-nums">
             ({activeDrag.x}px, {activeDrag.y}px)
           </span>
-          <span className="text-slate-400">
+          <span className="text-muted-ink">
             · {activeDrag.neighborsCount} więzów 1-hop
           </span>
           {activeDrag.clusterDragActive && (
-            <span className="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[10px]">
+            <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent text-[10px]">
               Przeciąganie klastra 1-hop
             </span>
           )}
@@ -3033,7 +3033,7 @@ export function D3FactSkillGraph({
       )}
 
       {graphData.nodes.length === 0 ? (
-        <div className="h-[460px] flex items-center justify-center text-xs text-slate-400 px-6 text-center">
+        <div className="h-[460px] flex items-center justify-center text-xs text-muted-ink px-6 text-center">
           Brak węzłów do wyświetlenia w tym trybie. Dodaj notatki pamięci lub skille, aby zobaczyć połączenia.
         </div>
       ) : (
@@ -3068,37 +3068,37 @@ export function D3FactSkillGraph({
                     scheduleTooltipClose()
                   }
                 }}
-                className="d3-interactive-tooltip-card w-[312px] p-3 rounded-lg bg-slate-900/95 border border-slate-700 text-[11px] text-slate-100 shadow-2xl space-y-2 backdrop-blur-xs"
+                className="d3-interactive-tooltip-card w-[312px] p-3 rounded-lg bg-raised/95 border border-line-strong text-[11px] text-ink shadow-2xl space-y-2 backdrop-blur-xs"
               >
                 {/* Tooltip Header: Kind + Badges + Pin/Close */}
-                <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-slate-800">
+                <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-line-strong">
                   <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                     <span
                       className={`w-2.5 h-2.5 rounded-full shrink-0 ${KIND_DOT_CLASS[tooltip.node.kind]}`}
                     />
-                    <span className="font-mono text-[10px] text-slate-300 font-semibold">
+                    <span className="font-mono text-[10px] text-ink font-semibold">
                       {KIND_LABELS[tooltip.node.kind]}
                     </span>
-                    <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                    <span className="font-mono text-[10px] text-muted-ink tabular-nums">
                       · {tooltip.node.degree} rel.
                     </span>
                     {tooltipSemanticCluster && (
-                      <span className="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-500/40 text-[9px] font-mono text-violet-300">
+                      <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-[9px] font-mono text-accent">
                         {tooltipSemanticCluster.shortLabel}
                       </span>
                     )}
                     {tooltip.node.degree >= 3 && (
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-[9px] font-mono text-emerald-300">
+                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/40 text-[9px] font-mono text-ok">
                         HUB WIEDZY
                       </span>
                     )}
                     {isTooltipNodePositionPinned && (
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-[9px] font-mono text-emerald-200">
+                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/50 text-[9px] font-mono text-ok">
                         PRZYPIĘTY (FX/FY)
                       </span>
                     )}
                     {timelineStepRefSet?.has(tooltip.node.ref) && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[9px] font-mono text-amber-300">
+                      <span className="px-1.5 py-0.5 rounded bg-warn/20 border border-warn/40 text-[9px] font-mono text-warn">
                         KROK OSI CZASU
                       </span>
                     )}
@@ -3120,8 +3120,8 @@ export function D3FactSkillGraph({
                       }
                       className={`p-1 rounded cursor-pointer ${
                         isTooltipNodePositionPinned
-                          ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/50'
-                          : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
+                          ? 'bg-ok/25 text-ok border border-ok/50'
+                          : 'text-muted-ink hover:text-ink hover:bg-raised'
                       }`}
                     >
                       <Anchor className="w-3 h-3" />
@@ -3135,8 +3135,8 @@ export function D3FactSkillGraph({
                       title={tooltip.pinned ? 'Odepnij kartę podpowiedzi' : 'Przypnij kartę podpowiedzi na ekranie'}
                       className={`p-1 rounded cursor-pointer ${
                         tooltip.pinned
-                          ? 'bg-sky-500/25 text-sky-300 border border-sky-500/50'
-                          : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
+                          ? 'bg-accent/25 text-accent border border-accent/50'
+                          : 'text-muted-ink hover:text-ink hover:bg-raised'
                       }`}
                     >
                       <Pin className="w-3 h-3" />
@@ -3148,7 +3148,7 @@ export function D3FactSkillGraph({
                         setTooltip(null)
                       }}
                       aria-label="Zamknij podpowiedź"
-                      className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800 cursor-pointer"
+                      className="p-1 rounded text-muted-ink hover:text-ink hover:bg-raised cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -3157,24 +3157,24 @@ export function D3FactSkillGraph({
 
                 {/* Title, Monospace Ref & Updated Timestamp */}
                 <div>
-                  <p className="font-semibold font-mono text-xs text-white break-words leading-snug">
+                  <p className="font-semibold font-mono text-xs text-on-accent break-words leading-snug">
                     {tooltip.node.label}
                   </p>
-                  <p className="font-mono text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">
+                  <p className="font-mono text-[10px] text-muted-ink tabular-nums mt-0.5 truncate">
                     {tooltip.node.ref} · {formatTimestamp(tooltip.node.updatedAt)}
                   </p>
                 </div>
 
                 {/* Content Preview / Memory Tags / Search Score */}
                 {(tooltip.node.subtitle || tooltipMemoryRecord || tooltipSearchHit) && (
-                  <div className="p-2 rounded bg-slate-950/90 border border-slate-800 space-y-1">
+                  <div className="p-2 rounded bg-raised/90 border border-line-strong space-y-1">
                     {tooltip.node.subtitle && (
-                      <p className="text-slate-300 text-[11px] line-clamp-2 break-words leading-relaxed">
+                      <p className="text-ink text-[11px] line-clamp-2 break-words leading-relaxed">
                         {tooltip.node.subtitle}
                       </p>
                     )}
                     {tooltipMemoryRecord && (
-                      <p className="font-mono text-[10px] text-emerald-300/90 truncate">
+                      <p className="font-mono text-[10px] text-ok/90 truncate">
                         Tagi:{' '}
                         {Array.isArray(tooltipMemoryRecord.tags) && tooltipMemoryRecord.tags.length > 0
                           ? tooltipMemoryRecord.tags.join(', ')
@@ -3186,7 +3186,7 @@ export function D3FactSkillGraph({
                       </p>
                     )}
                     {tooltipSearchHit && (
-                      <p className="font-mono text-[10px] text-amber-300 truncate">
+                      <p className="font-mono text-[10px] text-warn truncate">
                         Trafienie wyszukiwania · score {tooltipSearchHit.score} · pola:{' '}
                         {Array.isArray(tooltipSearchHit.matchedFields)
                           ? tooltipSearchHit.matchedFields.join(', ')
@@ -3199,7 +3199,7 @@ export function D3FactSkillGraph({
                 {/* Interactive 1-Hop Connected Neighbors */}
                 {tooltipNeighbors.length > 0 && (
                   <div className="space-y-1">
-                    <p className="font-mono text-[10px] text-slate-400 flex items-center justify-between">
+                    <p className="font-mono text-[10px] text-muted-ink flex items-center justify-between">
                       <span>Powiązane węzły (kliknij, aby przejść):</span>
                       <span>{(neighborsByRef.get(tooltip.node.ref) ?? []).length} łącznie</span>
                     </p>
@@ -3217,14 +3217,14 @@ export function D3FactSkillGraph({
                               )
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-700 hover:border-sky-400 text-[10px] font-mono text-slate-200 cursor-pointer max-w-full"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-raised/90 hover:bg-raised border border-line-strong hover:border-accent text-[10px] font-mono text-ink cursor-pointer max-w-full"
                           title={`${nb.direction === 'out' ? '→' : '←'} ${nb.relation}: ${nb.neighborLabel}`}
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full shrink-0 ${KIND_DOT_CLASS[nb.neighborKind]}`}
                           />
-                          <span className="text-slate-400">{nb.direction === 'out' ? '→' : '←'}</span>
-                          <span className="text-sky-300 truncate max-w-[95px]">{nb.neighborLabel}</span>
+                          <span className="text-muted-ink">{nb.direction === 'out' ? '→' : '←'}</span>
+                          <span className="text-accent truncate max-w-[95px]">{nb.neighborLabel}</span>
                         </button>
                       ))}
                     </div>
@@ -3232,12 +3232,12 @@ export function D3FactSkillGraph({
                 )}
 
                 {/* Interactive Action Footer */}
-                <div className="pt-1.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-1.5">
+                <div className="pt-1.5 border-t border-line-strong flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => onSelectRef(tooltip.node.ref)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium text-[10px] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-accent hover:bg-accent text-on-accent font-medium text-[10px] cursor-pointer"
                     >
                       <Sparkles className="w-3 h-3" />
                       <span>Zbadaj węzeł</span>
@@ -3251,8 +3251,8 @@ export function D3FactSkillGraph({
                       }
                       className={`inline-flex items-center gap-1 px-2 py-1 rounded border font-mono text-[10px] cursor-pointer ${
                         egoSpotlightRef === tooltip.node.ref
-                          ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                          : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+                          ? 'bg-accent/20 border-accent text-accent'
+                          : 'bg-raised hover:bg-raised border-line-strong text-ink'
                       }`}
                     >
                       <Crosshair className="w-3 h-3" />
@@ -3264,7 +3264,7 @@ export function D3FactSkillGraph({
                     <button
                       type="button"
                       onClick={() => onQuickLinkFromSelected(tooltip.node.ref)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-mono text-[10px] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-raised hover:bg-raised border border-line-strong text-ok font-mono text-[10px] cursor-pointer"
                       title={`Utwórz krawędź relacji między ${selectedRef} a ${tooltip.node.ref}`}
                     >
                       <Link2 className="w-3 h-3" />
@@ -3278,7 +3278,7 @@ export function D3FactSkillGraph({
                       <button
                         type="button"
                         onClick={() => onNavigateEntity(tooltip.node.kind, tooltip.node.id)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-mono text-[10px] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-raised hover:bg-raised border border-line-strong text-ink font-mono text-[10px] cursor-pointer"
                       >
                         <span>Moduł</span>
                         <ArrowUpRight className="w-3 h-3" />
@@ -3293,38 +3293,38 @@ export function D3FactSkillGraph({
       )}
 
       {/* Clean Legend & Telemetry Status Bar */}
-      <div className="px-4 py-2 bg-slate-900/80 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 font-mono">
+      <div className="px-4 py-2 bg-raised/80 border-t border-line-strong flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink font-mono">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full inline-block bg-emerald-500" />
+            <span className="w-2.5 h-2.5 rounded-full inline-block bg-ok" />
             Fakt (pamięć)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] inline-block bg-blue-500" />
+            <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] inline-block bg-accent" />
             Skill
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full inline-block bg-red-500" />
+            <span className="w-2.5 h-2.5 rounded-full inline-block bg-danger" />
             Ślad wykonania
           </span>
           {mode === 'facts-skills' && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-4 border-t border-dashed border-emerald-400 inline-block" />
+              <span className="w-4 border-t border-dashed border-ok inline-block" />
               Połączenie pośrednie (2-hop)
             </span>
           )}
           {mode === 'semantic-clusters' && (
-            <span className="inline-flex items-center gap-1.5 text-violet-300">
-              <span className="w-4 border-t-2 border-dashed border-violet-400 inline-block" />
+            <span className="inline-flex items-center gap-1.5 text-accent">
+              <span className="w-4 border-t-2 border-dashed border-accent inline-block" />
               Klastry semantyczne ({semanticClusterData.clusters.length})
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5 text-slate-300">
-            <span className="w-2 h-2 rounded-full inline-block bg-sky-400 animate-ping" />
+          <span className="inline-flex items-center gap-1.5 text-ink">
+            <span className="w-2 h-2 rounded-full inline-block bg-accent animate-ping" />
             Enter/Exit + Ścieżki + Ticki
           </span>
         </div>
-        <span className="text-slate-500">
+        <span className="text-muted-ink">
           {activeDrag
             ? `Przeciąganie: ${activeDrag.ref} · ${pinOnDrag ? 'Zostanie przypięty (fx/fy)' : 'Powrót sprężysty'}`
             : hoveredRef
