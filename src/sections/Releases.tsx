@@ -1,0 +1,92 @@
+import { Check } from 'lucide-react'
+
+import { Container } from '../components/Container'
+import { SectionHeading } from '../components/SectionHeading'
+import { FACTS } from '../facts'
+import { WHATS_NEW } from '../whats-new'
+
+const OPEN = 5
+const recent = WHATS_NEW.releases.slice(0, OPEN)
+const older = WHATS_NEW.releases.slice(OPEN)
+
+/*
+  Layout: list. The five newest releases as ruled rows with their note, and the
+  eighteen before them folded behind one summary. Every version keeps its
+  title, and the changelog link stays.
+*/
+export function Releases() {
+  return (
+    <section id="whats-new" className="scroll-mt-24 band-page rhythm-short" aria-labelledby="whats-new-title">
+      <Container>
+        <SectionHeading
+          id="whats-new-title"
+          eyebrow={WHATS_NEW.eyebrow}
+          title="What changed, version by version"
+          sub="Five releases in full; the other eighteen behind one click."
+        />
+
+        <div className="col-span-12 mt-10 grid gap-x-12 gap-y-8 lg:grid-cols-12">
+          <ol className="lg:col-span-7">
+            {recent.map((r) => (
+              <li key={r.version} className="grid gap-x-6 gap-y-1 border-t border-line py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
+                <span className="t-mono leading-6 text-brand-text">v{r.version}</span>
+                <div className="min-w-0">
+                  <h3 className="t-body-sm font-semibold text-fg">{r.title}</h3>
+                  <p className="mt-0.5 t-body-sm leading-[1.45] text-muted">{r.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <div className="lg:col-span-5">
+            <div className="border-t border-line pt-4">
+              <p className="flex items-center gap-2 t-mono text-brand-text">
+                <span aria-hidden className="size-1.5 rounded-full bg-brand" />
+                v{FACTS.version} · current
+              </p>
+              <h3 className="mt-2 t-h3 text-fg">{WHATS_NEW.guarantee.title}</h3>
+              <ul className="mt-4 grid">
+                {WHATS_NEW.guarantee.items.map((g) => (
+                  <li key={g.title} className="flex items-start gap-2.5 border-t border-line py-3">
+                    <Check aria-hidden className="mt-1 size-3.5 shrink-0 text-proof" />
+                    <div>
+                      <p className="t-body-sm text-fg">{g.title}</p>
+                      <p className="mt-0.5 t-body-sm leading-[1.4] text-muted">{g.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 t-body-sm leading-[1.4] text-faint">{WHATS_NEW.guarantee.honest}</p>
+            </div>
+          </div>
+        </div>
+
+        <details className="col-span-12 mt-8 border-t border-line pt-4">
+          <summary className="t-mono text-brand-text">
+            {older.length} older releases · v{older[0]?.version} → v{older[older.length - 1]?.version}
+          </summary>
+          <ul className="mt-3 grid gap-x-8 sm:grid-cols-2">
+            {older.map((r) => (
+              <li key={r.version} className="grid grid-cols-[3.6rem_minmax(0,1fr)] gap-2 border-t border-line py-2">
+                <span className="t-mono text-muted">v{r.version}</span>
+                <span className="t-body-sm leading-[1.4] text-soft">{r.title}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+
+        <p className="col-span-12 mt-4 t-mono text-faint">
+          source ·{' '}
+          <a
+            href={WHATS_NEW.guarantee.source.href}
+            target="_blank"
+            rel="noreferrer"
+            className="underline decoration-line-strong underline-offset-4 hover:text-brand-text"
+          >
+            {WHATS_NEW.guarantee.source.label}
+          </a>
+        </p>
+      </Container>
+    </section>
+  )
+}
