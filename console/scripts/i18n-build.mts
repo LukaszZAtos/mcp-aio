@@ -23,19 +23,17 @@ const base: Entry[] = JSON.parse(await readFile(join(root, 'scripts', 'i18n-base
 const extracted: Array<{ key: string; pl: string }> = JSON.parse(
   await readFile(join(root, 'scripts', 'i18n-catalog.json'), 'utf8'),
 )
-const english: string[] = JSON.parse(await readFile(join(root, 'scripts', 'i18n-en.json'), 'utf8'))
+const english: Record<string, string> = JSON.parse(await readFile(join(root, 'scripts', 'i18n-en.json'), 'utf8'))
 
-if (english.length !== extracted.length) {
-  process.stdout.write(`english has ${english.length} entries, extraction has ${extracted.length}\n`)
-  process.exit(1)
-}
-const empty = extracted.filter((entry, index) => !english[index]?.trim())
-if (empty.length > 0) {
-  process.stdout.write(`english is empty for ${empty.length} entries, first: ${empty[0]!.pl.slice(0, 80)}\n`)
+// Keyed, not positional: a re-sorted extraction can never shift a translation
+// onto the wrong Polish string.
+const missing = extracted.filter((entry) => !english[entry.key]?.trim())
+if (missing.length > 0) {
+  process.stdout.write(`english is missing ${missing.length} keys, first: ${missing[0]!.key} ${missing[0]!.pl.slice(0, 60)}\n`)
   process.exit(1)
 }
 
-const entries: Entry[] = [...base, ...extracted.map((entry, index) => ({ key: entry.key, pl: entry.pl, en: english[index]! }))]
+const entries: Entry[] = [...base, ...extracted.map((entry) => ({ key: entry.key, pl: entry.pl, en: english[entry.key]! }))]
 const seen = new Set<string>()
 for (const entry of entries) {
   if (seen.has(entry.key)) throw new Error(`duplicate key ${entry.key}`)

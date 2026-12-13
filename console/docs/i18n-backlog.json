@@ -1,10 +1,9 @@
 {
   "note": "Polish text still inside the console. Each number is the count of Polish letters in that file. The i18n suite fails when a number goes up; lower it when a view moves to the catalog.",
-  "total": 9785,
-  "files": 64,
+  "total": 9097,
+  "files": 63,
   "byFile": {
     "src/views/DojoRunsView.tsx": 708,
-    "src/views/AgentCoordinationHubView.tsx": 688,
     "src/views/ProjectOrchestratorView.tsx": 495,
     "src/views/CostAttributionVaultView.tsx": 305,
     "src/views/BatchRunnerView.tsx": 290,

@@ -150,3 +150,20 @@ the translation, below.
 Screenshots: `product-metrics-en-1440.png`, `git-en-1440.png`,
 `sqlite-en-1440.png`, `prompts-en-1440.png`, `arena-schedule-en-1440.png`,
 `cloudflare-en-1440.png`, `sqlite-en-375.png`.
+
+## Batch 2 - agent coordination hub, 0.1.36
+
+Source scan in the committed build:
+
+```
+I18N keys pl=866 en=866 missing 0
+I18N dead keys=0
+I18N polish_words_in_english=0
+I18N backlog=9097 letters in 63 of 88 files
+I18N polish_letters_in_AgentCoordinationHubView=0
+```
+
+The route itself could not be walked in this session: the preview host answered
+"This preview is private" for the automated browser and loopback navigation was
+blocked by policy. The English for the hub is therefore committed but not yet
+seen on screen, and the screenshots for batch 2 are still to be taken.

@@ -3,6 +3,24 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.36 - 2026-12-13
+
+### English batch 2: the agent coordination hub
+
+- **Coordination hub in English.** `AgentCoordinationHubView` now reads all 340 of
+  its strings from the catalog: role packs, skill packs, the Blackboard, RFC
+  voting, semantic locks, swarm help, the sync checkpoints and every toast and
+  error. The file carries zero Polish letters and the backlog fell from 9 785 to
+  9 097 Polish letters across 63 files.
+- **Keyed English file.** `scripts/i18n-en.json` is now a map from key to English
+  instead of a positional list, so a re-sorted extraction can never move a
+  translation onto the wrong Polish string. `scripts/i18n-build.mts` reads that
+  map and reports the first missing key. `scripts/i18n-file.mjs` prints the
+  strings one file uses, which is how a view is translated now.
+- **Guard.** Suite 83 sees 866 keys, 0 gaps, 0 dead keys and 0 Polish words in
+  English. A default skill template in the hub was a hard-coded Polish textarea
+  value; it is a base key now (`ureg.defaultInstructions`).
+
 ## 0.1.35 - 2026-12-13
 
 ### English batch 1: six views leave the backlog

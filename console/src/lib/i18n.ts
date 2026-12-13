@@ -78,7 +78,9 @@ export function localeId(lang: Lang = currentLang): string {
   return lang === 'pl' ? 'pl-PL' : 'en-GB'
 }
 
-export type TParams = Record<string, string | number>
+// `unknown` on purpose: extracted calls pass numbers, ids and possibly null
+// fields, and a narrow type would fail the typecheck on a real payload.
+export type TParams = Record<string, unknown>
 
 function interpolate(template: string, params?: TParams): string {
   if (!params) return template

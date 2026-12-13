@@ -1223,5 +1223,10 @@
   "key": "state.critical",
   "pl": "krytyczne",
   "en": "critical"
+ },
+ {
+  "key": "ureg.defaultInstructions",
+  "pl": "# Custom Global Skill\\n1. Sprawdź zależności DAG.\\n2. Wykonaj operację z dowodem.\\n3. Zapisz wynik na Blackboardzie.",
+  "en": "# Custom Global Skill\\n1. Check the DAG dependencies.\\n2. Run the operation with evidence.\\n3. Save the result on the Blackboard."
  }
 ]

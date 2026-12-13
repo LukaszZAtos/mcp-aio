@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   AlertTriangle,
   Boxes,
@@ -82,12 +83,12 @@ const BLACKBOARD_STATUS_META: Record<
     badgeClass: 'bg-accent/10 text-accent border-accent/30',
   },
   hypothesis: {
-    label: 'Hipoteza robocza (Hypothesis)',
+    label: __t('hipoteza-robocza-hypothesis-q6drni'),
     badgeClass:
       'bg-warn/10 text-warn border-warn/30',
   },
   blocked: {
-    label: 'Zablokowane (Blocked)',
+    label: __t('zablokowane-blocked-rq7hg3'),
     badgeClass: 'bg-danger/10 text-danger border-danger/30',
   },
 }
@@ -122,9 +123,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   const [lockKey, setLockKey] = useState('symbol:createMcpAioApp')
   const [lockKind, setLockKind] = useState<SemanticResourceKind>('code_symbol')
   const [lockAgentId, setLockAgentId] = useState('agent-backend-builder')
-  const [lockRole, setLockRole] = useState('Inżynier Backend & MCP')
+  const [lockRole, setLockRole] = useState(__t('inzynier-backend-mcp-m85ynl'))
   const [lockIntent, setLockIntent] = useState(
-    'Rejestracja nowych endpointów koordynacji wieloagentowej i walidacja schematów Zod',
+    __t('rejestracja-nowych-endpointow-koordynacji-wieloa-5cuwzo'),
   )
   const [lockTtlMinutes, setLockTtlMinutes] = useState(20)
   const [lockSubmitting, setLockSubmitting] = useState(false)
@@ -137,7 +138,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   const [voteChoice, setVoteChoice] = useState<ConsensusVoteChoice>('approve')
   const [voteWeight, setVoteWeight] = useState(1.2)
   const [voteRationale, setVoteRationale] = useState(
-    'Opcja minimalizuje narzut tokenów schematu i zachowuje pełną izolację uprawnień.',
+    __t('opcja-minimalizuje-narzut-tokenow-schematu-omq5ms'),
   )
   const [voteSubmitting, setVoteSubmitting] = useState(false)
 
@@ -156,7 +157,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
   // Smart Task-to-Bundle Matcher state
   const [taskObjectiveInput, setTaskObjectiveInput] = useState(
-    'Przeprowadź audyt bezpieczeństwa OWASP i zweryfikuj reguły Approval Gate dla narzędzi shell i procesów',
+    __t('przeprowadz-audyt-bezpieczenstwa-owasp-i-x6skjg'),
   )
   const [matchResult, setMatchResult] = useState<TaskBundleMatchResult | null>(null)
   const [matchingTask, setMatchingTask] = useState(false)
@@ -180,19 +181,19 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   // Presence heartbeat form state
   const [presAgentId, setPresAgentId] = useState('agent-perf-optimizer')
   const [presAgentName, setPresAgentName] = useState('Delta (Token & Latency Optimizer)')
-  const [presRole, setPresRole] = useState('Inżynier Optymalizacji Kontekstu i Śladów')
+  const [presRole, setPresRole] = useState(__t('inzynier-optymalizacji-kontekstu-i-sladow-cld1sn'))
   const [presStatus, setPresStatus] = useState<AgentPresenceStatus>('idle')
   const [presBundleSlug, setPresBundleSlug] = useState('fullstack-feature-implementer')
   const [presToolGroups, setPresToolGroups] = useState('environment, traces, memory, skills, workflows')
   const [presSkillSlugs, setPresSkillSlugs] = useState('mcp-tool-verification, repo-context-onboarding')
   const [presContextPct, setPresContextPct] = useState(19)
-  const [presTaskSummary, setPresTaskSummary] = useState('Gotowy do przejęcia zadań optymalizacyjnych')
+  const [presTaskSummary, setPresTaskSummary] = useState(__t('gotowy-do-przejecia-zadan-optymalizacyjnych-wt9wos'))
   const [presSubmitting, setPresSubmitting] = useState(false)
 
   // Capability-Scored Task Auction state
-  const [auctionTitle, setAuctionTitle] = useState('Weryfikacja kontraktów API i testy regresji E2E')
+  const [auctionTitle, setAuctionTitle] = useState(__t('weryfikacja-kontraktow-api-i-testy-i8e6ws'))
   const [auctionObjective, setAuctionObjective] = useState(
-    'Uruchom testy regresji i zweryfikuj zgodność schematów Zod oraz izolację uprawnień Approval Gate',
+    __t('uruchom-testy-regresji-i-zweryfikuj-2zpok2'),
   )
   const [auctionToolGroups, setAuctionToolGroups] = useState('evals, traces, workspace, processes')
   const [auctionSkills, setAuctionSkills] = useState('mcp-tool-verification')
@@ -201,15 +202,15 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
   // Zero-Loss Context Handoff Capsule state
   const [handoffFromId, setHandoffFromId] = useState('agent-backend-builder')
-  const [handoffFromRole, setHandoffFromRole] = useState('Inżynier Backend & MCP')
+  const [handoffFromRole, setHandoffFromRole] = useState(__t('inzynier-backend-mcp-m85ynl'))
   const [handoffToId, setHandoffToId] = useState('agent-qa-verifier')
-  const [handoffToRole, setHandoffToRole] = useState('Inżynier Jakości, Ewaluacji i Regresji')
-  const [handoffTitle, setHandoffTitle] = useState('Przekazanie wdrożonych endpointów MCP do weryfikacji E2E')
+  const [handoffToRole, setHandoffToRole] = useState(__t('inzynier-jakosci-ewaluacji-i-regresji-ijuxog'))
+  const [handoffTitle, setHandoffTitle] = useState(__t('przekazanie-wdrozonych-endpointow-mcp-do-motgmu'))
   const [handoffSummary, setHandoffSummary] = useState(
-    'Zaimplementowano 6 nowych narzędzi MCP koordynacji wieloagentowej oraz endpointy REST /api/coordination-hub/*.',
+    __t('zaimplementowano-6-nowych-narzedzi-mcp-kbtsgl'),
   )
   const [handoffNextSteps, setHandoffNextSteps] = useState(
-    'Uruchom Suite 42 w self-improvement.test.ts, Zweryfikuj transfer blokad semantycznych, Potwierdź wynik na Blackboardzie',
+    __t('uruchom-suite-42-w-self-ddugtv'),
   )
   const [handoffSubmitting, setHandoffSubmitting] = useState(false)
 
@@ -219,7 +220,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   const [pbCategory, setPbCategory] =
     useState<SharedToolSkillPlaybook['category']>('coordination')
   const [pbDesc, setPbDesc] = useState('')
-  const [pbRoles, setPbRoles] = useState('Inżynier Backend & MCP')
+  const [pbRoles, setPbRoles] = useState(__t('inzynier-backend-mcp-m85ynl'))
   const [pbToolGroups, setPbToolGroups] = useState('environment, workspace, memory, skills, evals')
   const [pbSkills, setPbSkills] = useState('mcp-tool-verification')
   const [pbStep1Title, setPbStep1Title] = useState('Bootstrap manifestu i weryfikacja skilli')
@@ -237,11 +238,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   const [uregArtifactKind, setUregArtifactKind] = useState<'skill' | 'tool_definition'>('skill')
   const [uregCat, setUregCat] = useState<UniversalSkillCategory>('coordination')
   const [uregDesc, setUregDesc] = useState('')
-  const [uregInstructions, setUregInstructions] = useState(
-    '# Custom Global Skill\n1. Sprawdź zależności DAG.\n2. Wykonaj operację z dowodem.\n3. Zapisz wynik na Blackboardzie.',
-  )
+  const [uregInstructions, setUregInstructions] = useState(__t('ureg.defaultInstructions'))
   const [uregAuthor, setUregAuthor] = useState('architect-alpha')
-  const [uregChangelog, setUregChangelog] = useState('Rejestracja nowej wersji skilla w Universal Registry')
+  const [uregChangelog, setUregChangelog] = useState(__t('rejestracja-nowej-wersji-skilla-w-egjzf3'))
   const [uregRequiresSkills, setUregRequiresSkills] = useState('multi-agent-orchestration, mcp-tool-verification')
   const [uregRequiresTools, setUregRequiresTools] = useState('agent_blackboard_query, agent_semantic_lock_acquire')
   const [uregToolGroups, setUregToolGroups] = useState('environment, skills, optimization_journal')
@@ -271,7 +270,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   const [helpProblem, setHelpProblem] = useState('')
   const [helpRequiredSkills, setHelpRequiredSkills] = useState('mcp-tool-verification')
   const [helpSubmitting, setHelpSubmitting] = useState(false)
-  const [checkpointLabel, setCheckpointLabel] = useState('Synchronizacja środowiska i wersji Universal Registry')
+  const [checkpointLabel, setCheckpointLabel] = useState(__t('synchronizacja-srodowiska-i-wersji-universal-sfmbms'))
   const [checkpointSubmitting, setCheckpointSubmitting] = useState(false)
 
   const loadHub = useCallback(async () => {
@@ -294,7 +293,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Nie udało się pobrać stanu Centrum Koordynacji i Wspólnego Środowiska.',
+          : __t('nie-udalo-sie-pobrac-stanu-x0calu'),
       )
     } finally {
       setLoading(false)
@@ -347,7 +346,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setCopiedKey(key)
       setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000)
     } catch {
-      setActionBanner({ kind: 'error', text: 'Schowek niedostępny w tym kontekście przeglądarki.' })
+      setActionBanner({ kind: 'error', text: __t('schowek-niedostepny-w-tym-kontekscie-lugh4y') })
     }
   }
 
@@ -380,13 +379,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setBbSummary('')
       setActionBanner({
         kind: 'ok',
-        text: `Zapisano fakt "${res.slot.key}" (v${res.slot.version}) na tablicy Blackboard oraz w pamięci współdzielonej.`,
+        text: __t('zapisano-fakt-0-v-1-gv5gj2', { 0: res.slot.key, 1: res.slot.version }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd zapisu na tablicy Blackboard.',
+        text: err instanceof Error ? err.message : __t('blad-zapisu-na-tablicy-blackboard-hci3fe'),
       })
     } finally {
       setBbSubmitting(false)
@@ -422,7 +421,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd zakładania blokady semantycznej.',
+        text: err instanceof Error ? err.message : __t('blad-zakladania-blokady-semantycznej-x8fqlf'),
       })
     } finally {
       setLockSubmitting(false)
@@ -445,14 +444,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setActionBanner({
         kind: 'ok',
         text: res.promotedNextAgentId
-          ? `Zwolniono blokadę "${lockIdOrKey}" i automatycznie awansowano oczekującego agenta: ${res.promotedNextAgentId}.`
-          : `Zwolniono blokadę semantyczną "${lockIdOrKey}".`,
+          ? __t('zwolniono-blokade-0-i-automatycznie-boehgd', { 0: lockIdOrKey, 1: res.promotedNextAgentId })
+          : __t('zwolniono-blokade-semantyczna-0-xzztw3', { 0: lockIdOrKey }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd zwalniania blokady semantycznej.',
+        text: err instanceof Error ? err.message : __t('blad-zwalniania-blokady-semantycznej-v9pcql'),
       })
     }
   }
@@ -480,13 +479,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       )
       setActionBanner({
         kind: 'ok',
-        text: `Zarejestrowano głos agenta ${voteAgentId} w RFC "${res.proposal.title}" (status: ${res.proposal.status}).`,
+        text: __t('zarejestrowano-glos-agenta-0-w-aqel9c', { 0: voteAgentId, 1: res.proposal.title, 2: res.proposal.status }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd rejestrowania głosu RFC.',
+        text: err instanceof Error ? err.message : __t('blad-rejestrowania-glosu-rfc-hspwrn'),
       })
     } finally {
       setVoteSubmitting(false)
@@ -544,13 +543,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setNewRfcOption2Summary('')
       setActionBanner({
         kind: 'ok',
-        text: `Otwarto nową propozycję konsensusu RFC: "${res.proposal.title}".`,
+        text: __t('otwarto-nowa-propozycje-konsensusu-rfc-kukbmi', { 0: res.proposal.title }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd tworzenia propozycji RFC.',
+        text: err instanceof Error ? err.message : __t('blad-tworzenia-propozycji-rfc-8bn6ml'),
       })
     } finally {
       setRfcSubmitting(false)
@@ -574,7 +573,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd dopasowania pakietu narzędzi do zadania.',
+        text: err instanceof Error ? err.message : __t('blad-dopasowania-pakietu-narzedzi-do-5r82kx'),
       })
     } finally {
       setMatchingTask(false)
@@ -621,13 +620,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setBundleDesc('')
       setActionBanner({
         kind: 'ok',
-        text: `Utworzono pakiet roli i narzędzi "${res.bundle.name}" (${res.bundle.slug}).`,
+        text: __t('utworzono-pakiet-roli-i-narzedzi-sd9dgw', { 0: res.bundle.name, 1: res.bundle.slug }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd składania pakietu roli agenta.',
+        text: err instanceof Error ? err.message : __t('blad-skladania-pakietu-roli-agenta-4lpbel'),
       })
     } finally {
       setBundleSubmitting(false)
@@ -636,10 +635,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
   function handleLaunchDojoWithBundle(bundle: AgentCapabilityBundle, customTask?: string) {
     onNavigate('dojo', undefined, {
-      title: `Sesja Roli: ${bundle.name}`,
+      title: __t('sesja-roli-0-hcwjon', { 0: bundle.name }),
       prompt:
         customTask?.trim() ||
-        `Działasz w roli "${bundle.targetRole}". Wykorzystaj pakiet narzędzi (${bundle.toolGroups.join(', ')}), przestrzeń pamięci "${bundle.memoryNamespacePrefix}" oraz tablicę Blackboard do wykonania zadania.`,
+        __t('dzialasz-w-roli-0-wykorzystaj-3gbhtu', { 0: bundle.targetRole, 1: bundle.toolGroups.join(', '), 2: bundle.memoryNamespacePrefix }),
       skillSlug: bundle.skillSlugs[0] ?? null,
       allowedToolGroups: bundle.toolGroups,
       maxSteps: 10,
@@ -651,14 +650,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
     const stepsText = playbook.steps
       .map(
         (s) =>
-          `${s.stepOrder}. [${s.toolName}] ${s.title} -> cel: ${s.purpose}${
-            s.blackboardOutputKey ? ` (Blackboard: "${s.blackboardOutputKey}")` : ''
-          }`,
+          __t('0-1-2-cel-3-803oui', { 0: s.stepOrder, 1: s.toolName, 2: s.title, 3: s.purpose, 4: s.blackboardOutputKey ? ` (Blackboard: "${s.blackboardOutputKey}")` : '' }),
       )
       .join('\n')
     onNavigate('dojo', undefined, {
       title: `Playbook: ${playbook.name}`,
-      prompt: `Wykonaj wielokrokowy potok narzędzi i skilli "${playbook.name}":\n${stepsText}`,
+      prompt: __t('wykonaj-wielokrokowy-potok-narzedzi-i-ejwiwe', { 0: playbook.name, 1: stepsText }),
       skillSlug: playbook.requiredSkillSlugs[0] ?? null,
       allowedToolGroups: playbook.requiredToolGroups,
       maxSteps: Math.max(8, playbook.steps.length * 3),
@@ -681,14 +678,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
         kind: 'ok',
         text:
           res.provisionedSkillSlugs.length > 0
-            ? `Doktor Środowiska automatycznie wygenerował i zainstalował brakujące skille w SkillStore: ${res.provisionedSkillSlugs.join(', ')} (Zdrowie: ${res.healthScorePct}%).`
-            : `Audyt Doktora Środowiska zakończony — stan: ${res.healthScorePct}% (${res.issues.length} uwag).`,
+            ? __t('doktor-srodowiska-automatycznie-wygenerowal-i-xfrkia', { 0: res.provisionedSkillSlugs.join(', '), 1: res.healthScorePct })
+            : __t('audyt-doktora-srodowiska-zakonczony-stan-mjmzou', { 0: res.healthScorePct, 1: res.issues.length }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd uruchamiania Doktora Środowiska.',
+        text: err instanceof Error ? err.message : __t('blad-uruchamiania-doktora-srodowiska-8sd45k'),
       })
     } finally {
       setDoctorRunning(false)
@@ -728,13 +725,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       )
       setActionBanner({
         kind: 'ok',
-        text: `Zaktualizowano obecność (Heartbeat) agenta "${res.node.agentName}" (${res.node.status}, kontekst: ${res.node.contextWindowUtilizationPct}%).`,
+        text: __t('zaktualizowano-obecnosc-heartbeat-agenta-0-gzjbxt', { 0: res.node.agentName, 1: res.node.status, 2: res.node.contextWindowUtilizationPct }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd aktualizacji obecności agenta.',
+        text: err instanceof Error ? err.message : __t('blad-aktualizacji-obecnosci-agenta-12ht8h'),
       })
     } finally {
       setPresSubmitting(false)
@@ -767,13 +764,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setAuctionResult(res)
       setActionBanner({
         kind: 'ok',
-        text: `Aukcja rozstrzygnięta: zadanie przydzielono agentowi "${res.winningAgentName}" (wynik: ${res.winningScorePct}%) i zapisano na Blackboardzie pod kluczem "${res.blackboardDelegationKey}".`,
+        text: __t('aukcja-rozstrzygnieta-zadanie-przydzielono-agent-t9mdmn', { 0: res.winningAgentName, 1: res.winningScorePct, 2: res.blackboardDelegationKey }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd aukcji zadania.',
+        text: err instanceof Error ? err.message : __t('blad-aukcji-zadania-fu31lb'),
       })
     } finally {
       setAuctionRunning(false)
@@ -809,20 +806,20 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             taskTitle: handoffTitle.trim(),
             executiveSummary: handoffSummary.trim(),
             nextStepChecklist:
-              nextStepChecklist.length > 0 ? nextStepChecklist : ['Kontynuuj weryfikację'],
+              nextStepChecklist.length > 0 ? nextStepChecklist : [__t('kontynuuj-weryfikacje-rolqrm')],
             transferSemanticLocks: true,
           },
         },
       )
       setActionBanner({
         kind: 'ok',
-        text: `Utworzono kapsułę Handoff SHA-256 (${res.capsule.capsuleSha256.slice(0, 12)}…) od ${res.capsule.fromAgentId} do ${res.capsule.toAgentId}. Przeniesione blokady semantyczne: ${res.capsule.transferredSemanticLocks.length}.`,
+        text: __t('utworzono-kapsule-handoff-sha-256-qrfic8', { 0: res.capsule.capsuleSha256.slice(0, 12), 1: res.capsule.fromAgentId, 2: res.capsule.toAgentId, 3: res.capsule.transferredSemanticLocks.length }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd tworzenia kapsuły Handoff.',
+        text: err instanceof Error ? err.message : __t('blad-tworzenia-kapsuly-handoff-rra22u'),
       })
     } finally {
       setHandoffSubmitting(false)
@@ -862,14 +859,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 title: pbStep1Title.trim(),
                 toolName: pbStep1Tool.trim() || 'agent_env_dependency_doctor',
                 skillSlug: requiredSkillSlugs[0] || null,
-                purpose: 'Weryfikacja stanu wspólnego środowiska i zależności',
+                purpose: __t('weryfikacja-stanu-wspolnego-srodowiska-i-rtl9d1'),
                 blackboardOutputKey: 'shared/playbooks/step-1-verified',
               },
               {
                 title: pbStep2Title.trim(),
                 toolName: pbStep2Tool.trim() || 'agent_blackboard_upsert',
                 skillSlug: null,
-                purpose: 'Zapis potwierdzonego rezultatu dla kolejnych agentów',
+                purpose: __t('zapis-potwierdzonego-rezultatu-dla-kolejnych-0b2zen'),
                 blackboardOutputKey: 'shared/playbooks/final-verified-output',
               },
             ],
@@ -881,13 +878,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setPbDesc('')
       setActionBanner({
         kind: 'ok',
-        text: `Opublikowano nowy wspólny potok narzędzi i skilli (Playbook): "${res.playbook.name}" (${res.playbook.slug}).`,
+        text: __t('opublikowano-nowy-wspolny-potok-narzedzi-jsk3ml', { 0: res.playbook.name, 1: res.playbook.slug }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd zapisu Playbooka.',
+        text: err instanceof Error ? err.message : __t('blad-zapisu-playbooka-ywqf6i'),
       })
     } finally {
       setPbSubmitting(false)
@@ -949,7 +946,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd rejestracji w MCP Universal Registry.',
+        text: err instanceof Error ? err.message : __t('blad-rejestracji-w-mcp-universal-10supx'),
       })
     } finally {
       setUregSubmitting(false)
@@ -973,11 +970,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setDepResolution(res)
       setActionBanner({
         kind: 'ok',
-        text: `Rozwiązano drzewo zależności DAG dla "${res.rootSlug}": kolejność instalacji [${res.installOrder.join(' → ')}]${
-          res.autoInstalledSlugs.length > 0
+        text: __t('rozwiazano-drzewo-zaleznosci-dag-dla-fy1oda', { 0: res.rootSlug, 1: res.installOrder.join(' → '), 2: res.autoInstalledSlugs.length > 0
             ? `, doinstalowano w SkillStore: ${res.autoInstalledSlugs.join(', ')}`
-            : ''
-        }.`,
+            : '' }),
       })
       if (autoInstall) {
         await loadHub()
@@ -985,7 +980,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd rozwiązywania drzewa zależności skilla.',
+        text: err instanceof Error ? err.message : __t('blad-rozwiazywania-drzewa-zaleznosci-skilla-a62xho'),
       })
     } finally {
       setResolvingSlug(null)
@@ -1009,13 +1004,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       )
       setActionBanner({
         kind: 'ok',
-        text: `Zaktualizowano telemetrię użycia skilla "${res.entry.slug}": skuteczność ${res.entry.successRatePct}%, nowy wynik rankingu: ${res.entry.effectivenessRankScore}/100 (${res.entry.usageCount} wywołań).`,
+        text: __t('zaktualizowano-telemetrie-uzycia-skilla-0-ukqo38', { 0: res.entry.slug, 1: res.entry.successRatePct, 2: res.entry.effectivenessRankScore, 3: res.entry.usageCount }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd zapisu telemetrii skilla.',
+        text: err instanceof Error ? err.message : __t('blad-zapisu-telemetrii-skilla-2gcq7i'),
       })
     }
   }
@@ -1039,13 +1034,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       })
       setActionBanner({
         kind: 'ok',
-        text: `Pobrano (Pull) skill "${res.entry.slug}" @ v${res.entry.semver} wraz z zależnościami DAG [${res.receipt.resolvedDependencySlugs.join(' → ')}] na agenta "${res.agentPresence.agentName}". Pokwitowanie SHA-256: ${res.receipt.receiptSha256.slice(0, 12)}…`,
+        text: __t('pobrano-pull-skill-0-v-rzrbsc', { 0: res.entry.slug, 1: res.entry.semver, 2: res.receipt.resolvedDependencySlugs.join(' → '), 3: res.agentPresence.agentName, 4: res.receipt.receiptSha256.slice(0, 12) }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd pobierania skilla do agenta (Pull).',
+        text: err instanceof Error ? err.message : __t('blad-pobierania-skilla-do-agenta-f0upgd'),
       })
     } finally {
       setPullingSlug(null)
@@ -1078,7 +1073,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd weryfikacji skilla w Universal Registry.',
+        text: err instanceof Error ? err.message : __t('blad-weryfikacji-skilla-w-universal-0ryba3'),
       })
     } finally {
       setVerifyingSlug(null)
@@ -1119,13 +1114,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setPackDesc('')
       setActionBanner({
         kind: 'ok',
-        text: `Złożono pakiet wspólnego środowiska "${res.pack.title}" (${res.pack.slug}): rozwiązano ${res.pack.resolvedTransitiveSkillSlugs.length} skilli DAG i zamontowano na agentach: ${res.pack.mountedByAgents.join(', ')}.`,
+        text: __t('zlozono-pakiet-wspolnego-srodowiska-0-ns0gjh', { 0: res.pack.title, 1: res.pack.slug, 2: res.pack.resolvedTransitiveSkillSlugs.length, 3: res.pack.mountedByAgents.join(', ') }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd składania pakietu wspólnego środowiska.',
+        text: err instanceof Error ? err.message : __t('blad-skladania-pakietu-wspolnego-srodowiska-4lx4u5'),
       })
     } finally {
       setPackSubmitting(false)
@@ -1162,15 +1157,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       setHelpProblem('')
       setActionBanner({
         kind: 'ok',
-        text: `Opublikowano prośbę o pomoc Swarm: "${res.helpRequest.title}". Automatycznie przypisano specjalistę: ${
-          res.helpRequest.matchedHelperName ?? 'brak'
-        } (${res.helpRequest.matchScorePct}% dopasowania).`,
+        text: __t('opublikowano-prosbe-o-pomoc-swarm-cww8or', { 0: res.helpRequest.title, 1: res.helpRequest.matchedHelperName ?? __t('brak-vgti7p'), 2: res.helpRequest.matchScorePct }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd wysyłania zgłoszenia pomocy Swarm.',
+        text: err instanceof Error ? err.message : __t('blad-wysylania-zgloszenia-pomocy-swarm-6yilo0'),
       })
     } finally {
       setHelpSubmitting(false)
@@ -1186,19 +1179,19 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           method: 'POST',
           body: {
             resolvedByAgentId: reqItem.matchedHelperAgentId || 'auditor-gamma',
-            resolutionSummary: `Zweryfikowano drzewo zależności DAG oraz reguły bezpieczeństwa dla "${reqItem.title}". Kontrakt potwierdzony i opublikowany na tablicy Blackboard.`,
+            resolutionSummary: __t('zweryfikowano-drzewo-zaleznosci-dag-oraz-3ch0gn', { 0: reqItem.title }),
           },
         },
       )
       setActionBanner({
         kind: 'ok',
-        text: `Rozwiązano zgłoszenie Swarm "${res.helpRequest.title}" i opublikowano na tablicy Blackboard pod kluczem "${res.helpRequest.blackboardSlotKey}".`,
+        text: __t('rozwiazano-zgloszenie-swarm-0-i-qfqjw1', { 0: res.helpRequest.title, 1: res.helpRequest.blackboardSlotKey }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd zamykania zgłoszenia pomocy Swarm.',
+        text: err instanceof Error ? err.message : __t('blad-zamykania-zgloszenia-pomocy-swarm-4c8bva'),
       })
     }
   }
@@ -1221,13 +1214,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       )
       setActionBanner({
         kind: 'ok',
-        text: `Rozgłoszono punkt synchronizacji środowiska SHA-256 (${res.checkpoint.checkpointSha256.slice(0, 12)}…) z przypiętymi wersjami ${res.checkpoint.pinnedSkillVersions.length} skilli Universal Registry.`,
+        text: __t('rozgloszono-punkt-synchronizacji-srodowiska-sha-9r3xyx', { 0: res.checkpoint.checkpointSha256.slice(0, 12), 1: res.checkpoint.pinnedSkillVersions.length }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd tworzenia punktu synchronizacji.',
+        text: err instanceof Error ? err.message : __t('blad-tworzenia-punktu-synchronizacji-7oma8y'),
       })
     } finally {
       setCheckpointSubmitting(false)
@@ -1251,13 +1244,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       )
       setActionBanner({
         kind: 'ok',
-        text: `Federacja Pasów Narzędzi i Skilli Roju zakończona! Zsynchronizowano ${res.receipt.unifiedSkillSlugs.length} skilli DAG i ${res.receipt.unifiedToolGroups.length} grup MCP na ${res.receipt.federatedAgentIds.length} agentach (SHA-256: ${res.receipt.federationSha256.slice(0, 14)}…).`,
+        text: __t('federacja-pasow-narzedzi-i-skilli-who14o', { 0: res.receipt.unifiedSkillSlugs.length, 1: res.receipt.unifiedToolGroups.length, 2: res.receipt.federatedAgentIds.length, 3: res.receipt.federationSha256.slice(0, 14) }),
       })
       await loadHub()
     } catch (err) {
       setActionBanner({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Błąd federacji pasów narzędziowych roju.',
+        text: err instanceof Error ? err.message : __t('blad-federacji-pasow-narzedziowych-roju-qi9wvq'),
       })
     } finally {
       setFederatingToolbelt(false)
@@ -1267,8 +1260,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
   if (loading && !data) {
     return (
       <div className="bg-surface border border-line rounded-lg p-6 text-sm text-muted-ink">
-        Ładowanie Centrum Koordynacji i Wspólnego Środowiska Agentów…
-      </div>
+        {__t('ladowanie-centrum-koordynacji-i-wspolnego-b0pbcq')}</div>
     )
   }
 
@@ -1277,7 +1269,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
       <div className="bg-surface border border-danger rounded-lg p-6 space-y-3">
         <div className="flex items-center gap-2 text-danger font-semibold text-sm">
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>Błąd pobierania danych koordynacji wieloagentowej</span>
+          <span>{__t('blad-pobierania-danych-koordynacji-wieloagentowe-vxb0oe')}</span>
         </div>
         <p className="text-xs text-ink">{error}</p>
         <button
@@ -1285,8 +1277,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           onClick={() => void loadHub()}
           className="px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer"
         >
-          Ponów próbę
-        </button>
+          {__t('ponow-probe-igzocu')}</button>
       </div>
     )
   }
@@ -1310,14 +1301,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               </span>
             </div>
             <h2 className="text-base font-bold tracking-tight">
-              Centrum Koordynacji Pracy Agentów AI, Wspólnego Środowiska, Narzędzi i Skilli
-            </h2>
+              {__t('centrum-koordynacji-pracy-agentow-ai-cdx9t9')}</h2>
             <p className="text-xs text-ink max-w-3xl">
-              Jednolite środowisko wykonawcze MCP umożliwiające wielu agentom AI współdzielenie
-              potwierdzonych faktów na tablicy Blackboard, bezkolizyjne blokowanie zasobów
-              semantycznych, głosowanie nad kontraktami RFC, aukcyjny podział zadań oraz
-              bezstratne kapsuły Handoff SHA-256.
-            </p>
+              {__t('jednolite-srodowisko-wykonawcze-mcp-umozliwiajac-0etghq')}</p>
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -1327,7 +1313,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Odśwież manifest</span>
+              <span>{__t('odswiez-manifest-8k5s4n')}</span>
             </button>
             <button
               type="button"
@@ -1335,7 +1321,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer"
             >
               <Boxes className="w-3.5 h-3.5" />
-              <span>Katalog MCP ({manifest.environmentReadiness.totalRegisteredTools})</span>
+              <span>{__t('katalog-mcp-nc7eik')}{manifest.environmentReadiness.totalRegisteredTools})</span>
             </button>
             <button
               type="button"
@@ -1345,7 +1331,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>
-                {federatingToolbelt ? 'Federacja…' : 'Federuj Pasy Narzędzi i Skille Roju'}
+                {federatingToolbelt ? 'Federacja…' : __t('federuj-pasy-narzedzi-i-skille-pscky9')}
               </span>
             </button>
             <button
@@ -1363,13 +1349,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-line">
           <div className="p-3 rounded-md bg-raised border border-line/80">
             <span className="text-[11px] text-muted-ink block">
-              Gotowość i Doktor Środowiska
-            </span>
+              {__t('gotowosc-i-doktor-srodowiska-bdlqld')}</span>
             <span className="text-lg font-bold font-mono tabular-nums text-ok">
               {doctorReport.healthScorePct}%
             </span>
             <span className="text-[11px] text-muted-ink block">
-              {manifest.environmentReadiness.totalRegisteredTools} narzędzi /{' '}
+              {manifest.environmentReadiness.totalRegisteredTools} {__t('narzedzi-d91mal')}{' '}
               {manifest.environmentReadiness.totalRegisteredToolGroups} grup
             </span>
           </div>
@@ -1383,8 +1368,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               {manifest.activeCoordinationState.activeBlackboardSlotsCount}
             </span>
             <span className="text-[11px] text-muted-ink block">
-              potwierdzonych ustaleń
-            </span>
+              {__t('potwierdzonych-ustalen-1lmyio')}</span>
           </div>
 
           <div className="p-3 rounded-md bg-raised border border-line/80">
@@ -1407,32 +1391,27 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               {data.agentPresence.length} / {data.handoffCapsules.length}
             </span>
             <span className="text-[11px] text-muted-ink block">
-              aktywnych agentów / kapsuł SHA-256
-            </span>
+              {__t('aktywnych-agentow-kapsul-sha-256-lfazc1')}</span>
           </div>
 
           <div className="p-3 rounded-md bg-raised border border-line/80">
             <span className="text-[11px] text-muted-ink block">
-              Pakiety Ról i Playbooki
-            </span>
+              {__t('pakiety-rol-i-playbooki-t3nz9m')}</span>
             <span className="text-lg font-bold font-mono tabular-nums">
               {data.capabilityBundles.length} / {data.playbooks.length}
             </span>
             <span className="text-[11px] text-muted-ink block">
-              ról / wielokrokowych potoków
-            </span>
+              {__t('rol-wielokrokowych-potokow-am6i13')}</span>
           </div>
 
           <div className="p-3 rounded-md bg-raised border border-line/80">
             <span className="text-[11px] text-muted-ink block">
-              Wspólna Pamięć &amp; Reguły
-            </span>
+              {__t('wspolna-pamiec-reguly-k12cqu')}</span>
             <span className="text-lg font-bold font-mono tabular-nums">
               {manifest.environmentReadiness.sharedMemoryEntriesCount}
             </span>
             <span className="text-[11px] text-muted-ink block">
-              rekordów / {manifest.environmentReadiness.activePolicyRulesCount} reguł
-            </span>
+              {__t('rekordow-lebwh3')}{' '}{manifest.environmentReadiness.activePolicyRulesCount} {__t('regul-vxm7ra')}{' '}</span>
           </div>
         </div>
 
@@ -1440,7 +1419,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
         <div
           className="flex flex-wrap items-center gap-2 pt-2 border-t border-line"
           role="tablist"
-          aria-label="Moduły Centrum Koordynacji Agentów"
+          aria-label={__t('moduly-centrum-koordynacji-agentow-9y1awt')}
         >
           <button
             type="button"
@@ -1454,7 +1433,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             }`}
           >
             <Server className="w-3.5 h-3.5" />
-            <span>1. Wspólne Środowisko i Doktor Zależności</span>
+            <span>{__t('1-wspolne-srodowisko-i-doktor-fkq9yd')}</span>
           </button>
 
           <button
@@ -1502,7 +1481,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>4. Pakiety Ról i Skilli ({data.capabilityBundles.length})</span>
+            <span>{__t('4-pakiety-rol-i-skilli-winjz8')}{data.capabilityBundles.length})</span>
           </button>
 
           <button
@@ -1518,8 +1497,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           >
             <Network className="w-3.5 h-3.5" />
             <span>
-              5. Obecność Agentów ({data.agentPresence.length}), Aukcje Zadań &amp; Handoff SHA-256 (
-              {data.handoffCapsules.length})
+              {__t('5-obecnosc-agentow-sua8x9')}{data.agentPresence.length}{__t('aukcje-zadan-handoff-sha-256-sao38x')}{' '}{data.handoffCapsules.length})
             </span>
           </button>
 
@@ -1535,7 +1513,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>6. Wspólne Potoki Narzędzi i Skilli — Playbooks ({data.playbooks.length})</span>
+            <span>{__t('6-wspolne-potoki-narzedzi-i-bejg81')}{data.playbooks.length})</span>
           </button>
 
           <button
@@ -1551,8 +1529,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           >
             <PackagePlus className="w-3.5 h-3.5" />
             <span>
-              7. MCP Universal Registry ({(data.universalRegistry ?? []).length}), Zależności DAG &amp; Pomoc Swarm
-            </span>
+              7. MCP Universal Registry ({(data.universalRegistry ?? []).length}{__t('zaleznosci-dag-pomoc-swarm-9mosk6')}{' '}</span>
           </button>
         </div>
       </section>
@@ -1571,8 +1548,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             onClick={() => setActionBanner(null)}
             className="underline font-medium cursor-pointer shrink-0"
           >
-            Zamknij
-          </button>
+            {__t('zamknij-0pdbt5')}</button>
         </div>
       )}
 
@@ -1586,9 +1562,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-ok" />
                   <h3 className="text-sm font-bold">
-                    Doktor Zależności Wspólnego Środowiska i Auto-Provisioner Skilli (Environment
-                    Dependency Doctor)
-                  </h3>
+                    {__t('doktor-zaleznosci-wspolnego-srodowiska-i-qqhkpu')}</h3>
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-mono font-semibold ${
                       doctorReport.missingSkillsCount === 0
@@ -1600,9 +1574,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   </span>
                 </div>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  Weryfikuje spójność wszystkich pakietów ról ({doctorReport.bundlesAuditedCount}),
-                  wielokrokowych Playbooków ({doctorReport.playbooksAuditedCount}) oraz plików
-                  SKILL.md w SkillStore ({doctorReport.installedSkillsCount} zainstalowanych).
+                  {__t('weryfikuje-spojnosc-wszystkich-pakietow-rol-udlwf7')}{doctorReport.bundlesAuditedCount}{__t('wielokrokowych-playbookow-qwq7x2')}{doctorReport.playbooksAuditedCount}{__t('oraz-plikow-skill-md-w-g10skx')}{doctorReport.installedSkillsCount} zainstalowanych).
                 </p>
               </div>
 
@@ -1613,7 +1585,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   onClick={() => void handleRunEnvDoctor(false)}
                   className="px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer"
                 >
-                  {doctorRunning ? 'Skanowanie…' : 'Skanuj Zależności'}
+                  {doctorRunning ? 'Skanowanie…' : __t('skanuj-zaleznosci-v55wc7')}
                 </button>
                 <button
                   type="button"
@@ -1622,7 +1594,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-ok hover:bg-ok text-on-accent text-xs font-semibold cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Napraw i Dozbrój Brakujące Skille (Auto-Provision)</span>
+                  <span>{__t('napraw-i-dozbroj-brakujace-skille-dklkbv')}</span>
                 </button>
               </div>
             </div>
@@ -1631,9 +1603,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <div className="p-3.5 rounded-md bg-ok/10 border border-ok/25 text-xs text-ok flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-ok shrink-0" />
                 <span>
-                  Wszystkie skille wymagane przez Pakiety Ról i Playbooki są zainstalowane w
-                  SkillStore, a grupy narzędzi MCP i okna kontekstowe agentów są w normie.
-                </span>
+                  {__t('wszystkie-skille-wymagane-przez-pakiety-urbxy1')}</span>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1662,7 +1632,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
                     <p className="text-ink">{issue.description}</p>
                     <p className="text-[11px] text-muted-ink">
-                      Wymagane przez: {issue.referencedBy}
+                      {__t('wymagane-przez-hd13zt')}{' '}{issue.referencedBy}
                     </p>
                   </div>
                 ))}
@@ -1676,15 +1646,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <div>
                   <h3 className="text-sm font-bold flex items-center gap-2">
                     <Terminal className="w-4 h-4 text-accent" />
-                    <span>Zunifikowane Punkty Podłączenia Środowiska MCP (1-Click Endpoints)</span>
+                    <span>{__t('zunifikowane-punkty-podlaczenia-srodowiska-mcp-qj4336')}</span>
                   </h3>
                   <p className="text-xs text-muted-ink mt-0.5">
-                    Wszystkie agenty podłączone do poniższych punktów współdzielą ten sam katalog
-                    narzędzi, bibliotekę skilli, graf pamięci oraz tablicę Blackboard.
-                  </p>
+                    {__t('wszystkie-agenty-podlaczone-do-ponizszych-8ojlj8')}</p>
                 </div>
                 <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-raised text-ink">
-                  sesja: {manifest.sharedSessionId}
+                  {__t('sesja-yoenv7')}{' '}{manifest.sharedSessionId}
                 </span>
               </div>
 
@@ -1692,26 +1660,26 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 {[
                   {
                     key: 'gateway',
-                    label: 'Profil Gateway (Progressive Disclosure — 94% mniej tokenów schematu)',
-                    desc: 'Zalecany dla większości agentów: udostępnia tool_search i tool_dispatch z dostępem do pełnego katalogu na żądanie.',
+                    label: __t('profil-gateway-progressive-disclosure-94-rxgeu0'),
+                    desc: __t('zalecany-dla-wiekszosci-agentow-udostepnia-t2qtiv'),
                     value: manifest.mcpEndpoints.gatewayProfileUrl,
                   },
                   {
                     key: 'orchestrator',
                     label: 'Profil Orchestrator (Koordynacja, Blackboard, Konsensus i Handoffy)',
-                    desc: 'Dla agentów prowadzących i koordynatorów zarządzających podzadaniami oraz blokadami semantycznymi.',
+                    desc: __t('dla-agentow-prowadzacych-i-koordynatorow-rwh1w8'),
                     value: manifest.mcpEndpoints.orchestratorProfileUrl,
                   },
                   {
                     key: 'full_http',
-                    label: 'Pełny Strumień MCP Streamable HTTP (Wszystkie narzędzia bezpośrednie)',
-                    desc: 'Standardowy endpoint HTTP/SSE zgodny z klientami MCP obsługującymi nagłówek X-MCP-Session-Id.',
+                    label: __t('pelny-strumien-mcp-streamable-http-pb8u7y'),
+                    desc: __t('standardowy-endpoint-http-sse-zgodny-k9jd0r'),
                     value: manifest.mcpEndpoints.streamableHttpUrl,
                   },
                   {
                     key: 'stdio',
-                    label: 'Lokalny Transport STDIO (Dla lokalnych procesów CLI / IDE)',
-                    desc: 'Komenda startowa uruchamiająca serwer MCP bezpośrednio na tym samym katalogu stanu .agent-env.',
+                    label: __t('lokalny-transport-stdio-dla-lokalnych-0e5v0t'),
+                    desc: __t('komenda-startowa-uruchamiajaca-serwer-mcp-5cicnb'),
                     value: manifest.mcpEndpoints.stdioCommand,
                   },
                 ].map((endpoint) => (
@@ -1734,7 +1702,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         ) : (
                           <>
                             <Copy className="w-3 h-3" />
-                            <span>Kopiuj</span>
+                            <span>{__t('kopiuj-wvoq9f')}</span>
                           </>
                         )}
                       </button>
@@ -1751,7 +1719,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold flex items-center gap-1.5 text-accent">
                     <KeyRound className="w-3.5 h-3.5" />
-                    <span>Kryptograficzny Fingerprint Manifestu Wspólnego Środowiska (SHA-256)</span>
+                    <span>{__t('kryptograficzny-fingerprint-manifestu-wspolnego--zr2j7t')}</span>
                   </span>
                   <button
                     type="button"
@@ -1760,17 +1728,15 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     }
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-accent/30 text-[11px] text-accent hover:bg-accent/10 cursor-pointer"
                   >
-                    {copiedKey === 'fingerprint' ? 'Skopiowano SHA-256' : 'Kopiuj SHA-256'}
+                    {copiedKey === 'fingerprint' ? 'Skopiowano SHA-256' : __t('kopiuj-sha-256-0kyxm9')}
                   </button>
                 </div>
                 <p className="font-mono text-xs break-all text-ink">
                   {manifest.manifestFingerprintSha256}
                 </p>
                 <p className="text-[11px] text-muted-ink">
-                  Agenty porównują ten skrót poprzez narzędzie MCP{' '}
-                  <code className="font-mono">agent_shared_env_bootstrap</code>, aby upewnić się, że
-                  korzystają z identycznej wersji katalogu narzędzi, skilli i reguł bezpieczeństwa.
-                </p>
+                  {__t('agenty-porownuja-ten-skrot-poprzez-eomvc6')}{' '}
+                  <code className="font-mono">agent_shared_env_bootstrap</code>{__t('aby-upewnic-sie-ze-korzystaja-9usp3u')}{' '}</p>
               </div>
             </div>
 
@@ -1778,7 +1744,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <FileCheck2 className="w-4 h-4 text-ok" />
-                  <span>Protokół Onboardingu Nowego Agenta do Wspólnego Środowiska</span>
+                  <span>{__t('protokol-onboardingu-nowego-agenta-do-om1d1o')}</span>
                 </h3>
                 <ol className="space-y-2.5 text-xs text-ink">
                   {manifest.quickOnboardingInstructions.map((step, idx) => (
@@ -1798,73 +1764,73 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <div className="bg-surface border border-line rounded-lg p-5 space-y-3">
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <Network className="w-4 h-4 text-accent" />
-                  <span>Narzędzia MCP Koordynacji Wieloagentowej (16 narzędzi)</span>
+                  <span>{__t('narzedzia-mcp-koordynacji-wieloagentowej-16-cdlw35')}</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   {[
                     {
                       name: 'agent_shared_env_bootstrap',
-                      desc: 'Pobiera manifest SHA-256, endpointy MCP i stan środowiska',
+                      desc: __t('pobiera-manifest-sha-256-endpointy-m054gj'),
                     },
                     {
                       name: 'agent_env_dependency_doctor',
-                      desc: 'Audytuje i automatycznie dozbraja brakujące skille w SkillStore',
+                      desc: __t('audytuje-i-automatycznie-dozbraja-brakujace-vxopny'),
                     },
                     {
                       name: 'agent_blackboard_upsert',
-                      desc: 'Publikuje fakt/hipotezę na tablicy Blackboard + w pamięci',
+                      desc: __t('publikuje-fakt-hipoteze-na-tablicy-282hrj'),
                     },
                     {
                       name: 'agent_blackboard_query',
-                      desc: 'Filtruje tablicę faktów wg przestrzeni, statusu i słów kluczowych',
+                      desc: __t('filtruje-tablice-faktow-wg-przestrzeni-dugi6g'),
                     },
                     {
                       name: 'agent_semantic_lock_acquire',
-                      desc: 'Rezerwuje zasób logiczny (symbol, API, migrację) z kolejką',
+                      desc: __t('rezerwuje-zasob-logiczny-symbol-api-392gpy'),
                     },
                     {
                       name: 'agent_semantic_lock_release',
-                      desc: 'Zwalnia blokadę i awansuje kolejnego oczekującego agenta',
+                      desc: __t('zwalnia-blokade-i-awansuje-kolejnego-egssw2'),
                     },
                     {
                       name: 'agent_consensus_propose',
-                      desc: 'Otwiera głosowanie RFC nad architekturą lub kontraktem',
+                      desc: __t('otwiera-glosowanie-rfc-nad-architektura-8zrhjq'),
                     },
                     {
                       name: 'agent_consensus_vote',
-                      desc: 'Oddaje ważony głos agenta i wylicza syntezę kworum',
+                      desc: __t('oddaje-wazony-glos-agenta-i-ue7i0s'),
                     },
                     {
                       name: 'agent_bundle_list',
-                      desc: 'Zwraca gotowe pakiety ról (narzędzia + skille + zasady)',
+                      desc: __t('zwraca-gotowe-pakiety-rol-narzedzia-grvth9'),
                     },
                     {
                       name: 'agent_bundle_assemble',
-                      desc: 'Tworzy nowy współdzielony pakiet roli dla zespołu agentów',
+                      desc: __t('tworzy-nowy-wspoldzielony-pakiet-roli-0i7v7k'),
                     },
                     {
                       name: 'agent_bundle_match_task',
-                      desc: 'Automatycznie dobiera najlepszy pakiet roli i skilli do zadania',
+                      desc: __t('automatycznie-dobiera-najlepszy-pakiet-roli-02p7bw'),
                     },
                     {
                       name: 'agent_presence_heartbeat',
-                      desc: 'Rejestruje żywą obecność, zamontowane narzędzia i użycie okna kontekstu',
+                      desc: __t('rejestruje-zywa-obecnosc-zamontowane-narzedzia-ebk8q7'),
                     },
                     {
                       name: 'agent_task_auction_delegate',
-                      desc: 'Przeprowadza aukcję zadania i deleguje je najlepszemu agentowi',
+                      desc: __t('przeprowadza-aukcje-zadania-i-deleguje-d4xq7u'),
                     },
                     {
                       name: 'agent_handoff_capsule_create',
-                      desc: 'Tworzy kapsułę Handoff SHA-256 z automatycznym transferem blokad',
+                      desc: __t('tworzy-kapsule-handoff-sha-256-2g9vgk'),
                     },
                     {
                       name: 'agent_playbook_list',
-                      desc: 'Pobiera katalog wielokrokowych potoków narzędzi i skilli',
+                      desc: __t('pobiera-katalog-wielokrokowych-potokow-narzedzi-xp0hje'),
                     },
                     {
                       name: 'agent_playbook_compose',
-                      desc: 'Tworzy nowy współdzielony potok narzędziowo-skillowy (Playbook)',
+                      desc: __t('tworzy-nowy-wspoldzielony-potok-narzedziowo-3n9tso'),
                     },
                   ].map((tool) => (
                     <div
@@ -1895,11 +1861,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold">
-                    Współdzielona Tablica Faktów i Hipotez (Shared Agent Blackboard)
-                  </h3>
+                    {__t('wspoldzielona-tablica-faktow-i-hipotez-d4dyf2')}</h3>
                   <p className="text-xs text-muted-ink">
-                    Każdy wpis rozróżnia hipotezę od potwierdzonego ustalenia z dowodami i jest
-                    automatycznie replikowany do MemoryStore (<code className="font-mono">blackboard/*</code>).
+                    {__t('kazdy-wpis-rozroznia-hipoteze-od-pvqkwe')}<code className="font-mono">blackboard/*</code>).
                   </p>
                 </div>
               </div>
@@ -1912,8 +1876,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     type="text"
                     value={bbSearch}
                     onChange={(e) => setBbSearch(e.target.value)}
-                    placeholder="Szukaj po kluczu, tytule, przestrzeni lub agencie…"
-                    aria-label="Szukaj na tablicy Blackboard"
+                    placeholder={__t('szukaj-po-kluczu-tytule-przestrzeni-9desfi')}
+                    aria-label={__t('szukaj-na-tablicy-blackboard-cz0clt')}
                     className="w-full pl-8 pr-3 py-1.5 rounded-md border border-line bg-surface text-xs"
                   />
                 </div>
@@ -1930,14 +1894,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       }`}
                     >
                       {st === 'all'
-                        ? 'Wszystkie'
+                        ? __t('wszystkie-h9h1as')
                         : st === 'verified'
                           ? 'Potwierdzone'
                           : st === 'in_progress'
                             ? 'W toku'
                             : st === 'hypothesis'
                               ? 'Hipotezy'
-                              : 'Zablokowane'}
+                              : __t('zablokowane-fnzqhk')}
                     </button>
                   ),
                 )}
@@ -1945,8 +1909,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
               {filteredBlackboardSlots.length === 0 ? (
                 <div className="p-6 rounded-md border border-dashed border-line text-center text-xs text-muted-ink">
-                  Brak wpisów na tablicy Blackboard pasujących do wybranego filtra.
-                </div>
+                  {__t('brak-wpisow-na-tablicy-blackboard-prjapo')}</div>
               ) : (
                 <div className="space-y-2.5">
                   {filteredBlackboardSlots.map((slot) => {
@@ -1983,11 +1946,11 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-line/70 text-[11px] text-muted-ink">
                           <span>
-                            Właściciel: <strong className="font-medium">{slot.ownerRole}</strong> (
+                            {__t('wlasciciel-nnruit')}{' '}<strong className="font-medium">{slot.ownerRole}</strong> (
                             <code className="font-mono">{slot.ownerAgentId}</code>)
                           </span>
                           <span className="font-mono tabular-nums">
-                            Pewność: {slot.confidencePct}% • Dowody: {slot.evidenceRefs.length} •{' '}
+                            {__t('pewnosc-qht3s8')}{' '}{slot.confidencePct}% • Dowody: {slot.evidenceRefs.length} •{' '}
                             {formatRelativeSeconds(slot.updatedAt)}
                           </span>
                         </div>
@@ -2004,8 +1967,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <div className="bg-surface border border-line rounded-lg p-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-muted-ink">
-                      Szczegóły i Dowody Ustalenia
-                    </span>
+                      {__t('szczegoly-i-dowody-ustalenia-xa1ilo')}</span>
                     <code className="text-xs font-mono text-accent">
                       {selectedSlot.key} (v{selectedSlot.version})
                     </code>
@@ -2016,22 +1978,20 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   </p>
                   <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-line">
                     <div>
-                      <span className="text-[11px] text-muted-ink block">Przestrzeń nazw:</span>
+                      <span className="text-[11px] text-muted-ink block">{__t('przestrzen-nazw-4nl2ew')}</span>
                       <code className="font-mono">{selectedSlot.namespace}</code>
                     </div>
                     <div>
-                      <span className="text-[11px] text-muted-ink block">Poziom pewności:</span>
+                      <span className="text-[11px] text-muted-ink block">{__t('poziom-pewnosci-8v6v0v')}</span>
                       <span className="font-mono font-semibold">{selectedSlot.confidencePct}%</span>
                     </div>
                   </div>
                   <div>
                     <span className="text-[11px] text-muted-ink block mb-1">
-                      Referencje dowodowe (pliki / ślady / kontrakty):
-                    </span>
+                      {__t('referencje-dowodowe-pliki-slady-kontrakty-3835nk')}</span>
                     {selectedSlot.evidenceRefs.length === 0 ? (
                       <span className="text-xs text-warn">
-                        Brak podpiętych dowodów (oznaczono jawnie jako brak dowodu)
-                      </span>
+                        {__t('brak-podpietych-dowodow-oznaczono-jawnie-qm7ue4')}</span>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {selectedSlot.evidenceRefs.map((ref) => (
@@ -2064,7 +2024,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               >
                 <h4 className="text-sm font-bold flex items-center gap-2">
                   <Plus className="w-4 h-4 text-accent" />
-                  <span>Opublikuj lub Zaktualizuj Fakt na Tablicy Blackboard</span>
+                  <span>{__t('opublikuj-lub-zaktualizuj-fakt-na-s88guh')}</span>
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block text-xs space-y-1">
@@ -2078,7 +2038,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="block text-xs space-y-1">
-                    <span className="font-medium">Status weryfikacji</span>
+                    <span className="font-medium">{__t('status-weryfikacji-a8pqgr')}</span>
                     <select
                       value={bbStatus}
                       onChange={(e) => setBbStatus(e.target.value as BlackboardSlotStatus)}
@@ -2086,14 +2046,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     >
                       <option value="verified">Potwierdzony fakt (verified)</option>
                       <option value="in_progress">W trakcie weryfikacji (in_progress)</option>
-                      <option value="hypothesis">Hipoteza robocza (hypothesis)</option>
-                      <option value="blocked">Zablokowane (blocked)</option>
+                      <option value="hypothesis">{__t('hipoteza-robocza-hypothesis-l1rcf2')}</option>
+                      <option value="blocked">{__t('zablokowane-blocked-tfyl0z')}</option>
                     </select>
                   </label>
                 </div>
 
                 <label className="block text-xs space-y-1">
-                  <span className="font-medium">Tytuł ustalenia / kontraktu</span>
+                  <span className="font-medium">{__t('tytul-ustalenia-kontraktu-r5r17p')}</span>
                   <input
                     type="text"
                     required
@@ -2105,13 +2065,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </label>
 
                 <label className="block text-xs space-y-1">
-                  <span className="font-medium">Synteza i treść ustalenia dla pozostałych agentów</span>
+                  <span className="font-medium">{__t('synteza-i-tresc-ustalenia-dla-wpqkgh')}</span>
                   <textarea
                     rows={2}
                     required
                     value={bbSummary}
                     onChange={(e) => setBbSummary(e.target.value)}
-                    placeholder="Opisz dokładnie ustalenie, parametry kontraktu oraz co zostało potwierdzone…"
+                    placeholder={__t('opisz-dokladnie-ustalenie-parametry-kontraktu-ldz8q5')}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                   />
                 </label>
@@ -2136,7 +2096,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="block text-xs space-y-1">
-                    <span className="font-medium">Pewność (%)</span>
+                    <span className="font-medium">{__t('pewnosc-hv8cm4')}</span>
                     <input
                       type="number"
                       min={0}
@@ -2149,7 +2109,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </div>
 
                 <label className="block text-xs space-y-1">
-                  <span className="font-medium">Dowody (ścieżki plików / ID śladów po przecinku)</span>
+                  <span className="font-medium">{__t('dowody-sciezki-plikow-id-sladow-eqeky8')}</span>
                   <input
                     type="text"
                     value={bbEvidenceRefs}
@@ -2165,7 +2125,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 >
                   {bbSubmitting
                     ? 'Zapisywanie na tablicy Blackboard…'
-                    : 'Zapisz Fakt na Blackboardzie i w MemoryStore'}
+                    : __t('zapisz-fakt-na-blackboardzie-i-nrljww')}
                 </button>
               </form>
             </div>
@@ -2182,16 +2142,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   </span>
                 </h3>
                 <p className="text-xs text-muted-ink">
-                  Chronią funkcje, kontrakty API, schematy migracji i skille współdzielone przed
-                  jednoczesną, sprzeczną edycją przez dwa agenty. Po zwolnieniu blokady pierwszy
-                  agent z kolejki oczekujących automatycznie przejmuje rezerwację.
-                </p>
+                  {__t('chronia-funkcje-kontrakty-api-schematy-8zbpks')}</p>
               </div>
 
               {activeSemanticLocks.length === 0 ? (
                 <div className="p-6 rounded-md border border-dashed border-line text-center text-xs text-muted-ink">
-                  Brak aktywnych blokad semantycznych — wszystkie zasoby są wolne.
-                </div>
+                  {__t('brak-aktywnych-blokad-semantycznych-wszystkie-sz0j2c')}</div>
               ) : (
                 <div className="space-y-2.5">
                   {activeSemanticLocks.map((lock) => (
@@ -2216,7 +2172,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-line hover:bg-danger/10 hover:border-danger/40 hover:text-danger text-[11px] font-medium cursor-pointer"
                         >
                           <Unlock className="w-3 h-3" />
-                          <span>Zwolnij blokadę</span>
+                          <span>{__t('zwolnij-blokade-93x75q')}</span>
                         </button>
                       </div>
 
@@ -2226,7 +2182,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink pt-1 border-t border-line/70">
                         <span>
-                          Właściciel blokady:{' '}
+                          {__t('wlasciciel-blokady-xadzn1')}{' '}
                           <strong className="text-ink">
                             {lock.holderRole}
                           </strong>{' '}
@@ -2238,8 +2194,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       {lock.waitingAgentIds.length > 0 && (
                         <div className="px-2.5 py-1.5 rounded bg-warn/10 border border-warn/30 text-[11px] text-warn flex items-center justify-between">
                           <span>
-                            Kolejka oczekujących agentów (automatyczny awans po zwolnieniu):
-                          </span>
+                            {__t('kolejka-oczekujacych-agentow-automatyczny-awans-xmnd56')}</span>
                           <code className="font-mono font-semibold">
                             {lock.waitingAgentIds.join(' → ')}
                           </code>
@@ -2257,11 +2212,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             >
               <h4 className="text-sm font-bold flex items-center gap-2">
                 <Lock className="w-4 h-4 text-warn" />
-                <span>Zarezerwuj Zasób Semantyczny (Acquire Lock / Queue)</span>
+                <span>{__t('zarezerwuj-zasob-semantyczny-acquire-lock-bogxu0')}</span>
               </h4>
               <p className="text-xs text-muted-ink">
-                Jeśli zasób jest już trzymany przez innego agenta, podany agent zostanie dopisany do
-                kolejki oczekujących (<code className="font-mono">waitingAgentIds</code>).
+                {__t('jesli-zasob-jest-juz-trzymany-w1s432')}<code className="font-mono">waitingAgentIds</code>).
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2286,8 +2240,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     <option value="code_symbol">Symbol / Funkcja (code_symbol)</option>
                     <option value="api_contract">Kontrakt API (api_contract)</option>
                     <option value="db_schema">Schemat SQLite (db_schema)</option>
-                    <option value="shared_skill">Skill współdzielony (shared_skill)</option>
-                    <option value="deployment_slot">Slot wdrożenia (deployment_slot)</option>
+                    <option value="shared_skill">{__t('skill-wspoldzielony-shared-skill-p4yhgl')}</option>
+                    <option value="deployment_slot">{__t('slot-wdrozenia-deployment-slot-ukatov')}</option>
                   </select>
                 </label>
               </div>
@@ -2313,7 +2267,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   />
                 </label>
                 <label className="block text-xs space-y-1">
-                  <span className="font-medium">Czas TTL (min)</span>
+                  <span className="font-medium">{__t('czas-ttl-min-gbtcp7')}</span>
                   <input
                     type="number"
                     min={1}
@@ -2326,7 +2280,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               </div>
 
               <label className="block text-xs space-y-1">
-                <span className="font-medium">Cel operacji (Intent Description)</span>
+                <span className="font-medium">{__t('cel-operacji-intent-description-fym15j')}</span>
                 <textarea
                   rows={2}
                   required
@@ -2343,7 +2297,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               >
                 {lockSubmitting
                   ? 'Rezerwowanie zasobu…'
-                  : 'Załóż Blokadę Semantyczną lub Dołącz do Kolejki'}
+                  : __t('zaloz-blokade-semantyczna-lub-dolacz-ftqt0u')}
               </button>
             </form>
           </div>
@@ -2358,8 +2312,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <div>
                 <h3 className="text-sm font-bold">Propozycje Konsensusu Wieloagentowego (RFC)</h3>
                 <p className="text-xs text-muted-ink">
-                  Ważone głosowanie agentów nad decyzjami architektonicznymi i kontraktami.
-                </p>
+                  {__t('wazone-glosowanie-agentow-nad-decyzjami-g5qczc')}</p>
               </div>
               <button
                 type="button"
@@ -2367,7 +2320,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Nowe RFC</span>
+                <span>{__t('nowe-rfc-na49v7')}</span>
               </button>
             </div>
 
@@ -2377,14 +2330,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 className="p-3.5 rounded-md border border-accent/30 bg-accent/5 space-y-2.5 text-xs"
               >
                 <h4 className="font-bold text-accent">
-                  Otwórz nową propozycję RFC dla zespołu agentów
-                </h4>
+                  {__t('otworz-nowa-propozycje-rfc-dla-4cltwv')}</h4>
                 <input
                   type="text"
                   required
                   value={newRfcTitle}
                   onChange={(e) => setNewRfcTitle(e.target.value)}
-                  placeholder="Tytuł RFC, np. Wybór formatu wersjonowania kontraktów API"
+                  placeholder={__t('tytul-rfc-np-wybor-formatu-2t79qg')}
                   className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                 />
                 <div className="grid grid-cols-2 gap-2">
@@ -2395,8 +2347,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   >
                     <option value="architecture_contract">Kontrakt Architektoniczny</option>
                     <option value="schema_migration">Migracja Schematu</option>
-                    <option value="tool_bundle_change">Zmiana Pakietu Narzędzi</option>
-                    <option value="conflict_resolution">Rozstrzygnięcie Konfliktu</option>
+                    <option value="tool_bundle_change">{__t('zmiana-pakietu-narzedzi-o1c1xr')}</option>
+                    <option value="conflict_resolution">{__t('rozstrzygniecie-konfliktu-ahx8z1')}</option>
                   </select>
                   <input
                     type="text"
@@ -2411,7 +2363,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   required
                   value={newRfcProblem}
                   onChange={(e) => setNewRfcProblem(e.target.value)}
-                  placeholder="Opis problemu technicznego wymagającego decyzji kworum…"
+                  placeholder={__t('opis-problemu-technicznego-wymagajacego-decyzji-8ve8jr')}
                   className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                 />
                 <div className="space-y-1.5">
@@ -2420,14 +2372,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={newRfcOption1Label}
                     onChange={(e) => setNewRfcOption1Label(e.target.value)}
-                    placeholder="Opcja A — nazwa rozwiązania"
+                    placeholder={__t('opcja-a-nazwa-rozwiazania-03m59h')}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <input
                     type="text"
                     value={newRfcOption1Summary}
                     onChange={(e) => setNewRfcOption1Summary(e.target.value)}
-                    placeholder="Opcja A — podsumowanie techniczne"
+                    placeholder={__t('opcja-a-podsumowanie-techniczne-gn3yfb')}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </div>
@@ -2437,14 +2389,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={newRfcOption2Label}
                     onChange={(e) => setNewRfcOption2Label(e.target.value)}
-                    placeholder="Opcja B — nazwa rozwiązania"
+                    placeholder={__t('opcja-b-nazwa-rozwiazania-75r36w')}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <input
                     type="text"
                     value={newRfcOption2Summary}
                     onChange={(e) => setNewRfcOption2Summary(e.target.value)}
-                    placeholder="Opcja B — podsumowanie techniczne"
+                    placeholder={__t('opcja-b-podsumowanie-techniczne-av18uq')}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </div>
@@ -2453,7 +2405,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   disabled={rfcSubmitting}
                   className="w-full py-1.5 rounded bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
-                  {rfcSubmitting ? 'Publikowanie RFC…' : 'Opublikuj Propozycję RFC'}
+                  {rfcSubmitting ? 'Publikowanie RFC…' : __t('opublikuj-propozycje-rfc-tixtas')}
                 </button>
               </form>
             )}
@@ -2490,18 +2442,18 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         }`}
                       >
                         {prop.status === 'quorum_reached'
-                          ? 'Kworum osiągnięte'
+                          ? __t('kworum-osiagniete-r263n4')
                           : prop.status === 'open'
-                            ? 'Otwarte głosowanie'
+                            ? __t('otwarte-glosowanie-0c8569')
                             : prop.status === 'escalated_to_operator'
                               ? 'Eskalacja do Operatora'
-                              : 'Odrzucone'}
+                              : __t('odrzucone-pe8wtu')}
                       </span>
                     </div>
                     <h4 className="text-xs font-bold mt-1.5">{prop.title}</h4>
                     <p className="text-[11px] text-muted-ink mt-1">
-                      Głosy: {prop.votes.length} / wymagane {prop.requiredVotersCount} • Poparcie:{' '}
-                      {prop.approvalRatioPct}% (próg {prop.quorumThresholdPct}%)
+                      {__t('glosy-ig04dp')}{' '}{prop.votes.length} {__t('wymagane-jxup7x')}{' '}{prop.requiredVotersCount} • Poparcie:{' '}
+                      {prop.approvalRatioPct}{__t('prog-utwtcg')}{' '}{prop.quorumThresholdPct}%)
                     </p>
                   </div>
                 )
@@ -2537,8 +2489,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-muted-ink">
-                    Porównanie Wariantów Decyzji
-                  </h4>
+                    {__t('porownanie-wariantow-decyzji-7yr5at')}</h4>
                   {selectedProposal.options.map((opt) => {
                     const isWinner = selectedProposal.winningOptionId === opt.id
                     const optionVotes = selectedProposal.votes.filter(
@@ -2562,12 +2513,11 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                             <span className="text-xs font-bold">{opt.label}</span>
                             {isWinner && (
                               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-ok text-on-accent">
-                                WYBRANY WARIANT
-                              </span>
+                                {__t('wybrany-wariant-d98agv')}</span>
                             )}
                           </div>
                           <span className="text-[11px] font-mono">
-                            Waga głosów ZA: {totalWeight.toFixed(1)}
+                            {__t('waga-glosow-za-oa90uf')}{' '}{totalWeight.toFixed(1)}
                           </span>
                         </div>
                         <p className="text-xs text-ink mt-1">
@@ -2585,7 +2535,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 >
                   <h4 className="text-xs font-bold flex items-center gap-1.5">
                     <Vote className="w-4 h-4 text-accent" />
-                    <span>Oddaj Ważony Głos Agenta w tym RFC</span>
+                    <span>{__t('oddaj-wazony-glos-agenta-w-uprb7w')}</span>
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                     <label className="space-y-1">
@@ -2608,7 +2558,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="font-medium">Waga głosu (0.5 - 5.0)</span>
+                      <span className="font-medium">{__t('waga-glosu-0-5-5-bqfep5')}</span>
                       <input
                         type="number"
                         step="0.1"
@@ -2623,7 +2573,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     <label className="space-y-1">
-                      <span className="font-medium">Wybierz Wariant</span>
+                      <span className="font-medium">{__t('wybierz-wariant-rspl2h')}</span>
                       <select
                         value={voteOptionId}
                         onChange={(e) => setVoteOptionId(e.target.value)}
@@ -2646,16 +2596,15 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                       >
                         <option value="approve">Popieram wariant (approve)</option>
-                        <option value="reject">Zgłaszam sprzeciw / weto (reject)</option>
+                        <option value="reject">{__t('zglaszam-sprzeciw-weto-reject-k1sit7')}</option>
                         <option value="abstain_with_caveat">
-                          Wstrzymuję się z zastrzeżeniem (abstain_with_caveat)
-                        </option>
+                          {__t('wstrzymuje-sie-z-zastrzezeniem-abstain-m8hvv6')}</option>
                       </select>
                     </label>
                   </div>
 
                   <label className="block text-xs space-y-1">
-                    <span className="font-medium">Uzasadnienie techniczne głosu</span>
+                    <span className="font-medium">{__t('uzasadnienie-techniczne-glosu-66bz6e')}</span>
                     <input
                       type="text"
                       required
@@ -2670,14 +2619,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     disabled={voteSubmitting}
                     className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer"
                   >
-                    {voteSubmitting ? 'Zapisywanie głosu…' : 'Zarejestruj Głos i Przelicz Kworum'}
+                    {voteSubmitting ? __t('zapisywanie-glosu-xweyc3') : __t('zarejestruj-glos-i-przelicz-kworum-8j1fu6')}
                   </button>
                 </form>
 
                 {/* Existing Votes Audit Trail */}
                 <div className="space-y-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-muted-ink">
-                    Rejestr Oddanych Głosów ({selectedProposal.votes.length})
+                    {__t('rejestr-oddanych-glosow-kx6g0f')}{selectedProposal.votes.length})
                   </h4>
                   {selectedProposal.votes.map((v) => (
                     <div
@@ -2724,14 +2673,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-accent" />
                   <span>
-                    Inteligentny Dobór Pakietu Narzędzi, Skilli i Pamięci do Zadania (Smart Task
-                    Matcher)
-                  </span>
+                    {__t('inteligentny-dobor-pakietu-narzedzi-skilli-yuscb0')}</span>
                 </h3>
                 <p className="text-xs text-muted-ink">
-                  Wpisz cel zadania dla agenta, aby automatycznie dobrać optymalny pakiet roli,
-                  dodatkowe narzędzia MCP, skille z biblioteki oraz klucze na tablicy Blackboard.
-                </p>
+                  {__t('wpisz-cel-zadania-dla-agenta-j15fhk')}</p>
               </div>
               <button
                 type="button"
@@ -2739,7 +2684,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer shrink-0"
               >
                 <PackagePlus className="w-3.5 h-3.5" />
-                <span>Złóż nowy pakiet roli</span>
+                <span>{__t('zloz-nowy-pakiet-roli-v5ml3z')}</span>
               </button>
             </div>
 
@@ -2751,7 +2696,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 type="text"
                 value={taskObjectiveInput}
                 onChange={(e) => setTaskObjectiveInput(e.target.value)}
-                placeholder="Opisz cel zadania, np. Wdróż nowy endpoint REST, testy E2E i zaktualizuj schemat bazy SQLite…"
+                placeholder={__t('opisz-cel-zadania-np-wdroz-gtofc7')}
                 className="flex-1 px-3 py-2 rounded-md border border-line bg-surface text-xs"
               />
               <button
@@ -2759,7 +2704,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 disabled={matchingTask}
                 className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer shrink-0"
               >
-                {matchingTask ? 'Analizowanie zadania…' : 'Dobierz Pakiet Narzędzi i Skilli'}
+                {matchingTask ? __t('analizowanie-zadania-wiq0gh') : __t('dobierz-pakiet-narzedzi-i-skilli-6wh4w0')}
               </button>
             </form>
 
@@ -2788,7 +2733,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    <span>Uruchom w Poligonie Dojo z tym Pakietem</span>
+                    <span>{__t('uruchom-w-poligonie-dojo-z-7tzq49')}</span>
                   </button>
                 </div>
 
@@ -2799,8 +2744,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-2 border-t border-accent/20">
                   <div>
                     <span className="text-[11px] text-muted-ink block mb-1">
-                      Dodatkowe rekomendowane narzędzia MCP:
-                    </span>
+                      {__t('dodatkowe-rekomendowane-narzedzia-mcp-uzma3w')}</span>
                     <div className="flex flex-wrap gap-1">
                       {matchResult.suggestedAdditionalTools.map((t) => (
                         <code
@@ -2814,8 +2758,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   </div>
                   <div>
                     <span className="text-[11px] text-muted-ink block mb-1">
-                      Pasujące Skille z biblioteki:
-                    </span>
+                      {__t('pasujace-skille-z-biblioteki-gtw51t')}</span>
                     <div className="flex flex-wrap gap-1">
                       {matchResult.suggestedSkillSlugs.map((sk) => (
                         <code
@@ -2852,17 +2795,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 className="p-4 rounded-md border border-line bg-raised space-y-3 text-xs"
               >
                 <h4 className="font-bold text-sm">
-                  Złóż Nowy Współdzielony Pakiet Roli, Narzędzi i Skilli
-                </h4>
+                  {__t('zloz-nowy-wspoldzielony-pakiet-roli-wc5vd6')}</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="space-y-1">
-                    <span className="font-medium">Nazwa pakietu</span>
+                    <span className="font-medium">{__t('nazwa-pakietu-nfhg5j')}</span>
                     <input
                       type="text"
                       required
                       value={bundleName}
                       onChange={(e) => setBundleName(e.target.value)}
-                      placeholder="np. Audytor Kontraktów API"
+                      placeholder={__t('np-audytor-kontraktow-api-7nes6j')}
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
@@ -2878,7 +2820,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Prefiks pamięci</span>
+                    <span className="font-medium">{__t('prefiks-pamieci-5ya0cl')}</span>
                     <input
                       type="text"
                       value={bundleNamespace}
@@ -2889,20 +2831,20 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </div>
 
                 <label className="block space-y-1">
-                  <span className="font-medium">Opis przeznaczenia pakietu</span>
+                  <span className="font-medium">{__t('opis-przeznaczenia-pakietu-j8jbe1')}</span>
                   <input
                     type="text"
                     required
                     value={bundleDesc}
                     onChange={(e) => setBundleDesc(e.target.value)}
-                    placeholder="Opisz, jakie zadania rozwiązuje ten profil agenta…"
+                    placeholder={__t('opisz-jakie-zadania-rozwiazuje-ten-mpgj81')}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="space-y-1">
-                    <span className="font-medium">Grupy narzędzi MCP (po przecinku)</span>
+                    <span className="font-medium">{__t('grupy-narzedzi-mcp-po-przecinku-nclg42')}</span>
                     <input
                       type="text"
                       value={bundleToolGroups}
@@ -2911,7 +2853,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Przypięte narzędzia (po przecinku)</span>
+                    <span className="font-medium">{__t('przypiete-narzedzia-po-przecinku-kqtlg8')}</span>
                     <input
                       type="text"
                       value={bundlePinnedTools}
@@ -2920,7 +2862,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Skille (slugi po przecinku)</span>
+                    <span className="font-medium">{__t('skille-slugi-po-przecinku-4bc44o')}</span>
                     <input
                       type="text"
                       value={bundleSkills}
@@ -2935,7 +2877,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   disabled={bundleSubmitting}
                   className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
-                  {bundleSubmitting ? 'Tworzenie pakietu…' : 'Zapisz Pakiet w Katalogu Ról'}
+                  {bundleSubmitting ? 'Tworzenie pakietu…' : __t('zapisz-pakiet-w-katalogu-rol-4zautw')}
                 </button>
               </form>
             )}
@@ -2976,7 +2918,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <div className="space-y-2 text-xs">
                     <div>
                       <span className="text-[11px] text-muted-ink block mb-1">
-                        Grupy narzędzi MCP ({bundle.toolGroups.length}):
+                        {__t('grupy-narzedzi-mcp-04utop')}{bundle.toolGroups.length}):
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {bundle.toolGroups.map((g) => (
@@ -2992,8 +2934,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                     <div>
                       <span className="text-[11px] text-muted-ink block mb-1">
-                        Przypięte narzędzia priorytetowe:
-                      </span>
+                        {__t('przypiete-narzedzia-priorytetowe-xlfkny')}</span>
                       <div className="flex flex-wrap gap-1">
                         {bundle.pinnedTools.map((pt) => (
                           <code
@@ -3008,8 +2949,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                     <div>
                       <span className="text-[11px] text-muted-ink block mb-1">
-                        Zintegrowane Skille i Przestrzeń Pamięci:
-                      </span>
+                        {__t('zintegrowane-skille-i-przestrzen-pamieci-vdnfty')}</span>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <code className="px-2 py-0.5 rounded bg-warn/10 text-warn font-mono text-[11px]">
                           ns: {bundle.memoryNamespacePrefix}
@@ -3029,7 +2969,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <div className="pt-2 border-t border-line space-y-1">
                     <span className="text-[11px] font-semibold text-muted-ink flex items-center gap-1">
                       <ShieldCheck className="w-3.5 h-3.5 text-ok" />
-                      <span>Lista kontrolna gotowości roli:</span>
+                      <span>{__t('lista-kontrolna-gotowosci-roli-0tk2cg')}</span>
                     </span>
                     <ul className="text-[11px] text-ink list-disc list-inside space-y-0.5">
                       {bundle.readinessChecklist.map((rule, i) => (
@@ -3054,7 +2994,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     <span>
                       {copiedKey === `bundle-${bundle.slug}`
                         ? 'Skopiowano JSON'
-                        : 'Kopiuj Manifest Roli'}
+                        : __t('kopiuj-manifest-roli-ievm0k')}
                     </span>
                   </button>
 
@@ -3064,7 +3004,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    <span>Uruchom Agenta z tym Pakietem</span>
+                    <span>{__t('uruchom-agenta-z-tym-pakietem-xvqj96')}</span>
                   </button>
                 </div>
               </div>
@@ -3084,12 +3024,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <h3 className="text-sm font-bold flex items-center gap-2">
                     <Network className="w-4 h-4 text-accent" />
                     <span>
-                      Rejestr Żywej Obecności Agentów we Wspólnym Środowisku (Live Agent Presence)
-                    </span>
+                      {__t('rejestr-zywej-obecnosci-agentow-we-6iarkd')}</span>
                   </h3>
                   <p className="text-xs text-muted-ink">
-                    Agenty zgłaszają swoje zamontowane grupy narzędzi MCP, skille oraz stopień
-                    zapełnienia okna kontekstowego (<code className="font-mono">agent_presence_heartbeat</code>).
+                    {__t('agenty-zglaszaja-swoje-zamontowane-grupy-8ov4i6')}<code className="font-mono">agent_presence_heartbeat</code>).
                   </p>
                 </div>
               </div>
@@ -3125,14 +3063,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           {node.status.toUpperCase()}
                         </span>
                         <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-raised/70">
-                          Kontekst: {node.contextWindowUtilizationPct}%
+                          {__t('kontekst-98p8qc')}{' '}{node.contextWindowUtilizationPct}%
                         </span>
                       </div>
                     </div>
 
                     {node.currentTaskSummary && (
                       <p className="text-xs text-ink">
-                        Aktualne zadanie: {node.currentTaskSummary}
+                        {__t('aktualne-zadanie-2llgca')}{' '}{node.currentTaskSummary}
                       </p>
                     )}
 
@@ -3166,7 +3104,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             <div className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
               <h3 className="text-sm font-bold flex items-center gap-2">
                 <Plus className="w-4 h-4 text-accent" />
-                <span>Zarejestruj / Odśwież Obecność Agenta (Heartbeat)</span>
+                <span>{__t('zarejestruj-odswiez-obecnosc-agenta-heartbeat-w3hn2z')}</span>
               </h3>
               <form onSubmit={(e) => void handleRegisterPresence(e)} className="space-y-3 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -3181,7 +3119,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Nazwa Agenta</span>
+                    <span className="font-medium">{__t('nazwa-agenta-hbwgmi')}</span>
                     <input
                       type="text"
                       required
@@ -3204,20 +3142,20 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Status</span>
+                    <span className="font-medium">{__t('status-03pd73')}</span>
                     <select
                       value={presStatus}
                       onChange={(e) => setPresStatus(e.target.value as AgentPresenceStatus)}
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
-                      <option value="idle">idle (gotowy)</option>
-                      <option value="busy">busy (w trakcie zadania)</option>
+                      <option value="idle">{__t('idle-gotowy-gujrnj')}</option>
+                      <option value="busy">{__t('busy-w-trakcie-zadania-6ian3x')}</option>
                       <option value="awaiting_handoff">awaiting_handoff</option>
                       <option value="offline">offline</option>
                     </select>
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Zużycie okna (%)</span>
+                    <span className="font-medium">{__t('zuzycie-okna-chgi03')}</span>
                     <input
                       type="number"
                       min={0}
@@ -3231,7 +3169,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <label className="space-y-1">
-                    <span className="font-medium">Zamontowane grupy narzędzi</span>
+                    <span className="font-medium">{__t('zamontowane-grupy-narzedzi-lyzlqi')}</span>
                     <input
                       type="text"
                       value={presToolGroups}
@@ -3240,7 +3178,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Zamontowane skille</span>
+                    <span className="font-medium">{__t('zamontowane-skille-mc6e0u')}</span>
                     <input
                       type="text"
                       value={presSkillSlugs}
@@ -3251,7 +3189,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </div>
 
                 <label className="block space-y-1">
-                  <span className="font-medium">Opis bieżącego zadania</span>
+                  <span className="font-medium">{__t('opis-biezacego-zadania-p229nh')}</span>
                   <input
                     type="text"
                     value={presTaskSummary}
@@ -3265,7 +3203,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   disabled={presSubmitting}
                   className="w-full px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
-                  {presSubmitting ? 'Rejestrowanie…' : 'Wyślij Heartbeat Obecności Agenta'}
+                  {presSubmitting ? 'Rejestrowanie…' : __t('wyslij-heartbeat-obecnosci-agenta-7q3rrq')}
                 </button>
               </form>
             </div>
@@ -3277,15 +3215,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <h3 className="text-sm font-bold flex items-center gap-2">
                 <Scale className="w-4 h-4 text-accent" />
                 <span>
-                  Aukcyjny Przydział Zadań wg Kompetencji, Narzędzi i Wolnego Okna Kontekstowego
-                  (Capability-Scored Task Auction)
-                </span>
+                  {__t('aukcyjny-przydzial-zadan-wg-kompetencji-ihdzdj')}</span>
               </h3>
               <p className="text-xs text-muted-ink">
-                Silnik aukcyjny ocenia każdego zarejestrowanego agenta pod kątem pokrycia wymaganych
-                grup narzędzi MCP (40%), skilli (30%), wolnego okna kontekstowego (20%) oraz
-                dostępności (10%) i automatycznie deleguje zadanie na tablicę Blackboard.
-              </p>
+                {__t('silnik-aukcyjny-ocenia-kazdego-zarejestrowanego-wd112p')}</p>
             </div>
 
             <form
@@ -3293,7 +3226,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs items-end"
             >
               <label className="md:col-span-3 space-y-1">
-                <span className="font-medium">Tytuł zadania</span>
+                <span className="font-medium">{__t('tytul-zadania-2fowe3')}</span>
                 <input
                   type="text"
                   required
@@ -3303,7 +3236,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 />
               </label>
               <label className="md:col-span-4 space-y-1">
-                <span className="font-medium">Cel zadania</span>
+                <span className="font-medium">{__t('cel-zadania-ic3amt')}</span>
                 <input
                   type="text"
                   required
@@ -3313,7 +3246,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 />
               </label>
               <label className="md:col-span-2 space-y-1">
-                <span className="font-medium">Wymagane grupy narzędzi</span>
+                <span className="font-medium">{__t('wymagane-grupy-narzedzi-1ko8ua')}</span>
                 <input
                   type="text"
                   value={auctionToolGroups}
@@ -3322,7 +3255,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 />
               </label>
               <label className="md:col-span-2 space-y-1">
-                <span className="font-medium">Wymagane skille</span>
+                <span className="font-medium">{__t('wymagane-skille-7xq2vq')}</span>
                 <input
                   type="text"
                   value={auctionSkills}
@@ -3346,7 +3279,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-[11px] font-mono uppercase text-ok font-semibold">
-                      Zwycięzca Aukcji Zadania ({auctionResult.winningScorePct}% dopasowania)
+                      {__t('zwyciezca-aukcji-zadania-grimyh')}{auctionResult.winningScorePct}% dopasowania)
                     </span>
                     <h4 className="text-sm font-bold">
                       {auctionResult.winningAgentName} ({auctionResult.winningAgentId})
@@ -3390,15 +3323,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <KeyRound className="w-4 h-4 text-ok" />
                   <span>
-                    Bezstratne Kapsuły Przekazania Kontekstu i Blokad Semantycznych (SHA-256 Handoff
-                    Capsules)
-                  </span>
+                    {__t('bezstratne-kapsuly-przekazania-kontekstu-i-mo9zsn')}</span>
                 </h3>
                 <p className="text-xs text-muted-ink">
-                  Każda kapsuła zawiera skrót kryptograficzny SHA-256 przekazywanego stanu i
-                  automatycznie przepisuje aktywne blokady semantyczne z agenta przekazującego na
-                  agenta przejmującego.
-                </p>
+                  {__t('kazda-kapsula-zawiera-skrot-kryptograficzny-6cides')}</p>
               </div>
 
               <div className="space-y-3">
@@ -3425,7 +3353,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                     <div className="text-xs space-y-1">
                       <span className="text-[11px] font-semibold text-muted-ink block">
-                        Kolejne kroki dla agenta przyjmującego ({cap.toAgentId}):
+                        {__t('kolejne-kroki-dla-agenta-przyjmujacego-6htkpc')}{cap.toAgentId}):
                       </span>
                       <ul className="list-disc list-inside text-[11px] text-ink">
                         {cap.nextStepChecklist.map((step, i) => (
@@ -3453,7 +3381,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             <div className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
               <h3 className="text-sm font-bold flex items-center gap-2">
                 <Unlock className="w-4 h-4 text-ok" />
-                <span>Utwórz Kapsułę Handoff SHA-256 z Transferem Blokad</span>
+                <span>{__t('utworz-kapsule-handoff-sha-256-j0bqif')}</span>
               </h3>
               <form
                 onSubmit={(e) => void handleCreateHandoffCapsule(e)}
@@ -3483,7 +3411,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </div>
 
                 <label className="block space-y-1">
-                  <span className="font-medium">Tytuł przekazywanego zadania</span>
+                  <span className="font-medium">{__t('tytul-przekazywanego-zadania-6f4yn0')}</span>
                   <input
                     type="text"
                     required
@@ -3494,7 +3422,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="font-medium">Podsumowanie wykonanej pracy i dowodów</span>
+                  <span className="font-medium">{__t('podsumowanie-wykonanej-pracy-i-dowodow-8pf5ix')}</span>
                   <textarea
                     rows={2}
                     required
@@ -3505,7 +3433,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="font-medium">Następne kroki (po przecinku)</span>
+                  <span className="font-medium">{__t('nastepne-kroki-po-przecinku-2cy162')}</span>
                   <input
                     type="text"
                     required
@@ -3521,8 +3449,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   className="w-full px-4 py-2 rounded-md bg-ok hover:bg-ok text-on-accent font-semibold cursor-pointer"
                 >
                   {handoffSubmitting
-                    ? 'Generowanie kapsuły SHA-256…'
-                    : 'Przekaż Kontekst i Przenieś Blokady Semantyczne'}
+                    ? __t('generowanie-kapsuly-sha-256-vkx5rc')
+                    : __t('przekaz-kontekst-i-przenies-blokady-4l9ul3')}
                 </button>
               </form>
             </div>
@@ -3539,14 +3467,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-accent" />
                   <span>
-                    Współdzielone Wielokrokowe Potoki Narzędzi i Skilli (Composite Tool-Skill
-                    Playbooks)
-                  </span>
+                    {__t('wspoldzielone-wielokrokowe-potoki-narzedzi-i-ov5nl6')}</span>
                 </h3>
                 <p className="text-xs text-muted-ink">
-                  Gotowe, wieloetapowe sekwencje łączące wywołania narzędzi MCP, dedykowane skille
-                  oraz docelowe klucze weryfikacji na tablicy Blackboard dla całego zespołu agentów.
-                </p>
+                  {__t('gotowe-wieloetapowe-sekwencje-laczace-wywolania-qd9wib')}</p>
               </div>
               <button
                 type="button"
@@ -3554,7 +3478,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line hover:bg-raised text-xs font-medium cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Skomponuj nowy Playbook</span>
+                <span>{__t('skomponuj-nowy-playbook-gvq3vd')}</span>
               </button>
             </div>
 
@@ -3564,17 +3488,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 className="p-4 rounded-md border border-line bg-raised space-y-3 text-xs"
               >
                 <h4 className="font-bold text-sm">
-                  Skomponuj Nowy Wspólny Potok Narzędzi i Skilli (Playbook)
-                </h4>
+                  {__t('skomponuj-nowy-wspolny-potok-narzedzi-q3ta2l')}</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="space-y-1">
-                    <span className="font-medium">Nazwa Playbooka</span>
+                    <span className="font-medium">{__t('nazwa-playbooka-az1e54')}</span>
                     <input
                       type="text"
                       required
                       value={pbName}
                       onChange={(e) => setPbName(e.target.value)}
-                      placeholder="np. Potok Weryfikacji Schematów i Kontraktów MCP"
+                      placeholder={__t('np-potok-weryfikacji-schematow-i-y1fyi6')}
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
@@ -3605,20 +3528,20 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </div>
 
                 <label className="block space-y-1">
-                  <span className="font-medium">Opis przepływu i korzyści</span>
+                  <span className="font-medium">{__t('opis-przeplywu-i-korzysci-mgpuax')}</span>
                   <input
                     type="text"
                     required
                     value={pbDesc}
                     onChange={(e) => setPbDesc(e.target.value)}
-                    placeholder="Opisz, jak ten potok koordynuje narzędzia i skille…"
+                    placeholder={__t('opisz-jak-ten-potok-koordynuje-hd95kx')}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                 </label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="space-y-1">
-                    <span className="font-medium">Wymagane grupy narzędzi MCP</span>
+                    <span className="font-medium">{__t('wymagane-grupy-narzedzi-mcp-k5ji0i')}</span>
                     <input
                       type="text"
                       value={pbToolGroups}
@@ -3627,7 +3550,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Wymagane skille</span>
+                    <span className="font-medium">{__t('wymagane-skille-7xq2vq')}</span>
                     <input
                       type="text"
                       value={pbSkills}
@@ -3639,7 +3562,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="space-y-1">
-                    <span className="font-medium">Krok 1 — tytuł i narzędzie MCP</span>
+                    <span className="font-medium">{__t('krok-1-tytul-i-narzedzie-ysrp2s')}</span>
                     <div className="flex gap-2">
                       <input
                         type="text"
@@ -3658,7 +3581,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Krok 2 — tytuł i narzędzie MCP</span>
+                    <span className="font-medium">{__t('krok-2-tytul-i-narzedzie-y5zwt1')}</span>
                     <div className="flex gap-2">
                       <input
                         type="text"
@@ -3683,7 +3606,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   disabled={pbSubmitting}
                   className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
-                  {pbSubmitting ? 'Zapisywanie Playbooka…' : 'Opublikuj Wspólny Playbook'}
+                  {pbSubmitting ? 'Zapisywanie Playbooka…' : __t('opublikuj-wspolny-playbook-qq8h0f')}
                 </button>
               </form>
             )}
@@ -3705,8 +3628,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         {pb.category}
                       </span>
                       <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-ok/10 text-ok">
-                        Oszczędność: ~{pb.estimatedTokensSaved} tokenów
-                      </span>
+                        {__t('oszczednosc-qopjmm')}{pb.estimatedTokensSaved} {__t('tokenow-l705yk')}{' '}</span>
                     </div>
                     <h4 className="text-sm font-bold mt-1">{pb.name}</h4>
                     <p className="text-xs text-ink mt-0.5">
@@ -3720,7 +3642,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-semibold cursor-pointer shrink-0"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    <span>Uruchom Potok w Poligonie Dojo</span>
+                    <span>{__t('uruchom-potok-w-poligonie-dojo-5r8v28')}</span>
                   </button>
                 </div>
 
@@ -3766,12 +3688,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <PackagePlus className="w-4 h-4 text-accent" />
                   <span>
-                    MCP Universal Registry — Centralny Hub Narzędzi i Skilli z Wersjonowaniem Semantycznym, Grafem DAG oraz Systemem „Browse &amp; Pull” między Agentami
-                  </span>
+                    {__t('mcp-universal-registry-centralny-hub-ygoxwd')}</span>
                 </h3>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  Agenty przeglądają zweryfikowane skille i definicje narzędzi opublikowane przez innych agentów z zespołu, weryfikują je (<code className="font-mono">peer_verified</code> / <code className="font-mono">gold_standard</code>) i jednym kliknięciem pobierają (<code className="font-mono">Pull</code>) wraz z całym drzewem zależności DAG bezpośrednio na swój profil wykonawczy z pokwitowaniem SHA-256.
-                </p>
+                  {__t('agenty-przegladaja-zweryfikowane-skille-i-rzlddx')}<code className="font-mono">peer_verified</code> / <code className="font-mono">gold_standard</code>{__t('i-jednym-kliknieciem-pobieraja-0ma9fs')}<code className="font-mono">Pull</code>{__t('wraz-z-calym-drzewem-zaleznosci-srcykq')}{' '}</p>
               </div>
               <button
                 type="button"
@@ -3780,7 +3700,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>
-                  {showUregForm ? 'Ukryj formularz' : 'Zarejestruj / Zaktualizuj Skill lub Narzędzie'}
+                  {showUregForm ? 'Ukryj formularz' : __t('zarejestruj-zaktualizuj-skill-lub-narzedzie-ihc24z')}
                 </span>
               </button>
             </div>
@@ -3793,7 +3713,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   type="text"
                   value={uregQuery}
                   onChange={(e) => setUregQuery(e.target.value)}
-                  placeholder="Szukaj po nazwie, slugu, zależnościach DAG lub narzędziach MCP…"
+                  placeholder={__t('szukaj-po-nazwie-slugu-zaleznosciach-86cr92')}
                   className="w-full pl-8 pr-3 py-1.5 rounded-md border border-line bg-surface text-xs"
                 />
               </div>
@@ -3802,14 +3722,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 onChange={(e) =>
                   setUregCategoryFilter(e.target.value as 'all' | UniversalSkillCategory)
                 }
-                aria-label="Filtr kategorii w MCP Universal Registry"
+                aria-label={__t('filtr-kategorii-w-mcp-universal-6whvr8')}
                 className="px-2.5 py-1.5 rounded-md border border-line bg-surface text-xs"
               >
-                <option value="all">Wszystkie kategorie ({(data.universalRegistry ?? []).length})</option>
+                <option value="all">{__t('wszystkie-kategorie-m0an63')}{(data.universalRegistry ?? []).length})</option>
                 <option value="coordination">Koordynacja Wieloagentowa (coordination)</option>
-                <option value="security_governance">Bezpieczeństwo i Policy Gate (security_governance)</option>
-                <option value="code_synthesis">Inżynieria Kodu i AST (code_synthesis)</option>
-                <option value="memory_rag">Pamięć Współdzielona i RAG (memory_rag)</option>
+                <option value="security_governance">{__t('bezpieczenstwo-i-policy-gate-security-bx8xe5')}</option>
+                <option value="code_synthesis">{__t('inzynieria-kodu-i-ast-code-dd5sqw')}</option>
+                <option value="memory_rag">{__t('pamiec-wspoldzielona-i-rag-memory-qvjfi3')}</option>
                 <option value="evaluation_qa">Weryfikacja i Testy E2E (evaluation_qa)</option>
               </select>
               <div className="flex items-center gap-1.5">
@@ -3841,18 +3761,18 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               >
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <label className="space-y-1">
-                    <span className="font-medium">Nazwa skilla / narzędzia</span>
+                    <span className="font-medium">{__t('nazwa-skilla-narzedzia-g6cs17')}</span>
                     <input
                       type="text"
                       required
                       value={uregName}
                       onChange={(e) => setUregName(e.target.value)}
-                      placeholder="np. Zaawansowana Koordynacja Kontraktów API"
+                      placeholder={__t('np-zaawansowana-koordynacja-kontraktow-api-dvpiyx')}
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Opcjonalny slug (v1 → v2)</span>
+                    <span className="font-medium">{__t('opcjonalny-slug-v1-v2-crs6zh')}</span>
                     <input
                       type="text"
                       value={uregSlug}
@@ -3871,7 +3791,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
                       <option value="skill">Skill (SKILL.md + DAG)</option>
-                      <option value="tool_definition">Wersjonowana definicja narzędzia MCP</option>
+                      <option value="tool_definition">{__t('wersjonowana-definicja-narzedzia-mcp-746v0m')}</option>
                     </select>
                   </label>
                   <label className="space-y-1">
@@ -3892,18 +3812,18 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="space-y-1">
-                    <span className="font-medium">Opis zastosowania dla innych agentów</span>
+                    <span className="font-medium">{__t('opis-zastosowania-dla-innych-agentow-h8jtrs')}</span>
                     <input
                       type="text"
                       required
                       value={uregDesc}
                       onChange={(e) => setUregDesc(e.target.value)}
-                      placeholder="Kiedy i dlaczego agent powinien wybrać ten skill…"
+                      placeholder={__t('kiedy-i-dlaczego-agent-powinien-5h88mp')}
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Wymagane inne skille (zależności DAG)</span>
+                    <span className="font-medium">{__t('wymagane-inne-skille-zaleznosci-dag-3lm2t1')}</span>
                     <input
                       type="text"
                       value={uregRequiresSkills}
@@ -3912,7 +3832,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Wymagane narzędzia MCP (requiresTools)</span>
+                    <span className="font-medium">{__t('wymagane-narzedzia-mcp-requirestools-nq4yv0')}</span>
                     <input
                       type="text"
                       value={uregRequiresTools}
@@ -3924,7 +3844,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="space-y-1">
-                    <span className="font-medium">Wymagane grupy narzędzi MCP</span>
+                    <span className="font-medium">{__t('wymagane-grupy-narzedzi-mcp-k5ji0i')}</span>
                     <input
                       type="text"
                       value={uregToolGroups}
@@ -3933,7 +3853,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Przypięte narzędzia MCP</span>
+                    <span className="font-medium">{__t('przypiete-narzedzia-mcp-8khf33')}</span>
                     <input
                       type="text"
                       value={uregPinnedTools}
@@ -3942,7 +3862,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Notatka wersji (Changelog)</span>
+                    <span className="font-medium">{__t('notatka-wersji-changelog-rhlgfi')}</span>
                     <input
                       type="text"
                       value={uregChangelog}
@@ -3970,7 +3890,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 >
                   {uregSubmitting
                     ? 'Rejestrowanie w MCP Universal Registry…'
-                    : 'Opublikuj w Universal Registry i Zsynchronizuj ze Wspólnym Środowiskiem'}
+                    : __t('opublikuj-w-universal-registry-i-ekrg8l')}
                 </button>
               </form>
             )}
@@ -3982,7 +3902,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <div className="font-bold text-accent flex items-center gap-2">
                     <Network className="w-4 h-4" />
                     <span>
-                      Drzewo zależności DAG dla skilla: <code className="font-mono">{depResolution.rootSlug}</code>
+                      {__t('drzewo-zaleznosci-dag-dla-skilla-89c4z7')}{' '}<code className="font-mono">{depResolution.rootSlug}</code>
                     </span>
                   </div>
                   <span
@@ -3999,8 +3919,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-muted-ink">
-                    Porządek topologiczny instalacji (installOrder):
-                  </span>
+                    {__t('porzadek-topologiczny-instalacji-installorder-xrvnmc')}</span>
                   {depResolution.installOrder.map((stepSlug, idx) => (
                     <span
                       key={stepSlug}
@@ -4012,7 +3931,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   ))}
                 </div>
                 <div className="text-[11px] text-ink">
-                  Połączone grupy narzędzi MCP:{' '}
+                  {__t('polaczone-grupy-narzedzi-mcp-3ex5ly')}{' '}
                   <code className="font-mono">{depResolution.combinedToolGroups.join(', ')}</code>
                 </div>
               </div>
@@ -4075,12 +3994,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       {/* Dependency DAG badges */}
                       <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
                         <span className="font-semibold text-muted-ink">
-                          Wymaga skilli (DAG):
-                        </span>
+                          {__t('wymaga-skilli-dag-30ix90')}</span>
                         {entry.requiresSkills.length === 0 ? (
                           <span className="px-2 py-0.5 rounded bg-ok/10 text-ok font-mono">
-                            Brak (Skill Bazowy / Root)
-                          </span>
+                            {__t('brak-skill-bazowy-root-l52n5a')}</span>
                         ) : (
                           entry.requiresSkills.map((dep) => (
                             <span
@@ -4106,24 +4023,24 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           <strong className="font-mono text-accent">
                             {entry.pullCount ?? (entry.pulledByAgents ?? []).length}
                           </strong>{' '}
-                          ({(entry.pulledByAgents ?? []).join(', ') || 'brak'})
+                          ({(entry.pulledByAgents ?? []).join(', ') || __t('brak-vgti7p')})
                         </span>
                       </div>
 
                       {/* Usage & Effectiveness Telemetry */}
                       <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] font-mono">
                         <div className="p-2 rounded bg-surface border border-line/70">
-                          <span className="text-muted-ink block">Skuteczność</span>
+                          <span className="text-muted-ink block">{__t('skutecznosc-4xhu35')}</span>
                           <span className="font-bold text-ok">
                             {entry.successRatePct}% ({entry.successCount}/{entry.usageCount})
                           </span>
                         </div>
                         <div className="p-2 rounded bg-surface border border-line/70">
-                          <span className="text-muted-ink block">Oszczędność</span>
+                          <span className="text-muted-ink block">{__t('oszczednosc-xi2wj2')}</span>
                           <span className="font-bold">~{entry.avgTokensSaved} tok.</span>
                         </div>
                         <div className="p-2 rounded bg-surface border border-line/70">
-                          <span className="text-muted-ink block">Śr. opóźnienie</span>
+                          <span className="text-muted-ink block">{__t('sr-opoznienie-0hatep')}</span>
                           <span className="font-bold">{entry.avgLatencyMs} ms</span>
                         </div>
                       </div>
@@ -4152,7 +4069,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         >
                           <Network className="w-3 h-3" />
                           <span>
-                            {resolvingSlug === entry.slug ? 'DAG…' : 'Mapa DAG'}
+                            {resolvingSlug === entry.slug ? 'DAG…' : __t('mapa-dag-julim8')}
                           </span>
                         </button>
                         <button
@@ -4170,11 +4087,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           onClick={() => void handleRecordSkillUsage(entry.slug, true)}
                           className="px-2 py-1.5 rounded border border-ok/40 bg-ok/10 hover:bg-ok/20 text-ok text-[11px] font-medium cursor-pointer"
                         >
-                          +1 Użycie
-                        </button>
+                          {__t('1-uzycie-ud70ds')}</button>
                       </div>
                       <span className="text-[11px] text-muted-ink font-mono">
-                        Wersji: {entry.versions.length}
+                        {__t('wersji-se5p9j')}{' '}{entry.versions.length}
                       </span>
                     </div>
                   </div>
@@ -4191,20 +4107,17 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   <h3 className="text-sm font-bold flex items-center gap-2">
                     <Layers className="w-4 h-4 text-ok" />
                     <span>
-                      Pakiety Wspólnego Środowiska Zespołu (Shared Team Environment Packs)
-                    </span>
+                      {__t('pakiety-wspolnego-srodowiska-zespolu-shared-e3z3mb')}</span>
                   </h3>
                   <p className="text-xs text-muted-ink mt-0.5">
-                    Jednym kliknięciem gromadzi zweryfikowane skille z Universal Registry, ich pełne
-                    drzewo zależności DAG, grupy narzędzi MCP i klucze Blackboard dla całego zespołu.
-                  </p>
+                    {__t('jednym-kliknieciem-gromadzi-zweryfikowane-skille-zp25h4')}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowPackForm((v) => !v)}
                   className="px-3 py-1.5 rounded-md bg-ok hover:bg-ok text-on-accent text-xs font-semibold cursor-pointer"
                 >
-                  {showPackForm ? 'Ukryj formularz' : '+ Złóż Pakiet Środowiska'}
+                  {showPackForm ? 'Ukryj formularz' : __t('zloz-pakiet-srodowiska-0mx4my')}
                 </button>
               </div>
 
@@ -4219,16 +4132,16 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       required
                       value={packTitle}
                       onChange={(e) => setPackTitle(e.target.value)}
-                      placeholder="Tytuł pakietu środowiska (np. Full-Stack & Security Squad Pack)…"
+                      placeholder={__t('tytul-pakietu-srodowiska-np-full-bjxtp4')}
                       className="px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                     <select
                       value={packProfileId}
                       onChange={(e) => setPackProfileId(e.target.value)}
-                      aria-label="Profil połączenia MCP"
+                      aria-label={__t('profil-polaczenia-mcp-33bdb5')}
                       className="px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
-                      <option value="gateway">Profil Gateway (-94% tokenów schematu)</option>
+                      <option value="gateway">{__t('profil-gateway-94-tokenow-schematu-i0ppro')}</option>
                       <option value="coding">Profil Coding</option>
                       <option value="orchestrator">Profil Orchestrator</option>
                     </select>
@@ -4238,12 +4151,12 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={packDesc}
                     onChange={(e) => setPackDesc(e.target.value)}
-                    placeholder="Opis przeznaczenia pakietu dla zespołu agentów…"
+                    placeholder={__t('opis-przeznaczenia-pakietu-dla-zespolu-mu6tsr')}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <label className="space-y-1">
-                      <span className="text-[11px] text-muted-ink">Główne skille (automatycznie rozwiąże DAG)</span>
+                      <span className="text-[11px] text-muted-ink">{__t('glowne-skille-automatycznie-rozwiaze-dag-of2mae')}</span>
                       <input
                         type="text"
                         value={packRootSkills}
@@ -4267,8 +4180,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     className="px-3.5 py-1.5 rounded bg-ok hover:bg-ok text-on-accent font-semibold cursor-pointer"
                   >
                     {packSubmitting
-                      ? 'Składanie pakietu i montowanie DAG…'
-                      : 'Złóż Pakiet i Zamontuj na Agentach Zespołu'}
+                      ? __t('skladanie-pakietu-i-montowanie-dag-h7i9y0')
+                      : __t('zloz-pakiet-i-zamontuj-na-7x6fyr')}
                   </button>
                 </form>
               )}
@@ -4287,7 +4200,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         </code>
                       </div>
                       <span className="px-2 py-0.5 rounded bg-ok/15 text-ok font-mono text-[10px]">
-                        Oszczędność kontekstu: -{pack.estimatedContextSavingsPct}% · SHA-256:{' '}
+                        {__t('oszczednosc-kontekstu-jlhq21')}{pack.estimatedContextSavingsPct}% · SHA-256:{' '}
                         {pack.packSha256.slice(0, 10)}…
                       </span>
                     </div>
@@ -4304,7 +4217,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-muted-ink">
                       <span>
-                        Zamontowano u agentów:{' '}
+                        {__t('zamontowano-u-agentow-afzrey')}{' '}
                         <code className="font-mono text-ink">
                           {pack.mountedByAgents.join(', ')}
                         </code>
@@ -4314,7 +4227,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         onClick={() => void handleCopyText(`pack_${pack.id}`, pack.cursorMcpJson)}
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-line hover:bg-raised text-[11px] font-mono cursor-pointer"
                       >
-                        {copiedKey === `pack_${pack.id}` ? 'Skopiowano JSON' : 'Kopiuj mcp.json'}
+                        {copiedKey === `pack_${pack.id}` ? 'Skopiowano JSON' : __t('kopiuj-mcp-json-9p5uah')}
                       </button>
                     </div>
                   </div>
@@ -4328,13 +4241,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 <h3 className="text-sm font-bold flex items-center gap-2">
                   <FileCheck2 className="w-4 h-4 text-accent" />
                   <span>
-                    Rejestr Pokwitowań „Browse &amp; Pull” między Agentami (Pull Receipts SHA-256)
-                  </span>
+                    {__t('rejestr-pokwitowan-browse-pull-miedzy-rgyn5s')}</span>
                 </h3>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  Każde pobranie skilla lub definicji narzędzia przez agenta z zespołu zapisuje
-                  kryptograficzne pokwitowanie SHA-256 z listą doinstalowanych zależności DAG.
-                </p>
+                  {__t('kazde-pobranie-skilla-lub-definicji-wyu45l')}</p>
               </div>
 
               <div className="space-y-3">
@@ -4358,14 +4268,14 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       </code>
                     </div>
                     <div className="text-[11px] text-ink">
-                      Rozwiązane i zamontowane drzewo DAG:{' '}
+                      {__t('rozwiazane-i-zamontowane-drzewo-dag-ko1gwg')}{' '}
                       <code className="font-mono">
                         {rcp.resolvedDependencySlugs.join(' → ')}
                       </code>
                     </div>
                     <div className="text-[11px] text-muted-ink flex flex-wrap items-center justify-between gap-2">
                       <span>
-                        Autor źródłowy: <code className="font-mono">{rcp.sourceAuthorAgentId}</code> ·
+                        {__t('autor-zrodlowy-8qqfma')}{' '}<code className="font-mono">{rcp.sourceAuthorAgentId}</code> ·
                         Grupy MCP: <code className="font-mono">{rcp.mountedToolGroups.join(', ')}</code>
                       </span>
                       <span>{formatTimestamp(rcp.pulledAt)}</span>
@@ -4382,12 +4292,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-bold">
-                  Kolejka Pomocy i Peer-Review w Roju Agentów (Cross-Agent Swarm Help)
-                </h3>
+                  {__t('kolejka-pomocy-i-peer-review-djmcjv')}</h3>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  Gdy agent napotka blokadę lub wymaga weryfikacji bezpieczeństwa, zgłasza problem,
-                  a system automatycznie dobiera pomocnika z najwyższym pokryciem skilli.
-                </p>
+                  {__t('gdy-agent-napotka-blokade-lub-32fkvh')}</p>
               </div>
 
               <form onSubmit={handleCreateSwarmHelp} className="space-y-2.5 text-xs">
@@ -4397,19 +4304,19 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={helpTitle}
                     onChange={(e) => setHelpTitle(e.target.value)}
-                    placeholder="Tytuł blokady lub prośby o peer-review…"
+                    placeholder={__t('tytul-blokady-lub-prosby-o-j6zxjh')}
                     className="sm:col-span-2 px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <select
                     value={helpCategory}
                     onChange={(e) => setHelpCategory(e.target.value as SwarmHelpCategory)}
-                    aria-label="Kategoria zgłoszenia pomocy Swarm"
+                    aria-label={__t('kategoria-zgloszenia-pomocy-swarm-s1kckd')}
                     className="px-2.5 py-1.5 rounded border border-line bg-surface"
                   >
                     <option value="architecture_unblock">Odblokowanie architektury</option>
-                    <option value="security_verification">Weryfikacja bezpieczeństwa</option>
-                    <option value="code_review">Przegląd kodu (Peer-Review)</option>
-                    <option value="tool_troubleshooting">Diagnostyka narzędzia MCP</option>
+                    <option value="security_verification">{__t('weryfikacja-bezpieczenstwa-85mlv7')}</option>
+                    <option value="code_review">{__t('przeglad-kodu-peer-review-7j3rj3')}</option>
+                    <option value="tool_troubleshooting">{__t('diagnostyka-narzedzia-mcp-t4jsyh')}</option>
                   </select>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -4418,7 +4325,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={helpProblem}
                     onChange={(e) => setHelpProblem(e.target.value)}
-                    placeholder="Szczegółowy opis problemu i oczekiwanego dowodu…"
+                    placeholder={__t('szczegolowy-opis-problemu-i-oczekiwanego-49p19x')}
                     className="sm:col-span-2 px-2.5 py-1.5 rounded border border-line bg-surface"
                   />
                   <button
@@ -4426,7 +4333,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     disabled={helpSubmitting}
                     className="px-3 py-1.5 rounded bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                   >
-                    {helpSubmitting ? 'Wysyłanie…' : 'Zgłoś do Roju'}
+                    {helpSubmitting ? __t('wysylanie-chr7ye') : __t('zglos-do-roju-mw4s0z')}
                   </button>
                 </div>
               </form>
@@ -4446,13 +4353,13 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                             : 'bg-warn/15 text-warn'
                         }`}
                       >
-                        {reqItem.status === 'resolved' ? 'Rozwiązane (Verified)' : `Otwarte · ${reqItem.urgency}`}
+                        {reqItem.status === 'resolved' ? __t('rozwiazane-verified-i2tsuq') : `Otwarte · ${reqItem.urgency}`}
                       </span>
                     </div>
                     <p className="text-ink">{reqItem.problemDescription}</p>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-muted-ink">
                       <span>
-                        Zgłosił: <code className="font-mono">{reqItem.requesterAgentId}</code> → Dopasowany pomocnik:{' '}
+                        {__t('zglosil-amly85')}{' '}<code className="font-mono">{reqItem.requesterAgentId}</code> → Dopasowany pomocnik:{' '}
                         <code className="font-mono text-accent">
                           {reqItem.matchedHelperName ?? 'auto'} ({reqItem.matchScorePct}%)
                         </code>
@@ -4463,8 +4370,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           onClick={() => void handleResolveSwarmHelp(reqItem)}
                           className="px-2.5 py-1 rounded bg-ok hover:bg-ok text-on-accent font-semibold cursor-pointer"
                         >
-                          Rozwiąż i Opublikuj na Blackboard
-                        </button>
+                          {__t('rozwiaz-i-opublikuj-na-blackboard-ekhbbv')}</button>
                       ) : (
                         <code className="font-mono text-ok">
                           {reqItem.blackboardSlotKey}
@@ -4480,12 +4386,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-bold">
-                  Atomowe Punkty Synchronizacji Wspólnego Środowiska (Sync Checkpoints SHA-256)
-                </h3>
+                  {__t('atomowe-punkty-synchronizacji-wspolnego-srodowis-oiakq6')}</h3>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  Zapisuje migawkę wersji skilli w MCP Universal Registry, potwierdzonych faktów
-                  Blackboard i aktywnych blokad semantycznych dla wszystkich agentów w sesji.
-                </p>
+                  {__t('zapisuje-migawke-wersji-skilli-w-hrzbga')}</p>
               </div>
 
               <form onSubmit={handleCreateSyncCheckpoint} className="flex gap-2 text-xs">
@@ -4494,7 +4397,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   required
                   value={checkpointLabel}
                   onChange={(e) => setCheckpointLabel(e.target.value)}
-                  placeholder="Etykieta punktu synchronizacji…"
+                  placeholder={__t('etykieta-punktu-synchronizacji-ldwbgo')}
                   className="flex-1 px-2.5 py-1.5 rounded border border-line bg-surface"
                 />
                 <button
@@ -4502,7 +4405,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   disabled={checkpointSubmitting}
                   className="px-3.5 py-1.5 rounded bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer shrink-0"
                 >
-                  {checkpointSubmitting ? 'Tworzenie…' : 'Utwórz Sync Checkpoint'}
+                  {checkpointSubmitting ? 'Tworzenie…' : __t('utworz-sync-checkpoint-cub7il')}
                 </button>
               </form>
 
@@ -4530,10 +4433,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
                     <div className="text-[11px] text-muted-ink flex items-center justify-between">
                       <span>
-                        Autor: <code className="font-mono">{chk.authorAgentId}</code> · Gotowość:{' '}
+                        Autor: <code className="font-mono">{chk.authorAgentId}</code> {__t('gotowosc-74smlt')}{' '}
                         <strong>{chk.readinessScorePct}%</strong>
                       </span>
-                      <span>Faktów Blackboard: {chk.verifiedBlackboardKeys.length}</span>
+                      <span>{__t('faktow-blackboard-aj9jog')}{' '}{chk.verifiedBlackboardKeys.length}</span>
                     </div>
                   </div>
                 ))}
