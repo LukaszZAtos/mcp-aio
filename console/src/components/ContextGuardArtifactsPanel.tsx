@@ -322,7 +322,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 }
                 className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
               />
-              <p className="mt-1 text-[11px] text-muted-ink">
+              <p className="mt-1 text-xs text-muted-ink">
                 {__t('nadpisywalny-per-polaczenie-4boqw5')}{' '}<span className="font-mono">?maxOutputChars=6000</span>
               </p>
             </div>
@@ -341,7 +341,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 }
                 className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
               />
-              <p className="mt-1 text-[11px] text-muted-ink">
+              <p className="mt-1 text-xs text-muted-ink">
                 {__t('bramka-zgod-96dm91')}<span className="font-mono">APPROVAL_REQUIRED</span>{__t('nie-zwieksza-licznika-a2jqlh')}{' '}</p>
             </div>
 
@@ -360,7 +360,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 }
                 className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-md bg-raised border border-line"
               />
-              <p className="mt-1 text-[11px] text-muted-ink">
+              <p className="mt-1 text-xs text-muted-ink">
                 {__t('kazde-narzedzie-zapisujace-natychmiast-czysci-u0di6h')}</p>
             </div>
           </div>
@@ -414,7 +414,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                           <span className="text-muted-ink" aria-hidden="true">·</span>
                           <span className="text-accent truncate">{art.tool}</span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-ink tabular-nums">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-ink tabular-nums">
                           <span>{art.totalLines.toLocaleString('pl-PL')} {__t('linii-mrcf8e')}</span>
                           <span aria-hidden="true">·</span>
                           <span>{art.totalChars.toLocaleString('pl-PL')} zn.</span>
@@ -456,7 +456,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                   const meta = EVENT_KIND_LABEL[ev.kind]
                   return (
                     <div key={ev.id} className="px-4 py-2.5 text-xs space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <span className={`font-medium ${meta.className}`}>{meta.label}</span>
                         <span className="text-muted-ink" aria-hidden="true">·</span>
                         <span className="font-mono text-ink">{ev.tool}</span>
@@ -562,7 +562,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                   {grepResult.matches.length === 0 ? (
                     <p className="text-xs text-muted-ink">{__t('brak-dopasowan-kp7js9')}</p>
                   ) : (
-                    <div className="max-h-56 overflow-y-auto rounded-md bg-raised text-ink p-3 font-mono text-[11px] space-y-2">
+                    <div className="max-h-56 overflow-y-auto rounded-md bg-raised text-ink p-3 font-mono text-xs space-y-2">
                       {grepResult.matches.map((m) => (
                         <div key={m.lineNumber} className="space-y-0.5">
                           <button
@@ -605,7 +605,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                       {__t('nastepne-120-rlh7nq')}</button>
                   </div>
                 </div>
-                <pre tabIndex={0} className="p-3.5 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-[420px] whitespace-pre-wrap break-words leading-relaxed">
+                <pre tabIndex={0} className="p-3.5 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-[420px] whitespace-pre-wrap break-words leading-relaxed">
                   {sliceLoading ? __t('wczytywanie-wycinka-artefaktu-nq8nka') : slice.content}
                 </pre>
               </div>

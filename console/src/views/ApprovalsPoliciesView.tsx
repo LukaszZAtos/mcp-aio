@@ -602,7 +602,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
               <form onSubmit={handleAddDraftRule} className="p-4 border-b border-line bg-raised/70 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor="sim-pattern" className="block text-[11px] font-medium text-ink mb-1">
+                    <label htmlFor="sim-pattern" className="block text-xs font-medium text-ink mb-1">
                       {__t('wzorzec-narzedzia-glob-febpsy')}</label>
                     <input
                       id="sim-pattern"
@@ -614,7 +614,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     />
                   </div>
                   <div>
-                    <label htmlFor="sim-condition" className="block text-[11px] font-medium text-ink mb-1">
+                    <label htmlFor="sim-condition" className="block text-xs font-medium text-ink mb-1">
                       {__t('warunek-dopasowania-37noii')}</label>
                     <select
                       id="sim-condition"
@@ -629,7 +629,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="sim-action" className="block text-[11px] font-medium text-ink mb-1">
+                    <label htmlFor="sim-action" className="block text-xs font-medium text-ink mb-1">
                       {__t('hipotetyczna-akcja-i-ryzyko-0bbeem')}</label>
                     <div className="flex gap-1.5">
                       <select
@@ -801,7 +801,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   <div key={sc.id} className="px-4 py-3 flex items-start justify-between gap-2 text-xs">
                     <div className="min-w-0 space-y-1">
                       <p className="font-medium text-ink">{sc.label}</p>
-                      <p className="font-mono text-[11px] text-muted-ink break-all">
+                      <p className="font-mono text-xs text-muted-ink break-all">
                         {sc.tool}({sc.argsJson})
                       </p>
                     </div>
@@ -856,14 +856,14 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         >
                           <td className="py-3 px-5">
                             <p className="font-medium text-ink">{out.label}</p>
-                            <p className="font-mono text-[11px] text-muted-ink">{out.tool}</p>
+                            <p className="font-mono text-xs text-muted-ink">{out.tool}</p>
                           </td>
-                          <td className="py-3 px-4 font-mono text-[11px] text-ink max-w-xs break-all">
+                          <td className="py-3 px-4 font-mono text-xs text-ink max-w-xs break-all">
                             {out.target} · sha256:{out.paramsHash.slice(0, 10)}
                           </td>
                           <td className="py-3 px-4 font-mono">
                             <span className="font-semibold">{out.live.action}</span>
-                            <span className="block text-[11px] text-muted-ink">
+                            <span className="block text-xs text-muted-ink">
                               {out.live.ruleId} ({out.live.riskLevel})
                             </span>
                           </td>
@@ -879,7 +879,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                             >
                               {out.hypothetical.action}
                             </span>
-                            <span className="block text-[11px] text-muted-ink">
+                            <span className="block text-xs text-muted-ink">
                               {out.hypothetical.ruleId} ({out.hypothetical.riskLevel})
                             </span>
                           </td>
@@ -1109,7 +1109,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`font-mono text-[11px] font-semibold uppercase ${
+                            className={`font-mono text-xs font-semibold uppercase ${
                               finding.status === 'remediated'
                                 ? 'text-ok'
                                 : finding.severity === 'critical' || finding.severity === 'high'
@@ -1120,18 +1120,18 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                             [{finding.status === 'remediated' ? 'REMEDIATED' : finding.severity}] {finding.code}
                           </span>
                           <span className="text-muted-ink">·</span>
-                          <span className="text-[11px] font-mono text-muted-ink">
+                          <span className="text-xs font-mono text-muted-ink">
                             {finding.category === 'security_misconfiguration' ? 'Security Misconfig' : 'Outdated API Pattern'}
                           </span>
                         </div>
                         {finding.relatedPolicyRuleId && (
-                          <span className="text-[11px] font-mono text-accent">
+                          <span className="text-xs font-mono text-accent">
                             {__t('regula-rihij1')}{' '}{finding.relatedPolicyRuleId}
                           </span>
                         )}
                       </div>
                       <p className="text-xs font-medium text-ink mt-1">{finding.title}</p>
-                      <p className="text-[11px] text-muted-ink truncate mt-0.5">
+                      <p className="text-xs text-muted-ink truncate mt-0.5">
                         {__t('zrodlo-28ytmk')}{' '}{finding.sourceLabel}
                         {finding.agentId ? ` · agent: ${finding.agentId}` : ''}
                       </p>
@@ -1184,7 +1184,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       {__t('zalecana-akcja-naprawcza-otzf2j')}</p>
                     <p className="text-ink">{selectedFinding.remediationActionLabel}</p>
                     {selectedFinding.remediationNote && (
-                      <p className="text-ok font-mono text-[11px]">
+                      <p className="text-ok font-mono text-xs">
                         {__t('potwierdzenie-remediacji-srfp89')}{' '}{selectedFinding.remediationNote}
                       </p>
                     )}
@@ -1344,7 +1344,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         </span>
                       </div>
                       <p className="text-xs text-ink truncate mt-1">{__t('cel-4sqann')}{' '}{item.target}</p>
-                      <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
                         {item.id} · hash: {item.paramsHash.slice(0, 12)} · agent: {item.agent}
                       </p>
                     </button>
@@ -1490,7 +1490,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       >
                         <td className="py-3 px-5 font-mono break-all max-w-xs align-top">
                           <div className="font-semibold text-ink">{rule.toolPattern}</div>
-                          <div className="text-[11px] text-muted-ink mt-0.5">{rule.id}</div>
+                          <div className="text-xs text-muted-ink mt-0.5">{rule.id}</div>
                         </td>
                         <td className="py-3 px-4 font-mono align-top">{rule.riskLevel}</td>
                         <td className="py-3 px-4 text-ink align-top space-y-2">
@@ -1501,13 +1501,13 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                               className="p-2.5 rounded-md bg-surface/90 border border-warn flex flex-wrap items-center justify-between gap-2"
                             >
                               <div className="space-y-0.5 min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-warn">
+                                <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-warn">
                                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                                   <span>
                                     [{finding.code}] {finding.title}
                                   </span>
                                 </div>
-                                <p className="text-[11px] text-ink">
+                                <p className="text-xs text-ink">
                                   {finding.summary} ({finding.sourceLabel})
                                 </p>
                               </div>
@@ -1515,7 +1515,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                                 type="button"
                                 disabled={remediatingId === finding.id}
                                 onClick={() => void handleRemediateFinding(finding)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 shrink-0 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 shrink-0 cursor-pointer"
                               >
                                 <Wrench className="w-3 h-3" />
                                 {remediatingId === finding.id ? __t('ui.remediating') : __t('ui.autoRemediation')}

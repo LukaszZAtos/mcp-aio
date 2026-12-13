@@ -302,7 +302,7 @@ export function AgentProfiler({
         </div>
 
         {report && (
-          <p className="mt-3 pt-3 border-t border-line text-[11px] font-mono tabular-nums text-muted-ink">
+          <p className="mt-3 pt-3 border-t border-line text-xs font-mono tabular-nums text-muted-ink">
             {__t('zaktualizowano-0-przebiegi-1-dq7k3v', { 0: formatTimestamp(report.generatedAt), 1: report.summary.runsAnalyzed })} {__t('sesje-uob2dc')}{' '}{report.summary.sessionsAnalyzed} {__t('wywolania-narzedzi-uyd5ya')}{' '}{report.summary.totalToolCalls}
             {report.summary.activeRunsCount > 0
               ? __t('aktywne-przebiegi-na-zywo-0-rlg8pl', { 0: report.summary.activeRunsCount })
@@ -328,7 +328,7 @@ export function AgentProfiler({
       {/* 4-Column KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-surface border border-line rounded-lg p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-ink">
             {__t('wykryte-redundancje-lclkwp')}</p>
           <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-ink">
             {summary ? summary.redundantCalls : '—'}
@@ -338,7 +338,7 @@ export function AgentProfiler({
         </div>
 
         <div className="bg-surface border border-line rounded-lg p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-ink">
             {__t('oszczedzalne-tokeny-mcr5hx')}</p>
           <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-warn">
             {summary ? summary.wastedTokens.toLocaleString('pl-PL') : '—'}
@@ -349,7 +349,7 @@ export function AgentProfiler({
         </div>
 
         <div className="bg-surface border border-line rounded-lg p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-ink">
             {__t('powtarzalne-sekwencje-2btr7d')}</p>
           <p className="mt-2 text-2xl font-semibold font-mono tabular-nums text-accent">
             {summary ? summary.repeatedSequencesCount : '—'}
@@ -359,7 +359,7 @@ export function AgentProfiler({
         </div>
 
         <div className="bg-surface border border-line rounded-lg p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-ink">
             {__t('wskaznik-efektywnosci-p2ph42')}</p>
           <p
             className={`mt-2 text-2xl font-semibold font-mono tabular-nums ${
@@ -387,7 +387,7 @@ export function AgentProfiler({
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
               {__t('wykryte-wzorce-i-redundancje-0jzs4m')}{report?.patterns.length ?? 0})
             </h3>
-            <span className="text-[11px] font-mono tabular-nums text-muted-ink">
+            <span className="text-xs font-mono tabular-nums text-muted-ink">
               {__t('realne-slady-mcp-33dt65')}</span>
           </div>
 
@@ -413,12 +413,12 @@ export function AgentProfiler({
                           <p className="text-xs font-semibold text-ink break-words">
                             {pattern.title}
                           </p>
-                          <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
+                          <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
                             {PATTERN_KIND_LABEL[pattern.kind]} · <span className={sev.textClass}>{sev.label}</span> {__t('wystapienia-xmr7og')}{' '}{pattern.occurrences}
                           </p>
                         </div>
                       </div>
-                      <div className="text-right shrink-0 font-mono tabular-nums text-[11px]">
+                      <div className="text-right shrink-0 font-mono tabular-nums text-xs">
                         <p className="font-semibold text-warn">
                           -{pattern.wastedTokens} tok
                         </p>
@@ -430,11 +430,11 @@ export function AgentProfiler({
                       {pattern.description}
                     </p>
 
-                    <div className="p-2.5 rounded-md bg-raised border border-line font-mono text-[11px] text-ink break-all">
+                    <div className="p-2.5 rounded-md bg-raised border border-line font-mono text-xs text-ink break-all">
                       {pattern.evidenceSample}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-ink">
                       <span className="font-mono tabular-nums">
                         {__t('narzedzia-b1huiz')}{' '}{pattern.tools.join(', ')} {__t('sesje-uob2dc')}{' '}{pattern.affectedSessionIds.length}
                       </span>
@@ -462,7 +462,7 @@ export function AgentProfiler({
               <Wrench className="w-3.5 h-3.5 text-accent" />
               {__t('propozycje-optymalizacji-i-refaktoryzacji-f54nq5')}{report?.suggestions.length ?? 0})
             </h3>
-            <span className="text-[11px] text-muted-ink">{__t('1-klik-wdrozenie-f9gc4d')}</span>
+            <span className="text-xs text-muted-ink">{__t('1-klik-wdrozenie-f9gc4d')}</span>
           </div>
 
           {!report || report.suggestions.length === 0 ? (
@@ -482,11 +482,11 @@ export function AgentProfiler({
                         <p className="text-xs font-semibold text-ink break-words">
                           {suggestion.title}
                         </p>
-                        <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                        <p className="text-xs font-mono tabular-nums text-muted-ink">
                           {SUGGESTION_KIND_LABEL[suggestion.kind]} · <span className={sev.textClass}>{sev.label}</span> {__t('cel-fvatww')}{' '}{suggestion.targetName}
                         </p>
                       </div>
-                      <span className="text-[11px] font-mono tabular-nums text-ok shrink-0 flex items-center gap-1">
+                      <span className="text-xs font-mono tabular-nums text-ok shrink-0 flex items-center gap-1">
                         <Zap className="w-3 h-3" /> ~{suggestion.estimatedTokenSavings} tok
                       </span>
                     </div>
@@ -506,7 +506,7 @@ export function AgentProfiler({
                       </button>
 
                       {isExpanded && (
-                        <pre tabIndex={0} className="mt-2 p-3 rounded-md bg-raised border border-line text-[11px] font-mono text-ink whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
+                        <pre tabIndex={0} className="mt-2 p-3 rounded-md bg-raised border border-line text-xs font-mono text-ink whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
                           {suggestion.proposedContent}
                         </pre>
                       )}
@@ -681,7 +681,7 @@ export function AgentProfiler({
                             key={grp.group}
                             type="button"
                             onClick={() => toggleEstimatorGroup(grp.group)}
-                            className={`px-2.5 py-1 text-[11px] font-mono rounded border transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 text-xs font-mono rounded border transition-colors cursor-pointer ${
                               active
                                 ? 'bg-accent/15 border-accent text-accent'
                                 : 'bg-raised border-line text-muted-ink'
@@ -753,7 +753,7 @@ export function AgentProfiler({
                         <p className="text-ink">
                           {__t('lacznie-yr1ad4')}{' '}<strong>{tier.totalTokens.toLocaleString('pl-PL')}</strong> tok · {tier.steps} kr. · ~{(tier.estimatedDurationMs / 1000).toFixed(1)} s
                         </p>
-                        <p className="text-[11px] text-muted-ink">
+                        <p className="text-xs text-muted-ink">
                           {__t('wejscie-50l6q5')}{' '}{tier.inputTokens.toLocaleString('pl-PL')} {__t('wyjscie-rol0oe')}{' '}{tier.outputTokens.toLocaleString('pl-PL')} {__t('narzedzia-g1ovi4')}{' '}{tier.toolResultTokens.toLocaleString('pl-PL')} {__t('narzut-powtorzen-0konee')}{' '}{tier.redundancyOverheadTokens.toLocaleString('pl-PL')}
                         </p>
                       </div>

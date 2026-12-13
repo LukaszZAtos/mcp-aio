@@ -362,7 +362,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     }`}
                   >
                     <p className="text-xs font-semibold">{p.title}</p>
-                    <p className="text-[11px] font-mono text-muted-ink mt-0.5">
+                    <p className="text-xs font-mono text-muted-ink mt-0.5">
                       {p.slug} · {p.category} · {p.arguments.length} param.
                     </p>
                   </button>
@@ -380,7 +380,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     <div>
                       <h3 className="text-base font-semibold">{selectedPrompt.title}</h3>
                       <p className="text-xs text-muted-ink mt-0.5">{selectedPrompt.description}</p>
-                      <p className="text-[11px] font-mono text-muted-ink mt-1">
+                      <p className="text-xs font-mono text-muted-ink mt-1">
                         URI: agentenv://prompts/{selectedPrompt.slug}
                       </p>
                     </div>
@@ -460,9 +460,9 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     <div key={r.uri} className="px-4 py-2 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-mono text-accent truncate">{r.uri}</p>
-                        <p className="text-[11px] text-muted-ink truncate">{r.title}</p>
+                        <p className="text-xs text-muted-ink truncate">{r.title}</p>
                       </div>
-                      <span className="font-mono text-[11px] text-muted-ink shrink-0">{r.mimeType}</span>
+                      <span className="font-mono text-xs text-muted-ink shrink-0">{r.mimeType}</span>
                     </div>
                   ))}
                 </div>
@@ -550,7 +550,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-semibold truncate">{proc.name}</p>
-                        <p className="text-[11px] font-mono text-muted-ink truncate">
+                        <p className="text-xs font-mono text-muted-ink truncate">
                           {proc.id} · PID {proc.pid ?? '—'} · {proc.status} · {proc.logLinesCount} {__t('linii-mrcf8e')}{' '}</p>
                       </div>
                       {proc.status === 'running' && (

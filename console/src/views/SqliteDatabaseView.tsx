@@ -208,7 +208,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                       className="flex-1 text-left min-w-0 cursor-pointer"
                     >
                       <p className="text-xs font-mono font-semibold truncate">{db.name}.sqlite</p>
-                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
                         {db.tablesCount} {__t('tabel-8pvarc')}{' '}{formatBytes(db.bytes)} · {formatTimestamp(db.updatedAt)}
                       </p>
                     </button>
@@ -216,7 +216,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                       <button
                         type="button"
                         onClick={() => void handleDeleteDb(db.name)}
-                        className="px-2 py-1 text-[11px] rounded bg-danger text-on-accent hover:bg-danger cursor-pointer"
+                        className="px-2 py-1 text-xs rounded bg-danger text-on-accent hover:bg-danger cursor-pointer"
                       >
                         {__t('usun-t27asg')}</button>
                     ) : (
@@ -296,10 +296,10 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                         <Table2 className="w-3.5 h-3.5" />
                         <span>{t.name}</span>
                       </button>
-                      <span className="text-[11px] font-mono tabular-nums text-muted-ink">
+                      <span className="text-xs font-mono tabular-nums text-muted-ink">
                         {t.rowCount ?? '—'} {__t('wierszy-9l9gju')}{' '}</span>
                     </div>
-                    <div className="space-y-0.5 pl-5 text-[11px] font-mono text-ink">
+                    <div className="space-y-0.5 pl-5 text-xs font-mono text-ink">
                       {t.columns.map((col) => (
                         <div key={col.name} className="flex items-center justify-between gap-2">
                           <span>
@@ -361,7 +361,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                 />
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex-1 min-w-[200px]">
-                    <label htmlFor="sql-params" className="block text-[11px] text-muted-ink mb-1">
+                    <label htmlFor="sql-params" className="block text-xs text-muted-ink mb-1">
                       {__t('parametry-pozycyjne-tablica-json-k96m9u')}</label>
                     <input
                       id="sql-params"

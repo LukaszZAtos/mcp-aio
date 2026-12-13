@@ -1104,7 +1104,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
         {/* Mission Presets Strip */}
         <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-line">
-          <span className="text-[11px] font-medium text-muted-ink">{__t('szablony-startowe-mission-presets-4hb9t')}</span>
+          <span className="text-xs font-medium text-muted-ink">{__t('szablony-startowe-mission-presets-4hb9t')}</span>
           {MISSION_PRESETS.map((preset) => (
             <button
               key={preset.id}
@@ -1125,7 +1125,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
             className="pt-4 border-t border-line grid grid-cols-1 md:grid-cols-12 gap-3"
           >
             <div className="md:col-span-4 space-y-1">
-              <label htmlFor="orch-proj-name" className="block text-[11px] font-medium text-ink">
+              <label htmlFor="orch-proj-name" className="block text-xs font-medium text-ink">
                 {__t('nazwa-projektu-misji-pexp75')}</label>
               <input
                 id="orch-proj-name"
@@ -1138,7 +1138,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
               />
             </div>
             <div className="md:col-span-6 space-y-1">
-              <label htmlFor="orch-proj-goal" className="block text-[11px] font-medium text-ink">
+              <label htmlFor="orch-proj-goal" className="block text-xs font-medium text-ink">
                 {__t('glowny-cel-projektu-ru2fr5')}</label>
               <input
                 id="orch-proj-goal"
@@ -1151,7 +1151,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
               />
             </div>
             <div className="md:col-span-2 flex flex-col justify-end gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-ink cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer">
                 <input
                   type="checkbox"
                   checked={newProjEnforce}
@@ -1234,10 +1234,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold truncate">{p.name}</span>
-                      <span className="text-[10px] font-mono text-muted-ink">{MISSION_STATUS_LABEL[p.status]}</span>
+                      <span className="text-micro font-mono text-muted-ink">{MISSION_STATUS_LABEL[p.status]}</span>
                     </div>
-                    <p className="text-[11px] text-muted-ink line-clamp-2">{p.goal}</p>
-                    <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-mono text-muted-ink tabular-nums">
+                    <p className="text-xs text-muted-ink line-clamp-2">{p.goal}</p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-micro font-mono text-muted-ink tabular-nums">
                       <span>{p.workstreams.length} {__t('agentow-f9z548')}</span>
                       <span>· {p.contracts.length} {__t('kontraktow-ylf139')}</span>
                       {p.dependencyAnalysis?.hasCycles && (
@@ -1265,7 +1265,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-semibold">{selectedProject.name}</h3>
-                      <span className="text-[11px] font-mono text-muted-ink">({selectedProject.id})</span>
+                      <span className="text-xs font-mono text-muted-ink">({selectedProject.id})</span>
                     </div>
                     <p className="text-xs text-ink">{selectedProject.goal}</p>
                   </div>
@@ -1359,7 +1359,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <ArrowRightLeft className="w-3.5 h-3.5" />
                         {__t('auto-izoluj-sciezki-8xwf6u')}{' '}</button>
                     </div>
-                    <ul className="space-y-1 text-[11px] font-mono text-warn">
+                    <ul className="space-y-1 text-xs font-mono text-warn">
                       {selectedProject.overlaps.map((ov, i) => (
                         <li key={i}>
                           • {ov.workstreamAAgent} ({ov.patternA}) ↔ {ov.workstreamBAgent} ({ov.patternB})
@@ -1375,7 +1375,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <button
                       type="button"
                       onClick={() => void handleAutoPartition()}
-                      className="text-[11px] underline cursor-pointer"
+                      className="text-xs underline cursor-pointer"
                     >
                       {__t('sprawdz-izolacje-ponownie-72anio')}</button>
                   </div>
@@ -1392,7 +1392,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         {__t('global-resource-governor-pamiec-agentow-o65va3')}</h3>
                       {selectedGovernorSnapshot && (
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded border ${PRESSURE_BADGE[selectedGovernorSnapshot.pressureLevel].className}`}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded border ${PRESSURE_BADGE[selectedGovernorSnapshot.pressureLevel].className}`}
                         >
                           <Activity className="w-3 h-3" />
                           {PRESSURE_BADGE[selectedGovernorSnapshot.pressureLevel].label}
@@ -1429,7 +1429,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 {selectedGovernorSnapshot && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                     <div className="p-3 rounded-md border border-line bg-raised/70 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-muted-ink">
+                      <div className="flex items-center justify-between text-xs text-muted-ink">
                         <span>{__t('zuzycie-tokenow-projektu-2n62uv')}</span>
                         <span className="font-mono tabular-nums font-semibold text-ink">
                           {selectedGovernorSnapshot.tokenUtilizationPct}%
@@ -1454,7 +1454,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     </div>
 
                     <div className="p-3 rounded-md border border-line bg-raised/70 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-muted-ink">
+                      <div className="flex items-center justify-between text-xs text-muted-ink">
                         <span>{__t('pamiec-mcp-utf-8-wpisy-i91ruy')}</span>
                         <span className="font-mono tabular-nums font-semibold text-ink">
                           {selectedGovernorSnapshot.memoryBytesUtilizationPct}%
@@ -1463,13 +1463,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="text-sm font-mono tabular-nums font-semibold">
                         {(selectedGovernorSnapshot.totalMemoryBytes / 1024).toFixed(1)} KB ·{' '}
                         {selectedGovernorSnapshot.totalMemoryEntries} {__t('wpisow-o7qdrs')}{' '}</div>
-                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
                         Limit: {Math.round(selectedGovernorSnapshot.budget.maxMemoryBytes / 1024)} KB /{' '}
                         {selectedGovernorSnapshot.budget.maxMemoryEntries} {__t('wpisow-o7qdrs')}{' '}</p>
                     </div>
 
                     <div className="p-3 rounded-md border border-line bg-raised/70 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-muted-ink">
+                      <div className="flex items-center justify-between text-xs text-muted-ink">
                         <span>{__t('rezerwa-collaborative-tzggig')}</span>
                         <span className="font-mono tabular-nums font-semibold text-accent">
                           {selectedGovernorSnapshot.budget.reservePctForCollaborative}%
@@ -1478,14 +1478,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="text-sm font-mono tabular-nums font-semibold">
                         {selectedGovernorSnapshot.reservedCollaborativeTokens.toLocaleString('pl-PL')} tok
                       </div>
-                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
                         {__t('chronione-gd8n66')}{' '}{selectedGovernorSnapshot.activeCollaborativeCount} {__t('prog-jiz39o')}{' '}
                         {selectedGovernorSnapshot.triggerThresholdPct}%
                       </p>
                     </div>
 
                     <div className="p-3 rounded-md border border-line bg-raised/70 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-muted-ink">
+                      <div className="flex items-center justify-between text-xs text-muted-ink">
                         <span>{__t('aktywne-zadania-dojo-9matrl')}</span>
                         <span className="font-mono tabular-nums font-semibold text-ink">
                           {selectedGovernorSnapshot.activeDojoRunsCount} {__t('aktywnych-7m78rl')}{' '}</span>
@@ -1493,7 +1493,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="text-sm font-mono tabular-nums font-semibold">
                         {selectedGovernorSnapshot.remainingCapacityTokens.toLocaleString('pl-PL')} tok wolnych
                       </div>
-                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
                         {__t('globalnie-wstrzymane-fmb8pi')}{' '}{governorReport?.totals.pausedByGovernorCount ?? 0} {__t('obnizone-6njyz0')}{' '}
                         {governorReport?.totals.throttledWorkstreamsCount ?? 0}
                       </p>
@@ -1507,7 +1507,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-line items-end"
                 >
                   <div className="md:col-span-3 space-y-1">
-                    <label htmlFor="gov-throttle-mode" className="block text-[11px] font-medium">
+                    <label htmlFor="gov-throttle-mode" className="block text-xs font-medium">
                       {__t('tryb-ochrony-pojemnosci-ancrn5')}</label>
                     <select
                       id="gov-throttle-mode"
@@ -1523,7 +1523,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     </select>
                   </div>
                   <div className="md:col-span-2 space-y-1">
-                    <label htmlFor="gov-max-tokens" className="block text-[11px] font-medium">
+                    <label htmlFor="gov-max-tokens" className="block text-xs font-medium">
                       {__t('budzet-tokenow-yvnj6i')}</label>
                     <input
                       id="gov-max-tokens"
@@ -1536,7 +1536,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     />
                   </div>
                   <div className="md:col-span-2 space-y-1">
-                    <label htmlFor="gov-max-mem" className="block text-[11px] font-medium">
+                    <label htmlFor="gov-max-mem" className="block text-xs font-medium">
                       {__t('limit-pamieci-kb-y7xmgc')}</label>
                     <input
                       id="gov-max-mem"
@@ -1548,7 +1548,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     />
                   </div>
                   <div className="md:col-span-2 space-y-1">
-                    <label htmlFor="gov-reserve-pct" className="block text-[11px] font-medium">
+                    <label htmlFor="gov-reserve-pct" className="block text-xs font-medium">
                       {__t('rezerwa-collab-l3kvn0')}</label>
                     <input
                       id="gov-reserve-pct"
@@ -1592,7 +1592,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 {selectedGovernorSnapshot && selectedGovernorSnapshot.workstreams.length > 0 && (
                   <div className="overflow-x-auto border border-line rounded-md">
                     <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-raised text-[11px] text-muted-ink border-b border-line">
+                      <thead className="bg-raised text-xs text-muted-ink border-b border-line">
                         <tr>
                           <th className="py-2 px-3 font-medium">Agent / Workstream</th>
                           <th className="py-2 px-3 font-medium">{__t('priorytet-6zsmwr')}</th>
@@ -1609,7 +1609,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             <tr key={item.workstreamId} className="hover:bg-raised/70">
                               <td className="py-2 px-3">
                                 <div className="font-medium">{item.agentName}</div>
-                                <div className="text-[11px] font-mono text-muted-ink">
+                                <div className="text-xs font-mono text-muted-ink">
                                   @{item.agentId} · {STATUS_LABEL[item.status]}
                                 </div>
                               </td>
@@ -1622,7 +1622,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                     onChange={(e) =>
                                       void handleWorkstreamPriorityChange(wsObj, e.target.value as WorkstreamPriority)
                                     }
-                                    className="px-2 py-1 text-[11px] rounded bg-raised border border-line cursor-pointer"
+                                    className="px-2 py-1 text-xs rounded bg-raised border border-line cursor-pointer"
                                   >
                                     {Object.entries(PRIORITY_LABEL).map(([val, lbl]) => (
                                       <option key={val} value={val}>
@@ -1640,7 +1640,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                     type="button"
                                     disabled={busyKey === `ws-collab:${wsObj.id}`}
                                     onClick={() => void handleToggleWorkstreamCollab(wsObj)}
-                                    className={`px-2 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+                                    className={`px-2 py-1 text-xs font-medium rounded border cursor-pointer ${
                                       wsObj.isCollaborativeWorkflow
                                         ? 'border-accent bg-accent-soft text-accent'
                                         : 'border-line text-ink'
@@ -1658,12 +1658,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                   {(item.memoryBytes / 1024).toFixed(1)} KB ({item.memoryEntries})
                                 </div>
                                 {item.largestMemoryKey && (
-                                  <div className="text-[10px] text-muted-ink max-w-[180px] ml-auto truncate" title={item.largestMemoryKey}>
+                                  <div className="text-micro text-muted-ink max-w-[180px] ml-auto truncate" title={item.largestMemoryKey}>
                                     {item.largestMemoryKey}
                                   </div>
                                 )}
                               </td>
-                              <td className="py-2 px-3 text-[11px]">
+                              <td className="py-2 px-3 text-xs">
                                 {item.governorAction === 'paused_by_governor' ? (
                                   <span className="text-danger font-medium">
                                     {__t('wstrzymany-przez-governor-9x13ou')}</span>
@@ -1684,13 +1684,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                 {selectedGovernorSnapshot && selectedGovernorSnapshot.recentEvents.length > 0 && (
                   <div className="pt-2 border-t border-line space-y-1.5">
-                    <span className="text-[11px] font-medium text-muted-ink block">
+                    <span className="text-xs font-medium text-muted-ink block">
                       {__t('ostatnie-zdarzenia-global-resource-governor-86pk8x')}</span>
                     <div className="space-y-1 max-h-28 overflow-y-auto">
                       {selectedGovernorSnapshot.recentEvents.slice(0, 5).map((ev) => (
                         <div
                           key={ev.id}
-                          className="text-[11px] font-mono text-ink flex flex-wrap items-center justify-between gap-2 bg-raised px-2.5 py-1 rounded border border-line"
+                          className="text-xs font-mono text-ink flex flex-wrap items-center justify-between gap-2 bg-raised px-2.5 py-1 rounded border border-line"
                         >
                           <span className="truncate max-w-2xl" title={ev.reason}>
                             [{ev.action}] {ev.targetAgentId ? `@${ev.targetAgentId} · ` : ''}
@@ -1716,7 +1716,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <p className="text-xs text-ink">
                       {__t('wizualizuje-jawne-zaleznosci-pomiedzy-workstream-j1rs63')}</p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-muted-ink">
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-muted-ink">
                     <span>{__t('sciezka-krytyczna-8ywhun')}{' '}{selectedProject.dependencyAnalysis.criticalPathIds.length} {__t('etapow-d0hazj')}</span>
                     <span>{__t('waskie-gardla-s66syx')}{' '}{selectedProject.dependencyAnalysis.bottlenecks.length}</span>
                     <span
@@ -1777,7 +1777,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1">
-                        <label htmlFor="ws-agent-id" className="block text-[11px] font-medium">
+                        <label htmlFor="ws-agent-id" className="block text-xs font-medium">
                           Agent ID (np. agent-backend)
                         </label>
                         <input
@@ -1790,7 +1790,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         />
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="ws-agent-name" className="block text-[11px] font-medium">
+                        <label htmlFor="ws-agent-name" className="block text-xs font-medium">
                           {__t('nazwa-wyswietlana-toehsw')}</label>
                         <input
                           id="ws-agent-name"
@@ -1801,7 +1801,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         />
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="ws-role" className="block text-[11px] font-medium">
+                        <label htmlFor="ws-role" className="block text-xs font-medium">
                           {__t('rola-54118l')}</label>
                         <input
                           id="ws-role"
@@ -1816,7 +1816,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label htmlFor="ws-owned" className="block text-[11px] font-medium">
+                        <label htmlFor="ws-owned" className="block text-xs font-medium">
                           {__t('wylaczne-sciezki-zapisu-ownedpaths-oddzielone-t731vy')}</label>
                         <input
                           id="ws-owned"
@@ -1828,7 +1828,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         />
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="ws-readonly" className="block text-[11px] font-medium">
+                        <label htmlFor="ws-readonly" className="block text-xs font-medium">
                           {__t('sciezki-tylko-do-odczytu-readonlypaths-jfpnab')}</label>
                         <input
                           id="ws-readonly"
@@ -1843,7 +1843,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="sm:col-span-2 space-y-1">
-                        <label htmlFor="ws-goal" className="block text-[11px] font-medium">
+                        <label htmlFor="ws-goal" className="block text-xs font-medium">
                           {__t('zadanie-agenta-86svx3')}</label>
                         <input
                           id="ws-goal"
@@ -1854,7 +1854,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         />
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="ws-skill" className="block text-[11px] font-medium">
+                        <label htmlFor="ws-skill" className="block text-xs font-medium">
                           {__t('opcjonalny-skill-mcp-jqmyub')}</label>
                         <select
                           id="ws-skill"
@@ -1874,7 +1874,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
                       <div className="space-y-1">
-                        <label htmlFor="ws-priority" className="block text-[11px] font-medium">
+                        <label htmlFor="ws-priority" className="block text-xs font-medium">
                           {__t('priorytet-global-resource-governor-4r5pns')}</label>
                         <select
                           id="ws-priority"
@@ -1899,9 +1899,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </label>
                       </div>
                       <div className="space-y-1">
-                        <span className="block text-[11px] font-medium">{__t('zalezy-od-workstreamow-upstream-p2p4ha')}</span>
+                        <span className="block text-xs font-medium">{__t('zalezy-od-workstreamow-upstream-p2p4ha')}</span>
                         {selectedProject.workstreams.filter((w) => w.id !== editingWsId).length === 0 ? (
-                          <p className="text-[11px] text-muted-ink">{__t('brak-innych-workstreamow-w-projekcie-5i0zkg')}</p>
+                          <p className="text-xs text-muted-ink">{__t('brak-innych-workstreamow-w-projekcie-5i0zkg')}</p>
                         ) : (
                           <div className="flex flex-wrap gap-2">
                             {selectedProject.workstreams
@@ -1911,7 +1911,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 return (
                                   <label
                                     key={peer.id}
-                                    className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-mono rounded border border-line bg-surface cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-mono rounded border border-line bg-surface cursor-pointer"
                                   >
                                     <input
                                       type="checkbox"
@@ -1958,10 +1958,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-xs font-semibold truncate">{ws.agentName}</span>
-                              <span className="text-[11px] font-mono text-muted-ink">@{ws.agentId}</span>
+                              <span className="text-xs font-mono text-muted-ink">@{ws.agentId}</span>
                               {wsReview && (
                                 <span
-                                  className={`px-1.5 py-0.5 text-[10px] font-mono rounded border ${
+                                  className={`px-1.5 py-0.5 text-micro font-mono rounded border ${
                                     wsReview.status === 'approved'
                                       ? 'border-ok/40 bg-ok/10 text-ok font-semibold'
                                       : wsReview.status === 'rejected'
@@ -1973,7 +1973,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-muted-ink">
+                            <p className="text-xs text-muted-ink">
                               {ws.role} {__t('priorytet-wbqx80')}{' '}{PRIORITY_LABEL[ws.priority]}
                               {ws.isCollaborativeWorkflow ? __t('chroniony-collab-rjtb18') : ''}
                             </p>
@@ -1984,7 +1984,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             value={ws.status}
                             disabled={busyKey === `ws-status:${ws.id}`}
                             onChange={(e) => void handleWorkstreamStatusChange(ws, e.target.value as WorkstreamStatus)}
-                            className={`px-2 py-1 text-[11px] font-medium rounded border cursor-pointer ${STATUS_CLASS[ws.status]}`}
+                            className={`px-2 py-1 text-xs font-medium rounded border cursor-pointer ${STATUS_CLASS[ws.status]}`}
                           >
                             {Object.entries(STATUS_LABEL).map(([val, label]) => (
                               <option key={val} value={val}>
@@ -1995,7 +1995,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
 
                         {ws.governorAction !== 'none' && (
-                          <div className="p-2 rounded border border-warn bg-warn-soft/70 text-[11px] text-warn flex items-center gap-1.5">
+                          <div className="p-2 rounded border border-warn bg-warn-soft/70 text-xs text-warn flex items-center gap-1.5">
                             <Cpu className="w-3.5 h-3.5 shrink-0" />
                             <span>
                               {ws.governorNote ??
@@ -2007,14 +2007,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         )}
 
                         {usage && (
-                          <div className="text-[11px] font-mono tabular-nums text-muted-ink">
+                          <div className="text-xs font-mono tabular-nums text-muted-ink">
                             {__t('zasoby-kvq85j')}{' '}{usage.tokensUsed.toLocaleString('pl-PL')} tok ·{' '}
                             {(usage.memoryBytes / 1024).toFixed(1)} KB ({usage.memoryEntries} {__t('wpisow-pamieci-jsh5o3')}{' '}</div>
                         )}
 
                         <p className="text-xs text-ink leading-relaxed">{ws.goal}</p>
 
-                        <div className="space-y-1.5 text-[11px]">
+                        <div className="space-y-1.5 text-xs">
                           <div>
                             <span className="font-medium text-ok block mb-1">
                               {__t('wylaczny-zapis-ownedpaths-9ptaof')}</span>
@@ -2052,7 +2052,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
 
                         {(ws.progressNote || ws.boundSessionId || ws.lastRunId) && (
-                          <div className="pt-2 border-t border-line text-[11px] space-y-1">
+                          <div className="pt-2 border-t border-line text-xs space-y-1">
                             {ws.progressNote && (
                               <p className="text-ink">{__t('postep-lzgxik')}{' '}{ws.progressNote}</p>
                             )}
@@ -2088,7 +2088,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             type="button"
                             disabled={busyKey === `launch:${ws.id}`}
                             onClick={() => void handleLaunchWorkstreamInDojo(ws)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                           >
                             <Play className="w-3 h-3" />
                             {busyKey === `launch:${ws.id}` ? 'Uruchamianie…' : __t('uruchom-w-dojo-kh0n3j')}
@@ -2096,13 +2096,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <button
                             type="button"
                             onClick={() => handleSendWorkstreamDraftToDojo(ws)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                           >
                             {__t('szkic-bj29vt')}</button>
                           <button
                             type="button"
                             onClick={() => prefillPeerReviewFormForWorkstream(ws)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-accent bg-accent-soft/70 text-accent hover:bg-accent-soft cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-accent bg-accent-soft/70 text-accent hover:bg-accent-soft cursor-pointer"
                           >
                             <ShieldCheck className="w-3 h-3" />
                             Plan Peer Review
@@ -2110,14 +2110,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <button
                             type="button"
                             onClick={() => void handleCopyAgentBrief(ws)}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                           >
                             {copiedId === ws.id ? <Check className="w-3 h-3 text-ok" /> : <Copy className="w-3 h-3" />}
                             {copiedId === ws.id ? __t('skopiowano-qkqmur') : 'Brief MCP'}
                           </button>
                         </div>
 
-                        <div className="flex items-center gap-2 text-[11px]">
+                        <div className="flex items-center gap-2 text-xs">
                           <button
                             type="button"
                             onClick={() => openEditWorkstreamForm(ws)}
@@ -2203,12 +2203,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <h4 className="text-xs font-semibold flex items-center gap-1.5">
                             <ShieldCheck className="w-3.5 h-3.5 text-accent" />
                             {__t('zglos-plan-zadan-workstreamu-do-j96lns')}{' '}</h4>
-                          <p className="text-[11px] text-muted-ink">
+                          <p className="text-xs text-muted-ink">
                             {__t('przed-wykonaniem-operacji-w-poligonie-y79wvr')}</p>
                         </div>
 
                         <div className="space-y-1">
-                          <label htmlFor="pr-ws-select" className="block text-[11px] font-medium">
+                          <label htmlFor="pr-ws-select" className="block text-xs font-medium">
                             {__t('workstream-agent-zglaszajacy-plan-kjfba6')}</label>
                           <select
                             id="pr-ws-select"
@@ -2234,7 +2234,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <div className="sm:col-span-2 space-y-1">
-                            <label htmlFor="pr-plan-title" className="block text-[11px] font-medium">
+                            <label htmlFor="pr-plan-title" className="block text-xs font-medium">
                               {__t('tytul-planu-zadan-izcsxd')}</label>
                             <input
                               id="pr-plan-title"
@@ -2246,7 +2246,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="pr-req-approvals" className="block text-[11px] font-medium">
+                            <label htmlFor="pr-req-approvals" className="block text-xs font-medium">
                               {__t('wymagane-podpisy-afpyuy')}</label>
                             <input
                               id="pr-req-approvals"
@@ -2261,7 +2261,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
 
                         <div className="space-y-1">
-                          <label htmlFor="pr-plan-summary" className="block text-[11px] font-medium">
+                          <label htmlFor="pr-plan-summary" className="block text-xs font-medium">
                             {__t('podsumowanie-i-zalozenia-architektoniczne-d1lhyh')}</label>
                           <textarea
                             id="pr-plan-summary"
@@ -2274,7 +2274,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
 
                         <div className="space-y-1">
-                          <label htmlFor="pr-target-paths" className="block text-[11px] font-medium">
+                          <label htmlFor="pr-target-paths" className="block text-xs font-medium">
                             {__t('planowane-sciezki-zapisu-w-dojo-2av7l0')}</label>
                           <input
                             id="pr-target-paths"
@@ -2287,7 +2287,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
 
                         <div className="space-y-1">
-                          <label htmlFor="pr-steps-raw" className="block text-[11px] font-medium">
+                          <label htmlFor="pr-steps-raw" className="block text-xs font-medium">
                             {__t('kroki-wykonawcze-1-w-linii-r3giws')}{' '}<code className="font-mono">{__t('akcja-narzedzie-mcp-sciezka-oczekiwany-f0q2lw')}</code>)
                           </label>
                           <textarea
@@ -2295,7 +2295,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             rows={4}
                             value={prStepsRaw}
                             onChange={(e) => setPrStepsRaw(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-[11px] font-mono rounded bg-surface border border-line"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-surface border border-line"
                           />
                         </div>
 
@@ -2316,7 +2316,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             <ShieldCheck className="w-6 h-6 text-muted-ink mx-auto" />
                             <p className="text-xs font-medium text-ink">
                               {__t('brak-zgloszonych-planow-zadan-do-jsqhd0')}</p>
-                            <p className="text-[11px] text-muted-ink max-w-md mx-auto">
+                            <p className="text-xs text-muted-ink max-w-md mx-auto">
                               {__t('wybierz-workstream-po-lewej-stronie-jr3ms7')}</p>
                           </div>
                         ) : (
@@ -2342,11 +2342,11 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                       <span className="font-semibold text-ink">
                                         {rev.planTitle}
                                       </span>
-                                      <span className="text-[11px] font-mono text-muted-ink">
+                                      <span className="text-xs font-mono text-muted-ink">
                                         v{rev.version} {__t('autor-obv6u5')}{rev.authorAgentId}
                                       </span>
                                       <span
-                                        className={`px-2 py-0.5 text-[10px] font-mono rounded border ${
+                                        className={`px-2 py-0.5 text-micro font-mono rounded border ${
                                           rev.status === 'approved'
                                             ? 'border-ok/40 bg-ok/15 text-ok font-semibold'
                                             : rev.status === 'rejected'
@@ -2361,60 +2361,60 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                     <p className="text-ink mt-1">{rev.planSummary}</p>
                                   </div>
 
-                                  <div className="text-right font-mono text-[11px]">
+                                  <div className="text-right font-mono text-xs">
                                     <div className="font-semibold text-accent">
                                       {__t('jakosc-logiki-mbkrd9')}{' '}{rev.logicQualityScorePct}%
                                     </div>
-                                    <div className="text-[10px] text-muted-ink">
+                                    <div className="text-micro text-muted-ink">
                                       Plan SHA-256: {rev.planSha256.slice(0, 12)}…
                                     </div>
                                   </div>
                                 </div>
 
                                 {rev.approvalReceiptSha256 && (
-                                  <div className="p-2 rounded bg-ok/10 border border-ok/30 text-[11px] font-mono text-ok flex items-center justify-between gap-2">
+                                  <div className="p-2 rounded bg-ok/10 border border-ok/30 text-xs font-mono text-ok flex items-center justify-between gap-2">
                                     <span>
                                       {__t('odblokowano-wykonanie-w-dojo-approval-ii8t01')}{' '}
                                       {rev.approvalReceiptSha256.slice(0, 24)}…
                                     </span>
-                                    <span className="text-[10px] uppercase font-bold">DOJO READY</span>
+                                    <span className="text-micro uppercase font-bold">DOJO READY</span>
                                   </div>
                                 )}
 
                                 {/* Detected Dojo Conflicts */}
                                 {rev.detectedConflicts.length > 0 ? (
                                   <div className="p-3 rounded border border-warn bg-warn-soft/70 space-y-1.5">
-                                    <div className="font-semibold text-[11px] text-warn flex items-center gap-1.5">
+                                    <div className="font-semibold text-xs text-warn flex items-center gap-1.5">
                                       <ShieldAlert className="w-3.5 h-3.5" />
                                       {__t('detektor-konfliktow-dojo-przed-wykonaniem-ag7qxk')}{rev.detectedConflicts.length}):
                                     </div>
                                     {rev.detectedConflicts.map((c) => (
-                                      <div key={c.id} className="text-[11px] space-y-0.5 pl-2 border-l-2 border-warn">
+                                      <div key={c.id} className="text-xs space-y-0.5 pl-2 border-l-2 border-warn">
                                         <div className="font-mono font-semibold text-warn">
                                           [{c.severity.toUpperCase()} · {c.kind}] {c.targetPathOrResource}
                                         </div>
                                         <p className="text-ink">{c.description}</p>
-                                        <p className="text-[10px] text-muted-ink">
+                                        <p className="text-micro text-muted-ink">
                                           {__t('rekomendacja-89hpn3')}{' '}{c.remediationHint}
                                         </p>
                                       </div>
                                     ))}
                                   </div>
                                 ) : (
-                                  <div className="p-2 rounded border border-ok-soft bg-ok-soft/40 text-[11px] text-ok">
+                                  <div className="p-2 rounded border border-ok-soft bg-ok-soft/40 text-xs text-ok">
                                     {__t('brak-kolizji-sciezek-zapisu-ani-ro3tnb')}</div>
                                 )}
 
                                 {/* Proposed Steps */}
                                 <div className="space-y-1">
-                                  <span className="text-[11px] font-semibold text-ink">
+                                  <span className="text-xs font-semibold text-ink">
                                     {__t('proponowane-kroki-wykonawcze-0nb8a7')}{rev.proposedSteps.length}):
                                   </span>
                                   <div className="space-y-1">
                                     {rev.proposedSteps.map((st) => (
                                       <div
                                         key={st.stepNumber}
-                                        className="p-2 rounded bg-surface border border-line flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                                        className="p-2 rounded bg-surface border border-line flex flex-wrap items-center justify-between gap-2 text-xs"
                                       >
                                         <div>
                                           <span className="font-mono font-semibold text-accent">
@@ -2423,7 +2423,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                           </span>{' '}
                                           <span>{st.action}</span>
                                         </div>
-                                        <span className="text-[10px] font-mono text-muted-ink">
+                                        <span className="text-micro font-mono text-muted-ink">
                                           {__t('cel-4qyytv')}{' '}{st.expectedOutcome}
                                         </span>
                                       </div>
@@ -2434,13 +2434,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 {/* Recorded Peer Sign-Offs */}
                                 {rev.signOffs.length > 0 && (
                                   <div className="space-y-1 pt-2 border-t border-line">
-                                    <span className="text-[11px] font-semibold text-ink">
+                                    <span className="text-xs font-semibold text-ink">
                                       {__t('podpisy-peer-review-vi3l6z')}{rev.signOffs.length}):
                                     </span>
                                     {rev.signOffs.map((sig) => (
                                       <div
                                         key={sig.id}
-                                        className="p-2 rounded bg-surface border border-line text-[11px] space-y-0.5"
+                                        className="p-2 rounded bg-surface border border-line text-xs space-y-0.5"
                                       >
                                         <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
                                           <span className="font-semibold">
@@ -2458,7 +2458,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                             </span>{' '}
                                             ({sig.logicQualityRatingPct}%)
                                           </span>
-                                          <span className="text-[10px] text-muted-ink">
+                                          <span className="text-micro text-muted-ink">
                                             sig: {sig.signatureSha256.slice(0, 14)}…
                                           </span>
                                         </div>
@@ -2481,7 +2481,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                             [rev.id]: e.target.value,
                                           }))
                                         }
-                                        className="w-full px-2 py-1 text-[11px] font-mono rounded bg-surface border border-line"
+                                        className="w-full px-2 py-1 text-xs font-mono rounded bg-surface border border-line"
                                       >
                                         {peerCandidates.map((p) => (
                                           <option key={p.id} value={p.agentId}>
@@ -2503,13 +2503,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                           }))
                                         }
                                         placeholder={__t('komentarz-weryfikacyjny-recenzenta-np-brak-xfh700')}
-                                        className="w-full px-2.5 py-1 text-[11px] rounded bg-surface border border-line"
+                                        className="w-full px-2.5 py-1 text-xs rounded bg-surface border border-line"
                                       />
                                     </div>
                                   </div>
 
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <label className="inline-flex items-center gap-1.5 text-[11px] text-ink cursor-pointer">
+                                    <label className="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer">
                                       <input
                                         type="checkbox"
                                         checked={prAutoResolveByReviewId[rev.id] ?? true}
@@ -2527,21 +2527,21 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                         type="button"
                                         disabled={busyKey === `signoff:${rev.id}`}
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'approved')}
-                                        className="px-2.5 py-1 text-[11px] font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                                        className="px-2.5 py-1 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                                       >
                                         {__t('podpisz-i-zatwierdz-approve-sha-b3kkwt')}</button>
                                       <button
                                         type="button"
                                         disabled={busyKey === `signoff:${rev.id}`}
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'changes_requested')}
-                                        className="px-2.5 py-1 text-[11px] rounded border border-warn text-warn hover:bg-warn/10 disabled:opacity-50 cursor-pointer"
+                                        className="px-2.5 py-1 text-xs rounded border border-warn text-warn hover:bg-warn/10 disabled:opacity-50 cursor-pointer"
                                       >
                                         {__t('wymagaj-zmian-7g139s')}</button>
                                       <button
                                         type="button"
                                         disabled={busyKey === `signoff:${rev.id}`}
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'rejected')}
-                                        className="px-2.5 py-1 text-[11px] rounded border border-danger text-danger hover:bg-danger/10 disabled:opacity-50 cursor-pointer"
+                                        className="px-2.5 py-1 text-xs rounded border border-danger text-danger hover:bg-danger/10 disabled:opacity-50 cursor-pointer"
                                       >
                                         {__t('odrzuc-ygdgqm')}</button>
                                     </div>
@@ -2560,7 +2560,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <form onSubmit={(e) => void handlePublishContract(e)} className="lg:col-span-5 space-y-3">
                         <h4 className="text-xs font-semibold">{__t('opublikuj-kontrakt-specyfikacje-dla-zespolu-sbgmbd')}</h4>
                         <div className="space-y-1">
-                          <label htmlFor="ctr-name" className="block text-[11px] font-medium">
+                          <label htmlFor="ctr-name" className="block text-xs font-medium">
                             {__t('nazwa-kontraktu-h2cm9j')}</label>
                           <input
                             id="ctr-name"
@@ -2574,7 +2574,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
-                            <label htmlFor="ctr-kind" className="block text-[11px] font-medium">
+                            <label htmlFor="ctr-kind" className="block text-xs font-medium">
                               {__t('typ-893bfe')}</label>
                             <select
                               id="ctr-kind"
@@ -2590,7 +2590,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             </select>
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="ctr-status" className="block text-[11px] font-medium">
+                            <label htmlFor="ctr-status" className="block text-xs font-medium">
                               {__t('status-03pd73')}</label>
                             <select
                               id="ctr-status"
@@ -2607,7 +2607,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
-                            <label htmlFor="ctr-owner" className="block text-[11px] font-medium">
+                            <label htmlFor="ctr-owner" className="block text-xs font-medium">
                               {__t('wlasciciel-agent-id-gc34m2')}</label>
                             <input
                               id="ctr-owner"
@@ -2618,7 +2618,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="ctr-consumers" className="block text-[11px] font-medium">
+                            <label htmlFor="ctr-consumers" className="block text-xs font-medium">
                               Odbiorcy
                             </label>
                             <input
@@ -2631,7 +2631,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <label htmlFor="ctr-summary" className="block text-[11px] font-medium">
+                          <label htmlFor="ctr-summary" className="block text-xs font-medium">
                             {__t('tresc-kontraktu-zapisywana-tez-do-4v0qt6')}</label>
                           <textarea
                             id="ctr-summary"
@@ -2665,19 +2665,19 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                   <span className="font-semibold">{c.name}</span>
-                                  <span className="text-[11px] font-mono text-accent">
+                                  <span className="text-xs font-mono text-accent">
                                     v{c.version} · {c.kind}
                                   </span>
                                 </div>
-                                <span className="text-[11px] font-mono text-muted-ink">
+                                <span className="text-xs font-mono text-muted-ink">
                                   {c.status} · {c.ownerAgentId} ➔ {c.consumerAgentIds.join(', ')}
                                 </span>
                               </div>
-                              <pre tabIndex={0} className="p-2 rounded bg-surface border border-line text-[11px] font-mono whitespace-pre-wrap break-words">
+                              <pre tabIndex={0} className="p-2 rounded bg-surface border border-line text-xs font-mono whitespace-pre-wrap break-words">
                                 {c.summary}
                               </pre>
                               {c.memoryKey && (
-                                <p className="text-[10px] font-mono text-muted-ink">MCP Memory key: {c.memoryKey}</p>
+                                <p className="text-micro font-mono text-muted-ink">MCP Memory key: {c.memoryKey}</p>
                               )}
                             </div>
                           ))
@@ -2692,7 +2692,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <h4 className="text-xs font-semibold">{__t('wyslij-dyrektywe-lub-handoff-do-7kt6r2')}</h4>
                         <div className="grid grid-cols-3 gap-2">
                           <div className="space-y-1">
-                            <label htmlFor="msg-from" className="block text-[11px] font-medium">
+                            <label htmlFor="msg-from" className="block text-xs font-medium">
                               Od
                             </label>
                             <input
@@ -2704,7 +2704,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="msg-to" className="block text-[11px] font-medium">
+                            <label htmlFor="msg-to" className="block text-xs font-medium">
                               Do (Agent ID / all)
                             </label>
                             <input
@@ -2716,7 +2716,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="msg-kind" className="block text-[11px] font-medium">
+                            <label htmlFor="msg-kind" className="block text-xs font-medium">
                               Rodzaj
                             </label>
                             <select
@@ -2734,7 +2734,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <label htmlFor="msg-paths" className="block text-[11px] font-medium">
+                          <label htmlFor="msg-paths" className="block text-xs font-medium">
                             {__t('powiazane-sciezki-opcjonalnie-bp7cqe')}</label>
                           <input
                             id="msg-paths"
@@ -2746,7 +2746,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           />
                         </div>
                         <div className="space-y-1">
-                          <label htmlFor="msg-content" className="block text-[11px] font-medium">
+                          <label htmlFor="msg-content" className="block text-xs font-medium">
                             {__t('tresc-wiadomosci-l2qcbf')}</label>
                           <textarea
                             id="msg-content"
@@ -2775,7 +2775,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 : 'border-warn bg-warn-soft/50'
                             }`}
                           >
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                               <span>
                                 <strong>{m.fromAgent}</strong> ➔ <strong>{m.toAgent}</strong> [{m.kind}]
                               </span>
@@ -2783,7 +2783,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             </div>
                             <p className="text-ink">{m.content}</p>
                             {m.relatedPaths.length > 0 && (
-                              <p className="text-[11px] font-mono text-muted-ink">
+                              <p className="text-xs font-mono text-muted-ink">
                                 {__t('sciezki-qszlu6')}{' '}{m.relatedPaths.join(', ')}
                               </p>
                             )}
@@ -2793,7 +2793,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                   type="button"
                                   disabled={busyKey === `resolve:${m.id}`}
                                   onClick={() => void handleResolveMessage(m.id, false)}
-                                  className="px-2.5 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer"
+                                  className="px-2.5 py-1 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                                 >
                                   {__t('oznacz-jako-obsluzone-rzjz74')}</button>
                                 {m.kind === 'request_access' && m.relatedPaths.length > 0 && (
@@ -2801,14 +2801,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                     type="button"
                                     disabled={busyKey === `resolve:${m.id}`}
                                     onClick={() => void handleResolveMessage(m.id, true)}
-                                    className="px-2.5 py-1 text-[11px] font-medium rounded bg-ok hover:bg-ok text-on-accent cursor-pointer"
+                                    className="px-2.5 py-1 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent cursor-pointer"
                                   >
                                     {__t('przyznaj-dostep-i-przenies-wlasnosc-23u5dl')}</button>
                                 )}
                               </div>
                             )}
                             {m.resolvedNote && (
-                              <p className="text-[11px] text-ok">
+                              <p className="text-xs text-ok">
                                 ✓ {m.resolvedNote}
                               </p>
                             )}
@@ -2829,14 +2829,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             key={col.id}
                             className="p-3.5 rounded-md border border-danger-soft bg-danger-soft/60 text-xs space-y-1"
                           >
-                            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
                               <span className="font-semibold text-danger">
                                 {__t('zablokowano-2o3g2c')}{' '}{col.actorAgent} → {col.tool}({col.targetPath})
                               </span>
                               <span className="text-muted-ink">{formatTimestamp(col.ts)}</span>
                             </div>
                             <p className="text-ink">{col.resolutionHint}</p>
-                            <p className="text-[10px] font-mono text-muted-ink">
+                            <p className="text-micro font-mono text-muted-ink">
                               {__t('sesja-sprawcy-prd5cy')}{' '}{col.actorSessionId} {__t('wlasciciel-blokady-7c5e3k')}{' '}{col.ownerAgentId}
                             </p>
                           </div>

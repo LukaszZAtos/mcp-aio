@@ -15,6 +15,8 @@ import {
 import { useEffect, useState } from 'react'
 
 import { apiRequest, copyTextSafe, formatRelativeSeconds } from '../lib/api'
+import { ClampedText } from '../components/ClampedText'
+import { RouteStates } from '../components/RouteStates'
 import type {
   AgentExecutiveSummaryReport,
   DojoRunPrefillDraft,
@@ -94,30 +96,18 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
   }
 
   if (loading && !data) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-24 rounded-lg bg-surface border border-line animate-pulse" />
-          ))}
-        </div>
-        <div className="h-64 rounded-lg bg-surface border border-line animate-pulse" />
-      </div>
-    )
+    return <RouteStates kind="loading" rows={6} />
   }
 
   if (error && !data) {
     return (
-      <div role="alert" className="p-6 rounded-lg bg-surface border border-danger">
-        <h2 className="text-base font-semibold text-danger mb-1">{__t('nie-udalo-sie-pobrac-stanu-86ja6t')}</h2>
-        <p className="text-sm text-ink mb-4">{error}</p>
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="px-4 py-2 text-xs font-medium rounded-md bg-accent text-on-accent hover:bg-accent transition-colors cursor-pointer"
-        >
-          {__t('ponow-probe-pobrania-e0ozba')}</button>
-      </div>
+      <RouteStates
+        kind="error"
+        title={__t('nie-udalo-sie-pobrac-stanu-86ja6t')}
+        body={error}
+        onRetry={onRefresh}
+        retryLabel={__t('ponow-probe-pobrania-e0ozba')}
+      />
     )
   }
 
@@ -184,7 +174,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
     : data.endpoints.stdioSnippet.trim()
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {data.demo && (
         <div
           data-testid="overview-demo-badge"
@@ -205,7 +195,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
       {/* Pending approvals or missing Gemini key operational callouts */}
       {data.counts.pendingApprovals > 0 && (
-        <div className="p-4 rounded-lg bg-warn-soft/80 border border-warn flex flex-wrap items-center justify-between gap-4">
+        <div data-card="callout" className="p-4 rounded-lg bg-warn-soft/80 border border-warn flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <ShieldAlert className="w-5 h-5 text-warn shrink-0" />
             <div>
@@ -245,8 +235,8 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       )}
 
       {/* Analytical KPI Strip — each answers a concrete operational question */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-lg bg-surface border border-line">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div data-card="metric" className="p-4 rounded-lg bg-surface border border-line">
           <p className="text-xs text-muted-ink mb-1">{__t('zarejestrowane-narzedzia-mcp-yhfsq5')}</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.totalTools}</span>
@@ -268,7 +258,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           )}
         </div>
 
-        <div className="p-4 rounded-lg bg-surface border border-line">
+        <div data-card="metric" className="p-4 rounded-lg bg-surface border border-line">
           <p className="text-xs text-muted-ink mb-1">{__t('biblioteka-skilli-i-skutecznosc-evali-ouffyn')}</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.skills}</span>
@@ -285,7 +275,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           </button>
         </div>
 
-        <div className="p-4 rounded-lg bg-surface border border-line">
+        <div data-card="metric" className="p-4 rounded-lg bg-surface border border-line">
           <p className="text-xs text-muted-ink mb-1">{__t('slady-sesji-i-bledy-wykonania-lctx1j')}</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.traces.events}</span>
@@ -301,7 +291,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           </button>
         </div>
 
-        <div className="p-4 rounded-lg bg-surface border border-line">
+        <div data-card="metric" className="p-4 rounded-lg bg-surface border border-line">
           <p className="text-xs text-muted-ink mb-1">{__t('graf-wiedzy-i-pamiec-trwala-79m91u')}</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.memories}</span>
@@ -362,25 +352,25 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           {/* Executive Summary KPI Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-raised border border-line text-xs">
             <div>
-              <span className="text-[11px] text-muted-ink block">{__t('srednia-redukcja-tokenow-3lkady')}</span>
+              <span className="text-xs text-muted-ink block">{__t('srednia-redukcja-tokenow-3lkady')}</span>
               <span className="text-base font-bold font-mono tabular-nums text-ok">
                 -{execSummary.teamSummary.avgTokenReductionPct}%
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-muted-ink block">{__t('srednia-redukcja-latencji-ozt6n5')}</span>
+              <span className="text-xs text-muted-ink block">{__t('srednia-redukcja-latencji-ozt6n5')}</span>
               <span className="text-base font-bold font-mono tabular-nums text-ok">
                 -{execSummary.teamSummary.avgLatencyReductionPct}%
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-muted-ink block">{__t('wzrost-skutecznosci-success-lift-44qg9s')}</span>
+              <span className="text-xs text-muted-ink block">{__t('wzrost-skutecznosci-success-lift-44qg9s')}</span>
               <span className="text-base font-bold font-mono tabular-nums text-accent">
                 +{execSummary.teamSummary.avgSuccessRateLiftPct}%
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-muted-ink block">{__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')}</span>
+              <span className="text-xs text-muted-ink block">{__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')}</span>
               <span className="text-base font-bold font-mono tabular-nums text-ink">
                 {execSummary.teamSummary.estimatedTeamTokensSavedPer100Runs.toLocaleString('pl-PL')} tok
               </span>
@@ -395,7 +385,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-ok">
                   {__t('top-3-zwyciestwa-efektywnosciowe-2wxjr1')}{execSummary.topEfficiencyWins.length})
                 </h3>
-                <span className="text-[11px] font-mono text-muted-ink">
+                <span className="text-xs font-mono text-muted-ink">
                   {__t('zweryfikowane-przed-po-w-sladach-j43gwk')}</span>
               </div>
 
@@ -404,7 +394,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   <div key={win.id} className="p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-muted-ink">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono text-muted-ink">
                           <span className="font-bold text-ok">
                             #{win.rank}
                           </span>
@@ -426,7 +416,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                       {win.summary}
                     </p>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-mono tabular-nums">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-ok font-semibold">
                           {__t('tokeny-122hca')}{win.tokenSavingsPct}% (-{win.tokensSavedPerRun.toLocaleString('pl-PL')} tok/run)
@@ -459,14 +449,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-warn">
                   {__t('3-natychmiastowe-szanse-rozwoju-skilli-jkt0zm')}{execSummary.immediateSkillOpportunities.length})
                 </h3>
-                <span className="text-[11px] font-mono text-muted-ink">
+                <span className="text-xs font-mono text-muted-ink">
                   {__t('dla-biezacego-zespolu-agentow-x1smd4')}</span>
               </div>
 
               <div className="divide-y divide-line border border-line rounded-md">
                 {execSummary.immediateSkillOpportunities.map((opp) => (
-                  <div key={opp.id} className="p-4 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                  <div key={opp.id} data-card="opportunity" className="space-y-2 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className={`font-bold uppercase ${
@@ -492,20 +482,23 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                       </span>
                     </div>
 
-                    <p className="text-sm font-semibold text-ink">
+                    {/* A card title is 16px and never more than two lines. */}
+                    <p className="line-clamp-2 text-h2 font-medium text-ink">
                       {opp.title}
                     </p>
 
-                    <p className="text-xs text-ink">
-                      <strong className="text-ink">{__t('obserwacja-y0kfi8')}</strong> {opp.observation}
+                    <p className="text-body text-ink">
+                      <strong className="text-ink">{__t('obserwacja-y0kfi8')}</strong>{' '}
+                      <ClampedText lines={3}>{opp.observation}</ClampedText>
                     </p>
 
-                    <p className="text-xs text-ink">
-                      <strong>{__t('rekomendacja-89hpn3')}</strong> {opp.recommendedAction}
+                    <p className="text-body text-ink">
+                      <strong>{__t('rekomendacja-89hpn3')}</strong>{' '}
+                      <ClampedText lines={3}>{opp.recommendedAction}</ClampedText>
                     </p>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span className="text-[11px] font-mono text-muted-ink truncate max-w-xs">
+                      <span className="text-xs font-mono text-muted-ink truncate max-w-xs">
                         {__t('agenci-6pf5i0')}{' '}{opp.targetAgents.join(', ')}
                       </span>
 
@@ -521,9 +514,9 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                               sourceLabel: `Executive Summary (#${opp.rank}: ${opp.skillSlug})`,
                             })
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent cursor-pointer"
+                          className="inline-flex h-7 items-center gap-1 rounded-sm bg-accent px-2 text-label font-medium text-on-accent hover:bg-accent cursor-pointer"
                         >
-                          <Play className="w-3 h-3" />
+                          <Play className="h-3 w-3" />
                           {__t('wdroz-w-poligonie-dojo-ag7ouk')}{' '}</button>
                       </div>
                     </div>
@@ -539,7 +532,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 space-y-6">
           {/* Recent Agent Runs */}
-          <section className="bg-surface border border-line rounded-lg">
+          <section data-card="panel" className="bg-surface border border-line rounded-lg">
             <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-sm font-semibold">{__t('ostatnie-procesy-poligonu-agent-runs-3z4s9c')}</h2>
@@ -582,7 +575,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           </section>
 
           {/* Recent Reflections & Shared Tasks */}
-          <section className="bg-surface border border-line rounded-lg">
+          <section data-card="panel" className="bg-surface border border-line rounded-lg">
             <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-sm font-semibold">{__t('ostatnie-wnioski-z-refleksji-lessons-lc1epw')}</h2>

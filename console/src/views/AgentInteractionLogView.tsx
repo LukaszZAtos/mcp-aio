@@ -164,7 +164,7 @@ export function AgentInteractionLogView({
           <div className="lg:col-span-4">
             <label
               htmlFor="ilog-collab-select"
-              className="block text-[11px] font-medium text-ink mb-1"
+              className="block text-xs font-medium text-ink mb-1"
             >
               {__t('collaboration-id-sesja-alpha-beta-0zua3w')}</label>
             <div className="flex items-center gap-1.5">
@@ -195,7 +195,7 @@ export function AgentInteractionLogView({
           <div className="lg:col-span-2">
             <label
               htmlFor="ilog-project-select"
-              className="block text-[11px] font-medium text-ink mb-1"
+              className="block text-xs font-medium text-ink mb-1"
             >
               {__t('projekt-orkiestratora-zi0oc0')}</label>
             <select
@@ -216,7 +216,7 @@ export function AgentInteractionLogView({
           <div className="lg:col-span-2">
             <label
               htmlFor="ilog-kind-select"
-              className="block text-[11px] font-medium text-ink mb-1"
+              className="block text-xs font-medium text-ink mb-1"
             >
               {__t('typ-zdarzenia-c52rfm')}</label>
             <select
@@ -237,7 +237,7 @@ export function AgentInteractionLogView({
           <div className="lg:col-span-2">
             <label
               htmlFor="ilog-speaker-input"
-              className="block text-[11px] font-medium text-ink mb-1"
+              className="block text-xs font-medium text-ink mb-1"
             >
               Agent / Nadawca
             </label>
@@ -254,7 +254,7 @@ export function AgentInteractionLogView({
           <div className="lg:col-span-2 flex flex-col justify-end">
             <label
               htmlFor="ilog-search-input"
-              className="block text-[11px] font-medium text-ink mb-1"
+              className="block text-xs font-medium text-ink mb-1"
             >
               {__t('szukaj-w-tresci-i-kluczach-gar408')}</label>
             <div className="flex items-center gap-1.5">
@@ -340,9 +340,9 @@ export function AgentInteractionLogView({
                   <div className="text-xs font-semibold truncate text-ink" title={ab.agent}>
                     {ab.agent}
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-ink">
+                  <div className="text-xs font-mono tabular-nums text-ink">
                     {ab.turns} {__t('tur-wf8flx')}{' '}{ab.toolCalls} {__t('narzedzi-ezhd11')}{' '}{ab.handoffs} {__t('podzialow-handoff-wq2ohh')}{' '}</div>
-                  <div className="text-[11px] font-mono tabular-nums text-ink">
+                  <div className="text-xs font-mono tabular-nums text-ink">
                     {ab.memoryShares} {__t('zapisow-pamieci-aopwcr')}{' '}{ab.tokens.toLocaleString()} tok.
                     {ab.errors > 0 ? __t('0-bledow-puhmz5', { 0: ab.errors }) : ''}
                   </div>
@@ -352,7 +352,7 @@ export function AgentInteractionLogView({
           )}
 
           {(data.summary.sharedMemoryKeys.length > 0 || data.summary.partitionPaths.length > 0) && (
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-[11px] text-ink pt-1">
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-ink pt-1">
               {data.summary.sharedMemoryKeys.length > 0 && (
                 <div className="min-w-0">
                   <span className="font-medium text-ink">{__t('wspoldzielone-klucze-pamieci-9pkbdg')}</span>
@@ -399,7 +399,7 @@ export function AgentInteractionLogView({
           ) : (
             <div className="overflow-x-auto max-h-[620px] overflow-y-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-raised border-b border-line text-[11px] uppercase tracking-wider text-muted-ink">
+                <thead className="sticky top-0 bg-raised border-b border-line text-xs uppercase tracking-wider text-muted-ink">
                   <tr>
                     <th className="py-2.5 px-3 font-medium">{__t('czas-xlq0t4')}</th>
                     <th className="py-2.5 px-3 font-medium">{__t('przeplyw-agentow-jdjj2n')}</th>
@@ -425,7 +425,7 @@ export function AgentInteractionLogView({
                             : 'hover:bg-raised'
                         }`}
                       >
-                        <td className="py-2.5 px-3 font-mono tabular-nums text-[11px] text-muted-ink whitespace-nowrap align-top">
+                        <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-muted-ink whitespace-nowrap align-top">
                           {formatTimestamp(entry.ts)}
                         </td>
                         <td className="py-2.5 px-3 align-top max-w-[200px]">
@@ -438,19 +438,19 @@ export function AgentInteractionLogView({
                               </span>
                             ) : null}
                           </div>
-                          <div className="text-[11px] text-muted-ink truncate mt-0.5">
+                          <div className="text-xs text-muted-ink truncate mt-0.5">
                             {entry.content}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 align-top whitespace-nowrap">
                           <div className={`font-medium ${kindMeta.colorClass}`}>{kindMeta.label}</div>
                           {entry.tool && (
-                            <div className="text-[11px] font-mono text-muted-ink">
+                            <div className="text-xs font-mono text-muted-ink">
                               {entry.tool}
                             </div>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 align-top font-mono text-[11px] whitespace-nowrap">
+                        <td className="py-2.5 px-3 align-top font-mono text-xs whitespace-nowrap">
                           {entry.collaborationId ? (
                             <button
                               type="button"
@@ -515,7 +515,7 @@ export function AgentInteractionLogView({
                   </div>
                 </div>
 
-                <div className="text-right font-mono tabular-nums text-[11px] text-muted-ink">
+                <div className="text-right font-mono tabular-nums text-xs text-muted-ink">
                   <div>{formatTimestamp(selectedEntry.ts)}</div>
                   <div>
                     {selectedEntry.tokens > 0 ? `${selectedEntry.tokens.toLocaleString()} tok.` : '0 tok.'}
@@ -525,7 +525,7 @@ export function AgentInteractionLogView({
               </div>
 
               {/* Identifiers & Quick Actions */}
-              <div className="space-y-2 text-[11px] font-mono">
+              <div className="space-y-2 text-xs font-mono">
                 {selectedEntry.collaborationId && (
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-ink">Collaboration ID:</span>
@@ -582,7 +582,7 @@ export function AgentInteractionLogView({
 
               {/* Content */}
               <div className="space-y-1.5">
-                <div className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
+                <div className="text-xs font-medium uppercase tracking-wider text-muted-ink">
                   {__t('tresc-komunikatu-dowod-zrodlowy-e8z6bu')}</div>
                 <pre tabIndex={0} className="p-3 rounded-md bg-raised border border-line text-xs whitespace-pre-wrap break-words max-h-72 overflow-y-auto font-sans leading-relaxed text-ink">
                   {selectedEntry.content}
@@ -592,10 +592,10 @@ export function AgentInteractionLogView({
               {/* Tool args */}
               {selectedEntry.argsSummary && (
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
+                  <div className="text-xs font-medium uppercase tracking-wider text-muted-ink">
                     {__t('parametry-narzedzia-2s2mem')}{selectedEntry.tool ?? 'MCP'})
                   </div>
-                  <pre tabIndex={0} className="p-3 rounded-md bg-raised border border-line text-[11px] font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto text-ink">
+                  <pre tabIndex={0} className="p-3 rounded-md bg-raised border border-line text-xs font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto text-ink">
                     {selectedEntry.argsSummary}
                   </pre>
                 </div>

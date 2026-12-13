@@ -655,10 +655,10 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                     }`}
                   >
                     <p className="text-xs font-mono font-semibold truncate">{proj.name}</p>
-                    <p className="text-[11px] font-mono text-muted-ink truncate mt-0.5">
+                    <p className="text-xs font-mono text-muted-ink truncate mt-0.5">
                       {proj.productionUrl ?? `${proj.name}.pages.dev`}
                     </p>
-                    <p className="text-[11px] text-muted-ink mt-1 font-mono tabular-nums">
+                    <p className="text-xs text-muted-ink mt-1 font-mono tabular-nums">
                       {__t('galaz-yuk918')}{' '}{proj.productionBranch}
                       {proj.latestDeploymentStatus ? __t('ostatnie-0-ht233b', { 0: proj.latestDeploymentStatus }) : ''}
                     </p>
@@ -791,13 +791,13 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                             <tr key={dep.id} className="hover:bg-raised">
                               <td className="py-2.5 px-4 whitespace-nowrap">
                                 <span className="font-semibold text-ink">{dep.shortId}</span>
-                                <span className="block text-[11px] text-muted-ink">
+                                <span className="block text-xs text-muted-ink">
                                   {dep.environment}{dep.buildRan ? ' · build' : ''}
                                 </span>
                               </td>
                               <td className="py-2.5 px-3 whitespace-nowrap">
                                 <span className="block">{dep.branch ?? '—'}</span>
-                                <span className={`text-[11px] ${statusColor}`}>{dep.status}</span>
+                                <span className={`text-xs ${statusColor}`}>{dep.status}</span>
                               </td>
                               <td className="py-2.5 px-3 max-w-xs">
                                 {depHref ? (

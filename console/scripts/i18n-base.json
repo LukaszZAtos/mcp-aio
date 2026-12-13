@@ -1,1302 +1,1577 @@
 [
- {
-  "key": "app.title",
-  "pl": "MCP-AIO — Środowisko Pracy i Ewolucji Agentów AI",
-  "en": "MCP-AIO — AI Agent Workspace and Evolution"
- },
- {
-  "key": "app.description",
-  "pl": "Zunifikowana platforma narzędzi MCP, przestrzeni roboczej, weryfikacji dowodowej oraz samodoskonalenia agentów AI.",
-  "en": "One platform for MCP tools, the workspace, evidence-based verification and AI agent self-improvement."
- },
- {
-  "key": "app.tagline",
-  "pl": "Workspace & Agent Evolution",
-  "en": "Workspace & Agent Evolution"
- },
- {
-  "key": "app.bootStatus",
-  "pl": "BOOT",
-  "en": "BOOT"
- },
- {
-  "key": "app.connecting",
-  "pl": "Łączenie z serwerem MCP-AIO",
-  "en": "Connecting to the MCP-AIO server"
- },
- {
-  "key": "app.bootError",
-  "pl": "Błąd uruchamiania konsoli",
-  "en": "The console could not start"
- },
- {
-  "key": "app.noConnection",
-  "pl": "Brak połączenia z serwerem MCP-AIO.",
-  "en": "No connection to the MCP-AIO server."
- },
- {
-  "key": "app.retry",
-  "pl": "Ponów połączenie",
-  "en": "Reconnect"
- },
- {
-  "key": "app.overviewError",
-  "pl": "Błąd pobierania podsumowania środowiska.",
-  "en": "Could not load the environment summary."
- },
- {
-  "key": "app.menuOpen",
-  "pl": "Otwórz nawigację",
-  "en": "Open navigation"
- },
- {
-  "key": "app.menuClose",
-  "pl": "Zamknij menu",
-  "en": "Close menu"
- },
- {
-  "key": "app.navLabel",
-  "pl": "Główna nawigacja",
-  "en": "Main navigation"
- },
- {
-  "key": "app.syncTitle",
-  "pl": "Synchronizuj dane",
-  "en": "Sync data"
- },
- {
-  "key": "app.sync",
-  "pl": "Synchronizuj",
-  "en": "Sync"
- },
- {
-  "key": "app.settingsTitle",
-  "pl": "Ustawienia konsoli",
-  "en": "Console settings"
- },
- {
-  "key": "app.themeButton",
-  "pl": "Motyw: {theme}",
-  "en": "Theme: {theme}"
- },
- {
-  "key": "app.phosphorTitle",
-  "pl": "Zmień fosfor (C)",
-  "en": "Change phosphor (C)"
- },
- {
-  "key": "app.phosphorButton",
-  "pl": "Fosfor: {colour}",
-  "en": "Phosphor: {colour}"
- },
- {
-  "key": "app.logout",
-  "pl": "Wyloguj",
-  "en": "Log out"
- },
- {
-  "key": "app.streamOn",
-  "pl": "Połączono",
-  "en": "Connected"
- },
- {
-  "key": "app.streamOff",
-  "pl": "Rozłączono",
-  "en": "Disconnected"
- },
- {
-  "key": "app.stream",
-  "pl": "Strumień: {state}",
-  "en": "Stream: {state}"
- },
- {
-  "key": "app.lastSync",
-  "pl": "Sync: {value}",
-  "en": "Sync: {value}"
- },
- {
-  "key": "language.pl",
-  "pl": "Polski",
-  "en": "Polski"
- },
- {
-  "key": "language.en",
-  "pl": "English",
-  "en": "English"
- },
- {
-  "key": "nav.overview",
-  "pl": "Przegląd",
-  "en": "Overview"
- },
- {
-  "key": "nav.product",
-  "pl": "Metryki produktu",
-  "en": "Product metrics"
- },
- {
-  "key": "nav.agent-efficiency",
-  "pl": "Audyt i 10 Filarów Efektywności AI",
-  "en": "Audit and the 10 Pillars of AI Efficiency"
- },
- {
-  "key": "nav.agent-setup",
-  "pl": "Asystent Konfiguracji Agenta",
-  "en": "Agent Setup Assistant"
- },
- {
-  "key": "nav.agents",
-  "pl": "Agent Control Center",
-  "en": "Agent Control Center"
- },
- {
-  "key": "nav.inference",
-  "pl": "Dostawcy AI",
-  "en": "AI providers"
- },
- {
-  "key": "nav.workflows",
-  "pl": "Workflows i RAG",
-  "en": "Workflows and RAG"
- },
- {
-  "key": "nav.prompts",
-  "pl": "Prompty i Procesy",
-  "en": "Prompts and processes"
- },
- {
-  "key": "nav.mcp-catalog",
-  "pl": "Katalog i Mostek MCP",
-  "en": "MCP catalog and bridge"
- },
- {
-  "key": "nav.mcp-fleet",
-  "pl": "Flota Serwerów MCP (Fleet)",
-  "en": "MCP server fleet"
- },
- {
-  "key": "nav.dojo",
-  "pl": "Poligon i Runner",
-  "en": "Arena and Runner"
- },
- {
-  "key": "nav.brainstorming",
-  "pl": "Burza Mózgów Agentów (Canvas)",
-  "en": "Agent brainstorming (canvas)"
- },
- {
-  "key": "nav.coordination-hub",
-  "pl": "Koordynacja i Wspólne Środowisko",
-  "en": "Coordination and shared environment"
- },
- {
-  "key": "nav.orchestrator",
-  "pl": "Orkiestrator Projektów",
-  "en": "Project orchestrator"
- },
- {
-  "key": "nav.collaboration",
-  "pl": "Współpraca Agentów",
-  "en": "Agent collaboration"
- },
- {
-  "key": "nav.interaction-log",
-  "pl": "Log Interakcji Agentów",
-  "en": "Agent interaction log"
- },
- {
-  "key": "nav.dojo-scheduler",
-  "pl": "Harmonogram Dojo",
-  "en": "Arena schedule"
- },
- {
-  "key": "nav.timeline",
-  "pl": "Timeline Debugger",
-  "en": "Timeline debugger"
- },
- {
-  "key": "nav.batches",
-  "pl": "Batch Runner",
-  "en": "Batch Runner"
- },
- {
-  "key": "nav.approvals",
-  "pl": "Bramka Zgód",
-  "en": "Approval gate"
- },
- {
-  "key": "nav.sandboxes",
-  "pl": "Bezpieczne Sandboxy",
-  "en": "Secure sandboxes"
- },
- {
-  "key": "nav.git",
-  "pl": "Git i Repozytorium",
-  "en": "Git and repository"
- },
- {
-  "key": "nav.database",
-  "pl": "Baza SQLite",
-  "en": "SQLite database"
- },
- {
-  "key": "nav.automations",
-  "pl": "Automatyzacje i CDP",
-  "en": "Automations and CDP"
- },
- {
-  "key": "nav.skills",
-  "pl": "Skille i Ewaluacje",
-  "en": "Skills and evaluations"
- },
- {
-  "key": "nav.skill-matrix",
-  "pl": "Team Skill Matrix",
-  "en": "Team skill matrix"
- },
- {
-  "key": "nav.training",
-  "pl": "Sesje Treningowe",
-  "en": "Training sessions"
- },
- {
-  "key": "nav.heatmap",
-  "pl": "Mapa Ciepła (D3)",
-  "en": "Heat map (D3)"
- },
- {
-  "key": "nav.health",
-  "pl": "Health Dashboard",
-  "en": "Health dashboard"
- },
- {
-  "key": "nav.reflections",
-  "pl": "Refleksja i Ślady",
-  "en": "Reflection and traces"
- },
- {
-  "key": "nav.graph",
-  "pl": "Graf Pamięci",
-  "en": "Memory graph"
- },
- {
-  "key": "nav.memory-fusion",
-  "pl": "Memory Fusion (D3)",
-  "en": "Memory Fusion (D3)"
- },
- {
-  "key": "nav.workspace",
-  "pl": "Przestrzeń i Zadania",
-  "en": "Workspace and tasks"
- },
- {
-  "key": "nav.cloudflare",
-  "pl": "Cloudflare Pages",
-  "en": "Cloudflare Pages"
- },
- {
-  "key": "nav.access",
-  "pl": "Dostęp i Sekrety",
-  "en": "Access and secrets"
- },
- {
-  "key": "nav.optimization-journal",
-  "pl": "Dziennik Optymalizacji",
-  "en": "Optimization journal"
- },
- {
-  "key": "nav.cost-attribution",
-  "pl": "Atrybucja Kosztów AI",
-  "en": "AI cost attribution"
- },
- {
-  "key": "nav.knowledge-vault",
-  "pl": "Skarbiec Wiedzy (Vault)",
-  "en": "Knowledge vault"
- },
- {
-  "key": "nav.action.efficiency-audit",
-  "pl": "Audyt 10 Filarów Efektywności",
-  "en": "10 Pillars efficiency audit"
- },
- {
-  "key": "nav.action.mcp-catalog",
-  "pl": "Katalog MCP",
-  "en": "MCP catalog"
- },
- {
-  "key": "nav.action.interaction-log",
-  "pl": "Log Interakcji",
-  "en": "Interaction log"
- },
- {
-  "key": "nav.action.dojo-ai",
-  "pl": "Poligon AI",
-  "en": "AI arena"
- },
- {
-  "key": "nav.action.workspace",
-  "pl": "Przestrzeń robocza",
-  "en": "Workspace"
- },
- {
-  "key": "settings.title",
-  "pl": "Ustawienia",
-  "en": "Settings"
- },
- {
-  "key": "settings.dialogLabel",
-  "pl": "Ustawienia konsoli",
-  "en": "Console settings"
- },
- {
-  "key": "settings.close",
-  "pl": "Zamknij ustawienia",
-  "en": "Close settings"
- },
- {
-  "key": "settings.themeHeading",
-  "pl": "Motyw",
-  "en": "Theme"
- },
- {
-  "key": "settings.themeHelp",
-  "pl": "Wybrany motyw działa na każdej trasie i po odświeżeniu. Zapisany jest w tej przeglądarce.",
-  "en": "The chosen theme covers every route and survives a reload. It is saved in this browser."
- },
- {
-  "key": "settings.themeGroup",
-  "pl": "Motyw konsoli",
-  "en": "Console theme"
- },
- {
-  "key": "settings.themeCurrent",
-  "pl": "Aktualny motyw: {name}. Każdy motyw utrzymuje tekst i akcent na tle na poziomie co najmniej 4,5:1 (kontrast WCAG AA).",
-  "en": "Current theme: {name}. Every theme keeps text and accent against its background at 4.5:1 or better (WCAG AA contrast)."
- },
- {
-  "key": "settings.languageHeading",
-  "pl": "Język",
-  "en": "Language"
- },
- {
-  "key": "settings.languageHelp",
-  "pl": "Język działa na każdej trasie, na ekranie logowania i po odświeżeniu. Zapisany jest w tej przeglądarce.",
-  "en": "The language covers every route, the login screen and survives a reload. It is saved in this browser."
- },
- {
-  "key": "settings.languageGroup",
-  "pl": "Język konsoli",
-  "en": "Console language"
- },
- {
-  "key": "settings.languageCurrent",
-  "pl": "Aktualny język: {name}.",
-  "en": "Current language: {name}."
- },
- {
-  "key": "settings.languagePlNote",
-  "pl": "Interfejs po polsku. Polski jest językiem domyślnym.",
-  "en": "Polish interface. Polish is the default language."
- },
- {
-  "key": "settings.languageEnNote",
-  "pl": "Interfejs po angielsku.",
-  "en": "English interface, the same words on every route."
- },
- {
-  "key": "settings.languageSwitch",
-  "pl": "Zmień język konsoli",
-  "en": "Change the console language"
- },
- {
-  "key": "theme.phosphor.name",
-  "pl": "Phosphor",
-  "en": "Phosphor"
- },
- {
-  "key": "theme.phosphor.description",
-  "pl": "Retro terminal: czarne szkło, pomarańczowy fosfor.",
-  "en": "Retro terminal: black glass, orange phosphor."
- },
- {
-  "key": "theme.paper.name",
-  "pl": "Paper",
-  "en": "Paper"
- },
- {
-  "key": "theme.paper.description",
-  "pl": "Jasny i minimalny: białe karty, atramentowy tekst.",
-  "en": "Light and minimal: white cards, ink text."
- },
- {
-  "key": "theme.graphite.name",
-  "pl": "Graphite",
-  "en": "Graphite"
- },
- {
-  "key": "theme.graphite.description",
-  "pl": "Ciemny grafit z chłodnym niebieskim akcentem.",
-  "en": "Dark grey with a cool blue accent."
- },
- {
-  "key": "theme.sand.name",
-  "pl": "Sand",
-  "en": "Sand"
- },
- {
-  "key": "theme.sand.description",
-  "pl": "Ciepły beż i brąz, wygodny w dziennym świetle.",
-  "en": "Warm beige and brown, easy in daylight."
- },
- {
-  "key": "theme.nord.name",
-  "pl": "Nord",
-  "en": "Nord"
- },
- {
-  "key": "theme.nord.description",
-  "pl": "Chłodna niebiesko-szarość w stylu północnym.",
-  "en": "Cold blue-grey in the northern style."
- },
- {
-  "key": "theme.contrast.name",
-  "pl": "Contrast",
-  "en": "Contrast"
- },
- {
-  "key": "theme.contrast.description",
-  "pl": "Czerń i biel z mocnymi sygnałami; dla słabego wzroku.",
-  "en": "Black and white with vivid signals; for weak eyesight."
- },
- {
-  "key": "theme.solarized.name",
-  "pl": "Solarized",
-  "en": "Solarized"
- },
- {
-  "key": "theme.solarized.description",
-  "pl": "Solarized Light: kremowy papier, morski atrament.",
-  "en": "Solarized Light: cream paper, teal ink."
- },
- {
-  "key": "theme.pastel.name",
-  "pl": "Pastel",
-  "en": "Pastel"
- },
- {
-  "key": "theme.pastel.description",
-  "pl": "Miękki róż i fiolet, stonowany kontrast.",
-  "en": "Soft rose and violet, muted contrast."
- },
- {
-  "key": "auth.firstRun",
-  "pl": "PIERWSZE URUCHOMIENIE",
-  "en": "FIRST RUN"
- },
- {
-  "key": "auth.login",
-  "pl": "AUTORYZACJA",
-  "en": "AUTHORISATION"
- },
- {
-  "key": "auth.subtitle",
-  "pl": "Środowisko pracy, narzędzi i ewolucji agentów AI",
-  "en": "A workspace, toolset and evolution environment for AI agents"
- },
- {
-  "key": "auth.firstRunTitle",
-  "pl": "Pierwsze uruchomienie — utwórz hasło operatora",
-  "en": "First run — create the operator password"
- },
- {
-  "key": "auth.loginTitle",
-  "pl": "Autoryzacja konsoli operatora",
-  "en": "Operator console authorisation"
- },
- {
-  "key": "auth.firstRunHelp",
-  "pl": "Ustaw hasło administratora dla lokalnego środowiska MCP-AIO. Zostanie ono bezpiecznie zahaszowane po stronie serwera (scrypt), a token sesji pozostanie wyłącznie w pamięci przeglądarki.",
-  "en": "Set the administrator password for this local MCP-AIO environment. The server hashes it with scrypt, and the session token stays in this browser memory only."
- },
- {
-  "key": "auth.envTokenHelp",
-  "pl": "Środowisko wymaga podania skonfigurowanego tokenu AGENT_ENV_UI_TOKEN lub wydanego tokenu agentowego (aenv_...).",
-  "en": "This environment needs the configured AGENT_ENV_UI_TOKEN, or an issued agent token (aenv_...)."
- },
- {
-  "key": "auth.loginHelp",
-  "pl": "Zaloguj się hasłem operatora lub tokenem o ograniczonych uprawnieniach (aenv_...).",
-  "en": "Sign in with the operator password or a limited-permission token (aenv_...)."
- },
- {
-  "key": "auth.newPasswordLabel",
-  "pl": "Nowe hasło operatora (min. 6 znaków)",
-  "en": "New operator password (6 characters or more)"
- },
- {
-  "key": "auth.credentialLabel",
-  "pl": "Hasło operatora lub token Bearer",
-  "en": "Operator password or bearer token"
- },
- {
-  "key": "auth.newPasswordPlaceholder",
-  "pl": "Wprowadź silne hasło…",
-  "en": "Enter a strong password…"
- },
- {
-  "key": "auth.credentialPlaceholder",
-  "pl": "Hasło lub aenv_…",
-  "en": "Password or aenv_…"
- },
- {
-  "key": "auth.confirmLabel",
-  "pl": "Potwierdź hasło operatora",
-  "en": "Confirm the operator password"
- },
- {
-  "key": "auth.confirmPlaceholder",
-  "pl": "Powtórz hasło…",
-  "en": "Repeat the password…"
- },
- {
-  "key": "auth.submitting",
-  "pl": "Weryfikacja…",
-  "en": "Checking…"
- },
- {
-  "key": "auth.submitFirstRun",
-  "pl": "Zapisz hasło i otwórz środowisko",
-  "en": "Save the password and open the environment"
- },
- {
-  "key": "auth.submitLogin",
-  "pl": "Otwórz konsolę operatora",
-  "en": "Open the operator console"
- },
- {
-  "key": "auth.securityNote",
-  "pl": "Zabezpieczenia aktywne: brak zapisu tokenów w localStorage · weryfikacja po stronie serwera · redakcja sekretów.",
-  "en": "Active safeguards: no tokens in localStorage · server-side verification · secret redaction."
- },
- {
-  "key": "auth.errorShortPassword",
-  "pl": "Hasło operatora musi zawierać co najmniej 6 znaków.",
-  "en": "The operator password needs at least 6 characters."
- },
- {
-  "key": "auth.errorMismatch",
-  "pl": "Podane hasła nie są identyczne.",
-  "en": "The two passwords are not the same."
- },
- {
-  "key": "auth.errorEmpty",
-  "pl": "Wprowadź hasło operatora lub aktywny token dostępowy.",
-  "en": "Enter the operator password or an active access token."
- },
- {
-  "key": "auth.errorGeneric",
-  "pl": "Nie udało się uwierzytelnić sesji.",
-  "en": "The session could not be authenticated."
- },
- {
-  "key": "http.error",
-  "pl": "Błąd żądania HTTP ({status})",
-  "en": "HTTP request failed ({status})"
- },
- {
-  "key": "http.toolErrorNoMessage",
-  "pl": "Narzędzie zwróciło błąd bez opisu.",
-  "en": "The tool returned an error without a description."
- },
- {
-  "key": "http.badJson",
-  "pl": "Serwer zwrócił nieprawidłową lub pustą odpowiedź JSON. Odśwież widok lub sprawdź połączenie z backendem.",
-  "en": "The server returned an invalid or empty JSON response. Reload the view or check the backend connection."
- },
- {
-  "key": "toasts.bellLabel",
-  "pl": "Resource Governor · Próg {percent}%",
-  "en": "Resource Governor · threshold {percent}%"
- },
- {
-  "key": "toasts.paused.one",
-  "pl": "· {count} wstrzymane",
-  "en": "· {count} paused"
- },
- {
-  "key": "toasts.paused.few",
-  "pl": "· {count} wstrzymane",
-  "en": "· {count} paused"
- },
- {
-  "key": "toasts.paused.many",
-  "pl": "· {count} wstrzymanych",
-  "en": "· {count} paused"
- },
- {
-  "key": "toasts.paused.other",
-  "pl": "· {count} wstrzymane",
-  "en": "· {count} paused"
- },
- {
-  "key": "toasts.bellTitle",
-  "pl": "Resource Notification Service — monitoruje budżet tokenów i pamięci (próg 80%)",
-  "en": "Resource Notification Service — watches the token and memory budget (80% threshold)"
- },
- {
-  "key": "toasts.asideLabel",
-  "pl": "Powiadomienia systemowe Zarządcy Zasobów (Resource Notification Service)",
-  "en": "Resource Governor system notifications (Resource Notification Service)"
- },
- {
-  "key": "toasts.thresholdActive",
-  "pl": "· próg {percent}% · {count} aktywne",
-  "en": "· threshold {percent}% · {count} active"
- },
- {
-  "key": "toasts.configTitle",
-  "pl": "Ustawienia progu powiadomień (80%) i test symulacji",
-  "en": "Notification threshold settings (80%) and the simulation test"
- },
- {
-  "key": "toasts.expand",
-  "pl": "Rozwiń powiadomienia toast",
-  "en": "Expand the toast notifications"
- },
- {
-  "key": "toasts.collapse",
-  "pl": "Zwiń powiadomienia toast",
-  "en": "Collapse the toast notifications"
- },
- {
-  "key": "toasts.configHeading",
-  "pl": "Konfiguracja Pollingu Global Resource Governor",
-  "en": "Global Resource Governor polling settings"
- },
- {
-  "key": "toasts.pollingHelp",
-  "pl": "Serwis odpytuje Globalnego Zarządcę Zasobów co {seconds} s i generuje powiadomienie toast, gdy agent osiągnie próg budżetu tokenów lub pamięci.",
-  "en": "The service asks the Global Resource Governor every {seconds} s and raises a toast when an agent reaches its token or memory budget threshold."
- },
- {
-  "key": "toasts.thresholdLabel",
-  "pl": "Próg alertu budżetu:",
-  "en": "Budget alert threshold:"
- },
- {
-  "key": "toasts.simulate",
-  "pl": "Symuluj skok ≥85% budżetu",
-  "en": "Simulate a spike above 85% of budget"
- },
- {
-  "key": "toasts.simulating",
-  "pl": "Generowanie...",
-  "en": "Generating..."
- },
- {
-  "key": "toasts.openGovernor",
-  "pl": "Otwórz Zarządcę Zasobów →",
-  "en": "Open the resource governor →"
- },
- {
-  "key": "toasts.pausedHeading",
-  "pl": "Zadanie wstrzymane w Globalnym Zarządcy Zasobów",
-  "en": "Task paused in the Global Resource Governor"
- },
- {
-  "key": "toasts.pauseFailed",
-  "pl": "Nie udało się wstrzymać zadania.",
-  "en": "The task could not be paused."
- },
- {
-  "key": "toasts.hide",
-  "pl": "Ukryj powiadomienie",
-  "en": "Hide this notification"
- },
- {
-  "key": "toasts.budgetOf",
-  "pl": "· {percent}% budżetu (próg {threshold}%)",
-  "en": "· {percent}% of budget (threshold {threshold}%)"
- },
- {
-  "key": "toasts.resourceMemory",
-  "pl": "Budżet pamięci RAM/Context",
-  "en": "RAM/context memory budget"
- },
- {
-  "key": "toasts.resourceTokens",
-  "pl": "Budżet tokenów wnioskowania",
-  "en": "Inference token budget"
- },
- {
-  "key": "toasts.resourceBoth",
-  "pl": "Budżet tokenów i pamięci",
-  "en": "Token and memory budget"
- },
- {
-  "key": "toasts.tokens",
-  "pl": "Tokeny",
-  "en": "Tokens"
- },
- {
-  "key": "toasts.tokensShort",
-  "pl": "{used} / {total} tok.",
-  "en": "{used} / {total} tok."
- },
- {
-  "key": "toasts.memory",
-  "pl": "Pamięć",
-  "en": "Memory"
- },
- {
-  "key": "toasts.pausing",
-  "pl": "Wstrzymywanie zadania...",
-  "en": "Pausing the task..."
- },
- {
-  "key": "toasts.pauseTask",
-  "pl": "Wstrzymaj zadanie (Pause Task)",
-  "en": "Pause task"
- },
- {
-  "key": "toasts.inspect",
-  "pl": "Inspekcja",
-  "en": "Inspect"
- },
- {
-  "key": "toasts.inspectTitle",
-  "pl": "Przejdź do szczegółów zadania",
-  "en": "Go to the task details"
- },
- {
-  "key": "toasts.simulationTask",
-  "pl": "Wielokrokowy test penetracyjny piaskownicy i walidacji schematów JSON-RPC",
-  "en": "Multi-step penetration test of the sandbox and JSON-RPC schema validation"
- },
- {
-  "key": "toasts.simulationProject",
-  "pl": "Rozwój Rdzenia MCP & Autonomiczne Dojo",
-  "en": "MCP Core Development & Autonomous Arena"
- },
- {
-  "key": "sync.title",
-  "pl": "Otwórz Agent State Sync (BroadcastChannel Cross-Tab & Multi-Session Monitor)",
-  "en": "Open Agent State Sync (BroadcastChannel cross-tab and multi-session monitor)"
- },
- {
-  "key": "sync.stateSync",
-  "pl": "State Sync",
-  "en": "State Sync"
- },
- {
-  "key": "sync.sessionsTabs",
-  "pl": "{sessions} sesji · {tabs} kart",
-  "en": "{sessions} sessions · {tabs} tabs"
- },
- {
-  "key": "sync.details",
-  "pl": "Szczegóły →",
-  "en": "Details →"
- },
- {
-  "key": "sync.closeBanner",
-  "pl": "Zamknij powiadomienie synchronizacji",
-  "en": "Close the sync notification"
- },
- {
-  "key": "sync.channelOrigin",
-  "pl": "Kanał: {channel} · Źródło: {origin}",
-  "en": "Channel: {channel} · Source: {origin}"
- },
- {
-  "key": "sync.dialogLabel",
-  "pl": "Agent State Sync — Monitor BroadcastChannel i Sesji Agentów",
-  "en": "Agent State Sync — BroadcastChannel and agent session monitor"
- },
- {
-  "key": "sync.reconcile",
-  "pl": "Reconcile",
-  "en": "Reconcile"
- },
- {
-  "key": "sync.closeDrawer",
-  "pl": "Zamknij panel Agent State Sync",
-  "en": "Close the Agent State Sync panel"
- },
- {
-  "key": "sync.revision",
-  "pl": "Monotoniczna Rewizja Stanu",
-  "en": "Monotonic state revision"
- },
- {
-  "key": "sync.lastSync",
-  "pl": "Ostatni sync: {value}",
-  "en": "Last sync: {value}"
- },
- {
-  "key": "sync.vector",
-  "pl": "Wektor Stanu SHA-256",
-  "en": "State vector SHA-256"
- },
- {
-  "key": "sync.copyVector",
-  "pl": "Skopiuj pełny skrót SHA-256 wektora stanu",
-  "en": "Copy the full SHA-256 state vector hash"
- },
- {
-  "key": "sync.copied",
-  "pl": "Skopiowano SHA-256!",
-  "en": "SHA-256 copied!"
- },
- {
-  "key": "sync.vectorParts",
-  "pl": "Polityki + Skille + Pamięć",
-  "en": "Policies + skills + memory"
- },
- {
-  "key": "sync.sessions",
-  "pl": "Zsynchronizowane Sesje Agentów",
-  "en": "Synchronised agent sessions"
- },
- {
-  "key": "sync.active.one",
-  "pl": "{count} aktywna",
-  "en": "{count} active"
- },
- {
-  "key": "sync.active.few",
-  "pl": "{count} aktywne",
-  "en": "{count} active"
- },
- {
-  "key": "sync.active.many",
-  "pl": "{count} aktywnych",
-  "en": "{count} active"
- },
- {
-  "key": "sync.active.other",
-  "pl": "{count} aktywne",
-  "en": "{count} active"
- },
- {
-  "key": "sync.vectorMatch",
-  "pl": "100% zgodności wektora",
-  "en": "100% vector agreement"
- },
- {
-  "key": "sync.tabs",
-  "pl": "Połączone Karty / Instancje",
-  "en": "Connected tabs / instances"
- },
- {
-  "key": "sync.tab.one",
-  "pl": "{count} instancja",
-  "en": "{count} instance"
- },
- {
-  "key": "sync.tab.few",
-  "pl": "{count} instancje",
-  "en": "{count} instances"
- },
- {
-  "key": "sync.tab.many",
-  "pl": "{count} instancji",
-  "en": "{count} instances"
- },
- {
-  "key": "sync.tab.other",
-  "pl": "{count} instancji",
-  "en": "{count} instances"
- },
- {
-  "key": "sync.thisTab",
-  "pl": "Ta karta: {tab}",
-  "en": "This tab: {tab}"
- },
- {
-  "key": "sync.broadcastHeading",
-  "pl": "Natychmiastowy Broadcast Zmiany Stanu (Polityka / Skill / Wspólna Pamięć MCP)",
-  "en": "Instant state-change broadcast (policy / skill / shared MCP memory)"
- },
- {
-  "key": "sync.broadcastHelp",
-  "pl": "Wyślij aktualizację przez BroadcastChannel({channel}) oraz rejestr MCP — wszystkie otwarte karty i aktywne sesje agentów otrzymają nową rewizję natychmiast.",
-  "en": "Send the update through BroadcastChannel({channel}) and the MCP registry — every open tab and active agent session gets the new revision at once."
- },
- {
-  "key": "sync.presetPolicy",
-  "pl": "Preset: Zmiana Polityki",
-  "en": "Preset: policy change"
- },
- {
-  "key": "sync.presetSkill",
-  "pl": "Preset: Dodanie Skilla",
-  "en": "Preset: skill added"
- },
- {
-  "key": "sync.presetMemory",
-  "pl": "Preset: Pamięć MCP",
-  "en": "Preset: MCP memory"
- },
- {
-  "key": "sync.domainLabel",
-  "pl": "Domena stanu MCP",
-  "en": "MCP state domain"
- },
- {
-  "key": "sync.domainPolicy",
-  "pl": "policy (Polityka bezpieczeństwa)",
-  "en": "policy (security policy)"
- },
- {
-  "key": "sync.domainSkill",
-  "pl": "skill (Nowy lub zmieniony Skill)",
-  "en": "skill (new or changed skill)"
- },
- {
-  "key": "sync.domainRegistry",
-  "pl": "universal_registry (Universal Registry)",
-  "en": "universal_registry (universal registry)"
- },
- {
-  "key": "sync.domainMemory",
-  "pl": "shared_memory (Wspólna pamięć MCP)",
-  "en": "shared_memory (shared MCP memory)"
- },
- {
-  "key": "sync.domainBlackboard",
-  "pl": "blackboard (Kontrakt Blackboard)",
-  "en": "blackboard (blackboard contract)"
- },
- {
-  "key": "sync.entityKeyLabel",
-  "pl": "Klucz encji (reguła / slug skilla / klucz pamięci)",
-  "en": "Entity key (rule / skill slug / memory key)"
- },
- {
-  "key": "sync.actionLabel",
-  "pl": "Operacja (action)",
-  "en": "Operation (action)"
- },
- {
-  "key": "sync.summaryLabel",
-  "pl": "Opis propagowanej zmiany stanu",
-  "en": "Description of the propagated state change"
- },
- {
-  "key": "sync.simulateRemote",
-  "pl": "Symuluj emisję z drugiego otwartego okna operatora",
-  "en": "Simulate an emission from a second operator window"
- },
- {
-  "key": "sync.broadcasting",
-  "pl": "Rozgłaszanie przez BroadcastChannel…",
-  "en": "Broadcasting through BroadcastChannel…"
- },
- {
-  "key": "sync.broadcastSubmit",
-  "pl": "Rozgłoś aktualizację do wszystkich sesji i kart",
-  "en": "Broadcast the update to every session and tab"
- },
- {
-  "key": "sync.broadcastFailed",
-  "pl": "Nie udało się rozgłosić zmiany stanu.",
-  "en": "The state change could not be broadcast."
- },
- {
-  "key": "sync.sessionsHeading",
-  "pl": "Aktywne Sesje Agentów i Instancje Kart (Hot-Synced Sessions)",
-  "en": "Active agent sessions and tab instances (hot-synced sessions)"
- },
- {
-  "key": "sync.allAtRevision",
-  "pl": "Wszystkie sesje na rewizji #{revision}",
-  "en": "Every session at revision #{revision}"
- },
- {
-  "key": "sync.colSession",
-  "pl": "Sesja / Agent",
-  "en": "Session / agent"
- },
- {
-  "key": "sync.colTab",
-  "pl": "Karta (Tab ID)",
-  "en": "Tab (tab ID)"
- },
- {
-  "key": "sync.colRevision",
-  "pl": "Rewizja / Status",
-  "en": "Revision / status"
- },
- {
-  "key": "sync.colPolicies",
-  "pl": "Zastosowane Polityki",
-  "en": "Applied policies"
- },
- {
-  "key": "sync.colSkills",
-  "pl": "Zamontowane Skille i Pamięć",
-  "en": "Mounted skills and memory"
- },
- {
-  "key": "sync.thisTabBadge",
-  "pl": " (ta karta)",
-  "en": " (this tab)"
- },
- {
-  "key": "sync.rules",
-  "pl": "{rules} reguł ({approvals} zgód, {denies} blokad)",
-  "en": "{rules} rules ({approvals} approvals, {denies} denials)"
- },
- {
-  "key": "sync.lastPolicy",
-  "pl": "Ost. polityka: {id}",
-  "en": "Last policy: {id}"
- },
- {
-  "key": "sync.moreSkills",
-  "pl": "+{count} więcej",
-  "en": "+{count} more"
- },
- {
-  "key": "sync.memoryKeys",
-  "pl": "Klucze wspólnej pamięci MCP: {count}",
-  "en": "Shared MCP memory keys: {count}"
- },
- {
-  "key": "sync.ledgerHeading",
-  "pl": "Dziennik Zdarzeń Agent State Sync (BroadcastChannel & MCP Shared Memory Ledger)",
-  "en": "Agent State Sync event ledger (BroadcastChannel and MCP shared memory)"
- },
- {
-  "key": "sync.goApprovals",
-  "pl": "Bramka Zgód",
-  "en": "Approval gate"
- },
- {
-  "key": "sync.goSkills",
-  "pl": "Skille",
-  "en": "Skills"
- },
- {
-  "key": "sync.goCoordination",
-  "pl": "Koordynacja MCP",
-  "en": "MCP coordination"
- },
- {
-  "key": "sync.emptyTitle",
-  "pl": "Brak zdarzeń synchronizacji",
-  "en": "No sync events yet"
- },
- {
-  "key": "sync.emptyHelp1",
-  "pl": "Świeży home nie ma historii. Pierwsze zdarzenie pojawi się, gdy agent zapisze notatkę, zaktualizuje skill albo zmieni politykę.",
-  "en": "A fresh home has no history. The first event appears when an agent writes a note, updates a skill or changes a policy."
- },
- {
-  "key": "sync.emptyHelp2",
-  "pl": "Krok dalej: wykonaj memory_set i wróć tutaj — lista pokaże wtedy prawdziwe zdarzenie z jego numerem rewizji.",
-  "en": "Next step: run memory_set and come back — the list then shows a real event with its revision number."
- },
- {
-  "key": "sync.frameOrigin",
-  "pl": "Karta źródłowa: {tab} · Aktor: {actor}",
-  "en": "Source tab: {tab} · Actor: {actor}"
- },
- {
-  "key": "sync.updatedSessions",
-  "pl": "Zaktualizowane sesje ({count}): {sessions} · sha256:{hash}",
-  "en": "Updated sessions ({count}): {sessions} · sha256:{hash}"
- },
- {
-  "key": "sync.receivedFrames",
-  "pl": "Odebrane ramki lokalnej szyny BroadcastChannel w tej karcie ({count})",
-  "en": "BroadcastChannel frames received in this tab ({count})"
- },
- {
-  "key": "sync.domain.policy",
-  "pl": "Polityka Bezpieczeństwa",
-  "en": "Security policy"
- },
- {
-  "key": "sync.domain.skill",
-  "pl": "Skill / Narzędzie",
-  "en": "Skill / tool"
- },
- {
-  "key": "sync.domain.universal_registry",
-  "pl": "Universal Registry",
-  "en": "Universal registry"
- },
- {
-  "key": "sync.domain.shared_memory",
-  "pl": "Wspólna Pamięć MCP",
-  "en": "Shared MCP memory"
- },
- {
-  "key": "sync.domain.blackboard",
-  "pl": "Tablica Blackboard",
-  "en": "Blackboard"
- },
- {
-  "key": "sync.domain.agent_session",
-  "pl": "Sesja Agenta / Karta",
-  "en": "Agent session / tab"
- },
- {
-  "key": "sync.syncing",
-  "pl": "syncing…",
-  "en": "syncing…"
- },
- {
-  "key": "sync.nativeChannel",
-  "pl": "Natywny BroadcastChannel aktywny",
-  "en": "Native BroadcastChannel active"
- },
- {
-  "key": "sync.storageFallback",
-  "pl": "Tryb Storage Fallback",
-  "en": "Storage fallback mode"
- },
- {
-  "key": "sync.activeTabRole",
-  "pl": "Aktywna Karta Konsoli Operatora (BroadcastChannel Peer)",
-  "en": "Active operator console tab (BroadcastChannel peer)"
- },
- {
-  "key": "sync.summary.policy",
-  "pl": "Operator zaostrzył politykę \"rule-workspace-write-guard\" do require_approval w drugim oknie przeglądarki — wszystkie aktywne sesje agentów zaktualizowane w czasie rzeczywistym.",
-  "en": "The operator tightened policy \"rule-workspace-write-guard\" to require_approval in a second browser window — every active agent session updated in real time."
- },
- {
-  "key": "sync.summary.skill",
-  "pl": "Operator dodał skill \"zero-trust-contract-auditor@1.2.0\" w oknie Skilli — natychmiast zamontowano go we wszystkich aktywnych sesjach agentów przez BroadcastChannel.",
-  "en": "The operator added skill \"zero-trust-contract-auditor@1.2.0\" in the Skills window — it was mounted in every active agent session at once through BroadcastChannel."
- },
- {
-  "key": "sync.summary.stateUpdated",
-  "pl": "Zaktualizowano współdzielony stan środowiska MCP.",
-  "en": "The shared MCP environment state was updated."
- },
- {
-  "key": "sync.summary.tabHeartbeat",
-  "pl": "Karta {tab} potwierdziła obecność na szynie BroadcastChannel.",
-  "en": "Tab {tab} confirmed its presence on the BroadcastChannel bus."
- },
- {
-  "key": "sync.summary.tabJoined",
-  "pl": "Karta przeglądarki {tab} dołączyła do szyny BroadcastChannel ({channel}).",
-  "en": "Browser tab {tab} joined the BroadcastChannel bus ({channel})."
- },
- {
-  "key": "sync.summary.policyChanged",
-  "pl": "Zmodyfikowano politykę bezpieczeństwa ({rule}) w karcie {tab} — natychmiastowa synchronizacja między kartami przez BroadcastChannel.",
-  "en": "Security policy ({rule}) changed in tab {tab} — all tabs synchronised at once through BroadcastChannel."
- },
- {
-  "key": "sync.summary.skillChanged",
-  "pl": "Zaktualizowano skill \"{skill}\" w karcie {tab} — wszystkie aktywne sesje agentów otrzymały nową definicję przez BroadcastChannel.",
-  "en": "Skill \"{skill}\" updated in tab {tab} — every active agent session received the new definition through BroadcastChannel."
- },
- {
-  "key": "sync.summary.memoryChanged",
-  "pl": "Zmodyfikowano współdzieloną pamięć MCP (\"{key}\") w karcie {tab} — rozgłoszono aktualizację przez BroadcastChannel.",
-  "en": "Shared MCP memory (\"{key}\") changed in tab {tab} — the update was broadcast through BroadcastChannel."
- },
- {
-  "key": "sync.summary.memory",
-  "pl": "Zaktualizowano wpis współdzielonej pamięci MCP \"shared/policies/live-session-invariants\" i zsynchronizowano wektor stanu SHA-256.",
-  "en": "The shared MCP memory entry \"shared/policies/live-session-invariants\" was updated and the SHA-256 state vector synchronised."
- },
- {
-  "key": "state.ok",
-  "pl": "w normie",
-  "en": "in range"
- },
- {
-  "key": "state.warning",
-  "pl": "przekroczone",
-  "en": "over the line"
- },
- {
-  "key": "state.critical",
-  "pl": "krytyczne",
-  "en": "critical"
- },
- {
-  "key": "ureg.defaultInstructions",
-  "pl": "# Custom Global Skill\\n1. Sprawdź zależności DAG.\\n2. Wykonaj operację z dowodem.\\n3. Zapisz wynik na Blackboardzie.",
-  "en": "# Custom Global Skill\\n1. Check the DAG dependencies.\\n2. Run the operation with evidence.\\n3. Save the result on the Blackboard."
- },
- {
-  "key": "ui.cases",
-  "pl": "Przypadki",
-  "en": "Cases"
- },
- {
-  "key": "ui.autoRemediation",
-  "pl": "Auto-remediacja",
-  "en": "Auto-remediation"
- },
- {
-  "key": "ui.remediating",
-  "pl": "Naprawianie…",
-  "en": "Remediating…"
- },
- {
-  "key": "ui.daysSuffix",
-  "pl": "dniach.",
-  "en": "days."
- },
- {
-  "key": "ui.cloudflareHeading",
-  "pl": "Hosting i publikacja Cloudflare Pages",
-  "en": "Cloudflare Pages hosting and publication"
- },
- {
-  "key": "ui.assignedAgent",
-  "pl": "Przypisany agent (agentId)",
-  "en": "Assigned agent (agentId)"
- },
- {
-  "key": "ui.architecturalDecision",
-  "pl": "Decyzja architektoniczna",
-  "en": "Architectural decision"
- },
- {
-  "key": "ui.callsPerMin",
-  "pl": "wyw./min",
-  "en": "calls/min"
- },
- {
-  "key": "ui.tasksPerMin",
-  "pl": "zad./min",
-  "en": "tasks/min"
- },
- {
-  "key": "ui.pathPlaceholder",
-  "pl": "<ŚCIEŻKA_DO_REPOZYTORIUM>",
-  "en": "<PATH_TO_REPOSITORY>"
- },
- {
-  "key": "ui.secretPlaceholder",
-  "pl": "{{secret:nazwa}}",
-  "en": "{{secret:name}}"
- },
- {
-  "key": "qa-and-verification-x1",
-  "pl": "Testy / Weryfikacja",
-  "en": "QA and verification"
- },
- {
-  "key": "security-and-mcp-hardening-x2",
-  "pl": "Audyt i uszczelnienie granic MCP",
-  "en": "MCP boundary audit and hardening"
- },
- {
-  "key": "ui.faster",
-  "pl": "szybciej",
-  "en": "faster"
- }
+  {
+    "key": "app.title",
+    "pl": "MCP-AIO — Środowisko Pracy i Ewolucji Agentów AI",
+    "en": "MCP-AIO — AI Agent Workspace and Evolution"
+  },
+  {
+    "key": "app.description",
+    "pl": "Zunifikowana platforma narzędzi MCP, przestrzeni roboczej, weryfikacji dowodowej oraz samodoskonalenia agentów AI.",
+    "en": "One platform for MCP tools, the workspace, evidence-based verification and AI agent self-improvement."
+  },
+  {
+    "key": "app.tagline",
+    "pl": "Workspace & Agent Evolution",
+    "en": "Workspace & Agent Evolution"
+  },
+  {
+    "key": "app.bootStatus",
+    "pl": "BOOT",
+    "en": "BOOT"
+  },
+  {
+    "key": "app.connecting",
+    "pl": "Łączenie z serwerem MCP-AIO",
+    "en": "Connecting to the MCP-AIO server"
+  },
+  {
+    "key": "app.bootError",
+    "pl": "Błąd uruchamiania konsoli",
+    "en": "The console could not start"
+  },
+  {
+    "key": "app.noConnection",
+    "pl": "Brak połączenia z serwerem MCP-AIO.",
+    "en": "No connection to the MCP-AIO server."
+  },
+  {
+    "key": "app.retry",
+    "pl": "Ponów połączenie",
+    "en": "Reconnect"
+  },
+  {
+    "key": "app.overviewError",
+    "pl": "Błąd pobierania podsumowania środowiska.",
+    "en": "Could not load the environment summary."
+  },
+  {
+    "key": "app.menuOpen",
+    "pl": "Otwórz nawigację",
+    "en": "Open navigation"
+  },
+  {
+    "key": "app.menuClose",
+    "pl": "Zamknij menu",
+    "en": "Close menu"
+  },
+  {
+    "key": "app.navLabel",
+    "pl": "Główna nawigacja",
+    "en": "Main navigation"
+  },
+  {
+    "key": "app.syncTitle",
+    "pl": "Synchronizuj dane",
+    "en": "Sync data"
+  },
+  {
+    "key": "app.sync",
+    "pl": "Synchronizuj",
+    "en": "Sync"
+  },
+  {
+    "key": "app.settingsTitle",
+    "pl": "Ustawienia konsoli",
+    "en": "Console settings"
+  },
+  {
+    "key": "app.themeButton",
+    "pl": "Motyw: {theme}",
+    "en": "Theme: {theme}"
+  },
+  {
+    "key": "app.phosphorTitle",
+    "pl": "Zmień fosfor (C)",
+    "en": "Change phosphor (C)"
+  },
+  {
+    "key": "app.phosphorButton",
+    "pl": "Fosfor: {colour}",
+    "en": "Phosphor: {colour}"
+  },
+  {
+    "key": "app.logout",
+    "pl": "Wyloguj",
+    "en": "Log out"
+  },
+  {
+    "key": "app.streamOn",
+    "pl": "Połączono",
+    "en": "Connected"
+  },
+  {
+    "key": "app.streamOff",
+    "pl": "Rozłączono",
+    "en": "Disconnected"
+  },
+  {
+    "key": "app.stream",
+    "pl": "Strumień: {state}",
+    "en": "Stream: {state}"
+  },
+  {
+    "key": "app.lastSync",
+    "pl": "Sync: {value}",
+    "en": "Sync: {value}"
+  },
+  {
+    "key": "language.pl",
+    "pl": "Polski",
+    "en": "Polski"
+  },
+  {
+    "key": "language.en",
+    "pl": "English",
+    "en": "English"
+  },
+  {
+    "key": "nav.overview",
+    "pl": "Przegląd",
+    "en": "Overview"
+  },
+  {
+    "key": "nav.product",
+    "pl": "Metryki produktu",
+    "en": "Product metrics"
+  },
+  {
+    "key": "nav.agent-efficiency",
+    "pl": "Audyt i 10 Filarów Efektywności AI",
+    "en": "Audit and the 10 Pillars of AI Efficiency"
+  },
+  {
+    "key": "nav.agent-setup",
+    "pl": "Asystent Konfiguracji Agenta",
+    "en": "Agent Setup Assistant"
+  },
+  {
+    "key": "nav.agents",
+    "pl": "Agent Control Center",
+    "en": "Agent Control Center"
+  },
+  {
+    "key": "nav.inference",
+    "pl": "Dostawcy AI",
+    "en": "AI providers"
+  },
+  {
+    "key": "nav.workflows",
+    "pl": "Workflows i RAG",
+    "en": "Workflows and RAG"
+  },
+  {
+    "key": "nav.prompts",
+    "pl": "Prompty i Procesy",
+    "en": "Prompts and processes"
+  },
+  {
+    "key": "nav.mcp-catalog",
+    "pl": "Katalog i Mostek MCP",
+    "en": "MCP catalog and bridge"
+  },
+  {
+    "key": "nav.mcp-fleet",
+    "pl": "Flota Serwerów MCP (Fleet)",
+    "en": "MCP server fleet"
+  },
+  {
+    "key": "nav.dojo",
+    "pl": "Poligon i Runner",
+    "en": "Arena and Runner"
+  },
+  {
+    "key": "nav.brainstorming",
+    "pl": "Burza Mózgów Agentów (Canvas)",
+    "en": "Agent brainstorming (canvas)"
+  },
+  {
+    "key": "nav.coordination-hub",
+    "pl": "Koordynacja i Wspólne Środowisko",
+    "en": "Coordination and shared environment"
+  },
+  {
+    "key": "nav.orchestrator",
+    "pl": "Orkiestrator Projektów",
+    "en": "Project orchestrator"
+  },
+  {
+    "key": "nav.collaboration",
+    "pl": "Współpraca Agentów",
+    "en": "Agent collaboration"
+  },
+  {
+    "key": "nav.interaction-log",
+    "pl": "Log Interakcji Agentów",
+    "en": "Agent interaction log"
+  },
+  {
+    "key": "nav.dojo-scheduler",
+    "pl": "Harmonogram Dojo",
+    "en": "Arena schedule"
+  },
+  {
+    "key": "nav.timeline",
+    "pl": "Timeline Debugger",
+    "en": "Timeline debugger"
+  },
+  {
+    "key": "nav.batches",
+    "pl": "Batch Runner",
+    "en": "Batch Runner"
+  },
+  {
+    "key": "nav.approvals",
+    "pl": "Bramka Zgód",
+    "en": "Approval gate"
+  },
+  {
+    "key": "nav.sandboxes",
+    "pl": "Bezpieczne Sandboxy",
+    "en": "Secure sandboxes"
+  },
+  {
+    "key": "nav.git",
+    "pl": "Git i Repozytorium",
+    "en": "Git and repository"
+  },
+  {
+    "key": "nav.database",
+    "pl": "Baza SQLite",
+    "en": "SQLite database"
+  },
+  {
+    "key": "nav.automations",
+    "pl": "Automatyzacje i CDP",
+    "en": "Automations and CDP"
+  },
+  {
+    "key": "nav.skills",
+    "pl": "Skille i Ewaluacje",
+    "en": "Skills and evaluations"
+  },
+  {
+    "key": "nav.skill-matrix",
+    "pl": "Team Skill Matrix",
+    "en": "Team skill matrix"
+  },
+  {
+    "key": "nav.training",
+    "pl": "Sesje Treningowe",
+    "en": "Training sessions"
+  },
+  {
+    "key": "nav.heatmap",
+    "pl": "Mapa Ciepła (D3)",
+    "en": "Heat map (D3)"
+  },
+  {
+    "key": "nav.health",
+    "pl": "Health Dashboard",
+    "en": "Health dashboard"
+  },
+  {
+    "key": "nav.reflections",
+    "pl": "Refleksja i Ślady",
+    "en": "Reflection and traces"
+  },
+  {
+    "key": "nav.graph",
+    "pl": "Graf Pamięci",
+    "en": "Memory graph"
+  },
+  {
+    "key": "nav.memory-fusion",
+    "pl": "Memory Fusion (D3)",
+    "en": "Memory Fusion (D3)"
+  },
+  {
+    "key": "nav.workspace",
+    "pl": "Przestrzeń i Zadania",
+    "en": "Workspace and tasks"
+  },
+  {
+    "key": "nav.cloudflare",
+    "pl": "Cloudflare Pages",
+    "en": "Cloudflare Pages"
+  },
+  {
+    "key": "nav.access",
+    "pl": "Dostęp i Sekrety",
+    "en": "Access and secrets"
+  },
+  {
+    "key": "nav.optimization-journal",
+    "pl": "Dziennik Optymalizacji",
+    "en": "Optimization journal"
+  },
+  {
+    "key": "nav.cost-attribution",
+    "pl": "Atrybucja Kosztów AI",
+    "en": "AI cost attribution"
+  },
+  {
+    "key": "nav.knowledge-vault",
+    "pl": "Skarbiec Wiedzy (Vault)",
+    "en": "Knowledge vault"
+  },
+  {
+    "key": "nav.action.efficiency-audit",
+    "pl": "Audyt 10 Filarów Efektywności",
+    "en": "10 Pillars efficiency audit"
+  },
+  {
+    "key": "nav.action.mcp-catalog",
+    "pl": "Katalog MCP",
+    "en": "MCP catalog"
+  },
+  {
+    "key": "nav.action.interaction-log",
+    "pl": "Log Interakcji",
+    "en": "Interaction log"
+  },
+  {
+    "key": "nav.action.dojo-ai",
+    "pl": "Poligon AI",
+    "en": "AI arena"
+  },
+  {
+    "key": "nav.action.workspace",
+    "pl": "Przestrzeń robocza",
+    "en": "Workspace"
+  },
+  {
+    "key": "settings.title",
+    "pl": "Ustawienia",
+    "en": "Settings"
+  },
+  {
+    "key": "settings.dialogLabel",
+    "pl": "Ustawienia konsoli",
+    "en": "Console settings"
+  },
+  {
+    "key": "settings.close",
+    "pl": "Zamknij ustawienia",
+    "en": "Close settings"
+  },
+  {
+    "key": "settings.themeHeading",
+    "pl": "Motyw",
+    "en": "Theme"
+  },
+  {
+    "key": "settings.themeHelp",
+    "pl": "Wybrany motyw działa na każdej trasie i po odświeżeniu. Zapisany jest w tej przeglądarce.",
+    "en": "The chosen theme covers every route and survives a reload. It is saved in this browser."
+  },
+  {
+    "key": "settings.themeGroup",
+    "pl": "Motyw konsoli",
+    "en": "Console theme"
+  },
+  {
+    "key": "settings.themeCurrent",
+    "pl": "Aktualny motyw: {name}. Każdy motyw utrzymuje tekst i akcent na tle na poziomie co najmniej 4,5:1 (kontrast WCAG AA).",
+    "en": "Current theme: {name}. Every theme keeps text and accent against its background at 4.5:1 or better (WCAG AA contrast)."
+  },
+  {
+    "key": "settings.languageHeading",
+    "pl": "Język",
+    "en": "Language"
+  },
+  {
+    "key": "settings.languageHelp",
+    "pl": "Język działa na każdej trasie, na ekranie logowania i po odświeżeniu. Zapisany jest w tej przeglądarce.",
+    "en": "The language covers every route, the login screen and survives a reload. It is saved in this browser."
+  },
+  {
+    "key": "settings.languageGroup",
+    "pl": "Język konsoli",
+    "en": "Console language"
+  },
+  {
+    "key": "settings.languageCurrent",
+    "pl": "Aktualny język: {name}.",
+    "en": "Current language: {name}."
+  },
+  {
+    "key": "settings.languagePlNote",
+    "pl": "Interfejs po polsku. Polski jest językiem domyślnym.",
+    "en": "Polish interface. Polish is the default language."
+  },
+  {
+    "key": "settings.languageEnNote",
+    "pl": "Interfejs po angielsku.",
+    "en": "English interface, the same words on every route."
+  },
+  {
+    "key": "settings.languageSwitch",
+    "pl": "Zmień język konsoli",
+    "en": "Change the console language"
+  },
+  {
+    "key": "theme.phosphor.name",
+    "pl": "Phosphor",
+    "en": "Phosphor"
+  },
+  {
+    "key": "theme.phosphor.description",
+    "pl": "Retro terminal: czarne szkło, pomarańczowy fosfor.",
+    "en": "Retro terminal: black glass, orange phosphor."
+  },
+  {
+    "key": "theme.paper.name",
+    "pl": "Paper",
+    "en": "Paper"
+  },
+  {
+    "key": "theme.paper.description",
+    "pl": "Jasny i minimalny: białe karty, atramentowy tekst.",
+    "en": "Light and minimal: white cards, ink text."
+  },
+  {
+    "key": "theme.graphite.name",
+    "pl": "Graphite",
+    "en": "Graphite"
+  },
+  {
+    "key": "theme.graphite.description",
+    "pl": "Ciemny grafit z chłodnym niebieskim akcentem.",
+    "en": "Dark grey with a cool blue accent."
+  },
+  {
+    "key": "theme.sand.name",
+    "pl": "Sand",
+    "en": "Sand"
+  },
+  {
+    "key": "theme.sand.description",
+    "pl": "Ciepły beż i brąz, wygodny w dziennym świetle.",
+    "en": "Warm beige and brown, easy in daylight."
+  },
+  {
+    "key": "theme.nord.name",
+    "pl": "Nord",
+    "en": "Nord"
+  },
+  {
+    "key": "theme.nord.description",
+    "pl": "Chłodna niebiesko-szarość w stylu północnym.",
+    "en": "Cold blue-grey in the northern style."
+  },
+  {
+    "key": "theme.contrast.name",
+    "pl": "Contrast",
+    "en": "Contrast"
+  },
+  {
+    "key": "theme.contrast.description",
+    "pl": "Czerń i biel z mocnymi sygnałami; dla słabego wzroku.",
+    "en": "Black and white with vivid signals; for weak eyesight."
+  },
+  {
+    "key": "theme.solarized.name",
+    "pl": "Solarized",
+    "en": "Solarized"
+  },
+  {
+    "key": "theme.solarized.description",
+    "pl": "Solarized Light: kremowy papier, morski atrament.",
+    "en": "Solarized Light: cream paper, teal ink."
+  },
+  {
+    "key": "theme.pastel.name",
+    "pl": "Pastel",
+    "en": "Pastel"
+  },
+  {
+    "key": "theme.pastel.description",
+    "pl": "Miękki róż i fiolet, stonowany kontrast.",
+    "en": "Soft rose and violet, muted contrast."
+  },
+  {
+    "key": "auth.firstRun",
+    "pl": "PIERWSZE URUCHOMIENIE",
+    "en": "FIRST RUN"
+  },
+  {
+    "key": "auth.login",
+    "pl": "AUTORYZACJA",
+    "en": "AUTHORISATION"
+  },
+  {
+    "key": "auth.subtitle",
+    "pl": "Środowisko pracy, narzędzi i ewolucji agentów AI",
+    "en": "A workspace, toolset and evolution environment for AI agents"
+  },
+  {
+    "key": "auth.firstRunTitle",
+    "pl": "Pierwsze uruchomienie — utwórz hasło operatora",
+    "en": "First run — create the operator password"
+  },
+  {
+    "key": "auth.loginTitle",
+    "pl": "Autoryzacja konsoli operatora",
+    "en": "Operator console authorisation"
+  },
+  {
+    "key": "auth.firstRunHelp",
+    "pl": "Ustaw hasło administratora dla lokalnego środowiska MCP-AIO. Zostanie ono bezpiecznie zahaszowane po stronie serwera (scrypt), a token sesji pozostanie wyłącznie w pamięci przeglądarki.",
+    "en": "Set the administrator password for this local MCP-AIO environment. The server hashes it with scrypt, and the session token stays in this browser memory only."
+  },
+  {
+    "key": "auth.envTokenHelp",
+    "pl": "Środowisko wymaga podania skonfigurowanego tokenu AGENT_ENV_UI_TOKEN lub wydanego tokenu agentowego (aenv_...).",
+    "en": "This environment needs the configured AGENT_ENV_UI_TOKEN, or an issued agent token (aenv_...)."
+  },
+  {
+    "key": "auth.loginHelp",
+    "pl": "Zaloguj się hasłem operatora lub tokenem o ograniczonych uprawnieniach (aenv_...).",
+    "en": "Sign in with the operator password or a limited-permission token (aenv_...)."
+  },
+  {
+    "key": "auth.newPasswordLabel",
+    "pl": "Nowe hasło operatora (min. 6 znaków)",
+    "en": "New operator password (6 characters or more)"
+  },
+  {
+    "key": "auth.credentialLabel",
+    "pl": "Hasło operatora lub token Bearer",
+    "en": "Operator password or bearer token"
+  },
+  {
+    "key": "auth.newPasswordPlaceholder",
+    "pl": "Wprowadź silne hasło…",
+    "en": "Enter a strong password…"
+  },
+  {
+    "key": "auth.credentialPlaceholder",
+    "pl": "Hasło lub aenv_…",
+    "en": "Password or aenv_…"
+  },
+  {
+    "key": "auth.confirmLabel",
+    "pl": "Potwierdź hasło operatora",
+    "en": "Confirm the operator password"
+  },
+  {
+    "key": "auth.confirmPlaceholder",
+    "pl": "Powtórz hasło…",
+    "en": "Repeat the password…"
+  },
+  {
+    "key": "auth.submitting",
+    "pl": "Weryfikacja…",
+    "en": "Checking…"
+  },
+  {
+    "key": "auth.submitFirstRun",
+    "pl": "Zapisz hasło i otwórz środowisko",
+    "en": "Save the password and open the environment"
+  },
+  {
+    "key": "auth.submitLogin",
+    "pl": "Otwórz konsolę operatora",
+    "en": "Open the operator console"
+  },
+  {
+    "key": "auth.securityNote",
+    "pl": "Zabezpieczenia aktywne: brak zapisu tokenów w localStorage · weryfikacja po stronie serwera · redakcja sekretów.",
+    "en": "Active safeguards: no tokens in localStorage · server-side verification · secret redaction."
+  },
+  {
+    "key": "auth.errorShortPassword",
+    "pl": "Hasło operatora musi zawierać co najmniej 6 znaków.",
+    "en": "The operator password needs at least 6 characters."
+  },
+  {
+    "key": "auth.errorMismatch",
+    "pl": "Podane hasła nie są identyczne.",
+    "en": "The two passwords are not the same."
+  },
+  {
+    "key": "auth.errorEmpty",
+    "pl": "Wprowadź hasło operatora lub aktywny token dostępowy.",
+    "en": "Enter the operator password or an active access token."
+  },
+  {
+    "key": "auth.errorGeneric",
+    "pl": "Nie udało się uwierzytelnić sesji.",
+    "en": "The session could not be authenticated."
+  },
+  {
+    "key": "http.error",
+    "pl": "Błąd żądania HTTP ({status})",
+    "en": "HTTP request failed ({status})"
+  },
+  {
+    "key": "http.toolErrorNoMessage",
+    "pl": "Narzędzie zwróciło błąd bez opisu.",
+    "en": "The tool returned an error without a description."
+  },
+  {
+    "key": "http.badJson",
+    "pl": "Serwer zwrócił nieprawidłową lub pustą odpowiedź JSON. Odśwież widok lub sprawdź połączenie z backendem.",
+    "en": "The server returned an invalid or empty JSON response. Reload the view or check the backend connection."
+  },
+  {
+    "key": "toasts.bellLabel",
+    "pl": "Resource Governor · Próg {percent}%",
+    "en": "Resource Governor · threshold {percent}%"
+  },
+  {
+    "key": "toasts.paused.one",
+    "pl": "· {count} wstrzymane",
+    "en": "· {count} paused"
+  },
+  {
+    "key": "toasts.paused.few",
+    "pl": "· {count} wstrzymane",
+    "en": "· {count} paused"
+  },
+  {
+    "key": "toasts.paused.many",
+    "pl": "· {count} wstrzymanych",
+    "en": "· {count} paused"
+  },
+  {
+    "key": "toasts.paused.other",
+    "pl": "· {count} wstrzymane",
+    "en": "· {count} paused"
+  },
+  {
+    "key": "toasts.bellTitle",
+    "pl": "Resource Notification Service — monitoruje budżet tokenów i pamięci (próg 80%)",
+    "en": "Resource Notification Service — watches the token and memory budget (80% threshold)"
+  },
+  {
+    "key": "toasts.asideLabel",
+    "pl": "Powiadomienia systemowe Zarządcy Zasobów (Resource Notification Service)",
+    "en": "Resource Governor system notifications (Resource Notification Service)"
+  },
+  {
+    "key": "toasts.thresholdActive",
+    "pl": "· próg {percent}% · {count} aktywne",
+    "en": "· threshold {percent}% · {count} active"
+  },
+  {
+    "key": "toasts.configTitle",
+    "pl": "Ustawienia progu powiadomień (80%) i test symulacji",
+    "en": "Notification threshold settings (80%) and the simulation test"
+  },
+  {
+    "key": "toasts.expand",
+    "pl": "Rozwiń powiadomienia toast",
+    "en": "Expand the toast notifications"
+  },
+  {
+    "key": "toasts.collapse",
+    "pl": "Zwiń powiadomienia toast",
+    "en": "Collapse the toast notifications"
+  },
+  {
+    "key": "toasts.configHeading",
+    "pl": "Konfiguracja Pollingu Global Resource Governor",
+    "en": "Global Resource Governor polling settings"
+  },
+  {
+    "key": "toasts.pollingHelp",
+    "pl": "Serwis odpytuje Globalnego Zarządcę Zasobów co {seconds} s i generuje powiadomienie toast, gdy agent osiągnie próg budżetu tokenów lub pamięci.",
+    "en": "The service asks the Global Resource Governor every {seconds} s and raises a toast when an agent reaches its token or memory budget threshold."
+  },
+  {
+    "key": "toasts.thresholdLabel",
+    "pl": "Próg alertu budżetu:",
+    "en": "Budget alert threshold:"
+  },
+  {
+    "key": "toasts.simulate",
+    "pl": "Symuluj skok ≥85% budżetu",
+    "en": "Simulate a spike above 85% of budget"
+  },
+  {
+    "key": "toasts.simulating",
+    "pl": "Generowanie...",
+    "en": "Generating..."
+  },
+  {
+    "key": "toasts.openGovernor",
+    "pl": "Otwórz Zarządcę Zasobów →",
+    "en": "Open the resource governor →"
+  },
+  {
+    "key": "toasts.pausedHeading",
+    "pl": "Zadanie wstrzymane w Globalnym Zarządcy Zasobów",
+    "en": "Task paused in the Global Resource Governor"
+  },
+  {
+    "key": "toasts.pauseFailed",
+    "pl": "Nie udało się wstrzymać zadania.",
+    "en": "The task could not be paused."
+  },
+  {
+    "key": "toasts.hide",
+    "pl": "Ukryj powiadomienie",
+    "en": "Hide this notification"
+  },
+  {
+    "key": "toasts.budgetOf",
+    "pl": "· {percent}% budżetu (próg {threshold}%)",
+    "en": "· {percent}% of budget (threshold {threshold}%)"
+  },
+  {
+    "key": "toasts.resourceMemory",
+    "pl": "Budżet pamięci RAM/Context",
+    "en": "RAM/context memory budget"
+  },
+  {
+    "key": "toasts.resourceTokens",
+    "pl": "Budżet tokenów wnioskowania",
+    "en": "Inference token budget"
+  },
+  {
+    "key": "toasts.resourceBoth",
+    "pl": "Budżet tokenów i pamięci",
+    "en": "Token and memory budget"
+  },
+  {
+    "key": "toasts.tokens",
+    "pl": "Tokeny",
+    "en": "Tokens"
+  },
+  {
+    "key": "toasts.tokensShort",
+    "pl": "{used} / {total} tok.",
+    "en": "{used} / {total} tok."
+  },
+  {
+    "key": "toasts.memory",
+    "pl": "Pamięć",
+    "en": "Memory"
+  },
+  {
+    "key": "toasts.pausing",
+    "pl": "Wstrzymywanie zadania...",
+    "en": "Pausing the task..."
+  },
+  {
+    "key": "toasts.pauseTask",
+    "pl": "Wstrzymaj zadanie (Pause Task)",
+    "en": "Pause task"
+  },
+  {
+    "key": "toasts.inspect",
+    "pl": "Inspekcja",
+    "en": "Inspect"
+  },
+  {
+    "key": "toasts.inspectTitle",
+    "pl": "Przejdź do szczegółów zadania",
+    "en": "Go to the task details"
+  },
+  {
+    "key": "toasts.simulationTask",
+    "pl": "Wielokrokowy test penetracyjny piaskownicy i walidacji schematów JSON-RPC",
+    "en": "Multi-step penetration test of the sandbox and JSON-RPC schema validation"
+  },
+  {
+    "key": "toasts.simulationProject",
+    "pl": "Rozwój Rdzenia MCP & Autonomiczne Dojo",
+    "en": "MCP Core Development & Autonomous Arena"
+  },
+  {
+    "key": "sync.title",
+    "pl": "Otwórz Agent State Sync (BroadcastChannel Cross-Tab & Multi-Session Monitor)",
+    "en": "Open Agent State Sync (BroadcastChannel cross-tab and multi-session monitor)"
+  },
+  {
+    "key": "sync.stateSync",
+    "pl": "State Sync",
+    "en": "State Sync"
+  },
+  {
+    "key": "sync.sessionsTabs",
+    "pl": "{sessions} sesji · {tabs} kart",
+    "en": "{sessions} sessions · {tabs} tabs"
+  },
+  {
+    "key": "sync.details",
+    "pl": "Szczegóły →",
+    "en": "Details →"
+  },
+  {
+    "key": "sync.closeBanner",
+    "pl": "Zamknij powiadomienie synchronizacji",
+    "en": "Close the sync notification"
+  },
+  {
+    "key": "sync.channelOrigin",
+    "pl": "Kanał: {channel} · Źródło: {origin}",
+    "en": "Channel: {channel} · Source: {origin}"
+  },
+  {
+    "key": "sync.dialogLabel",
+    "pl": "Agent State Sync — Monitor BroadcastChannel i Sesji Agentów",
+    "en": "Agent State Sync — BroadcastChannel and agent session monitor"
+  },
+  {
+    "key": "sync.reconcile",
+    "pl": "Reconcile",
+    "en": "Reconcile"
+  },
+  {
+    "key": "sync.closeDrawer",
+    "pl": "Zamknij panel Agent State Sync",
+    "en": "Close the Agent State Sync panel"
+  },
+  {
+    "key": "sync.revision",
+    "pl": "Monotoniczna Rewizja Stanu",
+    "en": "Monotonic state revision"
+  },
+  {
+    "key": "sync.lastSync",
+    "pl": "Ostatni sync: {value}",
+    "en": "Last sync: {value}"
+  },
+  {
+    "key": "sync.vector",
+    "pl": "Wektor Stanu SHA-256",
+    "en": "State vector SHA-256"
+  },
+  {
+    "key": "sync.copyVector",
+    "pl": "Skopiuj pełny skrót SHA-256 wektora stanu",
+    "en": "Copy the full SHA-256 state vector hash"
+  },
+  {
+    "key": "sync.copied",
+    "pl": "Skopiowano SHA-256!",
+    "en": "SHA-256 copied!"
+  },
+  {
+    "key": "sync.vectorParts",
+    "pl": "Polityki + Skille + Pamięć",
+    "en": "Policies + skills + memory"
+  },
+  {
+    "key": "sync.sessions",
+    "pl": "Zsynchronizowane Sesje Agentów",
+    "en": "Synchronised agent sessions"
+  },
+  {
+    "key": "sync.active.one",
+    "pl": "{count} aktywna",
+    "en": "{count} active"
+  },
+  {
+    "key": "sync.active.few",
+    "pl": "{count} aktywne",
+    "en": "{count} active"
+  },
+  {
+    "key": "sync.active.many",
+    "pl": "{count} aktywnych",
+    "en": "{count} active"
+  },
+  {
+    "key": "sync.active.other",
+    "pl": "{count} aktywne",
+    "en": "{count} active"
+  },
+  {
+    "key": "sync.vectorMatch",
+    "pl": "100% zgodności wektora",
+    "en": "100% vector agreement"
+  },
+  {
+    "key": "sync.tabs",
+    "pl": "Połączone Karty / Instancje",
+    "en": "Connected tabs / instances"
+  },
+  {
+    "key": "sync.tab.one",
+    "pl": "{count} instancja",
+    "en": "{count} instance"
+  },
+  {
+    "key": "sync.tab.few",
+    "pl": "{count} instancje",
+    "en": "{count} instances"
+  },
+  {
+    "key": "sync.tab.many",
+    "pl": "{count} instancji",
+    "en": "{count} instances"
+  },
+  {
+    "key": "sync.tab.other",
+    "pl": "{count} instancji",
+    "en": "{count} instances"
+  },
+  {
+    "key": "sync.thisTab",
+    "pl": "Ta karta: {tab}",
+    "en": "This tab: {tab}"
+  },
+  {
+    "key": "sync.broadcastHeading",
+    "pl": "Natychmiastowy Broadcast Zmiany Stanu (Polityka / Skill / Wspólna Pamięć MCP)",
+    "en": "Instant state-change broadcast (policy / skill / shared MCP memory)"
+  },
+  {
+    "key": "sync.broadcastHelp",
+    "pl": "Wyślij aktualizację przez BroadcastChannel({channel}) oraz rejestr MCP — wszystkie otwarte karty i aktywne sesje agentów otrzymają nową rewizję natychmiast.",
+    "en": "Send the update through BroadcastChannel({channel}) and the MCP registry — every open tab and active agent session gets the new revision at once."
+  },
+  {
+    "key": "sync.presetPolicy",
+    "pl": "Preset: Zmiana Polityki",
+    "en": "Preset: policy change"
+  },
+  {
+    "key": "sync.presetSkill",
+    "pl": "Preset: Dodanie Skilla",
+    "en": "Preset: skill added"
+  },
+  {
+    "key": "sync.presetMemory",
+    "pl": "Preset: Pamięć MCP",
+    "en": "Preset: MCP memory"
+  },
+  {
+    "key": "sync.domainLabel",
+    "pl": "Domena stanu MCP",
+    "en": "MCP state domain"
+  },
+  {
+    "key": "sync.domainPolicy",
+    "pl": "policy (Polityka bezpieczeństwa)",
+    "en": "policy (security policy)"
+  },
+  {
+    "key": "sync.domainSkill",
+    "pl": "skill (Nowy lub zmieniony Skill)",
+    "en": "skill (new or changed skill)"
+  },
+  {
+    "key": "sync.domainRegistry",
+    "pl": "universal_registry (Universal Registry)",
+    "en": "universal_registry (universal registry)"
+  },
+  {
+    "key": "sync.domainMemory",
+    "pl": "shared_memory (Wspólna pamięć MCP)",
+    "en": "shared_memory (shared MCP memory)"
+  },
+  {
+    "key": "sync.domainBlackboard",
+    "pl": "blackboard (Kontrakt Blackboard)",
+    "en": "blackboard (blackboard contract)"
+  },
+  {
+    "key": "sync.entityKeyLabel",
+    "pl": "Klucz encji (reguła / slug skilla / klucz pamięci)",
+    "en": "Entity key (rule / skill slug / memory key)"
+  },
+  {
+    "key": "sync.actionLabel",
+    "pl": "Operacja (action)",
+    "en": "Operation (action)"
+  },
+  {
+    "key": "sync.summaryLabel",
+    "pl": "Opis propagowanej zmiany stanu",
+    "en": "Description of the propagated state change"
+  },
+  {
+    "key": "sync.simulateRemote",
+    "pl": "Symuluj emisję z drugiego otwartego okna operatora",
+    "en": "Simulate an emission from a second operator window"
+  },
+  {
+    "key": "sync.broadcasting",
+    "pl": "Rozgłaszanie przez BroadcastChannel…",
+    "en": "Broadcasting through BroadcastChannel…"
+  },
+  {
+    "key": "sync.broadcastSubmit",
+    "pl": "Rozgłoś aktualizację do wszystkich sesji i kart",
+    "en": "Broadcast the update to every session and tab"
+  },
+  {
+    "key": "sync.broadcastFailed",
+    "pl": "Nie udało się rozgłosić zmiany stanu.",
+    "en": "The state change could not be broadcast."
+  },
+  {
+    "key": "sync.sessionsHeading",
+    "pl": "Aktywne Sesje Agentów i Instancje Kart (Hot-Synced Sessions)",
+    "en": "Active agent sessions and tab instances (hot-synced sessions)"
+  },
+  {
+    "key": "sync.allAtRevision",
+    "pl": "Wszystkie sesje na rewizji #{revision}",
+    "en": "Every session at revision #{revision}"
+  },
+  {
+    "key": "sync.colSession",
+    "pl": "Sesja / Agent",
+    "en": "Session / agent"
+  },
+  {
+    "key": "sync.colTab",
+    "pl": "Karta (Tab ID)",
+    "en": "Tab (tab ID)"
+  },
+  {
+    "key": "sync.colRevision",
+    "pl": "Rewizja / Status",
+    "en": "Revision / status"
+  },
+  {
+    "key": "sync.colPolicies",
+    "pl": "Zastosowane Polityki",
+    "en": "Applied policies"
+  },
+  {
+    "key": "sync.colSkills",
+    "pl": "Zamontowane Skille i Pamięć",
+    "en": "Mounted skills and memory"
+  },
+  {
+    "key": "sync.thisTabBadge",
+    "pl": " (ta karta)",
+    "en": " (this tab)"
+  },
+  {
+    "key": "sync.rules",
+    "pl": "{rules} reguł ({approvals} zgód, {denies} blokad)",
+    "en": "{rules} rules ({approvals} approvals, {denies} denials)"
+  },
+  {
+    "key": "sync.lastPolicy",
+    "pl": "Ost. polityka: {id}",
+    "en": "Last policy: {id}"
+  },
+  {
+    "key": "sync.moreSkills",
+    "pl": "+{count} więcej",
+    "en": "+{count} more"
+  },
+  {
+    "key": "sync.memoryKeys",
+    "pl": "Klucze wspólnej pamięci MCP: {count}",
+    "en": "Shared MCP memory keys: {count}"
+  },
+  {
+    "key": "sync.ledgerHeading",
+    "pl": "Dziennik Zdarzeń Agent State Sync (BroadcastChannel & MCP Shared Memory Ledger)",
+    "en": "Agent State Sync event ledger (BroadcastChannel and MCP shared memory)"
+  },
+  {
+    "key": "sync.goApprovals",
+    "pl": "Bramka Zgód",
+    "en": "Approval gate"
+  },
+  {
+    "key": "sync.goSkills",
+    "pl": "Skille",
+    "en": "Skills"
+  },
+  {
+    "key": "sync.goCoordination",
+    "pl": "Koordynacja MCP",
+    "en": "MCP coordination"
+  },
+  {
+    "key": "sync.emptyTitle",
+    "pl": "Brak zdarzeń synchronizacji",
+    "en": "No sync events yet"
+  },
+  {
+    "key": "sync.emptyHelp1",
+    "pl": "Świeży home nie ma historii. Pierwsze zdarzenie pojawi się, gdy agent zapisze notatkę, zaktualizuje skill albo zmieni politykę.",
+    "en": "A fresh home has no history. The first event appears when an agent writes a note, updates a skill or changes a policy."
+  },
+  {
+    "key": "sync.emptyHelp2",
+    "pl": "Krok dalej: wykonaj memory_set i wróć tutaj — lista pokaże wtedy prawdziwe zdarzenie z jego numerem rewizji.",
+    "en": "Next step: run memory_set and come back — the list then shows a real event with its revision number."
+  },
+  {
+    "key": "sync.frameOrigin",
+    "pl": "Karta źródłowa: {tab} · Aktor: {actor}",
+    "en": "Source tab: {tab} · Actor: {actor}"
+  },
+  {
+    "key": "sync.updatedSessions",
+    "pl": "Zaktualizowane sesje ({count}): {sessions} · sha256:{hash}",
+    "en": "Updated sessions ({count}): {sessions} · sha256:{hash}"
+  },
+  {
+    "key": "sync.receivedFrames",
+    "pl": "Odebrane ramki lokalnej szyny BroadcastChannel w tej karcie ({count})",
+    "en": "BroadcastChannel frames received in this tab ({count})"
+  },
+  {
+    "key": "sync.domain.policy",
+    "pl": "Polityka Bezpieczeństwa",
+    "en": "Security policy"
+  },
+  {
+    "key": "sync.domain.skill",
+    "pl": "Skill / Narzędzie",
+    "en": "Skill / tool"
+  },
+  {
+    "key": "sync.domain.universal_registry",
+    "pl": "Universal Registry",
+    "en": "Universal registry"
+  },
+  {
+    "key": "sync.domain.shared_memory",
+    "pl": "Wspólna Pamięć MCP",
+    "en": "Shared MCP memory"
+  },
+  {
+    "key": "sync.domain.blackboard",
+    "pl": "Tablica Blackboard",
+    "en": "Blackboard"
+  },
+  {
+    "key": "sync.domain.agent_session",
+    "pl": "Sesja Agenta / Karta",
+    "en": "Agent session / tab"
+  },
+  {
+    "key": "sync.syncing",
+    "pl": "syncing…",
+    "en": "syncing…"
+  },
+  {
+    "key": "sync.nativeChannel",
+    "pl": "Natywny BroadcastChannel aktywny",
+    "en": "Native BroadcastChannel active"
+  },
+  {
+    "key": "sync.storageFallback",
+    "pl": "Tryb Storage Fallback",
+    "en": "Storage fallback mode"
+  },
+  {
+    "key": "sync.activeTabRole",
+    "pl": "Aktywna Karta Konsoli Operatora (BroadcastChannel Peer)",
+    "en": "Active operator console tab (BroadcastChannel peer)"
+  },
+  {
+    "key": "sync.summary.policy",
+    "pl": "Operator zaostrzył politykę \"rule-workspace-write-guard\" do require_approval w drugim oknie przeglądarki — wszystkie aktywne sesje agentów zaktualizowane w czasie rzeczywistym.",
+    "en": "The operator tightened policy \"rule-workspace-write-guard\" to require_approval in a second browser window — every active agent session updated in real time."
+  },
+  {
+    "key": "sync.summary.skill",
+    "pl": "Operator dodał skill \"zero-trust-contract-auditor@1.2.0\" w oknie Skilli — natychmiast zamontowano go we wszystkich aktywnych sesjach agentów przez BroadcastChannel.",
+    "en": "The operator added skill \"zero-trust-contract-auditor@1.2.0\" in the Skills window — it was mounted in every active agent session at once through BroadcastChannel."
+  },
+  {
+    "key": "sync.summary.stateUpdated",
+    "pl": "Zaktualizowano współdzielony stan środowiska MCP.",
+    "en": "The shared MCP environment state was updated."
+  },
+  {
+    "key": "sync.summary.tabHeartbeat",
+    "pl": "Karta {tab} potwierdziła obecność na szynie BroadcastChannel.",
+    "en": "Tab {tab} confirmed its presence on the BroadcastChannel bus."
+  },
+  {
+    "key": "sync.summary.tabJoined",
+    "pl": "Karta przeglądarki {tab} dołączyła do szyny BroadcastChannel ({channel}).",
+    "en": "Browser tab {tab} joined the BroadcastChannel bus ({channel})."
+  },
+  {
+    "key": "sync.summary.policyChanged",
+    "pl": "Zmodyfikowano politykę bezpieczeństwa ({rule}) w karcie {tab} — natychmiastowa synchronizacja między kartami przez BroadcastChannel.",
+    "en": "Security policy ({rule}) changed in tab {tab} — all tabs synchronised at once through BroadcastChannel."
+  },
+  {
+    "key": "sync.summary.skillChanged",
+    "pl": "Zaktualizowano skill \"{skill}\" w karcie {tab} — wszystkie aktywne sesje agentów otrzymały nową definicję przez BroadcastChannel.",
+    "en": "Skill \"{skill}\" updated in tab {tab} — every active agent session received the new definition through BroadcastChannel."
+  },
+  {
+    "key": "sync.summary.memoryChanged",
+    "pl": "Zmodyfikowano współdzieloną pamięć MCP (\"{key}\") w karcie {tab} — rozgłoszono aktualizację przez BroadcastChannel.",
+    "en": "Shared MCP memory (\"{key}\") changed in tab {tab} — the update was broadcast through BroadcastChannel."
+  },
+  {
+    "key": "sync.summary.memory",
+    "pl": "Zaktualizowano wpis współdzielonej pamięci MCP \"shared/policies/live-session-invariants\" i zsynchronizowano wektor stanu SHA-256.",
+    "en": "The shared MCP memory entry \"shared/policies/live-session-invariants\" was updated and the SHA-256 state vector synchronised."
+  },
+  {
+    "key": "state.ok",
+    "pl": "w normie",
+    "en": "in range"
+  },
+  {
+    "key": "state.warning",
+    "pl": "przekroczone",
+    "en": "over the line"
+  },
+  {
+    "key": "state.critical",
+    "pl": "krytyczne",
+    "en": "critical"
+  },
+  {
+    "key": "ureg.defaultInstructions",
+    "pl": "# Custom Global Skill\\n1. Sprawdź zależności DAG.\\n2. Wykonaj operację z dowodem.\\n3. Zapisz wynik na Blackboardzie.",
+    "en": "# Custom Global Skill\\n1. Check the DAG dependencies.\\n2. Run the operation with evidence.\\n3. Save the result on the Blackboard."
+  },
+  {
+    "key": "ui.cases",
+    "pl": "Przypadki",
+    "en": "Cases"
+  },
+  {
+    "key": "ui.autoRemediation",
+    "pl": "Auto-remediacja",
+    "en": "Auto-remediation"
+  },
+  {
+    "key": "ui.remediating",
+    "pl": "Naprawianie…",
+    "en": "Remediating…"
+  },
+  {
+    "key": "ui.daysSuffix",
+    "pl": "dniach.",
+    "en": "days."
+  },
+  {
+    "key": "ui.cloudflareHeading",
+    "pl": "Hosting i publikacja Cloudflare Pages",
+    "en": "Cloudflare Pages hosting and publication"
+  },
+  {
+    "key": "ui.assignedAgent",
+    "pl": "Przypisany agent (agentId)",
+    "en": "Assigned agent (agentId)"
+  },
+  {
+    "key": "ui.architecturalDecision",
+    "pl": "Decyzja architektoniczna",
+    "en": "Architectural decision"
+  },
+  {
+    "key": "ui.callsPerMin",
+    "pl": "wyw./min",
+    "en": "calls/min"
+  },
+  {
+    "key": "ui.tasksPerMin",
+    "pl": "zad./min",
+    "en": "tasks/min"
+  },
+  {
+    "key": "ui.pathPlaceholder",
+    "pl": "<ŚCIEŻKA_DO_REPOZYTORIUM>",
+    "en": "<PATH_TO_REPOSITORY>"
+  },
+  {
+    "key": "ui.secretPlaceholder",
+    "pl": "{{secret:nazwa}}",
+    "en": "{{secret:name}}"
+  },
+  {
+    "key": "qa-and-verification-x1",
+    "pl": "Testy / Weryfikacja",
+    "en": "QA and verification"
+  },
+  {
+    "key": "security-and-mcp-hardening-x2",
+    "pl": "Audyt i uszczelnienie granic MCP",
+    "en": "MCP boundary audit and hardening"
+  },
+  {
+    "key": "ui.faster",
+    "pl": "szybciej",
+    "en": "faster"
+  },
+  {
+    "key": "navShort.overview",
+    "pl": "Przegląd",
+    "en": "Overview"
+  },
+  {
+    "key": "navShort.product",
+    "pl": "Metryki",
+    "en": "Metrics"
+  },
+  {
+    "key": "navShort.agent-efficiency",
+    "pl": "Audyt",
+    "en": "Audit"
+  },
+  {
+    "key": "navShort.agent-setup",
+    "pl": "Konfiguracja",
+    "en": "Setup"
+  },
+  {
+    "key": "navShort.agents",
+    "pl": "Agenci",
+    "en": "Agents"
+  },
+  {
+    "key": "navShort.inference",
+    "pl": "Dostawcy",
+    "en": "Providers"
+  },
+  {
+    "key": "navShort.workflows",
+    "pl": "Workflows",
+    "en": "Workflows"
+  },
+  {
+    "key": "navShort.prompts",
+    "pl": "Prompty",
+    "en": "Prompts"
+  },
+  {
+    "key": "navShort.mcp-catalog",
+    "pl": "Katalog",
+    "en": "Catalog"
+  },
+  {
+    "key": "navShort.mcp-fleet",
+    "pl": "Flota",
+    "en": "Fleet"
+  },
+  {
+    "key": "navShort.dojo",
+    "pl": "Poligon",
+    "en": "Arena"
+  },
+  {
+    "key": "navShort.brainstorming",
+    "pl": "Burza myśli",
+    "en": "Brainstorm"
+  },
+  {
+    "key": "navShort.coordination-hub",
+    "pl": "Koordynacja",
+    "en": "Coordination"
+  },
+  {
+    "key": "navShort.orchestrator",
+    "pl": "Orkiestrator",
+    "en": "Orchestrator"
+  },
+  {
+    "key": "navShort.collaboration",
+    "pl": "Współpraca",
+    "en": "Collaboration"
+  },
+  {
+    "key": "navShort.interaction-log",
+    "pl": "Log",
+    "en": "Log"
+  },
+  {
+    "key": "navShort.dojo-scheduler",
+    "pl": "Harmonogram",
+    "en": "Schedule"
+  },
+  {
+    "key": "navShort.timeline",
+    "pl": "Timeline",
+    "en": "Timeline"
+  },
+  {
+    "key": "navShort.batches",
+    "pl": "Pakiety",
+    "en": "Batches"
+  },
+  {
+    "key": "navShort.approvals",
+    "pl": "Zgody",
+    "en": "Approvals"
+  },
+  {
+    "key": "navShort.sandboxes",
+    "pl": "Sandboxy",
+    "en": "Sandboxes"
+  },
+  {
+    "key": "navShort.git",
+    "pl": "Git",
+    "en": "Git"
+  },
+  {
+    "key": "navShort.database",
+    "pl": "Baza",
+    "en": "Database"
+  },
+  {
+    "key": "navShort.automations",
+    "pl": "Automaty",
+    "en": "Automations"
+  },
+  {
+    "key": "navShort.skills",
+    "pl": "Skille",
+    "en": "Skills"
+  },
+  {
+    "key": "navShort.skill-matrix",
+    "pl": "Macierz",
+    "en": "Matrix"
+  },
+  {
+    "key": "navShort.training",
+    "pl": "Trening",
+    "en": "Training"
+  },
+  {
+    "key": "navShort.heatmap",
+    "pl": "Mapa ciepła",
+    "en": "Heat map"
+  },
+  {
+    "key": "navShort.health",
+    "pl": "Kondycja",
+    "en": "Health"
+  },
+  {
+    "key": "navShort.reflections",
+    "pl": "Ślady",
+    "en": "Traces"
+  },
+  {
+    "key": "navShort.graph",
+    "pl": "Graf",
+    "en": "Graph"
+  },
+  {
+    "key": "navShort.memory-fusion",
+    "pl": "Pamięć",
+    "en": "Memory"
+  },
+  {
+    "key": "navShort.workspace",
+    "pl": "Przestrzeń",
+    "en": "Workspace"
+  },
+  {
+    "key": "navShort.cloudflare",
+    "pl": "Cloudflare",
+    "en": "Cloudflare"
+  },
+  {
+    "key": "navShort.access",
+    "pl": "Dostęp",
+    "en": "Access"
+  },
+  {
+    "key": "navShort.optimization-journal",
+    "pl": "Dziennik",
+    "en": "Journal"
+  },
+  {
+    "key": "navShort.cost-attribution",
+    "pl": "Koszty",
+    "en": "Costs"
+  },
+  {
+    "key": "navShort.knowledge-vault",
+    "pl": "Skarbiec",
+    "en": "Vault"
+  },
+  {
+    "key": "palette.title",
+    "pl": "Paleta poleceń",
+    "en": "Command palette"
+  },
+  {
+    "key": "palette.placeholder",
+    "pl": "Szukaj trasy lub nazwy",
+    "en": "Search a route or a name"
+  },
+  {
+    "key": "palette.noMatch",
+    "pl": "Żadna trasa nie pasuje do tej nazwy",
+    "en": "No route matches that name"
+  },
+  {
+    "key": "palette.keysTitle",
+    "pl": "Skróty klawiszowe",
+    "en": "Keyboard shortcuts"
+  },
+  {
+    "key": "palette.keyPalette",
+    "pl": "Otwórz paletę poleceń",
+    "en": "Open the command palette"
+  },
+  {
+    "key": "palette.keyHelp",
+    "pl": "Pokaż tę listę",
+    "en": "Show this list"
+  },
+  {
+    "key": "palette.keyGo",
+    "pl": "Potem litera: przejdź do tej trasy",
+    "en": "Then a letter: go to that route"
+  },
+  {
+    "key": "palette.keyClose",
+    "pl": "Zamknij to okno",
+    "en": "Close this dialog"
+  },
+  {
+    "key": "palette.close",
+    "pl": "Zamknij",
+    "en": "Close"
+  },
+  {
+    "key": "ui.showMore",
+    "pl": "Pokaż więcej",
+    "en": "Show more"
+  },
+  {
+    "key": "ui.showLess",
+    "pl": "Pokaż mniej",
+    "en": "Show less"
+  },
+  {
+    "key": "ui.stateLoading",
+    "pl": "Odczyt bieżącego stanu",
+    "en": "Reading the current state"
+  },
+  {
+    "key": "ui.stateEmptyTitle",
+    "pl": "Nic tu jeszcze nie ma",
+    "en": "Nothing here yet"
+  },
+  {
+    "key": "ui.stateEmptyBody",
+    "pl": "Ta trasa nie ma wierszy dla bieżącego filtra. Wyczyść filtr lub uruchom proces.",
+    "en": "This route has no rows for the current filter. Clear the filter or start a run."
+  },
+  {
+    "key": "ui.stateErrorTitle",
+    "pl": "Ta trasa nie mogła odczytać danych",
+    "en": "This route could not read its data"
+  },
+  {
+    "key": "ui.stateErrorBody",
+    "pl": "Serwer nie odpowiedział. Reszta konsoli działa dalej.",
+    "en": "The server did not answer. The rest of the console still works."
+  },
+  {
+    "key": "ui.retry",
+    "pl": "Ponów",
+    "en": "Retry"
+  }
 ]

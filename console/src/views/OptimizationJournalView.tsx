@@ -433,7 +433,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <span className="text-lg font-bold font-mono tabular-nums text-ink">
                 {patternReport?.totalTracesScanned ?? 0}
               </span>
-              <span className="text-[11px] text-muted-ink block">
+              <span className="text-xs text-muted-ink block">
                 {patternReport?.totalSessionsScanned ?? 0} {__t('sesji-wykonawczych-ydxosa')}{' '}</span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
@@ -441,21 +441,21 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <span className="text-lg font-bold font-mono tabular-nums text-accent">
                 {patterns.length}
               </span>
-              <span className="text-[11px] text-muted-ink block">{__t('powtarzalne-lancuchy-2-3-narzedzi-e54l12')}</span>
+              <span className="text-xs text-muted-ink block">{__t('powtarzalne-lancuchy-2-3-narzedzi-e54l12')}</span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
               <span className="text-xs text-muted-ink block">{__t('aktywne-macro-toole-mcp-2e5xrm')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 {macros.length}
               </span>
-              <span className="text-[11px] text-muted-ink block">{__t('gotowe-do-wywolania-w-1-hjtedu')}</span>
+              <span className="text-xs text-muted-ink block">{__t('gotowe-do-wywolania-w-1-hjtedu')}</span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
               <span className="text-xs text-muted-ink block">{__t('laczny-potencjal-redukcji-latencji-k5re1g')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 -{patternReport?.totalEstimatedLatencySavingsMs ?? 0} ms
               </span>
-              <span className="text-[11px] text-muted-ink block">{__t('eliminacja-posrednich-tur-llm-ico2mn')}</span>
+              <span className="text-xs text-muted-ink block">{__t('eliminacja-posrednich-tur-llm-ico2mn')}</span>
             </div>
           </div>
 
@@ -466,7 +466,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 <div>
                   <h3 className="text-xs font-semibold text-ink">
                     {__t('wykryte-nieefektywne-sekwencje-wywolan-w-qqt77f')}</h3>
-                  <p className="text-[11px] text-muted-ink">
+                  <p className="text-xs text-muted-ink">
                     {__t('kliknij-wiersz-aby-przejrzec-proponowany-9olp2b')}</p>
                 </div>
                 <span className="font-mono tabular-nums text-xs text-muted-ink">
@@ -506,7 +506,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                               <div className="font-mono font-semibold text-ink">
                                 {pat.sequence.join(' → ')}
                               </div>
-                              <div className="text-[11px] text-muted-ink mt-0.5">
+                              <div className="text-xs text-muted-ink mt-0.5">
                                 <span className="font-mono text-accent">
                                   {pat.proposedMacro.macroName}
                                 </span>
@@ -518,7 +518,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             </td>
                             <td className="px-4 py-3 text-right font-mono tabular-nums text-ink">
                               {pat.occurrences}×
-                              <span className="block text-[10px] text-muted-ink">
+                              <span className="block text-micro text-muted-ink">
                                 {pat.affectedSessionIds.length} {__t('sesji-5mecpv')}{' '}</span>
                             </td>
                             <td className="px-4 py-3 text-right font-mono tabular-nums">
@@ -533,7 +533,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                               <span className="text-ok font-semibold">
                                 -{pat.latencyReductionPct}% (-{pat.latencyReductionMs}ms)
                               </span>
-                              <span className="block text-[10px] text-muted-ink">
+                              <span className="block text-micro text-muted-ink">
                                 -{pat.estimatedTokenSavingsPerCall} {__t('tok-wywolanie-021j2j')}{' '}</span>
                             </td>
                           </tr>
@@ -551,7 +551,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 <>
                   <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
                     <div>
-                      <div className="text-[11px] font-mono text-accent">
+                      <div className="text-xs font-mono text-accent">
                         <span>{selectedPattern.proposedMacro.macroName}</span>
                         <span aria-hidden="true"> · </span>
                         <span>{selectedPattern.sequence.length} {__t('kroki-w-1-wywolaniu-p14hma')}</span>
@@ -590,19 +590,19 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
                   <div className="grid grid-cols-3 gap-2.5 text-xs font-mono tabular-nums">
                     <div className="p-2.5 bg-raised border border-line rounded-md">
-                      <span className="text-[11px] font-sans text-muted-ink block">{__t('przed-sekwencja-opa1gs')}</span>
+                      <span className="text-xs font-sans text-muted-ink block">{__t('przed-sekwencja-opa1gs')}</span>
                       <span className="text-sm font-bold text-ink">
                         {selectedPattern.avgSequentialLatencyMs} ms
                       </span>
                     </div>
                     <div className="p-2.5 bg-raised border border-line rounded-md">
-                      <span className="text-[11px] font-sans text-muted-ink block">Po (Macro-Tool)</span>
+                      <span className="text-xs font-sans text-muted-ink block">Po (Macro-Tool)</span>
                       <span className="text-sm font-bold text-ok">
                         {selectedPattern.estimatedMacroLatencyMs} ms
                       </span>
                     </div>
                     <div className="p-2.5 bg-raised border border-line rounded-md">
-                      <span className="text-[11px] font-sans text-muted-ink block">{__t('zysk-tokenow-35u0k5')}</span>
+                      <span className="text-xs font-sans text-muted-ink block">{__t('zysk-tokenow-35u0k5')}</span>
                       <span className="text-sm font-bold text-accent">
                         -{selectedPattern.estimatedTokenSavingsPerCall} tok
                       </span>
@@ -619,9 +619,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             <span className="font-mono font-semibold text-accent">
                               {step.stepIndex}. {step.toolName}
                             </span>
-                            <p className="text-[11px] text-muted-ink mt-0.5">{step.description}</p>
+                            <p className="text-xs text-muted-ink mt-0.5">{step.description}</p>
                           </div>
-                          <code className="font-mono text-[10px] text-muted-ink bg-raised px-1.5 py-0.5 rounded shrink-0">
+                          <code className="font-mono text-micro text-muted-ink bg-raised px-1.5 py-0.5 rounded shrink-0">
                             {JSON.stringify(step.argsTemplate)}
                           </code>
                         </div>
@@ -683,7 +683,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             <td className="px-3 py-2.5 font-mono font-semibold text-accent">
                               {m.macroName}
                             </td>
-                            <td className="px-3 py-2.5 font-mono text-[11px] text-ink">
+                            <td className="px-3 py-2.5 font-mono text-xs text-ink">
                               {m.sequence.join(' → ')}
                             </td>
                             <td className="px-3 py-2.5 text-right font-mono tabular-nums text-ok font-semibold">
@@ -769,7 +769,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             {lastMacroOutcome.stepResults.map((sr) => (
                               <div
                                 key={sr.stepIndex}
-                                className="p-2 bg-raised text-ink rounded font-mono text-[11px]"
+                                className="p-2 bg-raised text-ink rounded font-mono text-xs"
                               >
                                 <div className="flex items-center justify-between text-ok">
                                   <span>
@@ -777,7 +777,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                                   </span>
                                   <span>{sr.durationMs} ms</span>
                                 </div>
-                                <pre tabIndex={0} className="text-[10px] text-muted-ink truncate mt-0.5">
+                                <pre tabIndex={0} className="text-micro text-muted-ink truncate mt-0.5">
                                   {sr.outputExcerpt || __t('brak-wyjscia-tekstowego-vhwh3k')}
                                 </pre>
                               </div>
@@ -848,13 +848,13 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             <span className="font-mono font-semibold text-accent block">
                               {item.skillSlug}
                             </span>
-                            <span className="text-[11px] text-muted-ink font-mono">
+                            <span className="text-xs text-muted-ink font-mono">
                               {item.category}
                             </span>
                           </td>
                           <td className="px-4 py-3">
                             <p className="font-medium text-ink truncate max-w-xs">{item.title}</p>
-                            <span className="font-mono text-[11px] text-muted-ink">
+                            <span className="font-mono text-xs text-muted-ink">
                               {item.skillVersionBefore} → {item.skillVersionAfter}
                             </span>
                           </td>
@@ -867,7 +867,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                               {latDelta <= 0 ? <ArrowDownRight className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
                               {latDelta > 0 ? `+${latDelta}%` : `${latDelta}%`}
                             </span>
-                            <span className="block text-[10px] text-muted-ink">
+                            <span className="block text-micro text-muted-ink">
                               {item.beforeAfterComparison.latencyBeforeMs}ms → {item.beforeAfterComparison.latencyAfterMs}ms
                             </span>
                           </td>
@@ -880,7 +880,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                               {costDelta <= 0 ? <ArrowDownRight className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
                               {costDelta > 0 ? `+${costDelta}%` : `${costDelta}%`}
                             </span>
-                            <span className="block text-[10px] text-muted-ink">
+                            <span className="block text-micro text-muted-ink">
                               {item.beforeAfterComparison.costBeforeTokens}tok → {item.beforeAfterComparison.costAfterTokens}tok
                             </span>
                           </td>
@@ -899,12 +899,12 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <>
                 <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
                   <div>
-                    <span className="text-[11px] font-mono text-accent block">
+                    <span className="text-xs font-mono text-accent block">
                       {selectedOpt.skillSlug} · {selectedOpt.category}
                     </span>
                     <h3 className="text-sm font-bold text-ink">{selectedOpt.title}</h3>
                   </div>
-                  <span className="font-mono tabular-nums text-[11px] text-muted-ink whitespace-nowrap">
+                  <span className="font-mono tabular-nums text-xs text-muted-ink whitespace-nowrap">
                     {formatTimestamp(selectedOpt.createdAt)}
                   </span>
                 </div>
@@ -914,7 +914,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 {/* Metric Cards Before / After */}
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div className="p-3 bg-raised rounded-md border border-line">
-                    <span className="text-[11px] text-muted-ink block">{__t('opoznienie-latency-hq32sy')}</span>
+                    <span className="text-xs text-muted-ink block">{__t('opoznienie-latency-hq32sy')}</span>
                     <div className="flex items-baseline justify-between mt-1 font-mono tabular-nums">
                       <span className="text-xs text-muted-ink line-through">
                         {selectedOpt.beforeAfterComparison.latencyBeforeMs} ms
@@ -924,7 +924,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                       </span>
                     </div>
                     <span
-                      className={`text-[11px] font-mono tabular-nums font-semibold block mt-1 ${
+                      className={`text-xs font-mono tabular-nums font-semibold block mt-1 ${
                         selectedOpt.beforeAfterComparison.latencyDeltaPct <= 0
                           ? 'text-ok'
                           : 'text-danger'
@@ -935,7 +935,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   </div>
 
                   <div className="p-3 bg-raised rounded-md border border-line">
-                    <span className="text-[11px] text-muted-ink block">{__t('koszt-tokenowy-auedc8')}</span>
+                    <span className="text-xs text-muted-ink block">{__t('koszt-tokenowy-auedc8')}</span>
                     <div className="flex items-baseline justify-between mt-1 font-mono tabular-nums">
                       <span className="text-xs text-muted-ink line-through">
                         {selectedOpt.beforeAfterComparison.costBeforeTokens} tok
@@ -945,7 +945,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                       </span>
                     </div>
                     <span
-                      className={`text-[11px] font-mono tabular-nums font-semibold block mt-1 ${
+                      className={`text-xs font-mono tabular-nums font-semibold block mt-1 ${
                         selectedOpt.beforeAfterComparison.costDeltaPct <= 0
                           ? 'text-ok'
                           : 'text-danger'
@@ -963,9 +963,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                       <FileCode2 className="w-3.5 h-3.5 text-accent" />
                       {__t('wizualny-diff-829pmf')}{selectedOpt.skillVersionBefore} → {selectedOpt.skillVersionAfter})
                     </span>
-                    <span className="text-[11px] font-mono text-muted-ink">{__t('autor-8waw76')}{' '}{selectedOpt.author}</span>
+                    <span className="text-xs font-mono text-muted-ink">{__t('autor-8waw76')}{' '}{selectedOpt.author}</span>
                   </div>
-                  <pre tabIndex={0} className="p-3 bg-raised text-ok font-mono text-[11px] rounded-md overflow-x-auto flex-1 max-h-64 whitespace-pre-wrap leading-relaxed">
+                  <pre tabIndex={0} className="p-3 bg-raised text-ok font-mono text-xs rounded-md overflow-x-auto flex-1 max-h-64 whitespace-pre-wrap leading-relaxed">
                     {selectedOpt.diffMarkdown}
                   </pre>
                 </div>
@@ -1019,19 +1019,19 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                         >
                           <td className="px-4 py-3">
                             <p className="font-semibold text-ink">{finding.title}</p>
-                            <span className="text-[11px] text-muted-ink font-mono">
+                            <span className="text-xs text-muted-ink font-mono">
                               {finding.category}
                             </span>
                           </td>
                           <td className="px-4 py-3">
-                            <span className="font-mono text-[11px] text-ink block truncate max-w-xs">
+                            <span className="font-mono text-xs text-ink block truncate max-w-xs">
                               {finding.tracePattern}
                             </span>
-                            <span className="text-[10px] text-muted-ink">Skill: {finding.skillSlug ?? __t('ogolny-pri3kt')}</span>
+                            <span className="text-micro text-muted-ink">Skill: {finding.skillSlug ?? __t('ogolny-pri3kt')}</span>
                           </td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums text-ok font-semibold">
                             -{finding.estimatedTokenSavingsPerRun} tok
-                            <span className="block text-[10px] text-muted-ink">-{finding.estimatedLatencySavingsMs}ms</span>
+                            <span className="block text-micro text-muted-ink">-{finding.estimatedLatencySavingsMs}ms</span>
                           </td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-accent">
                             {finding.confidenceScore}%
@@ -1050,7 +1050,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <>
                 <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
                   <div>
-                    <span className="text-[11px] font-mono text-accent block">
+                    <span className="text-xs font-mono text-accent block">
                       {__t('zalecenie-insight-engine-pewnosc-owvge5')}{' '}{selectedFinding.confidenceScore}%
                     </span>
                     <h3 className="text-sm font-bold text-ink">{selectedFinding.title}</h3>
@@ -1074,13 +1074,13 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
                   <div className="grid grid-cols-2 gap-3 pt-2 font-mono tabular-nums">
                     <div className="p-2.5 bg-raised rounded-md border border-line">
-                      <span className="text-[11px] font-sans text-muted-ink block">{__t('szac-zysk-tokenow-wqjo0m')}</span>
+                      <span className="text-xs font-sans text-muted-ink block">{__t('szac-zysk-tokenow-wqjo0m')}</span>
                       <span className="text-sm font-bold text-ok">
                         -{selectedFinding.estimatedTokenSavingsPerRun} tok / run
                       </span>
                     </div>
                     <div className="p-2.5 bg-raised rounded-md border border-line">
-                      <span className="text-[11px] font-sans text-muted-ink block">{__t('szac-zysk-opoznienia-5hapox')}</span>
+                      <span className="text-xs font-sans text-muted-ink block">{__t('szac-zysk-opoznienia-5hapox')}</span>
                       <span className="text-sm font-bold text-ok">
                         -{selectedFinding.estimatedLatencySavingsMs} ms
                       </span>
@@ -1091,7 +1091,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
                       <FileCode2 className="w-3.5 h-3.5 text-accent" />
                       {__t('sugerowany-patch-skill-md-ucv4cs')}{' '}</span>
-                    <pre tabIndex={0} className="p-3 bg-raised text-ok font-mono text-[11px] rounded-md overflow-x-auto max-h-48 whitespace-pre-wrap leading-relaxed">
+                    <pre tabIndex={0} className="p-3 bg-raised text-ok font-mono text-xs rounded-md overflow-x-auto max-h-48 whitespace-pre-wrap leading-relaxed">
                       {selectedFinding.suggestedDiffMarkdown}
                     </pre>
                   </div>
@@ -1113,7 +1113,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <span className="text-xs text-muted-ink block">{__t('miesieczna-wartosc-brutto-i1kac8')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 ${roiReport.monthlyProjection.monthlyGrossValueUsd.toLocaleString('en-US')} {__t('mies-x4defu')}{' '}</span>
-              <span className="text-[11px] text-muted-ink font-mono tabular-nums block">
+              <span className="text-xs text-muted-ink font-mono tabular-nums block">
                 Netto: +${roiReport.monthlyProjection.monthlyNetValueUsd.toLocaleString('en-US')} · ${roiReport.monthlyProjection.valuePerSeatUsd}/seat
               </span>
             </div>
@@ -1122,14 +1122,14 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <span className="text-lg font-bold font-mono tabular-nums text-accent">
                 {roiReport.monthlyProjection.roiMultiplier}x ROI
               </span>
-              <span className="text-[11px] text-muted-ink font-mono tabular-nums block">
+              <span className="text-xs text-muted-ink font-mono tabular-nums block">
                 {__t('zwrot-licencji-po-6v24xh')}{' '}{roiReport.monthlyProjection.paybackPeriodDays} {__t('dniach-roboczych-okhgsl')}{' '}</span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
               <span className="text-xs text-muted-ink block">{__t('oszczednosc-czasu-inzynierow-a5cm5m')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ink">
                 {roiReport.monthlyProjection.projectedMonthlyEngineeringHoursSaved} {__t('h-mies-nytc16')}{' '}</span>
-              <span className="text-[11px] text-muted-ink font-mono tabular-nums block">
+              <span className="text-xs text-muted-ink font-mono tabular-nums block">
                 {__t('wartosc-6h1vc0')}{roiReport.monthlyProjection.projectedMonthlyEngineeringValueUsd.toLocaleString('en-US')} (@ ${roiReport.config.engineerHourlyRateUsd}/h)
               </span>
             </div>
@@ -1137,7 +1137,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <span className="text-xs text-muted-ink block">{__t('redukcja-tokenow-cross-agent-cache-r2b8k3')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 {(roiReport.monthlyProjection.projectedMonthlyTokenSavings / 1_000_000).toFixed(2)}{__t('m-tok-mies-ke7s1r')}{' '}</span>
-              <span className="text-[11px] text-muted-ink font-mono tabular-nums block">
+              <span className="text-xs text-muted-ink font-mono tabular-nums block">
                 ${roiReport.monthlyProjection.projectedMonthlyApiSavingsUsd}{__t('mies-api-6jbr5j')}{' '}{roiReport.observedMetrics.cacheHitsCount} {__t('trafien-0-tok-r641jx')}{' '}</span>
             </div>
           </div>
@@ -1148,7 +1148,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <div>
                 <h3 className="text-xs font-semibold text-ink">
                   {__t('kalkulator-uzasadnienia-zakupu-finops-procuremen-v7aawb')}</h3>
-                <p className="text-[11px] text-muted-ink">
+                <p className="text-xs text-muted-ink">
                   {__t('dostosuj-wielkosc-zespolu-stawke-godzinowa-ycaedk')}</p>
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -1172,7 +1172,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
               <div>
-                <label className="block text-[11px] text-muted-ink mb-1">
+                <label className="block text-xs text-muted-ink mb-1">
                   {__t('liczba-stanowisk-w-zespole-seats-wm0jst')}</label>
                 <input
                   type="number"
@@ -1184,7 +1184,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-muted-ink mb-1">
+                <label className="block text-xs text-muted-ink mb-1">
                   {__t('koszt-godziny-pracy-inzyniera-usd-0lcpl0')}</label>
                 <input
                   type="number"
@@ -1196,7 +1196,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-muted-ink mb-1">
+                <label className="block text-xs text-muted-ink mb-1">
                   {__t('miesieczny-koszt-licencji-platformy-usd-b8t933')}</label>
                 <input
                   type="number"
@@ -1216,7 +1216,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <div>
                 <h3 className="text-xs font-semibold text-ink">
                   {__t('5-filarow-wartosci-mcp-aio-92cuus')}</h3>
-                <p className="text-[11px] text-muted-ink">
+                <p className="text-xs text-muted-ink">
                   {__t('kazdy-filar-opiera-sie-na-gah6jq')}</p>
               </div>
               <span className="font-mono tabular-nums text-xs text-muted-ink">
@@ -1240,7 +1240,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                         <span className="font-semibold text-ink block">
                           {pillar.title}
                         </span>
-                        <span className="text-[11px] text-muted-ink block mt-0.5">
+                        <span className="text-xs text-muted-ink block mt-0.5">
                           {pillar.evidenceSummary}
                         </span>
                       </td>
@@ -1270,7 +1270,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 <div>
                   <h3 className="text-xs font-semibold text-ink">
                     {__t('cross-agent-semantic-tool-cache-yndj9e')}</h3>
-                  <p className="text-[11px] text-muted-ink">
+                  <p className="text-xs text-muted-ink">
                     {__t('narzedzia-mcp-6e948n')}{' '}<code className="font-mono">roi_cache_lookup</code> · <code className="font-mono">roi_cache_store</code> · <code className="font-mono">roi_budget_guard</code>
                   </p>
                 </div>
@@ -1304,11 +1304,11 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             <span className="font-mono font-semibold text-ink block">
                               {entry.toolName}
                             </span>
-                            <span className="font-mono text-[10px] text-muted-ink block truncate max-w-[200px]">
+                            <span className="font-mono text-micro text-muted-ink block truncate max-w-[200px]">
                               #{entry.canonicalArgsHash} · {entry.argsPreview}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 text-[11px] text-ink">
+                          <td className="px-3 py-2.5 text-xs text-ink">
                             {entry.producerAgent} →{' '}
                             {entry.consumers.length > 0 ? entry.consumers.join(', ') : __t('oczekuje-6qq4z7')}
                           </td>
@@ -1328,12 +1328,12 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 <div>
                   <h3 className="text-xs font-semibold text-ink">
                     {__t('gotowy-dokument-uzasadnienia-zakupu-executive-jyxvj4')}</h3>
-                  <p className="text-[11px] text-muted-ink">
+                  <p className="text-xs text-muted-ink">
                     {__t('raport-generowany-na-zywo-przez-n99egr')}{' '}<code className="font-mono">roi_business_case_report</code>.
                   </p>
                 </div>
               </div>
-              <pre tabIndex={0} className="p-3.5 bg-raised text-ink font-mono text-[11px] rounded-md overflow-x-auto max-h-72 whitespace-pre-wrap leading-relaxed">
+              <pre tabIndex={0} className="p-3.5 bg-raised text-ink font-mono text-xs rounded-md overflow-x-auto max-h-72 whitespace-pre-wrap leading-relaxed">
                 {roiReport.justificationMarkdown}
               </pre>
             </div>

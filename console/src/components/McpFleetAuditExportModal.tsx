@@ -146,7 +146,7 @@ export function McpFleetAuditExportModal({
               <h2 className="text-sm font-semibold text-ink">
                 {__t('fleet-audit-export-title-x8k2mv')}
               </h2>
-              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-accent/15 text-accent border border-accent/30">
+              <span className="px-2 py-0.5 text-micro font-mono rounded bg-accent/15 text-accent border border-accent/30">
                 JSON-RPC 2.0 Traces + Server Health & Analytics
               </span>
             </div>
@@ -285,11 +285,11 @@ export function McpFleetAuditExportModal({
                   <span className="font-semibold text-ink">
                     {__t('raport-audytowy-matev9')}{' '}{report.reportId}
                   </span>
-                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-ok/15 text-ok border border-ok/30">
+                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-ok/15 text-ok border border-ok/30">
                     SHA-256: {report.reportSha256.slice(0, 24)}…
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-muted-ink">
+                <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted-ink">
                   <span>{__t('fleet-servers-count-0-m7q3ld', { 0: report.serverHealthMetrics.length })}</span>
                   <span>{__t('fleet-json-rpc-frames-0-c4n8vx', { 0: report.rawJsonRpcTraces.totalFramesCompiled })}</span>
                   <span>{__t('fleet-pdf-size-0-b-1-str-s9r2pt', { 0: report.pdfByteSize, 1: report.pdfPageCount })}</span>
@@ -341,7 +341,7 @@ export function McpFleetAuditExportModal({
                   <div className="overflow-x-auto rounded-lg border border-line">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-line bg-raised text-[11px] text-muted-ink">
+                        <tr className="border-b border-line bg-raised text-xs text-muted-ink">
                           <th className="py-2 px-3">{__t('serwer-mcp-tabela-7gp3r')}</th>
                           <th className="py-2 px-3 font-mono">Transport</th>
                           <th className="py-2 px-3 font-mono">{__t('zdrowie-heartbeat-tabela-2kv9m')}</th>
@@ -358,14 +358,14 @@ export function McpFleetAuditExportModal({
                               <div className="font-semibold text-ink">
                                 {srv.serverName}
                               </div>
-                              <div className="text-[11px] font-mono text-muted-ink">
+                              <div className="text-xs font-mono text-muted-ink">
                                 {srv.serverId}
                               </div>
                             </td>
-                            <td className="py-2 px-3 font-mono text-[11px]">{srv.transport}</td>
-                            <td className="py-2 px-3 font-mono text-[11px]">
+                            <td className="py-2 px-3 font-mono text-xs">{srv.transport}</td>
+                            <td className="py-2 px-3 font-mono text-xs">
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                className={`px-1.5 py-0.5 rounded text-micro font-bold uppercase ${
                                   srv.healthStatus === 'healthy'
                                     ? 'bg-ok/15 text-ok'
                                     : srv.healthStatus === 'degraded'
@@ -407,14 +407,14 @@ export function McpFleetAuditExportModal({
 
                   {history.length > 0 && (
                     <div className="p-3 rounded-lg bg-raised border border-line space-y-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-ink">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-ink">
                         {__t('ostatnie-pokwitowania-eksportu-audytu-floty-l46ry0')}{history.length})
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                         {history.slice(0, 4).map((item) => (
                           <div
                             key={item.reportId}
-                            className="p-2 rounded bg-surface border border-line flex items-center justify-between gap-2 text-[11px] font-mono"
+                            className="p-2 rounded bg-surface border border-line flex items-center justify-between gap-2 text-xs font-mono"
                           >
                             <div className="truncate">
                               <span className="font-semibold text-ink">
@@ -443,7 +443,7 @@ export function McpFleetAuditExportModal({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex flex-wrap items-center gap-2 font-mono">
                           <span
-                            className={`px-1.5 py-0.5 text-[10px] font-bold rounded uppercase ${
+                            className={`px-1.5 py-0.5 text-micro font-bold rounded uppercase ${
                               frame.status === 'ok'
                                 ? 'bg-ok/15 text-ok'
                                 : 'bg-danger/15 text-danger'
@@ -455,27 +455,27 @@ export function McpFleetAuditExportModal({
                             {frame.toolName}
                           </span>
                           <span className="text-muted-ink">({frame.serverId})</span>
-                          <span className="text-[11px] text-muted-ink">
+                          <span className="text-xs text-muted-ink">
                             id={frame.jsonRpcId} · {frame.latencyMs} ms · SHA-256:{' '}
                             {frame.payloadSha256.slice(0, 16)}…
                           </span>
                         </div>
-                        <span className="text-[11px] font-mono text-muted-ink">
+                        <span className="text-xs font-mono text-muted-ink">
                           {formatTimestamp(frame.capturedAt)}
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-                        <div className="p-2.5 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto">
-                          <div className="text-[10px] uppercase text-accent mb-1">
+                        <div className="p-2.5 rounded bg-raised text-ink font-mono text-xs overflow-x-auto">
+                          <div className="text-micro uppercase text-accent mb-1">
                             JSON-RPC 2.0 Request (tools/call)
                           </div>
                           <pre tabIndex={0} className="whitespace-pre-wrap break-all">
                             {JSON.stringify(frame.rawRequestJsonRpc, null, 2)}
                           </pre>
                         </div>
-                        <div className="p-2.5 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto">
-                          <div className="text-[10px] uppercase text-ok mb-1">
+                        <div className="p-2.5 rounded bg-raised text-ink font-mono text-xs overflow-x-auto">
+                          <div className="text-micro uppercase text-ok mb-1">
                             JSON-RPC 2.0 Response
                           </div>
                           <pre tabIndex={0} className="whitespace-pre-wrap break-all">

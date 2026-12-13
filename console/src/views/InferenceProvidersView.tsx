@@ -582,7 +582,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   <span className="text-xs font-semibold truncate">{preset.name}</span>
                   <Plus className="w-3.5 h-3.5 text-accent shrink-0" />
                 </div>
-                <span className="text-[11px] font-mono text-muted-ink truncate block mt-0.5">
+                <span className="text-xs font-mono text-muted-ink truncate block mt-0.5">
                   {preset.defaultModel}
                 </span>
               </button>
@@ -617,7 +617,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 <h3 className="text-sm font-semibold">
                   {__t('monitor-latencji-i-przepustowosci-w-fqkp8k')}</h3>
                 {autoMonitorEnabled && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded bg-ok/15 text-ok">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono rounded bg-ok/15 text-ok">
                     <Radio className="w-3 h-3 animate-pulse" /> LIVE 5s
                   </span>
                 )}
@@ -689,45 +689,45 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           {/* KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">
+              <span className="text-xs text-muted-ink block">
                 {__t('srednia-przepustowosc-wszystkie-endpointy-6ioa12')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-accent">
                 {monitor.totals.overallAvgTokensPerSec.toFixed(1)} tok/s
               </span>
-              <span className="text-[11px] font-mono text-muted-ink block">
+              <span className="text-xs font-mono text-muted-ink block">
                 {__t('szczyt-9wjr0a')}{' '}{monitor.totals.overallPeakTokensPerSec.toFixed(1)} tok/s
               </span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">
+              <span className="text-xs text-muted-ink block">
                 {__t('najszybszy-endpoint-modelu-em0vnr')}</span>
               <span className="text-sm font-semibold font-mono truncate block">
                 {fastestEndpoint ? `${fastestEndpoint.providerName} (${fastestEndpoint.model})` : '—'}
               </span>
-              <span className="text-[11px] font-mono text-ok block">
+              <span className="text-xs font-mono text-ok block">
                 {fastestEndpoint ? __t('0-tok-s-sr-i0j2vp', { 0: fastestEndpoint.avgTokensPerSec.toFixed(1) }) : '—'}
               </span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">
+              <span className="text-xs text-muted-ink block">
                 {__t('latencja-odpowiedzi-p50-p95-seynex')}</span>
               <span className="text-lg font-bold font-mono tabular-nums">
                 {monitor.totals.overallP50LatencyMs} ms
               </span>
-              <span className="text-[11px] font-mono text-muted-ink block">
+              <span className="text-xs font-mono text-muted-ink block">
                 p95: {monitor.totals.overallP95LatencyMs} ms
               </span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">
+              <span className="text-xs text-muted-ink block">
                 {__t('skutecznosc-i-probki-telemetryczne-a92eu2')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 {monitor.totals.overallSuccessRatePct}%
               </span>
-              <span className="text-[11px] font-mono text-muted-ink block">
+              <span className="text-xs font-mono text-muted-ink block">
                 {monitor.totals.totalSamples} {__t('pomiarow-csow4i')}{' '}{monitor.totals.endpointsCount} {__t('modeli-8g3scp')}{' '}</span>
             </div>
           </div>
@@ -763,7 +763,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 )
               })}
             </div>
-            <span className="text-[11px] font-mono text-muted-ink">
+            <span className="text-xs font-mono text-muted-ink">
               {__t('os-y-9lmn3m')}{' '}{metricLabel}
             </span>
           </div>
@@ -795,7 +795,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                           x={-8}
                           y={4}
                           textAnchor="end"
-                          className="fill-muted-ink text-[10px] font-mono"
+                          className="fill-muted-ink text-micro font-mono"
                         >
                           {Math.round(tick.value)} {metricUnit}
                         </text>
@@ -817,7 +817,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                           x={0}
                           y={18}
                           textAnchor="middle"
-                          className="fill-muted-ink text-[10px] font-mono"
+                          className="fill-muted-ink text-micro font-mono"
                         >
                           {tick.label}
                         </text>
@@ -922,7 +922,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           <div className="overflow-x-auto border border-line rounded-lg">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-line bg-raised text-[11px] font-mono text-muted-ink">
+                <tr className="border-b border-line bg-raised text-xs font-mono text-muted-ink">
                   <th className="py-2.5 px-3">{__t('endpoint-modelu-lpn8vw')}</th>
                   <th className="py-2.5 px-3 text-right">{__t('aktualnie-tok-s-rsy6hi')}</th>
                   <th className="py-2.5 px-3 text-right">{__t('srednio-p95-tok-s-8uqjmy')}</th>
@@ -1203,11 +1203,11 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold">{p.name}</span>
                         {p.isDefault && (
-                          <span className="text-[11px] font-mono font-semibold text-accent">
+                          <span className="text-xs font-mono font-semibold text-accent">
                             {__t('domyslny-ss3xgt')}</span>
                         )}
                         {!p.enabled && (
-                          <span className="text-[11px] font-mono text-muted-ink">{__t('wylaczony-i6lkih')}</span>
+                          <span className="text-xs font-mono text-muted-ink">{__t('wylaczony-i6lkih')}</span>
                         )}
                       </div>
                       <p className="text-xs font-mono text-muted-ink break-all">
@@ -1311,7 +1311,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   )}
 
                   {p.lastTestedAt && (
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-muted-ink">
+                    <div className="flex items-center gap-1.5 text-xs font-mono text-muted-ink">
                       {p.lastTestOk ? (
                         <CheckCircle2 className="w-3.5 h-3.5 text-ok shrink-0" />
                       ) : (
@@ -1413,7 +1413,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
           {playOutput && (
             <div className="space-y-2 pt-2 border-t border-line">
-              <p className="text-[11px] font-mono text-muted-ink tabular-nums">
+              <p className="text-xs font-mono text-muted-ink tabular-nums">
                 {playOutput.providerName} · {playOutput.model} · {playOutput.durationMs} ms · ~{playOutput.usageTokens} tok
               </p>
               <pre tabIndex={0} className="p-3.5 rounded-md bg-raised text-ink text-xs font-mono whitespace-pre-wrap break-words max-h-72 overflow-y-auto">

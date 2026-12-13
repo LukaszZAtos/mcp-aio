@@ -287,7 +287,7 @@ export function SkillBuilderModal({
               <div className="flex items-center gap-2">
                 <h2 id="skill-builder-modal-title" className="text-sm font-semibold text-ink">
                   {__t('interaktywny-skill-builder-testowanie-i-jxpmg0')}</h2>
-                <span className="px-2 py-0.5 text-[10px] font-mono rounded border border-ok/40 bg-ok/10 text-ok">
+                <span className="px-2 py-0.5 text-micro font-mono rounded border border-ok/40 bg-ok/10 text-ok">
                   LIVE SANDBOX HARNESS
                 </span>
               </div>
@@ -351,7 +351,7 @@ export function SkillBuilderModal({
             })}
           </div>
           {activeSandbox && (
-            <div className="flex items-center gap-2 text-[11px] font-mono text-muted-ink">
+            <div className="flex items-center gap-2 text-xs font-mono text-muted-ink">
               <Terminal className="w-3.5 h-3.5 text-accent" />
               <span>
                 {__t('komorka-k713nz')}{' '}<strong className="text-ink">{activeSandbox.name}</strong> ({activeSandbox.id}) · {activeSandbox.isolationLevel}
@@ -384,7 +384,7 @@ export function SkillBuilderModal({
                   <Layers className="w-3.5 h-3.5 text-accent" />
                   <span>{__t('wzorce-narzedzi-mcp-do-walidacji-9135fl')}</span>
                 </h3>
-                <span className="text-[11px] font-mono text-muted-ink">
+                <span className="text-xs font-mono text-muted-ink">
                   {overview?.toolTemplates.length ?? 0} {__t('szablonow-seq76y')}{' '}</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -409,18 +409,18 @@ export function SkillBuilderModal({
                         <span className="text-xs font-semibold text-ink truncate">
                           {tpl.title}
                         </span>
-                        <code className="px-1.5 py-0.5 rounded bg-raised text-[10px] font-mono text-accent shrink-0">
+                        <code className="px-1.5 py-0.5 rounded bg-raised text-micro font-mono text-accent shrink-0">
                           {tpl.toolName}
                         </code>
                       </div>
-                      <p className="text-[11px] text-muted-ink line-clamp-2">
+                      <p className="text-xs text-muted-ink line-clamp-2">
                         {tpl.description}
                       </p>
                       <div className="flex items-center justify-between gap-2 pt-1">
-                        <span className={`px-1.5 py-0.5 text-[10px] font-mono rounded border ${modeBadge.className}`}>
+                        <span className={`px-1.5 py-0.5 text-micro font-mono rounded border ${modeBadge.className}`}>
                           {modeBadge.label}
                         </span>
-                        <span className="text-[10px] font-mono text-muted-ink">
+                        <span className="text-micro font-mono text-muted-ink">
                           {tpl.parameters.length} param.
                         </span>
                       </div>
@@ -439,7 +439,7 @@ export function SkillBuilderModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label htmlFor="sb-cell-select" className="block text-[11px] font-medium text-ink">
+                  <label htmlFor="sb-cell-select" className="block text-xs font-medium text-ink">
                     {__t('instancja-piaskownicy-sandboxstore-riojis')}</label>
                   <select
                     id="sb-cell-select"
@@ -456,7 +456,7 @@ export function SkillBuilderModal({
                 </div>
 
                 <div className="space-y-1">
-                  <label htmlFor="sb-mode-select" className="block text-[11px] font-medium text-ink">
+                  <label htmlFor="sb-mode-select" className="block text-xs font-medium text-ink">
                     {__t('tryb-wykonania-harnessu-t0l6k4')}</label>
                   <select
                     id="sb-mode-select"
@@ -475,7 +475,7 @@ export function SkillBuilderModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label htmlFor="sb-skill-slug" className="block text-[11px] font-medium text-ink">
+                  <label htmlFor="sb-skill-slug" className="block text-xs font-medium text-ink">
                     {__t('docelowy-identyfikator-skill-slug-arhnm7')}</label>
                   <input
                     id="sb-skill-slug"
@@ -486,7 +486,7 @@ export function SkillBuilderModal({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="sb-tool-name" className="block text-[11px] font-medium text-ink">
+                  <label htmlFor="sb-tool-name" className="block text-xs font-medium text-ink">
                     {__t('docelowe-narzedzie-mcp-kcuqvx')}</label>
                   <input
                     id="sb-tool-name"
@@ -499,7 +499,7 @@ export function SkillBuilderModal({
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="sb-skill-title" className="block text-[11px] font-medium text-ink">
+                <label htmlFor="sb-skill-title" className="block text-xs font-medium text-ink">
                   {__t('tytul-umiejetnosci-skill-md-7gxatt')}</label>
                 <input
                   id="sb-skill-title"
@@ -528,7 +528,7 @@ export function SkillBuilderModal({
               <div>
                 <h3 className="text-xs font-semibold text-ink">
                   {__t('kontrakt-parametrow-narzedzia-mcp-i-0oxk5v')}</h3>
-                <p className="text-[11px] text-muted-ink">
+                <p className="text-xs text-muted-ink">
                   {__t('kazdy-parametr-przechodzi-walidacje-typu-mlu04b')}<code className="font-mono">..</code>).
                 </p>
               </div>
@@ -536,7 +536,7 @@ export function SkillBuilderModal({
                 <button
                   type="button"
                   onClick={injectInvalidTestScenario}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-warn/60 bg-warn/10 text-warn hover:bg-warn/20 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-warn/60 bg-warn/10 text-warn hover:bg-warn/20 cursor-pointer"
                 >
                   <ShieldAlert className="w-3.5 h-3.5" />
                   <span>{__t('symuluj-probe-path-traversal-6aykrh')}</span>
@@ -544,14 +544,14 @@ export function SkillBuilderModal({
                 <button
                   type="button"
                   onClick={restoreValidTestScenario}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-line hover:bg-raised cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer"
                 >
                   <span>{__t('przywroc-poprawne-dane-4dzxct')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleAddParameter}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-raised text-on-accent cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-raised text-on-accent cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{__t('dodaj-parametr-kjxtnb')}</span>
@@ -586,7 +586,7 @@ export function SkillBuilderModal({
                             aria-label={__t('nazwa-parametru-0-n4ml49', { 0: idx + 1 })}
                             className="w-36 px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
                           />
-                          <label className="flex items-center gap-1.5 text-[11px] text-muted-ink cursor-pointer">
+                          <label className="flex items-center gap-1.5 text-xs text-muted-ink cursor-pointer">
                             <input
                               type="checkbox"
                               checked={param.required}
@@ -613,12 +613,12 @@ export function SkillBuilderModal({
                               </option>
                             ))}
                           </select>
-                          <p className="text-[11px] text-muted-ink max-w-xs">
+                          <p className="text-xs text-muted-ink max-w-xs">
                             {param.description}
                           </p>
                         </td>
 
-                        <td className="px-3 py-2.5 space-y-1 text-[11px]">
+                        <td className="px-3 py-2.5 space-y-1 text-xs">
                           <label className="flex items-center gap-1.5 text-ink cursor-pointer">
                             <input
                               type="checkbox"
@@ -659,28 +659,28 @@ export function SkillBuilderModal({
 
                         <td className="px-3 py-2.5">
                           {!paramOutcome ? (
-                            <span className="text-[11px] text-muted-ink">{__t('oczekuje-na-uruchomienie-ov88l9')}</span>
+                            <span className="text-xs text-muted-ink">{__t('oczekuje-na-uruchomienie-ov88l9')}</span>
                           ) : paramOutcome.passed ? (
                             <div className="space-y-0.5">
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ok">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-ok">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>PASS</span>
                               </span>
-                              <p className="text-[11px] text-muted-ink">
+                              <p className="text-xs text-muted-ink">
                                 {paramOutcome.message}
                               </p>
                             </div>
                           ) : (
                             <div className="space-y-1">
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-danger">
                                 <XCircle className="w-3.5 h-3.5" />
                                 <span>{__t('odrzucono-0wvrl0')}</span>
                               </span>
-                              <p className="text-[11px] text-danger">
+                              <p className="text-xs text-danger">
                                 {paramOutcome.message}
                               </p>
                               {paramOutcome.remediationHint && (
-                                <p className="text-[10px] font-mono text-warn">
+                                <p className="text-micro font-mono text-warn">
                                   {__t('wskazowka-a692px')}{' '}{paramOutcome.remediationHint}
                                 </p>
                               )}
@@ -756,7 +756,7 @@ export function SkillBuilderModal({
                     </h4>
                   </div>
                   <span
-                    className={`px-2 py-0.5 text-[10px] font-mono rounded border ${
+                    className={`px-2 py-0.5 text-micro font-mono rounded border ${
                       validationResult.status === 'passed'
                         ? 'border-ok/40 bg-ok/10 text-ok'
                         : 'border-danger/40 bg-danger/10 text-danger'
@@ -766,7 +766,7 @@ export function SkillBuilderModal({
                   </span>
                 </div>
 
-                <div className="p-2.5 rounded border border-line bg-raised font-mono text-[11px] space-y-1">
+                <div className="p-2.5 rounded border border-line bg-raised font-mono text-xs space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-muted-ink">
                     <span>{__t('komenda-ivbp5w')}{' '}{validationResult.liveSandboxProbe.commandSummary}</span>
                     <span>
@@ -787,7 +787,7 @@ export function SkillBuilderModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <h5 className="text-[11px] font-semibold uppercase tracking-wider text-muted-ink">
+                  <h5 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                     {__t('bramki-izolacji-i-sonda-negatywna-fb5hs6')}</h5>
                   {validationResult.securityBoundaryChecks.map((chk) => (
                     <div
@@ -830,17 +830,17 @@ export function SkillBuilderModal({
                       {__t('wygenerowana-specyfikacja-rpa5j3')}{' '}<code className="font-mono">SKILL.md</code> z certyfikatem
                     </h4>
                   </div>
-                  <span className="text-[10px] font-mono text-muted-ink">
+                  <span className="text-micro font-mono text-muted-ink">
                     SHA-256: {validationResult.validationReceiptSha256.slice(0, 16)}…
                   </span>
                 </div>
 
-                <pre tabIndex={0} className="p-3 rounded border border-line bg-raised text-[11px] font-mono text-ink whitespace-pre-wrap max-h-60 overflow-y-auto">
+                <pre tabIndex={0} className="p-3 rounded border border-line bg-raised text-xs font-mono text-ink whitespace-pre-wrap max-h-60 overflow-y-auto">
                   {validationResult.synthesizedSkillMarkdown}
                 </pre>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] text-muted-ink">
+                  <span className="text-xs text-muted-ink">
                     {validationResult.committedToSkillStore
                       ? __t('zapisano-w-skillstore-jako-wersja-onk0s0', { 0: validationResult.committedSkillVersionId })
                       : __t('gotowy-do-publikacji-w-repozytorium-3tte93')}
@@ -878,7 +878,7 @@ export function SkillBuilderModal({
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono font-semibold truncate">{rec.skillSlug}</span>
                       <span
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                        className={`text-micro font-mono px-1.5 py-0.5 rounded ${
                           rec.status === 'passed'
                             ? 'bg-ok/15 text-ok'
                             : 'bg-danger/15 text-danger'
@@ -887,7 +887,7 @@ export function SkillBuilderModal({
                         {rec.status}
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono text-muted-ink">
+                    <div className="text-xs font-mono text-muted-ink">
                       {rec.toolName} · {rec.executionMode} · {formatTimestamp(rec.validatedAt)}
                     </div>
                   </button>

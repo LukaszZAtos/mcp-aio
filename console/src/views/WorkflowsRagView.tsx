@@ -520,7 +520,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       ? __t('edycja-workflow-0-jy3knr', { 0: editingWorkflowId })
                       : __t('kreator-wieloetapowego-workflow-mcp-ai-nrnthx')}
                   </h2>
-                  <p className="text-[11px] text-muted-ink mt-0.5">
+                  <p className="text-xs text-muted-ink mt-0.5">
                     {__t('katalog-narzedzi-zawiera-mvzt4g')}{' '}<span className="font-mono tabular-nums">{catalogTools.length}</span> {__t('pozycji-w-tym-zamontowane-narzedzia-iiesof')}{' '}<code className="font-mono">bridge_*</code>).
                   </p>
                 </div>
@@ -562,7 +562,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   >
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
                       <div>
-                        <label className="block text-[11px] font-medium mb-1">{__t('id-kroku-uzywane-w-89cn92')}{' '}{'{{steps.<id>.output}}'})</label>
+                        <label className="block text-xs font-medium mb-1">{__t('id-kroku-uzywane-w-89cn92')}{' '}{'{{steps.<id>.output}}'})</label>
                         <input
                           type="text"
                           value={step.id}
@@ -573,7 +573,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium mb-1">{__t('tytul-kroku-df95bj')}</label>
+                        <label className="block text-xs font-medium mb-1">{__t('tytul-kroku-df95bj')}</label>
                         <input
                           type="text"
                           value={step.title}
@@ -584,7 +584,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium mb-1">{__t('typ-kroku-1a0nno')}</label>
+                        <label className="block text-xs font-medium mb-1">{__t('typ-kroku-1a0nno')}</label>
                         <select
                           value={step.kind}
                           onChange={(e) =>
@@ -627,7 +627,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     {step.kind === 'mcp_tool' ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[11px] font-medium mb-1">{__t('nazwa-narzedzia-mcp-autouzupelnianie-z-84vmr3')}</label>
+                          <label className="block text-xs font-medium mb-1">{__t('nazwa-narzedzia-mcp-autouzupelnianie-z-84vmr3')}</label>
                           <input
                             type="text"
                             list="wf-mcp-tools-datalist"
@@ -640,7 +640,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-medium mb-1">{__t('argumenty-json-z-interpolacja-g9owln')}{' '}{'{{inputs.*}}'})</label>
+                          <label className="block text-xs font-medium mb-1">{__t('argumenty-json-z-interpolacja-g9owln')}{' '}{'{{inputs.*}}'})</label>
                           <input
                             type="text"
                             value={step.toolArgsJson}
@@ -657,7 +657,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       <div className="space-y-3">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-medium mb-1">{__t('dostawca-ai-opcjonalnie-nh9eaq')}</label>
+                            <label className="block text-xs font-medium mb-1">{__t('dostawca-ai-opcjonalnie-nh9eaq')}</label>
                             <select
                               value={step.providerId}
                               onChange={(e) =>
@@ -676,7 +676,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             </select>
                           </div>
                           <div>
-                            <label className="block text-[11px] font-medium mb-1">{__t('nadpisanie-modelu-opcjonalnie-rbs4gm')}</label>
+                            <label className="block text-xs font-medium mb-1">{__t('nadpisanie-modelu-opcjonalnie-rbs4gm')}</label>
                             <input
                               type="text"
                               value={step.model}
@@ -693,7 +693,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           <div className="space-y-3 pt-2 border-t border-line">
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                               <div>
-                                <label className="block text-[11px] font-medium mb-1">{__t('skill-pod-agenta-opcjonalnie-ug86jd')}</label>
+                                <label className="block text-xs font-medium mb-1">{__t('skill-pod-agenta-opcjonalnie-ug86jd')}</label>
                                 <select
                                   value={step.skillSlug}
                                   onChange={(e) =>
@@ -712,7 +712,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                 </select>
                               </div>
                               <div>
-                                <label className="block text-[11px] font-medium mb-1">{__t('limit-krokow-pod-agenta-1-kqp0ud')}</label>
+                                <label className="block text-xs font-medium mb-1">{__t('limit-krokow-pod-agenta-1-kqp0ud')}</label>
                                 <input
                                   type="number"
                                   min={1}
@@ -744,7 +744,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
 
                             {toolGroups.length > 0 && (
                               <div>
-                                <p className="text-[11px] font-medium text-ink mb-1.5">
+                                <p className="text-xs font-medium text-ink mb-1.5">
                                   {__t('dozwolone-grupy-narzedzi-pod-agenta-wlfjae')}{step.allowedToolGroups.length || __t('domyslne-wszystkie-75p2jf')}):
                                 </p>
                                 <div className="flex flex-wrap gap-1.5">
@@ -755,7 +755,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                         key={grp.group}
                                         type="button"
                                         onClick={() => toggleStepGroup(idx, grp.group)}
-                                        className={`px-2 py-1 text-[11px] font-mono rounded border transition-colors cursor-pointer ${
+                                        className={`px-2 py-1 text-xs font-mono rounded border transition-colors cursor-pointer ${
                                           active
                                             ? 'bg-accent/15 border-accent text-accent'
                                             : 'bg-surface border-line text-muted-ink'
@@ -772,7 +772,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         )}
 
                         <div>
-                          <label className="block text-[11px] font-medium mb-1">{__t('tresc-promptu-wd3bb1')}</label>
+                          <label className="block text-xs font-medium mb-1">{__t('tresc-promptu-wd3bb1')}</label>
                           <textarea
                             rows={2}
                             value={step.prompt}
@@ -836,8 +836,8 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     }`}
                   >
                     <p className="text-xs font-semibold">{wf.name}</p>
-                    <p className="text-[11px] text-muted-ink mt-0.5 line-clamp-2">{wf.description}</p>
-                    <p className="text-[11px] font-mono text-muted-ink mt-1">
+                    <p className="text-xs text-muted-ink mt-0.5 line-clamp-2">{wf.description}</p>
+                    <p className="text-xs font-mono text-muted-ink mt-1">
                       {wf.id} · {wf.steps.length} {__t('krokow-2444tg')}{' '}</p>
                   </button>
                 ))}
@@ -898,14 +898,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           <div>
                             <span className="font-mono tabular-nums text-muted-ink mr-2">#{idx + 1} [{st.id}]</span>
                             <span className="font-semibold">{st.title}</span>
-                            <span className="ml-2 font-mono text-[11px] text-accent">
+                            <span className="ml-2 font-mono text-xs text-accent">
                               {st.kind === 'mcp_tool'
                                 ? `MCP: ${st.toolName}`
                                 : `${st.kind}${st.model ? ` (${st.model})` : ''}`}
                             </span>
                           </div>
                           {st.kind === 'agent_run' && (
-                            <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                            <p className="text-xs font-mono tabular-nums text-muted-ink">
                               {[
                                 st.skillSlug ? `skill: ${st.skillSlug}` : null,
                                 `maxSteps: ${st.maxSteps ?? 6}`,
@@ -919,7 +919,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             </p>
                           )}
                         </div>
-                        {st.continueOnError && <span className="text-[11px] font-mono text-muted-ink">continueOnError</span>}
+                        {st.continueOnError && <span className="text-xs font-mono text-muted-ink">continueOnError</span>}
                       </div>
                     ))}
                   </div>
@@ -984,7 +984,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         )}
                         {sr.error && <p className="text-xs text-danger font-mono">{sr.error}</p>}
                         {sr.output && (
-                          <pre tabIndex={0} className="p-2.5 rounded bg-raised text-ink text-[11px] font-mono overflow-auto max-h-48 whitespace-pre-wrap break-words">
+                          <pre tabIndex={0} className="p-2.5 rounded bg-raised text-ink text-xs font-mono overflow-auto max-h-48 whitespace-pre-wrap break-words">
                             {sr.output}
                           </pre>
                         )}
@@ -1153,7 +1153,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             kolekcja: {hit.collection} · score: {hit.score}
                           </span>
                         </div>
-                        <pre tabIndex={0} className="p-2.5 rounded bg-raised text-ink text-[11px] font-mono overflow-auto max-h-40 whitespace-pre-wrap break-words">
+                        <pre tabIndex={0} className="p-2.5 rounded bg-raised text-ink text-xs font-mono overflow-auto max-h-40 whitespace-pre-wrap break-words">
                           {hit.excerpt}
                         </pre>
                       </div>
@@ -1177,7 +1177,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     <div key={doc.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
                       <div className="min-w-0">
                         <p className="font-medium truncate">{doc.title}</p>
-                        <p className="text-[11px] font-mono text-muted-ink">
+                        <p className="text-xs font-mono text-muted-ink">
                           {doc.collection} · {doc.chunkCount} {__t('fragmentow-st5vp2')}{' '}{doc.charCount} {__t('znakow-0rdmrv')}{' '}</p>
                       </div>
                       <button

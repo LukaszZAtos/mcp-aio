@@ -423,13 +423,13 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     <span className="text-xs font-semibold text-ink">{preset.name}</span>
                     <Sparkles className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-accent' : 'text-muted-ink'}`} />
                   </div>
-                  <div className="mt-1 font-mono text-[11px] text-accent">
+                  <div className="mt-1 font-mono text-xs text-accent">
                     {preset.badge} · {preset.selectedToolGroups.length} {__t('grup-mcp-7sapzw')}{' '}{preset.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-muted-ink">
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-ink">
                     {preset.description}
                   </p>
                 </div>
-                <div className="mt-2.5 border-t border-line-strong/70 pt-2 font-mono text-[11px] text-muted-ink tabular-nums">
+                <div className="mt-2.5 border-t border-line-strong/70 pt-2 font-mono text-xs text-muted-ink tabular-nums">
                   {__t('budzet-ajkor5')}{' '}{preset.maxTokenBudget.toLocaleString()} tok. · {Math.round(preset.maxMemoryBytes / 1024)} {__t('kb-ram-model-v15ur6')}{' '}{preset.defaultModel}
                 </div>
               </button>
@@ -485,7 +485,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
               <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-accent' : 'text-muted-ink'}`} />
               <div className="min-w-0">
                 <div className="truncate text-xs font-semibold">{item.title}</div>
-                <div className="truncate font-mono text-[11px] text-muted-ink tabular-nums">
+                <div className="truncate font-mono text-xs text-muted-ink tabular-nums">
                   {item.sub}
                 </div>
               </div>
@@ -616,7 +616,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     <Terminal className="h-3.5 w-3.5 text-accent" />
                     <span>{__t('zmienne-srodowiskowe-i-poswiadczenia-d22du8')}{envVars.length})</span>
                   </div>
-                  <span className="text-[11px] text-muted-ink">
+                  <span className="text-xs text-muted-ink">
                     {__t('zapisywane-w-secretstore-aes-256-7oxdt2')}</span>
                 </div>
 
@@ -629,17 +629,17 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-mono font-semibold text-ink">{env.key}</span>
-                          <span className="font-mono text-[11px] text-muted-ink">
+                          <span className="font-mono text-xs text-muted-ink">
                             = {env.isSecret ? '•••••••• (AES-256-GCM)' : env.value}
                           </span>
-                          <span className="text-[11px] text-accent">· {env.category}</span>
+                          <span className="text-xs text-accent">· {env.category}</span>
                           {env.isSecret && (
-                            <span className="flex items-center gap-0.5 text-[11px] text-warn">
+                            <span className="flex items-center gap-0.5 text-xs text-warn">
                               · <Lock className="h-3 w-3" /> SecretStore
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-[11px] text-muted-ink">{env.description}</p>
+                        <p className="mt-0.5 text-xs text-muted-ink">{env.description}</p>
                       </div>
                       <button
                         type="button"
@@ -771,10 +771,10 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       >
                         <div className="flex items-center justify-between text-xs font-semibold">
                           <span>{prof.name}</span>
-                          <span className="font-mono text-[11px] text-accent">
+                          <span className="font-mono text-xs text-accent">
                             {prof.groups.length} {__t('grup-fzzp0h')}{' '}</span>
                         </div>
-                        <p className="mt-1 text-[11px] leading-relaxed text-muted-ink">
+                        <p className="mt-1 text-xs leading-relaxed text-muted-ink">
                           {prof.description}
                         </p>
                       </button>
@@ -788,7 +788,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-ink">
                     {__t('grupy-narzedzi-w-katalogu-mcp-ekfeo2')}{selectedToolGroups.length} {__t('wybranych-okv10t')}{' '}</span>
-                  <span className="font-mono text-[11px] text-muted-ink tabular-nums">
+                  <span className="font-mono text-xs text-muted-ink tabular-nums">
                     {overview?.mcpCatalog.estimatedTokensPerTool ?? 65} {__t('tokenow-schematu-narzedzie-vcl8pl')}{' '}</span>
                 </div>
 
@@ -813,11 +813,11 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between font-mono font-semibold">
                             <span className="truncate">{grp.group}</span>
-                            <span className="text-[11px] font-normal text-muted-ink tabular-nums">
+                            <span className="text-xs font-normal text-muted-ink tabular-nums">
                               {grp.toolCount} narz.
                             </span>
                           </div>
-                          <div className="mt-0.5 truncate font-mono text-[10px] text-muted-ink">
+                          <div className="mt-0.5 truncate font-mono text-micro text-muted-ink">
                             {grp.tools.slice(0, 3).join(', ')}
                             {grp.tools.length > 3 ? ` +${grp.tools.length - 3}` : ''}
                           </div>
@@ -874,7 +874,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   <div>
                     <div className="font-semibold text-ink">
                       {__t('bramka-zgod-operatora-policy-approval-mzg69a')}</div>
-                    <p className="mt-0.5 text-[11px] text-muted-ink">
+                    <p className="mt-0.5 text-xs text-muted-ink">
                       {__t('wymaga-kryptograficznie-powiazanej-zgody-sha-mtn183')}</p>
                   </div>
                 </label>
@@ -895,7 +895,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     <div className="font-semibold text-ink">
                       Firewall Indirect Prompt Injection
                     </div>
-                    <p className="mt-0.5 text-[11px] text-muted-ink">
+                    <p className="mt-0.5 text-xs text-muted-ink">
                       {__t('skanuje-zewnetrzne-tresci-http-web-ny48rt')}</p>
                   </div>
                 </label>
@@ -915,7 +915,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   <div>
                     <div className="font-semibold text-ink">
                       {__t('domyslna-izolacja-sandbox-zero-i-yij8dc')}</div>
-                    <p className="mt-0.5 text-[11px] text-muted-ink">
+                    <p className="mt-0.5 text-xs text-muted-ink">
                       {__t('uruchamia-skrypty-pomocnicze-w-izolowanej-kkl7p4')}</p>
                   </div>
                 </label>
@@ -941,7 +941,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     }
                     className="mt-2 w-full accent-amber-400"
                   />
-                  <p className="mt-1 text-[11px] text-muted-ink">
+                  <p className="mt-1 text-xs text-muted-ink">
                     {__t('wysyla-systemowe-powiadomienie-toast-ze-8zqegf')}</p>
                 </div>
               </div>
@@ -975,12 +975,12 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                               {rule.toolPattern}
                             </span>
                             {rule.matchArgsSubstring && (
-                              <span className="font-mono text-[11px] text-muted-ink">
+                              <span className="font-mono text-xs text-muted-ink">
                                 {__t('args-zawiera-0407w1')}{rule.matchArgsSubstring}")
                               </span>
                             )}
                             <span
-                              className={`font-mono text-[11px] font-semibold ${
+                              className={`font-mono text-xs font-semibold ${
                                 rule.action === 'deny'
                                   ? 'text-danger'
                                   : rule.action === 'require_approval'
@@ -990,11 +990,11 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                             >
                               · {rule.action}
                             </span>
-                            <span className="font-mono text-[11px] text-muted-ink">
+                            <span className="font-mono text-xs text-muted-ink">
                               {__t('ryzyko-nxynsu')}{' '}{rule.riskLevel}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[11px] text-muted-ink">{rule.description}</p>
+                          <p className="mt-0.5 text-xs text-muted-ink">{rule.description}</p>
                         </div>
                       </div>
                       <button
@@ -1116,32 +1116,32 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
-                        <div className="text-[11px] text-muted-ink">{__t('zmienne-w-secretstore-1co8wh')}</div>
+                        <div className="text-xs text-muted-ink">{__t('zmienne-w-secretstore-1co8wh')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
                           {applyResult.verification.appliedSecretsCount} zaszyfrowanych
                         </div>
                       </div>
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
-                        <div className="text-[11px] text-muted-ink">{__t('reguly-w-policystore-46iwh7')}</div>
+                        <div className="text-xs text-muted-ink">{__t('reguly-w-policystore-46iwh7')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
                           {applyResult.verification.appliedSafetyRulesCount} {__t('aktywnych-7m78rl')}{' '}</div>
                       </div>
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
-                        <div className="text-[11px] text-muted-ink">{__t('katalog-narzedzi-mcp-htot3l')}</div>
+                        <div className="text-xs text-muted-ink">{__t('katalog-narzedzi-mcp-htot3l')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
                           {applyResult.verification.estimatedToolCount} narz. (~
                           {applyResult.verification.estimatedSchemaTokens} tok.)
                         </div>
                       </div>
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
-                        <div className="text-[11px] text-muted-ink">{__t('workstream-orkiestratora-2js54m')}</div>
+                        <div className="text-xs text-muted-ink">{__t('workstream-orkiestratora-2js54m')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-accent">
                           {applyResult.verification.registeredWorkstreamId ?? __t('zarejestrowano-pvblbn')}
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-3 font-mono text-[11px] text-ink">
+                    <div className="mt-3 font-mono text-xs text-ink">
                       {__t('kotwica-konfiguracji-pamieci-sw9pm3')}{' '}<span className="text-accent">{applyResult.verification.memoryConfigKey}</span>
                     </div>
                   </div>
@@ -1151,7 +1151,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       <div>
                         <div className="text-xs font-semibold text-ink">
                           {__t('gotowy-do-uruchomienia-w-autonomicznym-hyt1ne')}</div>
-                        <p className="mt-0.5 text-[11px] text-muted-ink">
+                        <p className="mt-0.5 text-xs text-muted-ink">
                           {__t('przekaz-skonfigurowane-grupy-narzedzi-mcp-elphd7')}</p>
                       </div>
                       <button
@@ -1196,13 +1196,13 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     <button
                       type="button"
                       onClick={() => loadSavedProfileIntoDraft(prof)}
-                      className="text-[11px] font-medium text-accent hover:text-accent"
+                      className="text-xs font-medium text-accent hover:text-accent"
                     >
                       {__t('wczytaj-33tlu1')}</button>
                   </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-muted-ink tabular-nums">
+                  <div className="mt-0.5 font-mono text-xs text-muted-ink tabular-nums">
                     {prof.agentId} · {prof.estimatedToolCount} narz. MCP · {prof.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
-                  <div className="mt-1 text-[11px] text-muted-ink">
+                  <div className="mt-1 text-xs text-muted-ink">
                     {__t('budzet-ajkor5')}{' '}{prof.maxTokenBudget.toLocaleString()} tok. · {Math.round(prof.maxMemoryBytes / 1024)} KB RAM
                   </div>
                 </div>
@@ -1219,11 +1219,11 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   {__t('resource-notification-service-prog-xl0gub')}{' '}{notifReport?.config.thresholdPct ?? 80}%)
                 </h3>
               </div>
-              <span className="font-mono text-[11px] text-muted-ink tabular-nums">
+              <span className="font-mono text-xs text-muted-ink tabular-nums">
                 {notifReport?.summary.activeToastCount ?? 0} {__t('aktywne-qicgou')}{' '}</span>
             </div>
 
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted-ink">
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-ink">
               {__t('odpytuje-global-resource-governor-i-t6bxnb')}</p>
 
             <div className="mt-3 space-y-2.5">
@@ -1240,17 +1240,17 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-ink">{notif.agentName}</span>
-                    <span className="font-mono text-[11px] font-semibold text-ink tabular-nums">
+                    <span className="font-mono text-xs font-semibold text-ink tabular-nums">
                       {notif.utilizationPct}% · {notif.status}
                     </span>
                   </div>
-                  <p className="mt-1 text-[11px] text-ink">{notif.message}</p>
+                  <p className="mt-1 text-xs text-ink">{notif.message}</p>
                   {notif.status === 'active' ? (
                     <button
                       type="button"
                       disabled={pausingNotifId === notif.id}
                       onClick={() => void handlePauseFromNotificationTable(notif)}
-                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded bg-warn px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-warn disabled:opacity-50"
+                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded bg-warn px-2.5 py-1 text-xs font-semibold text-ink hover:bg-warn disabled:opacity-50"
                     >
                       <PauseCircle className="h-3.5 w-3.5" />
                       <span>
@@ -1260,7 +1260,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       </span>
                     </button>
                   ) : (
-                    <div className="mt-1.5 font-mono text-[11px] text-ok">
+                    <div className="mt-1.5 font-mono text-xs text-ok">
                       {notif.pauseConfirmationNote ?? __t('zadanie-wstrzymane-przez-operatora-cn5kkx')}
                     </div>
                   )}

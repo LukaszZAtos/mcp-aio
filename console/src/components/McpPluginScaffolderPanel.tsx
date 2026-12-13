@@ -314,17 +314,17 @@ export function McpPluginScaffolderPanel({
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-raised text-ink">
+                  <span className="text-micro font-mono uppercase px-1.5 py-0.5 rounded bg-raised text-ink">
                     {tmpl.transport}
                   </span>
-                  <span className="text-[10px] font-mono text-muted-ink">
+                  <span className="text-micro font-mono text-muted-ink">
                     {tmpl.defaultTools.length} narz.
                   </span>
                 </div>
                 <div className="text-xs font-semibold text-ink mt-1.5 line-clamp-1">
                   {tmpl.name}
                 </div>
-                <p className="text-[11px] text-muted-ink mt-1 line-clamp-2">
+                <p className="text-xs text-muted-ink mt-1 line-clamp-2">
                   {tmpl.summary}
                 </p>
               </button>
@@ -479,7 +479,7 @@ export function McpPluginScaffolderPanel({
               <button
                 type="button"
                 onClick={handleAddToolSpec}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-line hover:bg-raised cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
                 {__t('dodaj-narzedzie-h0wq17')}{' '}</button>
@@ -519,7 +519,7 @@ export function McpPluginScaffolderPanel({
                     className="w-full px-2 py-1 text-xs rounded border border-line bg-surface"
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink">
                     <div className="flex items-center gap-3">
                       <label className="inline-flex items-center gap-1 cursor-pointer">
                         <input
@@ -603,7 +603,7 @@ export function McpPluginScaffolderPanel({
 
           {activeFile ? (
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-ink">
                 <span>{activeFile.description}</span>
                 <span className="font-mono">SHA-256: {activeFile.sha256.slice(0, 16)}</span>
               </div>

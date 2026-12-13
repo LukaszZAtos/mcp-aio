@@ -1382,7 +1382,7 @@ export function DojoRunsView({
                         className="text-xs font-semibold text-ink"
                       >
                         {__t('karta-przebiegu-a-bazowy-referencyjny-496ix4')}</label>
-                      <span className="text-[11px] font-mono tabular-nums text-ink">
+                      <span className="text-xs font-mono tabular-nums text-ink">
                         {__t('efektywnosc-2lrjyz')}{' '}<strong>{runA.efficiencyScore}/100</strong>
                       </span>
                     </div>
@@ -1407,33 +1407,33 @@ export function DojoRunsView({
                     {/* Side-by-Side Card Metric Tiles for Run A */}
                     <div className="grid grid-cols-3 gap-2.5">
                       <div className="p-2.5 rounded-md bg-surface border border-line">
-                        <span className="text-[11px] text-muted-ink block">{__t('zuzycie-tokenow-a-aeshra')}</span>
+                        <span className="text-xs text-muted-ink block">{__t('zuzycie-tokenow-a-aeshra')}</span>
                         <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runA.tokensUsed.toLocaleString('pl-PL')} tok
                         </span>
-                        <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
+                        <span className="block text-micro font-mono tabular-nums text-muted-ink">
                           {runA.tokenUtilizationPct}{__t('budzetu-ezhryf')}{runA.maxTokenBudget.toLocaleString('pl-PL')})
                         </span>
                       </div>
                       <div className="p-2.5 rounded-md bg-surface border border-line">
-                        <span className="text-[11px] text-muted-ink block">{__t('szybkosc-wykonania-a-c15529')}</span>
+                        <span className="text-xs text-muted-ink block">{__t('szybkosc-wykonania-a-c15529')}</span>
                         <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runA.totalLatencyMs.toLocaleString('pl-PL')} ms
                         </span>
-                        <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
+                        <span className="block text-micro font-mono tabular-nums text-muted-ink">
                           {speedVar?.tokensPerSecA ?? 0} tok/s · p95: {runA.p95StepLatencyMs} ms
                         </span>
                       </div>
                       <div className="p-2.5 rounded-md bg-surface border border-line">
-                        <span className="text-[11px] text-muted-ink block">{__t('graf-pamieci-i-ram-a-h12pbf')}</span>
+                        <span className="text-xs text-muted-ink block">{__t('graf-pamieci-i-ram-a-h12pbf')}</span>
                         <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runA.peakMemoryMb} {__t('mb-szczyt-ts6zr7')}{' '}</span>
-                        <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
+                        <span className="block text-micro font-mono tabular-nums text-muted-ink">
                           {memGraph?.runAMutations.totalMutationCount ?? 0} {__t('mutacji-grafu-pamieci-pg95pm')}{' '}</span>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
+                    <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                       <span>{__t('status-k6dje7')}{' '}{runA.status}</span>
                       <span aria-hidden="true">·</span>
                       <span>Skill: {runA.skillSlug || __t('brak-vgti7p')}</span>
@@ -1452,7 +1452,7 @@ export function DojoRunsView({
                         className="text-xs font-semibold text-ink"
                       >
                         {__t('karta-przebiegu-b-porownywany-kandydat-vds7cw')}</label>
-                      <span className="text-[11px] font-mono tabular-nums text-ok">
+                      <span className="text-xs font-mono tabular-nums text-ok">
                         {__t('efektywnosc-2lrjyz')}{' '}<strong>{runB.efficiencyScore}/100</strong> (Δ {deltas.efficiencyScoreB - deltas.efficiencyScoreA >= 0 ? `+${deltas.efficiencyScoreB - deltas.efficiencyScoreA}` : deltas.efficiencyScoreB - deltas.efficiencyScoreA})
                       </span>
                     </div>
@@ -1477,12 +1477,12 @@ export function DojoRunsView({
                     {/* Side-by-Side Card Metric Tiles for Run B with Delta Highlights */}
                     <div className="grid grid-cols-3 gap-2.5">
                       <div className="p-2.5 rounded-md bg-surface border border-line">
-                        <span className="text-[11px] text-muted-ink block">{__t('zuzycie-tokenow-b-a98kx0')}</span>
+                        <span className="text-xs text-muted-ink block">{__t('zuzycie-tokenow-b-a98kx0')}</span>
                         <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runB.tokensUsed.toLocaleString('pl-PL')} tok
                         </span>
                         <span
-                          className={`block text-[10px] font-mono tabular-nums font-semibold ${
+                          className={`block text-micro font-mono tabular-nums font-semibold ${
                             deltas.tokenDelta <= 0
                               ? 'text-ok'
                               : 'text-warn'
@@ -1492,12 +1492,12 @@ export function DojoRunsView({
                         </span>
                       </div>
                       <div className="p-2.5 rounded-md bg-surface border border-line">
-                        <span className="text-[11px] text-muted-ink block">{__t('szybkosc-wykonania-b-qy4iv3')}</span>
+                        <span className="text-xs text-muted-ink block">{__t('szybkosc-wykonania-b-qy4iv3')}</span>
                         <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runB.totalLatencyMs.toLocaleString('pl-PL')} ms
                         </span>
                         <span
-                          className={`block text-[10px] font-mono tabular-nums font-semibold ${
+                          className={`block text-micro font-mono tabular-nums font-semibold ${
                             deltas.latencyDeltaMs <= 0
                               ? 'text-ok'
                               : 'text-warn'
@@ -1507,11 +1507,11 @@ export function DojoRunsView({
                         </span>
                       </div>
                       <div className="p-2.5 rounded-md bg-surface border border-line">
-                        <span className="text-[11px] text-muted-ink block">{__t('graf-pamieci-i-ram-b-d4p55p')}</span>
+                        <span className="text-xs text-muted-ink block">{__t('graf-pamieci-i-ram-b-d4p55p')}</span>
                         <span className="text-xs font-mono tabular-nums font-semibold text-ink">
                           {runB.peakMemoryMb} {__t('mb-szczyt-ts6zr7')}{' '}</span>
                         <span
-                          className={`block text-[10px] font-mono tabular-nums font-semibold ${
+                          className={`block text-micro font-mono tabular-nums font-semibold ${
                             deltas.memoryDeltaMb <= 0
                               ? 'text-ok'
                               : 'text-warn'
@@ -1522,7 +1522,7 @@ export function DojoRunsView({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
+                    <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                       <span>{__t('status-k6dje7')}{' '}{runB.status}</span>
                       <span aria-hidden="true">·</span>
                       <span>Skill: {runB.skillSlug || __t('brak-vgti7p')}</span>
@@ -1590,7 +1590,7 @@ export function DojoRunsView({
                               {flag.title}
                             </span>
                             <span
-                              className={`text-[11px] font-mono tabular-nums font-semibold shrink-0 ${
+                              className={`text-xs font-mono tabular-nums font-semibold shrink-0 ${
                                 flag.severity === 'info'
                                   ? 'text-ok'
                                   : flag.severity === 'regression'
@@ -1601,7 +1601,7 @@ export function DojoRunsView({
                               {flag.metricDeltaLabel}
                             </span>
                           </div>
-                          <p className="text-[11px] text-ink">
+                          <p className="text-xs text-ink">
                             {flag.detail}
                           </p>
                         </div>
@@ -1621,7 +1621,7 @@ export function DojoRunsView({
                       key={mc.metric}
                       className="p-3.5 rounded-lg bg-surface border border-line space-y-1.5"
                     >
-                      <span className="text-[11px] text-muted-ink block">
+                      <span className="text-xs text-muted-ink block">
                         {mc.label}
                       </span>
                       <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
@@ -1801,7 +1801,7 @@ export function DojoRunsView({
                       <h3 className="text-sm font-semibold text-ink">
                         {__t('profil-wariancji-szybkosci-wykonania-execution-p86tnw')}</h3>
                       <span
-                        className={`text-[11px] font-mono tabular-nums font-semibold ${
+                        className={`text-xs font-mono tabular-nums font-semibold ${
                           speedVar.speedRegressionDetected
                             ? 'text-warn'
                             : 'text-ok'
@@ -1813,12 +1813,12 @@ export function DojoRunsView({
 
                     <div className="grid grid-cols-2 gap-3 text-xs font-mono tabular-nums">
                       <div className="p-3 rounded-md bg-raised border border-line">
-                        <span className="text-[11px] font-sans text-muted-ink block">{__t('przepustowosc-throughput-tok-s-x5tj30')}</span>
+                        <span className="text-xs font-sans text-muted-ink block">{__t('przepustowosc-throughput-tok-s-x5tj30')}</span>
                         <span className="font-semibold text-ink">
                           A: {speedVar.tokensPerSecA} → B: {speedVar.tokensPerSecB} tok/s
                         </span>
                         <span
-                          className={`block text-[11px] ${
+                          className={`block text-xs ${
                             speedVar.throughputDeltaPct >= 0
                               ? 'text-ok'
                               : 'text-warn'
@@ -1829,24 +1829,24 @@ export function DojoRunsView({
                       </div>
 
                       <div className="p-3 rounded-md bg-raised border border-line">
-                        <span className="text-[11px] font-sans text-muted-ink block">{__t('srednia-szybkosc-kroku-avg-step-0g1fzt')}</span>
+                        <span className="text-xs font-sans text-muted-ink block">{__t('srednia-szybkosc-kroku-avg-step-0g1fzt')}</span>
                         <span className="font-semibold text-ink">
                           A: {speedVar.avgStepSpeedMsA} ms → B: {speedVar.avgStepSpeedMsB} ms
                         </span>
-                        <span className="block text-[11px] text-muted-ink">
+                        <span className="block text-xs text-muted-ink">
                           p95: {speedVar.p95StepSpeedMsA} ms vs {speedVar.p95StepSpeedMsB} ms
                         </span>
                       </div>
 
                       <div className="p-3 rounded-md bg-raised border border-line">
-                        <span className="text-[11px] font-sans text-muted-ink block">{__t('odchylenie-std-krokow-jitter-77rj23')}</span>
+                        <span className="text-xs font-sans text-muted-ink block">{__t('odchylenie-std-krokow-jitter-77rj23')}</span>
                         <span className="font-semibold text-ink">
                           A: ±{speedVar.stepSpeedStdDevMsA} ms · B: ±{speedVar.stepSpeedStdDevMsB} ms
                         </span>
                       </div>
 
                       <div className="p-3 rounded-md bg-raised border border-line">
-                        <span className="text-[11px] font-sans text-muted-ink block">{__t('calkowita-roznica-czasu-latency-9e2sgd')}</span>
+                        <span className="text-xs font-sans text-muted-ink block">{__t('calkowita-roznica-czasu-latency-9e2sgd')}</span>
                         <span
                           className={`font-semibold ${
                             speedVar.latencyDeltaMs <= 0
@@ -1901,7 +1901,7 @@ export function DojoRunsView({
                           {__t('krawedzie-8qjdun')}{' '}{memGraph.runAMutations.graphEdgesLinked} · Payload: {memGraph.runAMutations.payloadBytesMutated} B
                         </span>
                       </div>
-                      <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
+                      <div className="flex flex-wrap gap-1.5 text-xs font-mono">
                         {memGraph.runAMutations.memoryKeysMutated.map((k) => (
                           <span key={`a-mem-${k}`} className="px-2 py-0.5 rounded bg-surface border border-line text-ink">
                             mem:{k}
@@ -1923,7 +1923,7 @@ export function DojoRunsView({
                           {__t('krawedzie-8qjdun')}{' '}{memGraph.runBMutations.graphEdgesLinked} · Payload: {memGraph.runBMutations.payloadBytesMutated} B
                         </span>
                       </div>
-                      <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
+                      <div className="flex flex-wrap gap-1.5 text-xs font-mono">
                         {memGraph.runBMutations.memoryKeysMutated.map((k) => (
                           <span key={`b-mem-${k}`} className="px-2 py-0.5 rounded bg-surface border border-line text-ink">
                             mem:{k}
@@ -1950,7 +1950,7 @@ export function DojoRunsView({
                             {diff.entityKey}
                           </span>
                           <span
-                            className={`text-[10px] font-mono tabular-nums font-semibold shrink-0 ${
+                            className={`text-micro font-mono tabular-nums font-semibold shrink-0 ${
                               diff.status === 'added_in_b'
                                 ? 'text-ok'
                                 : diff.status === 'missing_in_b'
@@ -1965,10 +1965,10 @@ export function DojoRunsView({
                                 : 'ZACHOWANA (A & B)'}
                           </span>
                         </div>
-                        <p className="text-[11px] text-ink">
+                        <p className="text-xs text-ink">
                           {diff.summary}
                         </p>
-                        <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-muted-ink">
+                        <div className="flex items-center justify-between text-micro font-mono tabular-nums text-muted-ink">
                           <span>
                             A: {diff.operationA} → B: {diff.operationB}
                           </span>
@@ -2033,7 +2033,7 @@ export function DojoRunsView({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-semibold text-ink">
                           {__t('werdykt-przyczyny-zrodlowej-failure-vs-4e11xf')}</span>
-                        <span className="font-mono text-[11px] text-accent">
+                        <span className="font-mono text-xs text-accent">
                           {__t('kategoria-nongp2')}{' '}{diffOverlay.rootCauseCategory}
                         </span>
                       </div>
@@ -2122,7 +2122,7 @@ export function DojoRunsView({
                                 : 'bg-raised border-line hover:border-line'
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                            <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
                               <span className="text-muted-ink truncate">{art.targetKey}</span>
                               <span>
                                 <strong className="text-ok">+{addedCnt}</strong> /{' '}
@@ -2132,7 +2132,7 @@ export function DojoRunsView({
                             <p className="text-xs font-semibold text-ink">
                               {art.title}
                             </p>
-                            <p className="text-[11px] text-ink line-clamp-2">
+                            <p className="text-xs text-ink line-clamp-2">
                               {art.whyItMatters}
                             </p>
                           </button>
@@ -2151,7 +2151,7 @@ export function DojoRunsView({
                             <span aria-hidden="true">·</span>
                             <span className="font-mono text-muted-ink">{activeArtifact.targetKey}</span>
                           </div>
-                          <span className="text-[11px] text-ink">
+                          <span className="text-xs text-ink">
                             {__t('wplyw-aczfmy')}{' '}<strong className="font-mono">{activeArtifact.impactOnOutcome}</strong>
                           </span>
                         </div>
@@ -2175,10 +2175,10 @@ export function DojoRunsView({
                                   key={`${activeArtifact.id}-line-${idx}`}
                                   className={`flex items-start gap-3 px-3 py-1 tabular-nums ${rowClass}`}
                                 >
-                                  <span className="w-8 text-right text-[11px] text-muted-ink select-none shrink-0">
+                                  <span className="w-8 text-right text-xs text-muted-ink select-none shrink-0">
                                     {line.lineNumberA ?? '·'}
                                   </span>
-                                  <span className="w-8 text-right text-[11px] text-muted-ink select-none shrink-0">
+                                  <span className="w-8 text-right text-xs text-muted-ink select-none shrink-0">
                                     {line.lineNumberB ?? '·'}
                                   </span>
                                   <span
@@ -2194,7 +2194,7 @@ export function DojoRunsView({
                                   </span>
                                   <pre tabIndex={0} className="whitespace-pre-wrap break-all flex-1 font-mono">{line.content}</pre>
                                   {line.annotation && (
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface/80 border border-line text-ink shrink-0">
+                                    <span className="text-micro px-1.5 py-0.5 rounded bg-surface/80 border border-line text-ink shrink-0">
                                       {line.annotation}
                                     </span>
                                   )}
@@ -2205,7 +2205,7 @@ export function DojoRunsView({
                         ) : (
                           <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-line font-mono text-xs">
                             <div className="p-3 space-y-1.5 overflow-x-auto max-h-[420px] overflow-y-auto">
-                              <div className="text-[11px] font-semibold text-danger pb-1 border-b border-line">
+                              <div className="text-xs font-semibold text-danger pb-1 border-b border-line">
                                 {__t('przebieg-a-dxa78o')}{runA.id} — {runA.status})
                               </div>
                               <pre tabIndex={0} className="whitespace-pre-wrap break-all text-ink">
@@ -2213,7 +2213,7 @@ export function DojoRunsView({
                               </pre>
                             </div>
                             <div className="p-3 space-y-1.5 overflow-x-auto max-h-[420px] overflow-y-auto">
-                              <div className="text-[11px] font-semibold text-ok pb-1 border-b border-line">
+                              <div className="text-xs font-semibold text-ok pb-1 border-b border-line">
                                 {__t('przebieg-b-pud7fd')}{runB.id} — {runB.status})
                               </div>
                               <pre tabIndex={0} className="whitespace-pre-wrap break-all text-ink">
@@ -2241,7 +2241,7 @@ export function DojoRunsView({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-line bg-raised text-[11px] font-semibold text-muted-ink">
+                      <tr className="border-b border-line bg-raised text-xs font-semibold text-muted-ink">
                         <th className="py-2.5 px-3 font-mono">#</th>
                         <th className="py-2.5 px-3">{__t('przebieg-a-krok-i-narzedzie-hmok3s')}</th>
                         <th className="py-2.5 px-3 text-right font-mono">{__t('a-tok-czas-ram-7l141c')}</th>
@@ -2262,7 +2262,7 @@ export function DojoRunsView({
                                 <p className="font-medium text-ink">
                                   {row.stepA.title}
                                 </p>
-                                <p className="text-[11px] font-mono text-muted-ink">
+                                <p className="text-xs font-mono text-muted-ink">
                                   {row.stepA.kind} {row.stepA.tool ? `· ${row.stepA.tool}` : ''}
                                 </p>
                               </div>
@@ -2281,7 +2281,7 @@ export function DojoRunsView({
                                 <p className="font-medium text-ink">
                                   {row.stepB.title}
                                 </p>
-                                <p className="text-[11px] font-mono text-muted-ink">
+                                <p className="text-xs font-mono text-muted-ink">
                                   {row.stepB.kind} {row.stepB.tool ? `· ${row.stepB.tool}` : ''}
                                 </p>
                               </div>
@@ -2367,7 +2367,7 @@ export function DojoRunsView({
                 {analytics && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
                     <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
-                      <span className="text-[11px] text-muted-ink block">
+                      <span className="text-xs text-muted-ink block">
                         {__t('ogolny-wskaznik-skutecznosci-odzyskiwania-recove-41ui2j')}</span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
                         <span className="text-lg font-semibold text-ok">
@@ -2380,7 +2380,7 @@ export function DojoRunsView({
                     </div>
 
                     <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
-                      <span className="text-[11px] text-muted-ink block">
+                      <span className="text-xs text-muted-ink block">
                         {__t('zagregowane-zdarzenia-auto-reset-i-8pdugp')}</span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
                         <span className="text-lg font-semibold text-ink">
@@ -2392,7 +2392,7 @@ export function DojoRunsView({
                     </div>
 
                     <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
-                      <span className="text-[11px] text-muted-ink block">
+                      <span className="text-xs text-muted-ink block">
                         {__t('sredni-czas-odzyskania-procesu-mttr-vu22bi')}</span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
                         <span className="text-lg font-semibold text-ink">
@@ -2403,7 +2403,7 @@ export function DojoRunsView({
                     </div>
 
                     <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
-                      <span className="text-[11px] text-muted-ink block">
+                      <span className="text-xs text-muted-ink block">
                         {__t('zaoszczedzony-budzet-tokenow-ominiete-petle-l9pzu8')}</span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
                         <span className="text-lg font-semibold text-accent">
@@ -2457,7 +2457,7 @@ export function DojoRunsView({
                 {/* Threshold & Retry Parameter Controls */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-line items-end">
                   <div>
-                    <label className="block text-[11px] font-medium text-ink mb-1">
+                    <label className="block text-xs font-medium text-ink mb-1">
                       {__t('prog-powtorzen-bledu-2-8-8razej')}</label>
                     <input
                       type="number"
@@ -2469,7 +2469,7 @@ export function DojoRunsView({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-ink mb-1">
+                    <label className="block text-xs font-medium text-ink mb-1">
                       {__t('okno-inspekcji-krokow-3-20-zo9j70')}</label>
                     <input
                       type="number"
@@ -2481,7 +2481,7 @@ export function DojoRunsView({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-ink mb-1">
+                    <label className="block text-xs font-medium text-ink mb-1">
                       {__t('bonus-krokow-przy-retry-krokow-v49lc1')}</label>
                     <input
                       type="number"
@@ -2493,7 +2493,7 @@ export function DojoRunsView({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-ink mb-1">
+                    <label className="block text-xs font-medium text-ink mb-1">
                       {__t('mnoznik-budzetu-tokenow-przy-retry-4gd07m')}</label>
                     <input
                       type="number"
@@ -2547,7 +2547,7 @@ export function DojoRunsView({
                               <p className="text-xs font-semibold text-ink font-mono">
                                 {cfg.configLabel}
                               </p>
-                              <p className="text-[11px] font-mono text-muted-ink truncate max-w-xs">
+                              <p className="text-xs font-mono text-muted-ink truncate max-w-xs">
                                 {__t('wzorzec-d8kad9')}{' '}{cfg.dominantErrorPattern}
                               </p>
                             </div>
@@ -2555,7 +2555,7 @@ export function DojoRunsView({
                               <span className="text-sm font-semibold text-ok">
                                 {cfg.recoveryEfficacyScore}% ({cfg.efficacyGrade.toUpperCase()})
                               </span>
-                              <span className="block text-[10px] text-muted-ink">
+                              <span className="block text-micro text-muted-ink">
                                 Recovery Efficacy
                               </span>
                             </div>
@@ -2568,7 +2568,7 @@ export function DojoRunsView({
                             />
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
+                          <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                             <span>{__t('incydenty-rhx6pc')}{' '}{cfg.totalStuckIncidents}</span>
                             <span aria-hidden="true">·</span>
                             <span>Auto-Reset: {cfg.autoResetCount}</span>
@@ -2581,7 +2581,7 @@ export function DojoRunsView({
                             <span aria-hidden="true">·</span>
                             <span>{__t('zaoszczedzone-4y4mv0')}{' '}{cfg.totalTokensPreserved.toLocaleString('pl-PL')} tok</span>
                           </div>
-                          <p className="text-[11px] text-ink">
+                          <p className="text-xs text-ink">
                             {cfg.recommendedConfigTuning}
                           </p>
                         </div>
@@ -2610,7 +2610,7 @@ export function DojoRunsView({
                               <p className="text-xs font-semibold text-ink">
                                 {cycle.runTitle}
                               </p>
-                              <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
+                              <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                                 <span>Run: {cycle.stuckRunId}</span>
                                 {cycle.retryRunId && (
                                   <>
@@ -2655,7 +2655,7 @@ export function DojoRunsView({
                                       : 'bg-surface border-line opacity-75'
                                 }`}
                               >
-                                <div className="flex items-center justify-between font-mono tabular-nums text-[10px]">
+                                <div className="flex items-center justify-between font-mono tabular-nums text-micro">
                                   <span className="font-semibold text-ink">
                                     ETAP {st.stage}/4
                                   </span>
@@ -2671,10 +2671,10 @@ export function DojoRunsView({
                                     {st.metricBadge}
                                   </span>
                                 </div>
-                                <p className="font-semibold text-[11px] text-ink">
+                                <p className="font-semibold text-xs text-ink">
                                   {st.label}
                                 </p>
-                                <p className="text-[10px] text-ink line-clamp-2">
+                                <p className="text-micro text-ink line-clamp-2">
                                   {st.detail}
                                 </p>
                               </div>
@@ -2695,7 +2695,7 @@ export function DojoRunsView({
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                       {__t('incydenty-zawieszonych-procesow-oql7go')}{incidents.length})
                     </h3>
-                    <span className="text-[11px] font-mono text-muted-ink">
+                    <span className="text-xs font-mono text-muted-ink">
                       {__t('prog-jg6rtu')}{' '}{gData?.config.repeatErrorThreshold ?? 2}{__t('x-blad-jzoyss')}{' '}</span>
                   </div>
 
@@ -2730,7 +2730,7 @@ export function DojoRunsView({
                               {inc.runTitle}
                             </p>
                             <span
-                              className={`text-[11px] font-mono tabular-nums font-semibold shrink-0 ${
+                              className={`text-xs font-mono tabular-nums font-semibold shrink-0 ${
                                 inc.status === 'retried'
                                   ? 'text-ok'
                                   : 'text-warn'
@@ -2742,7 +2742,7 @@ export function DojoRunsView({
                           <p className="text-xs font-mono text-danger mt-1 truncate">
                             {inc.errorSignature}
                           </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
+                          <div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                             <span>Run: {inc.runId}</span>
                             <span aria-hidden="true">·</span>
                             <span>{__t('powtorzenia-gpwck1')}{' '}{inc.repeatingErrorCount}x</span>
@@ -2814,18 +2814,18 @@ export function DojoRunsView({
                           {__t('korekty-parametrow-procedury-reset-and-5ecqb9')}</h4>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-md bg-raised border border-line text-xs font-mono tabular-nums">
                           <div>
-                            <span className="text-[11px] text-muted-ink block font-sans">{__t('limit-krokow-wykonania-fu9pi4')}</span>
+                            <span className="text-xs text-muted-ink block font-sans">{__t('limit-krokow-wykonania-fu9pi4')}</span>
                             <span className="font-semibold text-ink">
                               {activeIncident.updatedPromptParameters.originalMaxSteps} → {activeIncident.updatedPromptParameters.updatedMaxSteps} {__t('krokow-2444tg')}{' '}</span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-muted-ink block font-sans">{__t('budzet-tokenow-przebiegu-lckrvz')}</span>
+                            <span className="text-xs text-muted-ink block font-sans">{__t('budzet-tokenow-przebiegu-lckrvz')}</span>
                             <span className="font-semibold text-ink">
                               {activeIncident.updatedPromptParameters.originalMaxTokenBudget.toLocaleString('pl-PL')} → {activeIncident.updatedPromptParameters.updatedMaxTokenBudget.toLocaleString('pl-PL')} tok
                             </span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-muted-ink block font-sans">{__t('grupy-narzedzi-diagnostycznych-klgdtk')}</span>
+                            <span className="text-xs text-muted-ink block font-sans">{__t('grupy-narzedzi-diagnostycznych-klgdtk')}</span>
                             <span className="font-semibold text-ink">
                               {activeIncident.updatedPromptParameters.updatedToolGroups.join(', ')}
                             </span>
@@ -2950,7 +2950,7 @@ export function DojoRunsView({
                           className="p-4 hover:bg-raised/70 flex flex-wrap items-start justify-between gap-3"
                         >
                           <div className="space-y-1 max-w-3xl">
-                            <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
+                            <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                               <span
                                 className={`font-semibold ${
                                   ev.eventType === 'recovery_verified'
@@ -3129,7 +3129,7 @@ export function DojoRunsView({
                             setImportJsonText(JSON.stringify(activeTemplate, null, 2))
                           }
                         }}
-                        className="text-[11px] text-accent hover:underline cursor-pointer"
+                        className="text-xs text-accent hover:underline cursor-pointer"
                       >
                         {__t('wstaw-przykladowy-schemat-z-wybranego-h2hyjg')}</button>
                     </div>
@@ -3168,7 +3168,7 @@ export function DojoRunsView({
                       {__t('zapisz-wielokrokowy-przeplyw-wykonawczy-jako-1qk0q5')}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-medium text-ink mb-1">
+                        <label className="block text-xs font-medium text-ink mb-1">
                           {__t('nazwa-szablonu-sif75g')}</label>
                         <input
                           type="text"
@@ -3178,7 +3178,7 @@ export function DojoRunsView({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-ink mb-1">
+                        <label className="block text-xs font-medium text-ink mb-1">
                           {__t('kategoria-przeplywu-fxde1c')}</label>
                         <select
                           value={tplCategory}
@@ -3194,7 +3194,7 @@ export function DojoRunsView({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-ink mb-1">
+                        <label className="block text-xs font-medium text-ink mb-1">
                           {__t('tagi-rozdzielone-przecinkami-4yn6wv')}</label>
                         <input
                           type="text"
@@ -3206,7 +3206,7 @@ export function DojoRunsView({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-medium text-ink mb-1">
+                      <label className="block text-xs font-medium text-ink mb-1">
                         {__t('opis-przeznaczenia-szablonu-dmul7m')}</label>
                       <input
                         type="text"
@@ -3218,7 +3218,7 @@ export function DojoRunsView({
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-ink">
+                        <span className="text-xs font-semibold text-ink">
                           {__t('kroki-przeplywu-wykonawczego-i-bramki-ls7ub8')}{tplWorkflowSteps.length})
                         </span>
                         <button
@@ -3236,7 +3236,7 @@ export function DojoRunsView({
                               },
                             ])
                           }
-                          className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised cursor-pointer"
+                          className="px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                         >
                           {__t('dodaj-krok-przeplywu-25f7qd')}</button>
                       </div>
@@ -3248,7 +3248,7 @@ export function DojoRunsView({
                             className="p-3 rounded-md bg-surface border border-line grid grid-cols-1 md:grid-cols-12 gap-2 items-start"
                           >
                             <div className="md:col-span-3">
-                              <label className="block text-[10px] font-mono text-muted-ink mb-0.5">
+                              <label className="block text-micro font-mono text-muted-ink mb-0.5">
                                 {__t('krok-d5oxt3')}{idx + 1} {__t('tytul-fazy-a3j307')}{' '}</label>
                               <input
                                 type="text"
@@ -3263,7 +3263,7 @@ export function DojoRunsView({
                               />
                             </div>
                             <div className="md:col-span-3">
-                              <label className="block text-[10px] font-mono text-muted-ink mb-0.5">
+                              <label className="block text-micro font-mono text-muted-ink mb-0.5">
                                 {__t('cel-operacyjny-kroku-ni1r6h')}</label>
                               <input
                                 type="text"
@@ -3278,7 +3278,7 @@ export function DojoRunsView({
                               />
                             </div>
                             <div className="md:col-span-2">
-                              <label className="block text-[10px] font-mono text-muted-ink mb-0.5">
+                              <label className="block text-micro font-mono text-muted-ink mb-0.5">
                                 {__t('narzedzie-mcp-kw3ijv')}</label>
                               <input
                                 type="text"
@@ -3293,7 +3293,7 @@ export function DojoRunsView({
                               />
                             </div>
                             <div className="md:col-span-3">
-                              <label className="block text-[10px] font-mono text-muted-ink mb-0.5">
+                              <label className="block text-micro font-mono text-muted-ink mb-0.5">
                                 {__t('bramka-weryfikacji-verification-gate-zpu9k2')}</label>
                               <input
                                 type="text"
@@ -3314,7 +3314,7 @@ export function DojoRunsView({
                                   onClick={() =>
                                     setTplWorkflowSteps((prev) => prev.filter((_, i) => i !== idx))
                                   }
-                                  className="text-[11px] text-danger hover:underline cursor-pointer"
+                                  className="text-xs text-danger hover:underline cursor-pointer"
                                 >
                                   {__t('usun-t27asg')}</button>
                               )}
@@ -3325,7 +3325,7 @@ export function DojoRunsView({
                     </div>
 
                     <div className="flex items-center justify-between pt-2 border-t border-line">
-                      <span className="text-[11px] font-mono text-muted-ink">
+                      <span className="text-xs font-mono text-muted-ink">
                         {__t('konfiguracja-bazowa-skill-6r3o0v')}{chosenSkill || __t('brak-vgti7p')} {__t('grupy-d5vhas')}{selectedGroups.length} · maxSteps={maxSteps} {__t('budzet-55mltt')}{maxTokenBudget.toLocaleString('pl-PL')} tok
                       </span>
                       <div className="flex gap-2">
@@ -3356,7 +3356,7 @@ export function DojoRunsView({
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                       {__t('dostepne-szablony-json-p1z2wb')}{filteredTemplates.length})
                     </h3>
-                    <span className="text-[11px] font-mono text-muted-ink">
+                    <span className="text-xs font-mono text-muted-ink">
                       mcp-aio.dojo-template.v1
                     </span>
                   </div>
@@ -3382,13 +3382,13 @@ export function DojoRunsView({
                             <p className="text-sm font-semibold text-ink">
                               {tpl.name}
                             </p>
-                            <span className="text-[11px] font-mono tabular-nums text-muted-ink shrink-0">
+                            <span className="text-xs font-mono tabular-nums text-muted-ink shrink-0">
                               v{tpl.version} · {tpl.multiStepWorkflow.length} {__t('krokow-2444tg')}{' '}</span>
                           </div>
                           <p className="text-xs text-ink mt-1 line-clamp-2">
                             {tpl.description}
                           </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums text-muted-ink">
+                          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono tabular-nums text-muted-ink">
                             <span>{__t('kategoria-nongp2')}{' '}{tpl.category}</span>
                             <span aria-hidden="true">·</span>
                             <span>{__t('wdrozenia-xiqh9o')}{' '}{tpl.deploymentsCount}</span>
@@ -3449,24 +3449,24 @@ export function DojoRunsView({
                       {/* Execution Parameters Summary */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-raised border border-line text-xs">
                         <div>
-                          <span className="text-[11px] text-muted-ink block">{__t('przypiety-skill-qxkekq')}</span>
+                          <span className="text-xs text-muted-ink block">{__t('przypiety-skill-qxkekq')}</span>
                           <span className="font-mono font-semibold text-ink">
                             {activeTemplate.executionConfig.skillSlug || __t('brak-vgti7p')}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-muted-ink block">{__t('limit-krokow-react-gk0eli')}</span>
+                          <span className="text-xs text-muted-ink block">{__t('limit-krokow-react-gk0eli')}</span>
                           <span className="font-mono tabular-nums font-semibold text-ink">
                             {activeTemplate.executionConfig.maxSteps} {__t('krokow-2444tg')}{' '}</span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-muted-ink block">{__t('budzet-tokenow-yvnj6i')}</span>
+                          <span className="text-xs text-muted-ink block">{__t('budzet-tokenow-yvnj6i')}</span>
                           <span className="font-mono tabular-nums font-semibold text-ink">
                             {activeTemplate.executionConfig.maxTokenBudget.toLocaleString('pl-PL')} tok
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-muted-ink block">{__t('grupy-narzedzi-mcp-9n3x89')}</span>
+                          <span className="text-xs text-muted-ink block">{__t('grupy-narzedzi-mcp-9n3x89')}</span>
                           <span className="font-mono font-semibold text-ink">
                             {activeTemplate.executionConfig.allowedToolGroups.join(', ')}
                           </span>
@@ -3478,7 +3478,7 @@ export function DojoRunsView({
                         <div className="flex items-center justify-between">
                           <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                             {__t('wielokrokowy-przeplyw-wykonawczy-2be8gw')}{activeTemplate.multiStepWorkflow.length} {__t('etapow-kcm8ua')}{' '}</h4>
-                          <span className="text-[11px] font-mono text-muted-ink">
+                          <span className="text-xs font-mono text-muted-ink">
                             {__t('tagi-uqf3zw')}{' '}{activeTemplate.tags.join(', ')}
                           </span>
                         </div>
@@ -3490,14 +3490,14 @@ export function DojoRunsView({
                                 <span className="text-xs font-semibold text-ink">
                                   {__t('krok-7keyi2')}{' '}{step.stepOrder}: {step.phaseTitle}
                                 </span>
-                                <span className="text-[11px] font-mono text-accent">
+                                <span className="text-xs font-mono text-accent">
                                   {__t('narzedzie-ix3cyn')}{' '}{step.recommendedTool}
                                 </span>
                               </div>
                               <p className="text-xs text-ink">
                                 {step.objective}
                               </p>
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-muted-ink">
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-mono text-muted-ink">
                                 <span>{__t('klucz-artefaktu-pamieci-hnrmeg')}{' '}{step.expectedArtifactOrMemoryKey}</span>
                                 <span className="text-ok">
                                   {__t('bramka-akbker')}{' '}{step.verificationGate}
@@ -3780,12 +3780,12 @@ export function DojoRunsView({
                       {simulatedGovernor && (
                         <>
                           <span aria-hidden="true" className="text-muted-ink">·</span>
-                          <span className="font-mono text-[11px] text-warn">
+                          <span className="font-mono text-xs text-warn">
                             {__t('tryb-symulacji-przeciazenia-3xlsxe')}</span>
                         </>
                       )}
                     </div>
-                    <p className="text-[11px] font-mono tabular-nums text-ink">
+                    <p className="text-xs font-mono tabular-nums text-ink">
                       {__t('aktywne-instancje-rownolegle-913k0p')}{' '}
                       <strong className="text-ink">
                         {autoScaleData.runnerConcurrency.activeInstancesCount} / ×{activeGov.effectiveConcurrencyLimit}
@@ -3840,7 +3840,7 @@ export function DojoRunsView({
                   </div>
                 </div>
 
-                <p className="text-[11px] text-muted-ink">
+                <p className="text-xs text-muted-ink">
                   {activeGov.adaptationReason}
                 </p>
 
@@ -3853,7 +3853,7 @@ export function DojoRunsView({
                       <div>
                         <label
                           htmlFor="autoscale-max-ceiling"
-                          className="block text-[11px] font-medium text-ink mb-1"
+                          className="block text-xs font-medium text-ink mb-1"
                         >
                           {__t('maks-instancje-rownolegle-1-6-voi7op')}</label>
                         <input
@@ -3870,7 +3870,7 @@ export function DojoRunsView({
                       <div>
                         <label
                           htmlFor="autoscale-min-ram"
-                          className="block text-[11px] font-medium text-ink mb-1"
+                          className="block text-xs font-medium text-ink mb-1"
                         >
                           {__t('rezerwa-wolnego-ram-przed-oom-dmpwlu')}</label>
                         <input
@@ -3888,7 +3888,7 @@ export function DojoRunsView({
                       <div>
                         <label
                           htmlFor="autoscale-token-budget"
-                          className="block text-[11px] font-medium text-ink mb-1"
+                          className="block text-xs font-medium text-ink mb-1"
                         >
                           {__t('rownolegly-budzet-tokenow-tok-wvzv4h')}</label>
                         <input
@@ -3906,7 +3906,7 @@ export function DojoRunsView({
                       <div>
                         <label
                           htmlFor="autoscale-mem-pct"
-                          className="block text-[11px] font-medium text-ink mb-1"
+                          className="block text-xs font-medium text-ink mb-1"
                         >
                           {__t('prog-utylizacji-pamieci-ram-30-qexqz0')}</label>
                         <input
@@ -3927,21 +3927,21 @@ export function DojoRunsView({
                           type="button"
                           disabled={autoScaleBusy}
                           onClick={() => void handleSimulateAutoScaleLoad('oom_ram')}
-                          className="px-2.5 py-1 text-[11px] rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
+                          className="px-2.5 py-1 text-xs rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
                         >
                           {__t('testuj-ochrone-oom-niski-ram-8jjcta')}</button>
                         <button
                           type="button"
                           disabled={autoScaleBusy}
                           onClick={() => void handleSimulateAutoScaleLoad('token_budget')}
-                          className="px-2.5 py-1 text-[11px] rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
+                          className="px-2.5 py-1 text-xs rounded-md border border-warn/70 text-warn hover:bg-warn-soft/60 cursor-pointer"
                         >
                           {__t('testuj-przeciazenie-budzetu-tokenow-hywh51')}</button>
                         {simulatedGovernor && (
                           <button
                             type="button"
                             onClick={() => void handleSimulateAutoScaleLoad('reset')}
-                            className="px-2.5 py-1 text-[11px] rounded-md border border-line text-ink hover:bg-raised cursor-pointer"
+                            className="px-2.5 py-1 text-xs rounded-md border border-line text-ink hover:bg-raised cursor-pointer"
                           >
                             {__t('przywroc-odczyt-rzeczywisty-s1hzf9')}</button>
                         )}
@@ -3979,7 +3979,7 @@ export function DojoRunsView({
                       setDraftBannerLabel(null)
                       setActiveSourceForkId(null)
                     }}
-                    className="text-[11px] underline cursor-pointer"
+                    className="text-xs underline cursor-pointer"
                   >
                     {__t('ukryj-c7lkb2')}</button>
                 </div>
@@ -4046,7 +4046,7 @@ export function DojoRunsView({
                     <button
                       type="button"
                       onClick={() => setMode('personas')}
-                      className="text-[11px] text-accent hover:underline cursor-pointer"
+                      className="text-xs text-accent hover:underline cursor-pointer"
                     >
                       {__t('edytuj-szablony-yaml-rg1t7t')}</button>
                   </div>
@@ -4074,7 +4074,7 @@ export function DojoRunsView({
                     <button
                       type="button"
                       onClick={() => onNavigate('inference')}
-                      className="text-[11px] text-accent hover:underline cursor-pointer"
+                      className="text-xs text-accent hover:underline cursor-pointer"
                     >
                       {__t('zarzadzaj-dostawcami-xgnq4o')}</button>
                   </div>
@@ -4178,11 +4178,11 @@ export function DojoRunsView({
                       <button
                         type="button"
                         onClick={handleRevertInlineOptimization}
-                        className="text-[11px] text-ink hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                        className="text-xs text-ink hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {__t('cofnij-do-oryginalu-93k2yl')}</button>
                     </div>
-                    <p className="font-mono tabular-nums text-[11px] text-ink">
+                    <p className="font-mono tabular-nums text-xs text-ink">
                       {__t('tokeny-i0bp01')}{' '}{inlineOptimization.result.optimization.estimatedTokensBefore.toLocaleString('pl-PL')} →{' '}
                       {inlineOptimization.result.optimization.estimatedTokensAfter.toLocaleString('pl-PL')} (
                       <span className="text-ok">
@@ -4199,7 +4199,7 @@ export function DojoRunsView({
                         : ''}
                     </p>
                     {inlineOptimization.result.matchedMemories.length > 0 && (
-                      <p className="text-[11px] font-mono text-muted-ink truncate">
+                      <p className="text-xs font-mono text-muted-ink truncate">
                         {__t('wstrzykniete-klucze-kxzdcg')}{' '}{inlineOptimization.result.matchedMemories.map((m) => m.key).join(', ')}
                       </p>
                     )}
@@ -4268,7 +4268,7 @@ export function DojoRunsView({
                   <div className="space-y-0.5">
                     <p className="text-xs font-medium text-ink">
                       {__t('dozwolone-grupy-narzedzi-mcp-w-n8avn8')}</p>
-                    <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                    <p className="text-xs font-mono tabular-nums text-muted-ink">
                       {__t('aktywne-grupy-rtp9mh')}{' '}{selectedGroups.length} {__t('narzedzia-g1ovi4')}{' '}{schemaOverhead.selectedToolsCount} {__t('szacowany-narzut-schematu-5no68l')}{' '}
                       <span
                         className={
@@ -4285,13 +4285,13 @@ export function DojoRunsView({
                     <button
                       type="button"
                       onClick={() => applyGroupPreset(['memory', 'skills', 'evolution'])}
-                      className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {__t('minimalny-3-grupy-hlwvgg')}</button>
                     <button
                       type="button"
                       onClick={() => applyGroupPreset(['environment', 'files', 'memory', 'skills', 'sandbox', 'git'])}
-                      className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {__t('audyt-sandbox-git-8o5pjb')}</button>
                     <button
@@ -4299,7 +4299,7 @@ export function DojoRunsView({
                       onClick={() =>
                         applyGroupPreset(['memory', 'skills', 'orchestrator', 'graph', 'tasks', 'handovers'])
                       }
-                      className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {__t('orkiestracja-68fzqv')}</button>
                   </div>
@@ -4400,7 +4400,7 @@ export function DojoRunsView({
                     </code>{' '}
                     (+{lastSkillSuggestionReceipt.estimatedSuccessRateLiftPct}% est. lift)
                   </span>
-                  <p className="text-[11px] font-mono tabular-nums text-ok">
+                  <p className="text-xs font-mono tabular-nums text-ok">
                     {__t('zaadoptowane-narzedzia-mcp-k1tyqg')}{' '}{lastSkillSuggestionReceipt.adoptedMcpTools.join(', ')} {__t('pokwitowanie-sha-256-iugyf1')}{' '}
                     {lastSkillSuggestionReceipt.receiptSha256.slice(0, 16)}…
                   </p>
@@ -4408,7 +4408,7 @@ export function DojoRunsView({
                 <button
                   type="button"
                   onClick={() => setLastSkillSuggestionReceipt(null)}
-                  className="text-[11px] text-ok underline cursor-pointer"
+                  className="text-xs text-ok underline cursor-pointer"
                 >
                   {__t('ukryj-c7lkb2')}</button>
               </div>
@@ -4416,7 +4416,7 @@ export function DojoRunsView({
 
             {showSkillSuggestionPanel && skillSuggestionReport && (
               <div className="pt-2 border-t border-line space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-muted-ink">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-muted-ink">
                   <span>
                     {__t('wykryte-domeny-zadania-k7r1vi')}{' '}{skillSuggestionReport.detectedTaskDomains.join(', ')}
                   </span>
@@ -4441,26 +4441,26 @@ export function DojoRunsView({
                             <code className="text-xs font-mono font-semibold text-accent">
                               {toolSug.toolName}
                             </code>
-                            <span className="block text-[10px] font-mono text-muted-ink">
+                            <span className="block text-micro font-mono text-muted-ink">
                               {__t('grupa-pydrny')}{' '}{toolSug.toolGroup} · skill: {toolSug.sourceSkillSlug}@{toolSug.sourceSkillSemver}
                             </span>
                           </div>
                           <div className="text-right font-mono tabular-nums shrink-0">
                             <span className="text-xs font-semibold text-ok block">
                               +{toolSug.estimatedSuccessRateLiftPct}{__t('sukcesu-35jkct')}{' '}</span>
-                            <span className="text-[10px] text-muted-ink">
+                            <span className="text-micro text-muted-ink">
                               {__t('trafnosc-27ogcx')}{' '}{toolSug.relevanceScorePct}%
                             </span>
                           </div>
                         </div>
 
-                        <p className="text-[11px] text-ink leading-relaxed">
+                        <p className="text-xs text-ink leading-relaxed">
                           {toolSug.whySuggested}
                         </p>
                       </div>
 
                       <div className="pt-2 border-t border-line/80 flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono tabular-nums text-muted-ink">
+                        <span className="text-micro font-mono tabular-nums text-muted-ink">
                           {__t('hist-skutecznosc-75ild7')}{' '}{toolSug.historicalSuccessRatePct}{__t('oszczednosc-7mdof0')}{toolSug.avgTokensSaved} tok
                         </span>
                         <button
@@ -4473,7 +4473,7 @@ export function DojoRunsView({
                               injectDirectiveIntoPrompt: true,
                             })
                           }
-                          className="px-2.5 py-1 text-[11px] font-medium rounded bg-accent/15 border border-accent/60 text-accent hover:bg-accent/25 whitespace-nowrap cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-medium rounded bg-accent/15 border border-accent/60 text-accent hover:bg-accent/25 whitespace-nowrap cursor-pointer"
                         >
                           {__t('dodaj-do-zadania-ahtvid')}</button>
                       </div>
@@ -4565,11 +4565,11 @@ export function DojoRunsView({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-xs font-semibold line-clamp-1">{run.title}</p>
-                          <span className="text-[11px] font-mono tabular-nums shrink-0 text-muted-ink">
+                          <span className="text-xs font-mono tabular-nums shrink-0 text-muted-ink">
                             {run.status}
                           </span>
                         </div>
-                        <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1 truncate">
+                        <p className="text-xs text-muted-ink font-mono tabular-nums mt-1 truncate">
                           {run.id} {__t('kroki-r5nras')}{' '}{run.stepsUsed}/{run.maxSteps} · {run.tokensUsed} tok
                           {run.model ? ` · ${run.model}` : ''}
                         </p>
@@ -4627,7 +4627,7 @@ export function DojoRunsView({
                               setTimeout(() => setCopiedIdKey(null), 1500)
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line text-[11px] hover:bg-raised cursor-pointer"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line text-xs hover:bg-raised cursor-pointer"
                           title={__t('kopiuj-pelne-id-uruchomienia-1zcscz')}
                         >
                           {copiedIdKey === 'runId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
@@ -4643,7 +4643,7 @@ export function DojoRunsView({
                               setTimeout(() => setCopiedIdKey(null), 1500)
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line text-[11px] hover:bg-raised cursor-pointer"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line text-xs hover:bg-raised cursor-pointer"
                           title={__t('kopiuj-pelne-id-sesji-qeaf6y')}
                         >
                           {copiedIdKey === 'sessionId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
@@ -4755,7 +4755,7 @@ export function DojoRunsView({
                           >
                             {selectedDetail.evalRuns[0]!.passed ? 'VERIFIED PASS' : 'ASSERTION FAIL'} (
                             {selectedDetail.evalRuns[0]!.passedAssertions}/{selectedDetail.evalRuns[0]!.totalAssertions} {__t('asercji-igd8rt')}{' '}</p>
-                          <p className="text-[11px] text-muted-ink truncate">
+                          <p className="text-xs text-muted-ink truncate">
                             Suite: {selectedDetail.evalRuns[0]!.suiteName}
                           </p>
                         </div>
@@ -4774,7 +4774,7 @@ export function DojoRunsView({
                               {__t('waga-ntey9p')}{' '}{selectedDetail.reflections[0]!.severity} {__t('status-et0hdu')}{' '}
                               {selectedDetail.reflections[0]!.verificationStatus}
                             </p>
-                            <p className="text-[11px] text-muted-ink font-mono">
+                            <p className="text-xs text-muted-ink font-mono">
                               {__t('pewnosc-etpwp4')}{' '}{selectedDetail.reflections[0]!.confidence} {__t('dowody-wbtpd0')}{' '}
                               {selectedDetail.reflections[0]!.evidence.length}
                             </p>
@@ -4813,7 +4813,7 @@ export function DojoRunsView({
                             <FileCode2 className="w-3.5 h-3.5" /> {__t('artefakty-9ywcsy')}{' '}</button>
                         )}
                       </div>
-                      <p className="text-[11px] text-muted-ink font-mono">
+                      <p className="text-xs text-muted-ink font-mono">
                         {__t('kroki-z-dowodem-qi7r5e')}{' '}{selectedDetail.run.steps.filter((s) => s.traceId || s.outputExcerpt).length}
                       </p>
                     </div>
@@ -4824,7 +4824,7 @@ export function DojoRunsView({
                     <div className="p-3 rounded-md bg-raised border border-line flex flex-wrap items-center justify-between gap-3 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
                         <Lock className="w-4 h-4 text-ok shrink-0" />
-                        <span className="truncate font-mono text-[11px] text-ink">
+                        <span className="truncate font-mono text-xs text-ink">
                           {__t('podpisany-auto-snapshot-ed25519-q2yvdt')}{' '}{selectedDetail.snapshots[0]!.id} · root{' '}
                           {selectedDetail.snapshots[0]!.envelope.stateRootHash.slice(0, 14)}…
                         </span>
@@ -4977,7 +4977,7 @@ export function DojoRunsView({
                                           artifactId: stepArtifactIds[0] ?? null,
                                         })
                                       }
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-raised hover:bg-raised text-accent text-[11px] font-sans cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-raised hover:bg-raised text-accent text-xs font-sans cursor-pointer"
                                     >
                                       <Eye className="w-3 h-3" />
                                       {step.truncated || stepArtifactIds.length > 0 ? __t('pelna-tresc-artefakt-wjnyfj') : __t('dowod-zx5yum')}
@@ -5078,7 +5078,7 @@ export function DojoRunsView({
                                 <span className="text-muted-ink">{tr.id}</span>
                               </div>
                               {(tr.error || tr.args) && (
-                                <p className="text-[11px] text-muted-ink truncate">
+                                <p className="text-xs text-muted-ink truncate">
                                   {tr.error ? __t('blad-0-5uiqag', { 0: tr.error }) : `args: ${tr.args}`}
                                 </p>
                               )}

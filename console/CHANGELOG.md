@@ -3,6 +3,40 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.45 - 2026-12-13
+
+### A console that reads like an operator tool
+
+The type was too large: the base document size was 20px and `text-xs` resolved
+to 16px, so a card title filled the screen and three cards were all a 1440px
+window showed. One six-step scale replaces the old one — micro 11/14, data 12/16,
+body 13/19, label 13/18, h2 16/22, h1 24/30 — and every Tailwind size name maps
+onto it, so nothing in any view can render larger than a route title. 1 612
+arbitrary pixel classes in 58 files became `text-micro` and `text-xs`.
+
+- **Navigation** is 232px wide with 30px rows and 13px labels. Every label is a
+  short route name from 38 new `navShort.*` keys, Polish and English, and none is
+  clipped: the full name is the tooltip and the route title.
+- **Cards** put a 16px title in at most two lines, body copy at 13px, and the
+  action as a 28px button in the corner. Observations and recommendations clamp to
+  three lines with "Show more".
+- **Tables** are 32px rows with a sticky header and tabular numbers.
+- **One entry animation**, 200ms, off under `prefers-reduced-motion`; scanlines
+  live only in the route header and the block cursor only in text fields.
+- **Two radii**: 6px on fields and buttons, 10px on panels.
+- **`RouteStates`** gives every read an empty, loading and error shape from one
+  component, and **`Cmd/Ctrl+K`** opens a command palette over the 38 routes with
+  `?` for the shortcut list and `g` + a letter to jump. The current route is
+  written to `?view=`.
+
+Measured at 1440x900 in Nord, same build, old tokens against new: document 20px
+to 13px, body paragraph 16px to 12px, Overview page height 3 196px to 2 858px
+(-10.6%), navigation labels clipped 0 of 38, 421 of 421 Tab stops with a visible
+focus ring, axe `color-contrast` zero on Overview in all eight themes. axe still
+reports 45 violations across 38 routes, listed per route in
+`docs/proof-ui/density-after.md`; the zero-violation pass is the next one.
+Screenshots: `docs/proof-ui/shots/`. Method: `docs/proof-ui/README.md`.
+
 ## 0.1.44 - 2026-12-13
 
 ### Every screen reads English, and the gate reads zero

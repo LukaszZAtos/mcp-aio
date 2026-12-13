@@ -391,10 +391,10 @@ export function McpFleetOverviewView({
             <Globe className="w-5 h-5 text-accent" />
             <h1 className="text-base font-semibold text-ink">
               {__t('przeglad-floty-serwerow-mcp-mcp-wk9pl4')}</h1>
-            <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-accent/15 text-accent border border-accent/30">
+            <span className="px-2 py-0.5 text-xs font-mono rounded bg-accent/15 text-accent border border-accent/30">
               {__t('stdio-streamable-http-mostek-mcp-r8zbkh')}</span>
             <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-mono rounded border ${
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-mono rounded border ${
                 livePollingEnabled
                   ? 'bg-ok/15 text-ok border-ok/30'
                   : 'bg-raised text-ink border-line'
@@ -495,7 +495,7 @@ export function McpFleetOverviewView({
                   <h2 className="text-xs font-bold uppercase tracking-wide text-danger">
                     {__t('automatyczny-alarm-monitora-floty-mcp-1xkcm4')}{activeAlerts.length})
                   </h2>
-                  <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-danger text-on-accent">
+                  <span className="px-2 py-0.5 text-micro font-mono font-bold rounded bg-danger text-on-accent">
                     {__t('rozlaczone-serwery-3h45uv')}{' '}{disconnectedCount}
                   </span>
                 </div>
@@ -526,7 +526,7 @@ export function McpFleetOverviewView({
                 <div className="space-y-0.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded uppercase ${
+                      className={`px-1.5 py-0.5 text-micro font-mono font-bold rounded uppercase ${
                         alert.severity === 'critical'
                           ? 'bg-danger text-on-accent'
                           : 'bg-warn text-ink'
@@ -537,15 +537,15 @@ export function McpFleetOverviewView({
                     <span className="font-semibold text-danger">
                       {alert.serverName}
                     </span>
-                    <span className="font-mono text-[11px] text-danger">
+                    <span className="font-mono text-xs text-danger">
                       ({alert.serverId} · {alert.transport})
                     </span>
                     {alert.status === 'acknowledged' && (
-                      <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-warn/20 text-warn border border-warn/40">
+                      <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-warn/20 text-warn border border-warn/40">
                         {__t('potwierdzony-acknowledged-rdea5e')}</span>
                     )}
                   </div>
-                  <p className="text-danger font-mono text-[11px]">
+                  <p className="text-danger font-mono text-xs">
                     {__t('przyczyna-uc2fa3')}{' '}{alert.reason} {__t('utracone-cykle-heartbeat-j5izlr')}{' '}
                     <strong>{alert.consecutiveMissedHeartbeats}</strong> {__t('wykryto-ytgchf')}{' '}
                     {formatTimestamp(alert.triggeredAt)}
@@ -558,7 +558,7 @@ export function McpFleetOverviewView({
                       type="button"
                       disabled={alertActionBusyId === `${alert.alertId}:acknowledge`}
                       onClick={() => void handleAlertAction(alert.alertId, 'acknowledge')}
-                      className="px-2.5 py-1 text-[11px] font-medium rounded border border-danger text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-medium rounded border border-danger text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
                     >
                       {__t('potwierdz-alert-acknowledge-u8gnz4')}</button>
                   )}
@@ -566,7 +566,7 @@ export function McpFleetOverviewView({
                     type="button"
                     disabled={alertActionBusyId === `${alert.alertId}:reconnect_and_resolve`}
                     onClick={() => void handleAlertAction(alert.alertId, 'reconnect_and_resolve')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                   >
                     <PlugZap className="w-3 h-3" />
                     {__t('wymus-reconnect-i-przywroc-lu0uqi')}{' '}</button>
@@ -593,7 +593,7 @@ export function McpFleetOverviewView({
             <span>{probeBanner}</span>
           </div>
           {overview?.lastProbeReceipt && (
-            <span className="font-mono text-[11px] shrink-0">
+            <span className="font-mono text-xs shrink-0">
               {formatTimestamp(overview.lastProbeReceipt.probedAt)}
             </span>
           )}
@@ -630,7 +630,7 @@ export function McpFleetOverviewView({
                   {disconnectedCount > 0 ? __t('0-rozlaczony-322id3', { 0: disconnectedCount }) : 'online'}
                 </span>
               </p>
-              <p className="text-[11px] font-mono text-muted-ink">
+              <p className="text-xs font-mono text-muted-ink">
                 {__t('narzedzia-w-katalogu-floty-x3v6mm')}{' '}{overview.fleetSummary.totalRegisteredToolsCount} ({overview.fleetSummary.activeToolsCalledCount} {__t('aktywnych-hf5b4o')}{' '}</p>
             </div>
 
@@ -645,7 +645,7 @@ export function McpFleetOverviewView({
                   (max {overview.heartbeatMonitor?.fleetMaxHeartbeatRttMs ?? 0} ms)
                 </span>
               </p>
-              <p className="text-[11px] font-mono text-muted-ink">
+              <p className="text-xs font-mono text-muted-ink">
                 {__t('cykle-pollingu-rwlxuh')}{' '}{overview.heartbeatMonitor?.totalPollCyclesCount ?? 0} {__t('aktywne-alerty-baf652')}{' '}
                 <strong className={activeAlerts.length > 0 ? 'text-danger' : 'text-ok'}>
                   {activeAlerts.length}
@@ -661,7 +661,7 @@ export function McpFleetOverviewView({
               <p className="text-xl font-bold font-mono tabular-nums text-ok">
                 {overview.fleetSummary.fleetSuccessRatePct}%
               </p>
-              <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+              <p className="text-xs font-mono tabular-nums text-muted-ink">
                 {overview.fleetSummary.totalSuccessCalls} OK / {overview.fleetSummary.totalToolCalls} {__t('wywolan-xn36fy')}{overview.fleetSummary.totalErrorCalls} {__t('bledow-onhbh5')}{' '}</p>
             </div>
 
@@ -673,7 +673,7 @@ export function McpFleetOverviewView({
               <p className="text-xl font-bold font-mono tabular-nums text-ink">
                 {overview.fleetSummary.fleetAvgLatencyMs} ms
               </p>
-              <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+              <p className="text-xs font-mono tabular-nums text-muted-ink">
                 Mediana p50: {overview.fleetSummary.fleetP50LatencyMs} ms · p95: {overview.fleetSummary.fleetP95LatencyMs} ms
               </p>
             </div>
@@ -688,7 +688,7 @@ export function McpFleetOverviewView({
                     <BarChart3 className="w-4 h-4 text-accent" />
                     <h2 className="text-sm font-semibold text-ink">
                       {__t('analityka-serwerow-mcp-w-czasie-ejfdzj')}</h2>
-                    <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-accent/15 text-accent border border-accent/30">
+                    <span className="px-2 py-0.5 text-micro font-mono rounded bg-accent/15 text-accent border border-accent/30">
                       {__t('okno-pxeoh6')}{' '}{overview.serverAnalytics.windowMinutes} min · Live Sync
                     </span>
                   </div>
@@ -740,17 +740,17 @@ export function McpFleetOverviewView({
               {/* Fleet Analytics Totals Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3 rounded-lg bg-raised border border-line text-xs">
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-muted-ink">{__t('laczna-czestotliwosc-floty-g6lm5w')}</span>
+                  <span className="text-xs text-muted-ink">{__t('laczna-czestotliwosc-floty-g6lm5w')}</span>
                   <div className="font-mono font-bold text-base text-accent">
                     {overview.serverAnalytics.fleetTotals.fleetInvocationsPerMin} {__t('ui.callsPerMin')}
                   </div>
-                  <div className="text-[11px] font-mono text-muted-ink">
+                  <div className="text-xs font-mono text-muted-ink">
                     {__t('suma-wywolan-d40q4g')}{' '}{overview.serverAnalytics.fleetTotals.totalInvocations}
                   </div>
                 </div>
 
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-muted-ink">{__t('wskaznik-bledow-floty-error-rate-hghmhx')}</span>
+                  <span className="text-xs text-muted-ink">{__t('wskaznik-bledow-floty-error-rate-hghmhx')}</span>
                   <div
                     className={`font-mono font-bold text-base ${
                       overview.serverAnalytics.fleetTotals.fleetErrorRatePct > 10
@@ -760,27 +760,27 @@ export function McpFleetOverviewView({
                   >
                     {overview.serverAnalytics.fleetTotals.fleetErrorRatePct}%
                   </div>
-                  <div className="text-[11px] font-mono text-muted-ink">
+                  <div className="text-xs font-mono text-muted-ink">
                     {__t('lacznie-bledow-cjc6wh')}{' '}{overview.serverAnalytics.fleetTotals.totalErrors}
                   </div>
                 </div>
 
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-muted-ink">{__t('najwyzsza-czestotliwosc-wywolan-v21cbo')}</span>
+                  <span className="text-xs text-muted-ink">{__t('najwyzsza-czestotliwosc-wywolan-v21cbo')}</span>
                   <div className="font-semibold text-ink truncate">
                     {overview.serverAnalytics.fleetTotals.highestFrequencyServerName}
                   </div>
-                  <div className="text-[11px] font-mono text-muted-ink">
+                  <div className="text-xs font-mono text-muted-ink">
                     ID: {overview.serverAnalytics.fleetTotals.highestFrequencyServerId}
                   </div>
                 </div>
 
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-muted-ink">{__t('najwyzszy-wskaznik-bledow-513qsb')}</span>
+                  <span className="text-xs text-muted-ink">{__t('najwyzszy-wskaznik-bledow-513qsb')}</span>
                   <div className="font-semibold text-ink truncate">
                     {overview.serverAnalytics.fleetTotals.highestErrorRateServerName}
                   </div>
-                  <div className="text-[11px] font-mono text-muted-ink">
+                  <div className="text-xs font-mono text-muted-ink">
                     ID: {overview.serverAnalytics.fleetTotals.highestErrorRateServerId}
                   </div>
                 </div>
@@ -804,11 +804,11 @@ export function McpFleetOverviewView({
                             <span className="text-xs font-bold text-ink">
                               {srv.serverName}
                             </span>
-                            <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-raised text-ink">
+                            <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-raised text-ink">
                               {srv.transport}
                             </span>
                             <span
-                              className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded uppercase ${
+                              className={`px-1.5 py-0.5 text-micro font-mono font-bold rounded uppercase ${
                                 srv.healthStatus === 'healthy'
                                   ? 'bg-ok/15 text-ok'
                                   : srv.healthStatus === 'degraded'
@@ -819,7 +819,7 @@ export function McpFleetOverviewView({
                               {srv.healthStatus}
                             </span>
                           </div>
-                          <div className="text-[11px] font-mono text-muted-ink">
+                          <div className="text-xs font-mono text-muted-ink">
                             {srv.serverId} {__t('aktywne-narzedzia-ggtpo3')}{' '}{srv.activeToolsInvokedCount}/
                             {srv.registeredToolsCount} ({srv.toolUtilizationPct}{__t('uzycia-n66bn2')}{' '}</div>
                         </div>
@@ -831,7 +831,7 @@ export function McpFleetOverviewView({
                               setAuditExportServerScope(srv.serverId)
                               setAuditExportModalOpen(true)
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono font-semibold rounded border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-mono font-semibold rounded border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 cursor-pointer"
                           >
                             <FileDown className="w-3 h-3" />
                             <span>{__t('audyt-pdf-k009za')}</span>
@@ -842,27 +842,27 @@ export function McpFleetOverviewView({
                       {/* Frequency & Error Rate KPI Row */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
                         <div className="p-2 rounded bg-surface border border-line">
-                          <div className="text-[10px] text-muted-ink">{__t('wywolania-share-xih15w')}</div>
+                          <div className="text-micro text-muted-ink">{__t('wywolania-share-xih15w')}</div>
                           <div className="font-bold text-ink">
                             {srv.totalInvocations}{' '}
-                            <span className="text-[10px] font-normal text-accent">
+                            <span className="text-micro font-normal text-accent">
                               ({srv.fleetInvocationSharePct}%)
                             </span>
                           </div>
                         </div>
 
                         <div className="p-2 rounded bg-surface border border-line">
-                          <div className="text-[10px] text-muted-ink">{__t('czestotliwosc-peak-cmxw60')}</div>
+                          <div className="text-micro text-muted-ink">{__t('czestotliwosc-peak-cmxw60')}</div>
                           <div className="font-bold text-accent">
                             {srv.invocationsPerMin}/m{' '}
-                            <span className="text-[10px] font-normal text-muted-ink">
+                            <span className="text-micro font-normal text-muted-ink">
                               (max {srv.peakInvocationsPerMin})
                             </span>
                           </div>
                         </div>
 
                         <div className="p-2 rounded bg-surface border border-line">
-                          <div className="text-[10px] text-muted-ink">Error Rate (%)</div>
+                          <div className="text-micro text-muted-ink">Error Rate (%)</div>
                           <div
                             className={`font-bold ${
                               srv.errorRatePct > 10
@@ -877,7 +877,7 @@ export function McpFleetOverviewView({
                         </div>
 
                         <div className="p-2 rounded bg-surface border border-line">
-                          <div className="text-[10px] text-muted-ink">{__t('latencja-sr-p95-as8mhy')}</div>
+                          <div className="text-micro text-muted-ink">{__t('latencja-sr-p95-as8mhy')}</div>
                           <div className="font-bold text-ink">
                             {srv.avgLatencyMs} / {srv.p95LatencyMs} ms
                           </div>
@@ -886,10 +886,10 @@ export function McpFleetOverviewView({
 
                       {/* Error Rate Classification Breakdown */}
                       <div className="p-2.5 rounded bg-surface border border-line space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className="font-semibold text-ink">
                             {__t('rozklad-bledow-serwera-error-breakdown-au6ryq')}</span>
-                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-micro">
                             <span className="px-1.5 py-0.5 rounded bg-danger/15 text-danger">
                               JSON-RPC Protocol: {srv.errorBreakdown.rpcProtocolErrorsCount}
                             </span>
@@ -912,11 +912,11 @@ export function McpFleetOverviewView({
                               key={bucket.bucketLabel}
                               className="flex-1 p-1.5 rounded bg-raised border border-line/70 text-center font-mono"
                             >
-                              <div className="text-[9px] text-muted-ink">{bucket.bucketLabel}</div>
-                              <div className="text-[11px] font-semibold text-ink">
+                              <div className="text-micro text-muted-ink">{bucket.bucketLabel}</div>
+                              <div className="text-xs font-semibold text-ink">
                                 {bucket.invocationsCount} {__t('wyw-y0j72o')}{' '}</div>
                               <div
-                                className={`text-[9px] ${
+                                className={`text-micro ${
                                   bucket.errorCallsCount > 0
                                     ? 'text-danger font-semibold'
                                     : 'text-ok'
@@ -931,12 +931,12 @@ export function McpFleetOverviewView({
 
                       {/* Top Invoked Tools per Server */}
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px] text-muted-ink">
+                        <div className="flex items-center justify-between text-xs text-muted-ink">
                           <span className="font-semibold flex items-center gap-1">
                             <TrendingUp className="w-3 h-3 text-accent" />
                             {__t('najczesciej-wywolywane-narzedzia-na-serwerze-jz1zug')}{srv.topInvokedTools.length})
                           </span>
-                          <span className="font-mono text-[10px]">
+                          <span className="font-mono text-micro">
                             {__t('kliknij-narzedzie-aby-zbadac-ramki-2lvw10')}</span>
                         </div>
                         <div className="divide-y divide-line rounded border border-line bg-surface">
@@ -957,9 +957,9 @@ export function McpFleetOverviewView({
                                 >
                                   {tool.toolName}
                                 </button>
-                                <span className="text-[10px] text-muted-ink">({tool.toolGroup})</span>
+                                <span className="text-micro text-muted-ink">({tool.toolGroup})</span>
                               </div>
-                              <div className="flex items-center gap-3 text-[11px] tabular-nums">
+                              <div className="flex items-center gap-3 text-xs tabular-nums">
                                 <span className="text-ink font-semibold">
                                   {tool.invocationsCount} {__t('wyw-1zbc4o')}{tool.serverInvocationSharePct}%)
                                 </span>
@@ -996,14 +996,14 @@ export function McpFleetOverviewView({
                     <HeartPulse className="w-4 h-4 text-ok" />
                     <h2 className="text-xs font-semibold text-ink">
                       {__t('monitor-pulsu-w-czasie-rzeczywistym-6g0n5m')}</h2>
-                    <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-raised text-ink">
+                    <span className="px-2 py-0.5 text-micro font-mono rounded bg-raised text-ink">
                       {__t('cykl-n0i1k3')}{overview.heartbeatMonitor.totalPollCyclesCount} {__t('ostatni-puls-fkvk3w')}{' '}
                       {overview.heartbeatMonitor.lastPollAt
                         ? formatTimestamp(overview.heartbeatMonitor.lastPollAt)
                         : '—'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-ink">
+                  <p className="text-xs text-muted-ink">
                     {__t('ciagle-odpytywanie-polling-opoznienia-rtt-9owgac')}{latencyThresholdInput} ms).
                   </p>
                 </div>
@@ -1034,7 +1034,7 @@ export function McpFleetOverviewView({
                     )}
                   </button>
 
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-ink">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-ink">
                     <span>{__t('interwal-gym55l')}</span>
                     <select
                       value={pollIntervalMs}
@@ -1053,7 +1053,7 @@ export function McpFleetOverviewView({
                     </select>
                   </label>
 
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-ink">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-ink">
                     <span>{__t('prog-alertu-rtt-dlsb3a')}</span>
                     <select
                       value={latencyThresholdInput}
@@ -1106,17 +1106,17 @@ export function McpFleetOverviewView({
                             <span className="text-xs font-semibold text-ink truncate">
                               {series.serverName}
                             </span>
-                            <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-raised/80 text-ink">
+                            <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-raised/80 text-ink">
                               {series.transport}
                             </span>
                           </div>
-                          <p className="text-[11px] font-mono text-muted-ink truncate">
+                          <p className="text-xs font-mono text-muted-ink truncate">
                             {series.serverId} · {series.endpointOrCommand}
                           </p>
                         </div>
 
                         <span
-                          className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded uppercase shrink-0 ${
+                          className={`px-2 py-0.5 text-micro font-mono font-bold rounded uppercase shrink-0 ${
                             isDisconnected
                               ? 'bg-danger text-on-accent'
                               : isHighLatency
@@ -1133,9 +1133,9 @@ export function McpFleetOverviewView({
                       </div>
 
                       {/* Heartbeat RTT Metrics */}
-                      <div className="grid grid-cols-4 gap-2 text-[11px] font-mono tabular-nums">
+                      <div className="grid grid-cols-4 gap-2 text-xs font-mono tabular-nums">
                         <div className="p-2 rounded bg-surface border border-line/80">
-                          <span className="text-[10px] text-muted-ink block">{__t('ostatni-rtt-lc4xg7')}</span>
+                          <span className="text-micro text-muted-ink block">{__t('ostatni-rtt-lc4xg7')}</span>
                           <strong
                             className={
                               isDisconnected
@@ -1150,21 +1150,21 @@ export function McpFleetOverviewView({
                         </div>
 
                         <div className="p-2 rounded bg-surface border border-line/80">
-                          <span className="text-[10px] text-muted-ink block">{__t('min-sr-max-8vh709')}</span>
+                          <span className="text-micro text-muted-ink block">{__t('min-sr-max-8vh709')}</span>
                           <strong className="text-ink">
                             {series.minRttMs}/{series.avgRttMs}/{series.maxRttMs}ms
                           </strong>
                         </div>
 
                         <div className="p-2 rounded bg-surface border border-line/80">
-                          <span className="text-[10px] text-muted-ink block">Jitter RTT</span>
+                          <span className="text-micro text-muted-ink block">Jitter RTT</span>
                           <strong className="text-ink">
                             ±{series.jitterMs} ms
                           </strong>
                         </div>
 
                         <div className="p-2 rounded bg-surface border border-line/80">
-                          <span className="text-[10px] text-muted-ink block">{__t('uptime-pulsu-9wz644')}</span>
+                          <span className="text-micro text-muted-ink block">{__t('uptime-pulsu-9wz644')}</span>
                           <strong
                             className={
                               series.uptimePct >= 95
@@ -1179,7 +1179,7 @@ export function McpFleetOverviewView({
 
                       {/* Rolling Heartbeat Latency Sparkbars */}
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[10px] font-mono text-muted-ink">
+                        <div className="flex items-center justify-between text-micro font-mono text-muted-ink">
                           <span>{__t('historia-probek-heartbeat-rtt-fpc1q7')}{series.recentSamples.length} {__t('ostatnich-cykli-oxj8wj')}</span>
                           <span>
                             {__t('bledy-z-rzedu-3jn7rd')}{' '}{series.consecutiveFailures}
@@ -1201,8 +1201,8 @@ export function McpFleetOverviewView({
                       </div>
 
                       {/* Connection Fault Drill & Recovery Controls */}
-                      <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 text-[11px]">
-                        <span className="font-mono text-[10px] text-muted-ink">
+                      <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 text-xs">
+                        <span className="font-mono text-micro text-muted-ink">
                           {__t('test-automatycznego-wykrywania-awarii-polaczenia-wyg4fw')}</span>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {isDisconnected || series.simulatedDisconnectActive ? (
@@ -1210,7 +1210,7 @@ export function McpFleetOverviewView({
                               type="button"
                               disabled={faultActionBusyId === `${series.serverId}:reconnect`}
                               onClick={() => void handleSimulateFault(series.serverId, 'reconnect')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                             >
                               <PlugZap className="w-3 h-3" />
                               {__t('przywroc-polaczenie-reconnect-qnmjrj')}{' '}</button>
@@ -1222,7 +1222,7 @@ export function McpFleetOverviewView({
                                 onClick={() =>
                                   void handleSimulateFault(series.serverId, 'latency_spike')
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-warn/80 text-warn hover:bg-warn-soft disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded border border-warn/80 text-warn hover:bg-warn-soft disabled:opacity-50 cursor-pointer"
                               >
                                 <Zap className="w-3 h-3" />
                                 {__t('test-skoku-latencji-wugulc')}{' '}</button>
@@ -1232,7 +1232,7 @@ export function McpFleetOverviewView({
                                 onClick={() =>
                                   void handleSimulateFault(series.serverId, 'disconnect')
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-danger text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded border border-danger text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
                               >
                                 <WifiOff className="w-3 h-3" />
                                 {__t('symuluj-rozlaczenie-4oub80')}{' '}</button>
@@ -1248,24 +1248,24 @@ export function McpFleetOverviewView({
               {/* Recent Disconnect Alerts Audit Log */}
               {overview.heartbeatMonitor.recentAlertsHistory.length > 0 && (
                 <div className="px-4 py-3 border-t border-line bg-raised/50 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-muted-ink">
+                  <div className="flex items-center justify-between text-xs text-muted-ink">
                     <span className="font-semibold flex items-center gap-1.5 text-ink">
                       <BellRing className="w-3.5 h-3.5 text-warn" />
                       {__t('dziennik-zdarzen-alertow-rozlaczenia-i-gldcpe')}{overview.heartbeatMonitor.recentAlertsHistory.length})
                     </span>
-                    <span className="font-mono text-[10px]">
+                    <span className="font-mono text-micro">
                       {__t('automatyczne-sledzenie-incydentow-polaczen-mcp-vo59zq')}</span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {overview.heartbeatMonitor.recentAlertsHistory.slice(0, 4).map((hist) => (
                       <div
                         key={hist.alertId}
-                        className="p-2 rounded bg-surface border border-line flex items-center justify-between gap-2 text-[11px]"
+                        className="p-2 rounded bg-surface border border-line flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span
-                              className={`px-1.5 py-0.5 text-[9px] font-mono font-bold rounded uppercase ${
+                              className={`px-1.5 py-0.5 text-micro font-mono font-bold rounded uppercase ${
                                 hist.status === 'resolved'
                                   ? 'bg-ok/15 text-ok'
                                   : hist.status === 'acknowledged'
@@ -1279,11 +1279,11 @@ export function McpFleetOverviewView({
                               {hist.serverName}
                             </span>
                           </div>
-                          <p className="text-[10px] font-mono text-muted-ink truncate">
+                          <p className="text-micro font-mono text-muted-ink truncate">
                             {hist.reason}
                           </p>
                         </div>
-                        <span className="font-mono text-[10px] text-muted-ink shrink-0">
+                        <span className="font-mono text-micro text-muted-ink shrink-0">
                           {formatTimestamp(hist.resolvedAt ?? hist.triggeredAt)}
                         </span>
                       </div>
@@ -1303,14 +1303,14 @@ export function McpFleetOverviewView({
                   <h2 className="text-xs font-semibold text-ink">
                     {__t('zarejestrowane-serwery-mcp-n1cyxe')}{overview.servers.length})
                   </h2>
-                  <p className="text-[11px] text-muted-ink">
+                  <p className="text-xs text-muted-ink">
                     {__t('kliknij-wezel-serwera-aby-przefiltrowac-mu3f5p')}</p>
                 </div>
                 {selectedServerId !== 'all' && (
                   <button
                     type="button"
                     onClick={() => setSelectedServerId('all')}
-                    className="px-2 py-1 text-[11px] font-medium rounded bg-raised hover:bg-raised cursor-pointer"
+                    className="px-2 py-1 text-xs font-medium rounded bg-raised hover:bg-raised cursor-pointer"
                   >
                     {__t('pokaz-wszystkie-9447vj')}</button>
                 )}
@@ -1348,12 +1348,12 @@ export function McpFleetOverviewView({
                               {srv.serverName}
                             </span>
                           </div>
-                          <p className="text-[11px] font-mono text-muted-ink truncate">
+                          <p className="text-xs font-mono text-muted-ink truncate">
                             {srv.endpointOrCommand}
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
+                        <div className="flex items-center gap-1.5 shrink-0 font-mono text-micro">
                           <span className="px-1.5 py-0.5 rounded bg-raised text-ink">
                             {srv.transport}
                           </span>
@@ -1371,33 +1371,33 @@ export function McpFleetOverviewView({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-2 pt-1 text-[11px] font-mono tabular-nums">
+                      <div className="grid grid-cols-4 gap-2 pt-1 text-xs font-mono tabular-nums">
                         <div className="p-1.5 rounded bg-raised border border-line/70">
-                          <span className="text-[10px] text-muted-ink block">{__t('polaczenia-al0w6h')}</span>
+                          <span className="text-micro text-muted-ink block">{__t('polaczenia-al0w6h')}</span>
                           <strong className="text-ink">
                             {srv.activeConnectionsCount} {__t('sesji-5mecpv')}{' '}</strong>
                         </div>
                         <div className="p-1.5 rounded bg-raised border border-line/70">
-                          <span className="text-[10px] text-muted-ink block">{__t('narzedzia-ge2tw3')}</span>
+                          <span className="text-micro text-muted-ink block">{__t('narzedzia-ge2tw3')}</span>
                           <strong className="text-ink">
                             {srv.registeredToolsCount}
                           </strong>
                         </div>
                         <div className="p-1.5 rounded bg-raised border border-line/70">
-                          <span className="text-[10px] text-muted-ink block">{__t('skutecznosc-4xhu35')}</span>
+                          <span className="text-micro text-muted-ink block">{__t('skutecznosc-4xhu35')}</span>
                           <strong className="text-ok">
                             {srv.successRatePct}%
                           </strong>
                         </div>
                         <div className="p-1.5 rounded bg-raised border border-line/70">
-                          <span className="text-[10px] text-muted-ink block">{__t('sr-p95-g1vj72')}</span>
+                          <span className="text-micro text-muted-ink block">{__t('sr-p95-g1vj72')}</span>
                           <strong className="text-ink">
                             {srv.avgLatencyMs} / {srv.p95LatencyMs}ms
                           </strong>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-[10px] font-mono text-muted-ink">
+                      <div className="flex items-center justify-between text-micro font-mono text-muted-ink">
                         <span>
                           Pin SHA-256: {srv.pinnedFingerprint ? `${srv.pinnedFingerprint}…` : 'unpinned'} ({srv.pinStatus})
                         </span>
@@ -1416,10 +1416,10 @@ export function McpFleetOverviewView({
                   <h2 className="text-xs font-semibold text-ink">
                     {__t('aktywne-polaczenia-sesji-agentow-u5s2f9')}{filteredConnections.length})
                   </h2>
-                  <p className="text-[11px] text-muted-ink">
+                  <p className="text-xs text-muted-ink">
                     {__t('polaczenia-utrzymywane-przez-agentow-przez-2wufgt')}</p>
                 </div>
-                <span className="text-[11px] font-mono text-muted-ink">
+                <span className="text-xs font-mono text-muted-ink">
                   {__t('filtr-serwera-i6ird9')}{' '}{selectedServerId === 'all' ? __t('wszystkie-serwery-ywmfar') : selectedServerId}
                 </span>
               </div>
@@ -1431,7 +1431,7 @@ export function McpFleetOverviewView({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-line bg-raised/70 text-[11px] text-muted-ink">
+                      <tr className="border-b border-line bg-raised/70 text-xs text-muted-ink">
                         <th className="py-2.5 px-3">{__t('sesja-klient-agenta-t0xce7')}</th>
                         <th className="py-2.5 px-3">{__t('serwer-mcp-transport-iigb22')}</th>
                         <th className="py-2.5 px-3 font-mono">{__t('profil-2khfa7')}</th>
@@ -1451,7 +1451,7 @@ export function McpFleetOverviewView({
                             <div className="font-semibold text-ink">
                               {conn.agentLabel}
                             </div>
-                            <div className="text-[11px] font-mono text-muted-ink">
+                            <div className="text-xs font-mono text-muted-ink">
                               {conn.sessionId}
                             </div>
                           </td>
@@ -1459,11 +1459,11 @@ export function McpFleetOverviewView({
                             <div className="text-ink truncate max-w-[190px]">
                               {conn.serverName}
                             </div>
-                            <span className="text-[10px] font-mono text-muted-ink">
+                            <span className="text-micro font-mono text-muted-ink">
                               {conn.transport}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-[11px]">
+                          <td className="py-2.5 px-3 font-mono text-xs">
                             <span className="px-1.5 py-0.5 rounded bg-raised">
                               {conn.profileId}
                             </span>
@@ -1480,7 +1480,7 @@ export function McpFleetOverviewView({
                           <td className="py-2.5 px-3 font-mono tabular-nums text-right">
                             {conn.avgLatencyMs} ms
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-[11px] text-accent">
+                          <td className="py-2.5 px-3 font-mono text-xs text-accent">
                             {conn.lastTool || '—'}
                           </td>
                         </tr>
@@ -1501,7 +1501,7 @@ export function McpFleetOverviewView({
                   <span>
                     {__t('skutecznosc-wywolan-i-srednie-opoznienia-cwvy53')}{filteredTools.length} {__t('narzedzi-1oktsb')}{' '}</span>
                 </h2>
-                <p className="text-[11px] text-muted-ink">
+                <p className="text-xs text-muted-ink">
                   {__t('zestawienie-success-rate-sredniego-opoznienia-twbf3k')}</p>
               </div>
 
@@ -1559,7 +1559,7 @@ export function McpFleetOverviewView({
               <div className="overflow-x-auto max-h-[540px]">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-line bg-raised text-[11px] text-muted-ink sticky top-0">
+                    <tr className="border-b border-line bg-raised text-xs text-muted-ink sticky top-0">
                       <th className="py-2.5 px-3 font-mono">{__t('narzedzie-mcp-kw3ijv')}</th>
                       <th className="py-2.5 px-3">{__t('serwer-we-flocie-89q663')}</th>
                       <th className="py-2.5 px-3 font-mono">{__t('grupa-bruhsw')}</th>
@@ -1595,18 +1595,18 @@ export function McpFleetOverviewView({
                           <div className="text-ink truncate max-w-[210px]">
                             {tool.serverName}
                           </div>
-                          <span className="text-[10px] font-mono text-muted-ink">
+                          <span className="text-micro font-mono text-muted-ink">
                             {tool.transport}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 font-mono text-[11px] text-ink">
+                        <td className="py-2.5 px-3 font-mono text-xs text-ink">
                           {tool.toolGroup}
                         </td>
                         <td className="py-2.5 px-3 font-mono tabular-nums text-right">
                           <span className="font-semibold text-ink">
                             {tool.totalCalls}
                           </span>{' '}
-                          <span className="text-[11px] text-muted-ink">
+                          <span className="text-xs text-muted-ink">
                             ({tool.successCount} ok / {tool.errorCount} err)
                           </span>
                         </td>
@@ -1641,7 +1641,7 @@ export function McpFleetOverviewView({
                         <td className="py-2.5 px-3 font-mono tabular-nums text-right font-semibold text-ink">
                           {tool.avgLatencyMs} ms
                         </td>
-                        <td className="py-2.5 px-3 font-mono tabular-nums text-right text-[11px] text-muted-ink">
+                        <td className="py-2.5 px-3 font-mono tabular-nums text-right text-xs text-muted-ink">
                           {tool.p50LatencyMs} / {tool.p95LatencyMs} / {tool.maxLatencyMs} ms
                         </td>
                         <td className="py-2.5 px-3 font-mono tabular-nums text-right text-ink">
@@ -1649,7 +1649,7 @@ export function McpFleetOverviewView({
                         </td>
                         <td className="py-2.5 px-3 font-mono text-right">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                            className={`px-2 py-0.5 rounded text-micro font-semibold ${
                               tool.healthStatus === 'optimal'
                                 ? 'bg-ok/15 text-ok'
                                 : tool.healthStatus === 'warning'
@@ -1670,7 +1670,7 @@ export function McpFleetOverviewView({
                               setTracedToolServerId(tool.serverId)
                               setTelemetryDrawerOpen(true)
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded border border-line hover:bg-raised text-ink cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono rounded border border-line hover:bg-raised text-ink cursor-pointer whitespace-nowrap"
                           >
                             <Terminal className="w-3 h-3 text-accent" />
                             <span>Trace RPC</span>

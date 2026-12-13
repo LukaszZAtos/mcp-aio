@@ -175,7 +175,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
           <Bell className="h-3.5 w-3.5 text-ok" />
           <span>{t('toasts.bellLabel', { percent: thresholdPct })}</span>
           {pausedNotifications.length > 0 && (
-            <span className="font-mono text-[11px] text-warn tabular-nums">
+            <span className="font-mono text-xs text-warn tabular-nums">
               {plural('toasts.paused', pausedNotifications.length)}
             </span>
           )}
@@ -204,7 +204,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
           <span className="font-semibold text-ink">
             Resource Notification Service
           </span>
-          <span className="font-mono text-[11px] text-muted-ink tabular-nums">
+          <span className="font-mono text-xs text-muted-ink tabular-nums">
             {t('toasts.thresholdActive', { percent: thresholdPct, count: activeToasts.length })}
           </span>
         </div>
@@ -244,18 +244,18 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <p className="mb-2.5 text-[11px] leading-relaxed text-muted-ink">
+          <p className="mb-2.5 text-xs leading-relaxed text-muted-ink">
             {t('toasts.pollingHelp', { seconds: Math.round(report.config.pollingIntervalMs / 1000) })}
           </p>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-ink">{t('toasts.thresholdLabel')}</span>
+            <span className="text-xs text-muted-ink">{t('toasts.thresholdLabel')}</span>
             <div className="flex items-center gap-1">
               {[75, 80, 85, 90].map((pct) => (
                 <button
                   key={pct}
                   type="button"
                   onClick={() => void handleUpdateThreshold(pct)}
-                  className={`rounded px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${
+                  className={`rounded px-2 py-1 font-mono text-xs tabular-nums transition-colors ${
                     thresholdPct === pct
                       ? 'bg-warn/20 font-semibold text-warn ring-1 ring-warn/40'
                       : 'bg-raised text-muted-ink hover:bg-raised hover:text-ink'
@@ -271,7 +271,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
               type="button"
               disabled={simulating}
               onClick={() => void handleSimulate80PctSpike()}
-              className="flex items-center gap-1.5 rounded bg-raised px-2.5 py-1.5 text-[11px] font-medium text-warn ring-1 ring-warn/30 transition-colors hover:bg-raised disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded bg-raised px-2.5 py-1.5 text-xs font-medium text-warn ring-1 ring-warn/30 transition-colors hover:bg-raised disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>{simulating ? t('toasts.simulating') : t('toasts.simulate')}</span>
@@ -283,7 +283,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   setShowConfigPopover(false)
                   onNavigate('orchestrator')
                 }}
-                className="text-[11px] font-medium text-accent hover:text-accent"
+                className="text-xs font-medium text-accent hover:text-accent"
               >
                 {t('toasts.openGovernor')}
               </button>
@@ -303,7 +303,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
             <div className="font-semibold text-ok">
               {t('toasts.pausedHeading')}
             </div>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-ink">
+            <p className="mt-0.5 text-xs leading-relaxed text-ink">
               {recentPauseFeedback.message}
             </p>
           </div>
@@ -345,11 +345,11 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-ink">
                       <span>{notif.agentName}</span>
-                      <span className="font-mono text-[11px] font-normal text-muted-ink tabular-nums">
+                      <span className="font-mono text-xs font-normal text-muted-ink tabular-nums">
                         {t('toasts.budgetOf', { percent: notif.utilizationPct, threshold: notif.thresholdPct })}
                       </span>
                     </div>
-                    <div className="text-[11px] text-muted-ink">
+                    <div className="text-xs text-muted-ink">
                       {notif.projectName} ·{' '}
                       {notif.resourceType === 'memory_budget'
                         ? t('toasts.resourceMemory')
@@ -377,7 +377,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
               </p>
 
               {/* Token & Memory Utilization Progress Bars */}
-              <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded border border-line-strong/90 bg-raised/60 p-2 text-[11px]">
+              <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded border border-line-strong/90 bg-raised/60 p-2 text-xs">
                 <div>
                   <div className="flex items-center justify-between text-muted-ink">
                     <span className="flex items-center gap-1">
@@ -400,7 +400,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                       style={{ width: `${Math.min(100, notif.tokenUtilizationPct)}%` }}
                     />
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-muted-ink tabular-nums">
+                  <div className="mt-0.5 font-mono text-micro text-muted-ink tabular-nums">
                     {t('toasts.tokensShort', {
                       used: formatNumber(notif.tokensUsed),
                       total: formatNumber(notif.maxTokenBudget),
@@ -430,7 +430,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                       style={{ width: `${Math.min(100, notif.memoryUtilizationPct)}%` }}
                     />
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-muted-ink tabular-nums">
+                  <div className="mt-0.5 font-mono text-micro text-muted-ink tabular-nums">
                     {Math.round(notif.memoryBytesUsed / 1024)} KB / {Math.round(notif.maxMemoryBytes / 1024)} KB
                   </div>
                 </div>

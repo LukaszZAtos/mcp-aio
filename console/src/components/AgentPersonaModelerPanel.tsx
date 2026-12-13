@@ -294,7 +294,7 @@ export function AgentPersonaModelerPanel({
         {/* Summary KPI Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-line">
           <div className="p-3 rounded-md bg-raised border border-line">
-            <div className="text-[11px] text-muted-ink">
+            <div className="text-xs text-muted-ink">
               {__t('aktywny-domyslny-modyfikator-dojo-auto-duc66o')}</div>
             <div className="text-xs font-semibold text-ink mt-1 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-ok shrink-0" />
@@ -307,7 +307,7 @@ export function AgentPersonaModelerPanel({
           </div>
 
           <div className="p-3 rounded-md bg-raised border border-line">
-            <div className="text-[11px] text-muted-ink">
+            <div className="text-xs text-muted-ink">
               {__t('zarejestrowane-archetypy-yaml-hfkh4l')}</div>
             <div className="text-sm font-mono font-semibold text-ink mt-1 tabular-nums">
               {report?.archetypes.length ?? 0} {__t('archetypow-lndspf')}{report?.autoInjectEnabledCount ?? 0} auto-inject)
@@ -315,7 +315,7 @@ export function AgentPersonaModelerPanel({
           </div>
 
           <div className="p-3 rounded-md bg-raised border border-line">
-            <div className="text-[11px] text-muted-ink">
+            <div className="text-xs text-muted-ink">
               {__t('laczna-liczba-wstrzykniec-do-sesji-jqh2qw')}</div>
             <div className="text-sm font-mono font-semibold text-accent mt-1 tabular-nums">
               {report?.totalInjectionsCount ?? 0} {__t('sesji-agentowych-h49628')}{' '}</div>
@@ -351,7 +351,7 @@ export function AgentPersonaModelerPanel({
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                 {__t('archetypy-behawioralne-v6ifwn')}{report?.archetypes.length ?? 0})
               </h3>
-              <span className="text-[11px] font-mono text-muted-ink">YAML v1</span>
+              <span className="text-xs font-mono text-muted-ink">YAML v1</span>
             </div>
 
             <div className="space-y-2.5">
@@ -377,12 +377,12 @@ export function AgentPersonaModelerPanel({
                             {persona.name}
                           </span>
                           {persona.autoInjectInDojo && (
-                            <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded bg-ok-soft text-ok border border-ok">
+                            <span className="px-1.5 py-0.5 text-micro font-mono font-semibold rounded bg-ok-soft text-ok border border-ok">
                               AUTO-INJECT DOJO
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] font-mono text-muted-ink mt-0.5">
+                        <div className="text-xs font-mono text-muted-ink mt-0.5">
                           {persona.slug} {__t('ryzyko-nxynsu')}{' '}{persona.parsedSpec.riskTolerance} {__t('wstrzykniec-pkgsvt')}{' '}
                           {persona.injectionsCount}
                         </div>
@@ -408,7 +408,7 @@ export function AgentPersonaModelerPanel({
                         type="button"
                         onClick={() => void handleToggleAutoInject(persona, !persona.autoInjectInDojo)}
                         disabled={saving}
-                        className={`px-2.5 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+                        className={`px-2.5 py-1 text-xs font-medium rounded border cursor-pointer ${
                           persona.autoInjectInDojo
                             ? 'bg-ok text-on-accent border-ok hover:bg-ok'
                             : 'bg-surface text-ink border-line hover:bg-raised'
@@ -421,7 +421,7 @@ export function AgentPersonaModelerPanel({
                         <button
                           type="button"
                           onClick={() => onApplyPersonaToDojoDraft(persona)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-accent hover:bg-accent text-on-accent cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent cursor-pointer"
                         >
                           <Play className="w-3 h-3" />
                           {__t('uzyj-w-nowym-zadaniu-dojo-1appk8')}{' '}</button>
@@ -511,7 +511,7 @@ export function AgentPersonaModelerPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`px-2 py-0.5 text-[11px] font-mono font-semibold rounded ${
+                      className={`px-2 py-0.5 text-xs font-mono font-semibold rounded ${
                         livePreview.valid
                           ? 'bg-ok-soft text-ok'
                           : 'bg-danger-soft text-danger'
@@ -524,7 +524,7 @@ export function AgentPersonaModelerPanel({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-mono text-muted-ink">
+                    <span className="text-xs font-mono text-muted-ink">
                       SHA-256: {livePreview.modifierSha256.slice(0, 14)}
                     </span>
                     <button
@@ -532,7 +532,7 @@ export function AgentPersonaModelerPanel({
                       onClick={() =>
                         void handleCopy('compiled-prompt', livePreview.compiledSystemPromptModifier)
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-line hover:bg-raised cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer"
                     >
                       {copiedKey === 'compiled-prompt' ? (
                         <>
@@ -559,7 +559,7 @@ export function AgentPersonaModelerPanel({
                   {livePreview.compiledSystemPromptModifier}
                 </pre>
 
-                <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-ink">
                   <span>
                     {__t('rekomendowane-grupy-narzedzi-az0mik')}{' '}
                     <strong className="font-mono">
@@ -588,7 +588,7 @@ export function AgentPersonaModelerPanel({
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                 {__t('rejestr-wstrzykniec-system-promptu-do-h19xvl')}{report?.recentInjectionReceipts.length ?? 0})
               </h3>
-              <span className="text-[11px] text-muted-ink">{__t('dowody-wykonania-run-id-sha-pzjucp')}</span>
+              <span className="text-xs text-muted-ink">{__t('dowody-wykonania-run-id-sha-pzjucp')}</span>
             </div>
 
             {(report?.recentInjectionReceipts ?? []).length === 0 ? (
@@ -604,16 +604,16 @@ export function AgentPersonaModelerPanel({
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-ink">{rec.personaName}</span>
-                        <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-accent-soft text-accent">
+                        <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-accent-soft text-accent">
                           {rec.injectionMode === 'auto_default' ? 'AUTO-DEFAULT' : 'EXPLICIT'}
                         </span>
-                        <span className="font-mono text-[11px] text-muted-ink">Run: {rec.runId}</span>
+                        <span className="font-mono text-xs text-muted-ink">Run: {rec.runId}</span>
                       </div>
-                      <div className="text-[11px] font-mono text-muted-ink">
+                      <div className="text-xs font-mono text-muted-ink">
                         {__t('sesja-bl52wj')}{' '}{rec.sessionId} {__t('hash-promptu-yg46an')}{' '}{rec.modifierSha256.slice(0, 12)}
                       </div>
                     </div>
-                    <span className="text-[11px] font-mono text-muted-ink">{formatTimestamp(rec.injectedAt)}</span>
+                    <span className="text-xs font-mono text-muted-ink">{formatTimestamp(rec.injectedAt)}</span>
                   </div>
                 ))}
               </div>

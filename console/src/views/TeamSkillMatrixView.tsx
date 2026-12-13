@@ -315,7 +315,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <span className="text-xs text-muted-ink block">{__t('agenci-i-zmapowane-skille-fi14f3')}</span>
           <span className="text-lg font-bold font-mono tabular-nums text-ink">
             {report?.summary.totalAgents ?? 0} {__t('agentow-7nwxvh')}{' '}{report?.summary.totalSkillsMapped ?? 0} {__t('skilli-zbyo3x')}{' '}</span>
-          <span className="text-[11px] text-muted-ink block">
+          <span className="text-xs text-muted-ink block">
             {__t('zsynchronizowano-z-skillstore-i-orkiestratorem-vlsljo')}</span>
         </div>
         <div className="pt-2 sm:pt-0 sm:px-3">
@@ -323,7 +323,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <span className="text-lg font-bold font-mono tabular-nums text-accent">
             {report?.summary.teamCoveragePct ?? 0}%
           </span>
-          <span className="text-[11px] text-muted-ink font-mono tabular-nums block">
+          <span className="text-xs text-muted-ink font-mono tabular-nums block">
             {report?.summary.totalRequirements ?? 0} {__t('nadchodzacych-wymagan-projektowych-43nbx1')}{' '}</span>
         </div>
         <div className="pt-2 sm:pt-0 sm:px-3">
@@ -336,7 +336,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             }`}
           >
             {report?.summary.knowledgeGapsCount ?? 0} {__t('luk-n6rig3')}{' '}</span>
-          <span className="text-[11px] text-muted-ink font-mono tabular-nums block">
+          <span className="text-xs text-muted-ink font-mono tabular-nums block">
             {report?.summary.criticalGapsCount ?? 0} o priorytecie krytycznym
           </span>
         </div>
@@ -344,7 +344,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <span className="text-xs text-muted-ink block">Zrealizowane Auto-Szkolenia</span>
           <span className="text-lg font-bold font-mono tabular-nums text-ok">
             {report?.summary.completedTrainingsCount ?? 0} {__t('sesji-5mecpv')}{' '}</span>
-          <span className="text-[11px] text-muted-ink block">
+          <span className="text-xs text-muted-ink block">
             {__t('zapisane-w-sesjach-treningowych-i-b80ffb')}</span>
         </div>
       </div>
@@ -359,7 +359,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             <div>
               <h3 className="text-xs font-semibold text-ink">
                 {__t('rejestracja-nadchodzacego-wymagania-projektowego-tzfijp')}</h3>
-              <p className="text-[11px] text-muted-ink">
+              <p className="text-xs text-muted-ink">
                 {__t('okresl-projekt-wymagany-skill-oraz-ejc88x')}</p>
             </div>
             <button
@@ -372,7 +372,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div>
-              <label className="block text-[11px] text-muted-ink mb-1">{__t('nazwa-projektu-misji-pexp75')}</label>
+              <label className="block text-xs text-muted-ink mb-1">{__t('nazwa-projektu-misji-pexp75')}</label>
               <input
                 type="text"
                 value={reqProjectTitle}
@@ -382,7 +382,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               />
             </div>
             <div>
-              <label className="block text-[11px] text-muted-ink mb-1">{__t('opis-wymagania-technicznego-0ydmqv')}</label>
+              <label className="block text-xs text-muted-ink mb-1">{__t('opis-wymagania-technicznego-0ydmqv')}</label>
               <input
                 type="text"
                 value={reqTitle}
@@ -392,7 +392,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               />
             </div>
             <div>
-              <label className="block text-[11px] text-muted-ink mb-1">{__t('wymagany-identyfikator-skilla-slug-w1jhal')}</label>
+              <label className="block text-xs text-muted-ink mb-1">{__t('wymagany-identyfikator-skilla-slug-w1jhal')}</label>
               <input
                 type="text"
                 value={reqSkillSlug}
@@ -402,7 +402,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               />
             </div>
             <div>
-              <label className="block text-[11px] text-muted-ink mb-1">{__t('czytelna-nazwa-skilla-iru4lg')}</label>
+              <label className="block text-xs text-muted-ink mb-1">{__t('czytelna-nazwa-skilla-iru4lg')}</label>
               <input
                 type="text"
                 value={reqSkillName}
@@ -411,7 +411,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               />
             </div>
             <div>
-              <label className="block text-[11px] text-muted-ink mb-1">{__t('przypisany-agent-docelowy-mq57yz')}</label>
+              <label className="block text-xs text-muted-ink mb-1">{__t('przypisany-agent-docelowy-mq57yz')}</label>
               <select
                 value={reqTargetAgentId}
                 onChange={(e) => setReqTargetAgentId(e.target.value)}
@@ -427,7 +427,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] text-muted-ink mb-1">{__t('priorytet-6zsmwr')}</label>
+                <label className="block text-xs text-muted-ink mb-1">{__t('priorytet-6zsmwr')}</label>
                 <select
                   value={reqPriority}
                   onChange={(e) => setReqPriority(e.target.value as RequirementPriority)}
@@ -440,7 +440,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-muted-ink mb-1">{__t('min-bieglosc-9gw49i')}</label>
+                <label className="block text-xs text-muted-ink mb-1">{__t('min-bieglosc-9gw49i')}</label>
                 <input
                   type="number"
                   min={50}
@@ -452,7 +452,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               </div>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[11px] text-muted-ink mb-1">
+              <label className="block text-xs text-muted-ink mb-1">
                 {__t('wymagane-grupy-narzedzi-mcp-oddzielone-3cwy2b')}</label>
               <input
                 type="text"
@@ -480,7 +480,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <div>
             <h3 className="text-xs font-semibold text-ink">
               {__t('analiza-luk-kompetencyjnych-wg-nadchodzacych-p5ht86')}</h3>
-            <p className="text-[11px] text-muted-ink">
+            <p className="text-xs text-muted-ink">
               {__t('system-porownuje-wymagany-prog-bieglosci-pusjzu')}</p>
           </div>
           <span className="font-mono tabular-nums text-xs text-muted-ink">
@@ -529,7 +529,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                           {gap.projectTitle}
                         </span>
                       </div>
-                      <span className="text-[11px] text-muted-ink block mt-0.5">
+                      <span className="text-xs text-muted-ink block mt-0.5">
                         {gap.requirementTitle} {__t('priorytet-bu2xt6')}{' '}{gap.priority.toUpperCase()}
                       </span>
                     </td>
@@ -537,7 +537,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                       <span className="font-mono font-semibold text-accent block">
                         {gap.requiredSkillSlug}
                       </span>
-                      <span className="text-[11px] text-muted-ink font-mono block">
+                      <span className="text-xs text-muted-ink font-mono block">
                         {gap.requiredToolGroups.join(' · ')}
                       </span>
                     </td>
@@ -545,7 +545,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                       <span className="font-medium text-ink block">
                         {gap.recommendedAgentName}
                       </span>
-                      <span className="text-[11px] text-muted-ink block">
+                      <span className="text-xs text-muted-ink block">
                         {gap.rationale}
                       </span>
                     </td>
@@ -561,7 +561,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                       </span>
                       <span className="text-muted-ink"> / {gap.minProficiencyScore}%</span>
                       {gap.isGap && (
-                        <span className="block text-[10px] text-danger">
+                        <span className="block text-micro text-danger">
                           deficyt -{gap.scoreDeficit}%
                         </span>
                       )}
@@ -606,10 +606,10 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             <div>
               <h3 className="text-xs font-semibold text-ink">
                 {__t('macierz-kompetencji-zespolu-agentow-agents-idsj8b')}</h3>
-              <p className="text-[11px] text-muted-ink">
+              <p className="text-xs text-muted-ink">
                 {__t('kliknij-dowolna-komorke-agent-skill-xkzwj7')}</p>
             </div>
-            <div className="hidden sm:flex items-center gap-3 text-[11px] text-muted-ink">
+            <div className="hidden sm:flex items-center gap-3 text-xs text-muted-ink">
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-ok" /> Ekspert (≥85%)
               </span>
@@ -630,10 +630,10 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   <th className="px-4 py-2.5 min-w-[200px]">{__t('agent-zespolu-s486es')}</th>
                   {skillsCatalog.map((sk) => (
                     <th key={sk.slug} className="px-3 py-2.5 min-w-[140px]">
-                      <span className="font-mono text-[11px] text-ink block truncate max-w-[150px]">
+                      <span className="font-mono text-xs text-ink block truncate max-w-[150px]">
                         {sk.slug}
                       </span>
-                      <span className="text-[10px] font-normal text-muted-ink font-mono tabular-nums block">
+                      <span className="text-micro font-normal text-muted-ink font-mono tabular-nums block">
                         {sk.latestVersion} · {sk.competentAgentsCount}/{agents.length} {__t('agentow-f9z548')}{' '}</span>
                     </th>
                   ))}
@@ -649,7 +649,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                           {agent.agentName}
                         </span>
                       </div>
-                      <span className="text-[11px] text-muted-ink font-mono block mt-0.5">
+                      <span className="text-xs text-muted-ink font-mono block mt-0.5">
                         {agent.agentId} · {agent.primaryToolGroups.length} {__t('grup-mcp-lfbh69')}{' '}</span>
                     </td>
                     {skillsCatalog.map((sk) => {
@@ -681,7 +681,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                               {score}%
                             </span>
                           </div>
-                          <span className="text-[10px] text-muted-ink font-mono tabular-nums block mt-0.5">
+                          <span className="text-micro text-muted-ink font-mono tabular-nums block mt-0.5">
                             {prof ? `${prof.assignedVersion} · ${prof.verifiedRunsCount} wyk.` : 'nieprzypisany'}
                           </span>
                         </td>
@@ -699,7 +699,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           {inspectedAgent && inspectedSkill ? (
             <>
               <div className="border-b border-line pb-3">
-                <span className="text-[11px] font-mono text-accent block">
+                <span className="text-xs font-mono text-accent block">
                   {__t('inspektor-komorki-macierzy-agent-skill-4ebk7a')}</span>
                 <h3 className="text-sm font-bold text-ink mt-0.5">
                   {inspectedAgent.agentName} → {inspectedSkill.name}
@@ -709,7 +709,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
 
               <div className="grid grid-cols-2 gap-3 font-mono tabular-nums text-xs">
                 <div className="p-2.5 bg-raised rounded-md border border-line">
-                  <span className="text-[11px] font-sans text-muted-ink block">{__t('aktualna-bieglosc-winrde')}</span>
+                  <span className="text-xs font-sans text-muted-ink block">{__t('aktualna-bieglosc-winrde')}</span>
                   <span
                     className={`text-sm font-bold ${proficiencyTextColor(
                       inspectedProficiency?.proficiencyLevel ?? 'untrained',
@@ -720,7 +720,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   </span>
                 </div>
                 <div className="p-2.5 bg-raised rounded-md border border-line">
-                  <span className="text-[11px] font-sans text-muted-ink block">{__t('wersja-i-przebiegi-hbas6d')}</span>
+                  <span className="text-xs font-sans text-muted-ink block">{__t('wersja-i-przebiegi-hbas6d')}</span>
                   <span className="text-sm font-bold text-ink">
                     {inspectedProficiency?.assignedVersion ?? __t('brak-vgti7p')} ·{' '}
                     {inspectedProficiency?.verifiedRunsCount ?? 0} {__t('runow-1zrl0k')}{' '}</span>
@@ -731,7 +731,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 <div>
                   <span className="font-semibold text-ink block mb-1">
                     {__t('wymagane-grupy-narzedzi-mcp-dla-w7lc3b')}</span>
-                  <p className="font-mono text-[11px] text-ink">
+                  <p className="font-mono text-xs text-ink">
                     {inspectedSkill.requiredToolGroups.join(' · ')}
                   </p>
                 </div>
@@ -739,7 +739,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   <span className="font-semibold text-ink block mb-1">
                     {__t('aktualne-grupy-narzedzi-agenta-hkgneu')}{inspectedAgent.agentId}):
                   </span>
-                  <p className="font-mono text-[11px] text-ink">
+                  <p className="font-mono text-xs text-ink">
                     {inspectedAgent.primaryToolGroups.join(' · ')}
                   </p>
                 </div>
@@ -790,7 +790,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           <div>
             <h3 className="text-xs font-semibold text-ink">
               {__t('rejestr-automatycznie-przypisanych-sesji-trening-ug0yhk')}</h3>
-            <p className="text-[11px] text-muted-ink">
+            <p className="text-xs text-muted-ink">
               {__t('kazde-auto-szkolenie-tworzy-lub-b8kzng')}{' '}<code className="font-mono">SKILL.md</code>{__t('rozszerza-grupy-narzedzi-mcp-agenta-pw72ze')}{' '}</p>
           </div>
           <button
@@ -819,7 +819,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               <tbody className="divide-y divide-line">
                 {recentTrainings.map((trn) => (
                   <tr key={trn.id}>
-                    <td className="px-3 py-2.5 font-mono tabular-nums text-[11px] text-muted-ink">
+                    <td className="px-3 py-2.5 font-mono tabular-nums text-xs text-muted-ink">
                       {formatTimestamp(trn.assignedAt)}
                     </td>
                     <td className="px-3 py-2.5 font-medium text-ink">
@@ -828,7 +828,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                     <td className="px-3 py-2.5 font-mono text-accent">
                       {trn.skillSlug}
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-ink">
+                    <td className="px-3 py-2.5 font-mono text-xs text-ink">
                       {trn.addedToolGroups.length > 0 ? `+${trn.addedToolGroups.join(', +')}` : __t('pelne-pokrycie-bqa42d')}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-ok">

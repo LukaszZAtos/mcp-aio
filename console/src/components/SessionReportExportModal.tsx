@@ -161,7 +161,7 @@ export function SessionReportExportModal({
                 className="text-sm font-semibold text-ink"
               >
                 {__t('eksport-raportu-audytowego-sesji-dojo-m29gcy')}</h2>
-              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-accent/15 text-accent border border-accent/30">
+              <span className="px-2 py-0.5 text-micro font-mono rounded bg-accent/15 text-accent border border-accent/30">
                 SHA-256 Sealed Audit
               </span>
             </div>
@@ -272,7 +272,7 @@ export function SessionReportExportModal({
           {downloadedNotice && (
             <div className="p-3 rounded-md bg-ok-soft border border-ok-soft text-xs text-ok flex items-center justify-between gap-2">
               <span className="font-medium">{downloadedNotice}</span>
-              <span className="font-mono text-[11px]">
+              <span className="font-mono text-xs">
                 SHA-256: {report?.reportSha256.slice(0, 20)}…
               </span>
             </div>
@@ -291,7 +291,7 @@ export function SessionReportExportModal({
                   <span className="text-muted-ink block">{__t('dziennik-wykonania-dojo-39n3la')}</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5">
                     {report.executionLogs.stepsCount} {__t('krokow-u72vs1')}{' '}{report.executionLogs.toolCallsCount} {__t('wywolan-mcp-hkuqvy')}{' '}</p>
-                  <span className="text-[11px] font-mono text-muted-ink">
+                  <span className="text-xs font-mono text-muted-ink">
                     {__t('slady-protokolu-nhdoj2')}{' '}{report.executionLogs.correlatedTraces.length} {__t('bledy-sqhgdg')}{' '}{report.executionLogs.errorStepsCount}
                   </span>
                 </div>
@@ -300,7 +300,7 @@ export function SessionReportExportModal({
                   <span className="text-muted-ink block">{__t('topologia-grafu-pamieci-c506zq')}</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5">
                     {report.memoryGraph.totalGraphNodesCount} {__t('wezlow-7aln6m')}{' '}{report.memoryGraph.totalGraphEdgesCount} {__t('krawedzi-vxr7mo')}{' '}</p>
-                  <span className="text-[11px] font-mono text-muted-ink">
+                  <span className="text-xs font-mono text-muted-ink">
                     {__t('notatki-sesyjne-a2o4gu')}{' '}{report.memoryGraph.sessionMemoriesCount}
                   </span>
                 </div>
@@ -310,7 +310,7 @@ export function SessionReportExportModal({
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5 text-ok">
                     {report.skillEvolutionCheckpoints.totalCheckpointsCount} {__t('pkt-gxyv8k')}{report.skillEvolutionCheckpoints.avgSuccessRateLiftPct}% lift
                   </p>
-                  <span className="text-[11px] font-mono text-muted-ink">
+                  <span className="text-xs font-mono text-muted-ink">
                     {__t('redukcja-tokenow-4vrfaw')}{report.skillEvolutionCheckpoints.avgTokenReductionPct}%
                   </span>
                 </div>
@@ -321,13 +321,13 @@ export function SessionReportExportModal({
                     {report.pdfPageCount} {__t('str-loibjv')}{' '}{(report.pdfByteSize / 1024).toFixed(1)} KB
                   </p>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="text-[10px] font-mono text-muted-ink truncate">
+                    <span className="text-micro font-mono text-muted-ink truncate">
                       {report.reportSha256.slice(0, 18)}…
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleCopyText('sha', report.reportSha256)}
-                      className="text-[10px] text-accent hover:underline cursor-pointer shrink-0"
+                      className="text-micro text-accent hover:underline cursor-pointer shrink-0"
                     >
                       {copiedKey === 'sha' ? __t('skopiowano-qkqmur') : __t('kopiuj-sha-h82zgp')}
                     </button>
@@ -374,7 +374,7 @@ export function SessionReportExportModal({
                   </button>
                 </div>
 
-                <div className="text-[11px] font-mono text-muted-ink">
+                <div className="text-xs font-mono text-muted-ink">
                   {__t('pliki-docelowe-cs6k0e')}{' '}<code className="text-ink">{report.markdownFileName}</code> /{' '}
                   <code className="text-ink">{report.pdfFileName}</code>
                 </div>
@@ -389,14 +389,14 @@ export function SessionReportExportModal({
                         <Terminal className="w-3.5 h-3.5 text-accent" />
                         <span>{__t('1-dziennik-wykonania-dojo-dojo-qt5u79')}</span>
                       </div>
-                      <span className="text-[11px] font-mono text-muted-ink">
+                      <span className="text-xs font-mono text-muted-ink">
                         {report.executionLogs.steps.length} {__t('krokow-u72vs1')}{' '}{report.tokensUsed} tok · {report.totalDurationMs} ms
                       </span>
                     </div>
                     <div className="overflow-x-auto max-h-60">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="border-b border-line bg-raised/50 text-[11px] text-muted-ink">
+                          <tr className="border-b border-line bg-raised/50 text-xs text-muted-ink">
                             <th className="py-2 px-3 font-mono">#</th>
                             <th className="py-2 px-3">Rodzaj</th>
                             <th className="py-2 px-3">{__t('operacja-krok-0qfo8w')}</th>
@@ -411,7 +411,7 @@ export function SessionReportExportModal({
                               <td className="py-2 px-3 font-mono tabular-nums text-muted-ink">
                                 {step.stepIndex}
                               </td>
-                              <td className="py-2 px-3 font-mono text-[11px]">
+                              <td className="py-2 px-3 font-mono text-xs">
                                 <span
                                   className={
                                     step.kind === 'error'
@@ -427,7 +427,7 @@ export function SessionReportExportModal({
                               <td className="py-2 px-3 max-w-md truncate" title={step.title}>
                                 {step.title}
                               </td>
-                              <td className="py-2 px-3 font-mono text-[11px] text-accent">
+                              <td className="py-2 px-3 font-mono text-xs text-accent">
                                 {step.tool || '—'}
                               </td>
                               <td className="py-2 px-3 font-mono tabular-nums text-right">
@@ -450,25 +450,25 @@ export function SessionReportExportModal({
                         <GitBranch className="w-3.5 h-3.5 text-accent" />
                         <span>{__t('2-graf-pamieci-i-relacje-778tyc')}</span>
                       </div>
-                      <span className="text-[11px] font-mono text-muted-ink">
+                      <span className="text-xs font-mono text-muted-ink">
                         {report.memoryGraph.nodes.length} {__t('wezlow-7aln6m')}{' '}{report.memoryGraph.edges.length} {__t('krawedzi-vxr7mo')}{' '}</span>
                     </div>
                     <div className="p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                        <span className="text-[11px] font-semibold text-muted-ink block">
+                        <span className="text-xs font-semibold text-muted-ink block">
                           {__t('wezly-grafu-pamieci-memory-entity-1zahrx')}</span>
                         {report.memoryGraph.nodes.map((node) => (
                           <div
                             key={`${node.kind}:${node.id}`}
                             className="p-2 rounded bg-raised border border-line space-y-0.5"
                           >
-                            <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                            <div className="flex items-center justify-between gap-2 font-mono text-xs">
                               <span className="font-semibold text-ink truncate">
                                 [{node.kind}] {node.id}
                               </span>
                               <span className="text-muted-ink shrink-0">deg={node.degree}</span>
                             </div>
-                            <p className="text-[11px] text-ink line-clamp-1">
+                            <p className="text-xs text-ink line-clamp-1">
                               {node.excerpt}
                             </p>
                           </div>
@@ -476,12 +476,12 @@ export function SessionReportExportModal({
                       </div>
 
                       <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                        <span className="text-[11px] font-semibold text-muted-ink block">
+                        <span className="text-xs font-semibold text-muted-ink block">
                           {__t('krawedzie-relacji-grafu-wiedzy-semantic-7rohhl')}</span>
                         {report.memoryGraph.edges.map((edge) => (
                           <div
                             key={edge.id}
-                            className="p-2 rounded bg-raised border border-line space-y-0.5 font-mono text-[11px]"
+                            className="p-2 rounded bg-raised border border-line space-y-0.5 font-mono text-xs"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="truncate">
@@ -492,7 +492,7 @@ export function SessionReportExportModal({
                               </span>
                             </div>
                             {edge.note && (
-                              <p className="text-[10px] font-sans text-muted-ink truncate">{edge.note}</p>
+                              <p className="text-micro font-sans text-muted-ink truncate">{edge.note}</p>
                             )}
                           </div>
                         ))}
@@ -507,7 +507,7 @@ export function SessionReportExportModal({
                         <Sparkles className="w-3.5 h-3.5 text-ok" />
                         <span>{__t('3-punkty-kontrolne-ewolucji-skilli-x7hyib')}</span>
                       </div>
-                      <span className="text-[11px] font-mono text-muted-ink">
+                      <span className="text-xs font-mono text-muted-ink">
                         {report.skillEvolutionCheckpoints.checkpoints.length} {__t('punktow-kontrolnych-biiq26')}{' '}</span>
                     </div>
                     <div className="p-3.5 space-y-2.5 max-h-56 overflow-y-auto">
@@ -520,14 +520,14 @@ export function SessionReportExportModal({
                             <div className="font-mono font-semibold text-ink">
                               #{cp.sessionNumber} · {cp.skillName} ({cp.fromVersion} → {cp.toVersion})
                             </div>
-                            <div className="flex items-center gap-2 font-mono text-[11px]">
+                            <div className="flex items-center gap-2 font-mono text-xs">
                               <span className="text-ok font-semibold">
                                 +{cp.successRateLiftPct}{__t('skutecznosci-3m4zh5')}{' '}</span>
                               <span className="text-accent">
                                 -{cp.tokenReductionPct}{__t('tokenow-9h3gov')}{' '}</span>
                             </div>
                           </div>
-                          <p className="text-[11px] text-ink">
+                          <p className="text-xs text-ink">
                             <strong>Root-Cause:</strong> {cp.rootCauseAnalysis}
                           </p>
                           {cp.parameterTweaksSummary.length > 0 && (
@@ -535,7 +535,7 @@ export function SessionReportExportModal({
                               {cp.parameterTweaksSummary.map((tw, idx) => (
                                 <span
                                   key={idx}
-                                  className="px-2 py-0.5 rounded bg-surface border border-line font-mono text-[10px]"
+                                  className="px-2 py-0.5 rounded bg-surface border border-line font-mono text-micro"
                                 >
                                   {tw.parameter}: {tw.beforeValue} → {tw.afterValue}
                                 </span>
@@ -575,11 +575,11 @@ export function SessionReportExportModal({
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-semibold text-ink">
                         {__t('weryfikacja-binarnego-dokumentu-pdf-1-85n4m9')}</h3>
-                      <span className="px-2 py-0.5 rounded bg-ok/15 text-ok font-mono text-[11px]">
+                      <span className="px-2 py-0.5 rounded bg-ok/15 text-ok font-mono text-xs">
                         %PDF-1.4 Binary Stream Verified
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-[11px] pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs pt-1">
                       <div>
                         <span className="text-muted-ink block">{__t('nazwa-pliku-pdf-s48ox3')}</span>
                         <strong>{report.pdfFileName}</strong>
@@ -614,14 +614,14 @@ export function SessionReportExportModal({
                         {history.map((item) => (
                           <div
                             key={item.reportId}
-                            className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]"
+                            className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs"
                           >
                             <div>
                               <span className="font-semibold text-ink">
                                 {item.runTitle}
                               </span>{' '}
                               <span className="text-muted-ink">({item.runId})</span>
-                              <div className="text-[10px] text-muted-ink">
+                              <div className="text-micro text-muted-ink">
                                 {__t('kroki-483se1')}{' '}{item.stepsCount} {__t('wezly-grafu-6z7lrm')}{' '}{item.memoryNodesCount} {__t('krawedzie-dfmzhw')}{' '}
                                 {item.memoryEdgesCount} {__t('checkpointy-9ofsjb')}{' '}{item.checkpointsCount}
                               </div>
@@ -629,7 +629,7 @@ export function SessionReportExportModal({
                             <div className="text-right">
                               <span className="block text-ink">
                                 PDF: {(item.pdfByteSize / 1024).toFixed(1)} KB ({item.pdfPageCount} {__t('str-i96a89')}{' '}</span>
-                              <span className="text-[10px] text-muted-ink">
+                              <span className="text-micro text-muted-ink">
                                 {formatTimestamp(item.generatedAt)} · SHA: {item.reportSha256.slice(0, 12)}…
                               </span>
                             </div>

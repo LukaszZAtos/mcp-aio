@@ -330,14 +330,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                       <div className="flex items-center gap-2">
                         <Clock className="w-3.5 h-3.5 text-muted-ink shrink-0" />
                         <span className="text-xs font-semibold">{job.name}</span>
-                        <span className={`text-[11px] font-mono ${job.enabled ? 'text-ok' : 'text-muted-ink'}`}>
+                        <span className={`text-xs font-mono ${job.enabled ? 'text-ok' : 'text-muted-ink'}`}>
                           {job.enabled ? __t('aktywny-tu7p0i') : __t('wstrzymany-0exgjr')}
                         </span>
                       </div>
-                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
                         {__t('harmonogram-6rib7q')}{' '}{job.cronExpr || __t('co-0-min-93il8t', { 0: job.intervalMinutes })} {__t('cel-nbq6ds')}{' '}{job.actionType === 'mcp_tool' ? job.toolName : 'agent_run'} {__t('wykonan-g7d6i3')}{' '}{job.runCount}
                       </p>
-                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
                         {__t('nastepne-pgi96n')}{' '}{formatTimestamp(job.nextRunAt)} {__t('ostatnie-m9bsxb')}{' '}{formatTimestamp(job.lastRunAt)} ({job.lastStatus})
                       </p>
                     </div>
@@ -490,7 +490,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     <Copy className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <p className="font-mono text-[11px] text-warn break-all">
+                <p className="font-mono text-xs text-warn break-all">
                   curl -X POST &quot;{window.location.origin}/api/hooks/{createdWebhookSecret.slug}&quot; -H &quot;Content-Type: application/json&quot; -H &quot;X-Webhook-Token: {createdWebhookSecret.secret}{__t('d-123-title-zdarzenie-z-uxwybc')}{' '}</p>
               </div>
             )}
@@ -511,10 +511,10 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                           <Webhook className="w-3.5 h-3.5 text-muted-ink shrink-0" />
                           <span className="text-xs font-semibold">{wh.name}</span>
                         </div>
-                        <p className="text-[11px] font-mono text-accent">
+                        <p className="text-xs font-mono text-accent">
                           POST /api/hooks/{wh.slug}
                         </p>
-                        <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                        <p className="text-xs font-mono tabular-nums text-muted-ink">
                           {__t('cel-4sqann')}{' '}{wh.actionType === 'mcp_tool' ? wh.toolName : 'agent_run'} {__t('wywolan-5czz8r')}{' '}{wh.triggerCount} {__t('prefiks-tokenu-g2kzvi')}{' '}{wh.secretPrefix}{__t('ostatnie-830p8d')}{' '}{formatTimestamp(wh.lastTriggeredAt)}
                         </p>
                       </div>
@@ -713,12 +713,12 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     <div key={s.id} className="p-4 flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
                         <p className="font-mono font-semibold truncate">{s.id}</p>
-                        <p className="text-[11px] font-mono text-muted-ink truncate">{s.url}</p>
+                        <p className="text-xs font-mono text-muted-ink truncate">{s.url}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleCloseBrowserSession(s.id)}
-                        className="px-2.5 py-1 text-[11px] rounded border border-danger text-danger cursor-pointer"
+                        className="px-2.5 py-1 text-xs rounded border border-danger text-danger cursor-pointer"
                       >
                         {__t('zamknij-0pdbt5')}</button>
                     </div>
@@ -787,7 +787,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         key={`${el.selector}-${i}`}
                         type="button"
                         onClick={() => setSelectorInput(el.selector)}
-                        className="w-full px-3 py-1.5 text-left text-[11px] hover:bg-raised flex items-center justify-between gap-2 cursor-pointer"
+                        className="w-full px-3 py-1.5 text-left text-xs hover:bg-raised flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <span className="font-mono text-accent truncate">{el.selector}</span>
                         <span className="text-muted-ink truncate">{el.text || el.tag}</span>
@@ -796,7 +796,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                   </div>
                 </div>
 
-                <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-56 whitespace-pre-wrap">
+                <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-56 whitespace-pre-wrap">
                   {activeSnapshot.text}
                 </pre>
               </>

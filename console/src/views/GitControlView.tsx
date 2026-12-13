@@ -289,7 +289,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                           type="button"
                           disabled={busy}
                           onClick={() => void handleBranchAction('checkout', br.name)}
-                          className="px-2.5 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer"
+                          className="px-2.5 py-1 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                         >
                           {__t('przelacz-hrrakm')}</button>
                       )}
@@ -347,7 +347,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                   </button>
                 </div>
               </div>
-              <div className="p-4 bg-[var(--bg)] text-ink font-mono text-[11px] overflow-x-auto max-h-[520px] overflow-y-auto">
+              <div className="p-4 bg-[var(--bg)] text-ink font-mono text-xs overflow-x-auto max-h-[520px] overflow-y-auto">
                 {diffLoading ? (
                   <p className="text-muted-ink">{__t('ladowanie-roznic-qsxa5n')}</p>
                 ) : !diffText.trim() ? (

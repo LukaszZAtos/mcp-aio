@@ -183,7 +183,7 @@ export function McpJsonRpcTelemetryDrawer({
             <div>
               <h2 className="text-sm font-semibold text-ink">
                 {__t('live-json-rpc-2-0-vok83h')}</h2>
-              <p className="text-[11px] text-muted-ink font-mono">
+              <p className="text-xs text-muted-ink font-mono">
                 {__t('narzedzie-cscev3')}{' '}{activeToolName} {__t('grupa-0ea0zd')}{' '}{telemetry?.toolGroup ?? 'core'} · Transport:{' '}
                 {telemetry?.transport ?? 'stdio'}
               </p>
@@ -237,7 +237,7 @@ export function McpJsonRpcTelemetryDrawer({
               <div className="md:col-span-5">
                 <label
                   htmlFor="jsonrpc-drawer-tool-select"
-                  className="block text-[11px] font-medium text-ink mb-1"
+                  className="block text-xs font-medium text-ink mb-1"
                 >
                   {__t('sledzone-narzedzie-mcp-we-flocie-9pdcp6')}</label>
                 <select
@@ -285,7 +285,7 @@ export function McpJsonRpcTelemetryDrawer({
             <div>
               <label
                 htmlFor="jsonrpc-custom-args"
-                className="block text-[11px] font-mono text-muted-ink mb-1"
+                className="block text-xs font-mono text-muted-ink mb-1"
               >
                 {__t('argumenty-szybko-testowej-ramki-tools-ul5r8o')}</label>
               <textarea
@@ -308,25 +308,25 @@ export function McpJsonRpcTelemetryDrawer({
           {telemetry && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
               <div className="p-2.5 rounded border border-line bg-raised/50">
-                <div className="text-[10px] text-muted-ink">{__t('przechwycone-ramki-hggjoi')}</div>
+                <div className="text-micro text-muted-ink">{__t('przechwycone-ramki-hggjoi')}</div>
                 <div className="text-sm font-bold tabular-nums text-ink">
                   {telemetry.totalTracedFramesCount} ({telemetry.okFramesCount} OK / {telemetry.errorFramesCount} Err)
                 </div>
               </div>
               <div className="p-2.5 rounded border border-line bg-raised/50">
-                <div className="text-[10px] text-muted-ink">{__t('srednie-opoznienie-rtt-ihyu10')}</div>
+                <div className="text-micro text-muted-ink">{__t('srednie-opoznienie-rtt-ihyu10')}</div>
                 <div className="text-sm font-bold tabular-nums text-ok">
                   {telemetry.avgLatencyMs} ms (p95: {telemetry.p95LatencyMs} ms)
                 </div>
               </div>
               <div className="p-2.5 rounded border border-line bg-raised/50">
-                <div className="text-[10px] text-muted-ink">{__t('sredni-rozmiar-payloadu-slfyt8')}</div>
+                <div className="text-micro text-muted-ink">{__t('sredni-rozmiar-payloadu-slfyt8')}</div>
                 <div className="text-sm font-bold tabular-nums text-accent">
                   {telemetry.avgPayloadBytes} B
                 </div>
               </div>
               <div className="p-2.5 rounded border border-line bg-raised/50">
-                <div className="text-[10px] text-muted-ink">{__t('serwer-docelowy-wt6yhr')}</div>
+                <div className="text-micro text-muted-ink">{__t('serwer-docelowy-wt6yhr')}</div>
                 <div className="text-xs font-semibold truncate text-ink">
                   {telemetry.serverName}
                 </div>
@@ -365,7 +365,7 @@ export function McpJsonRpcTelemetryDrawer({
                             {frame.jsonRpcId}
                           </span>
                           <span
-                            className={`text-[10px] font-semibold ${
+                            className={`text-micro font-semibold ${
                               frame.status === 'ok'
                                 ? 'text-ok'
                                 : 'text-danger'
@@ -374,11 +374,11 @@ export function McpJsonRpcTelemetryDrawer({
                             {frame.status === 'ok' ? '200 OK' : 'RPC ERR'} · {frame.latencyMs} ms
                           </span>
                         </div>
-                        <div className="flex items-center justify-between text-[11px] font-mono text-muted-ink">
+                        <div className="flex items-center justify-between text-xs font-mono text-muted-ink">
                           <span>Agent: {frame.agentId}</span>
                           <span>{frame.requestBytes + frame.responseBytes} B</span>
                         </div>
-                        <div className="text-[10px] font-mono text-muted-ink truncate">
+                        <div className="text-micro font-mono text-muted-ink truncate">
                           SHA-256: {frame.payloadSha256.slice(0, 18)}… · {formatTimestamp(frame.capturedAt)}
                         </div>
                       </button>
@@ -405,7 +405,7 @@ export function McpJsonRpcTelemetryDrawer({
                           onClick={() =>
                             void handleCopyJson('request', activeFrame.rawRequestJsonRpc)
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded border border-line hover:bg-raised cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono rounded border border-line hover:bg-raised cursor-pointer"
                         >
                           {copiedTarget === 'request' ? (
                             <>
@@ -420,7 +420,7 @@ export function McpJsonRpcTelemetryDrawer({
                           )}
                         </button>
                       </div>
-                      <pre tabIndex={0} className="p-3.5 text-[11px] font-mono text-ink overflow-x-auto max-h-[210px]">
+                      <pre tabIndex={0} className="p-3.5 text-xs font-mono text-ink overflow-x-auto max-h-[210px]">
                         {JSON.stringify(activeFrame.rawRequestJsonRpc, null, 2)}
                       </pre>
                     </div>
@@ -440,7 +440,7 @@ export function McpJsonRpcTelemetryDrawer({
                           onClick={() =>
                             void handleCopyJson('response', activeFrame.rawResponseJsonRpc)
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono rounded border border-line hover:bg-raised cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono rounded border border-line hover:bg-raised cursor-pointer"
                         >
                           {copiedTarget === 'response' ? (
                             <>
@@ -455,7 +455,7 @@ export function McpJsonRpcTelemetryDrawer({
                           )}
                         </button>
                       </div>
-                      <pre tabIndex={0} className="p-3.5 text-[11px] font-mono text-ink overflow-x-auto max-h-[230px]">
+                      <pre tabIndex={0} className="p-3.5 text-xs font-mono text-ink overflow-x-auto max-h-[230px]">
                         {JSON.stringify(activeFrame.rawResponseJsonRpc, null, 2)}
                       </pre>
                     </div>

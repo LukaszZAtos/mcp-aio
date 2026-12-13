@@ -1267,7 +1267,7 @@ export function GraphMemoryView({
                   {__t('os-czasu-calego-grafu-u6vhtr')}</button>
               </div>
 
-              <span className="font-mono tabular-nums text-[11px] text-muted-ink">
+              <span className="font-mono tabular-nums text-xs text-muted-ink">
                 {__t('aktywne-wezly-f29qo5')}{' '}{visibleNodes.length} z {allNodes.length} {__t('krawedzie-dfmzhw')}{' '}{visibleEdges.length} z {edges.length}
               </span>
             </div>
@@ -1354,7 +1354,7 @@ export function GraphMemoryView({
                       <button
                         type="button"
                         onClick={() => setSessionNodeScope('cumulative')}
-                        className={`px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap cursor-pointer ${
+                        className={`px-2.5 py-1 text-xs font-medium rounded whitespace-nowrap cursor-pointer ${
                           sessionNodeScope === 'cumulative'
                             ? 'bg-surface text-ink'
                             : 'text-ink'
@@ -1365,7 +1365,7 @@ export function GraphMemoryView({
                       <button
                         type="button"
                         onClick={() => setSessionNodeScope('session-only')}
-                        className={`px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap cursor-pointer ${
+                        className={`px-2.5 py-1 text-xs font-medium rounded whitespace-nowrap cursor-pointer ${
                           sessionNodeScope === 'session-only'
                             ? 'bg-surface text-ink'
                             : 'text-ink'
@@ -1461,7 +1461,7 @@ export function GraphMemoryView({
                         className="flex-1 min-w-[160px] accent-blue-600 cursor-pointer"
                       />
 
-                      <span className="font-mono tabular-nums text-[11px] text-ink whitespace-nowrap">
+                      <span className="font-mono tabular-nums text-xs text-ink whitespace-nowrap">
                         {__t('krok-7keyi2')}{' '}{safeTimelineFrameIdx + 1}/{timelineFrames.length} · +{currentTimelineFrame.elapsedMs} ms ·{' '}
                         {formatTimestamp(currentTimelineFrame.ts)}
                       </span>
@@ -1470,7 +1470,7 @@ export function GraphMemoryView({
                     {/* Current Step Summary & Reconstructed Memory Mutations */}
                     <div className="p-3 rounded-md bg-raised border border-line flex flex-wrap items-center justify-between gap-2">
                       <div className="space-y-0.5 min-w-0">
-                        <p className="font-mono text-[11px] text-muted-ink">
+                        <p className="font-mono text-xs text-muted-ink">
                           {FRAME_KIND_LABEL[currentTimelineFrame.kind]} {__t('aktor-n4zjo3')}{' '}{currentTimelineFrame.actor}
                           {currentTimelineFrame.tool ? __t('narzedzie-0-kgfcmo', { 0: currentTimelineFrame.tool }) : ''} {__t('pamiec-w-kroku-if1vf6')}{' '}
                           {currentTimelineFrame.memorySnapshot.filter((m) => m.changeKind !== 'deleted').length} {__t('kluczy-pahsk3')}{' '}</p>
@@ -1484,7 +1484,7 @@ export function GraphMemoryView({
                           <button
                             type="button"
                             onClick={() => handleSelectFromSearch(`trace:${currentTimelineFrame.traceId}`, 'trace')}
-                            className="px-2 py-1 text-[11px] font-mono rounded border border-line hover:border-accent whitespace-nowrap cursor-pointer"
+                            className="px-2 py-1 text-xs font-mono rounded border border-line hover:border-accent whitespace-nowrap cursor-pointer"
                           >
                             {__t('slad-lbj9pg')}{' '}{currentTimelineFrame.traceId}
                           </button>
@@ -1500,7 +1500,7 @@ export function GraphMemoryView({
                                   handleSelectFromSearch(`memory:${mem.key}`, 'memory')
                                 }
                               }}
-                              className={`px-2 py-1 text-[11px] font-mono rounded border whitespace-nowrap cursor-pointer ${
+                              className={`px-2 py-1 text-xs font-mono rounded border whitespace-nowrap cursor-pointer ${
                                 mem.changeKind === 'deleted'
                                   ? 'border-danger text-danger'
                                   : 'border-ok text-ok hover:border-ok'
@@ -1537,12 +1537,12 @@ export function GraphMemoryView({
                       onChange={(e) => setGlobalCutoffIdx(Number(e.target.value))}
                       className="flex-1 min-w-[180px] accent-blue-600 cursor-pointer"
                     />
-                    <span className="font-mono tabular-nums text-[11px] text-ink whitespace-nowrap">
+                    <span className="font-mono tabular-nums text-xs text-ink whitespace-nowrap">
                       {__t('punkt-dqj0xr')}{' '}{safeGlobalCutoffIdx + 1}/{globalChronoTimestamps.length} · do{' '}
                       {formatTimestamp(activeTimelineCutoffIso)}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-ink">
                     <span>
                       {__t('zakres-historii-mg4lsi')}{' '}{formatTimestamp(globalChronoTimestamps[0] ?? null)} →{' '}
                       {formatTimestamp(globalChronoTimestamps[globalChronoTimestamps.length - 1] ?? null)}
@@ -1603,7 +1603,7 @@ export function GraphMemoryView({
               <span className="font-semibold">
                 {__t('wyniki-pelnotekstowe-dla-x34tyx')}{searchResult.query}” ({searchResult.total})
               </span>
-              <span className="text-[11px] font-mono text-muted-ink">
+              <span className="text-xs font-mono text-muted-ink">
                 · {searchResult.semanticUsed ? __t('pelnotekstowe-embeddingi-mn5kzm') : __t('indeks-pelnotekstowy-grafu-kgngfm')}
               </span>
             </div>
@@ -1611,7 +1611,7 @@ export function GraphMemoryView({
               <button
                 type="button"
                 onClick={() => setFocusMatchesOnGraph((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border cursor-pointer ${
                   focusMatchesOnGraph
                     ? 'bg-warn/15 border-warn/60 text-warn'
                     : 'border-line text-ink hover:bg-raised'
@@ -1634,7 +1634,7 @@ export function GraphMemoryView({
             <button
               type="button"
               onClick={() => setSearchKindFilter('all')}
-              className={`px-2 py-0.5 text-[11px] font-mono rounded cursor-pointer border ${
+              className={`px-2 py-0.5 text-xs font-mono rounded cursor-pointer border ${
                 searchKindFilter === 'all'
                   ? 'bg-raised text-on-accent border-line-strong'
                   : 'border-line text-ink hover:bg-raised'
@@ -1650,7 +1650,7 @@ export function GraphMemoryView({
                   key={kind}
                   type="button"
                   onClick={() => setSearchKindFilter(kind)}
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-mono rounded cursor-pointer border ${
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-mono rounded cursor-pointer border ${
                     active
                       ? 'bg-raised text-on-accent border-line-strong'
                       : 'border-line text-ink hover:bg-raised'
@@ -1693,7 +1693,7 @@ export function GraphMemoryView({
                           <span
                             className={`w-2 h-2 rounded-full shrink-0 ${KIND_DOT_CLASS[hit.kind]}`}
                           />
-                          <span className="text-[10px] font-mono text-muted-ink">
+                          <span className="text-micro font-mono text-muted-ink">
                             {KIND_LABEL[hit.kind]}
                           </span>
                           <span className="font-mono font-semibold text-accent group-hover:underline break-all">
@@ -1701,7 +1701,7 @@ export function GraphMemoryView({
                           </span>
                         </div>
                       </button>
-                      <span className="text-[10px] font-mono tabular-nums text-muted-ink shrink-0">
+                      <span className="text-micro font-mono tabular-nums text-muted-ink shrink-0">
                         score {hit.score}
                       </span>
                     </div>
@@ -1712,7 +1712,7 @@ export function GraphMemoryView({
                       </p>
                     )}
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono text-muted-ink">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-micro font-mono text-muted-ink">
                       <span>{__t('pola-6x5llr')}{' '}{hitMatchedFields || '—'}</span>
                       {hitTags && <span>{__t('tagi-rr2rxl')}{' '}{hitTags}</span>}
                       <span>{__t('powiazania-4xgb6d')}{' '}{hit.degree}</span>
@@ -1726,7 +1726,7 @@ export function GraphMemoryView({
                             key={`${neighbor.ref}-${neighbor.relation}-${idx}`}
                             type="button"
                             onClick={() => handleSelectFromSearch(neighbor.ref, neighbor.kind)}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface border border-line hover:border-accent text-[10px] font-mono text-ink cursor-pointer"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface border border-line hover:border-accent text-micro font-mono text-ink cursor-pointer"
                             title={neighbor.note ?? `${neighbor.relation} (${neighbor.ref})`}
                           >
                             <span
@@ -1883,7 +1883,7 @@ export function GraphMemoryView({
                 <button
                   type="button"
                   onClick={() => setDiagramMode('facts-skills')}
-                  className={`px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-medium rounded whitespace-nowrap cursor-pointer transition-colors ${
                     diagramMode === 'facts-skills'
                       ? 'bg-surface text-ink shadow-xs'
                       : 'text-ink hover:text-ink'
@@ -1893,7 +1893,7 @@ export function GraphMemoryView({
                 <button
                   type="button"
                   onClick={() => setDiagramMode('all')}
-                  className={`px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-medium rounded whitespace-nowrap cursor-pointer transition-colors ${
                     diagramMode === 'all'
                       ? 'bg-surface text-ink shadow-xs'
                       : 'text-ink hover:text-ink'
@@ -1903,7 +1903,7 @@ export function GraphMemoryView({
                 <button
                   type="button"
                   onClick={() => setDiagramMode('semantic-clusters')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded whitespace-nowrap cursor-pointer transition-colors ${
                     diagramMode === 'semantic-clusters'
                       ? 'bg-accent text-on-accent shadow-xs'
                       : 'text-ink hover:text-ink'
@@ -1924,7 +1924,7 @@ export function GraphMemoryView({
                 className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line"
               >
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-ink mr-1">
+                  <span className="inline-flex items-center gap-1 text-micro font-mono text-muted-ink mr-1">
                     <Tag className="w-3 h-3 text-accent" />
                     <span>{__t('tagi-uqf3zw')}</span>
                   </span>
@@ -1936,7 +1936,7 @@ export function GraphMemoryView({
                         type="button"
                         aria-pressed={active}
                         onClick={() => toggleTagFilter(tag)}
-                        className={`px-2 py-0.5 text-[10px] font-mono rounded border cursor-pointer transition-colors ${
+                        className={`px-2 py-0.5 text-micro font-mono rounded border cursor-pointer transition-colors ${
                           active
                             ? 'bg-accent/20 border-accent text-accent font-semibold'
                             : 'border-line text-ink hover:border-accent'
@@ -1950,7 +1950,7 @@ export function GraphMemoryView({
                     <button
                       type="button"
                       onClick={() => setSelectedTagFilters([])}
-                      className="inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-mono rounded bg-raised/70 text-ink hover:bg-raised cursor-pointer"
+                      className="inline-flex items-center gap-0.5 px-2 py-0.5 text-micro font-mono rounded bg-raised/70 text-ink hover:bg-raised cursor-pointer"
                     >
                       <X className="w-2.5 h-2.5" />
                       <span>{__t('wyczysc-tagi-oa5jx0')}</span>
@@ -1959,7 +1959,7 @@ export function GraphMemoryView({
                 </div>
 
                 {selectedTagFilters.length > 0 && (
-                  <div className="inline-flex items-center gap-1 text-[10px] font-mono">
+                  <div className="inline-flex items-center gap-1 text-micro font-mono">
                     <Route className="w-3 h-3 text-warn" />
                     <button
                       type="button"
@@ -1985,7 +1985,7 @@ export function GraphMemoryView({
                     key={k}
                     type="button"
                     onClick={() => setKindFilter(k)}
-                    className={`px-2 py-0.5 text-[11px] font-mono rounded cursor-pointer ${
+                    className={`px-2 py-0.5 text-xs font-mono rounded cursor-pointer ${
                       kindFilter === k
                         ? 'bg-raised text-on-accent'
                         : 'text-muted-ink hover:bg-raised'
@@ -2046,7 +2046,7 @@ export function GraphMemoryView({
                     <button
                       type="button"
                       onClick={() => setSelectedClusterId(null)}
-                      className="text-[11px] font-mono text-accent hover:underline cursor-pointer"
+                      className="text-xs font-mono text-accent hover:underline cursor-pointer"
                     >
                       {__t('pokaz-wszystkie-klastry-5ro1wf')}{semanticClusterHierarchy.clusters.length})
                     </button>
@@ -2078,16 +2078,16 @@ export function GraphMemoryView({
                           >
                             {cluster.label}
                           </button>
-                          <span className="px-1.5 py-0.5 rounded bg-accent/15 border border-accent/30 text-[10px] font-mono text-accent shrink-0 tabular-nums">
+                          <span className="px-1.5 py-0.5 rounded bg-accent/15 border border-accent/30 text-micro font-mono text-accent shrink-0 tabular-nums">
                             {__t('spojnosc-yz44we')}{' '}{cluster.cohesionScore}%
                           </span>
                         </div>
 
-                        <p className="text-[11px] text-muted-ink mt-0.5">
+                        <p className="text-xs text-muted-ink mt-0.5">
                           {cluster.description}
                         </p>
 
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-mono text-muted-ink">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-micro font-mono text-muted-ink">
                           <span className="text-accent">
                             {cluster.skillsCount} {__t('skilli-zbyo3x')}{' '}</span>
                           <span>·</span>
@@ -2106,7 +2106,7 @@ export function GraphMemoryView({
                           {cluster.subClusters.slice(0, 3).map((sub) => (
                             <div
                               key={sub.id}
-                              className="flex flex-wrap items-center gap-1 text-[10px] font-mono"
+                              className="flex flex-wrap items-center gap-1 text-micro font-mono"
                             >
                               <GitBranch className="w-3 h-3 text-accent shrink-0" />
                               {sub.skillRef ? (
@@ -2158,7 +2158,7 @@ export function GraphMemoryView({
                   <span
                     className={`w-2.5 h-2.5 rounded-full shrink-0 ${KIND_DOT_CLASS[selectedNode.kind]}`}
                   />
-                  <p className="text-[11px] font-mono text-muted-ink break-all">
+                  <p className="text-xs font-mono text-muted-ink break-all">
                     {KIND_LABEL[selectedNode.kind]} · {selectedNode.id}
                   </p>
                 </div>
@@ -2168,13 +2168,13 @@ export function GraphMemoryView({
                 <p className="text-xs text-ink mt-1 break-words">
                   {renderHighlightedText(selectedNode.subtitle, activeHighlightTerms)}
                 </p>
-                <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-1">
+                <p className="text-xs font-mono tabular-nums text-muted-ink mt-1">
                   {__t('aktualizacja-vasxxp')}{' '}{formatTimestamp(selectedNode.updatedAt)}
                 </p>
 
                 {selectedSearchHit && (
                   <div className="mt-2.5 p-2.5 rounded-md bg-warn-soft/70 border border-warn-soft text-xs space-y-1">
-                    <p className="text-[10px] font-mono text-warn">
+                    <p className="text-micro font-mono text-warn">
                       {__t('dopasowanie-pelnotekstowe-pola-6o3g5m')}{' '}
                       {Array.isArray(selectedSearchHit.matchedFields)
                         ? selectedSearchHit.matchedFields.join(', ')
@@ -2189,15 +2189,15 @@ export function GraphMemoryView({
 
                 {timelineMode && timelineScope === 'session' && selectedTimelineMemoryEntry && (
                   <div className="mt-2.5 p-2.5 rounded-md bg-warn-soft/60 border border-warn-soft text-xs space-y-1">
-                    <p className="text-[10px] font-mono text-warn">
+                    <p className="text-micro font-mono text-warn">
                       {__t('stan-w-kroku-6c2z1r')}{safeTimelineFrameIdx + 1} (Timeline Mode ·{' '}
                       {selectedTimelineMemoryEntry.source === 'trace_mutation' ? __t('mutacja-w-sesji-imhkw5') : __t('magazyn-trwaly-5plkmf')})
                     </p>
-                    <p className="text-ink whitespace-pre-wrap break-words font-mono text-[11px]">
+                    <p className="text-ink whitespace-pre-wrap break-words font-mono text-xs">
                       {selectedTimelineMemoryEntry.valuePreview}
                     </p>
                     {selectedTimelineMemTagsText && (
-                      <p className="text-[10px] font-mono text-muted-ink">
+                      <p className="text-micro font-mono text-muted-ink">
                         {__t('tagi-w-kroku-gvmf2t')}{' '}{selectedTimelineMemTagsText}
                       </p>
                     )}
@@ -2206,11 +2206,11 @@ export function GraphMemoryView({
 
                 {selectedMemoryRecord && (
                   <div className="mt-2.5 p-2.5 rounded-md bg-raised border border-line text-xs space-y-1">
-                    <p className="text-[10px] font-mono text-muted-ink">{__t('pelna-tresc-faktu-magazyn-biezacy-z6ead2')}</p>
+                    <p className="text-micro font-mono text-muted-ink">{__t('pelna-tresc-faktu-magazyn-biezacy-z6ead2')}</p>
                     <p className="text-ink whitespace-pre-wrap break-words">
                       {renderHighlightedText(selectedMemoryRecord.value, activeHighlightTerms)}
                     </p>
-                    <p className="text-[10px] font-mono text-muted-ink pt-1">
+                    <p className="text-micro font-mono text-muted-ink pt-1">
                       {__t('tagi-uqf3zw')}{' '}{selectedMemTagsText || __t('brak-vgti7p')} · Autorzy: {selectedMemAuthorsText || '—'}
                     </p>
                   </div>
@@ -2242,7 +2242,7 @@ export function GraphMemoryView({
                           }`}
                         >
                           <div className="min-w-0">
-                            <p className="font-mono text-[11px] text-muted-ink">
+                            <p className="font-mono text-xs text-muted-ink">
                               {isOutgoing ? '→' : '←'} {renderHighlightedText(edge.relation, activeHighlightTerms)}
                             </p>
                             <button
@@ -2253,7 +2253,7 @@ export function GraphMemoryView({
                               {otherNode ? `[${otherNode.kind}] ${otherNode.label}` : otherRef}
                             </button>
                             {edge.note && (
-                              <p className="text-[11px] text-muted-ink mt-0.5 break-words">
+                              <p className="text-xs text-muted-ink mt-0.5 break-words">
                                 {renderHighlightedText(edge.note, activeHighlightTerms)}
                               </p>
                             )}
@@ -2283,7 +2283,7 @@ export function GraphMemoryView({
           <h2 className="text-sm font-semibold">
             {__t('wspoldzielone-notatki-pamieci-trwalej-b3kav3')}{' '}{searchQuery.trim() || timelineMode ? `${filteredMemories.length} z ${memories.length}` : memories.length})
           </h2>
-          <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-muted-ink">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted-ink">
             {timelineMode && activeTimelineCutoffIso && (
               <span>{__t('os-czasu-do-9jhkjw')}{' '}{formatTimestamp(activeTimelineCutoffIso)}</span>
             )}
@@ -2314,7 +2314,7 @@ export function GraphMemoryView({
                     <p className="text-xs text-ink whitespace-pre-wrap break-words">
                       {renderHighlightedText(mem.value, activeHighlightTerms)}
                     </p>
-                    <p className="text-[11px] text-muted-ink font-mono tabular-nums">
+                    <p className="text-xs text-muted-ink font-mono tabular-nums">
                       {__t('tagi-uqf3zw')}{' '}{tagsText || __t('brak-vgti7p')} · Autorzy: {authorsText || '—'} · {formatTimestamp(mem.updatedAt)}
                     </p>
                   </div>

@@ -219,7 +219,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               <span className={`inline-block h-2 w-2 rounded-full ${statusInfo.dotClass}`} />
               <span className={`font-medium ${statusInfo.textClass}`}>{__t('status-k6dje7')}{' '}{statusInfo.label}</span>
               <span className="text-muted-ink">·</span>
-              <span className="font-mono text-[11px] tabular-nums text-muted-ink">
+              <span className="font-mono text-xs tabular-nums text-muted-ink">
                 {__t('aktywne-dni-ep9osv')}{' '}{activeDaysCount}/{days}
               </span>
             </div>
@@ -237,7 +237,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             }`}
           >
             <div className="text-xs font-semibold">{__t('wszyscy-agenci-ycxwk6')}</div>
-            <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-ink">
+            <div className="mt-0.5 font-mono text-xs tabular-nums text-muted-ink">
               Agregat ({days}d)
             </div>
           </button>
@@ -260,7 +260,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   <span className={`inline-block h-1.5 w-1.5 rounded-full ${st.dotClass}`} />
                   <span className="max-w-[160px] truncate">{ag.agent}</span>
                 </div>
-                <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-ink">
+                <div className="mt-0.5 font-mono text-xs tabular-nums text-muted-ink">
                   {ag.totalCalls} {__t('wyw-ws384l')}{' '}{ag.successRate !== null ? `${ag.successRate}%` : '—'} · {ag.errorCount} {__t('bled-npjz7e')}{' '}</div>
               </button>
             )
@@ -313,7 +313,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 </span>
                 <span className={`text-xs font-medium ${statusInfo.textClass}`}>{statusInfo.label}</span>
               </div>
-              <p className="mt-2 font-mono text-[11px] tabular-nums text-muted-ink">
+              <p className="mt-2 font-mono text-xs tabular-nums text-muted-ink">
                 {formatNumber(profile.okCalls)} ok · {formatNumber(profile.totalCalls)} {__t('wywolan-wojuxi')}{' '}</p>
             </div>
 
@@ -337,7 +337,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   {profile.errorRate.toFixed(1)}%
                 </span>
               </div>
-              <p className="mt-2 font-mono text-[11px] tabular-nums text-muted-ink">
+              <p className="mt-2 font-mono text-xs tabular-nums text-muted-ink">
                 {formatNumber(profile.errorCount)} {__t('bledow-lacznie-mcdr3f')}{' '}{profile.topErrors.length} {__t('unikalnych-wzorcow-2te5ty')}{' '}</p>
             </div>
 
@@ -353,7 +353,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <span className="font-mono text-xs tabular-nums text-muted-ink">
                   {profile.uniqueSkillsUsed} {__t('unikalnych-v8xedt')}{' '}</span>
               </div>
-              <p className="mt-2 truncate font-mono text-[11px] tabular-nums text-muted-ink">
+              <p className="mt-2 truncate font-mono text-xs tabular-nums text-muted-ink">
                 {profile.skillUsage[0]
                   ? `Top: ${profile.skillUsage[0].skill} (${profile.skillUsage[0].count}×)`
                   : __t('brak-zarejestrowanych-uzyc-skilli-87h683')}
@@ -374,7 +374,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   P95 {formatNumber(profile.p95LatencyMs)}ms
                 </span>
               </div>
-              <p className="mt-2 font-mono text-[11px] tabular-nums text-muted-ink">
+              <p className="mt-2 font-mono text-xs tabular-nums text-muted-ink">
                 {formatNumber(profile.totalTokens)} tok · {profile.sessionsCount} {__t('sesji-2yrnii')}{' '}{profile.runsCount} runs
               </p>
             </div>
@@ -438,7 +438,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <p className="mt-0.5 text-xs text-muted-ink">
                   {__t('dzienna-liczba-wywolan-wszystkich-skilli-b9lgma')}{days} {__t('dni-7kw445')}{' '}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-ink">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink">
                 {skillUsageSeries.map((s) => (
                   <span key={s.id} className="inline-flex items-center gap-1.5">
                     <span
@@ -468,7 +468,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <div>
                   <h3 className="text-sm font-semibold text-ink">
                     {__t('zestawienie-skilli-41iidx')}</h3>
-                  <p className="text-[11px] text-muted-ink">
+                  <p className="text-xs text-muted-ink">
                     {__t('udzial-i-niezawodnosc-poszczegolnych-skilli-9uyy19')}</p>
                 </div>
                 <button
@@ -497,7 +497,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-line text-[11px] font-medium text-muted-ink">
+                      <tr className="border-b border-line text-xs font-medium text-muted-ink">
                         <th className="px-5 py-2.5">Skill</th>
                         <th className="px-3 py-2.5 text-right">{__t('uzycia-daw6ii')}</th>
                         <th className="px-3 py-2.5 text-right">{__t('ok-blad-ttts87')}</th>
@@ -526,7 +526,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                             <td className="px-3 py-2.5 text-right font-mono tabular-nums text-ink">
                               {rate.toFixed(1)}%
                             </td>
-                            <td className="px-5 py-2.5 text-right font-mono text-[11px] tabular-nums text-muted-ink">
+                            <td className="px-5 py-2.5 text-right font-mono text-xs tabular-nums text-muted-ink">
                               {formatTimestamp(sk.lastUsedAt)}
                             </td>
                           </tr>
@@ -543,7 +543,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <div>
                   <h3 className="text-sm font-semibold text-ink">
                     {__t('najczestsze-bledy-narzedzi-3zgdbo')}</h3>
-                  <p className="text-[11px] text-muted-ink">
+                  <p className="text-xs text-muted-ink">
                     {__t('zgrupowane-sygnatury-bledow-z-okresu-w77hfl')}{' '}{days} {__t('dni-mxs1fu')}{' '}</p>
                 </div>
                 <button
@@ -562,7 +562,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                     {__t('brak-bledow-dla-wybranego-agenta-i09tyl')}{' '}{days} {__t('ui.daysSuffix')}
                   </p>
                   {profile.lastActiveAt && (
-                    <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-ink">
+                    <p className="mt-1 font-mono text-xs tabular-nums text-muted-ink">
                       {__t('ostatnia-aktywnosc-c3vm59')}{' '}{formatTimestamp(profile.lastActiveAt)}
                     </p>
                   )}
@@ -571,7 +571,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-line text-[11px] font-medium text-muted-ink">
+                      <tr className="border-b border-line text-xs font-medium text-muted-ink">
                         <th className="px-5 py-2.5">{__t('narzedzie-i-komunikat-ddsulj')}</th>
                         <th className="px-3 py-2.5 text-right">{__t('liczba-apl0j6')}</th>
                         <th className="px-5 py-2.5 text-right">Ostatnio</th>
@@ -587,14 +587,14 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                             <div className="font-mono font-medium text-ink">
                               {errItem.tool}
                             </div>
-                            <div className="mt-0.5 line-clamp-2 text-[11px] text-muted-ink">
+                            <div className="mt-0.5 line-clamp-2 text-xs text-muted-ink">
                               {errItem.message}
                             </div>
                           </td>
                           <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-danger">
                             {errItem.count}
                           </td>
-                          <td className="whitespace-nowrap px-5 py-2.5 text-right font-mono text-[11px] tabular-nums text-muted-ink">
+                          <td className="whitespace-nowrap px-5 py-2.5 text-right font-mono text-xs tabular-nums text-muted-ink">
                             {formatTimestamp(errItem.lastAt)}
                           </td>
                         </tr>

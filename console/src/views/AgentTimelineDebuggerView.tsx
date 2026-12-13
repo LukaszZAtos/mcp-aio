@@ -560,7 +560,7 @@ export function AgentTimelineDebuggerView({
                         setFrameIndex(idx)
                       }}
                       title={`#${idx + 1}: ${fr.title}`}
-                      className={`px-2 py-1 text-[11px] font-mono tabular-nums rounded border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`px-2 py-1 text-xs font-mono tabular-nums rounded border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         active
                           ? 'bg-accent border-accent text-on-accent font-semibold'
                           : isErr
@@ -586,7 +586,7 @@ export function AgentTimelineDebuggerView({
               {/* Column 1: Active Step & Tool I/O */}
               <section className="lg:col-span-4 bg-surface border border-line rounded-lg p-5 space-y-4">
                 <div className="pb-3 border-b border-line space-y-1">
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-muted-ink">
+                  <p className="text-xs font-mono uppercase tracking-wider text-muted-ink">
                     {__t('krok-d5oxt3')}{safeFrameIdx + 1} · {FRAME_KIND_LABEL[currentFrame.kind]}
                   </p>
                   <h3 className="text-sm font-semibold text-ink break-words">
@@ -616,7 +616,7 @@ export function AgentTimelineDebuggerView({
                 {linkedApproval && (
                   <div className="p-3 rounded-md bg-warn-soft border border-warn text-xs space-y-1">
                     <p className="font-semibold">{__t('powiazany-wniosek-bramki-zgod-avbo7f')}{linkedApproval.id})</p>
-                    <p className="font-mono text-[11px]">
+                    <p className="font-mono text-xs">
                       {__t('stan-op6x5p')}{' '}{linkedApproval.status} {__t('ryzyko-afwyn2')}{' '}{linkedApproval.riskLevel} · sha256:
                       {linkedApproval.paramsHash.slice(0, 12)}
                     </p>
@@ -632,7 +632,7 @@ export function AgentTimelineDebuggerView({
                       <button
                         type="button"
                         onClick={() => void handleCopyText('args', currentFrame.argsText)}
-                        className="inline-flex items-center gap-1 text-[11px] text-muted-ink hover:text-ink cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs text-muted-ink hover:text-ink cursor-pointer"
                       >
                         {copiedBlock === 'args' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         {copiedBlock === 'args' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}
@@ -652,7 +652,7 @@ export function AgentTimelineDebuggerView({
                       <button
                         type="button"
                         onClick={() => void handleCopyText('output', currentFrame.outputText)}
-                        className="inline-flex items-center gap-1 text-[11px] text-muted-ink hover:text-ink cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs text-muted-ink hover:text-ink cursor-pointer"
                       >
                         {copiedBlock === 'output' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         {copiedBlock === 'output' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}
@@ -709,7 +709,7 @@ export function AgentTimelineDebuggerView({
                             </span>
                             {mem.changedInCurrentStep && (
                               <span
-                                className={`font-mono text-[11px] font-semibold shrink-0 ${
+                                className={`font-mono text-xs font-semibold shrink-0 ${
                                   mem.changeKind === 'deleted'
                                     ? 'text-danger'
                                     : 'text-ok'
@@ -719,10 +719,10 @@ export function AgentTimelineDebuggerView({
                               </span>
                             )}
                           </div>
-                          <p className="text-ink whitespace-pre-wrap break-words font-mono text-[11px]">
+                          <p className="text-ink whitespace-pre-wrap break-words font-mono text-xs">
                             {mem.valuePreview}
                           </p>
-                          <p className="text-[11px] text-muted-ink font-mono tabular-nums">
+                          <p className="text-xs text-muted-ink font-mono tabular-nums">
                             {__t('zrodlo-28ytmk')}{' '}{mem.source === 'trace_mutation' ? __t('mutacja-w-sesji-imhkw5') : __t('magazyn-trwaly-5plkmf')}
                             {tagsText ? __t('tagi-0-c95xut', { 0: tagsText }) : ''}
                           </p>
@@ -806,7 +806,7 @@ export function AgentTimelineDebuggerView({
                           </div>
                           <p className="text-ink line-clamp-1 mt-0.5">{item.title}</p>
                           {item.outputText && (
-                            <p className="font-mono text-[11px] text-muted-ink line-clamp-2 mt-1 break-all">
+                            <p className="font-mono text-xs text-muted-ink line-clamp-2 mt-1 break-all">
                               {item.outputText}
                             </p>
                           )}
@@ -834,7 +834,7 @@ export function AgentTimelineDebuggerView({
                             {__t('szczegoly-6bhmfz')}{' '}<ArrowUpRight className="w-3 h-3" />
                           </button>
                         </div>
-                        <p className="font-mono text-[11px] text-muted-ink">
+                        <p className="font-mono text-xs text-muted-ink">
                           {__t('waga-qs5nkt')}{' '}{ref.severity} {__t('pewnosc-mraaqj')}{' '}{ref.confidence} {__t('weryfikacja-ufftsk')}{' '}{ref.verificationStatus}
                         </p>
                         <div className="p-2.5 rounded bg-raised border border-line">
@@ -888,7 +888,7 @@ export function AgentTimelineDebuggerView({
                 <form onSubmit={(e) => void handleRunDojoReplay(e)} className="grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 rounded-lg bg-raised border border-line">
                   <div className="lg:col-span-6 space-y-3">
                     <div className="space-y-1">
-                      <label htmlFor="replay-branch-title" className="block text-[11px] font-medium text-ink">
+                      <label htmlFor="replay-branch-title" className="block text-xs font-medium text-ink">
                         {__t('nazwa-galezi-dojo-replay-punkt-fzwcc7')}{safeFrameIdx + 1})
                       </label>
                       <input
@@ -900,7 +900,7 @@ export function AgentTimelineDebuggerView({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="replay-prompt" className="block text-[11px] font-medium text-ink">
+                      <label htmlFor="replay-prompt" className="block text-xs font-medium text-ink">
                         {__t('zmodyfikowany-prompt-wejsciowy-dla-nowej-9jlg6y')}</label>
                       <textarea
                         id="replay-prompt"
@@ -911,7 +911,7 @@ export function AgentTimelineDebuggerView({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="replay-context" className="block text-[11px] font-medium text-ink">
+                      <label htmlFor="replay-context" className="block text-xs font-medium text-ink">
                         {__t('dodatkowy-kontekst-wskazowka-wstrzyknieta-w-mlgheu')}</label>
                       <input
                         id="replay-context"
@@ -927,7 +927,7 @@ export function AgentTimelineDebuggerView({
                   <div className="lg:col-span-6 space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label htmlFor="replay-skill" className="block text-[11px] font-medium text-ink">
+                        <label htmlFor="replay-skill" className="block text-xs font-medium text-ink">
                           {__t('przypiety-skill-qxkekq')}</label>
                         <select
                           id="replay-skill"
@@ -944,7 +944,7 @@ export function AgentTimelineDebuggerView({
                         </select>
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="replay-skill-ver" className="block text-[11px] font-medium text-ink">
+                        <label htmlFor="replay-skill-ver" className="block text-xs font-medium text-ink">
                           {__t('wersja-skilla-kpy5f1')}</label>
                         <input
                           id="replay-skill-ver"
@@ -959,7 +959,7 @@ export function AgentTimelineDebuggerView({
 
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label htmlFor="replay-max-steps" className="block text-[11px] font-medium text-ink">
+                        <label htmlFor="replay-max-steps" className="block text-xs font-medium text-ink">
                           {__t('limit-krokow-maxsteps-44qkcv')}</label>
                         <input
                           id="replay-max-steps"
@@ -975,7 +975,7 @@ export function AgentTimelineDebuggerView({
                         />
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="replay-token-budget" className="block text-[11px] font-medium text-ink">
+                        <label htmlFor="replay-token-budget" className="block text-xs font-medium text-ink">
                           {__t('budzet-tokenow-yvnj6i')}</label>
                         <input
                           id="replay-token-budget"
@@ -994,7 +994,7 @@ export function AgentTimelineDebuggerView({
                     </div>
 
                     <div className="space-y-1">
-                      <label htmlFor="replay-tool-groups" className="block text-[11px] font-medium text-ink">
+                      <label htmlFor="replay-tool-groups" className="block text-xs font-medium text-ink">
                         {__t('dostepne-grupy-narzedzi-mcp-oddzielone-1djuaq')}</label>
                       <input
                         id="replay-tool-groups"
@@ -1058,7 +1058,7 @@ export function AgentTimelineDebuggerView({
                           <p className="font-semibold text-ink">
                             {__t('oryginalna-galaz-przed-forkiem-po-eql3y7')}{activeFork.forkFrameIndex + 1})
                           </p>
-                          <p className="font-mono tabular-nums text-[11px] text-muted-ink">
+                          <p className="font-mono tabular-nums text-xs text-muted-ink">
                             {__t('status-k6dje7')}{' '}<strong>{activeFork.originalBranchOutcome.status}</strong> {__t('kroki-jr2xbe')}{' '}
                             {activeFork.originalBranchOutcome.totalStepsCount} {__t('tokeny-7hykz4')}{' '}
                             {activeFork.originalBranchOutcome.totalTokens} {__t('bledy-sqhgdg')}{' '}
@@ -1073,7 +1073,7 @@ export function AgentTimelineDebuggerView({
                           <p className="font-semibold text-ok">
                             {__t('nowa-galaz-dojo-replay-afsrhy')}{activeFork.replaySessionId})
                           </p>
-                          <p className="font-mono tabular-nums text-[11px] text-ok">
+                          <p className="font-mono tabular-nums text-xs text-ok">
                             {__t('status-k6dje7')}{' '}<strong>{activeFork.replayBranchOutcome.status}</strong> {__t('kroki-jr2xbe')}{' '}
                             {activeFork.replayBranchOutcome.totalStepsCount} {__t('tokeny-7hykz4')}{' '}
                             {activeFork.replayBranchOutcome.totalTokens} ({activeFork.comparison.tokenSavingsPct >= 0 ? `-${activeFork.comparison.tokenSavingsPct}%` : `+${Math.abs(activeFork.comparison.tokenSavingsPct)}%`}{__t('bledy-xtluil')}{' '}
@@ -1095,7 +1095,7 @@ export function AgentTimelineDebuggerView({
                               <button
                                 type="button"
                                 onClick={() => onNavigate('dojo', activeFork.liveDojoRunId!)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-accent hover:bg-accent text-on-accent text-[11px] font-mono cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-accent hover:bg-accent text-on-accent text-xs font-mono cursor-pointer"
                               >
                                 <ArrowUpRight className="w-3 h-3" />
                                 {__t('powiazany-run-dojo-9b6adq')}{' '}{activeFork.liveDojoRunId.slice(0, 14)}
@@ -1120,7 +1120,7 @@ export function AgentTimelineDebuggerView({
                                     sourceForkId: activeFork.id,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 px-3 py-1 rounded bg-accent hover:bg-accent text-on-accent text-[11px] font-medium cursor-pointer"
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer"
                               >
                                 <Play className="w-3 h-3" />
                                 {__t('uruchom-ten-fork-na-zywo-k6qy9c')}{' '}</button>
@@ -1131,20 +1131,20 @@ export function AgentTimelineDebuggerView({
                         <p className="text-ink">
                           {activeFork.comparison.divergenceAnalysis}
                         </p>
-                        <p className="font-mono text-[11px] text-muted-ink">
+                        <p className="font-mono text-xs text-muted-ink">
                           {__t('zmiany-parametrow-62yry9')}{' '}{activeFork.comparison.parameterChangesSummary.join(' · ')}
                         </p>
 
                         {Array.isArray(activeFork.inheritedMemoryKeys) && activeFork.inheritedMemoryKeys.length > 0 && (
                           <div className="pt-1">
-                            <span className="text-[11px] font-medium text-muted-ink block mb-1">
+                            <span className="text-xs font-medium text-muted-ink block mb-1">
                               {__t('odziedziczone-klucze-pamieci-w-punkcie-b3kh6x')}{activeFork.inheritedMemoryKeys.length}):
                             </span>
                             <div className="flex flex-wrap gap-1.5">
                               {activeFork.inheritedMemoryKeys.map((k) => (
                                 <code
                                   key={k}
-                                  className="px-1.5 py-0.5 rounded bg-raised text-[11px] font-mono text-ink"
+                                  className="px-1.5 py-0.5 rounded bg-raised text-xs font-mono text-ink"
                                 >
                                   {k}
                                 </code>
@@ -1155,9 +1155,9 @@ export function AgentTimelineDebuggerView({
 
                         {activeFork.modifiedConfig.optimizedPromptUsed && (
                           <details className="pt-1">
-                            <summary className="cursor-pointer text-[11px] font-medium text-ok hover:underline">
+                            <summary className="cursor-pointer text-xs font-medium text-ok hover:underline">
                               {__t('pokaz-zoptymalizowany-prompt-uzyty-przez-w2lj31')}</summary>
-                            <pre tabIndex={0} className="mt-2 p-3 rounded bg-raised text-ink text-[11px] font-mono whitespace-pre-wrap break-words max-h-52 overflow-y-auto">
+                            <pre tabIndex={0} className="mt-2 p-3 rounded bg-raised text-ink text-xs font-mono whitespace-pre-wrap break-words max-h-52 overflow-y-auto">
                               {activeFork.modifiedConfig.optimizedPromptUsed}
                             </pre>
                           </details>
@@ -1175,7 +1175,7 @@ export function AgentTimelineDebuggerView({
                                 {st.durationMs} ms · {st.tokens} tok
                               </span>
                             </div>
-                            <p className="font-mono text-[11px] text-ink whitespace-pre-wrap break-words">
+                            <p className="font-mono text-xs text-ink whitespace-pre-wrap break-words">
                               {st.outputExcerpt}
                             </p>
                           </div>

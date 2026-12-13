@@ -392,13 +392,13 @@ export const AgentCostAttributionView: React.FC<{
                     )}
                   </div>
                   <p className="text-xs leading-relaxed">{alert.message}</p>
-                  <div className="text-[11px] text-ink font-mono">
+                  <div className="text-xs text-ink font-mono">
                     {__t('zadania-wyzwalajace-v2l6vx')}{' '}{alert.triggeringTasks.join(' · ') || __t('biezace-obciazenie-dojo-tvwxhh')} {__t('rekomendacja-yhnfee')}{' '}{alert.recommendedMitigation}
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {alert.acknowledged ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ok font-mono text-[11px]">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ok font-mono text-xs">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{__t('potwierdzono-pmug61')}</span>
                     </span>
@@ -691,7 +691,7 @@ export const AgentCostAttributionView: React.FC<{
                                 {proj.projectName}
                               </span>
                               <span
-                                className={`font-mono text-[11px] uppercase px-2 py-0.5 rounded border ${
+                                className={`font-mono text-xs uppercase px-2 py-0.5 rounded border ${
                                   proj.status === 'budget_alert_triggered'
                                     ? 'border-danger/40 bg-danger/10 text-danger'
                                     : proj.status === 'approaching_threshold'
@@ -748,7 +748,7 @@ export const AgentCostAttributionView: React.FC<{
                               title={__t('prog-alertu-budzetowego-0-1-2hnvqs', { 0: proj.alertThresholdPct, 1: proj.alertTriggerUsd.toFixed(4) })}
                             />
                           </div>
-                          <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-muted-ink">
+                          <div className="flex items-center justify-between text-xs font-mono tabular-nums text-muted-ink">
                             <span>{__t('biezace-en0oae')}{proj.currentSpendUsd.toFixed(4)}</span>
                             <span>
                               {__t('prog-alertu-f1yg7i')}{proj.alertThresholdPct}%): ${proj.alertTriggerUsd.toFixed(4)}
@@ -762,7 +762,7 @@ export const AgentCostAttributionView: React.FC<{
 
                         {/* Planned Dojo Tasks for this Project */}
                         <div className="space-y-1.5 pt-1">
-                          <div className="text-[11px] font-mono uppercase tracking-wider text-muted-ink">
+                          <div className="text-xs font-mono uppercase tracking-wider text-muted-ink">
                             {__t('zaplanowane-zadania-dojo-svb68r')}{proj.plannedDojoTasksCount} {__t('zadan-a03348')}{' '}{proj.plannedRunsTotal} {__t('przebiegow-0isxaa')}{' '}</div>
                           <div className="space-y-1">
                             {proj.plannedTasks.map((task) => (
@@ -774,7 +774,7 @@ export const AgentCostAttributionView: React.FC<{
                                   <span className="font-medium text-ink">
                                     {task.taskTitle}
                                   </span>
-                                  <span className="font-mono text-[11px] text-muted-ink ml-2">
+                                  <span className="font-mono text-xs text-muted-ink ml-2">
                                     {task.agentId} · {task.model} · {task.complexityTier} · {task.source}
                                   </span>
                                 </div>
@@ -802,7 +802,7 @@ export const AgentCostAttributionView: React.FC<{
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">Project ID</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">Project ID</label>
                         <input
                           type="text"
                           value={planProjectId}
@@ -812,7 +812,7 @@ export const AgentCostAttributionView: React.FC<{
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('agent-wykonawczy-d3u2nm')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('agent-wykonawczy-d3u2nm')}</label>
                         <input
                           type="text"
                           value={planAgentId}
@@ -824,7 +824,7 @@ export const AgentCostAttributionView: React.FC<{
                     </div>
 
                     <div>
-                      <label className="block text-[11px] text-muted-ink mb-0.5">
+                      <label className="block text-xs text-muted-ink mb-0.5">
                         {__t('tytul-zaplanowanego-zadania-treningowego-audytow-a4nnjq')}</label>
                       <input
                         type="text"
@@ -838,7 +838,7 @@ export const AgentCostAttributionView: React.FC<{
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('model-07rbay')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('model-07rbay')}</label>
                         <select
                           value={planModel}
                           onChange={(e) => setPlanModel(e.target.value)}
@@ -851,7 +851,7 @@ export const AgentCostAttributionView: React.FC<{
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('liczba-runow-d3kz4p')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('liczba-runow-d3kz4p')}</label>
                         <input
                           type="number"
                           min={1}
@@ -862,7 +862,7 @@ export const AgentCostAttributionView: React.FC<{
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('tokeny-run-vbmtxl')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('tokeny-run-vbmtxl')}</label>
                         <input
                           type="number"
                           min={1000}
@@ -873,7 +873,7 @@ export const AgentCostAttributionView: React.FC<{
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('zlozonosc-obknre')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('zlozonosc-obknre')}</label>
                         <select
                           value={planComplexity}
                           onChange={(e) =>
@@ -912,7 +912,7 @@ export const AgentCostAttributionView: React.FC<{
 
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">Project ID</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">Project ID</label>
                         <input
                           type="text"
                           value={alertConfigProjectId}
@@ -922,7 +922,7 @@ export const AgentCostAttributionView: React.FC<{
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('limit-projektu-dguc77')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('limit-projektu-dguc77')}</label>
                         <input
                           type="number"
                           step="0.05"
@@ -934,7 +934,7 @@ export const AgentCostAttributionView: React.FC<{
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('prog-alertu-l15mtk')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('prog-alertu-l15mtk')}</label>
                         <input
                           type="number"
                           min="50"
@@ -1004,7 +1004,7 @@ export const AgentCostAttributionView: React.FC<{
                             <div className="font-mono font-medium text-ink">
                               {agent.agentId}
                             </div>
-                            <div className="text-[11px] text-muted-ink truncate max-w-[200px]">
+                            <div className="text-xs text-muted-ink truncate max-w-[200px]">
                               {agent.role} · {agent.dominantModel}
                             </div>
                           </td>
@@ -1018,14 +1018,14 @@ export const AgentCostAttributionView: React.FC<{
                             <div className="text-ink">
                               ${agent.allocatedBudgetUsd.toFixed(2)}
                             </div>
-                            <div className="text-[11px] text-muted-ink">
+                            <div className="text-xs text-muted-ink">
                               {agent.budgetUtilizationPct}%
                             </div>
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono tabular-nums text-ok">
                             ${agent.costPerVerifiedOutcomeUsd.toFixed(4)}
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-[11px]">
+                          <td className="py-2.5 px-3 font-mono text-xs">
                             {agent.roiJustificationStatus === 'over_budget_review' ? (
                               <span className="text-warn">
                                 {__t('przekroczony-budzet-rewizja-kg8al5')}</span>
@@ -1122,7 +1122,7 @@ export const AgentCostAttributionView: React.FC<{
                       {__t('zarzadzaj-alokacja-budzetu-usd-patch-3lirka')}</div>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('typ-celu-vyn4n5')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('typ-celu-vyn4n5')}</label>
                         <select
                           value={budgetTargetType}
                           onChange={(e) => setBudgetTargetType(e.target.value as 'agent' | 'project')}
@@ -1133,7 +1133,7 @@ export const AgentCostAttributionView: React.FC<{
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('id-celu-lfct6v')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('id-celu-lfct6v')}</label>
                         <input
                           type="text"
                           value={budgetTargetId}
@@ -1142,7 +1142,7 @@ export const AgentCostAttributionView: React.FC<{
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('budzet-usd-hp9oxy')}</label>
+                        <label className="block text-xs text-muted-ink mb-0.5">{__t('budzet-usd-hp9oxy')}</label>
                         <input
                           type="number"
                           step="0.05"
@@ -1154,7 +1154,7 @@ export const AgentCostAttributionView: React.FC<{
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] text-muted-ink mb-0.5">
+                      <label className="block text-xs text-muted-ink mb-0.5">
                         {__t('notatka-uzasadniajaca-przydzial-zasobow-hy9rq2')}</label>
                       <input
                         type="text"
@@ -1284,13 +1284,13 @@ export const AgentCostAttributionView: React.FC<{
                         <div className="font-medium text-ink">
                           {wf.workflowName}
                         </div>
-                        <div className="font-mono text-[11px] text-muted-ink">
+                        <div className="font-mono text-xs text-muted-ink">
                           {wf.workflowId} · {wf.kind}
                         </div>
                       </td>
                       <td className="py-2.5 px-3 font-mono">
                         <div className="text-ink">{wf.agentId}</div>
-                        <div className="text-[11px] text-muted-ink">{wf.projectId}</div>
+                        <div className="text-xs text-muted-ink">{wf.projectId}</div>
                       </td>
                       <td className="py-2.5 px-3 font-mono text-ink">
                         {wf.model}
@@ -1299,7 +1299,7 @@ export const AgentCostAttributionView: React.FC<{
                         <div className="text-ink font-medium">
                           {wf.tokensConsumed.toLocaleString()}
                         </div>
-                        <div className="text-[11px] text-muted-ink">{wf.shareOfTotalPct}{__t('calosci-chzmzs')}</div>
+                        <div className="text-xs text-muted-ink">{wf.shareOfTotalPct}{__t('calosci-chzmzs')}</div>
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-ink">
                         ${wf.costUsd.toFixed(4)}
@@ -1825,7 +1825,7 @@ export const KnowledgeVaultView: React.FC<{
                     <div className="text-xs text-ink mt-1 line-clamp-2">
                       {latest.summary}
                     </div>
-                    <div className="text-[11px] font-mono text-muted-ink mt-2 truncate tabular-nums">
+                    <div className="text-xs font-mono text-muted-ink mt-2 truncate tabular-nums">
                       {entry.slug} · {latest.verifiedByAgent} · SHA-256: {entry.latestSha256.slice(0, 12)}…
                     </div>
                   </button>
@@ -1886,7 +1886,7 @@ export const KnowledgeVaultView: React.FC<{
                     </button>
                   ))}
                 </div>
-                <span className="text-[11px] font-mono text-muted-ink tabular-nums">
+                <span className="text-xs font-mono text-muted-ink tabular-nums">
                   {__t('zatwierdzono-phn971')}{' '}{new Date(activeVersionRecord.committedAt).toLocaleString()} {__t('przez-whxf4k')}{' '}
                   <strong className="text-ink">
                     {activeVersionRecord.verifiedByAgent}
@@ -1897,13 +1897,13 @@ export const KnowledgeVaultView: React.FC<{
               {/* Cryptographic Provenance Metadata */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono">
                 <div className="p-2.5 rounded border border-line bg-raised">
-                  <div className="text-[11px] text-muted-ink">{__t('pieczec-sha-256-wersji-wr02yo')}{activeVersionRecord.versionId})</div>
+                  <div className="text-xs text-muted-ink">{__t('pieczec-sha-256-wersji-wr02yo')}{activeVersionRecord.versionId})</div>
                   <div className="text-ink break-all mt-0.5 tabular-nums">
                     {activeVersionRecord.contentSha256}
                   </div>
                 </div>
                 <div className="p-2.5 rounded border border-line bg-raised">
-                  <div className="text-[11px] text-muted-ink">{__t('poprzedni-skrot-lancucha-previousversionsha256-b7totl')}</div>
+                  <div className="text-xs text-muted-ink">{__t('poprzedni-skrot-lancucha-previousversionsha256-b7totl')}</div>
                   <div className="text-ink break-all mt-0.5 tabular-nums">
                     {activeVersionRecord.previousVersionSha256 ?? __t('genesis-v1-pierwszy-wpis-w-tyj2i1')}
                   </div>

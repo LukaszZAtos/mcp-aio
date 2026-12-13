@@ -613,7 +613,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <p className="text-lg font-semibold font-mono tabular-nums mt-0.5">
                 {overview.pinnedGroundersCount} / {overview.summaryStats.totalGrounders}
               </p>
-              <p className="text-[11px] text-muted-ink font-mono tabular-nums">
+              <p className="text-xs text-muted-ink font-mono tabular-nums">
                 {__t('obraz-za5atl')}{' '}{overview.summaryStats.byModality.image} · PDF: {overview.summaryStats.byModality.pdf} {__t('kod-4gid1i')}{' '}
                 {overview.summaryStats.byModality.code_snippet}
               </p>
@@ -624,7 +624,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <p className="text-lg font-semibold font-mono tabular-nums mt-0.5">
                 ~{overview.totalGrounderTokens} tok
               </p>
-              <p className="text-[11px] text-muted-ink font-mono tabular-nums">
+              <p className="text-xs text-muted-ink font-mono tabular-nums">
                 Kamera: {overview.summaryStats.bySourceChannel.camera_capture} {__t('schowek-3ox0zo')}{' '}
                 {overview.summaryStats.bySourceChannel.clipboard_paste}
               </p>
@@ -643,7 +643,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               >
                 {overview.summaryStats.averageAlignmentScorePct}%
               </p>
-              <p className="text-[11px] text-muted-ink font-mono tabular-nums">
+              <p className="text-xs text-muted-ink font-mono tabular-nums">
                 {__t('analizy-dryfu-r6typj')}{' '}{overview.summaryStats.totalDriftAnalyses} {__t('odchylenia-y9lgpw')}{' '}
                 {overview.summaryStats.flaggedDriftSessionsCount}
               </p>
@@ -654,7 +654,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <p className="text-lg font-semibold font-mono tabular-nums mt-0.5 text-accent">
                 {overview.summaryStats.reanchoredSessionsCount}
               </p>
-              <p className="text-[11px] text-muted-ink font-mono tabular-nums">
+              <p className="text-xs text-muted-ink font-mono tabular-nums">
                 {__t('przywrocone-kotwice-instrukcji-poczatkowej-tskxxu')}</p>
             </div>
           </div>
@@ -747,7 +747,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                     <ClipboardPaste className="w-3.5 h-3.5" />
                     {__t('pobierz-ze-schowka-vrbvsh')}{' '}</button>
                 </div>
-                <p className="text-[11px] text-muted-ink">
+                <p className="text-xs text-muted-ink">
                   {__t('obsluguje-bezposrednie-wklejanie-obrazow-zrzutow-v98kp2')}</p>
               </div>
             )}
@@ -785,7 +785,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                 </div>
 
                 {cameraError && (
-                  <p className="text-[11px] text-warn">{cameraError}</p>
+                  <p className="text-xs text-warn">{cameraError}</p>
                 )}
 
                 <video
@@ -797,7 +797,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                 <canvas ref={canvasRef} className="hidden" />
 
                 <div className="flex items-center justify-between gap-2 pt-1">
-                  <label className="text-[11px] text-muted-ink">
+                  <label className="text-xs text-muted-ink">
                     {__t('alternatywne-przechwycenie-z-aparatu-urzadzenia-3nsp5r')}</label>
                   <input
                     type="file"
@@ -853,7 +853,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
 
             {intakePreviewDataUrl && (
               <div className="p-2.5 rounded-md bg-raised border border-line space-y-1.5">
-                <span className="text-[11px] font-mono text-muted-ink block">
+                <span className="text-xs font-mono text-muted-ink block">
                   {__t('podglad-przechwyconego-obrazu-mygnkg')}{intakeFileName || 'capture.png'}):
                 </span>
                 <img
@@ -911,7 +911,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                     key={mod}
                     type="button"
                     onClick={() => setModalityFilter(mod)}
-                    className={`px-2 py-0.5 text-[11px] rounded transition-colors cursor-pointer ${
+                    className={`px-2 py-0.5 text-xs rounded transition-colors cursor-pointer ${
                       modalityFilter === mod
                         ? 'bg-raised text-on-accent font-medium'
                         : 'text-ink hover:bg-raised'
@@ -944,7 +944,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                         )}
                         <p className="font-semibold text-ink truncate">{g.title}</p>
                       </div>
-                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
                         {MODALITY_LABELS[g.modality]} · {CHANNEL_LABELS[g.sourceChannel]} · {g.fileName} · ~
                         {g.estimatedTokenCount} tok · SHA-256: {g.sha256Hash.slice(0, 10)}
                       </p>
@@ -954,7 +954,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                       <button
                         type="button"
                         onClick={() => void handleTogglePin(g.id)}
-                        className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded border transition-colors cursor-pointer ${
                           g.pinnedToActiveContext
                             ? 'bg-ok-soft border-ok text-ok'
                             : 'bg-raised border-line text-ink'
@@ -984,12 +984,12 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                   )}
 
                   {g.structuredFacts.length > 0 && (
-                    <p className="text-[11px] font-mono text-ink">
+                    <p className="text-xs font-mono text-ink">
                       {__t('kotwice-faktow-jwbbxj')}{' '}{g.structuredFacts.join(' · ')}
                     </p>
                   )}
 
-                  <pre tabIndex={0} className="p-2 rounded bg-raised border border-line font-mono text-[11px] text-ink whitespace-pre-wrap max-h-24 overflow-y-auto">
+                  <pre tabIndex={0} className="p-2 rounded bg-raised border border-line font-mono text-xs text-ink whitespace-pre-wrap max-h-24 overflow-y-auto">
                     {g.extractedGroundingText}
                   </pre>
                 </div>
@@ -1011,13 +1011,13 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               <button
                 type="button"
                 onClick={() => loadDriftPreset('hallucination_drift')}
-                className="px-2.5 py-1 text-[11px] rounded border border-warn/80 text-warn hover:bg-warn-soft/60 cursor-pointer"
+                className="px-2.5 py-1 text-xs rounded border border-warn/80 text-warn hover:bg-warn-soft/60 cursor-pointer"
               >
                 {__t('zaladuj-scenariusz-dryfu-halucynacji-61slur')}</button>
               <button
                 type="button"
                 onClick={() => loadDriftPreset('aligned_grounded')}
-                className="px-2.5 py-1 text-[11px] rounded border border-ok/80 text-ok hover:bg-ok-soft/60 cursor-pointer"
+                className="px-2.5 py-1 text-xs rounded border border-ok/80 text-ok hover:bg-ok-soft/60 cursor-pointer"
               >
                 {__t('zaladuj-scenariusz-zgodny-6lj9qu')}</button>
             </div>
@@ -1091,7 +1091,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-mono text-muted-ink">
+              <span className="text-xs font-mono text-muted-ink">
                 {__t('aktywny-skill-1pf01r')}{' '}{currentChosenSkill || 'default'} {__t('dozwolone-grupy-881y4w')}{' '}{currentAllowedGroups.join(', ')}
               </span>
               <button
@@ -1113,7 +1113,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                   <p className="text-xs font-semibold text-ink">
                     {__t('wynik-analizy-b3e8w9')}{' '}{activeDriftReport.runTitle}
                   </p>
-                  <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                  <p className="text-xs font-mono tabular-nums text-muted-ink">
                     {__t('raport-hsuphz')}{' '}{activeDriftReport.id} {__t('sprawdzono-uziemien-multi-modal-59r358')}{' '}
                     {activeDriftReport.pinnedGroundersCount} · {formatTimestamp(activeDriftReport.analyzedAt)}
                   </p>
@@ -1134,13 +1134,13 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               {/* 4 Calibrated Drift Scores */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                 <div className="p-2.5 rounded bg-raised border border-line">
-                  <span className="text-[11px] text-muted-ink block">{__t('zgodnosc-alignment-c75m8w')}</span>
+                  <span className="text-xs text-muted-ink block">{__t('zgodnosc-alignment-c75m8w')}</span>
                   <span className="text-base font-semibold font-mono tabular-nums">
                     {activeDriftReport.alignmentScorePct}%
                   </span>
                 </div>
                 <div className="p-2.5 rounded bg-raised border border-line">
-                  <span className="text-[11px] text-muted-ink block">{__t('ryzyko-halucynacji-e17phc')}</span>
+                  <span className="text-xs text-muted-ink block">{__t('ryzyko-halucynacji-e17phc')}</span>
                   <span
                     className={`text-base font-semibold font-mono tabular-nums ${
                       activeDriftReport.hallucinationRiskPct >= 40
@@ -1152,13 +1152,13 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                   </span>
                 </div>
                 <div className="p-2.5 rounded bg-raised border border-line">
-                  <span className="text-[11px] text-muted-ink block">{__t('utrzymanie-fokusu-r3xkwe')}</span>
+                  <span className="text-xs text-muted-ink block">{__t('utrzymanie-fokusu-r3xkwe')}</span>
                   <span className="text-base font-semibold font-mono tabular-nums">
                     {activeDriftReport.focusRetentionPct}%
                   </span>
                 </div>
                 <div className="p-2.5 rounded bg-raised border border-line">
-                  <span className="text-[11px] text-muted-ink block">{__t('adherencja-grounderow-wpvfcy')}</span>
+                  <span className="text-xs text-muted-ink block">{__t('adherencja-grounderow-wpvfcy')}</span>
                   <span className="text-base font-semibold font-mono tabular-nums">
                     {activeDriftReport.grounderAdherencePct}%
                   </span>
@@ -1168,7 +1168,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
               {/* Turn-by-Turn Alignment Timeline */}
               <div className="border border-line rounded-md overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-raised border-b border-line text-[11px] text-muted-ink">
+                  <thead className="bg-raised border-b border-line text-xs text-muted-ink">
                     <tr>
                       <th className="py-2 px-3 font-medium">{__t('krok-7keyi2')}</th>
                       <th className="py-2 px-3 font-medium">{__t('wejscie-sesji-wywolanie-bid7l9')}</th>
@@ -1180,10 +1180,10 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                     {activeDriftReport.turnByTurnDriftTimeline.map((turn) => (
                       <tr key={turn.stepIndex} className="hover:bg-raised/80">
                         <td className="py-2 px-3 font-mono tabular-nums text-muted-ink">#{turn.stepIndex}</td>
-                        <td className="py-2 px-3 font-mono text-[11px] text-ink">
+                        <td className="py-2 px-3 font-mono text-xs text-ink">
                           <div className="line-clamp-1">{turn.inputOrToolSummary}</div>
                           {turn.flaggedCategory && (
-                            <span className="text-[10px] text-danger">
+                            <span className="text-micro text-danger">
                               Flaga: {DRIFT_CATEGORY_LABELS[turn.flaggedCategory]}
                             </span>
                           )}
@@ -1222,17 +1222,17 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                           <span className="font-semibold text-ink">
                             {__t('krok-d5oxt3')}{dev.stepIndex}: {dev.title}
                           </span>
-                          <span className="font-mono text-[11px] text-danger shrink-0">
+                          <span className="font-mono text-xs text-danger shrink-0">
                             {dev.category} {__t('waga-ufnkp4')}{' '}{dev.severity}
                           </span>
                         </div>
-                        <p className="text-[11px] text-ink">
+                        <p className="text-xs text-ink">
                           <strong>{__t('naruszone-ograniczenie-instrukcji-t8w2ry')}</strong> {dev.violatedInstructionRule}
                         </p>
-                        <p className="text-[11px] font-mono text-muted-ink">
+                        <p className="text-xs font-mono text-muted-ink">
                           {__t('wejscie-50l6q5')}{' '}{dev.observedSessionInput}
                         </p>
-                        <p className="text-[11px] text-ok">
+                        <p className="text-xs text-ok">
                           <strong>{__t('rekomendacja-re-anchor-b6v4zn')}</strong> {dev.remediationAdvice}
                         </p>
                       </div>
@@ -1258,7 +1258,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                           setTimeout(() => setCopiedId(null), 1500)
                         }
                       }}
-                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                     >
                       {copiedId === activeDriftReport.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                       {copiedId === activeDriftReport.id ? __t('skopiowano-qkqmur') : __t('kopiuj-dyrektywe-a7estj')}
@@ -1276,7 +1276,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                     </button>
                   </div>
                 </div>
-                <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line font-mono text-[11px] text-ink whitespace-pre-wrap max-h-36 overflow-y-auto">
+                <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line font-mono text-xs text-ink whitespace-pre-wrap max-h-36 overflow-y-auto">
                   {activeDriftReport.correctiveReanchorPrompt}
                 </pre>
               </div>

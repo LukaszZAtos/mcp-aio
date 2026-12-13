@@ -453,10 +453,10 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     }`}
                   >
                     <p className="text-xs font-semibold line-clamp-2">{rep.title}</p>
-                    <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-1">
+                    <p className="text-xs font-mono tabular-nums text-muted-ink mt-1">
                       {__t('waga-ntey9p')}{' '}{rep.severity} {__t('pewnosc-jzrapn')}{' '}{rep.confidence} {__t('status-et0hdu')}{' '}{rep.verificationStatus}
                     </p>
-                    <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5 truncate">
+                    <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5 truncate">
                       {rep.id} {__t('sesja-gbu7mk')}{' '}{rep.sessionId} {__t('dowody-wbtpd0')}{' '}{rep.evidence.length}
                     </p>
                   </button>
@@ -486,7 +486,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                               setTimeout(() => setCopiedIdKey(null), 1500)
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line text-[11px] hover:bg-raised cursor-pointer"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-line text-xs hover:bg-raised cursor-pointer"
                         >
                           {copiedIdKey === 'reportId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                           {copiedIdKey === 'reportId' ? __t('skopiowano-qkqmur') : __t('kopiuj-id-p3z9f0')}
@@ -544,7 +544,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                               setTimeout(() => setCopiedIdKey(null), 1500)
                             }
                           }}
-                          className="inline-flex items-center gap-0.5 text-[11px] text-accent hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-0.5 text-xs text-accent hover:underline cursor-pointer"
                         >
                           {copiedIdKey === 'reportSessionId' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                           {copiedIdKey === 'reportSessionId' ? 'OK' : __t('kopiuj-wvoq9f')}
@@ -661,7 +661,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
                               <p className="text-xs font-semibold">{prop.title}</p>
-                              <p className="text-[11px] font-mono text-muted-ink mt-0.5">
+                              <p className="text-xs font-mono text-muted-ink mt-0.5">
                                 {__t('typ-vq1fj4')}{' '}{prop.kind} {__t('cel-nbq6ds')}{' '}{prop.targetName} {__t('stan-2um64k')}{' '}{prop.status}
                                 {prop.appliedVersionId ? ` (${prop.appliedVersionId})` : ''}
                               </p>
@@ -852,11 +852,11 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       <tr key={ev.id} className="hover:bg-raised align-top">
                         <td className="py-2.5 px-4 tabular-nums whitespace-nowrap text-muted-ink">
                           <span className="block">{ev.ts.slice(11, 19)}</span>
-                          <span className="text-[11px] text-muted-ink">{ev.id}</span>
+                          <span className="text-xs text-muted-ink">{ev.id}</span>
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <span className="font-semibold text-ink">{ev.tool ?? ev.kind}</span>
-                          <span className="block text-[11px] text-muted-ink">{ev.sessionId} · {ev.agent}</span>
+                          <span className="block text-xs text-muted-ink">{ev.sessionId} · {ev.agent}</span>
                         </td>
                         <td className={`py-2.5 px-3 whitespace-nowrap ${ev.status === 'error' ? 'text-danger font-semibold' : 'text-ok'}`}>
                           {ev.status}
@@ -917,31 +917,31 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
             {optimizerReport && (
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-line">
                 <div>
-                  <p className="text-[11px] text-muted-ink">{__t('zebrane-zdarzenia-sladow-wd87yu')}</p>
+                  <p className="text-xs text-muted-ink">{__t('zebrane-zdarzenia-sladow-wd87yu')}</p>
                   <p className="text-lg font-bold font-mono tabular-nums">
                     {optimizerReport.telemetrySummary.totalTraceEvents}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-muted-ink">{__t('duplikaty-petle-bledow-ijimd4')}</p>
+                  <p className="text-xs text-muted-ink">{__t('duplikaty-petle-bledow-ijimd4')}</p>
                   <p className="text-lg font-bold font-mono tabular-nums text-warn">
                     {optimizerReport.telemetrySummary.duplicateCallsDetected} / {optimizerReport.telemetrySummary.retryLoopsDetected}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-muted-ink">{__t('zmarnowane-tokeny-w-sladach-pl7afg')}</p>
+                  <p className="text-xs text-muted-ink">{__t('zmarnowane-tokeny-w-sladach-pl7afg')}</p>
                   <p className="text-lg font-bold font-mono tabular-nums text-danger">
                     {optimizerReport.telemetrySummary.totalWastedTokensInTraces.toLocaleString('pl-PL')} tok
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-muted-ink">{__t('srednia-redukcja-tokenow-3lkady')}</p>
+                  <p className="text-xs text-muted-ink">{__t('srednia-redukcja-tokenow-3lkady')}</p>
                   <p className="text-lg font-bold font-mono tabular-nums text-ok">
                     -{optimizerReport.telemetrySummary.avgProjectedTokenReductionPct}%
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-muted-ink">{__t('przyspieszenie-wykonania-18zeym')}</p>
+                  <p className="text-xs text-muted-ink">{__t('przyspieszenie-wykonania-18zeym')}</p>
                   <p className="text-lg font-bold font-mono tabular-nums text-accent">
                     -{optimizerReport.telemetrySummary.avgProjectedSpeedupPct}{__t('czasu-1kfdlo')}{' '}</p>
                 </div>
@@ -959,7 +959,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 {__t('optymalizuj-przyszly-prompt-na-bazie-zh4n3u')}</h3>
 
               <div className="space-y-1">
-                <label htmlFor="opt-prompt-input" className="block text-[11px] font-medium text-ink">
+                <label htmlFor="opt-prompt-input" className="block text-xs font-medium text-ink">
                   {__t('surowy-prompt-zadania-cqg29a')}</label>
                 <textarea
                   id="opt-prompt-input"
@@ -972,7 +972,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label htmlFor="opt-max-steps" className="block text-[11px] font-medium text-ink">
+                  <label htmlFor="opt-max-steps" className="block text-xs font-medium text-ink">
                     {__t('poczatkowy-limit-krokow-ptu4x2')}</label>
                   <input
                     id="opt-max-steps"
@@ -985,7 +985,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="opt-save-slug" className="block text-[11px] font-medium text-ink">
+                  <label htmlFor="opt-save-slug" className="block text-xs font-medium text-ink">
                     {__t('zapisz-jako-szablon-mcp-prompt-uk68nd')}</label>
                   <input
                     id="opt-save-slug"
@@ -1034,19 +1034,19 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 <div className="space-y-3">
                   <div className="grid grid-cols-3 gap-2 p-3 rounded-md bg-ok-soft/70 border border-ok-soft text-xs font-mono tabular-nums">
                     <div>
-                      <span className="text-[10px] text-muted-ink block">{__t('tokeny-przed-po-plz1dq')}</span>
+                      <span className="text-micro text-muted-ink block">{__t('tokeny-przed-po-plz1dq')}</span>
                       <strong>
                         {optResult.optimization.estimatedTokensBefore} ➔ {optResult.optimization.estimatedTokensAfter} (-{optResult.optimization.tokenSavingsPct}%)
                       </strong>
                     </div>
                     <div>
-                      <span className="text-[10px] text-muted-ink block">{__t('czas-przed-po-pnicu9')}</span>
+                      <span className="text-micro text-muted-ink block">{__t('czas-przed-po-pnicu9')}</span>
                       <strong>
                         {optResult.optimization.estimatedDurationMsBefore} ➔ {optResult.optimization.estimatedDurationMsAfter} ms (-{optResult.optimization.speedupPct}%)
                       </strong>
                     </div>
                     <div>
-                      <span className="text-[10px] text-muted-ink block">{__t('kroki-skill-j53bg6')}</span>
+                      <span className="text-micro text-muted-ink block">{__t('kroki-skill-j53bg6')}</span>
                       <strong>
                         max {optResult.optimization.recommendedMaxSteps} · {optResult.matchedSkill?.slug ?? 'auto'}
                       </strong>
@@ -1056,7 +1056,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     {optResult.optimization.optimizedPrompt}
                   </pre>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] text-muted-ink">
+                    <p className="text-xs text-muted-ink">
                       {optResult.optimization.qualityGainSummary}
                     </p>
                     <button
@@ -1143,12 +1143,12 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   <div key={dir.id} className="p-4 space-y-1.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-ink">{dir.title}</span>
-                      <span className="font-mono tabular-nums text-[11px] text-ok">
+                      <span className="font-mono tabular-nums text-xs text-ok">
                         -{dir.estimatedTokenSavingsPerRun} tok/run · -{dir.estimatedLatencySavingsMs} {__t('ms-dowody-qdn8e2')}{' '}{dir.evidenceTracesCount} {__t('sladow-pewnosc-f8uljp')}{' '}{dir.confidencePct}%
                       </span>
                     </div>
                     <p className="text-ink">{dir.ruleText}</p>
-                    <p className="text-[11px] text-muted-ink">{dir.rationale}</p>
+                    <p className="text-xs text-muted-ink">{dir.rationale}</p>
                   </div>
                 ))}
               </div>
@@ -1171,7 +1171,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         <p className="font-medium text-ink line-clamp-1">
                           {entry.originalPrompt}
                         </p>
-                        <p className="font-mono tabular-nums text-[11px] text-muted-ink">
+                        <p className="font-mono tabular-nums text-xs text-muted-ink">
                           {formatTimestamp(entry.createdAt)} · {entry.estimatedTokensBefore} ➔ {entry.estimatedTokensAfter} tok (-{entry.tokenSavingsPct}%) · maxSteps: {entry.recommendedMaxSteps} · skill: {entry.recommendedSkillSlug ?? 'auto'}
                         </p>
                       </div>
@@ -1188,15 +1188,15 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                             sourceLabel: __t('historia-optymalizatora-0-tok-ealkzx', { 0: entry.tokenSavingsPct }),
                           })
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-accent text-accent hover:bg-accent-soft cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-accent text-accent hover:bg-accent-soft cursor-pointer shrink-0"
                       >
                         <Play className="w-3 h-3" />
                         {__t('uzyj-w-poligonie-7muz86')}{' '}</button>
                     </div>
                     <details>
-                      <summary className="cursor-pointer text-[11px] text-muted-ink hover:underline">
+                      <summary className="cursor-pointer text-xs text-muted-ink hover:underline">
                         {__t('podglad-przepisanej-instrukcji-i5tu83')}{entry.appliedDirectiveIds.length} {__t('dyrektyw-i99m78')}{' '}{entry.injectedMemoryKeys.length} {__t('kotwic-pamieci-6wg7rd')}{' '}</summary>
-                      <pre tabIndex={0} className="mt-2 p-3 rounded bg-raised text-ink text-[11px] font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
+                      <pre tabIndex={0} className="mt-2 p-3 rounded bg-raised text-ink text-xs font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
                         {entry.optimizedPrompt}
                       </pre>
                     </details>

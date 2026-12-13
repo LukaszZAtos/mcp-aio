@@ -367,12 +367,12 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
             left: hover.xPx > width * 0.62 ? Math.max(8, hover.xPx - 180) : Math.min(width - 176, hover.xPx + 12),
           }}
         >
-          <div className="mb-1 border-b border-line pb-1 font-mono text-[11px] font-medium tabular-nums text-ink">
+          <div className="mb-1 border-b border-line pb-1 font-mono text-xs font-medium tabular-nums text-ink">
             {hover.date}
           </div>
           <div className="space-y-1">
             {hover.values.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-3 text-[11px]">
+              <div key={item.id} className="flex items-center justify-between gap-3 text-xs">
                 <span className="flex items-center gap-1.5 truncate text-ink">
                   <span
                     className="inline-block h-2 w-2 shrink-0 rounded-full"

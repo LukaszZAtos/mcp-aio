@@ -356,40 +356,40 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
         {data && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-line">
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">
+              <span className="text-xs text-muted-ink block">
                 {__t('sesje-treningowe-skille-6y3y3s')}</span>
               <span className="text-lg font-bold font-mono tabular-nums">
                 {data.totals.totalSessions} {__t('skille-w03fs9')}{' '}</span>
-              <span className="text-[11px] font-mono text-muted-ink block">
+              <span className="text-xs font-mono text-muted-ink block">
                 {data.totals.totalCheckpoints} {__t('punktow-kontrolnych-ewolucji-vkbup4')}{' '}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">
+              <span className="text-xs text-muted-ink block">
                 {__t('sredni-przyrost-skutecznosci-dojo-eval-v2svwc')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok flex items-center gap-1">
                 <TrendingUp className="w-4 h-4" /> +{data.totals.avgSuccessRateLiftPct}%
               </span>
-              <span className="text-[11px] font-mono text-muted-ink block">
+              <span className="text-xs font-mono text-muted-ink block">
                 {data.totals.verifiedRecoveriesCount} {__t('potwierdzonych-napraw-dojo-vadq5j')}{' '}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">
+              <span className="text-xs text-muted-ink block">
                 {__t('srednia-redukcja-kosztu-tokenow-gz4tto')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-accent flex items-center gap-1">
                 <TrendingDown className="w-4 h-4" /> -{data.totals.avgTokenReductionPct}%
               </span>
-              <span className="text-[11px] font-mono text-muted-ink block">
+              <span className="text-xs font-mono text-muted-ink block">
                 {__t('eliminacja-petli-retry-i-duplikatow-zkcj3h')}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">
+              <span className="text-xs text-muted-ink block">
                 {__t('zastosowane-korekty-parametrow-m3tyt4')}</span>
               <span className="text-lg font-bold font-mono tabular-nums">
                 {totalTweaksCount} {__t('zmian-9ecxw0')}{' '}</span>
-              <span className="text-[11px] font-mono text-muted-ink truncate block">
+              <span className="text-xs font-mono text-muted-ink truncate block">
                 {__t('kroki-483se1')}{' '}{data.totals.parameterTweakCounts.maxSteps} {__t('budzet-men2t0')}{' '}{data.totals.parameterTweakCounts.maxTokenBudget} {__t('grupy-0gmjdt')}{' '}{data.totals.parameterTweakCounts.allowedToolGroups}
               </span>
             </div>
@@ -513,7 +513,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
           <div className="grid grid-cols-2 md:grid-cols-6 gap-3 pt-2 border-t border-line">
             <div>
-              <label htmlFor="ckpt-steps-before" className="block text-[11px] font-mono text-muted-ink mb-1">
+              <label htmlFor="ckpt-steps-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('maxsteps-przed-po-3w8p0j')}</label>
               <div className="flex items-center gap-1">
                 <input
@@ -535,7 +535,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             </div>
 
             <div>
-              <label htmlFor="ckpt-budget-before" className="block text-[11px] font-mono text-muted-ink mb-1">
+              <label htmlFor="ckpt-budget-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('budzet-tok-przed-po-3dvlui')}</label>
               <div className="flex items-center gap-1">
                 <input
@@ -557,7 +557,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             </div>
 
             <div>
-              <label htmlFor="ckpt-dur-before" className="block text-[11px] font-mono text-muted-ink mb-1">
+              <label htmlFor="ckpt-dur-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('timeout-ms-przed-po-ujn34n')}</label>
               <div className="flex items-center gap-1">
                 <input
@@ -579,7 +579,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             </div>
 
             <div>
-              <label htmlFor="ckpt-ver-before" className="block text-[11px] font-mono text-muted-ink mb-1">
+              <label htmlFor="ckpt-ver-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('wersja-skilla-przed-po-oxxsz8')}</label>
               <div className="flex items-center gap-1">
                 <input
@@ -601,7 +601,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             </div>
 
             <div>
-              <label htmlFor="ckpt-sr-before" className="block text-[11px] font-mono text-muted-ink mb-1">
+              <label htmlFor="ckpt-sr-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('skutecznosc-przed-po-8r8i89')}</label>
               <div className="flex items-center gap-1">
                 <input
@@ -623,7 +623,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             </div>
 
             <div>
-              <label htmlFor="ckpt-tok-before" className="block text-[11px] font-mono text-muted-ink mb-1">
+              <label htmlFor="ckpt-tok-before" className="block text-xs font-mono text-muted-ink mb-1">
                 {__t('sr-tokeny-przed-po-67rou6')}</label>
               <div className="flex items-center gap-1">
                 <input
@@ -696,7 +696,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             <h3 className="text-sm font-semibold">
               {__t('sciezki-treningowe-skilli-n26nrw')}{data?.sessions.length ?? 0})
             </h3>
-            <span className="text-[11px] font-mono text-muted-ink">Dojo → Checkpoint</span>
+            <span className="text-xs font-mono text-muted-ink">Dojo → Checkpoint</span>
           </div>
 
           {loading ? (
@@ -728,17 +728,17 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                         <span className="text-sm font-semibold block truncate">
                           {sess.skillName}
                         </span>
-                        <span className="text-[11px] font-mono text-muted-ink block truncate">
+                        <span className="text-xs font-mono text-muted-ink block truncate">
                           skill:{sess.skillSlug} · {sess.initialVersion} → {sess.latestVersion}
                         </span>
                       </div>
-                      <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-ok/15 text-ok shrink-0">
+                      <span className="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-ok/15 text-ok shrink-0">
                         +{sess.netSuccessRateLiftPct}{__t('skutecznosci-3m4zh5')}{' '}</span>
                     </div>
 
                     {/* Success Rate Progress Bar */}
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px] font-mono">
+                      <div className="flex items-center justify-between text-xs font-mono">
                         <span className="text-muted-ink">
                           {__t('skutecznosc-r8lve9')}{' '}{sess.initialSuccessRatePct}% →{' '}
                           <strong className="text-ok">
@@ -768,7 +768,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] font-mono text-muted-ink">
+                    <div className="flex items-center justify-between text-xs font-mono text-muted-ink">
                       <span>{sess.checkpointsCount} checkpoint(y)</span>
                       <span className="truncate">
                         {__t('parametry-pl76ek')}{' '}{Array.isArray(sess.tweakedParameters) ? sess.tweakedParameters.join(', ') : ''}
@@ -836,7 +836,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                             x={-8}
                             y={4}
                             textAnchor="end"
-                            className="fill-ok text-[10px] font-mono"
+                            className="fill-ok text-micro font-mono"
                           >
                             {t.value}%
                           </text>
@@ -850,7 +850,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                           x={d3Trajectory.innerWidth + 8}
                           y={t.y + 4}
                           textAnchor="start"
-                          className="fill-accent text-[10px] font-mono"
+                          className="fill-accent text-micro font-mono"
                         >
                           {Math.round(t.value)}t
                         </text>
@@ -902,7 +902,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                               x={node.x}
                               y={d3Trajectory.innerHeight + 18}
                               textAnchor="middle"
-                              className="fill-ink text-[10px] font-mono font-semibold"
+                              className="fill-ink text-micro font-mono font-semibold"
                             >
                               {node.checkpointNumber === 0
                                 ? __t('bazowy-0-xhom2y', { 0: node.version })
@@ -955,10 +955,10 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-accent/15 text-accent">
+                    <span className="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-accent/15 text-accent">
                       {selectedCheckpoint.id}
                     </span>
-                    <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-raised text-ink">
+                    <span className="px-2 py-0.5 text-xs font-mono rounded bg-raised text-ink">
                       {FAILURE_CATEGORY_LABELS[selectedCheckpoint.failureCategory]}
                     </span>
                     <span className="text-xs font-mono text-muted-ink">
@@ -999,14 +999,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       <AlertTriangle className="w-3.5 h-3.5" />
                       {__t('stan-przed-pnhw6s')}{selectedCheckpoint.failedRunStatus.toUpperCase()})
                     </span>
-                    <span className="text-[11px] font-mono text-muted-ink">
+                    <span className="text-xs font-mono text-muted-ink">
                       {selectedCheckpoint.fromSkillVersion} · {selectedCheckpoint.failedRunId ?? 'run-before'}
                     </span>
                   </div>
-                  <p className="text-[11px] font-mono text-danger bg-danger-soft/70 p-2 rounded">
+                  <p className="text-xs font-mono text-danger bg-danger-soft/70 p-2 rounded">
                     {__t('skutecznosc-r8lve9')}{' '}{selectedCheckpoint.metricsBefore.successRatePct}{__t('bledy-narzedzi-wnhgdw')}{' '}{selectedCheckpoint.metricsBefore.toolErrorsCount}
                   </p>
-                  <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-ink pt-1">
+                  <div className="flex flex-wrap items-center justify-between text-xs font-mono text-ink pt-1">
                     <span>maxSteps: {selectedCheckpoint.beforeParams.maxSteps}</span>
                     <span>{__t('sr-tokeny-swqzrf')}{' '}{selectedCheckpoint.metricsBefore.avgTokensUsed}</span>
                     <span>{__t('czas-k7yvpi')}{' '}{(selectedCheckpoint.metricsBefore.avgDurationMs / 1000).toFixed(1)}s</span>
@@ -1016,7 +1016,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 {/* Arrow Transition */}
                 <div className="md:col-span-1 flex flex-col items-center justify-center py-2 text-accent">
                   <ArrowRight className="w-5 h-5" />
-                  <span className="text-[10px] font-mono font-semibold mt-1">
+                  <span className="text-micro font-mono font-semibold mt-1">
                     {selectedCheckpoint.parameterTweaks.length} korekt
                   </span>
                 </div>
@@ -1028,15 +1028,15 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       {__t('stan-po-ai7l4e')}{selectedCheckpoint.recoveryRunStatus.toUpperCase()})
                     </span>
-                    <span className="text-[11px] font-mono text-muted-ink">
+                    <span className="text-xs font-mono text-muted-ink">
                       {selectedCheckpoint.toSkillVersion} · {selectedCheckpoint.recoveryRunId ?? 'run-after'}
                     </span>
                   </div>
-                  <div className="p-2 rounded bg-ok-soft/70 text-[11px] font-mono text-ok flex items-center justify-between">
+                  <div className="p-2 rounded bg-ok-soft/70 text-xs font-mono text-ok flex items-center justify-between">
                     <span>{__t('skutecznosc-r8lve9')}{' '}{selectedCheckpoint.metricsAfter.successRatePct}% (+{selectedCheckpoint.successRateLiftPct}%)</span>
                     <span>{__t('tokeny-122hca')}{selectedCheckpoint.tokenReductionPct}%</span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-ink pt-1">
+                  <div className="flex flex-wrap items-center justify-between text-xs font-mono text-ink pt-1">
                     <span>maxSteps: {selectedCheckpoint.afterParams.maxSteps}</span>
                     <span>{__t('sr-tokeny-swqzrf')}{' '}{selectedCheckpoint.metricsAfter.avgTokensUsed}</span>
                     <span>{__t('czas-k7yvpi')}{' '}{(selectedCheckpoint.metricsAfter.avgDurationMs / 1000).toFixed(1)}s</span>
@@ -1047,14 +1047,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               {/* Failure Symptom & Root Cause Analysis */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-warn font-semibold">
+                  <span className="text-xs font-mono uppercase tracking-wider text-warn font-semibold">
                     {__t('diagnoza-niepowodzenia-failure-symptom-fla8ys')}</span>
                   <p className="text-xs text-ink leading-relaxed">
                     {selectedCheckpoint.failureSymptom}
                   </p>
                 </div>
                 <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-accent font-semibold">
+                  <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
                     {__t('przyczyna-zrodlowa-i-mechanizm-naprawy-eo4aaa')}</span>
                   <p className="text-xs text-ink leading-relaxed">
                     {selectedCheckpoint.rootCauseAnalysis}
@@ -1069,14 +1069,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     <Sliders className="w-3.5 h-3.5 text-accent" />
                     {__t('dostrojone-parametry-agenta-0zbyal')}{selectedCheckpoint.parameterTweaks.length})
                   </h4>
-                  <span className="text-[11px] font-mono text-muted-ink">
+                  <span className="text-xs font-mono text-muted-ink">
                     {__t('porownanie-konfiguracji-uruchomieniowej-przed-i-ixoqwd')}</span>
                 </div>
 
                 <div className="overflow-x-auto border border-line rounded-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-line bg-raised text-[11px] font-mono text-muted-ink">
+                      <tr className="border-b border-line bg-raised text-xs font-mono text-muted-ink">
                         <th className="py-2.5 px-3">{__t('parametr-agenta-t7h0yh')}</th>
                         <th className="py-2.5 px-3">{__t('wartosc-przed-yeqr8r')}</th>
                         <th className="py-2.5 px-3">{__t('wartosc-po-vlux8j')}</th>
@@ -1091,7 +1091,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                             <span className="font-mono font-semibold text-ink block">
                               {tweak.param}
                             </span>
-                            <span className="text-[11px] text-muted-ink block">
+                            <span className="text-xs text-muted-ink block">
                               {tweak.label}
                             </span>
                           </td>
@@ -1127,7 +1127,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       {__t('diff-instrukcji-skill-md-wspjxs')}{selectedCheckpoint.fromSkillVersion} → {selectedCheckpoint.toSkillVersion})
                     </span>
                     {skillDiff && (
-                      <span className="font-mono text-[11px] text-muted-ink">
+                      <span className="font-mono text-xs text-muted-ink">
                         (+{skillDiff.addedLines} / -{skillDiff.removedLines} {__t('linii-62y4yd')}{' '}</span>
                     )}
                   </button>
@@ -1158,7 +1158,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                                   : 'text-muted-ink'
                             }`}
                           >
-                            <span className="w-12 shrink-0 text-right text-[10px] text-ink select-none">
+                            <span className="w-12 shrink-0 text-right text-micro text-ink select-none">
                               {line.lineNumberOld ?? ' '} : {line.lineNumberNew ?? ' '}
                             </span>
                             <span className="w-3 shrink-0 select-none font-bold">

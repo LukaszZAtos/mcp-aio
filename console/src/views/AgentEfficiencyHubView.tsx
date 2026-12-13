@@ -450,54 +450,54 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         {summary && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3 border-t border-line">
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">{__t('wdrozone-filary-efektywnosci-p2nga3')}</span>
+              <span className="text-xs text-muted-ink block">{__t('wdrozone-filary-efektywnosci-p2nga3')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ok">
                 {summary.totalPillarsActive} {__t('10-aktywnych-3g24r9')}{' '}</span>
-              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
+              <span className="block text-micro font-mono tabular-nums text-muted-ink">
                 {summary.totalEfficiencyInvocations} {__t('wywolan-lacznie-lk8xqm')}{' '}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">{__t('zaoszczedzone-tokeny-kontekstu-b4gro8')}</span>
+              <span className="text-xs text-muted-ink block">{__t('zaoszczedzone-tokeny-kontekstu-b4gro8')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ink">
                 {summary.totalTokensSavedByHub.toLocaleString('pl-PL')} tok
               </span>
-              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
+              <span className="block text-micro font-mono tabular-nums text-muted-ink">
                 {__t('szkielety-symboli-pakowacz-fuzzy-patch-xax1ng')}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">{__t('unikniete-bledy-i-petle-agentow-7psd0f')}</span>
+              <span className="text-xs text-muted-ink block">{__t('unikniete-bledy-i-petle-agentow-7psd0f')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-accent">
                 {summary.totalPreventedAgentFailures} {__t('awarii-8agg7g')}{' '}</span>
-              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
+              <span className="block text-micro font-mono tabular-nums text-muted-ink">
                 Dry-Run + Auto-Repair JSON + Grounding
               </span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">{__t('rejestr-hipotez-dead-ends-vv5rtz')}</span>
+              <span className="text-xs text-muted-ink block">{__t('rejestr-hipotez-dead-ends-vv5rtz')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ink">
                 {summary.confirmedHypothesesCount} potw. · {summary.refutedDeadEndsBlocked} obalonych
               </span>
-              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
+              <span className="block text-micro font-mono tabular-nums text-muted-ink">
                 {__t('blokada-powtarzania-slepych-uliczek-i52g84')}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">{__t('uziemienie-referencji-grounding-r5gc4y')}</span>
+              <span className="text-xs text-muted-ink block">{__t('uziemienie-referencji-grounding-r5gc4y')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ok">
                 {summary.averageGroundingScorePct}% prawdy
               </span>
-              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
+              <span className="block text-micro font-mono tabular-nums text-muted-ink">
                 {__t('weryfikacja-sciezek-i-narzedzi-mcp-vyf4uh')}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">Deduplikacja Idempotentna</span>
+              <span className="text-xs text-muted-ink block">Deduplikacja Idempotentna</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ink">
                 {summary.idempotencyDeduplicatedReplays} {__t('powtorzen-6yazjp')}{' '}</span>
-              <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
+              <span className="block text-micro font-mono tabular-nums text-muted-ink">
                 {summary.activeCheckpointQueuesCount} {__t('aktywne-kursory-wznowien-n99c0a')}{' '}</span>
             </div>
           </div>
@@ -536,7 +536,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-line bg-raised text-[11px] font-semibold text-muted-ink">
+              <tr className="border-b border-line bg-raised text-xs font-semibold text-muted-ink">
                 <th className="py-2.5 px-3 font-mono">#</th>
                 <th className="py-2.5 px-3">{__t('filar-efektywnosci-i-narzedzie-mcp-dpohfp')}</th>
                 <th className="py-2.5 px-3">{__t('zidentyfikowana-bariera-pracy-agenta-audyt-33ahjx')}</th>
@@ -563,7 +563,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     </td>
                     <td className="py-2.5 px-3">
                       <p className="font-semibold text-ink">{p.title}</p>
-                      <p className="text-[11px] font-mono text-accent">
+                      <p className="text-xs font-mono text-accent">
                         {p.mcpToolName} · {p.apiEndpoint}
                       </p>
                     </td>
@@ -572,7 +572,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     </td>
                     <td className="py-2.5 px-3 text-ink max-w-xs">
                       <p>{p.implementedMechanism}</p>
-                      <p className="text-[11px] text-ok font-medium mt-0.5">
+                      <p className="text-xs text-ok font-medium mt-0.5">
                         → {p.measurableImpact}
                       </p>
                     </td>
@@ -580,7 +580,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       <span className="block font-semibold text-ink">
                         {p.tokensSavedTotal.toLocaleString('pl-PL')} tok
                       </span>
-                      <span className="text-[11px] text-ok">
+                      <span className="text-xs text-ok">
                         {p.preventedFailuresTotal} {__t('uniknietych-awarii-1i89ub')}{p.usageCount}×)
                       </span>
                     </td>
@@ -663,7 +663,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 <FileCode2 className="w-3.5 h-3.5 text-accent" />
                 {__t('testuj-rozmyte-latanie-kodu-z-t8c6wv')}{' '}</h4>
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('sciezka-docelowa-6k07f0')}</label>
                 <input
                   type="text"
@@ -673,7 +673,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('zawartosc-pliku-z-glebokimi-wcieciami-yvo4yz')}</label>
                 <textarea
                   rows={4}
@@ -684,7 +684,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-ink mb-1">
+                  <label className="block text-xs font-medium text-ink mb-1">
                     {__t('szukany-blok-bez-wciec-dryf-a6q9e7')}</label>
                   <textarea
                     rows={3}
@@ -694,7 +694,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-ink mb-1">
+                  <label className="block text-xs font-medium text-ink mb-1">
                     {__t('nowy-blok-zastepujacy-qvapqh')}</label>
                   <textarea
                     rows={3}
@@ -724,12 +724,12 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     {fpResult.indentationHealed ? __t('tak-a1mahj') : __t('nie-onp4l3')}
                   </span>
                 </div>
-                <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap text-[11px] text-ink">
+                <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap text-xs text-ink">
                   {fpResult.diffPreview}
                 </pre>
                 <div>
-                  <span className="text-[11px] text-muted-ink block mb-1">{__t('wynikowy-kod-po-wyrownaniu-wciec-825xgt')}</span>
-                  <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap text-[11px] text-ok">
+                  <span className="text-xs text-muted-ink block mb-1">{__t('wynikowy-kod-po-wyrownaniu-wciec-825xgt')}</span>
+                  <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap text-xs text-ok">
                     {fpResult.repairedContentExcerpt}
                   </pre>
                 </div>
@@ -743,7 +743,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[240px]">
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('wybierz-lub-wpisz-sciezke-pliku-hx6mno')}</label>
                 <div className="flex gap-2">
                   <input
@@ -783,7 +783,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     {__t('redukcja-tokenow-043ud1')}{skelResult.compressionRatioPct}% ({skelResult.originalEstimatedTokens.toLocaleString('pl-PL')} tok → {skelResult.skeletonEstimatedTokens.toLocaleString('pl-PL')} tok)
                   </span>
                 </div>
-                <pre tabIndex={0} className="p-3 rounded bg-surface border border-line max-h-64 overflow-y-auto font-mono text-[11px] text-ink whitespace-pre-wrap">
+                <pre tabIndex={0} className="p-3 rounded bg-surface border border-line max-h-64 overflow-y-auto font-mono text-xs text-ink whitespace-pre-wrap">
                   {skelResult.skeletonText}
                 </pre>
               </div>
@@ -796,7 +796,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('tozsamosc-agenta-mfqhem')}</label>
                 <input
                   type="text"
@@ -806,7 +806,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('krok-1-fs-read-sciezka-6fgpme')}</label>
                 <input
                   type="text"
@@ -816,7 +816,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('krok-2-fs-edit-test-zfzzd3')}</label>
                 <input
                   type="text"
@@ -862,7 +862,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                         {st.targetPath ? `(${st.targetPath})` : ''} — {st.reason}
                       </div>
                       <span
-                        className={`font-mono text-[11px] font-semibold ${
+                        className={`font-mono text-xs font-semibold ${
                           st.verdict === 'ready'
                             ? 'text-ok'
                             : 'text-warn'
@@ -883,7 +883,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('tytul-hipotezy-diagnostycznej-49p2x9')}</label>
                 <input
                   type="text"
@@ -893,7 +893,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('zaobserwowany-fakt-observation-80lddx')}</label>
                 <input
                   type="text"
@@ -903,7 +903,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('tresc-hipotezy-do-weryfikacji-fchswd')}</label>
                 <input
                   type="text"
@@ -914,7 +914,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               </div>
               <div className="flex items-end gap-2">
                 <div className="flex-1">
-                  <label className="block text-[11px] font-medium text-ink mb-1">
+                  <label className="block text-xs font-medium text-ink mb-1">
                     {__t('status-weryfikacji-a8pqgr')}</label>
                   <select
                     value={hypStatus}
@@ -945,11 +945,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 >
                   <div className="space-y-1 max-w-3xl">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-muted-ink">{h.id}</span>
+                      <span className="font-mono text-xs text-muted-ink">{h.id}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-semibold text-ink">{h.title}</span>
                       <span
-                        className={`font-mono text-[11px] font-semibold ${
+                        className={`font-mono text-xs font-semibold ${
                           h.status === 'confirmed'
                             ? 'text-ok'
                             : h.status === 'refuted'
@@ -971,13 +971,13 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     <button
                       type="button"
                       onClick={() => void handleUpdateHypothesisStatus(h.id, 'confirmed')}
-                      className="px-2 py-1 text-[11px] rounded border border-ok text-ok cursor-pointer"
+                      className="px-2 py-1 text-xs rounded border border-ok text-ok cursor-pointer"
                     >
                       {__t('potwierdz-l52fep')}</button>
                     <button
                       type="button"
                       onClick={() => void handleUpdateHypothesisStatus(h.id, 'refuted')}
-                      className="px-2 py-1 text-[11px] rounded border border-danger text-danger cursor-pointer"
+                      className="px-2 py-1 text-xs rounded border border-danger text-danger cursor-pointer"
                     >
                       {__t('obal-zablokuj-petle-lo127c')}</button>
                   </div>
@@ -992,7 +992,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[240px]">
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('zapytanie-kontekstowe-przeszukuje-jednoczesnie-v-xbtbpr')}</label>
                 <input
                   type="text"
@@ -1002,7 +1002,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 />
               </div>
               <div className="w-44">
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('twardy-limit-tokenow-zu9wgo')}</label>
                 <input
                   type="number"
@@ -1032,7 +1032,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     {__t('wykorzystanie-budzetu-8kl3n3')}{' '}{packResult.totalTokensUsed} / {packResult.maxTokenBudget} tok ({packResult.budgetUtilizationPct}%)
                   </span>
                 </div>
-                <pre tabIndex={0} className="p-3 rounded bg-surface border border-line whitespace-pre-wrap font-mono text-[11px] text-ink">
+                <pre tabIndex={0} className="p-3 rounded bg-surface border border-line whitespace-pre-wrap font-mono text-xs text-ink">
                   {packResult.compiledContextMarkdown}
                 </pre>
               </div>
@@ -1044,7 +1044,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         {activeTab === 'anti_hallucination_grounding' && (
           <div className="space-y-4">
             <div>
-              <label className="block text-[11px] font-medium text-ink mb-1">
+              <label className="block text-xs font-medium text-ink mb-1">
                 {__t('szkic-planu-lub-odpowiedzi-agenta-luvy87')}</label>
               <textarea
                 rows={3}
@@ -1084,7 +1084,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       {__t('potwierdzone-referencje-yknfme')}{groundResult.verifiedReferences.length})
                     </span>
                     {groundResult.verifiedReferences.map((r, i) => (
-                      <div key={`ver-${i}`} className="font-mono text-[11px]">
+                      <div key={`ver-${i}`} className="font-mono text-xs">
                         ✓ [{r.refType}] {r.rawReference}
                       </div>
                     ))}
@@ -1094,7 +1094,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       {__t('wykryte-halucynacje-i-podpowiedzi-6bhe9a')}{groundResult.hallucinatedReferences.length})
                     </span>
                     {groundResult.hallucinatedReferences.map((r, i) => (
-                      <div key={`hal-${i}`} className="font-mono text-[11px] text-danger">
+                      <div key={`hal-${i}`} className="font-mono text-xs text-danger">
                         ✕ [{r.refType}] &quot;{r.rawReference}&quot; → sugerowane: <strong>{r.closestValidSuggestion}</strong>
                       </div>
                     ))}
@@ -1110,7 +1110,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('prompt-podzadania-do-klasyfikacji-kosztowo-0sz2qz')}</label>
                 <input
                   type="text"
@@ -1171,7 +1171,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         {activeTab === 'malformed_json_auto_repair' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="space-y-3">
-              <label className="block text-[11px] font-medium text-ink">
+              <label className="block text-xs font-medium text-ink">
                 {__t('uszkodzony-payload-json-z-odpowiedzi-cr966l')}</label>
               <textarea
                 rows={6}
@@ -1199,7 +1199,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     {__t('zastosowane-reguly-4aoz5x')}{jsonRepairResult.repairsApplied.length}): {jsonRepairResult.repairsApplied.join(', ')}
                   </span>
                 </div>
-                <pre tabIndex={0} className="p-3 rounded bg-surface border border-line whitespace-pre-wrap text-[11px] text-ok">
+                <pre tabIndex={0} className="p-3 rounded bg-surface border border-line whitespace-pre-wrap text-xs text-ok">
                   {jsonRepairResult.repairedJsonString}
                 </pre>
               </div>
@@ -1212,7 +1212,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('tytul-kolejki-wsadowej-z-kursorem-xj8j0j')}</label>
                 <input
                   type="text"
@@ -1222,7 +1222,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('lista-elementow-do-przetworzenia-oddzielona-tbia4i')}</label>
                 <input
                   type="text"
@@ -1266,7 +1266,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       {q.nextPendingItem ?? __t('ukonczono-gg9ur4')}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+                  <div className="flex flex-wrap gap-1.5 font-mono text-xs">
                     {q.items.map((it) => (
                       <span
                         key={`${q.queueId}-${it.index}`}
@@ -1291,7 +1291,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('klucz-idempotentnosci-operacji-idempotency-key-ql3qfj')}</label>
                 <input
                   type="text"
@@ -1301,7 +1301,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-ink mb-1">
+                <label className="block text-xs font-medium text-ink mb-1">
                   {__t('chronione-narzedzie-ze-skutkiem-ubocznym-r9ylrx')}</label>
                 <input
                   type="text"

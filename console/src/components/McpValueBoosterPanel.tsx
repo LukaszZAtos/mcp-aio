@@ -339,7 +339,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <p className="text-xs text-muted-ink">{__t('01-02-schematy-i-samonaprawa-7mo7gy')}</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1 text-ok">
             {sum?.avgToolClarityScorePct ?? 0}{__t('klarownosci-5tp3ke')}{' '}</p>
-          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
+          <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
             Uleczone: {sum?.healedToolsCount ?? 0} {__t('oszczedzone-retry-oqs9xj')}{sum?.totalTurnsSavedByRecovery ?? 0} {__t('tur-8przxs')}{' '}</p>
         </div>
 
@@ -348,7 +348,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <p className="text-lg font-bold font-mono tabular-nums mt-1 text-accent">
             -{((sum?.totalCompactionTokensSaved ?? 0) + (sum?.totalPipelineTokensSaved ?? 0)).toLocaleString()} tok.
           </p>
-          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
+          <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
             Rollbacki: {sum?.rolledBackTransactionsCount ?? 0} {__t('potoki-ptc-5c4qur')}{' '}{sum?.batchPipelinesExecutedCount ?? 0}
           </p>
         </div>
@@ -357,7 +357,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <p className="text-xs text-muted-ink">06. Firewall Prompt Injection</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1 text-warn">
             {sum?.injectionThreatsBlockedCount ?? 0} {__t('zagrozen-zablok-4vlrne')}{' '}</p>
-          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
+          <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
             {__t('skany-ladunkow-zewnetrznych-6d4j2t')}{' '}{sum?.injectionScansCount ?? 0}
           </p>
         </div>
@@ -366,7 +366,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <p className="text-xs text-muted-ink">07–08. Blast Radius i Router</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1">
             {sum?.blastRadiusAnalysesCount ?? 0} {__t('analiz-ggde35')}{' '}{sum?.lethalTrifectaClampsCount ?? 0} {__t('odciec-vffyvu')}{' '}</p>
-          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
+          <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
             {__t('wysokie-ryzyko-zmian-wp0omn')}{' '}{sum?.highRiskBlastCount ?? 0} · Trasy: {sum?.semanticRoutesCount ?? 0}
           </p>
         </div>
@@ -375,7 +375,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <p className="text-xs text-muted-ink">{__t('09-10-watchdog-i-kontrakty-hq8sxx')}</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1 text-ok">
             {sum?.deadlocksAutoHealedCount ?? 0} {__t('uzdrowien-1cxnel')}{' '}{sum?.contractChecksCount ?? 0} {__t('audytow-1bc4c2')}{' '}</p>
-          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
+          <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
             {__t('wykryte-dryfy-kontraktow-widuvy')}{' '}{sum?.contractDriftsDetectedCount ?? 0}
           </p>
         </div>
@@ -457,7 +457,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   <tr key={item.toolName} className="hover:bg-raised/70">
                     <td className="py-3 px-4 align-top font-mono font-semibold whitespace-nowrap">
                       {item.toolName}
-                      <span className="block text-[11px] font-normal text-muted-ink">
+                      <span className="block text-xs font-normal text-muted-ink">
                         {__t('grupa-pydrny')}{' '}{item.group} · ~{item.estimatedSchemaTokens} tok.
                       </span>
                     </td>
@@ -564,7 +564,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                     </span>
                   </div>
                   <p className="text-ink">{d.rootCauseSummary}</p>
-                  <div className="p-2.5 rounded bg-raised border border-line font-mono text-[11px] space-y-1">
+                  <div className="p-2.5 rounded bg-raised border border-line font-mono text-xs space-y-1">
                     <p className="text-accent">
                       {__t('rekomendowane-nastepne-narzedzie-i2jgea')}{' '}{d.suggestedNextTool}
                     </p>
@@ -655,7 +655,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         </div>
                       )}
                     </div>
-                    <p className="font-mono text-[11px] text-muted-ink">
+                    <p className="font-mono text-xs text-muted-ink">
                       {__t('pliki-8tfrr4')}{tx.files.length}): {tx.files.map((f) => f.relativePath).join(', ')}
                     </p>
                     {tx.resolutionSummary && (
@@ -735,7 +735,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         <span>{copiedId === pkt.id ? __t('skopiowano-qkqmur') : __t('kopiuj-markdown-pw1mdk')}</span>
                       </button>
                     </div>
-                    <pre tabIndex={0} className="p-3 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto max-h-64 whitespace-pre-wrap">
+                    <pre tabIndex={0} className="p-3 rounded bg-raised text-ink font-mono text-xs overflow-x-auto max-h-64 whitespace-pre-wrap">
                       {pkt.compactBriefMarkdown}
                     </pre>
                   </div>
@@ -796,7 +796,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       {pipe.stepOutputs.map((st) => (
                         <div
                           key={st.stepIndex}
-                          className="p-2.5 rounded border border-line bg-raised font-mono text-[11px]"
+                          className="p-2.5 rounded border border-line bg-raised font-mono text-xs"
                         >
                           <p className="font-semibold">
                             #{st.stepIndex} {st.toolName} ({st.status} · {st.durationMs} ms)
@@ -866,11 +866,11 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       {__t('zredagowane-sekcje-djeerf')}{' '}{scan.redactedSpansCount} · {formatTimestamp(scan.scannedAt)}
                     </span>
                   </div>
-                  <p className="font-mono text-[11px] text-warn">
+                  <p className="font-mono text-xs text-warn">
                     {__t('wykryte-wektory-7dq3fn')}{scan.detectedThreats.length > 0 ? scan.detectedThreats.join(', ') : __t('brak-czysty-fxuxya')}
                     {scan.lethalTrifectaDetected ? ' · [LETHAL-TRIFECTA EXFILTRATION]' : ''}
                   </p>
-                  <pre tabIndex={0} className="p-2.5 rounded bg-raised border border-line font-mono text-[11px] whitespace-pre-wrap">
+                  <pre tabIndex={0} className="p-2.5 rounded bg-raised border border-line font-mono text-xs whitespace-pre-wrap">
                     {scan.sanitizedPayload}
                   </pre>
                 </div>
@@ -928,10 +928,10 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         {__t('poziom-ryzyka-k7l2xp')}{b.riskTier.toUpperCase()} ({b.blastScore}/100)
                       </span>
                     </div>
-                    <p className="text-ink font-mono text-[11px]">
+                    <p className="text-ink font-mono text-xs">
                       {__t('zalezne-moduly-f430vi')}{b.dependentModules.length}): {b.dependentModules.slice(0, 6).join(', ') || __t('brak-vgti7p')}
                     </p>
-                    <p className="text-muted-ink font-mono text-[11px]">
+                    <p className="text-muted-ink font-mono text-xs">
                       {__t('rekomendowane-testy-h9m4tb')}{b.recommendedVerificationCommands.join(' · ')}
                     </p>
                   </div>
@@ -997,7 +997,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   </div>
                   <p className="text-ink">{rt.rationale}</p>
                   {rt.clampedForbiddenGroups.length > 0 && (
-                    <p className="font-mono text-[11px] text-warn">
+                    <p className="font-mono text-xs text-warn">
                       {__t('odciete-grupy-lethal-trifecta-guard-t5sgda')}{' '}{rt.clampedForbiddenGroups.join(', ')}
                     </p>
                   )}
@@ -1045,7 +1045,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       <span className="font-mono text-muted-ink">{formatTimestamp(ws.scannedAt)}</span>
                     </div>
                     {ws.circularDeadlocksDetected.map((c, idx) => (
-                      <p key={idx} className="font-mono text-[11px] text-warn">
+                      <p key={idx} className="font-mono text-xs text-warn">
                         [{c.projectName}{__t('cykl-hfsssv')}{' '}{c.cycleAgentIds.join(' -> ')} · {c.brokenEdgeDescription}
                       </p>
                     ))}
@@ -1098,7 +1098,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       {ck.findings.slice(0, 8).map((f, idx) => (
                         <div
                           key={idx}
-                          className="p-2.5 rounded border border-line bg-raised font-mono text-[11px]"
+                          className="p-2.5 rounded border border-line bg-raised font-mono text-xs"
                         >
                           <span
                             className={

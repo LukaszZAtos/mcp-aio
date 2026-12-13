@@ -147,7 +147,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             <Flame className="h-4 w-4 text-warn" />
             <h3 className="text-sm font-semibold text-ink">
               {__t('dojo-task-prioritizer-silnik-priorytetyzacji-lrit5x')}</h3>
-            <span className="rounded border border-accent/70 bg-accent/60 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
+            <span className="rounded border border-accent/70 bg-accent/60 px-2 py-0.5 font-mono text-xs font-semibold text-accent">
               Bellman TD Q-Learning (α={overview.rlHyperparameters.learningRateAlpha}, γ={overview.rlHyperparameters.discountFactorGamma})
             </span>
           </div>
@@ -187,7 +187,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-[11px] text-ok underline hover:text-ok"
+            className="text-xs text-ok underline hover:text-ok"
           >
             {__t('zamknij-0pdbt5')}</button>
         </div>
@@ -196,47 +196,47 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded border border-line-strong bg-raised/70 p-3">
-          <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+          <div className="text-xs uppercase tracking-wider text-muted-ink">
             {__t('otagowane-zadania-wysokiego-priorytetu-r91um6')}</div>
           <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-warn">
             {overview.summaryStats.highPriorityTaggedTasksCount}
             <span className="text-xs font-normal text-muted-ink">
               / {overview.prioritizedQueue.length} {__t('zadan-w-kolejce-g7xtmd')}{' '}</span>
           </div>
-          <div className="mt-1 text-[11px] text-muted-ink">
+          <div className="mt-1 text-xs text-muted-ink">
             {__t('podniesione-strumienie-ir54vh')}{' '}{overview.summaryStats.elevatedWorkstreamsCount}
           </div>
         </div>
 
         <div className="rounded border border-line-strong bg-raised/70 p-3">
-          <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+          <div className="text-xs uppercase tracking-wider text-muted-ink">
             Przeprocesowane Epizody RL
           </div>
           <div className="mt-1 font-mono text-lg font-semibold text-accent">
             {overview.summaryStats.totalRlEpisodesProcessed}
           </div>
-          <div className="mt-1 text-[11px] text-muted-ink">
+          <div className="mt-1 text-xs text-muted-ink">
             {__t('rozwiazane-waskie-gardla-jsjc92')}{' '}{overview.summaryStats.totalBottlenecksResolvedHistorically}
           </div>
         </div>
 
         <div className="rounded border border-line-strong bg-raised/70 p-3">
-          <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+          <div className="text-xs uppercase tracking-wider text-muted-ink">
             {__t('redukcja-czasu-oczekiwania-lead-time-3rtwgn')}</div>
           <div className="mt-1 font-mono text-lg font-semibold text-ok">
             -{overview.summaryStats.estimatedLeadTimeReductionPct}%
           </div>
-          <div className="mt-1 text-[11px] text-muted-ink">
+          <div className="mt-1 text-xs text-muted-ink">
             {__t('sr-wynik-rl-czolowki-kolejki-7crwu8')}{' '}{overview.summaryStats.averageTopQueueQValue} {__t('pkt-s37xrc')}{' '}</div>
         </div>
 
         <div className="rounded border border-line-strong bg-raised/70 p-3">
-          <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+          <div className="text-xs uppercase tracking-wider text-muted-ink">
             {__t('lider-archetypu-q-table-sbzdl4')}</div>
           <div className="mt-1 font-mono text-sm font-semibold text-accent truncate">
             {overview.qTable[0]?.label ?? '—'}
           </div>
-          <div className="mt-1 font-mono text-[11px] text-ok">
+          <div className="mt-1 font-mono text-xs text-ok">
             Q = {overview.qTable[0]?.qValueScore.toFixed(1) ?? '0.0'} / 100
           </div>
         </div>
@@ -250,7 +250,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             <h4 className="text-xs font-semibold uppercase tracking-wider text-ink">
               {__t('kolejka-wykonawcza-uszeregowana-wg-rl-s071cx')}{overview.prioritizedQueue.length})
             </h4>
-            <span className="text-[11px] text-muted-ink">
+            <span className="text-xs text-muted-ink">
               {__t('kolejnosc-wykonania-1-najwyzszy-wplyw-g8mkqx')}</span>
           </div>
 
@@ -258,7 +258,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-line-strong bg-raised text-[11px] uppercase tracking-wider text-muted-ink">
+                  <tr className="border-b border-line-strong bg-raised text-xs uppercase tracking-wider text-muted-ink">
                     <th className="px-2.5 py-2">#</th>
                     <th className="px-2.5 py-2">{__t('zadanie-strumien-pracy-cquym0')}</th>
                     <th className="px-2.5 py-2">Odblokowania</th>
@@ -284,17 +284,17 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                         <td className="px-2.5 py-2.5">
                           <div className="flex items-center gap-1.5">
                             <span className="font-medium text-ink">{item.title}</span>
-                            <span className="rounded border border-line-strong bg-raised px-1.5 py-0.5 font-mono text-[10px] text-muted-ink">
+                            <span className="rounded border border-line-strong bg-raised px-1.5 py-0.5 font-mono text-micro text-muted-ink">
                               {item.agentIdOrOwner}
                             </span>
                           </div>
-                          <div className="mt-0.5 text-[11px] text-muted-ink">
+                          <div className="mt-0.5 text-xs text-muted-ink">
                             {item.rationale}
                           </div>
                         </td>
-                        <td className="px-2.5 py-2.5 font-mono text-[11px] text-ink">
+                        <td className="px-2.5 py-2.5 font-mono text-xs text-ink">
                           <div>{__t('strumienie-rrvfbm')}{' '}{item.downstreamDependentsCount}</div>
-                          <div className="text-[10px] text-muted-ink">
+                          <div className="text-micro text-muted-ink">
                             {__t('blokery-d58sed')}{' '}{item.unresolvedBlockerMessagesCount}
                           </div>
                         </td>
@@ -309,7 +309,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                         </td>
                         <td className="px-2.5 py-2.5">
                           <div className="flex flex-wrap items-center gap-1">
-                            <span className="rounded border border-line-strong bg-raised px-1.5 py-0.5 font-mono text-[10px] text-muted-ink">
+                            <span className="rounded border border-line-strong bg-raised px-1.5 py-0.5 font-mono text-micro text-muted-ink">
                               {item.previousPriority} →{' '}
                               <strong
                                 className={
@@ -326,7 +326,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                             {item.assignedHighPriorityTags.map((tag) => (
                               <span
                                 key={tag}
-                                className="inline-flex items-center gap-0.5 rounded border border-warn/70 bg-warn/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-warn"
+                                className="inline-flex items-center gap-0.5 rounded border border-warn/70 bg-warn/70 px-1.5 py-0.5 font-mono text-micro font-semibold text-warn"
                               >
                                 <Tag className="h-2.5 w-2.5" />
                                 {tag}
@@ -361,7 +361,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                       Q = {entry.qValueScore.toFixed(1)}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted-ink">
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-micro text-muted-ink">
                     <span>
                       {__t('skutecznosc-r8lve9')}{' '}<strong className="text-ink">{entry.historicalSuccessRatePct}%</strong> ({entry.bottlenecksResolvedCount} {__t('odblokowan-s21ie0')}{' '}{entry.historicalRunsCount} {__t('runow-7cezcn')}{' '}</span>
                     <span className="font-mono text-warn">{entry.assignedHighPriorityTag}</span>
@@ -379,12 +379,12 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-accent">
                 {__t('zarejestruj-sygnal-nagrody-rl-z-l6fyst')}</h4>
-              <span className="font-mono text-[10px] text-muted-ink">TD Update</span>
+              <span className="font-mono text-micro text-muted-ink">TD Update</span>
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">{__t('zadanie-z-kolejki-lbwz0c')}</span>
+                <span className="text-xs text-muted-ink">{__t('zadanie-z-kolejki-lbwz0c')}</span>
                 <select
                   value={selectedWorkstreamId}
                   onChange={(e) => setSelectedWorkstreamId(e.target.value)}
@@ -399,7 +399,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
               </label>
 
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">{__t('archetyp-zadania-6mjdwr')}</span>
+                <span className="text-xs text-muted-ink">{__t('archetyp-zadania-6mjdwr')}</span>
                 <select
                   value={selectedArchetypeId}
                   onChange={(e) => setSelectedArchetypeId(e.target.value)}
@@ -416,7 +416,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
 
             <div className="grid grid-cols-3 gap-2">
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">{__t('rezultat-yewrga')}</span>
+                <span className="text-xs text-muted-ink">{__t('rezultat-yewrga')}</span>
                 <select
                   value={outcome}
                   onChange={(e) => {
@@ -432,7 +432,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
               </label>
 
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">{__t('odblokowane-strumienie-ufwk87')}</span>
+                <span className="text-xs text-muted-ink">{__t('odblokowane-strumienie-ufwk87')}</span>
                 <input
                   type="number"
                   min={0}
@@ -444,7 +444,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
               </label>
 
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">{__t('zuzyte-tokeny-fy1gme')}</span>
+                <span className="text-xs text-muted-ink">{__t('zuzyte-tokeny-fy1gme')}</span>
                 <input
                   type="number"
                   min={10}

@@ -207,6 +207,7 @@ const McpFleetOverviewView = lazy(() =>
 
 import { ResourceNotificationToasts } from './components/ResourceNotificationToasts'
 import { AgentStateSyncBar } from './components/AgentStateSyncBar'
+import { CommandPalette } from './components/CommandPalette'
 
 interface NavItem {
   id: NavSection
@@ -295,6 +296,10 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeId>(() => readTheme())
   const [lang, setLangState] = useState<Lang>(() => readLang())
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [paletteKeys, setPaletteKeys] = useState(false)
+  // `g` waits for the next key, the way a vim user expects.
+  const goPendingRef = useRef(false)
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null)
   const [overviewLoading, setOverviewLoading] = useState(false)
@@ -334,11 +339,42 @@ export default function App() {
     setPhosphor((current) => PHOSPHORS[(PHOSPHORS.indexOf(current) + 1) % PHOSPHORS.length]!)
   }
 
-  // `c` swaps the phosphor, the way the `main` site does.
+  // `c` swaps the phosphor, the way the `main` site does. Cmd/Ctrl+K opens the
+  // palette, `?` lists the shortcuts and `g` + a letter jumps to a route.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      const typing = target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteKeys(false)
+        setPaletteOpen((open) => !open)
+        return
+      }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === '?') {
+        e.preventDefault()
+        setPaletteKeys(true)
+        setPaletteOpen(true)
+        return
+      }
+      if (goPendingRef.current) {
+        goPendingRef.current = false
+        const letter = e.key.toLowerCase()
+        const hit = NAV_ITEMS.find((item) => item.id.startsWith(letter))
+        if (hit) {
+          e.preventDefault()
+          handleNavigate(hit.id)
+        } else if (letter === 'm') {
+          e.preventDefault()
+          handleNavigate('product')
+        }
+        return
+      }
+      if (e.key.toLowerCase() === 'g') {
+        goPendingRef.current = true
+        return
+      }
       if (e.key.toLowerCase() === 'c') {
         setPhosphor((current) => PHOSPHORS[(PHOSPHORS.indexOf(current) + 1) % PHOSPHORS.length]!)
       }
@@ -449,6 +485,14 @@ export default function App() {
   }
 
   function handleNavigate(nextSection: NavSection, entityId?: string, draft?: DojoRunPrefillDraft) {
+    // The route lives in the URL, so a link opens the same screen.
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.set('view', nextSection)
+      window.history.replaceState(null, '', url)
+    } catch {
+      // No history object means the route stays in memory.
+    }
     setSection(nextSection)
     setSelectedEntityId(entityId ?? null)
     if (draft) {
@@ -501,10 +545,7 @@ export default function App() {
                 </button>
               </>
             ) : (
-              <p className="text-lead text-ph-dim">
-                {t('app.connecting')}
-                <span className="cursor-block ml-1" aria-hidden="true" />
-              </p>
+              <p className="text-lead text-ph-dim">{t('app.connecting')}</p>
             )}
           </div>
           <div className="tube-layer tube-scanlines" aria-hidden="true" />
@@ -530,7 +571,6 @@ export default function App() {
 
   return (
     <div className="relative flex min-h-screen bg-void text-ph">
-      <div className="screen-lines" aria-hidden="true" />
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
         <div
@@ -542,7 +582,7 @@ export default function App() {
 
       {/* Left Sidebar Navigation (256px) */}
       <aside
-                  className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r-2 border-ph-faint bg-glass transition-transform lg:sticky lg:inset-y-auto lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[232px] shrink-0 flex-col border-r-2 border-ph-faint bg-glass transition-transform lg:sticky lg:inset-y-auto lg:top-0 lg:h-screen lg:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -566,29 +606,34 @@ export default function App() {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3" aria-label={t('app.navLabel')}>
+        {/* A 232px rail with 30px rows. Each label is the short route name and
+            never clipped: the full name is the tooltip and the route title. */}
+        <nav className="flex-1 space-y-0 overflow-y-auto px-2 py-2" aria-label={t('app.navLabel')}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
             const active = section === item.id
             const showApprovalCount = item.id === 'approvals' && pendingApprovals > 0
+            const full = t(item.labelKey)
             return (
               <button
                 key={item.id}
                 type="button"
                 data-nav-id={item.id}
+                title={full}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => handleNavigate(item.id)}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-body transition-colors ${
+                className={`flex h-[30px] w-full cursor-pointer items-center justify-between gap-2 px-2 text-left text-label font-medium transition-colors ${
                   active
                     ? 'bg-ph text-ph-ink [text-shadow:none]'
                     : 'text-ph-dim hover:bg-ph/15 hover:text-ph'
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t(item.labelKey)}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 whitespace-nowrap">{t(`navShort.${item.id}` as CatalogKey)}</span>
                 </span>
                 {showApprovalCount && (
-                  <span className="font-mono tabular-nums text-body text-ph-ink">
+                  <span className="font-mono tabular-nums text-xs text-ph-ink">
                     {pendingApprovals}
                   </span>
                 )}
@@ -675,7 +720,8 @@ export default function App() {
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* 1-row Top Bar: Breadcrumb + 1 Contextual Primary Action */}
-        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b-2 border-ph-faint bg-glass-2/70 px-4 sm:px-6">
+        <header className="route-header flex h-14 shrink-0 items-center justify-between gap-4 border-b-2 border-ph-faint bg-glass-2/70 px-4 sm:px-6">
+          <span className="route-scanlines" aria-hidden="true" />
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -688,7 +734,7 @@ export default function App() {
             <div className="flex min-w-0 items-center gap-2 text-body">
               <span className="hidden text-ph-dim sm:inline">MCP-AIO</span>
               <span className="hidden text-ph-faint sm:inline" aria-hidden="true">/</span>
-              <h1 className="truncate text-lead uppercase tracking-wide">{t(currentNav.labelKey)}</h1>
+              <h1 className="truncate text-h1 uppercase tracking-wide">{t(currentNav.labelKey)}</h1>
               <span className="leader hidden sm:block" aria-hidden="true" />
             </div>
           </div>
@@ -882,6 +928,21 @@ export default function App() {
           )}
           </Suspense>
         </main>
+
+        <CommandPalette
+          open={paletteOpen}
+          showKeys={paletteKeys}
+          items={NAV_ITEMS.map((item) => ({
+            id: item.id,
+            label: t(item.labelKey),
+            short: t(`navShort.${item.id}` as CatalogKey),
+          }))}
+          onSelect={(id) => {
+            setPaletteOpen(false)
+            handleNavigate(id as NavSection)
+          }}
+          onClose={() => setPaletteOpen(false)}
+        />
 
         <SettingsModal
           open={settingsOpen}

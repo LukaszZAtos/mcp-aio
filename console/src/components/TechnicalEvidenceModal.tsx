@@ -326,7 +326,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                       `${effectiveTrace?.id ?? subject.traceId ?? 'step'} (${subject.sessionId})`,
                     )
                   }
-                  className="inline-flex items-center gap-1 text-[11px] text-accent hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs text-accent hover:underline cursor-pointer"
                 >
                   {copiedField === 'ids' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                   {copiedField === 'ids' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}
@@ -335,13 +335,13 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
               <p className="font-mono font-semibold break-all text-ink">
                 {effectiveTrace?.id ?? subject.traceId ?? __t('krok-0-lgcn5v', { 0: subject.stepIndex ?? 1 })}
               </p>
-              <p className="font-mono text-[11px] text-muted-ink break-all">{subject.sessionId}</p>
+              <p className="font-mono text-xs text-muted-ink break-all">{subject.sessionId}</p>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line space-y-1">
               <span className="text-muted-ink block">{__t('narzedzie-komponent-rylg0p')}</span>
               <p className="font-mono font-semibold break-all text-ink">{effectiveTool}</p>
-              <p className="font-mono text-[11px] text-muted-ink">
+              <p className="font-mono text-xs text-muted-ink">
                 Agent: {effectiveTrace?.agent ?? 'mcp-runner'}
               </p>
             </div>
@@ -357,7 +357,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
               >
                 {effectiveStatus === 'error' ? __t('error-blad-wykonania-66cr14') : __t('0-potwierdzony-slad-hm73zy', { 0: effectiveStatus })}
               </p>
-              <p className="font-mono text-[11px] text-muted-ink">
+              <p className="font-mono text-xs text-muted-ink">
                 {subject.truncated ? __t('wyjscie-kroku-skrocone-inline-mv0nxk') : __t('pelny-zapis-sladu-3ehcej')}
               </p>
             </div>
@@ -368,7 +368,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                 {effectiveDurationMs !== null && effectiveDurationMs !== undefined ? `${effectiveDurationMs} ms` : '—'} ·{' '}
                 {effectiveTokens !== null && effectiveTokens !== undefined ? `${effectiveTokens} tok` : '—'}
               </p>
-              <p className="font-mono tabular-nums text-[11px] text-muted-ink">
+              <p className="font-mono tabular-nums text-xs text-muted-ink">
                 {__t('rozmiar-wyjscia-wtdkeb')}{' '}
                 {effectiveTrace?.outputChars !== undefined
                   ? `${effectiveTrace.outputChars.toLocaleString('pl-PL')} zn.`
@@ -499,7 +499,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                 <p className="text-muted-ink">{__t('odczytywanie-pelnych-linii-artefaktu-y1ss36')}{' '}{selectedArtifactId}…</p>
               ) : artifactSlice ? (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-ink">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-ink">
                     <span>
                       ID: <strong className="text-ink">{artifactSlice.artifact.id}</strong> ·
                       SHA-256: {artifactSlice.artifact.sha256.slice(0, 16)}{__t('linie-kpdfl9')}{' '}{artifactSlice.offsetLine}–
@@ -568,7 +568,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
 
                   {grepResult ? (
                     <div className="space-y-2">
-                      <p className="text-[11px] font-mono text-ok">
+                      <p className="text-xs font-mono text-ok">
                         {__t('wyniki-wyszukiwania-wzorca-01efge')}{grepResult.pattern}&quot;: {grepResult.totalMatches} {__t('trafien-umpabu')}{' '}</p>
                       <div className="max-h-60 overflow-y-auto divide-y divide-line-strong rounded-md bg-raised text-ink p-3 font-mono text-xs">
                         {grepResult.matches.length === 0 ? (

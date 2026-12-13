@@ -588,7 +588,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold truncate">{sbx.name}</span>
                         <span
-                          className={`text-[11px] font-mono px-1.5 py-0.5 rounded ${
+                          className={`text-xs font-mono px-1.5 py-0.5 rounded ${
                             sbx.profile === 'strict'
                               ? 'bg-ok/10 text-ok'
                               : 'bg-warn/10 text-warn'
@@ -597,10 +597,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                           {sbx.profile}
                         </span>
                       </div>
-                      <p className="text-[11px] text-muted-ink mt-1 line-clamp-2">
+                      <p className="text-xs text-muted-ink mt-1 line-clamp-2">
                         {sbx.description}
                       </p>
-                      <div className="mt-2 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-muted-ink">
+                      <div className="mt-2 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-muted-ink">
                         <span>{__t('siec-nmqndt')}{' '}{sbx.networkPolicy}</span>
                         <span>
                           {__t('wykonan-2nngcs')}{' '}{sbx.executionCount}
@@ -621,10 +621,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <span className="font-semibold flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-ok" />
                   {__t('kontrakt-izolacji-klatki-31tx9m')}{' '}</span>
-                <span className="font-mono text-[11px] text-muted-ink">{activeSandbox.id}</span>
+                <span className="font-mono text-xs text-muted-ink">{activeSandbox.id}</span>
               </div>
 
-              <dl className="space-y-1.5 text-[11px]">
+              <dl className="space-y-1.5 text-xs">
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-ink">{__t('czyszczenie-env-hosta-e4mzia')}</dt>
                   <dd className="font-mono font-medium text-ok">
@@ -639,7 +639,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 </div>
                 <div>
                   <dt className="text-muted-ink mb-0.5">{__t('dozwolone-binarki-x19hlm')}{activeSandbox.allowedBinaries.length}):</dt>
-                  <dd className="font-mono text-[11px] text-ink bg-raised p-2 rounded break-words">
+                  <dd className="font-mono text-xs text-ink bg-raised p-2 rounded break-words">
                     {allowedBinariesText || __t('brak-o0e5qt')}
                   </dd>
                 </div>
@@ -649,7 +649,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <button
                   type="button"
                   onClick={() => void handleResetSandbox()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-line hover:bg-raised text-[11px] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-line hover:bg-raised text-xs cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>{__t('wyczysc-pliki-klatki-cm1s2s')}</span>
@@ -659,7 +659,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   <button
                     type="button"
                     onClick={() => void handleDestroySandbox(activeSandbox.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-danger/40 text-danger hover:bg-danger/10 text-[11px] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-danger/40 text-danger hover:bg-danger/10 text-xs cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{__t('usun-klatke-irn7ja')}</span>
@@ -721,7 +721,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
             {execMode === 'program-args' && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[11px] text-muted-ink mr-1">{__t('scenariusze-testowe-0eydm0')}</span>
+                <span className="text-xs text-muted-ink mr-1">{__t('scenariusze-testowe-0eydm0')}</span>
                 {PRESET_PROGRAM_SCENARIOS.map((preset) => (
                   <button
                     key={preset.label}
@@ -731,7 +731,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       setArgsInputText(preset.args.join('\n'))
                     }}
                     title={preset.description}
-                    className="px-2.5 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer"
+                    className="px-2.5 py-1 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                   >
                     {preset.label}
                   </button>
@@ -922,7 +922,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                           <FileText className="w-3.5 h-3.5 shrink-0 text-muted-ink" />
                           <span className="font-mono truncate">{file.path}</span>
                         </span>
-                        <span className="font-mono text-[11px] text-muted-ink shrink-0">{file.size} B</span>
+                        <span className="font-mono text-xs text-muted-ink shrink-0">{file.size} B</span>
                       </button>
                     )
                   })}
@@ -933,7 +933,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     <p className="text-xs text-muted-ink">{__t('odczytywanie-pliku-l23yjm')}</p>
                   ) : selectedFileContent ? (
                     <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line text-[11px] font-mono">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line text-xs font-mono">
                         <span className="font-semibold">{selectedFileContent.path}</span>
                         <span className="text-muted-ink" title={selectedFileContent.sha256}>
                           SHA-256: {selectedFileContent.sha256.slice(0, 16)}…
@@ -1013,7 +1013,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono font-semibold truncate">{ex.program}</span>
                           <span
-                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-mono ${
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-mono ${
                               ex.status === 'succeeded'
                                 ? 'bg-ok/10 text-ok'
                                 : ex.status === 'blocked'
@@ -1027,10 +1027,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                             {ex.status}
                           </span>
                         </div>
-                        <p className="font-mono text-[11px] text-ink truncate mt-1">
+                        <p className="font-mono text-xs text-ink truncate mt-1">
                           {ex.commandDisplay}
                         </p>
-                        <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono text-muted-ink">
+                        <div className="mt-1.5 flex items-center justify-between text-micro font-mono text-muted-ink">
                           <span>{ex.mode}</span>
                           <span>{ex.durationMs} ms</span>
                         </div>
@@ -1048,7 +1048,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                           <span className="font-mono font-semibold">{activeExecution.id}</span>
                           <span className="text-muted-ink ml-2">({formatTimestamp(activeExecution.createdAt)})</span>
                         </div>
-                        <div className="flex items-center gap-2 font-mono text-[11px]">
+                        <div className="flex items-center gap-2 font-mono text-xs">
                           <span className="px-2 py-0.5 rounded bg-raised">
                             exit: {activeExecution.exitCode ?? '—'}
                           </span>
@@ -1061,7 +1061,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         </div>
                       </div>
 
-                      <div className="space-y-1 text-[11px]">
+                      <div className="space-y-1 text-xs">
                         <div className="flex flex-wrap gap-2">
                           <span className="text-muted-ink">Program:</span>
                           <code className="font-mono font-semibold">{activeExecution.program}</code>
@@ -1096,12 +1096,12 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       {activeExecution.returnValue !== null && (
                         <div className="space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="font-semibold text-[11px] uppercase tracking-wider text-muted-ink">
+                            <span className="font-semibold text-xs uppercase tracking-wider text-muted-ink">
                               {__t('wartosc-zwrocona-vm-return-value-i5qc3g')}</span>
                             <button
                               type="button"
                               onClick={() => copyText('ret', activeExecution.returnValue ?? '')}
-                              className="inline-flex items-center gap-1 text-[11px] text-accent cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs text-accent cursor-pointer"
                             >
                               {copiedField === 'ret' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedField === 'ret' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}</span>
@@ -1115,13 +1115,13 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-[11px] uppercase tracking-wider text-muted-ink">
+                          <span className="font-semibold text-xs uppercase tracking-wider text-muted-ink">
                             {__t('standardowe-wyjscie-stdout-iosnm7')}</span>
                           {activeExecution.stdout && (
                             <button
                               type="button"
                               onClick={() => copyText('stdout', activeExecution.stdout)}
-                              className="inline-flex items-center gap-1 text-[11px] text-accent cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs text-accent cursor-pointer"
                             >
                               {copiedField === 'stdout' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedField === 'stdout' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}</span>
@@ -1136,12 +1136,12 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       {activeExecution.stderr && (
                         <div className="space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="font-semibold text-[11px] uppercase tracking-wider text-danger">
+                            <span className="font-semibold text-xs uppercase tracking-wider text-danger">
                               {__t('wyjscie-bledow-stderr-t5uzln')}</span>
                             <button
                               type="button"
                               onClick={() => copyText('stderr', activeExecution.stderr)}
-                              className="inline-flex items-center gap-1 text-[11px] text-accent cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs text-accent cursor-pointer"
                             >
                               {copiedField === 'stderr' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedField === 'stderr' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}</span>

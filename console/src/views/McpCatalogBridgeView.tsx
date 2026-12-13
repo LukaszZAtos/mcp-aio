@@ -921,7 +921,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   />
                   <span>{__t('tylko-narzedzia-z-historia-w-w0df96')}</span>
                 </label>
-                <span className="text-[11px] font-mono tabular-nums text-muted-ink">
+                <span className="text-xs font-mono tabular-nums text-muted-ink">
                   Widoczne: {filteredTools.length} / {tools.length}
                 </span>
               </div>
@@ -978,7 +978,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-mono font-semibold truncate">{tool.name}</span>
                         <span
-                          className={`text-[11px] font-mono shrink-0 ${
+                          className={`text-xs font-mono shrink-0 ${
                             action === 'require_approval'
                               ? 'text-warn'
                               : action === 'deny'
@@ -989,7 +989,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           {action}
                         </span>
                       </div>
-                      <p className="text-[11px] text-muted-ink truncate mt-0.5 font-mono tabular-nums">
+                      <p className="text-xs text-muted-ink truncate mt-0.5 font-mono tabular-nums">
                         {grp} · ~{tool.estimatedSchemaTokens ?? 0} tok
                         {tool.isHealed ? ' · WHEN/PARAMS/RECOVERY' : ''}
                         {tool.stats ? __t('0-wyw-1-ms-fi7i41', { 0: tool.stats.calls, 1: tool.stats.p50Ms }) : ''}
@@ -1015,7 +1015,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       <button
                         type="button"
                         onClick={() => void handleCopyText('tool_name', selectedTool.name)}
-                        className="text-[11px] text-muted-ink hover:text-ink inline-flex items-center gap-1 cursor-pointer"
+                        className="text-xs text-muted-ink hover:text-ink inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedId === 'tool_name' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedId === 'tool_name' ? __t('skopiowano-qkqmur') : __t('kopiuj-nazwe-nc1a5e')}</span>
@@ -1061,7 +1061,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     <p className="text-xs font-medium text-ink">
                       {__t('aktywny-opis-operacyjny-przekazywany-do-xap411')}</p>
                     {selectedTool.isHealed && (
-                      <span className="text-[11px] font-mono text-ok">
+                      <span className="text-xs font-mono text-ok">
                         {__t('aktywny-kontrakt-when-params-recovery-t8mnvk')}</span>
                     )}
                   </div>
@@ -1069,7 +1069,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     {selectedTool.description}
                   </p>
                   {selectedTool.isHealed && selectedTool.originalDescription && (
-                    <p className="text-[11px] text-muted-ink font-mono">
+                    <p className="text-xs text-muted-ink font-mono">
                       {__t('oryginalny-opis-przed-wzbogaceniem-g15kkm')}{' '}{selectedTool.originalDescription}
                     </p>
                   )}
@@ -1077,7 +1077,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
 
                 <div>
                   <p className="text-xs font-medium text-ink mb-1.5">{__t('schemat-wejsciowy-json-schema-1uht2q')}</p>
-                  <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-48">
+                  <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-48">
                     {JSON.stringify(selectedTool.inputSchema ?? {}, null, 2)}
                   </pre>
                 </div>
@@ -1182,7 +1182,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           className="p-3 rounded-md border border-danger/40 bg-danger-soft space-y-1.5"
                         >
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-1.5 py-0.5 rounded bg-danger text-on-accent text-[10px] font-mono font-semibold uppercase tracking-wide">
+                            <span className="px-1.5 py-0.5 rounded bg-danger text-on-accent text-micro font-mono font-semibold uppercase tracking-wide">
                               {runError.code}
                             </span>
                             <span className="text-xs font-semibold text-danger">{__t('narzedzie-odmowilo-wykonania-l0bt6s')}</span>
@@ -1198,14 +1198,14 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       )}
                       {runError ? (
                         <details className="rounded-md bg-raised text-ink">
-                          <summary className="px-3 py-2 text-[11px] font-mono cursor-pointer select-none">
+                          <summary className="px-3 py-2 text-xs font-mono cursor-pointer select-none">
                             {__t('surowa-odpowiedz-json-tof94i')}</summary>
-                          <pre tabIndex={0} className="px-3 pb-3 text-[11px] font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-all">
+                          <pre tabIndex={0} className="px-3 pb-3 text-xs font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-all">
                             {runResult.output}
                           </pre>
                         </details>
                       ) : (
-                        <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-all">
+                        <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-all">
                           {runResult.output}
                         </pre>
                       )}
@@ -1277,7 +1277,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                                 errorText: tr.error ?? null,
                               })
                             }
-                            className="px-2 py-1 text-[11px] rounded border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
+                            className="px-2 py-1 text-xs rounded border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             {__t('dowod-zx5yum')}</button>
                         </div>
@@ -1319,7 +1319,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold truncate">{srv.name}</span>
                         <span
-                          className={`text-[11px] font-mono ${
+                          className={`text-xs font-mono ${
                             srv.pinStatus === 'drift_detected'
                               ? 'text-danger font-semibold'
                               : srv.enabled
@@ -1334,10 +1334,10 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                               : __t('wstrzymany-0exgjr')}
                         </span>
                       </div>
-                      <p className="text-[11px] font-mono text-muted-ink truncate mt-0.5">
+                      <p className="text-xs font-mono text-muted-ink truncate mt-0.5">
                         {srv.transport} · {srv.url || `${srv.command} ${srv.args.join(' ')}`}
                       </p>
-                      <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-0.5">
+                      <p className="text-xs text-muted-ink font-mono tabular-nums mt-0.5">
                         {__t('narzedzia-b1huiz')}{' '}{srv.tools.length} · Pin:{' '}
                         {srv.pinStatus === 'drift_detected'
                           ? __t('dryf-0-0ahqd5', { 0: srv.driftEvents?.length ?? 0 })
@@ -1346,7 +1346,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             : __t('brak-vgti7p')}{' '}
                         · Sync: {formatTimestamp(srv.lastSyncAt)}
                       </p>
-                      {srv.lastError && <p className="text-[11px] text-danger mt-1 break-words">{srv.lastError}</p>}
+                      {srv.lastError && <p className="text-xs text-danger mt-1 break-words">{srv.lastError}</p>}
                     </div>
                   ))}
                 </div>
@@ -1501,7 +1501,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     <p className="text-xs font-mono text-muted-ink">
                       ID: {selectedBridge.id} · {selectedBridge.transport} {__t('sekret-43p5pc')}{' '}{selectedBridge.secretName ?? __t('brak-vgti7p')}
                     </p>
-                    <p className="text-[11px] font-mono tabular-nums mt-1 flex items-center gap-1.5">
+                    <p className="text-xs font-mono tabular-nums mt-1 flex items-center gap-1.5">
                       {selectedBridge.pinStatus === 'drift_detected' ? (
                         <>
                           <ShieldAlert className="w-3.5 h-3.5 text-danger shrink-0" />
@@ -1599,7 +1599,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     {(selectedBridge.driftEvents ?? []).length > 0 && (
                       <div className="divide-y divide-danger-soft border-t border-danger-soft pt-2 space-y-2">
                         {(selectedBridge.driftEvents ?? []).map((ev) => (
-                          <div key={`${ev.toolName}-${ev.kind}`} className="pt-2 first:pt-0 text-[11px] space-y-0.5">
+                          <div key={`${ev.toolName}-${ev.kind}`} className="pt-2 first:pt-0 text-xs space-y-0.5">
                             <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
                               <span className="font-semibold text-ink">
                                 {ev.toolName} ·{' '}
@@ -1657,12 +1657,12 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-xs font-mono font-medium truncate">{t.name}</p>
                             {t.schemaHash && (
-                              <span className="text-[10px] font-mono tabular-nums text-muted-ink shrink-0">
+                              <span className="text-micro font-mono tabular-nums text-muted-ink shrink-0">
                                 sha256:{t.schemaHash.slice(0, 10)}
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-muted-ink truncate">{t.description || __t('brak-opisu-8umj87')}</p>
+                          <p className="text-xs text-muted-ink truncate">{t.description || __t('brak-opisu-8umj87')}</p>
                         </button>
                       ))}
                     </div>
@@ -1674,7 +1674,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     <p className="text-xs font-medium text-ink mb-1.5">
                       {__t('schemat-wybranego-narzedzia-6hm6ka')}{selectedBridgedToolMeta.name})
                     </p>
-                    <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-40">
+                    <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-40">
                       {JSON.stringify(selectedBridgedToolMeta.inputSchema, null, 2)}
                     </pre>
                   </div>
@@ -1751,7 +1751,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           <span>{__t('pelny-dowod-artefakt-sha-256-20cqc7')}</span>
                         </button>
                       </div>
-                      <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-56 whitespace-pre-wrap break-all">
+                      <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-56 whitespace-pre-wrap break-all">
                         {bridgeCallOutcome.text}
                       </pre>
                     </div>
@@ -1837,7 +1837,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             className="w-full px-3.5 py-2.5 text-left hover:bg-raised cursor-pointer"
                           >
                             <p className="text-xs font-mono font-semibold truncate">{r.uri}</p>
-                            <p className="text-[11px] text-muted-ink truncate mt-0.5">
+                            <p className="text-xs text-muted-ink truncate mt-0.5">
                               {r.title || r.name} · {r.mimeType ?? 'text/plain'}
                             </p>
                           </button>
@@ -1856,7 +1856,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             <p className="text-xs font-mono font-semibold truncate text-accent">
                               {tmpl.uriTemplate}
                             </p>
-                            <p className="text-[11px] text-muted-ink truncate mt-0.5">
+                            <p className="text-xs text-muted-ink truncate mt-0.5">
                               {__t('szablon-uri-3qqhaz')}{' '}{tmpl.title || tmpl.name} · {tmpl.mimeType ?? 'application/json'}
                             </p>
                           </button>
@@ -1881,7 +1881,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         <div key={paramName}>
                           <label
                             htmlFor={`uri-tmpl-param-${paramName}`}
-                            className="block text-[11px] font-mono text-muted-ink mb-1"
+                            className="block text-xs font-mono text-muted-ink mb-1"
                           >
                             {`{${paramName}}`}
                           </label>
@@ -1943,7 +1943,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         {copiedId === 'resource' ? __t('skopiowano-qkqmur') : __t('kopiuj-wvoq9f')}
                       </button>
                     </div>
-                    <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-80 whitespace-pre-wrap break-words">
+                    <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-80 whitespace-pre-wrap break-words">
                       {resourceReadResult.contents.map((c) => c.text ?? JSON.stringify(c, null, 2)).join('\n\n')}
                     </pre>
                   </div>
@@ -2057,7 +2057,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         {copiedId === 'prompt' ? __t('skopiowano-qkqmur') : __t('kopiuj-tresc-j0gvwo')}
                       </button>
                     </div>
-                    <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-80 whitespace-pre-wrap break-words">
+                    <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-80 whitespace-pre-wrap break-words">
                       {promptRenderResult.messages
                         .map((m) => `[${m.role}]\n${m.content?.text ?? JSON.stringify(m.content)}`)
                         .join('\n\n')}
@@ -2123,11 +2123,11 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-accent/15 text-accent">
                         {item.slug}
                       </span>
-                      <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-ok/15 text-ok">
+                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-ok/15 text-ok">
                         v{item.semver} ({item.latestVersionId})
                       </span>
                       <span
-                        className={`text-[11px] font-mono px-2 py-0.5 rounded ${
+                        className={`text-xs font-mono px-2 py-0.5 rounded ${
                           item.verificationStatus === 'gold_standard'
                             ? 'bg-warn/15 text-warn font-semibold'
                             : 'bg-ok/15 text-ok'
@@ -2135,7 +2135,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       >
                         {item.verificationStatus === 'gold_standard' ? 'GOLD STANDARD' : 'PEER VERIFIED'}
                       </span>
-                      <span className="text-[11px] font-mono text-muted-ink">
+                      <span className="text-xs font-mono text-muted-ink">
                         Rank: {item.effectivenessRankScore}/100 · Pulls: {item.pullCount ?? 0}
                       </span>
                     </div>
@@ -2144,7 +2144,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         type="button"
                         disabled={uregBusySlug === item.slug}
                         onClick={() => void handleUregVerify(item.slug, 'gold_standard')}
-                        className="px-2.5 py-1 text-[11px] font-medium rounded border border-warn/40 bg-warn/10 text-warn hover:bg-warn/20 disabled:opacity-50 cursor-pointer"
+                        className="px-2.5 py-1 text-xs font-medium rounded border border-warn/40 bg-warn/10 text-warn hover:bg-warn/20 disabled:opacity-50 cursor-pointer"
                       >
                         Verify Gold Standard
                       </button>
@@ -2160,7 +2160,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   </div>
                   <p className="text-xs font-semibold text-ink">{item.name}</p>
                   <p className="text-xs text-ink">{item.description}</p>
-                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-muted-ink">
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono text-muted-ink">
                     <span>{__t('autor-8waw76')}{' '}{item.authorAgentId}</span>
                     <span>·</span>
                     <span>
@@ -2188,18 +2188,18 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       <span className="text-xs font-semibold text-ink">
                         {pack.title}
                       </span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-accent/15 text-accent">
+                      <span className="text-micro font-mono px-1.5 py-0.5 rounded bg-accent/15 text-accent">
                         {pack.resolvedTransitiveSkillSlugs.length} {__t('skilli-dag-nb1qul')}{' '}</span>
                     </div>
-                    <p className="text-[11px] text-muted-ink">{pack.description}</p>
+                    <p className="text-xs text-muted-ink">{pack.description}</p>
                     <div className="flex items-center justify-between pt-1">
-                      <span className="text-[10px] font-mono text-muted-ink">
+                      <span className="text-micro font-mono text-muted-ink">
                         SHA-256: {pack.packSha256.slice(0, 12)}…
                       </span>
                       <button
                         type="button"
                         onClick={() => void handleCopyText(`pack-${pack.id}`, pack.cursorMcpJson)}
-                        className="text-[11px] text-accent hover:underline cursor-pointer"
+                        className="text-xs text-accent hover:underline cursor-pointer"
                       >
                         {copiedId === `pack-${pack.id}` ? __t('skopiowano-mcp-json-0bi7dl') : __t('kopiuj-mcp-json-9p5uah')}
                       </button>
@@ -2215,7 +2215,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 {uregPullReceipts.slice(0, 5).map((r) => (
                   <div
                     key={r.id}
-                    className="p-2.5 rounded bg-raised border border-line text-[11px] font-mono space-y-1"
+                    className="p-2.5 rounded bg-raised border border-line text-xs font-mono space-y-1"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-ink">

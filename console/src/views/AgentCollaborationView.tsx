@@ -645,14 +645,14 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-semibold line-clamp-1">{item.title}</p>
-                      <span className="text-[11px] font-mono tabular-nums text-muted-ink shrink-0">
+                      <span className="text-xs font-mono tabular-nums text-muted-ink shrink-0">
                         {item.status}
                       </span>
                     </div>
-                    <p className="text-[11px] text-ink mt-1 truncate">
+                    <p className="text-xs text-ink mt-1 truncate">
                       {item.agentAlpha.name} ↔ {item.agentBeta.name}
                     </p>
-                    <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
+                    <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
                       {__t('runda-xb9781')}{' '}{item.currentRound}/{item.maxRounds} · {item.turns.length} {__t('wpisow-g4vhf1')}{' '}{item.tokensUsed} tok
                     </p>
                   </button>
@@ -820,12 +820,12 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                               {isTool && <Terminal className="w-3.5 h-3.5 text-muted-ink shrink-0" />}
                               <span className={`font-semibold ${speakerColor}`}>{turn.speakerName}</span>
                               <span className="text-muted-ink">·</span>
-                              <span className="font-mono text-[11px] text-muted-ink">
+                              <span className="font-mono text-xs text-muted-ink">
                                 {__t('runda-xb9781')}{' '}{turn.round} · {turn.kind}
                                 {turn.tool ? ` (${turn.tool})` : ''}
                               </span>
                             </div>
-                            <span className="font-mono tabular-nums text-[11px] text-muted-ink">
+                            <span className="font-mono tabular-nums text-xs text-muted-ink">
                               {formatTimestamp(turn.ts)}
                               {turn.durationMs !== undefined ? ` · ${turn.durationMs} ms` : ''}
                               {turn.tokens ? ` · ${turn.tokens} tok` : ''}
@@ -833,7 +833,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                           </div>
 
                           {turn.argsSummary && (
-                            <pre tabIndex={0} className="p-2 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-all">
+                            <pre tabIndex={0} className="p-2 rounded bg-raised text-ink font-mono text-xs overflow-x-auto whitespace-pre-wrap break-all">
                               args: {turn.argsSummary}
                             </pre>
                           )}
@@ -841,7 +841,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                           <div
                             className={
                               isTool
-                                ? 'p-2.5 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words max-h-52 overflow-y-auto'
+                                ? 'p-2.5 rounded bg-raised text-ink font-mono text-xs overflow-x-auto whitespace-pre-wrap break-words max-h-52 overflow-y-auto'
                                 : 'text-ink whitespace-pre-wrap leading-relaxed break-words'
                             }
                           >

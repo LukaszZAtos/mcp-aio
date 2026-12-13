@@ -223,55 +223,55 @@ export function AutonomousSwarmAnalyticsDashboard({
       {/* Primary KPI Strip (5 Metrics with Tabular Numerals) */}
       <div className="p-4 border-b border-line grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="p-3 rounded-lg border border-line bg-raised/50">
-          <div className="text-[11px] font-medium text-muted-ink">
+          <div className="text-xs font-medium text-muted-ink">
             {__t('skutecznosc-negocjacji-a2a-kb296q')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ok mt-0.5">
             {summary?.negotiationSuccessRatePct ?? 98}%
           </div>
-          <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
+          <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
             {summary?.totalNegotiationRoundsCount ?? 1} {__t('rund-sr-j1cupq')}{' '}{summary?.avgNegotiationLatencyMs ?? 22} ms
           </div>
         </div>
 
         <div className="p-3 rounded-lg border border-line bg-raised/50">
-          <div className="text-[11px] font-medium text-muted-ink">
+          <div className="text-xs font-medium text-muted-ink">
             {__t('przepustowosc-roju-throughput-os5f2w')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-accent mt-0.5">
             {summary?.swarmThroughputTasksPerMin ?? 42.4} {__t('ui.tasksPerMin')}
           </div>
-          <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
+          <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
             {summary?.swarmThroughputTokensPerSec ?? 9400} tok./s · {summary?.completedSwarmTasksCount ?? 3} {__t('ukonczone-f3hu69')}{' '}</div>
         </div>
 
         <div className="p-3 rounded-lg border border-line bg-raised/50">
-          <div className="text-[11px] font-medium text-muted-ink">
+          <div className="text-xs font-medium text-muted-ink">
             {__t('przyspieszenie-rownolegle-speedup-4c32sw')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ink mt-0.5">
             {summary?.parallelSpeedupFactor ?? 2.5}× {__t('ui.faster')}
           </div>
-          <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
+          <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
             {__t('vs-wykonanie-sekwencyjne-fala-pn3qvs')}{' '}{summary?.avgWaveExecutionMs ?? 68} ms
           </div>
         </div>
 
         <div className="p-3 rounded-lg border border-line bg-raised/50">
-          <div className="text-[11px] font-medium text-muted-ink">
+          <div className="text-xs font-medium text-muted-ink">
             {__t('kworum-peer-review-zero-touch-1cn8a4')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ok mt-0.5">
             {summary?.peerReviewAutoSignoffRatePct ?? 100}%
           </div>
-          <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
+          <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
             {__t('odrzucone-self-signoff-u2erf3')}{' '}{summary?.selfSignoffViolationsBlockedCount ?? 2}
           </div>
         </div>
 
         <div className="p-3 rounded-lg border border-line bg-raised/50">
-          <div className="text-[11px] font-medium text-muted-ink">
+          <div className="text-xs font-medium text-muted-ink">
             {__t('de-kolizja-lease-sciezek-zapisu-24a014')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-warn mt-0.5">
             {summary?.pathLeaseAutoDeconflictRatePct ?? 100}%
           </div>
-          <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
+          <div className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
             {__t('aktywne-zadania-w-puli-vi5h7f')}{' '}{summary?.activeTasksCount ?? 3}
           </div>
         </div>
@@ -286,7 +286,7 @@ export function AutonomousSwarmAnalyticsDashboard({
               <span>
                 {__t('telemetria-przepustowosci-fal-zad-min-v6bs07')}</span>
             </div>
-            <div className="flex items-center gap-4 text-[11px] font-mono text-muted-ink">
+            <div className="flex items-center gap-4 text-xs font-mono text-muted-ink">
               <span>{__t('niebieski-przepustowosc-zad-min-0b8svr')}</span>
               <span>{__t('zielony-skutecznosc-konsensusu-cexmjr')}</span>
             </div>
@@ -477,7 +477,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                         <span className="font-semibold text-accent">
                           Wave #{task.batchWave}
                         </span>
-                        <span className="block text-[11px] text-muted-ink truncate max-w-[150px]">
+                        <span className="block text-xs text-muted-ink truncate max-w-[150px]">
                           {task.projectName}
                         </span>
                       </td>
@@ -485,7 +485,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                         <p className="font-medium text-ink line-clamp-1">
                           {task.taskTitle}
                         </p>
-                        <span className="text-[11px] font-mono text-muted-ink">
+                        <span className="text-xs font-mono text-muted-ink">
                           {STRATEGY_BADGE_LABELS[task.negotiationStrategy]} ·{' '}
                           {task.negotiationStatus}
                         </span>
@@ -494,7 +494,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                         <div className="font-semibold text-ink">
                           @{task.assignedAgentId}
                         </div>
-                        <div className="text-[11px] text-ok flex items-center gap-1">
+                        <div className="text-xs text-ok flex items-center gap-1">
                           <ShieldCheck className="w-3 h-3 shrink-0" />
                           <span>Peer: @{task.peerReviewerAgentId}</span>
                         </div>
@@ -506,7 +506,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                         <span className="text-ink">
                           {task.durationMs} ms
                         </span>
-                        <span className="block text-[11px] text-muted-ink">
+                        <span className="block text-xs text-muted-ink">
                           {task.tokensUsed} tok
                         </span>
                       </td>
@@ -560,7 +560,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                       <div className="font-semibold text-ink">
                         {st.label}
                       </div>
-                      <code className="text-[11px] font-mono text-muted-ink">
+                      <code className="text-xs font-mono text-muted-ink">
                         {st.strategy}
                       </code>
                     </td>
@@ -615,7 +615,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                       <div className="font-semibold text-ink">
                         {ag.agentName}
                       </div>
-                      <div className="text-[11px] font-mono text-muted-ink">
+                      <div className="text-xs font-mono text-muted-ink">
                         @{ag.agentId} · {ag.role}
                       </div>
                     </td>
@@ -635,7 +635,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono tabular-nums">
                       <span>{ag.avgTaskDurationMs} ms</span>
-                      <span className="block text-[11px] text-muted-ink">
+                      <span className="block text-xs text-muted-ink">
                         {ag.totalTokensProcessed} tok
                       </span>
                     </td>

@@ -551,13 +551,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         >
                           <td className="px-4 py-3">
                             <p className="font-semibold text-ink">{cluster.title}</p>
-                            <p className="font-mono text-[11px] text-muted-ink mt-0.5">
+                            <p className="font-mono text-xs text-muted-ink mt-0.5">
                               {cluster.sharedTools.length > 0
                                 ? cluster.sharedTools.join(' · ')
                                 : __t('grupa-0-m19ows', { 0: cluster.primaryToolGroup })}
                             </p>
                           </td>
-                          <td className="px-4 py-3 font-mono text-[11px] text-ink">
+                          <td className="px-4 py-3 font-mono text-xs text-ink">
                             {cluster.agentNamespaces.join(' · ')}
                             <span className="block text-muted-ink">
                               {cluster.memberSkills.map((m) => m.slug).join(', ')}
@@ -589,7 +589,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         <div>
                           <h3 className="text-xs font-semibold text-ink">
                             {__t('konsolidacja-do-wspoldzielonego-komponentu-bibli-05yy4z')}</h3>
-                          <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-0.5">
+                          <p className="text-xs text-muted-ink font-mono tabular-nums mt-0.5">
                             {__t('skille-zrodlowe-vhbqwn')}{' '}{activeCluster.memberSkills.map((m) => `${m.slug} (${m.namespace})`).join(' · ')}
                           </p>
                         </div>
@@ -779,7 +779,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           </button>
         </form>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-ink">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-ink">
           <span>{__t('przykladowe-intencje-m88eir')}</span>
           {[
             __t('bezpieczny-audyt-repozytorium-i-kontrola-s9a2o0'),
@@ -802,7 +802,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
 
         {semanticResult && (
           <div className="pt-3 border-t border-line space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-muted-ink">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-muted-ink">
               <span>
                 {__t('dopasowania-g6hcc7')}{' '}{semanticResult.hits.length} / {semanticResult.totalSkills} {__t('skilli-silnik-wektorowy-i92i2p')}{' '}
                 <strong className="text-ink">{semanticResult.engine}</strong> ({semanticResult.indexedSkills} zindeksowanych)
@@ -838,10 +838,10 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         >
                           {hit.name}
                         </button>
-                        <span className="text-[11px] font-mono tabular-nums text-muted-ink">
+                        <span className="text-xs font-mono tabular-nums text-muted-ink">
                           {hit.latestVersion}
                         </span>
-                        <span className="text-[11px] font-mono tabular-nums font-semibold text-accent">
+                        <span className="text-xs font-mono tabular-nums font-semibold text-accent">
                           cosine {hit.similarityPct}% ({hit.similarity.toFixed(2)})
                         </span>
                       </div>
@@ -856,7 +856,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       </p>
                       {(Array.isArray(hit.matchedConcepts) && hit.matchedConcepts.length > 0) ||
                       (Array.isArray(hit.matchedTerms) && hit.matchedTerms.length > 0) ? (
-                        <p className="text-[11px] text-muted-ink">
+                        <p className="text-xs text-muted-ink">
                           {Array.isArray(hit.matchedConcepts) && hit.matchedConcepts.length > 0
                             ? __t('obszar-intencji-0-8uzo78', { 0: hit.matchedConcepts.join(', ') })
                             : ''}
@@ -928,7 +928,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold font-mono truncate">{s.name}</span>
-                      <span className="text-[11px] font-mono tabular-nums text-muted-ink shrink-0">
+                      <span className="text-xs font-mono tabular-nums text-muted-ink shrink-0">
                         {semHit ? (
                           <span className="text-accent font-semibold mr-1.5">
                             {semHit.similarityPct}%
@@ -1263,7 +1263,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                             </button>
                           </div>
                         </div>
-                        <ul className="text-[11px] font-mono text-muted-ink space-y-0.5">
+                        <ul className="text-xs font-mono text-muted-ink space-y-0.5">
                           {suite.assertions.map((a) => (
                             <li key={a.id}>
                               [{a.kind}: {a.target}] — {a.description}
@@ -1306,7 +1306,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                                 {__t('proces-r71ryl')}{' '}{res.runId}
                               </button>
                             </div>
-                            <div className="space-y-1 pl-6 text-[11px] font-mono text-muted-ink">
+                            <div className="space-y-1 pl-6 text-xs font-mono text-muted-ink">
                               {res.assertionOutcomes.map((o) => (
                                 <p key={o.assertionId}>
                                   [{o.passed ? 'PASS' : 'FAIL'}] {o.description} — {o.evidence}

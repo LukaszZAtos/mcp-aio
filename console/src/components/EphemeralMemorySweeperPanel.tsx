@@ -218,7 +218,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 {__t('ephemeral-memory-sweeper-optymalizator-7jq3mb')}
               </h2>
               <span
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-semibold ${
                   overview.systemIdleStatus.isIdle
                     ? 'border-ok/70 bg-ok/60 text-ok'
                     : 'border-warn/70 bg-warn/60 text-warn'
@@ -277,7 +277,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
             <button
               type="button"
               onClick={() => setToast(null)}
-              className="text-[11px] text-ok underline hover:text-ok"
+              className="text-xs text-ok underline hover:text-ok"
             >
               {__t('zamknij-0pdbt5')}</button>
           </div>
@@ -286,7 +286,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
         {/* KPI Metric Strip */}
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
           <div className="rounded border border-line-strong bg-raised/70 p-3">
-            <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+            <div className="text-xs uppercase tracking-wider text-muted-ink">
               {__t('aktywne-okno-kontekstowe-gfmbfb')}</div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-ink">
               {overview.activeWindowStats.totalActiveMemoryTokens.toLocaleString()}
@@ -294,52 +294,52 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 / {overview.config.maxActiveContextTokenTarget.toLocaleString()} tok
               </span>
             </div>
-            <div className="mt-1 text-[11px] text-muted-ink">
+            <div className="mt-1 text-xs text-muted-ink">
               {overview.activeWindowStats.totalActiveNodes} {__t('aktywnych-wezlow-wiedzy-c4yh8v')}{' '}</div>
           </div>
 
           <div className="rounded border border-line-strong bg-raised/70 p-3">
-            <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+            <div className="text-xs uppercase tracking-wider text-muted-ink">
               {__t('kandydaci-niskiej-uzytecznosci-3suzly')}</div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-warn">
               {overview.activeWindowStats.lowUtilityCandidateCount}
               <span className="text-xs font-normal text-muted-ink">
                 {__t('wezlow-iryy7d')}{' '}{overview.config.utilityThreshold} {__t('pkt-pxhh5f')}{' '}</span>
             </div>
-            <div className="mt-1 text-[11px] text-warn/90">
+            <div className="mt-1 text-xs text-warn/90">
               {__t('do-odzyskania-39tyyp')}{' '}{overview.activeWindowStats.potentialReclaimableTokens} tok
             </div>
           </div>
 
           <div className="rounded border border-line-strong bg-raised/70 p-3">
-            <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+            <div className="text-xs uppercase tracking-wider text-muted-ink">
               {__t('sprawnosc-okna-kontekstowego-63si0a')}</div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-accent">
               {overview.activeWindowStats.contextLeanEfficiencyPct}%
               <span className="text-xs font-normal text-muted-ink">lean efficiency</span>
             </div>
-            <div className="mt-1 text-[11px] text-muted-ink">
+            <div className="mt-1 text-xs text-muted-ink">
               {__t('kotwice-wysokiej-uzytecznosci-ir9aby')}{' '}{overview.activeWindowStats.highUtilityCount}
             </div>
           </div>
 
           <div className="rounded border border-line-strong bg-raised/70 p-3">
-            <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+            <div className="text-xs uppercase tracking-wider text-muted-ink">
               {__t('zimne-archiwum-grafu-upd7wh')}</div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-ok">
               {overview.activeWindowStats.totalArchivedNodesCount}
               <span className="text-xs font-normal text-muted-ink">{__t('zarchiwizowanych-wezlow-e4y089')}</span>
             </div>
-            <div className="mt-1 text-[11px] text-ok/90">
+            <div className="mt-1 text-xs text-ok/90">
               {__t('lacznie-odzyskano-q2i5l0')}{' '}{overview.activeWindowStats.cumulativeTokensReclaimed} tok
             </div>
           </div>
 
           <div className="rounded border border-line-strong bg-raised/70 p-3">
-            <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+            <div className="text-xs uppercase tracking-wider text-muted-ink">
               {__t('polityka-bezczynnosci-idle-02b1ge')}</div>
             <div className="mt-1.5 flex items-center gap-2">
-              <label className="text-[11px] text-muted-ink">
+              <label className="text-xs text-muted-ink">
                 {__t('prog-pkt-bpuzys')}{' '}<input
                   type="number"
                   min={10}
@@ -349,7 +349,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                   className="ml-1 w-14 rounded border border-line-strong bg-raised px-1.5 py-0.5 font-mono text-xs text-ink"
                 />
               </label>
-              <label className="text-[11px] text-muted-ink">
+              <label className="text-xs text-muted-ink">
                 Idle(s):
                 <input
                   type="number"
@@ -363,7 +363,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               <button
                 type="button"
                 onClick={() => void handleSaveConfig()}
-                className="rounded border border-line-strong bg-raised px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-raised"
+                className="rounded border border-line-strong bg-raised px-2 py-0.5 text-xs font-medium text-ink hover:bg-raised"
               >
                 {__t('zapisz-q78giy')}</button>
             </div>
@@ -425,7 +425,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 key={val}
                 type="button"
                 onClick={() => setTierFilter(val)}
-                className={`rounded px-2 py-1 text-[11px] ${
+                className={`rounded px-2 py-1 text-xs ${
                   tierFilter === val
                     ? 'bg-raised text-accent font-semibold border border-line-strong'
                     : 'text-muted-ink hover:text-ink'
@@ -446,7 +446,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-line-strong bg-raised/70 text-[11px] uppercase tracking-wider text-muted-ink">
+                    <tr className="border-b border-line-strong bg-raised/70 text-xs uppercase tracking-wider text-muted-ink">
                       <th className="px-3 py-2.5">{__t('wezel-wiedzy-klucz-r73tm4')}</th>
                       <th className="px-3 py-2.5 text-right">{__t('uzytecznosc-8q8t84')}</th>
                       <th className="px-3 py-2.5 text-right">{__t('stopien-grafu-ozciz0')}</th>
@@ -473,7 +473,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                             <div className="font-mono text-xs font-medium text-ink">
                               {node.memoryKey}
                             </div>
-                            <div className="mt-0.5 line-clamp-1 text-[11px] text-muted-ink">
+                            <div className="mt-0.5 line-clamp-1 text-xs text-muted-ink">
                               {node.valueExcerpt}
                             </div>
                           </td>
@@ -487,7 +487,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                             >
                               {node.utilityScore}
                             </span>
-                            <span className="text-[11px] text-muted-ink"> / 100</span>
+                            <span className="text-xs text-muted-ink"> / 100</span>
                           </td>
                           <td className="px-3 py-2.5 text-right font-mono text-ink">
                             {node.graphDegree} {__t('kraw-5n8q2w')}
@@ -499,7 +499,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                           </td>
                           <td className="px-3 py-2.5">
                             <span
-                              className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${badge.badgeClass}`}
+                              className={`inline-block rounded border px-1.5 py-0.5 font-mono text-micro font-semibold ${badge.badgeClass}`}
                             >
                               {badge.label}
                             </span>
@@ -512,7 +512,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                               type="button"
                               disabled={togglingPinKey === node.memoryKey}
                               onClick={() => void handleTogglePin(node.memoryKey)}
-                              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] ${
+                              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs ${
                                 isPinned
                                   ? 'border-accent/80 bg-accent/60 text-accent hover:bg-accent/60'
                                   : 'border-line-strong bg-raised text-ink hover:bg-raised'
@@ -554,7 +554,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
               <div className="space-y-3 rounded border border-line-strong bg-raised/70 p-4">
                 <div className="flex items-start justify-between gap-2 border-b border-line-strong pb-3">
                   <div>
-                    <div className="text-[11px] uppercase tracking-wider text-muted-ink">
+                    <div className="text-xs uppercase tracking-wider text-muted-ink">
                       {__t('inspektor-uzytecznosci-wezla-grafu-742xoe')}</div>
                     <h3 className="mt-0.5 font-mono text-sm font-semibold text-ink">
                       {selectedNode.memoryKey}
@@ -566,11 +566,11 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
 
                 {/* 4-Factor Utility Breakdown */}
                 <div className="space-y-2 text-xs">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-ink">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
                     {__t('skladowe-oceny-uzytecznosci-4-factor-6pt49y')}</div>
 
                   <div>
-                    <div className="flex justify-between text-[11px]">
+                    <div className="flex justify-between text-xs">
                       <span className="text-ink">{__t('1-centralnosc-w-grafie-wiedzy-92fm14')}</span>
                       <span className="font-mono text-ink">
                         {selectedNode.breakdown.graphDegreeScore} / 35
@@ -587,7 +587,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px]">
+                    <div className="flex justify-between text-xs">
                       <span className="text-ink">{__t('2-swiezosc-czasowa-recency-decay-38orc1')}</span>
                       <span className="font-mono text-ink">
                         {selectedNode.breakdown.recencyDecayScore} / 25
@@ -604,7 +604,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px]">
+                    <div className="flex justify-between text-xs">
                       <span className="text-ink">{__t('3-referencje-w-runach-i-abt9j0')}</span>
                       <span className="font-mono text-ink">
                         {selectedNode.breakdown.executionReferenceScore} / 25
@@ -621,7 +621,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px]">
+                    <div className="flex justify-between text-xs">
                       <span className="text-ink">{__t('4-gestosc-semantyczna-i-tagi-wl36dv')}</span>
                       <span className="font-mono text-ink">
                         {selectedNode.breakdown.semanticDensityScore} / 15
@@ -639,22 +639,22 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 </div>
 
                 <div className="rounded border border-line-strong bg-raised/70 p-2.5 text-xs">
-                  <div className="text-[11px] font-semibold text-ink">{__t('uzasadnienie-decyzji-sweepera-8f8hd5')}</div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-muted-ink">
+                  <div className="text-xs font-semibold text-ink">{__t('uzasadnienie-decyzji-sweepera-8f8hd5')}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-ink">
                     {selectedNode.archiveRecommendationReason}
                   </p>
                 </div>
 
                 {selectedNode.tags.length > 0 && (
                   <div className="space-y-1">
-                    <div className="text-[11px] font-semibold text-muted-ink">
+                    <div className="text-xs font-semibold text-muted-ink">
                       {__t('tagi-wezla-9al7at')}{selectedNode.tags.length}):
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {selectedNode.tags.map((lbl) => (
                         <span
                           key={lbl}
-                          className="rounded border border-line-strong bg-raised px-1.5 py-0.5 font-mono text-[10px] text-ink"
+                          className="rounded border border-line-strong bg-raised px-1.5 py-0.5 font-mono text-micro text-ink"
                         >
                           {lbl}
                         </span>
@@ -664,8 +664,8 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 )}
 
                 <div className="space-y-1">
-                  <div className="text-[11px] font-semibold text-muted-ink">{__t('podglad-zawartosci-wezla-i9kewe')}</div>
-                  <pre tabIndex={0} className="max-h-36 overflow-auto rounded border border-line-strong bg-raised p-2 font-mono text-[11px] text-ink whitespace-pre-wrap">
+                  <div className="text-xs font-semibold text-muted-ink">{__t('podglad-zawartosci-wezla-i9kewe')}</div>
+                  <pre tabIndex={0} className="max-h-36 overflow-auto rounded border border-line-strong bg-raised p-2 font-mono text-xs text-ink whitespace-pre-wrap">
                     {selectedNode.valueExcerpt}
                   </pre>
                 </div>
@@ -697,7 +697,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                         <span className="font-mono text-xs font-semibold text-warn">
                           {item.memoryKey}
                         </span>
-                        <div className="text-[11px] text-muted-ink">
+                        <div className="text-xs text-muted-ink">
                           {__t('archiwum-id-gol4f2')}{' '}<span className="font-mono">{item.archiveId}</span> {__t('odzyskano-7jsoep')}{' '}
                           <span className="font-mono text-ok">{item.reclaimedTokens} tok</span>
                         </div>
@@ -713,16 +713,16 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                       </button>
                     </div>
 
-                    <p className="rounded border border-line-strong bg-raised p-2 font-mono text-[11px] text-ink line-clamp-3">
+                    <p className="rounded border border-line-strong bg-raised p-2 font-mono text-xs text-ink line-clamp-3">
                       {item.originalValue}
                     </p>
 
-                    <div className="text-[11px] text-muted-ink">
+                    <div className="text-xs text-muted-ink">
                       <span className="font-medium text-ink">{__t('powod-archiwizacji-2p4c22')}</span> {item.archiveReason}
                     </div>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-strong/80 pt-2 text-[10px] text-muted-ink">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-strong/80 pt-2 text-micro text-muted-ink">
                     <span>
                       {__t('zachowane-krawedzie-grafu-34erly')}{' '}
                       <strong className="text-ink">{item.incidentEdgesSnapshot.length}</strong>
@@ -741,7 +741,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
         <div className="overflow-hidden rounded border border-line-strong bg-raised/60">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-line-strong bg-raised/70 text-[11px] uppercase tracking-wider text-muted-ink">
+              <tr className="border-b border-line-strong bg-raised/70 text-xs uppercase tracking-wider text-muted-ink">
                 <th className="px-3 py-2.5">{__t('cykl-id-czas-7y0ifb')}</th>
                 <th className="px-3 py-2.5">{__t('tryb-wyzwolenia-78d3lh')}</th>
                 <th className="px-3 py-2.5 text-right">{__t('wykryto-niskiej-uzyt-e2efrt')}</th>
@@ -754,13 +754,13 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
             <tbody className="divide-y divide-line-strong/70">
               {overview.sweepHistory.map((cycle) => (
                 <tr key={cycle.id} className="hover:bg-raised/40">
-                  <td className="px-3 py-2.5 font-mono text-[11px] text-ink">
+                  <td className="px-3 py-2.5 font-mono text-xs text-ink">
                     <div>{cycle.id}</div>
-                    <div className="text-[10px] text-muted-ink">
+                    <div className="text-micro text-muted-ink">
                       {new Date(cycle.executedAt).toLocaleString()}
                     </div>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-[11px] text-accent">
+                  <td className="px-3 py-2.5 font-mono text-xs text-accent">
                     {cycle.triggerMode}
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono text-ink">
@@ -775,7 +775,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                   <td className="px-3 py-2.5 text-right font-mono text-accent">
                     -{cycle.activeContextReductionPct}%
                   </td>
-                  <td className="px-3 py-2.5 text-[11px] text-ink">
+                  <td className="px-3 py-2.5 text-xs text-ink">
                     {cycle.summary}
                   </td>
                 </tr>

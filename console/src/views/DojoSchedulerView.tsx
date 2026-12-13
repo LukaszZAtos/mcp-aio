@@ -558,7 +558,7 @@ export function DojoSchedulerView({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-raised border-b border-line text-[11px] uppercase tracking-wider text-muted-ink">
+              <thead className="bg-raised border-b border-line text-xs uppercase tracking-wider text-muted-ink">
                 <tr>
                   <th className="py-2.5 px-3 font-medium">{__t('zadanie-autor-gikd6f')}</th>
                   <th className="py-2.5 px-3 font-medium">{__t('harmonogram-exili0')}</th>
@@ -578,18 +578,18 @@ export function DojoSchedulerView({
                         <div className="font-medium text-ink">
                           {task.name}
                           {!task.enabled && (
-                            <span className="ml-2 text-[11px] text-muted-ink">
+                            <span className="ml-2 text-xs text-muted-ink">
                               {__t('wstrzymane-a0gjvs')}</span>
                           )}
                         </div>
-                        <div className="text-[11px] font-mono text-muted-ink mt-0.5">
+                        <div className="text-xs font-mono text-muted-ink mt-0.5">
                           {task.id} {__t('rejestracja-3g4y9y')}{' '}{task.registeredByAgent} {__t('priorytet-wbqx80')}{' '}{task.priority}
                         </div>
-                        <div className="text-[11px] text-ink truncate mt-1" title={task.prompt}>
+                        <div className="text-xs text-ink truncate mt-1" title={task.prompt}>
                           {task.prompt}
                         </div>
                       </td>
-                      <td className="py-3 px-3 align-top font-mono tabular-nums text-[11px] whitespace-nowrap">
+                      <td className="py-3 px-3 align-top font-mono tabular-nums text-xs whitespace-nowrap">
                         <div className="text-ink">
                           {task.cronExpr ? `cron: ${task.cronExpr}` : __t('co-0-min-93il8t', { 0: task.intervalMinutes })}
                         </div>
@@ -597,7 +597,7 @@ export function DojoSchedulerView({
                           {__t('nastepne-pgi96n')}{' '}{task.nextRunAt ? formatTimestamp(task.nextRunAt) : __t('wylaczone-sua4ln')}
                         </div>
                       </td>
-                      <td className="py-3 px-3 align-top text-[11px]">
+                      <td className="py-3 px-3 align-top text-xs">
                         {task.projectId ? (
                           <div className="space-y-0.5">
                             <button
@@ -618,7 +618,7 @@ export function DojoSchedulerView({
                           <span className="text-muted-ink">{__t('samodzielne-dojo-n7ka60')}</span>
                         )}
                       </td>
-                      <td className="py-3 px-3 align-top text-[11px]">
+                      <td className="py-3 px-3 align-top text-xs">
                         <div className={`font-medium ${statusMeta.colorClass}`}>{statusMeta.label}</div>
                         {task.lastRunId && (
                           <button
@@ -635,7 +635,7 @@ export function DojoSchedulerView({
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-3 align-top text-right font-mono tabular-nums text-[11px] whitespace-nowrap">
+                      <td className="py-3 px-3 align-top text-right font-mono tabular-nums text-xs whitespace-nowrap">
                         <div>{task.runCount} {__t('lacznie-5w6bwj')}</div>
                         <div className="text-muted-ink">{task.offlineRunCount} offline</div>
                       </td>
@@ -646,7 +646,7 @@ export function DojoSchedulerView({
                             disabled={isBusy}
                             onClick={() => void handleTriggerNow(task)}
                             title={__t('wykonaj-teraz-u6175k')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
                           >
                             <Zap className="w-3 h-3" />
                             {__t('uruchom-uzlkvi')}{' '}</button>
@@ -683,7 +683,7 @@ export function DojoSchedulerView({
       <section className="bg-surface border border-line rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-line flex items-center justify-between">
           <span className="text-xs font-semibold">{__t('historia-wywolan-w-tle-w-3ql01n')}</span>
-          <span className="text-[11px] font-mono tabular-nums text-muted-ink">
+          <span className="text-xs font-mono tabular-nums text-muted-ink">
             {data?.executions.length ?? 0} {__t('ostatnich-zapisow-3fjaez')}{' '}</span>
         </div>
 
@@ -693,7 +693,7 @@ export function DojoSchedulerView({
         ) : (
           <div className="overflow-x-auto max-h-80 overflow-y-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-raised border-b border-line text-[11px] uppercase tracking-wider text-muted-ink">
+              <thead className="bg-raised border-b border-line text-xs uppercase tracking-wider text-muted-ink">
                 <tr>
                   <th className="py-2 px-3 font-medium">{__t('czas-xlq0t4')}</th>
                   <th className="py-2 px-3 font-medium">{__t('zadanie-j2q0f1')}</th>
@@ -705,16 +705,16 @@ export function DojoSchedulerView({
               <tbody className="divide-y divide-line">
                 {data.executions.map((ex) => (
                   <tr key={ex.id}>
-                    <td className="py-2 px-3 font-mono tabular-nums text-[11px] text-muted-ink whitespace-nowrap">
+                    <td className="py-2 px-3 font-mono tabular-nums text-xs text-muted-ink whitespace-nowrap">
                       {formatTimestamp(ex.createdAt)}
                     </td>
                     <td className="py-2 px-3 font-medium text-ink whitespace-nowrap">
                       {ex.taskName}
                     </td>
-                    <td className="py-2 px-3 font-mono text-[11px] whitespace-nowrap text-ink">
+                    <td className="py-2 px-3 font-mono text-xs whitespace-nowrap text-ink">
                       {ex.triggerSource} · {ex.offlineExecution ? 'offline (0 UI)' : __t('aktywne-ui-d9jaho')}
                     </td>
-                    <td className="py-2 px-3 text-[11px] whitespace-nowrap font-medium">
+                    <td className="py-2 px-3 text-xs whitespace-nowrap font-medium">
                       <span
                         className={
                           ex.status === 'succeeded'
@@ -729,7 +729,7 @@ export function DojoSchedulerView({
                         {ex.status}
                       </span>
                     </td>
-                    <td className="py-2 px-3 text-[11px] text-ink">
+                    <td className="py-2 px-3 text-xs text-ink">
                       {ex.runId && (
                         <button
                           type="button"

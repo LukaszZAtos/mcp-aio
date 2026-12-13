@@ -445,18 +445,64 @@
   --color-glass-2: var(--glass-2);
   --color-void: var(--void);
 
-  --text-micro: 16px;
-  --text-micro--line-height: 1.1;
-  --text-body: 20px;
-  --text-body--line-height: 1.1;
-  --text-lead: 24px;
-  --text-lead--line-height: 1.05;
-  --text-title: 34px;
-  --text-title--line-height: 1;
-  --text-display: 56px;
-  --text-display--line-height: 0.95;
+  /*
+    One type scale for the whole console: six steps, a 12px base for data and
+    nothing between them. A view names a step, never a pixel.
 
-  --radius-chip: 2px;
+      micro 11/14  key caps, state chips, chart captions
+      data  12/16  table cells, metadata, numbers with `tabular-nums`
+      body  13/19  the default interface text: descriptions, form labels, lists
+      label 13/18  navigation and buttons, medium weight
+      h2    16/22  a section title and a card title; two lines at most
+      h1    24/30  a route title, one per screen
+  */
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  --text-data: 12px;
+  --text-data--line-height: 16px;
+  --text-body: 13px;
+  --text-body--line-height: 19px;
+  --text-label: 13px;
+  --text-label--line-height: 18px;
+  --text-h2: 16px;
+  --text-h2--line-height: 22px;
+  --text-h1: 24px;
+  --text-h1--line-height: 30px;
+
+  /* The names the views already use answer the same six steps, so no view has
+     to be rewritten to land on the scale. */
+  --text-lead: 16px;
+  --text-lead--line-height: 22px;
+  --text-title: 24px;
+  --text-title--line-height: 30px;
+  --text-display: 24px;
+  --text-display--line-height: 30px;
+
+  /* Tailwind's own names, capped at the top of the scale: nothing renders
+     larger than a route title. */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 19px;
+  --text-base: 13px;
+  --text-base--line-height: 19px;
+  --text-lg: 16px;
+  --text-lg--line-height: 22px;
+  --text-xl: 16px;
+  --text-xl--line-height: 22px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 30px;
+  --text-3xl: 24px;
+  --text-3xl--line-height: 30px;
+  --text-4xl: 24px;
+  --text-4xl--line-height: 30px;
+
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 10px;
+  --radius-2xl: 10px;
+  --radius-chip: 6px;
   --radius-tube: 48px;
   --radius-tube-sm: 22px;
 
@@ -464,14 +510,14 @@
   --shadow-glow: 0 0 10px var(--ph-glow), 0 0 28px var(--ph-glow-soft);
 
   --ease-crt: cubic-bezier(0.2, 0.7, 0.1, 1);
-  --duration-blip: 120ms;
-  --duration-swap: 260ms;
+  --duration-blip: 200ms;
+  --duration-swap: 200ms;
 
   --animate-blink: blink 1.06s steps(1) infinite;
   --animate-flicker: flicker 5s steps(1) infinite;
   --animate-scan: scan 9s linear infinite;
-  --animate-power-on: power-on 520ms var(--ease-crt) both;
-  --animate-row-in: row-in 260ms var(--ease-crt) both;
+  --animate-power-on: power-on 200ms var(--ease-crt) both;
+  --animate-row-in: row-in 200ms var(--ease-crt) both;
 
   @keyframes blink {
     0%, 49% { opacity: 1; }
@@ -589,30 +635,31 @@
   --color-red-900: #34130a;
   --color-red-950: #1f0a05;
 
-  /* Sharp rectangles and bigger type, the way the tube draws them. */
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 2px;
-  --radius-2xl: 2px;
-  --radius-3xl: 2px;
+  /* Two radii and one type scale, the way an operator tool draws them. This
+     block wins over the first @theme, so the scale lives here as well. */
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 10px;
+  --radius-2xl: 10px;
+  --radius-3xl: 10px;
 
-  --text-xs: 16px;
-  --text-xs--line-height: 1.25;
-  --text-sm: 18px;
-  --text-sm--line-height: 1.25;
-  --text-base: 20px;
-  --text-base--line-height: 1.25;
-  --text-lg: 22px;
-  --text-lg--line-height: 1.2;
-  --text-xl: 28px;
-  --text-xl--line-height: 1.1;
-  --text-2xl: 34px;
-  --text-2xl--line-height: 1;
-  --text-3xl: 40px;
-  --text-3xl--line-height: 1;
-  --text-4xl: 48px;
-  --text-4xl--line-height: 1;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 19px;
+  --text-base: 13px;
+  --text-base--line-height: 19px;
+  --text-lg: 16px;
+  --text-lg--line-height: 22px;
+  --text-xl: 16px;
+  --text-xl--line-height: 22px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 30px;
+  --text-3xl: 24px;
+  --text-3xl--line-height: 30px;
+  --text-4xl: 24px;
+  --text-4xl--line-height: 30px;
 
   --shadow-sm: 0 0 6px var(--ph-glow-soft);
   --shadow: 0 0 8px var(--ph-glow-soft);
@@ -625,6 +672,28 @@
 @layer base {
   html {
     background: var(--bg);
+  }
+  /* Data rows are 32px and the header stays put while the body scrolls, so a
+     long table never loses its column names. */
+  table {
+    font-size: var(--text-data);
+    line-height: var(--text-data--line-height);
+  }
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
+    height: 32px;
+    padding-block: 6px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  tbody tr {
+    height: 32px;
+  }
+  tbody td {
+    padding-block: 6px;
   }
   /* On a narrow window a code block and a wide table wrap instead of
      scrolling sideways; their desktop shape is untouched. */
@@ -653,7 +722,7 @@
       table-layout: fixed;
     }
     .overflow-x-auto table {
-      font-size: 11px;
+      font-size: var(--text-data);
     }
     .overflow-x-auto table button {
       padding-left: 3px !important;
@@ -673,7 +742,8 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--font-mono);
-    font-size: 20px;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
     letter-spacing: 0.01em;
     -webkit-font-smoothing: antialiased;
   }
@@ -1117,12 +1187,52 @@ summary,
     border-color: var(--border);
   }
 
-  /* Panels and cards get the tube edge instead of a soft shadow. */
+  /* Two radii for the whole console: 6px on fields and buttons, 10px on
+     panels. The utility names answer those two values and nothing else. */
+  .rounded,
+  .rounded-sm,
+  .rounded-md {
+    border-radius: var(--radius-sm);
+  }
   .rounded-lg,
-  .rounded-md,
   .rounded-xl,
-  .rounded-2xl {
-    border-radius: 2px;
+  .rounded-2xl,
+  .rounded-3xl {
+    border-radius: var(--radius-lg);
+  }
+}
+
+/*
+  The tube texture belongs to the route header and nowhere else: one thin
+  scanline layer, clipped to the bar, so no card and no table ever sits under
+  it. The block cursor is the same rule: it lives in a text field, never in a
+  sentence.
+*/
+.route-header {
+  position: relative;
+  overflow: hidden;
+}
+.route-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.035) 0px,
+    rgb(255 255 255 / 0.035) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: overlay;
+}
+input,
+textarea,
+[contenteditable='true'] {
+  caret-color: var(--ph);
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-scanlines {
+    display: none;
   }
 }
 

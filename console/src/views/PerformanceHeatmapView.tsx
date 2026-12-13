@@ -452,7 +452,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                 </div>
 
                 {/* D3 Continuous Legend */}
-                <div className="flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-muted-ink">
+                <div className="flex items-center gap-2.5 text-xs font-mono tabular-nums text-muted-ink">
                   <span>0 {activeMetricMeta.unit}</span>
                   <svg width={132} height={14} aria-label={__t('skala-kolorow-d3-o5i69h')} className="rounded overflow-hidden shrink-0">
                     <defs>
@@ -489,7 +489,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     <li key={skill.skillSlug} className="rounded-md border border-line bg-raised/40 p-3">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="text-xs font-semibold text-ink">{skill.skillName}</p>
-                        <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                        <p className="text-xs font-mono tabular-nums text-muted-ink">
                           {skill.totalCalls} {__t('wywolan-p95-fjhtal')}{' '}{skill.p95LatencyMs} {__t('ms-bledy-25mwfw')}{' '}{skill.errorRate}%
                         </p>
                       </div>
@@ -506,7 +506,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                               disabled={!hasCalls}
                               onClick={() => hasCalls && setSelectedCellKey(cKey)}
                               aria-label={__t('0-w-kolumnie-1-2-409kzs', { 0: skill.skillName, 1: col.label, 2: formatMetricCellLabel(cell, metricMode), 3: cell?.callCount ?? 0, 4: cell?.errorRate ?? 0 })}
-                              className={`flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left text-[11px] ${
+                              className={`flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left text-xs ${
                                 hasCalls ? 'cursor-pointer hover:bg-surface' : 'opacity-70'
                               } ${selectedCellKey === cKey ? 'ring-1 ring-accent' : ''}`}
                             >
@@ -545,7 +545,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                           <g key={col.id} transform={`translate(${x + bw / 2}, -12)`}>
                             <text
                               textAnchor="middle"
-                              className="fill-ink text-[11px] font-semibold font-mono"
+                              className="fill-ink text-xs font-semibold font-mono"
                             >
                               {col.label.length > (compactMatrix ? 12 : 16)
                                 ? `${col.label.slice(0, compactMatrix ? 11 : 15)}…`
@@ -572,7 +572,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                               <text
                                 textAnchor="end"
                                 dominantBaseline="middle"
-                                className="fill-ink text-[11px] font-medium"
+                                className="fill-ink text-xs font-medium"
                               >
                                 {labelText}
                               </text>
@@ -633,7 +633,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                                         y={bh / 2 - 5}
                                         textAnchor="middle"
                                         dominantBaseline="middle"
-                                        className="fill-surface text-[11px] font-semibold font-mono"
+                                        className="fill-surface text-xs font-semibold font-mono"
                                       >
                                         {formatMetricCellLabel(cell, metricMode)}
                                       </text>
@@ -642,7 +642,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                                         y={bh / 2 + 9}
                                         textAnchor="middle"
                                         dominantBaseline="middle"
-                                        className="fill-ink/90 text-[10px] font-mono"
+                                        className="fill-ink/90 text-micro font-mono"
                                       >
                                         {cell.callCount}x{cell.errorCount > 0 ? ` · ${cell.errorCount} err` : ''}
                                       </text>
@@ -653,7 +653,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                                       y={bh / 2}
                                       textAnchor="middle"
                                       dominantBaseline="middle"
-                                      className="fill-muted-ink text-[11px] font-mono"
+                                      className="fill-muted-ink text-xs font-mono"
                                     >
                                       —
                                     </text>
@@ -695,7 +695,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     >
                       <div className="sm:col-span-4 min-w-0">
                         <p className="font-medium truncate">{row.stage.label}</p>
-                        <p className="text-[11px] text-muted-ink font-mono tabular-nums">
+                        <p className="text-xs text-muted-ink font-mono tabular-nums">
                           {row.calls} {__t('wywolan-bledy-oqz4j7')}{' '}{row.errorRate}% ({row.errors})
                         </p>
                       </div>
@@ -732,7 +732,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                         </svg>
                       </div>
 
-                      <div className="sm:col-span-3 text-right font-mono tabular-nums text-[11px] text-ink">
+                      <div className="sm:col-span-3 text-right font-mono tabular-nums text-xs text-ink">
                         {__t('sr-09swn6')}{' '}{row.avgLatencyMs} ms · p95 {row.p95LatencyMs} ms
                       </div>
                     </div>
@@ -749,12 +749,12 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                         key={`${tr.fromStageId}->${tr.toStageId}`}
                         className="py-2 flex flex-wrap items-center justify-between gap-2"
                       >
-                        <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-xs">
                           <span>{tr.fromStageLabel}</span>
                           <ArrowRight className="w-3.5 h-3.5 text-muted-ink" />
                           <span>{tr.toStageLabel}</span>
                         </span>
-                        <span className="font-mono tabular-nums text-[11px] text-ink">
+                        <span className="font-mono tabular-nums text-xs text-ink">
                           {tr.transitionCount}x · p95 {tr.p95NextLatencyMs} {__t('ms-bledy-25mwfw')}{' '}{tr.errorRate}%
                         </span>
                       </div>
@@ -775,7 +775,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
             ) : (
               <>
                 <div className="space-y-1 pb-3 border-b border-line">
-                  <p className="text-[11px] font-mono text-muted-ink">
+                  <p className="text-xs font-mono text-muted-ink">
                     {__t('wybrany-punkt-przeplywu-tai2k9')}</p>
                   <h3 className="text-sm font-semibold break-words">{activeInspectCell.skillName}</h3>
                   <p className="text-xs font-mono text-accent">
@@ -785,23 +785,23 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
 
                 <div className="grid grid-cols-2 gap-3 text-xs font-mono tabular-nums">
                   <div className="p-2.5 rounded bg-raised border border-line">
-                    <p className="text-[11px] text-muted-ink font-sans">{__t('wywolania-bledy-0i8f5n')}</p>
+                    <p className="text-xs text-muted-ink font-sans">{__t('wywolania-bledy-0i8f5n')}</p>
                     <p className="font-semibold mt-0.5">
                       {activeInspectCell.callCount} / {activeInspectCell.errorCount} ({activeInspectCell.errorRate}%)
                     </p>
                   </div>
                   <div className="p-2.5 rounded bg-raised border border-line">
-                    <p className="text-[11px] text-muted-ink font-sans">{__t('indeks-hotspotu-9gsmy3')}</p>
+                    <p className="text-xs text-muted-ink font-sans">{__t('indeks-hotspotu-9gsmy3')}</p>
                     <p className="font-semibold mt-0.5">{activeInspectCell.hotspotScore} / 100</p>
                   </div>
                   <div className="p-2.5 rounded bg-raised border border-line">
-                    <p className="text-[11px] text-muted-ink font-sans">{__t('opoznienie-p50-sr-mv37n2')}</p>
+                    <p className="text-xs text-muted-ink font-sans">{__t('opoznienie-p50-sr-mv37n2')}</p>
                     <p className="font-semibold mt-0.5">
                       {activeInspectCell.p50LatencyMs} ms · {activeInspectCell.avgLatencyMs} ms
                     </p>
                   </div>
                   <div className="p-2.5 rounded bg-raised border border-line">
-                    <p className="text-[11px] text-muted-ink font-sans">{__t('opoznienie-p95-max-d7x1pi')}</p>
+                    <p className="text-xs text-muted-ink font-sans">{__t('opoznienie-p95-max-d7x1pi')}</p>
                     <p className="font-semibold mt-0.5">
                       {activeInspectCell.p95LatencyMs} ms · {activeInspectCell.maxLatencyMs} ms
                     </p>
@@ -816,7 +816,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                       {activeInspectCell.topTools.map((t) => (
                         <div key={t.tool} className="py-1.5 flex items-center justify-between gap-2 font-mono tabular-nums">
                           <span className="truncate text-ink">{t.tool}</span>
-                          <span className="text-[11px] text-muted-ink shrink-0">
+                          <span className="text-xs text-muted-ink shrink-0">
                             {t.calls}x · p95 {t.p95LatencyMs} ms{t.errors > 0 ? ` · ${t.errors} err` : ''}
                           </span>
                         </div>
@@ -834,7 +834,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                         key={sample.traceId}
                         className="p-2.5 rounded bg-raised border border-line space-y-1 text-xs"
                       >
-                        <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-[11px]">
+                        <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-xs">
                           <span
                             className={
                               sample.status === 'error'
@@ -848,10 +848,10 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                             <Clock className="w-3 h-3" /> {sample.durationMs} ms
                           </span>
                         </div>
-                        <p className="text-[11px] font-mono text-ink break-words line-clamp-3">
+                        <p className="text-xs font-mono text-ink break-words line-clamp-3">
                           {sample.excerpt}
                         </p>
-                        <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-muted-ink font-mono">
+                        <div className="flex items-center justify-between gap-2 pt-1 text-xs text-muted-ink font-mono">
                           <span>{formatTimestamp(sample.ts)}</span>
                           <button
                             type="button"

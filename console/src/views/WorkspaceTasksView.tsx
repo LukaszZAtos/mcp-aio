@@ -725,7 +725,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold">{__t('zdefiniowane-cele-jye9vd')}{goals.length})</h3>
-                  <p className="text-[11px] text-muted-ink">
+                  <p className="text-xs text-muted-ink">
                     {__t('zasob-mcp-dh6bii')}{' '}<span className="font-mono">agentenv://goals</span> · Prompt:{' '}
                     <span className="font-mono">goal_execution_brief</span>
                   </p>
@@ -751,7 +751,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold truncate">{g.title}</span>
                           <span
-                            className={`text-[11px] font-mono shrink-0 ${
+                            className={`text-xs font-mono shrink-0 ${
                               g.status === 'achieved'
                                 ? 'text-ok font-semibold'
                                 : g.status === 'blocked'
@@ -762,7 +762,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                             {GOAL_STATUS_LABEL[g.status]}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-ink font-mono tabular-nums">
+                        <div className="flex items-center justify-between gap-2 text-xs text-muted-ink font-mono tabular-nums">
                           <span>
                             {GOAL_PRIORITY_LABEL[g.priority]} · {passed}/{g.criteria.length} kryt.
                           </span>
@@ -781,7 +781,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           />
                         </div>
                         {g.nextAction && (
-                          <p className="text-[11px] text-ink truncate">
+                          <p className="text-xs text-ink truncate">
                             {__t('nastepny-krok-0r5ue4')}{' '}{g.nextAction}
                           </p>
                         )}
@@ -968,7 +968,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                     <div className="space-y-1">
                       <h3 className="text-base font-semibold">{selectedGoal.title}</h3>
                       <p className="text-xs text-ink">{selectedGoal.objective}</p>
-                      <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                      <p className="text-xs font-mono tabular-nums text-muted-ink">
                         ID: {selectedGoal.id} {__t('priorytet-3i9mkw')}{' '}{GOAL_PRIORITY_LABEL[selectedGoal.priority]} {__t('postep-l2uon1')}{' '}
                         {selectedGoal.progressPct}% · URI: agentenv://goals/{selectedGoal.id}
                       </p>
@@ -1056,7 +1056,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-2">
                               <span
-                                className={`text-[11px] font-mono font-semibold ${
+                                className={`text-xs font-mono font-semibold ${
                                   c.status === 'passed'
                                     ? 'text-ok'
                                     : c.status === 'failed'
@@ -1068,13 +1068,13 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                               </span>
                               <span className="text-xs font-medium">{c.title}</span>
                             </div>
-                            <p className="text-[11px] font-mono text-muted-ink">
+                            <p className="text-xs font-mono text-muted-ink">
                               {CRITERION_KIND_LABEL[c.kind]}
                               {c.target ? __t('cel-0-fljn9o', { 0: c.target }) : ''}
                               {c.expectedText ? __t('wzorzec-0-q1uvpq', { 0: c.expectedText }) : ''}
                             </p>
                             {c.evidence && (
-                              <p className="text-[11px] text-ink break-words">
+                              <p className="text-xs text-ink break-words">
                                 {__t('dowod-r15m9o')}{' '}{c.evidence}
                               </p>
                             )}
@@ -1084,7 +1084,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                               type="button"
                               disabled={goalBusy === selectedGoal.id}
                               onClick={() => void handleToggleManualCriterion(selectedGoal, c.id, c.status)}
-                              className="px-2.5 py-1 text-[11px] rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
+                              className="px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               {c.status === 'passed' ? __t('cofnij-406bi8') : __t('zatwierdz-xqyspp')}
                             </button>
@@ -1139,7 +1139,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                     <div className="divide-y divide-line border border-line rounded-md max-h-56 overflow-y-auto">
                       {selectedGoal.checkpoints.map((ch) => (
                         <div key={ch.id} className="px-3.5 py-2 text-xs space-y-0.5">
-                          <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                          <div className="flex items-center justify-between gap-2 text-xs font-mono">
                             <span
                               className={
                                 ch.kind === 'blocker'
@@ -1157,7 +1157,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           </div>
                           <p className="text-ink">{ch.summary}</p>
                           {ch.nextStep && (
-                            <p className="text-[11px] text-muted-ink">{__t('nastepnie-8rnpzk')}{' '}{ch.nextStep}</p>
+                            <p className="text-xs text-muted-ink">{__t('nastepnie-8rnpzk')}{' '}{ch.nextStep}</p>
                           )}
                         </div>
                       ))}
@@ -1524,7 +1524,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 <p className="text-xs text-ink">
                   {__t('automatyczny-zapis-i-podpis-cyfrowy-forqeu')}</p>
                 {signingKeyInfo && (
-                  <p className="text-[11px] font-mono text-muted-ink pt-0.5">
+                  <p className="text-xs font-mono text-muted-ink pt-0.5">
                     {__t('klucz-podpisujacy-gpobax')}{' '}{signingKeyInfo.keyId} {__t('odcisk-n2mbkj')}{' '}{signingKeyInfo.publicKeyFingerprint}
                   </p>
                 )}
@@ -1561,7 +1561,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                             : [...snapshotConfig.triggers, ms]
                           void handleUpdateSnapshotConfig({ triggers: next })
                         }}
-                        className={`px-2.5 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 rounded border text-xs font-medium transition-colors cursor-pointer ${
                           active
                             ? 'bg-accent/10 border-accent text-accent'
                             : 'bg-raised border-line text-muted-ink'
@@ -1630,10 +1630,10 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         className="flex-1 text-left min-w-0 cursor-pointer space-y-1"
                       >
                         <p className="text-xs font-semibold truncate">{snap.label}</p>
-                        <p className="text-[11px] text-muted-ink">
+                        <p className="text-xs text-muted-ink">
                           {MILESTONE_LABELS[snap.milestone] ?? snap.milestone} · {formatTimestamp(snap.createdAt)}
                         </p>
-                        <p className="text-[11px] font-mono tabular-nums text-muted-ink truncate">
+                        <p className="text-xs font-mono tabular-nums text-muted-ink truncate">
                           {snap.id} · root {snap.envelope.stateRootHash.slice(0, 12)}{__t('pamiec-rdylm9')}{' '}{snap.counts.memories} {__t('krawedzie-gacyau')}{' '}{snap.counts.graphEdges} {__t('skille-cqqa1e')}{' '}{snap.counts.skills}
                         </p>
                       </button>
@@ -1718,7 +1718,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           : __t('naruszenie-integralnosci-podpisu-lub-skrotow-m06oi1')}
                       </p>
                       <p className="text-ink">{snapshotDetail.verification.reason}</p>
-                      <p className="font-mono text-[11px] text-muted-ink">
+                      <p className="font-mono text-xs text-muted-ink">
                         Algorytm: {snapshotDetail.verification.algorithm} {__t('odcisk-klucza-9ere7b')}{' '}{snapshotDetail.verification.publicKeyFingerprint} {__t('lancuch-6brvwr')}{' '}{snapshotDetail.verification.chainValid ? __t('spojny-ne2qce') : 'przerwany'}
                       </p>
                     </div>
@@ -1727,7 +1727,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   {/* Cryptographic Envelope Digests */}
                   <div className="space-y-2 text-xs">
                     <p className="font-semibold">Koperta kryptograficzna (SHA-256 + Ed25519)</p>
-                    <div className="p-3 rounded-md bg-raised border border-line font-mono text-[11px] space-y-1 break-all">
+                    <div className="p-3 rounded-md bg-raised border border-line font-mono text-xs space-y-1 break-all">
                       <p>
                         <span className="text-muted-ink">State Root Hash:</span>{' '}
                         {snapshotDetail.snapshot.envelope.stateRootHash}
@@ -1763,7 +1763,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         <p className="text-ok">
                           {__t('biezacy-stan-pamieci-grafu-wiedzy-sbhc42')}</p>
                       ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono tabular-nums text-[11px]">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono tabular-nums text-xs">
                           <div className="p-2.5 rounded bg-raised border border-line">
                             <p className="font-sans text-muted-ink">{__t('pamiec-live-vs-snapshot-vw95da')}</p>
                             <p className="mt-0.5">

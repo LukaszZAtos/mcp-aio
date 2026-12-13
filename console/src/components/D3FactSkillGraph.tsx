@@ -2764,7 +2764,7 @@ export function D3FactSkillGraph({
           <div
             role="group"
             aria-label={__t('tryb-animacji-pulsowania-wezlow-d3-80zcla')}
-            className="inline-flex items-center gap-1 bg-raised/90 border border-line-strong/80 rounded-md p-1 text-[11px] font-mono"
+            className="inline-flex items-center gap-1 bg-raised/90 border border-line-strong/80 rounded-md p-1 text-xs font-mono"
           >
             <Activity className="w-3.5 h-3.5 text-ok ml-1 shrink-0" />
             <button
@@ -2807,7 +2807,7 @@ export function D3FactSkillGraph({
           <div
             role="group"
             aria-label={__t('sterowanie-symulacja-silowa-d3-i-okamgf')}
-            className="inline-flex items-center gap-1 bg-raised/90 border border-line-strong/80 rounded-md p-1 text-[11px] font-mono"
+            className="inline-flex items-center gap-1 bg-raised/90 border border-line-strong/80 rounded-md p-1 text-xs font-mono"
           >
             <button
               type="button"
@@ -2901,7 +2901,7 @@ export function D3FactSkillGraph({
                 aria-label={__t('profil-sprezystosci-symulacji-silowej-5thp0l')}
                 value={physicsPreset}
                 onChange={(e) => setPhysicsPreset(e.target.value as ForcePhysicsPreset)}
-                className="px-1.5 py-0.5 rounded bg-raised border border-line-strong text-ink text-[10px] font-mono cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-raised border border-line-strong text-ink text-micro font-mono cursor-pointer"
               >
                 <option value="balanced">{__t('uklad-zbalansowany-2eq5yz')}</option>
                 <option value="clustered">{__t('uklad-zwarty-u7bzh9')}</option>
@@ -2914,7 +2914,7 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={handleReleaseAllPinnedNodes}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ok/20 border border-ok/50 text-ok text-[11px] font-mono hover:bg-ok/30 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ok/20 border border-ok/50 text-ok text-xs font-mono hover:bg-ok/30 cursor-pointer"
               title={__t('uwolnij-wszystkie-przypiete-wezly-fx-4glhtb')}
             >
               <Unlock className="w-3 h-3 text-ok" />
@@ -2926,7 +2926,7 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={() => handleSelectCluster(null)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-[11px] font-mono hover:bg-accent/30 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-xs font-mono hover:bg-accent/30 cursor-pointer"
               title={__t('wyczysc-izolacje-klastra-semantycznego-a8y01z')}
             >
               <Layers className="w-3 h-3 text-accent" />
@@ -2943,7 +2943,7 @@ export function D3FactSkillGraph({
             <button
               type="button"
               onClick={() => setEgoSpotlightRef(null)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-[11px] font-mono hover:bg-accent/30 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-accent/20 border border-accent/50 text-accent text-xs font-mono hover:bg-accent/30 cursor-pointer"
               title={__t('wylacz-filtr-sasiedztwa-1-hop-ojvmpa')}
             >
               <Crosshair className="w-3 h-3 text-accent" />
@@ -2991,7 +2991,7 @@ export function D3FactSkillGraph({
         !activeDrag && (
           <div
             aria-label={__t('telemetria-przejsc-enter-exit-i-fwax0x')}
-            className="absolute bottom-11 right-3 z-10 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-raised/95 border border-warn/40 text-[10px] font-mono text-ink pointer-events-none shadow-md"
+            className="absolute bottom-11 right-3 z-10 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-raised/95 border border-warn/40 text-micro font-mono text-ink pointer-events-none shadow-md"
           >
             <Route className="w-3 h-3 text-warn shrink-0" />
             {transitionTelemetry.enteredCount > 0 && (
@@ -3013,7 +3013,7 @@ export function D3FactSkillGraph({
 
       {/* Live Drag Coordinate & Elastic Tether HUD Pill */}
       {activeDrag && (
-        <div className="absolute bottom-11 left-3 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-raised/95 border border-ok/50 text-[11px] font-mono text-ink pointer-events-none shadow-lg">
+        <div className="absolute bottom-11 left-3 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-raised/95 border border-ok/50 text-xs font-mono text-ink pointer-events-none shadow-lg">
           <Move className="w-3.5 h-3.5 text-ok" />
           <span className="font-semibold text-ok">{activeDrag.label}</span>
           <span className="text-muted-ink tabular-nums">
@@ -3022,7 +3022,7 @@ export function D3FactSkillGraph({
           <span className="text-muted-ink">
             · {activeDrag.neighborsCount} {__t('wiezow-1-hop-1ru5rx')}{' '}</span>
           {activeDrag.clusterDragActive && (
-            <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent text-[10px]">
+            <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-accent text-micro">
               {__t('przeciaganie-klastra-1-hop-w1ntfq')}</span>
           )}
         </div>
@@ -3063,7 +3063,7 @@ export function D3FactSkillGraph({
                     scheduleTooltipClose()
                   }
                 }}
-                className="d3-interactive-tooltip-card w-[312px] p-3 rounded-lg bg-raised/95 border border-line-strong text-[11px] text-ink shadow-2xl space-y-2 backdrop-blur-xs"
+                className="d3-interactive-tooltip-card w-[312px] p-3 rounded-lg bg-raised/95 border border-line-strong text-xs text-ink shadow-2xl space-y-2 backdrop-blur-xs"
               >
                 {/* Tooltip Header: Kind + Badges + Pin/Close */}
                 <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-line-strong">
@@ -3071,27 +3071,27 @@ export function D3FactSkillGraph({
                     <span
                       className={`w-2.5 h-2.5 rounded-full shrink-0 ${KIND_DOT_CLASS[tooltip.node.kind]}`}
                     />
-                    <span className="font-mono text-[10px] text-ink font-semibold">
+                    <span className="font-mono text-micro text-ink font-semibold">
                       {KIND_LABELS[tooltip.node.kind]}
                     </span>
-                    <span className="font-mono text-[10px] text-muted-ink tabular-nums">
+                    <span className="font-mono text-micro text-muted-ink tabular-nums">
                       · {tooltip.node.degree} rel.
                     </span>
                     {tooltipSemanticCluster && (
-                      <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-[9px] font-mono text-accent">
+                      <span className="px-1.5 py-0.5 rounded bg-accent/20 border border-accent/40 text-micro font-mono text-accent">
                         {tooltipSemanticCluster.shortLabel}
                       </span>
                     )}
                     {tooltip.node.degree >= 3 && (
-                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/40 text-[9px] font-mono text-ok">
+                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/40 text-micro font-mono text-ok">
                         {__t('hub-wiedzy-0febfs')}</span>
                     )}
                     {isTooltipNodePositionPinned && (
-                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/50 text-[9px] font-mono text-ok">
+                      <span className="px-1.5 py-0.5 rounded bg-ok/20 border border-ok/50 text-micro font-mono text-ok">
                         {__t('przypiety-fx-fy-vifizd')}</span>
                     )}
                     {timelineStepRefSet?.has(tooltip.node.ref) && (
-                      <span className="px-1.5 py-0.5 rounded bg-warn/20 border border-warn/40 text-[9px] font-mono text-warn">
+                      <span className="px-1.5 py-0.5 rounded bg-warn/20 border border-warn/40 text-micro font-mono text-warn">
                         {__t('krok-osi-czasu-rzkf03')}</span>
                     )}
                   </div>
@@ -3152,7 +3152,7 @@ export function D3FactSkillGraph({
                   <p className="font-semibold font-mono text-xs text-on-accent break-words leading-snug">
                     {tooltip.node.label}
                   </p>
-                  <p className="font-mono text-[10px] text-muted-ink tabular-nums mt-0.5 truncate">
+                  <p className="font-mono text-micro text-muted-ink tabular-nums mt-0.5 truncate">
                     {tooltip.node.ref} · {formatTimestamp(tooltip.node.updatedAt)}
                   </p>
                 </div>
@@ -3161,12 +3161,12 @@ export function D3FactSkillGraph({
                 {(tooltip.node.subtitle || tooltipMemoryRecord || tooltipSearchHit) && (
                   <div className="p-2 rounded bg-raised/90 border border-line-strong space-y-1">
                     {tooltip.node.subtitle && (
-                      <p className="text-ink text-[11px] line-clamp-2 break-words leading-relaxed">
+                      <p className="text-ink text-xs line-clamp-2 break-words leading-relaxed">
                         {tooltip.node.subtitle}
                       </p>
                     )}
                     {tooltipMemoryRecord && (
-                      <p className="font-mono text-[10px] text-ok/90 truncate">
+                      <p className="font-mono text-micro text-ok/90 truncate">
                         {__t('tagi-uqf3zw')}{' '}
                         {Array.isArray(tooltipMemoryRecord.tags) && tooltipMemoryRecord.tags.length > 0
                           ? tooltipMemoryRecord.tags.join(', ')
@@ -3178,7 +3178,7 @@ export function D3FactSkillGraph({
                       </p>
                     )}
                     {tooltipSearchHit && (
-                      <p className="font-mono text-[10px] text-warn truncate">
+                      <p className="font-mono text-micro text-warn truncate">
                         {__t('trafienie-wyszukiwania-score-dsehbx')}{' '}{tooltipSearchHit.score} {__t('pola-psz38y')}{' '}
                         {Array.isArray(tooltipSearchHit.matchedFields)
                           ? tooltipSearchHit.matchedFields.join(', ')
@@ -3191,7 +3191,7 @@ export function D3FactSkillGraph({
                 {/* Interactive 1-Hop Connected Neighbors */}
                 {tooltipNeighbors.length > 0 && (
                   <div className="space-y-1">
-                    <p className="font-mono text-[10px] text-muted-ink flex items-center justify-between">
+                    <p className="font-mono text-micro text-muted-ink flex items-center justify-between">
                       <span>{__t('powiazane-wezly-kliknij-aby-przejsc-drv1rk')}</span>
                       <span>{(neighborsByRef.get(tooltip.node.ref) ?? []).length} {__t('lacznie-5w6bwj')}</span>
                     </p>
@@ -3209,7 +3209,7 @@ export function D3FactSkillGraph({
                               )
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-raised/90 hover:bg-raised border border-line-strong hover:border-accent text-[10px] font-mono text-ink cursor-pointer max-w-full"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-raised/90 hover:bg-raised border border-line-strong hover:border-accent text-micro font-mono text-ink cursor-pointer max-w-full"
                           title={`${nb.direction === 'out' ? '→' : '←'} ${nb.relation}: ${nb.neighborLabel}`}
                         >
                           <span
@@ -3229,7 +3229,7 @@ export function D3FactSkillGraph({
                     <button
                       type="button"
                       onClick={() => onSelectRef(tooltip.node.ref)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-accent hover:bg-accent text-on-accent font-medium text-[10px] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-accent hover:bg-accent text-on-accent font-medium text-micro cursor-pointer"
                     >
                       <Sparkles className="w-3 h-3" />
                       <span>{__t('zbadaj-wezel-o6tg7u')}</span>
@@ -3241,7 +3241,7 @@ export function D3FactSkillGraph({
                           prev === tooltip.node.ref ? null : tooltip.node.ref,
                         )
                       }
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded border font-mono text-[10px] cursor-pointer ${
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded border font-mono text-micro cursor-pointer ${
                         egoSpotlightRef === tooltip.node.ref
                           ? 'bg-accent/20 border-accent text-accent'
                           : 'bg-raised hover:bg-raised border-line-strong text-ink'
@@ -3256,7 +3256,7 @@ export function D3FactSkillGraph({
                     <button
                       type="button"
                       onClick={() => onQuickLinkFromSelected(tooltip.node.ref)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-raised hover:bg-raised border border-line-strong text-ok font-mono text-[10px] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-raised hover:bg-raised border border-line-strong text-ok font-mono text-micro cursor-pointer"
                       title={__t('utworz-krawedz-relacji-miedzy-0-4thv46', { 0: selectedRef, 1: tooltip.node.ref })}
                     >
                       <Link2 className="w-3 h-3" />
@@ -3270,7 +3270,7 @@ export function D3FactSkillGraph({
                       <button
                         type="button"
                         onClick={() => onNavigateEntity(tooltip.node.kind, tooltip.node.id)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-raised hover:bg-raised border border-line-strong text-ink font-mono text-[10px] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-raised hover:bg-raised border border-line-strong text-ink font-mono text-micro cursor-pointer"
                       >
                         <span>{__t('modul-wdhye8')}</span>
                         <ArrowUpRight className="w-3 h-3" />
@@ -3285,7 +3285,7 @@ export function D3FactSkillGraph({
       )}
 
       {/* Clean Legend & Telemetry Status Bar */}
-      <div className="px-4 py-2 bg-raised/80 border-t border-line-strong flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink font-mono">
+      <div className="px-4 py-2 bg-raised/80 border-t border-line-strong flex flex-wrap items-center justify-between gap-2 text-xs text-muted-ink font-mono">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full inline-block bg-ok" />

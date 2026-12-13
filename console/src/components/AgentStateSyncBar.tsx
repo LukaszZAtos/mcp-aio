@@ -237,10 +237,10 @@ export function AgentStateSyncBar({
         <span className="font-medium text-ok hidden sm:inline">
           {t('sync.stateSync')}
         </span>
-        <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-ok/20 text-ok">
+        <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-ok/20 text-ok">
           rev #{rev}
         </span>
-        <span className="hidden lg:inline font-mono text-[11px] text-ink">
+        <span className="hidden lg:inline font-mono text-xs text-ink">
           {t('sync.sessionsTabs', { sessions: sessionsCount, tabs: tabsCount })}
         </span>
       </button>
@@ -339,19 +339,19 @@ export function AgentStateSyncBar({
               {/* Top Metrics Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-md border border-line bg-raised/70">
-                  <span className="text-[11px] text-muted-ink block">
+                  <span className="text-xs text-muted-ink block">
                     {t('sync.revision')}
                   </span>
                   <span className="text-base font-bold font-mono tabular-nums text-ok">
                     rev #{rev}
                   </span>
-                  <span className="text-[11px] text-muted-ink block mt-0.5">
+                  <span className="text-xs text-muted-ink block mt-0.5">
                     {t('sync.lastSync', { value: formatRelativeSeconds(statusReport?.lastEventAt) })}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-md border border-line bg-raised/70">
-                  <span className="text-[11px] text-muted-ink block">
+                  <span className="text-xs text-muted-ink block">
                     {t('sync.vector')}
                   </span>
                   <div className="flex items-center gap-1.5 mt-0.5">
@@ -375,31 +375,31 @@ export function AgentStateSyncBar({
                       </button>
                     )}
                   </div>
-                  <span className="text-[11px] text-muted-ink block mt-0.5">
+                  <span className="text-xs text-muted-ink block mt-0.5">
                     {copiedHash ? t('sync.copied') : t('sync.vectorParts')}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-md border border-line bg-raised/70">
-                  <span className="text-[11px] text-muted-ink block">
+                  <span className="text-xs text-muted-ink block">
                     {t('sync.sessions')}
                   </span>
                   <span className="text-base font-bold font-mono tabular-nums text-accent">
                     {plural('sync.active', sessionsCount)}
                   </span>
-                  <span className="text-[11px] text-muted-ink block mt-0.5">
+                  <span className="text-xs text-muted-ink block mt-0.5">
                     {t('sync.vectorMatch')}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-md border border-line bg-raised/70">
-                  <span className="text-[11px] text-muted-ink block">
+                  <span className="text-xs text-muted-ink block">
                     {t('sync.tabs')}
                   </span>
                   <span className="text-base font-bold font-mono tabular-nums text-accent">
                     {plural('sync.tab', tabsCount)}
                   </span>
-                  <span className="text-[11px] text-muted-ink font-mono truncate block mt-0.5">
+                  <span className="text-xs text-muted-ink font-mono truncate block mt-0.5">
                     {t('sync.thisTab', { tab: localTabId })}
                   </span>
                 </div>
@@ -413,7 +413,7 @@ export function AgentStateSyncBar({
                       <Send className="w-3.5 h-3.5 text-accent" />
                       <span>{t('sync.broadcastHeading')}</span>
                     </h3>
-                    <p className="text-[11px] text-ink mt-0.5">
+                    <p className="text-xs text-ink mt-0.5">
                       {t('sync.broadcastHelp', { channel: AGENT_STATE_SYNC_CHANNEL_NAME })}
                     </p>
                   </div>
@@ -421,21 +421,21 @@ export function AgentStateSyncBar({
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('policy')}
-                      className="px-2 py-1 rounded border border-warn/40 bg-warn/10 text-warn text-[11px] font-medium hover:bg-warn/20 cursor-pointer"
+                      className="px-2 py-1 rounded border border-warn/40 bg-warn/10 text-warn text-xs font-medium hover:bg-warn/20 cursor-pointer"
                     >
                       {t('sync.presetPolicy')}
                     </button>
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('skill')}
-                      className="px-2 py-1 rounded border border-ok/40 bg-ok/10 text-ok text-[11px] font-medium hover:bg-ok/20 cursor-pointer"
+                      className="px-2 py-1 rounded border border-ok/40 bg-ok/10 text-ok text-xs font-medium hover:bg-ok/20 cursor-pointer"
                     >
                       {t('sync.presetSkill')}
                     </button>
                     <button
                       type="button"
                       onClick={() => applyQuickPreset('memory')}
-                      className="px-2 py-1 rounded border border-accent/40 bg-accent/10 text-accent text-[11px] font-medium hover:bg-accent/20 cursor-pointer"
+                      className="px-2 py-1 rounded border border-accent/40 bg-accent/10 text-accent text-xs font-medium hover:bg-accent/20 cursor-pointer"
                     >
                       {t('sync.presetMemory')}
                     </button>
@@ -444,7 +444,7 @@ export function AgentStateSyncBar({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-medium text-ink mb-1">
+                    <label className="block text-xs font-medium text-ink mb-1">
                       {t('sync.domainLabel')}
                     </label>
                     <select
@@ -460,7 +460,7 @@ export function AgentStateSyncBar({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-ink mb-1">
+                    <label className="block text-xs font-medium text-ink mb-1">
                       {t('sync.entityKeyLabel')}
                     </label>
                     <input
@@ -471,7 +471,7 @@ export function AgentStateSyncBar({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-ink mb-1">
+                    <label className="block text-xs font-medium text-ink mb-1">
                       {t('sync.actionLabel')}
                     </label>
                     <input
@@ -484,7 +484,7 @@ export function AgentStateSyncBar({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-ink mb-1">
+                  <label className="block text-xs font-medium text-ink mb-1">
                     {t('sync.summaryLabel')}
                   </label>
                   <input
@@ -533,7 +533,7 @@ export function AgentStateSyncBar({
                     <Users className="w-4 h-4 text-ok" />
                     <span>{t('sync.sessionsHeading')}</span>
                   </h3>
-                  <span className="text-[11px] text-muted-ink font-mono">
+                  <span className="text-xs text-muted-ink font-mono">
                     {t('sync.allAtRevision', { revision: rev })}
                   </span>
                 </div>
@@ -541,7 +541,7 @@ export function AgentStateSyncBar({
                 <div className="border border-line rounded-lg overflow-x-auto overflow-y-hidden">
                   <table className="w-full min-w-[520px] text-left border-collapse">
                     <thead>
-                      <tr className="bg-raised/80 border-b border-line text-[11px] text-muted-ink">
+                      <tr className="bg-raised/80 border-b border-line text-xs text-muted-ink">
                         <th className="py-2 px-3 font-medium">{t('sync.colSession')}</th>
                         <th className="py-2 px-3 font-medium">{t('sync.colTab')}</th>
                         <th className="py-2 px-3 font-medium">{t('sync.colRevision')}</th>
@@ -556,14 +556,14 @@ export function AgentStateSyncBar({
                             <div className="font-mono font-semibold text-xs text-ink">
                               {sub.agentId}
                             </div>
-                            <div className="text-[11px] text-muted-ink">
+                            <div className="text-xs text-muted-ink">
                               {sub.agentRole}
                             </div>
-                            <div className="text-[10px] font-mono text-muted-ink">
+                            <div className="text-micro font-mono text-muted-ink">
                               {sub.sessionId}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 align-top font-mono text-[11px]">
+                          <td className="py-2.5 px-3 align-top font-mono text-xs">
                             <span
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border ${
                                 sub.tabInstanceId === localTabId
@@ -580,11 +580,11 @@ export function AgentStateSyncBar({
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>rev #{sub.lastSyncedRevision}</span>
                             </div>
-                            <div className="text-[10px] font-mono text-muted-ink mt-0.5">
+                            <div className="text-micro font-mono text-muted-ink mt-0.5">
                               sha256:{sub.lastSyncedStateVectorSha256.slice(0, 8)}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 align-top text-[11px]">
+                          <td className="py-2.5 px-3 align-top text-xs">
                             <div className="font-mono">
                               {t('sync.rules', {
                                 rules: sub.appliedPolicySnapshot.rulesCount,
@@ -593,7 +593,7 @@ export function AgentStateSyncBar({
                               })}
                             </div>
                             {sub.appliedPolicySnapshot.lastPolicyEventId && (
-                              <div className="text-[10px] font-mono text-warn">
+                              <div className="text-micro font-mono text-warn">
                                 {t('sync.lastPolicy', { id: sub.appliedPolicySnapshot.lastPolicyEventId })}
                               </div>
                             )}
@@ -603,18 +603,18 @@ export function AgentStateSyncBar({
                               {sub.appliedSkillSlugs.slice(0, 4).map((slug) => (
                                 <span
                                   key={slug}
-                                  className="px-1.5 py-0.5 rounded bg-ok/10 border border-ok/25 text-ok font-mono text-[10px]"
+                                  className="px-1.5 py-0.5 rounded bg-ok/10 border border-ok/25 text-ok font-mono text-micro"
                                 >
                                   {slug}
                                 </span>
                               ))}
                               {sub.appliedSkillSlugs.length > 4 && (
-                                <span className="text-[10px] font-mono text-muted-ink">
+                                <span className="text-micro font-mono text-muted-ink">
                                   {t('sync.moreSkills', { count: sub.appliedSkillSlugs.length - 4 })}
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] font-mono text-muted-ink">
+                            <div className="text-micro font-mono text-muted-ink">
                               {t('sync.memoryKeys', { count: sub.appliedMemoryKeysCount })}
                             </div>
                           </td>
@@ -641,7 +641,7 @@ export function AgentStateSyncBar({
                             setDrawerOpen(false)
                             onNavigate('approvals')
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] text-warn hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs text-warn hover:underline cursor-pointer"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>{t('sync.goApprovals')}</span>
@@ -652,7 +652,7 @@ export function AgentStateSyncBar({
                             setDrawerOpen(false)
                             onNavigate('skills')
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] text-ok hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs text-ok hover:underline cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>{t('sync.goSkills')}</span>
@@ -663,7 +663,7 @@ export function AgentStateSyncBar({
                             setDrawerOpen(false)
                             onNavigate('coordination-hub')
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] text-accent hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs text-accent hover:underline cursor-pointer"
                         >
                           <Database className="w-3.5 h-3.5" />
                           <span>{t('sync.goCoordination')}</span>
@@ -697,25 +697,25 @@ export function AgentStateSyncBar({
                               rev #{ev.monotonicRevision}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded border text-[11px] font-medium ${badge.colorClass}`}
+                              className={`px-2 py-0.5 rounded border text-xs font-medium ${badge.colorClass}`}
                             >
                               {t(badge.labelKey)}
                             </span>
                             <span className="font-mono text-xs font-semibold text-ink">
                               {ev.entityKey}
                             </span>
-                            <span className="font-mono text-[11px] text-muted-ink">
+                            <span className="font-mono text-xs text-muted-ink">
                               ({ev.action})
                             </span>
                           </div>
-                          <span className="text-[11px] font-mono text-muted-ink">
+                          <span className="text-xs font-mono text-muted-ink">
                             {formatTimestamp(ev.createdAt)}
                           </span>
                         </div>
                         <p className="text-xs text-ink leading-relaxed">
                           {ev.summary}
                         </p>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-muted-ink pt-0.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-muted-ink pt-0.5">
                           <span>
                             {t('sync.frameOrigin', { tab: ev.originTabId, actor: ev.originActor })}
                           </span>
@@ -733,14 +733,14 @@ export function AgentStateSyncBar({
 
                   {recentBusFrames.length > 0 && (
                     <div className="pt-2">
-                      <h4 className="text-[11px] font-semibold text-muted-ink mb-1.5">
+                      <h4 className="text-xs font-semibold text-muted-ink mb-1.5">
                         {t('sync.receivedFrames', { count: recentBusFrames.length })}
                       </h4>
                       <div className="space-y-1">
                         {recentBusFrames.slice(0, 5).map((frame) => (
                           <div
                             key={frame.frameId}
-                            className="px-2.5 py-1.5 rounded border border-line bg-surface flex items-center justify-between gap-2 font-mono text-[11px]"
+                            className="px-2.5 py-1.5 rounded border border-line bg-surface flex items-center justify-between gap-2 font-mono text-xs"
                           >
                             <span className="truncate">
                               [{frame.type}] {frame.domain} → {frame.entityKey} ({frame.originTabId})
