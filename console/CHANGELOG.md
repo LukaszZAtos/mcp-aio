@@ -38,6 +38,13 @@ Notable changes to the operator console in `console/`. The format follows
 - **`docs/i18n-backlog.json` shrank from 4 449 letters in 41 files to 14 letters in
   one file** — Polish words the prompt optimiser matches inside an operator's own
   prompt, which are analysis data and not product text.
+- **Delivered green on `2eeeae7`.** CI run 49151431066: 11 of 11 jobs success,
+  `Console widths` and `Real Chromium` included. Lighthouse run 49151430929:
+  success with the budget unchanged, home page 96/100/100/100 and 404 page
+  98/100/100/100 on https://mcp-aio.freebuff.site/. The width gate on that commit:
+  304 cases, 0 overflow, 0 Polish words and 0 letters on 38 of 38 routes in
+  English. The built console measured 100 on all four categories locally (FCP
+  0.7 s, TBT 0 ms, 466 KiB).
 
 ## 0.1.43 - 2026-12-13
 
