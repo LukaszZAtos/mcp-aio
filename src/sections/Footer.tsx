@@ -20,7 +20,7 @@ export function Footer() {
             LukaszZAtos/mcp-aio
           </a>
         </div>
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-8 lg:grid-cols-4">
           {COLUMNS.map((col) => (
             <div key={col.title}>
               <h2 className="text-[14px] font-medium text-fg">{col.title}</h2>

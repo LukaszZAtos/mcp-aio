@@ -73,8 +73,8 @@ export function Hero() {
         {overview && (
           <Shot
             file={overview.file}
-            alt="The console overview screen: the session list on the left, recent traces with their status, and the efficiency audit summary."
-            caption="The console from the repository: an overview with recent traces and the efficiency audit."
+            alt="Console overview in the phosphor theme: 360 registered MCP tools in 47 groups, 6 session traces with 0 errors, and the agent executive summary above the efficiency audit."
+            caption="The console from the repository, in the phosphor theme: 360 catalogue entries in 47 groups, 6 traces with 0 errors and the agent executive summary. Three tools sit in two groups, so the fleet has 357 distinct tools."
             eager
             className="mt-14"
           />
@@ -94,7 +94,7 @@ function Terminal() {
         <p className="ml-2 font-mono text-[12px] tracking-[0.04em] text-faint">{HERO.terminal.title}</p>
         <span className="ml-auto font-mono text-[11.5px] text-brand-text">stdio</span>
       </div>
-      <pre className="scrollbar-thin overflow-x-auto px-4 py-4 font-mono text-[12.5px] leading-[1.75] text-[#9fb1ad]">
+      <pre tabIndex={0} aria-label="A sample MCP session" className="scrollbar-thin overflow-x-auto px-4 py-4 font-mono text-[12.5px] leading-[1.75] text-[#9fb1ad]">
         {HERO.terminal.lines.map((l, i) => (
           <div
             key={i}

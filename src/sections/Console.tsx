@@ -38,7 +38,7 @@ export function Console() {
               <div className="px-4 py-4">
                 <div className="relative">
                   <CopyButton text={CONSOLE.command} label="Copy command" className="absolute top-0 right-0" />
-                  <pre className="overflow-x-auto pr-24 font-mono text-[12.5px] leading-[1.8] text-[#9fb1ad]">
+                  <pre tabIndex={0} aria-label="The console command and its token line" className="overflow-x-auto pr-24 font-mono text-[12.5px] leading-[1.8] text-[#9fb1ad]">
                     <div className="text-fg">$ {CONSOLE.command}</div>
                     <div className="text-[#869995]">admin token · printed once · stored hashed</div>
                     <div className="text-[#869995]">http://127.0.0.1:4319</div>
