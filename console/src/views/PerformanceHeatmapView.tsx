@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import * as d3 from 'd3'
 import {
   AlertTriangle,
@@ -29,15 +30,15 @@ type HeatmapMetricMode = 'hotspot' | 'p95' | 'avg' | 'error_rate'
 
 const METRIC_OPTIONS: Array<{ id: HeatmapMetricMode; label: string; unit: string }> = [
   { id: 'hotspot', label: 'Indeks Hotspotu', unit: 'pkt' },
-  { id: 'p95', label: 'Opóźnienie p95', unit: 'ms' },
-  { id: 'avg', label: 'Średnie opóźnienie', unit: 'ms' },
-  { id: 'error_rate', label: 'Wskaźnik błędów', unit: '%' },
+  { id: 'p95', label: __t('opoznienie-p95-cnql5p'), unit: 'ms' },
+  { id: 'avg', label: __t('srednie-opoznienie-lgzi3m'), unit: 'ms' },
+  { id: 'error_rate', label: __t('wskaznik-bledow-4vygnu'), unit: '%' },
 ]
 
 const WINDOW_OPTIONS: Array<{ days: number; label: string }> = [
-  { days: 7, label: '7 dni' },
-  { days: 30, label: '30 dni' },
-  { days: 90, label: '90 dni' },
+  { days: 7, label: __t('7-dni-zuk5dz') },
+  { days: 30, label: __t('30-dni-460g5j') },
+  { days: 90, label: __t('90-dni-iiby8p') },
 ]
 
 function metricValueOf(cell: HeatmapCellRecord | undefined, metric: HeatmapMetricMode): number {
@@ -78,7 +79,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
       setReport(res)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać danych mapy ciepła wydajności.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-danych-tug0ln'))
     } finally {
       setLoading(false)
     }
@@ -112,7 +113,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
       id: tc.id,
       label: tc.label,
       subLabel: `${tc.group} (${tc.totalCalls}x)`,
-      description: `Grupa narzędzi MCP: ${tc.group}`,
+      description: __t('grupa-narzedzi-mcp-0-xf9d1b', { 0: tc.group }),
     }))
   }, [report, dimensionMode])
 
@@ -258,11 +259,9 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
           <div className="space-y-1 max-w-2xl">
             <h2 className="text-base font-semibold tracking-tight flex items-center gap-2">
               <Flame className="w-4 h-4 text-warn shrink-0" />
-              Mapa Ciepła Wydajności i Błędów Skilli (D3.js)
-            </h2>
+              {__t('mapa-ciepla-wydajnosci-i-bledow-5d74k2')}{' '}</h2>
             <p className="text-xs text-ink">
-              Agregacja opóźnień wykonania (p50, średnia, p95) oraz wskaźnika błędów pomiędzy procedurami skilli a etapami przepływu logiki agenta i narzędziami MCP. Kliknij dowolną komórkę macierzy, aby zbadać ślady źródłowe.
-            </p>
+              {__t('agregacja-opoznien-wykonania-p50-srednia-kp462p')}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -290,8 +289,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Odśwież
-            </button>
+              {__t('odswiez-rx68qi')}{' '}</button>
           </div>
         </div>
 
@@ -299,25 +297,25 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
         {report && (
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-3 border-t border-line text-xs">
             <div>
-              <p className="text-muted-ink">Wywołania narzędzi</p>
+              <p className="text-muted-ink">{__t('wywolania-narzedzi-p6gdiz')}</p>
               <p className="text-base font-semibold font-mono tabular-nums mt-0.5">
                 {report.totals.totalCalls}
               </p>
             </div>
             <div>
-              <p className="text-muted-ink">Aktywne skille</p>
+              <p className="text-muted-ink">{__t('aktywne-skille-kaacve')}</p>
               <p className="text-base font-semibold font-mono tabular-nums mt-0.5">
                 {report.totals.skillsActive} / {report.skills.length}
               </p>
             </div>
             <div>
-              <p className="text-muted-ink">Opóźnienie p50 / p95</p>
+              <p className="text-muted-ink">{__t('opoznienie-p50-p95-wiwkgx')}</p>
               <p className="text-base font-semibold font-mono tabular-nums mt-0.5">
                 {report.totals.p50LatencyMs} ms · {report.totals.p95LatencyMs} ms
               </p>
             </div>
             <div>
-              <p className="text-muted-ink">Wskaźnik błędów</p>
+              <p className="text-muted-ink">{__t('wskaznik-bledow-4vygnu')}</p>
               <p
                 className={`text-base font-semibold font-mono tabular-nums mt-0.5 ${
                   report.totals.overallErrorRate >= 15
@@ -331,7 +329,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
               </p>
             </div>
             <div>
-              <p className="text-muted-ink">Zużycie tokenów</p>
+              <p className="text-muted-ink">{__t('zuzycie-tokenow-tt2sc1')}</p>
               <p className="text-base font-semibold font-mono tabular-nums mt-0.5">
                 {report.totals.totalTokens.toLocaleString('pl-PL')}
               </p>
@@ -353,8 +351,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     : 'text-muted-ink'
                 }`}
               >
-                Oś X: Etapy przepływu logiki
-              </button>
+                {__t('os-x-etapy-przeplywu-logiki-x3e7pd')}</button>
               <button
                 type="button"
                 onClick={() => setDimensionMode('tool')}
@@ -364,8 +361,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     : 'text-muted-ink'
                 }`}
               >
-                Oś X: Najczęstsze narzędzia MCP
-              </button>
+                {__t('os-x-najczestsze-narzedzia-mcp-stc3av')}</button>
             </div>
 
             {/* Metric Mode */}
@@ -395,14 +391,14 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                 onChange={(e) => setOnlyActiveSkills(e.target.checked)}
                 className="rounded border-line"
               />
-              <span>Tylko skille z ruchem</span>
+              <span>{__t('tylko-skille-z-ruchem-wscp82')}</span>
             </label>
 
             <input
               type="search"
               value={skillSearch}
               onChange={(e) => setSkillSearch(e.target.value)}
-              placeholder="Filtruj skille…"
+              placeholder={__t('filtruj-skille-jufcqr')}
               className="px-3 py-1.5 text-xs rounded-md bg-raised border border-line min-w-[180px]"
             />
           </div>
@@ -420,30 +416,26 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
         <div className="bg-surface border border-danger rounded-lg p-6 space-y-3 text-xs">
           <p className="font-semibold text-danger flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            Błąd ładowania mapy ciepła
-          </p>
+            {__t('blad-ladowania-mapy-ciepla-6z1mcn')}{' '}</p>
           <p className="text-ink">{error}</p>
           <button
             type="button"
             onClick={() => void loadReport()}
             className="px-3 py-1.5 rounded-md bg-accent text-on-accent font-medium cursor-pointer"
           >
-            Spróbuj ponownie
-          </button>
+            {__t('sprobuj-ponownie-algobr')}</button>
         </div>
       ) : report && report.totals.totalCalls === 0 ? (
         <div className="bg-surface border border-line rounded-lg p-8 text-center space-y-3">
-          <p className="text-sm font-semibold">Brak zarejestrowanych wywołań narzędzi w wybranym oknie ({days} dni)</p>
+          <p className="text-sm font-semibold">{__t('brak-zarejestrowanych-wywolan-narzedzi-w-pyt8x2')}{days} {__t('dni-ja5t5l')}</p>
           <p className="text-xs text-muted-ink max-w-md mx-auto">
-            Uruchom scenariusz ze skillem w Poligonie Dojo albo wywołaj narzędzia MCP w Toolbenchu, aby wygenerować macierz opóźnień i błędów D3.js.
-          </p>
+            {__t('uruchom-scenariusz-ze-skillem-w-ckjzb3')}</p>
           <button
             type="button"
             onClick={() => onNavigate('dojo')}
             className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
           >
-            Przejdź do Poligonu Dojo
-          </button>
+            {__t('przejdz-do-poligonu-dojo-1967xa')}</button>
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
@@ -453,17 +445,16 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm font-semibold">
-                    Macierz D3: Skille × {dimensionMode === 'stage' ? 'Etapy Logiki Agenta' : 'Narzędzia MCP'}
+                    {__t('macierz-d3-skille-xhyf7c')}{' '}{dimensionMode === 'stage' ? __t('etapy-logiki-agenta-6akisr') : __t('narzedzia-mcp-b2gbg7')}
                   </h3>
                   <p className="text-xs text-muted-ink">
-                    Skala koloru: {activeMetricMeta.label} ({activeMetricMeta.unit}) · każda komórka zawiera wartość liczbową i liczbę wywołań
-                  </p>
+                    Skala koloru: {activeMetricMeta.label} ({activeMetricMeta.unit}{__t('kazda-komorka-zawiera-wartosc-liczbowa-yqfk8q')}{' '}</p>
                 </div>
 
                 {/* D3 Continuous Legend */}
                 <div className="flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-muted-ink">
                   <span>0 {activeMetricMeta.unit}</span>
-                  <svg width={132} height={14} aria-label="Skala kolorów D3" className="rounded overflow-hidden shrink-0">
+                  <svg width={132} height={14} aria-label={__t('skala-kolorow-d3-o5i69h')} className="rounded overflow-hidden shrink-0">
                     <defs>
                       <linearGradient id="d3-heatmap-legend-grad" x1="0%" x2="100%" y1="0%" y2="0%">
                         {d3Matrix.legendStops.map((st) => (
@@ -481,7 +472,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
 
               {filteredSkills.length === 0 || columns.length === 0 ? (
                 <div className="p-6 text-xs text-muted-ink">
-                  Brak wierszy pasujących do filtra skilli.{' '}
+                  {__t('brak-wierszy-pasujacych-do-filtra-55tydo')}{' '}
                   <button
                     type="button"
                     onClick={() => {
@@ -490,8 +481,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     }}
                     className="text-accent underline cursor-pointer"
                   >
-                    Wyczyść filtr
-                  </button>
+                    {__t('wyczysc-filtr-szujuc')}</button>
                 </div>
               ) : listMode ? (
                 <ul className="space-y-3">
@@ -500,7 +490,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="text-xs font-semibold text-ink">{skill.skillName}</p>
                         <p className="text-[11px] font-mono tabular-nums text-muted-ink">
-                          {skill.totalCalls} wywołań · p95 {skill.p95LatencyMs} ms · błędy {skill.errorRate}%
+                          {skill.totalCalls} {__t('wywolan-p95-fjhtal')}{' '}{skill.p95LatencyMs} {__t('ms-bledy-25mwfw')}{' '}{skill.errorRate}%
                         </p>
                       </div>
                       <div className="mt-2 grid grid-cols-1 gap-1">
@@ -515,7 +505,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                               type="button"
                               disabled={!hasCalls}
                               onClick={() => hasCalls && setSelectedCellKey(cKey)}
-                              aria-label={`${skill.skillName} w kolumnie ${col.label}: ${formatMetricCellLabel(cell, metricMode)}, wywołania ${cell?.callCount ?? 0}, błędy ${cell?.errorRate ?? 0}%`}
+                              aria-label={__t('0-w-kolumnie-1-2-409kzs', { 0: skill.skillName, 1: col.label, 2: formatMetricCellLabel(cell, metricMode), 3: cell?.callCount ?? 0, 4: cell?.errorRate ?? 0 })}
                               className={`flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left text-[11px] ${
                                 hasCalls ? 'cursor-pointer hover:bg-surface' : 'opacity-70'
                               } ${selectedCellKey === cKey ? 'ring-1 ring-accent' : ''}`}
@@ -544,7 +534,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     viewBox={`0 0 ${d3Matrix.svgWidth} ${d3Matrix.svgHeight}`}
                     className="h-auto max-w-full select-none"
                     role="grid"
-                    aria-label="Mapa ciepła opóźnień i błędów agenta wygenerowana przez D3.js"
+                    aria-label={__t('mapa-ciepla-opoznien-i-bledow-85e232')}
                   >
                     <g transform={`translate(${d3Matrix.margin.left},${d3Matrix.margin.top})`}>
                       {/* Column Headers */}
@@ -586,7 +576,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                               >
                                 {labelText}
                               </text>
-                              <title>{`${skill.skillName} (${skill.skillSlug}) — ${skill.totalCalls} wywołań, p95 ${skill.p95LatencyMs} ms, błędy ${skill.errorRate}%`}</title>
+                              <title>{__t('0-1-2-wywolan-p95-tah476', { 0: skill.skillName, 1: skill.skillSlug, 2: skill.totalCalls, 3: skill.p95LatencyMs, 4: skill.errorRate })}</title>
                             </g>
 
                             {/* Cells across columns */}
@@ -606,7 +596,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                                   transform={`translate(${x}, 0)`}
                                   role="gridcell"
                                   tabIndex={hasCalls ? 0 : -1}
-                                  aria-label={`${skill.skillName} w kolumnie ${col.label}: ${formatMetricCellLabel(cell, metricMode)}, wywołania ${cell?.callCount ?? 0}, błędy ${cell?.errorRate ?? 0}%`}
+                                  aria-label={__t('0-w-kolumnie-1-2-409kzs', { 0: skill.skillName, 1: col.label, 2: formatMetricCellLabel(cell, metricMode), 3: cell?.callCount ?? 0, 4: cell?.errorRate ?? 0 })}
                                   onClick={() => {
                                     if (hasCalls) setSelectedCellKey(cKey)
                                   }}
@@ -671,8 +661,8 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
 
                                   <title>
                                     {hasCalls && cell
-                                      ? `${skill.skillName} × ${col.label}\nWywołania: ${cell.callCount} (błędy: ${cell.errorCount}, ${cell.errorRate}%)\nOpóźnienie śr.: ${cell.avgLatencyMs} ms · p50: ${cell.p50LatencyMs} ms · p95: ${cell.p95LatencyMs} ms\nIndeks Hotspotu: ${cell.hotspotScore}`
-                                      : `${skill.skillName} × ${col.label}: brak wywołań`}
+                                      ? __t('0-1-wywolania-2-bledy-qsfv1f', { 0: skill.skillName, 1: col.label, 2: cell.callCount, 3: cell.errorCount, 4: cell.errorRate, 5: cell.avgLatencyMs, 6: cell.p50LatencyMs, 7: cell.p95LatencyMs, 8: cell.hotspotScore })
+                                      : __t('0-1-brak-wywolan-f1a7nc', { 0: skill.skillName, 1: col.label })}
                                   </title>
                                 </g>
                               )
@@ -689,10 +679,9 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
             {/* D3 Logic-Flow Stage Bottlenecks & Transitions */}
             <section className="bg-surface border border-line rounded-lg p-5 space-y-5">
               <div>
-                <h3 className="text-sm font-semibold">Profil Wąskich Gardeł w Przepływie Logiki Agenta</h3>
+                <h3 className="text-sm font-semibold">{__t('profil-waskich-gardel-w-przeplywie-rbjenh')}</h3>
                 <p className="text-xs text-muted-ink">
-                  Rozkład opóźnień p95 oraz przejść między etapami rozumowania agenta (wyliczony skalą liniową D3).
-                </p>
+                  {__t('rozklad-opoznien-p95-oraz-przejsc-3fjron')}</p>
               </div>
 
               <div className="space-y-2.5">
@@ -707,7 +696,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                       <div className="sm:col-span-4 min-w-0">
                         <p className="font-medium truncate">{row.stage.label}</p>
                         <p className="text-[11px] text-muted-ink font-mono tabular-nums">
-                          {row.calls} wywołań · błędy {row.errorRate}% ({row.errors})
+                          {row.calls} {__t('wywolan-bledy-oqz4j7')}{' '}{row.errorRate}% ({row.errors})
                         </p>
                       </div>
 
@@ -744,7 +733,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                       </div>
 
                       <div className="sm:col-span-3 text-right font-mono tabular-nums text-[11px] text-ink">
-                        śr. {row.avgLatencyMs} ms · p95 {row.p95LatencyMs} ms
+                        {__t('sr-09swn6')}{' '}{row.avgLatencyMs} ms · p95 {row.p95LatencyMs} ms
                       </div>
                     </div>
                   )
@@ -753,7 +742,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
 
               {report && report.flowTransitions.length > 0 && (
                 <div className="pt-3 border-t border-line space-y-2">
-                  <p className="text-xs font-semibold">Najczęstsze przejścia w łańcuchu kroków agenta</p>
+                  <p className="text-xs font-semibold">{__t('najczestsze-przejscia-w-lancuchu-krokow-k88h7n')}</p>
                   <div className="divide-y divide-line text-xs">
                     {report.flowTransitions.slice(0, 6).map((tr) => (
                       <div
@@ -766,7 +755,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                           <span>{tr.toStageLabel}</span>
                         </span>
                         <span className="font-mono tabular-nums text-[11px] text-ink">
-                          {tr.transitionCount}x · p95 {tr.p95NextLatencyMs} ms · błędy {tr.errorRate}%
+                          {tr.transitionCount}x · p95 {tr.p95NextLatencyMs} {__t('ms-bledy-25mwfw')}{' '}{tr.errorRate}%
                         </span>
                       </div>
                     ))}
@@ -781,14 +770,13 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
             {!activeInspectCell ? (
               <div className="text-xs text-muted-ink space-y-2">
                 <p className="font-semibold text-ink">Inspektor Hotspotu</p>
-                <p>Kliknij dowolną aktywną komórkę na mapie ciepła D3 po lewej stronie, aby zobaczyć rozkład narzędzi i dowody ze śladów wykonania.</p>
+                <p>{__t('kliknij-dowolna-aktywna-komorke-na-qavhms')}</p>
               </div>
             ) : (
               <>
                 <div className="space-y-1 pb-3 border-b border-line">
                   <p className="text-[11px] font-mono text-muted-ink">
-                    Wybrany punkt przepływu
-                  </p>
+                    {__t('wybrany-punkt-przeplywu-tai2k9')}</p>
                   <h3 className="text-sm font-semibold break-words">{activeInspectCell.skillName}</h3>
                   <p className="text-xs font-mono text-accent">
                     {activeInspectCell.columnLabel}
@@ -797,7 +785,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
 
                 <div className="grid grid-cols-2 gap-3 text-xs font-mono tabular-nums">
                   <div className="p-2.5 rounded bg-raised border border-line">
-                    <p className="text-[11px] text-muted-ink font-sans">Wywołania / Błędy</p>
+                    <p className="text-[11px] text-muted-ink font-sans">{__t('wywolania-bledy-0i8f5n')}</p>
                     <p className="font-semibold mt-0.5">
                       {activeInspectCell.callCount} / {activeInspectCell.errorCount} ({activeInspectCell.errorRate}%)
                     </p>
@@ -807,13 +795,13 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     <p className="font-semibold mt-0.5">{activeInspectCell.hotspotScore} / 100</p>
                   </div>
                   <div className="p-2.5 rounded bg-raised border border-line">
-                    <p className="text-[11px] text-muted-ink font-sans">Opóźnienie p50 / śr.</p>
+                    <p className="text-[11px] text-muted-ink font-sans">{__t('opoznienie-p50-sr-mv37n2')}</p>
                     <p className="font-semibold mt-0.5">
                       {activeInspectCell.p50LatencyMs} ms · {activeInspectCell.avgLatencyMs} ms
                     </p>
                   </div>
                   <div className="p-2.5 rounded bg-raised border border-line">
-                    <p className="text-[11px] text-muted-ink font-sans">Opóźnienie p95 / max</p>
+                    <p className="text-[11px] text-muted-ink font-sans">{__t('opoznienie-p95-max-d7x1pi')}</p>
                     <p className="font-semibold mt-0.5">
                       {activeInspectCell.p95LatencyMs} ms · {activeInspectCell.maxLatencyMs} ms
                     </p>
@@ -823,7 +811,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                 {/* Constituent Tools Breakdown */}
                 {activeInspectCell.topTools.length > 0 && (
                   <div className="space-y-2 pt-2 border-t border-line">
-                    <p className="text-xs font-semibold">Składowe narzędzia MCP w komórce</p>
+                    <p className="text-xs font-semibold">{__t('skladowe-narzedzia-mcp-w-komorce-88axre')}</p>
                     <div className="divide-y divide-line text-xs">
                       {activeInspectCell.topTools.map((t) => (
                         <div key={t.tool} className="py-1.5 flex items-center justify-between gap-2 font-mono tabular-nums">
@@ -839,7 +827,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
 
                 {/* Trace Samples Proof */}
                 <div className="space-y-2 pt-2 border-t border-line">
-                  <p className="text-xs font-semibold">Dowody ze śladów wykonania ({activeInspectCell.samples.length})</p>
+                  <p className="text-xs font-semibold">{__t('dowody-ze-sladow-wykonania-f21wuj')}{activeInspectCell.samples.length})</p>
                   <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
                     {activeInspectCell.samples.map((sample) => (
                       <div
@@ -870,8 +858,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                             onClick={() => onNavigate('timeline', sample.sessionId)}
                             className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer"
                           >
-                            <History className="w-3 h-3" /> Oś czasu sesji
-                          </button>
+                            <History className="w-3 h-3" /> {__t('os-czasu-sesji-9z5yjf')}{' '}</button>
                         </div>
                       </div>
                     ))}
@@ -886,8 +873,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                       onClick={() => onNavigate('skills', activeInspectCell.skillSlug)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5" /> Edytuj / oceń skill
-                    </button>
+                      <Sparkles className="w-3.5 h-3.5" /> {__t('edytuj-ocen-skill-1xs8mv')}{' '}</button>
                   )}
                   <button
                     type="button"

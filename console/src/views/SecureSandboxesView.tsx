@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   AlertTriangle,
   Box,
@@ -47,25 +48,25 @@ const PRESET_PROGRAM_SCENARIOS: Array<{
     label: 'Inspekcja wyczyszczonego ENV',
     program: 'env',
     args: [],
-    description: 'Weryfikuje, że zmienne środowiskowe hosta (sekrety, tokeny API) zostały usunięte.',
+    description: __t('weryfikuje-ze-zmienne-srodowiskowe-hosta-8a73jg'),
   },
   {
-    label: 'Skrypt Node.js (argv bez powłoki)',
+    label: __t('skrypt-node-js-argv-bez-1snq1c'),
     program: 'node',
     args: ['-e', 'console.log(JSON.stringify({ pid: process.pid, cwd: process.cwd(), home: process.env.HOME, tier: process.env.SANDBOX_TIER }, null, 2))'],
-    description: 'Uruchamia proces Node.js z bezpośrednią tablicą argumentów (shell: false).',
+    description: __t('uruchamia-proces-node-js-z-4w0pec'),
   },
   {
-    label: 'Suma SHA-256 plików klatki',
+    label: __t('suma-sha-256-plikow-klatki-q6ud9l'),
     program: 'sha256sum',
     args: ['README-SANDBOX.txt'],
-    description: 'Oblicza kryptograficzny skrót SHA-256 pliku wewnątrz izolowanej klatki.',
+    description: __t('oblicza-kryptograficzny-skrot-sha-256-a7swf7'),
   },
   {
-    label: 'Test blokady Path Traversal (..)',
+    label: __t('test-blokady-path-traversal-7cnmhp'),
     program: 'cat',
     args: ['../secrets.json'],
-    description: 'Symuluje próbę wyjścia poza katalog klatki — blokowane przez walidator przed uruchomieniem procesu.',
+    description: __t('symuluje-probe-wyjscia-poza-katalog-nfbkug'),
   },
 ]
 
@@ -98,7 +99,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
     '-e\nconsole.log("Izolowany proces:", process.cwd(), "HOME=", process.env.HOME)',
   )
   const [vmCodeInput, setVmCodeInput] = useState(
-    '// Zero-I/O V8 Context (brak process, require, fs, sieci)\nconst items = Array.isArray(input.values) ? input.values : [12, 28, 44, 19];\nconst sum = items.reduce((a, b) => a + b, 0);\nconsole.log("Przetworzono elementów:", items.length);\n({ count: items.length, sum, avg: sum / items.length, verifiedAt: new Date().toISOString() });',
+    '// Zero-I/O V8 Context (brak process, require, fs, sieci)\nconst items = Array.isArray(input.values) ? input.values : [12, 28, 44, 19];\nconst sum = items.reduce((a, b) => a + b, 0);\nconsole.log("Processed elements:", items.length);\n({ count: items.length, sum, avg: sum / items.length, verifiedAt: new Date().toISOString() });',
   )
   const [vmContextJson, setVmContextJson] = useState('{\n  "values": [15, 30, 45, 90]\n}')
   const [shellCommandInput, setShellCommandInput] = useState('ls -la && cat README-SANDBOX.txt')
@@ -134,7 +135,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       }
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać listy bezpiecznych sandboxów.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-listy-2zuky4'))
     } finally {
       setLoading(false)
     }
@@ -152,7 +153,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       })
       setSandboxes((prev) => prev.map((s) => (s.id === res.sandbox.id ? res.sandbox : s)))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać szczegółów klatki sandboxa.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-szczegolow-jrr0v3'))
     }
   }, [])
 
@@ -217,9 +218,9 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       setNewName('')
       setNewDesc('')
       setShowCreateForm(false)
-      setNotice(`Utworzono izolowaną klatkę "${res.sandbox.name}" (${res.sandbox.id}).`)
+      setNotice(__t('utworzono-izolowana-klatke-0-1-8b73hc', { 0: res.sandbox.name, 1: res.sandbox.id }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd tworzenia sandboxa.')
+      setError(err instanceof Error ? err.message : __t('blad-tworzenia-sandboxa-hw18z3'))
     } finally {
       setCreating(false)
     }
@@ -256,10 +257,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
             if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
               parsedContext = raw as Record<string, unknown>
             } else {
-              throw new Error('Kontekst JSON musi być obiektem.')
+              throw new Error(__t('kontekst-json-musi-byc-obiektem-mstb4o'))
             }
           } catch (parseErr) {
-            setError(parseErr instanceof Error ? `Błąd składni JSON kontekstu: ${parseErr.message}` : 'Niepoprawny JSON.')
+            setError(parseErr instanceof Error ? __t('blad-skladni-json-kontekstu-0-x33jys', { 0: parseErr.message }) : __t('niepoprawny-json-g8ceyh'))
             setRunning(false)
             return
           }
@@ -290,12 +291,12 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       await loadSandboxesList()
 
       if (res.execution.status === 'blocked') {
-        setNotice(`Wykonanie zablokowane przez politykę sandboxa: ${res.execution.blockedReason}`)
+        setNotice(__t('wykonanie-zablokowane-przez-polityke-sandboxa-xw4o8l', { 0: res.execution.blockedReason }))
       } else {
-        setNotice(`Zakończono wykonanie ${res.execution.id} (status: ${res.execution.status}, ${res.execution.durationMs} ms).`)
+        setNotice(__t('zakonczono-wykonanie-0-status-1-5ju6c8', { 0: res.execution.id, 1: res.execution.status, 2: res.execution.durationMs }))
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wykonania w sandboxie.')
+      setError(err instanceof Error ? err.message : __t('blad-wykonania-w-sandboxie-hkncuh'))
     } finally {
       setRunning(false)
     }
@@ -312,7 +313,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       }>(`/api/sandboxes/${encodeURIComponent(activeSandbox.id)}/files/read?path=${encodeURIComponent(relPath)}`)
       setSelectedFileContent(res.file)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się odczytać pliku z klatki.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-odczytac-pliku-pdclw3'))
     } finally {
       setFileLoading(false)
     }
@@ -336,10 +337,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       })
       setFiles(res.files)
       setShowWriteFileForm(false)
-      setNotice(`Zapisano plik "${res.file.path}" (SHA-256: ${res.file.sha256.slice(0, 12)}…).`)
+      setNotice(__t('zapisano-plik-0-sha-256-nhgbkq', { 0: res.file.path, 1: res.file.sha256.slice(0, 12) }))
       await handleInspectFile(res.file.path)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać pliku w klatce.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-pliku-ztngbq'))
     } finally {
       setWritingFile(false)
     }
@@ -358,10 +359,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       setFiles(res.files)
       setSelectedFilePath(null)
       setSelectedFileContent(null)
-      setNotice(`Wyczyszczono zawartość systemu plików klatki "${res.sandbox.name}".`)
+      setNotice(__t('wyczyszczono-zawartosc-systemu-plikow-klatki-ombu6j', { 0: res.sandbox.name }))
       await loadSandboxesList()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd resetowania klatki.')
+      setError(err instanceof Error ? err.message : __t('blad-resetowania-klatki-lowdco'))
     }
   }
 
@@ -372,11 +373,11 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       await apiRequest(`/api/sandboxes/${encodeURIComponent(sandboxId)}`, {
         method: 'DELETE',
       })
-      setNotice(`Usunięto klatkę sandboxa "${sandboxId}".`)
+      setNotice(__t('usunieto-klatke-sandboxa-0-ikogtj', { 0: sandboxId }))
       setSelectedSandboxId('sbx-default-strict')
       await loadSandboxesList()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd usuwania klatki.')
+      setError(err instanceof Error ? err.message : __t('blad-usuwania-klatki-fq3w6p'))
     }
   }
 
@@ -402,9 +403,8 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <h2 className="text-base font-semibold">Bezpieczne Sandboxy Wykonawcze (Isolated Execution Cells)</h2>
             </div>
             <p className="text-xs text-ink max-w-3xl">
-              Izolowane klatki wykonawcze z separacją programu od tablicy argumentów (<code className="font-mono">shell: false</code>),
-              silnikiem <code className="font-mono">node:vm</code> Zero-I/O, automatycznym czyszczeniem sekretów ze zmiennych środowiskowych
-              oraz blokadą wyjścia poza katalog klatki (<code className="font-mono">..</code>).
+              {__t('izolowane-klatki-wykonawcze-z-separacja-ycas34')}<code className="font-mono">shell: false</code>),
+              silnikiem <code className="font-mono">node:vm</code> {__t('zero-i-o-automatycznym-czyszczeniem-qxbdv6')}<code className="font-mono">..</code>).
             </p>
           </div>
 
@@ -415,7 +415,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Nowa Klatka Sandbox</span>
+              <span>{__t('nowa-klatka-sandbox-nwva2b')}</span>
             </button>
             <button
               type="button"
@@ -426,7 +426,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-line hover:bg-raised cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Odśwież</span>
+              <span>{__t('odswiez-rx68qi')}</span>
             </button>
           </div>
         </div>
@@ -438,25 +438,25 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
             className="mt-4 pt-4 border-t border-line grid grid-cols-1 md:grid-cols-3 gap-4"
           >
             <div>
-              <label className="block text-xs font-medium mb-1">Nazwa klatki</label>
+              <label className="block text-xs font-medium mb-1">{__t('nazwa-klatki-5i9zyg')}</label>
               <input
                 type="text"
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="np. Analiza artefaktów HTTP"
+                placeholder={__t('np-analiza-artefaktow-http-czcjjn')}
                 className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium mb-1">Profil bezpieczeństwa</label>
+              <label className="block text-xs font-medium mb-1">{__t('profil-bezpieczenstwa-ysob8f')}</label>
               <select
                 value={newProfile}
                 onChange={(e) => setNewProfile(e.target.value as SandboxSecurityProfile)}
                 className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
               >
-                <option value="strict">strict (allowlista binarek + blokada ścieżek spoza klatki)</option>
+                <option value="strict">{__t('strict-allowlista-binarek-blokada-sciezek-xtp20z')}</option>
                 <option value="standard">standard (ochrona guard + chroot cwd)</option>
               </select>
             </div>
@@ -468,13 +468,13 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 onChange={(e) => setNewNetworkPolicy(e.target.value as SandboxNetworkPolicy)}
                 className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
               >
-                <option value="isolated">isolated (blokada curl/wget/nc/ssh + blackhole proxy)</option>
-                <option value="loopback-only">loopback-only (dozwolone narzędzia lokalne)</option>
+                <option value="isolated">{__t('isolated-blokada-curl-wget-nc-4l6ryc')}</option>
+                <option value="loopback-only">{__t('loopback-only-dozwolone-narzedzia-lokalne-inppf1')}</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-medium mb-1">Limit pamięci V8/Node (MB)</label>
+              <label className="block text-xs font-medium mb-1">{__t('limit-pamieci-v8-node-mb-3ysvwv')}</label>
               <input
                 type="number"
                 min={32}
@@ -499,12 +499,12 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium mb-1">Opis przeznaczenia</label>
+              <label className="block text-xs font-medium mb-1">{__t('opis-przeznaczenia-rz3bd8')}</label>
               <input
                 type="text"
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="Opcjonalny opis zakresu testów"
+                placeholder={__t('opcjonalny-opis-zakresu-testow-hipazg')}
                 className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
               />
             </div>
@@ -516,7 +516,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   checked={newScrubEnv}
                   onChange={(e) => setNewScrubEnv(e.target.checked)}
                 />
-                <span>Wyczyść wszystkie zmienne środowiskowe hosta (Scrub Host Env — zalecane)</span>
+                <span>{__t('wyczysc-wszystkie-zmienne-srodowiskowe-hosta-7yypx5')}</span>
               </label>
 
               <div className="flex items-center gap-2">
@@ -525,14 +525,13 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   onClick={() => setShowCreateForm(false)}
                   className="px-3 py-1.5 text-xs rounded border border-line cursor-pointer"
                 >
-                  Anuluj
-                </button>
+                  {__t('anuluj-kr93jw')}</button>
                 <button
                   type="submit"
                   disabled={creating}
                   className="px-4 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
-                  {creating ? 'Tworzenie…' : 'Utwórz klatkę'}
+                  {creating ? 'Tworzenie…' : __t('utworz-klatke-jdkm6c')}
                 </button>
               </div>
             </div>
@@ -544,8 +543,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
         <div className="p-3.5 rounded-lg bg-danger/10 border border-danger/30 text-xs text-danger flex items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline cursor-pointer">
-            Zamknij
-          </button>
+            {__t('zamknij-0pdbt5')}</button>
         </div>
       )}
 
@@ -569,9 +567,9 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
             </div>
 
             {loading ? (
-              <p className="text-xs text-muted-ink py-4">Ładowanie klatek sandbox…</p>
+              <p className="text-xs text-muted-ink py-4">{__t('ladowanie-klatek-sandbox-e0itf3')}</p>
             ) : sandboxes.length === 0 ? (
-              <p className="text-xs text-muted-ink py-4">Brak skonfigurowanych klatek.</p>
+              <p className="text-xs text-muted-ink py-4">{__t('brak-skonfigurowanych-klatek-h5oack')}</p>
             ) : (
               <div className="space-y-2">
                 {sandboxes.map((sbx) => {
@@ -603,9 +601,9 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         {sbx.description}
                       </p>
                       <div className="mt-2 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-muted-ink">
-                        <span>Sieć: {sbx.networkPolicy}</span>
+                        <span>{__t('siec-nmqndt')}{' '}{sbx.networkPolicy}</span>
                         <span>
-                          Wykonań: {sbx.executionCount}
+                          {__t('wykonan-2nngcs')}{' '}{sbx.executionCount}
                           {sbx.blockedCount > 0 ? ` (blok: ${sbx.blockedCount})` : ''}
                         </span>
                       </div>
@@ -631,11 +629,11 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-ink">Czyszczenie ENV hosta:</dt>
                   <dd className="font-mono font-medium text-ok">
-                    {activeSandbox.scrubHostEnv ? 'TAK (Strict Scrub)' : 'Tylko redakcja sekretów'}
+                    {activeSandbox.scrubHostEnv ? __t('tak-strict-scrub-bvgq0k') : __t('tylko-redakcja-sekretow-miyr5d')}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-muted-ink">Limit pamięci / czasu:</dt>
+                  <dt className="text-muted-ink">{__t('limit-pamieci-czasu-fmgvdh')}</dt>
                   <dd className="font-mono">
                     {activeSandbox.maxMemoryMb} MB / {activeSandbox.maxTimeoutMs} ms
                   </dd>
@@ -643,7 +641,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <div>
                   <dt className="text-muted-ink mb-0.5">Dozwolone binarki ({activeSandbox.allowedBinaries.length}):</dt>
                   <dd className="font-mono text-[11px] text-ink bg-raised p-2 rounded break-words">
-                    {allowedBinariesText || 'Brak'}
+                    {allowedBinariesText || __t('brak-o0e5qt')}
                   </dd>
                 </div>
               </dl>
@@ -655,7 +653,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-line hover:bg-raised text-[11px] cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Wyczyść pliki klatki</span>
+                  <span>{__t('wyczysc-pliki-klatki-cm1s2s')}</span>
                 </button>
 
                 {activeSandbox.id !== 'sbx-default-strict' && (
@@ -665,7 +663,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-danger/40 text-danger hover:bg-danger/10 text-[11px] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Usuń klatkę</span>
+                    <span>{__t('usun-klatke-irn7ja')}</span>
                   </button>
                 )}
               </div>
@@ -684,8 +682,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   <span>Uruchomienie w Klatce: {activeSandbox?.name ?? '—'}</span>
                 </h3>
                 <p className="text-xs text-muted-ink">
-                  Wybierz tryb wykonania: separacja programu od argumentów, bezstanowy kontekst V8 VM lub chroniona powłoka.
-                </p>
+                  {__t('wybierz-tryb-wykonania-separacja-programu-vzkglt')}</p>
               </div>
 
               <div className="inline-flex rounded-md border border-line overflow-hidden text-xs">
@@ -727,7 +724,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
             {execMode === 'program-args' && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[11px] text-muted-ink mr-1">Scenariusze testowe:</span>
+                <span className="text-[11px] text-muted-ink mr-1">{__t('scenariusze-testowe-0eydm0')}</span>
                 {PRESET_PROGRAM_SCENARIOS.map((preset) => (
                   <button
                     key={preset.label}
@@ -750,8 +747,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                   <div className="md:col-span-4">
                     <label className="block text-xs font-medium mb-1">
-                      Program (binarka bez ścieżki)
-                    </label>
+                      {__t('program-binarka-bez-sciezki-r7g6yh')}</label>
                     <input
                       type="text"
                       required
@@ -763,8 +759,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   </div>
                   <div className="md:col-span-8">
                     <label className="block text-xs font-medium mb-1">
-                      Tablica argumentów <code className="font-mono">argv[]</code> (1 argument w każdym wierszu — brak interpolacji powłoki)
-                    </label>
+                      {__t('tablica-argumentow-bvl9e4')}{' '}<code className="font-mono">argv[]</code> {__t('1-argument-w-kazdym-wierszu-sibsg9')}{' '}</label>
                     <textarea
                       rows={3}
                       value={argsInputText}
@@ -780,7 +775,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                   <div className="md:col-span-8">
                     <label className="block text-xs font-medium mb-1">
-                      Kod JavaScript (izolowany kontekst <code className="font-mono">vm.createContext</code> — bez I/O i sieci)
+                      {__t('kod-javascript-izolowany-kontekst-cr928v')}{' '}<code className="font-mono">vm.createContext</code> — bez I/O i sieci)
                     </label>
                     <textarea
                       rows={6}
@@ -792,7 +787,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   </div>
                   <div className="md:col-span-4">
                     <label className="block text-xs font-medium mb-1">
-                      Dane wejściowe <code className="font-mono">input</code> (JSON)
+                      {__t('dane-wejsciowe-302fwv')}{' '}<code className="font-mono">input</code> (JSON)
                     </label>
                     <textarea
                       rows={6}
@@ -807,8 +802,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               {execMode === 'guarded-shell' && (
                 <div>
                   <label className="block text-xs font-medium mb-1">
-                    Polecenie powłoki (weryfikowane przez Guard, blokada <code className="font-mono">..</code> oraz narzędzi sieciowych w trybie isolated)
-                  </label>
+                    {__t('polecenie-powloki-weryfikowane-przez-guard-qnsx4v')}{' '}<code className="font-mono">..</code> {__t('oraz-narzedzi-sieciowych-w-trybie-k57omb')}{' '}</label>
                   <textarea
                     rows={3}
                     required
@@ -821,7 +815,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex items-center gap-2 text-xs">
-                  <label className="text-muted-ink">Limit czasu (ms):</label>
+                  <label className="text-muted-ink">{__t('limit-czasu-ms-fx6ljz')}</label>
                   <input
                     type="number"
                     min={100}
@@ -839,7 +833,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />
-                  <span>{running ? 'Wykonywanie w klatce…' : 'Uruchom w izolowanym sandboxie'}</span>
+                  <span>{running ? 'Wykonywanie w klatce…' : __t('uruchom-w-izolowanym-sandboxie-sw392j')}</span>
                 </button>
               </div>
             </form>
@@ -851,11 +845,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-2">
                   <Box className="w-4 h-4 text-accent" />
-                  <span>System Plików Klatki ({files.length})</span>
+                  <span>{__t('system-plikow-klatki-2imbo4')}{files.length})</span>
                 </h3>
                 <p className="text-xs text-muted-ink">
-                  Każdy plik posiada weryfikowany skrót SHA-256 i podgląd tekstowy bez wykonywania aktywnej zawartości.
-                </p>
+                  {__t('kazdy-plik-posiada-weryfikowany-skrot-uk2wgh')}</p>
               </div>
 
               <button
@@ -864,7 +857,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-line hover:bg-raised text-xs cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Zapisz plik w klatce</span>
+                <span>{__t('zapisz-plik-w-klatce-uw8zff')}</span>
               </button>
             </div>
 
@@ -874,7 +867,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                 className="p-3.5 rounded-md border border-line bg-raised space-y-3"
               >
                 <div>
-                  <label className="block text-xs font-medium mb-1">Ścieżka względna w klatce</label>
+                  <label className="block text-xs font-medium mb-1">{__t('sciezka-wzgledna-w-klatce-pzd2cn')}</label>
                   <input
                     type="text"
                     required
@@ -885,7 +878,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Zawartość pliku</label>
+                  <label className="block text-xs font-medium mb-1">{__t('zawartosc-pliku-4i1rhy')}</label>
                   <textarea
                     rows={4}
                     value={writeFileBody}
@@ -899,21 +892,20 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     onClick={() => setShowWriteFileForm(false)}
                     className="px-3 py-1 text-xs rounded border border-line cursor-pointer"
                   >
-                    Anuluj
-                  </button>
+                    {__t('anuluj-kr93jw')}</button>
                   <button
                     type="submit"
                     disabled={writingFile}
                     className="px-3.5 py-1 text-xs font-medium rounded bg-accent text-on-accent cursor-pointer"
                   >
-                    {writingFile ? 'Zapisywanie…' : 'Zapisz plik'}
+                    {writingFile ? 'Zapisywanie…' : __t('zapisz-plik-06ocvy')}
                   </button>
                 </div>
               </form>
             )}
 
             {files.length === 0 ? (
-              <p className="text-xs text-muted-ink py-2">Klatka nie zawiera żadnych plików.</p>
+              <p className="text-xs text-muted-ink py-2">{__t('klatka-nie-zawiera-zadnych-plikow-wjobzl')}</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                 <div className="md:col-span-5 space-y-1.5 max-h-56 overflow-y-auto pr-1">
@@ -942,7 +934,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
                 <div className="md:col-span-7 border border-line rounded-md p-3 bg-raised">
                   {fileLoading ? (
-                    <p className="text-xs text-muted-ink">Odczytywanie pliku…</p>
+                    <p className="text-xs text-muted-ink">{__t('odczytywanie-pliku-l23yjm')}</p>
                   ) : selectedFileContent ? (
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line text-[11px] font-mono">
@@ -952,13 +944,12 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         </span>
                       </div>
                       <pre tabIndex={0} className="text-xs font-mono whitespace-pre-wrap break-words max-h-44 overflow-y-auto text-ink">
-                        {selectedFileContent.content || '(plik pusty)'}
+                        {selectedFileContent.content || __t('plik-pusty-m3ce23')}
                       </pre>
                     </div>
                   ) : (
                     <p className="text-xs text-muted-ink">
-                      Wybierz plik z listy po lewej stronie, aby bezpiecznie wyświetlić jego zawartość tekstową i sumę SHA-256.
-                    </p>
+                      {__t('wybierz-plik-z-listy-po-sgx8aq')}</p>
                   )}
                 </div>
               </div>
@@ -971,11 +962,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-2">
                   <Code2 className="w-4 h-4 text-accent" />
-                  <span>Rejestr Audytowy Wykonań ({filteredExecutions.length})</span>
+                  <span>{__t('rejestr-audytowy-wykonan-u9kit9')}{filteredExecutions.length})</span>
                 </h3>
                 <p className="text-xs text-muted-ink">
-                  Pełny dowód wykonania: oddzielony program i argumenty, kod wyjścia, suma SHA-256 wyjścia i powód ewentualnej blokady.
-                </p>
+                  {__t('pelny-dowod-wykonania-oddzielony-program-cnda4l')}</p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -985,7 +975,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     type="text"
                     value={execSearch}
                     onChange={(e) => setExecSearch(e.target.value)}
-                    placeholder="Szukaj w komendach i wyjściu…"
+                    placeholder={__t('szukaj-w-komendach-i-wyjsciu-k5lq5d')}
                     className="pl-8 pr-3 py-1 text-xs rounded border border-line bg-surface"
                   />
                 </div>
@@ -995,9 +985,9 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   onChange={(e) => setExecStatusFilter(e.target.value)}
                   className="px-2.5 py-1 text-xs rounded border border-line bg-surface"
                 >
-                  <option value="all">Wszystkie statusy</option>
+                  <option value="all">{__t('wszystkie-statusy-v5v84t')}</option>
                   <option value="succeeded">succeeded</option>
-                  <option value="blocked">blocked (zablokowane)</option>
+                  <option value="blocked">{__t('blocked-zablokowane-q2guad')}</option>
                   <option value="failed">failed</option>
                   <option value="timed_out">timed_out</option>
                 </select>
@@ -1006,8 +996,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
             {filteredExecutions.length === 0 ? (
               <p className="text-xs text-muted-ink py-4">
-                Brak zarejestrowanych wykonań spełniających kryteria filtra.
-              </p>
+                {__t('brak-zarejestrowanych-wykonan-spelniajacych-kryt-j09dmi')}</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                 {/* Execution table/list */}
@@ -1080,9 +1069,9 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         <div className="flex flex-wrap gap-2">
                           <span className="text-muted-ink">Program:</span>
                           <code className="font-mono font-semibold">{activeExecution.program}</code>
-                          <span className="text-muted-ink ml-2">Tryb:</span>
+                          <span className="text-muted-ink ml-2">{__t('tryb-1w88je')}</span>
                           <code className="font-mono">{activeExecution.mode}</code>
-                          <span className="text-muted-ink ml-2">Sieć:</span>
+                          <span className="text-muted-ink ml-2">{__t('siec-nmqndt')}</span>
                           <code className="font-mono">{activeExecution.networkPolicy}</code>
                         </div>
                         <div>
@@ -1102,7 +1091,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         <div className="p-3 rounded bg-warn/10 border border-warn/30 text-warn flex items-start gap-2">
                           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                           <div>
-                            <p className="font-semibold">Zablokowano przez politykę bezpieczeństwa sandboxa</p>
+                            <p className="font-semibold">{__t('zablokowano-przez-polityke-bezpieczenstwa-sandbo-uf2lcq')}</p>
                             <p className="mt-0.5">{activeExecution.blockedReason}</p>
                           </div>
                         </div>
@@ -1112,15 +1101,14 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         <div className="space-y-1">
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-[11px] uppercase tracking-wider text-muted-ink">
-                              Wartość Zwrócona VM (Return Value)
-                            </span>
+                              {__t('wartosc-zwrocona-vm-return-value-i5qc3g')}</span>
                             <button
                               type="button"
                               onClick={() => copyText('ret', activeExecution.returnValue ?? '')}
                               className="inline-flex items-center gap-1 text-[11px] text-accent cursor-pointer"
                             >
                               {copiedField === 'ret' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedField === 'ret' ? 'Skopiowano' : 'Kopiuj'}</span>
+                              <span>{copiedField === 'ret' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}</span>
                             </button>
                           </div>
                           <pre tabIndex={0} className="p-2.5 rounded bg-raised text-ok font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
@@ -1132,8 +1120,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-[11px] uppercase tracking-wider text-muted-ink">
-                            Standardowe Wyjście (STDOUT)
-                          </span>
+                            {__t('standardowe-wyjscie-stdout-iosnm7')}</span>
                           {activeExecution.stdout && (
                             <button
                               type="button"
@@ -1141,12 +1128,12 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                               className="inline-flex items-center gap-1 text-[11px] text-accent cursor-pointer"
                             >
                               {copiedField === 'stdout' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedField === 'stdout' ? 'Skopiowano' : 'Kopiuj'}</span>
+                              <span>{copiedField === 'stdout' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}</span>
                             </button>
                           )}
                         </div>
                         <pre tabIndex={0} className="p-2.5 rounded bg-raised text-ink font-mono text-xs whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
-                          {activeExecution.stdout || '(brak danych na stdout)'}
+                          {activeExecution.stdout || __t('brak-danych-na-stdout-t5wpa3')}
                         </pre>
                       </div>
 
@@ -1154,15 +1141,14 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                         <div className="space-y-1">
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-[11px] uppercase tracking-wider text-danger">
-                              Wyjście Błędów (STDERR)
-                            </span>
+                              {__t('wyjscie-bledow-stderr-t5uzln')}</span>
                             <button
                               type="button"
                               onClick={() => copyText('stderr', activeExecution.stderr)}
                               className="inline-flex items-center gap-1 text-[11px] text-accent cursor-pointer"
                             >
                               {copiedField === 'stderr' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedField === 'stderr' ? 'Skopiowano' : 'Kopiuj'}</span>
+                              <span>{copiedField === 'stderr' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}</span>
                             </button>
                           </div>
                           <pre tabIndex={0} className="p-2.5 rounded bg-danger/60 border border-danger/30 text-danger font-mono text-xs whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
@@ -1172,7 +1158,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       )}
                     </>
                   ) : (
-                    <p className="text-xs text-muted-ink">Wybierz wykonanie z listy po lewej stronie.</p>
+                    <p className="text-xs text-muted-ink">{__t('wybierz-wykonanie-z-listy-po-o96wgb')}</p>
                   )}
                 </div>
               </div>

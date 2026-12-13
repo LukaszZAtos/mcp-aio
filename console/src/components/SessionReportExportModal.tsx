@@ -376,7 +376,7 @@ export function SessionReportExportModal({
                 </div>
 
                 <div className="text-[11px] font-mono text-muted-ink">
-                  Pliki docelowe: <code className="text-ink">{report.markdownFileName}</code> /{' '}
+                  {__t('pliki-docelowe-cs6k0e')}{' '}<code className="text-ink">{report.markdownFileName}</code> /{' '}
                   <code className="text-ink">{report.pdfFileName}</code>
                 </div>
               </div>
@@ -400,7 +400,7 @@ export function SessionReportExportModal({
                           <tr className="border-b border-line bg-raised/50 text-[11px] text-muted-ink">
                             <th className="py-2 px-3 font-mono">#</th>
                             <th className="py-2 px-3">Rodzaj</th>
-                            <th className="py-2 px-3">Operacja / Krok</th>
+                            <th className="py-2 px-3">{__t('operacja-krok-0qfo8w')}</th>
                             <th className="py-2 px-3 font-mono">{__t('narzedzie-mcp-kw3ijv')}</th>
                             <th className="py-2 px-3 font-mono text-right">{__t('czas-xlq0t4')}</th>
                             <th className="py-2 px-3 font-mono text-right">Tokeny</th>

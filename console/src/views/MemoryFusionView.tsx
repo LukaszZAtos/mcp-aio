@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import * as d3 from 'd3'
 import {
   ArrowRight,
@@ -42,9 +43,9 @@ interface SimLink extends d3.SimulationLinkDatum<SimNode> {
 type FusionMode = 'clone_and_link' | 'synthesize_rule' | 'move'
 
 const FUSION_MODE_LABELS: Record<FusionMode, string> = {
-  clone_and_link: 'Klonuj i połącz krawędzią (zachowaj oryginał)',
-  synthesize_rule: 'Syntetyzuj wspólną regułę między-agentową',
-  move: 'Przenieś własność do docelowej przestrzeni',
+  clone_and_link: __t('klonuj-i-polacz-krawedzia-zachowaj-j1lw6r'),
+  synthesize_rule: __t('syntetyzuj-wspolna-regule-miedzy-agentowa-1d0s91'),
+  move: __t('przenies-wlasnosc-do-docelowej-przestrzeni-ij7wmu'),
 }
 
 interface ZoneAnchor {
@@ -140,7 +141,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         return res.nodes.find((n) => n.kind === 'memory')?.id ?? res.nodes[0]?.id ?? null
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać grafu Memory Fusion.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-grafu-ohakwe'))
     } finally {
       setLoading(false)
     }
@@ -173,10 +174,10 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         setSelectedNodeId(`memory:${res.targetMemoryKey}`)
         setCustomNote('')
         setFeedback(
-          `Wykonano zapylenie wiedzy (cross-pollination): ${res.event.sourceNamespace} ➔ ${res.event.targetNamespace} (${res.targetMemoryKey}, szacowana oszczędność ~${res.event.estimatedTokenSavings} tok).`,
+          __t('wykonano-zapylenie-wiedzy-cross-pollination-turcgy', { 0: res.event.sourceNamespace, 1: res.event.targetNamespace, 2: res.targetMemoryKey, 3: res.event.estimatedTokenSavings }),
         )
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Nie udało się wykonać cross-pollination węzła.')
+        setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wykonac-cross-iee194'))
       } finally {
         setPollinating(false)
       }
@@ -198,11 +199,11 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       setData(res.overview)
       setFeedback(
         res.fusedCount > 0
-          ? `Automatyczna fuzja przeniosła ${res.fusedCount} kluczowe reguły do wspólnego rdzenia shared-core.`
-          : 'Wszystkie wartościowe węzły pamięci są już zsynchronizowane w przestrzeni shared-core.',
+          ? __t('automatyczna-fuzja-przeniosla-0-kluczowe-wg995n', { 0: res.fusedCount })
+          : __t('wszystkie-wartosciowe-wezly-pamieci-sa-1zpwsq'),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić automatycznej fuzji wiedzy.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-automatycznej-vbx7j4'))
     } finally {
       setAutoFusing(false)
     }
@@ -390,8 +391,8 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .join('g')
       .attr('class', 'fusion-node focus:outline-none')
       .attr('tabindex', 0)
-      .attr('role', 'button')
-      .attr('aria-label', (d) => `${d.kind === 'skill' ? 'Skill' : 'Węzeł pamięci'} ${d.key} w przestrzeni ${d.namespace}`)
+      .attr(__t('role-4fsdg9'), 'button')
+      .attr('aria-label', (d) => `${d.kind === 'skill' ? 'Skill' : __t('wezel-pamieci-ipkwfu')} ${d.key} w przestrzeni ${d.namespace}`)
       .style('cursor', (d) => (d.kind === 'memory' ? 'grab' : 'pointer'))
       .on('click', (_ev, d) => {
         setSelectedNodeId(d.id)
@@ -437,7 +438,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .text(
         (d) =>
           `${d.key} [${d.namespace}]${
-            d.kind === 'memory' ? '\nPrzeciągnij i upuść na inną strefę agenta, aby zapylić wiedzę (Cross-Pollination).' : ''
+            d.kind === 'memory' ? __t('przeciagnij-i-upusc-na-inna-npyhvf') : ''
           }`,
       )
 
@@ -523,15 +524,13 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
             <div className="flex items-center gap-2">
               <GitMerge className="w-4 h-4 text-ok shrink-0" />
               <h2 className="text-sm font-semibold">
-                Memory Fusion — Między-agentowy Graf Wiedzy i Zapylanie Przestrzeni Nazw (D3.js)
-              </h2>
+                {__t('memory-fusion-miedzy-agentowy-graf-txm4t0')}</h2>
             </div>
             <p className="text-xs text-ink leading-relaxed">
-              Wizualizacja współdzielonej pamięci wielu wyspecjalizowanych agentów (<code className="font-mono">architect/*</code>,{' '}
+              {__t('wizualizacja-wspoldzielonej-pamieci-wielu-wyspec-b73hs1')}<code className="font-mono">architect/*</code>,{' '}
               <code className="font-mono">security-auditor/*</code>, <code className="font-mono">dojo-runner/*</code>,{' '}
-              <code className="font-mono">mcp-dogfood/*</code>, <code className="font-mono">shared-core/*</code>). Przeciągnij i upuść dowolny węzeł pamięci na strefę innego agenta na płótnie D3, aby wykonać{' '}
-              <strong>cross-pollination wiedzy</strong> i zapisać krawędź proweniencji w Grafie Wiedzy.
-            </p>
+              <code className="font-mono">mcp-dogfood/*</code>, <code className="font-mono">shared-core/*</code>{__t('przeciagnij-i-upusc-dowolny-wezel-eu7tmd')}{' '}
+              <strong>cross-pollination wiedzy</strong> {__t('i-zapisac-krawedz-proweniencji-w-toyutt')}{' '}</p>
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -550,8 +549,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
             >
               <Network className="w-3.5 h-3.5" />
-              Graf Pamięci
-            </button>
+              {__t('graf-pamieci-ozyi8z')}{' '}</button>
             <button
               type="button"
               onClick={() => void loadFusionGraph()}
@@ -559,8 +557,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Odśwież
-            </button>
+              {__t('odswiez-rx68qi')}{' '}</button>
           </div>
         </div>
 
@@ -568,29 +565,29 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         {data && (
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-line">
             <div>
-              <p className="text-[11px] text-muted-ink">Przestrzenie agentów</p>
+              <p className="text-[11px] text-muted-ink">{__t('przestrzenie-agentow-dxp7oj')}</p>
               <p className="text-lg font-bold font-mono tabular-nums">{data.totals.namespacesCount}</p>
             </div>
             <div>
-              <p className="text-[11px] text-muted-ink">Węzły pamięci / skilli</p>
+              <p className="text-[11px] text-muted-ink">{__t('wezly-pamieci-skilli-i8y9yz')}</p>
               <p className="text-lg font-bold font-mono tabular-nums">
                 {data.totals.totalMemoryNodes} / {data.totals.totalSkillNodes}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-muted-ink">Mosty między-agentowe</p>
+              <p className="text-[11px] text-muted-ink">{__t('mosty-miedzy-agentowe-qhwzfm')}</p>
               <p className="text-lg font-bold font-mono tabular-nums text-accent">
                 {data.totals.crossNamespaceBridgesCount}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-muted-ink">Zdarzenia Cross-Pollination</p>
+              <p className="text-[11px] text-muted-ink">{__t('zdarzenia-cross-pollination-8ac309')}</p>
               <p className="text-lg font-bold font-mono tabular-nums text-ok">
                 {data.totals.totalCrossPollinationsCount}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-muted-ink">Szac. oszczędność kontekstu</p>
+              <p className="text-[11px] text-muted-ink">{__t('szac-oszczednosc-kontekstu-9zg7p9')}</p>
               <p className="text-lg font-bold font-mono tabular-nums">
                 -{data.totals.estimatedTokensSavedByFusion.toLocaleString('pl-PL')} tok
               </p>
@@ -614,8 +611,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       <div className="bg-surface border border-line rounded-lg p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
         <div className="md:col-span-4 space-y-1">
           <label htmlFor="fusion-search" className="block text-[11px] font-medium text-ink">
-            Filtruj węzły pamięci lub skille
-          </label>
+            {__t('filtruj-wezly-pamieci-lub-skille-gwlwar')}</label>
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2.5 pointer-events-none" />
             <input
@@ -623,7 +619,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Klucz, tag, treść lub przestrzeń…"
+              placeholder={__t('klucz-tag-tresc-lub-przestrzen-css639')}
               className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-raised border border-line"
             />
           </div>
@@ -631,15 +627,14 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
         <div className="md:col-span-3 space-y-1">
           <label htmlFor="fusion-ns-filter" className="block text-[11px] font-medium text-ink">
-            Przestrzeń agenta
-          </label>
+            {__t('przestrzen-agenta-ofrnr4')}</label>
           <select
             id="fusion-ns-filter"
             value={namespaceFilter}
             onChange={(e) => setNamespaceFilter(e.target.value)}
             className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
           >
-            <option value="all">Wszystkie przestrzenie ({data?.namespaces.length ?? 0})</option>
+            <option value="all">{__t('wszystkie-przestrzenie-xfvi79')}{data?.namespaces.length ?? 0})</option>
             {data?.namespaces.map((ns) => (
               <option key={ns.id} value={ns.id}>
                 {ns.id}/* ({ns.memoriesCount})
@@ -650,8 +645,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
         <div className="md:col-span-5 space-y-1">
           <label htmlFor="fusion-mode-select" className="block text-[11px] font-medium text-ink">
-            Tryb operacji po upuszczeniu węzła (Drag &amp; Drop)
-          </label>
+            {__t('tryb-operacji-po-upuszczeniu-wezla-478nlc')}</label>
           <select
             id="fusion-mode-select"
             value={fusionMode}
@@ -672,12 +666,11 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         <section className="lg:col-span-8 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-ink">
-              Płótno Fuzji Pamięci (D3 Force Simulation)
-            </span>
+              {__t('plotno-fuzji-pamieci-d3-force-vlum67')}</span>
             <span className="font-mono text-[11px] text-muted-ink">
               {dragHoverNs
-                ? `Upuść "${dragHoverNs.nodeKey}" w strefie ${dragHoverNs.nsId}/* aby zapylić!`
-                : 'Przeciągnij okrągły węzeł pamięci do sąsiedniej strefy agenta'}
+                ? __t('upusc-0-w-strefie-1-ueqfn9', { 0: dragHoverNs.nodeKey, 1: dragHoverNs.nsId })
+                : __t('przeciagnij-okragly-wezel-pamieci-do-n2h1ju')}
             </span>
           </div>
 
@@ -687,8 +680,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
             </div>
           ) : visibleNodes.length === 0 ? (
             <div className="p-10 text-center text-xs text-muted-ink">
-              Brak węzłów pamięci pasujących do aktualnego filtra.
-            </div>
+              {__t('brak-wezlow-pamieci-pasujacych-do-28897q')}</div>
           ) : (
             <div className="relative bg-raised">
               <svg
@@ -696,11 +688,11 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                 viewBox="0 0 920 580"
                 className="w-full h-[540px] select-none text-ink"
                 role="img"
-                aria-label="Interaktywny graf D3 współdzielonej pamięci między agentami z obsługą drag and drop"
+                aria-label={__t('interaktywny-graf-d3-wspoldzielonej-pamieci-llscmp')}
               />
               {dragHoverNs && (
                 <div className="absolute bottom-3 left-3 right-3 px-3 py-2 rounded-md bg-ok text-on-accent text-xs font-medium text-center shadow-sm pointer-events-none">
-                  Upuść węzeł „{dragHoverNs.nodeKey}”, aby wykonać cross-pollination do przestrzeni {dragHoverNs.nsId}/*
+                  {__t('upusc-wezel-n1769y')}{dragHoverNs.nodeKey}{__t('aby-wykonac-cross-pollination-do-w40snz')}{' '}{dragHoverNs.nsId}/*
                 </div>
               )}
             </div>
@@ -708,11 +700,11 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
           {/* Legend */}
           <div className="px-4 py-2.5 border-t border-line flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-ink">
-            <span>Zielona przerywana linia: most cross-pollination</span>
+            <span>{__t('zielona-przerywana-linia-most-cross-z4vifk')}</span>
             <span aria-hidden="true">·</span>
-            <span>Niebieska linia: relacja między przestrzeniami</span>
+            <span>{__t('niebieska-linia-relacja-miedzy-przestrzeniami-1lqz8c')}</span>
             <span aria-hidden="true">·</span>
-            <span>Zielona obwódka węzła: wiedza zapylona z innego agenta</span>
+            <span>{__t('zielona-obwodka-wezla-wiedza-zapylona-2vqfkp')}</span>
           </div>
         </section>
 
@@ -723,20 +715,19 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               <>
                 <div className="pb-3 border-b border-line space-y-1">
                   <p className="text-[11px] font-mono uppercase tracking-wider text-muted-ink">
-                    {selectedNode.kind === 'skill' ? 'Skill powiązany' : 'Węzeł pamięci'} · {selectedNode.namespace}/*
+                    {selectedNode.kind === 'skill' ? __t('skill-powiazany-4jpz7y') : __t('wezel-pamieci-ipkwfu')} · {selectedNode.namespace}/*
                   </p>
                   <h3 className="text-xs font-mono font-semibold text-ink break-all">
                     {selectedNode.key}
                   </h3>
                   <p className="text-[11px] text-muted-ink font-mono tabular-nums">
-                    Autor: {selectedNode.author} · Powiązania: {selectedNode.degree} · {formatTimestamp(selectedNode.updatedAt)}
+                    Autor: {selectedNode.author} {__t('powiazania-nyu4hh')}{' '}{selectedNode.degree} · {formatTimestamp(selectedNode.updatedAt)}
                   </p>
                 </div>
 
                 {selectedNode.isCrossPollinated && (
                   <div className="p-2.5 rounded bg-ok-soft border border-ok text-xs text-ok">
-                    Wiedza zapylona między-agentowo
-                    {selectedNode.pollinatedFromNamespace ? ` ze strefy ${selectedNode.pollinatedFromNamespace}/*` : ''}.
+                    {__t('wiedza-zapylona-miedzy-agentowo-x9h61g')}{' '}{selectedNode.pollinatedFromNamespace ? ` ze strefy ${selectedNode.pollinatedFromNamespace}/*` : ''}.
                   </div>
                 )}
 
@@ -745,7 +736,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                 </div>
 
                 <p className="text-[11px] text-muted-ink font-mono">
-                  Tagi: {Array.isArray(selectedNode.tags) && selectedNode.tags.length > 0 ? selectedNode.tags.join(', ') : 'brak'}
+                  Tagi: {Array.isArray(selectedNode.tags) && selectedNode.tags.length > 0 ? selectedNode.tags.join(', ') : __t('brak-vgti7p')}
                 </p>
 
                 {selectedNode.kind === 'memory' && data && (
@@ -758,12 +749,10 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                   >
                     <p className="text-xs font-semibold flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-ok" />
-                      Zapyl wiedzę do przestrzeni innego agenta
-                    </p>
+                      {__t('zapyl-wiedze-do-przestrzeni-innego-f19dka')}{' '}</p>
                     <div className="space-y-1">
                       <label htmlFor="target-ns-select" className="block text-[11px] text-ink">
-                        Docelowa przestrzeń nazw
-                      </label>
+                        {__t('docelowa-przestrzen-nazw-kopa6s')}</label>
                       <select
                         id="target-ns-select"
                         value={targetNsSelect}
@@ -781,14 +770,13 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="fusion-custom-note" className="block text-[11px] text-ink">
-                        Notatka adaptacyjna dla agenta docelowego (opcjonalnie)
-                      </label>
+                        {__t('notatka-adaptacyjna-dla-agenta-docelowego-impcqx')}</label>
                       <textarea
                         id="fusion-custom-note"
                         rows={2}
                         value={customNote}
                         onChange={(e) => setCustomNote(e.target.value)}
-                        placeholder="Np. Stosuj tę regułę podczas walidacji parametrów w Dojo Runner…"
+                        placeholder={__t('np-stosuj-te-regule-podczas-1bxm6d')}
                         className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                       />
                     </div>
@@ -798,15 +786,14 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                       className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                     >
                       <GitMerge className="w-3.5 h-3.5" />
-                      {pollinating ? 'Trwa zapylanie wiedzy…' : `Wykonaj Cross-Pollination ➔ ${targetNsSelect}/*`}
+                      {pollinating ? __t('trwa-zapylanie-wiedzy-3djcxm') : __t('wykonaj-cross-pollination-0-un39cd', { 0: targetNsSelect })}
                     </button>
                   </form>
                 )}
               </>
             ) : (
               <p className="text-xs text-muted-ink">
-                Kliknij dowolny węzeł na wykresie D3, aby podejrzeć jego treść lub przenieść go do przestrzeni innego agenta.
-              </p>
+                {__t('kliknij-dowolny-wezel-na-wykresie-m29rda')}</p>
             )}
           </section>
 
@@ -814,7 +801,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
           {data && (
             <section className="bg-surface border border-line rounded-lg p-4 space-y-2.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                Przestrzenie Agentów ({data.namespaces.length})
+                {__t('przestrzenie-agentow-ufld5v')}{data.namespaces.length})
               </h3>
               <div className="space-y-2">
                 {data.namespaces.map((ns) => (
@@ -855,23 +842,22 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
         <section className="bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-5 py-3.5 border-b border-line flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-              Historia Zapylania Wiedzy (Cross-Pollination Audit Log · {data.fusionHistory.length})
+              {__t('historia-zapylania-wiedzy-cross-pollination-dds6tf')}{' '}{data.fusionHistory.length})
             </h3>
           </div>
           {data.fusionHistory.length === 0 ? (
             <div className="p-6 text-xs text-muted-ink">
-              Brak zarejestrowanych transferów między przestrzeniami agentów.
-            </div>
+              {__t('brak-zarejestrowanych-transferow-miedzy-przestrz-xiv2er')}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="bg-raised border-b border-line text-muted-ink">
                   <tr>
-                    <th className="py-2.5 px-4 font-medium">Czas</th>
-                    <th className="py-2.5 px-3 font-medium">Kierunek transferu</th>
+                    <th className="py-2.5 px-4 font-medium">{__t('czas-xlq0t4')}</th>
+                    <th className="py-2.5 px-3 font-medium">{__t('kierunek-transferu-8rmhsj')}</th>
                     <th className="py-2.5 px-3 font-medium">Klucz docelowy</th>
-                    <th className="py-2.5 px-3 font-medium">Tryb</th>
-                    <th className="py-2.5 px-3 font-medium text-right">Szac. oszczędność</th>
+                    <th className="py-2.5 px-3 font-medium">{__t('tryb-pul6hw')}</th>
+                    <th className="py-2.5 px-3 font-medium text-right">{__t('szac-oszczednosc-1au7uz')}</th>
                     <th className="py-2.5 px-4 font-medium">Notatka</th>
                   </tr>
                 </thead>

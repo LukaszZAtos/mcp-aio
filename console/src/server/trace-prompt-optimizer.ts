@@ -188,10 +188,10 @@ export class TracePromptOptimizerStore {
     directives.push({
       id: 'dir_consolidate_knowledge_context',
       category: 'consolidate_lookup_sequence',
-      title: 'Konsolidacja sekwencji odczytu pamięci i skilli do pojedynczego wywołania knowledge_context',
+      title: 'Consolidate the memory and skill reads into a single knowledge_context call',
       ruleText:
-        'Zamiast wywoływać osobno memory_list, memory_search, skill_list i graph_neighbors, rozpocznij od pojedynczego wywołania knowledge_context(query, limit=6), co redukuje narzut wielu rund o ~65% tokenów.',
-      rationale: `W zebranych śladach wykryto ${memoryReadTraces.length} pojedynczych odczytów pamięci/skilli/grafu (${lookupTokenSum} tok). Zastąpienie ich jednym zagregowanym wywołaniem eliminuje 2–3 dodatkowe tury czatu.`,
+        'Instead of calling memory_list, memory_search, skill_list and graph_neighbors separately, start with a single knowledge_context(query, limit=6) call, which cuts the multi-round overhead by ~65% of the tokens.',
+      rationale: `The collected traces hold ${memoryReadTraces.length} separate memory/skill/graph reads (${lookupTokenSum} tok). Replacing them with one aggregated call removes 2–3 extra chat turns.`,
       evidenceTracesCount: Math.max(1, memoryReadTraces.length),
       evidenceTraceIds: memoryReadTraces.slice(-5).map((t) => t.id),
       affectedTools: ['memory_list', 'memory_search', 'skill_list', 'graph_neighbors', 'knowledge_context'],
@@ -212,10 +212,10 @@ export class TracePromptOptimizerStore {
     directives.push({
       id: 'dir_preinject_memory_anchors',
       category: 'preinject_memory_context',
-      title: 'Pre-iniekcja zweryfikowanych kotwic pamięci roboczej bezpośrednio do promptu',
+      title: 'Pre-inject the verified working-memory anchors straight into the prompt',
       ruleText:
-        'Wstrzykuj klucze i skróty najważniejszych wpisów pamięci z przestrzeni agenta bezpośrednio do sekcji [KONTEKST Z PAMIĘCI MCP], aby agent nie musiał odkrywać architektury od zera.',
-      rationale: `Magazyn pamięci zawiera ${memories.length} wpisów (w tym ${dogfoodOrArchMemories.length} reguł architektonicznych/dogfood). Wstępne podanie pasujących kluczy oszczędza pełny cykl wyszukiwania leksykalnego.`,
+        'Inject the keys and summaries of the most important entries from the agent namespace straight into the [CONTEXT FROM MCP MEMORY] section, so the agent does not have to rediscover the architecture.',
+      rationale: `The memory store holds ${memories.length} entries (${dogfoodOrArchMemories.length} of them architecture/dogfood rules). Handing over the matching keys up front saves a full lexical search cycle.`,
       evidenceTracesCount: Math.max(1, toolTraces.filter((t) => (t.tool ?? '').startsWith('memory_')).length),
       evidenceTraceIds: toolTraces
         .filter((t) => (t.tool ?? '').startsWith('memory_'))
@@ -232,10 +232,10 @@ export class TracePromptOptimizerStore {
     directives.push({
       id: 'dir_prune_unused_tool_schemas',
       category: 'prune_tool_groups',
-      title: 'Dynamiczne przycinanie grup narzędzi MCP (Schema Token Pruning)',
+      title: 'Dynamic MCP tool-group trimming (schema token pruning)',
       ruleText:
-        'Ograniczaj allowedToolGroups wyłącznie do grup wymaganych przez cel zadania. Każda wyłączona grupa narzędzi (np. cloudflare, browser, apps, automations) zmniejsza rozmiar schematu JSON wysyłanego w każdej turze modelu.',
-      rationale: `Pełny katalog obejmuje ${TOOL_GROUPS.reduce((s, g) => s + g.tools.length, 0)} narzędzi w ${TOOL_GROUPS.length} grupach. Ze śladów wynika, że w pojedynczej sesji agent używa średnio 3–4 grup narzędzi.`,
+        'Keep allowedToolGroups to the groups the task goal needs. Every disabled tool group (for example cloudflare, browser, apps, automations) shrinks the JSON schema sent in each model turn.',
+      rationale: `The full catalog holds ${TOOL_GROUPS.reduce((s, g) => s + g.tools.length, 0)} tools in ${TOOL_GROUPS.length} groups. The traces show that one session uses 3–4 tool groups on average.`,
       evidenceTracesCount: Math.max(1, toolTraces.length),
       evidenceTraceIds: toolTraces.slice(-4).map((t) => t.id),
       affectedTools: ['tool_schema_payload'],
@@ -251,10 +251,10 @@ export class TracePromptOptimizerStore {
     directives.push({
       id: 'dir_deduplicate_idempotent_calls',
       category: 'deduplicate_tool_calls',
-      title: 'Blokada duplikatów wywołań narzędzi idempotentnych w tej samej sesji',
+      title: 'Block duplicate calls of idempotent tools in the same session',
       ruleText:
-        'Nie wywołuj ponownie tego samego narzędzia z identycznymi argumentami w obrębie jednej sesji. Wykorzystaj wynik z poprzedniego kroku lub zapisz go pod kluczem pamięci roboczej.',
-      rationale: `Profiler wykrył ${duplicateCount} nadmiarowych wywołań oraz ${profilerReport.summary.repeatedSequencesCount} powtarzających się sekwencji (łącznie ${profilerReport.summary.wastedTokens} zmarnowanych tokenów).`,
+        'Do not call the same tool again with identical arguments in one session. Reuse the result of the previous step or save it under a working-memory key.',
+      rationale: `The profiler found ${duplicateCount} redundant calls and ${profilerReport.summary.repeatedSequencesCount} repeated sequences (${profilerReport.summary.wastedTokens} wasted tokens in total).`,
       evidenceTracesCount: Math.max(1, duplicateCount),
       evidenceTraceIds: duplicateTraces,
       affectedTools: traceAnalysis.duplicates.slice(0, 4).map((d) => d.tool),
@@ -269,10 +269,10 @@ export class TracePromptOptimizerStore {
     directives.push({
       id: 'dir_error_guard_and_sandbox_eval',
       category: 'error_prevention_guard',
-      title: 'Weryfikacja wyrażeń w sandbox_vm_eval i szybkie wyjście z pętli błędów',
+      title: 'Verify expressions in sandbox_vm_eval and leave error loops early',
       ruleText:
-        'W przypadku błędu walidacji narzędzia nie ponawiaj identycznego wywołania więcej niż 1 raz. Do obliczeń i weryfikacji struktur JSON używaj izolowanego sandbox_vm_eval zamiast wielokrotnych prób.',
-      rationale: `Zarejestrowano ${errorTraces.length} zdarzeń błędów w śladach oraz ${reflections.length} raportów refleksji. Wprowadzenie reguły wczesnej weryfikacji w sandboxie eliminuje pętle retry.`,
+        'When a tool validation fails, do not repeat the identical call more than once. Use the isolated sandbox_vm_eval for calculations and JSON structure checks instead of repeated attempts.',
+      rationale: `The traces recorded ${errorTraces.length} error events and ${reflections.length} reflection reports. An early sandbox verification rule removes the retry loops.`,
       evidenceTracesCount: Math.max(1, errorTraces.length),
       evidenceTraceIds: errorTraces.slice(-4).map((t) => t.id),
       affectedTools: recentErrorTools.length > 0 ? recentErrorTools : ['sandbox_vm_eval', 'skill_create'],
@@ -286,10 +286,10 @@ export class TracePromptOptimizerStore {
     directives.push({
       id: 'dir_step_budget_discipline',
       category: 'step_budget_discipline',
-      title: 'Dyscyplina budżetu kroków (maxSteps <= 5 dla zadań analitycznych)',
+      title: 'Step-budget discipline (maxSteps <= 5 for analytical tasks)',
       ruleText:
-        'Planuj wykonanie w maksymalnie 3–5 krokach: (1) pobranie zagregowanego kontekstu, (2) wykonanie głównej operacji / weryfikacji w sandboxie, (3) zapis wniosków i zwięzła odpowiedź końcowa.',
-      rationale: `Na podstawie sesji treningowych redukcja maxSteps z 8 do 5 podniosła skuteczność wykonania z 64% do 98% przy zmniejszeniu zużycia tokenów o ponad 50%.`,
+        'Plan the work in at most 3–5 steps: (1) fetch the aggregated context, (2) run the main operation / the sandbox verification, (3) save the findings and give a short final answer.',
+      rationale: `In the training sessions, cutting maxSteps from 8 to 5 raised the success rate from 64% to 98% while using more than 50% fewer tokens.`,
       evidenceTracesCount: Math.max(1, profilerReport.summary.runsAnalyzed),
       evidenceTraceIds: toolTraces.slice(-3).map((t) => t.id),
       affectedTools: ['agent_runner'],
@@ -300,13 +300,13 @@ export class TracePromptOptimizerStore {
     })
 
     const topSlowOrNoisyTools = traceAnalysis.tools.slice(0, 8).map((t) => {
-      let recommendation = 'Optymalny profil wywołań — zachowaj obecny wzorzec.'
+      let recommendation = 'Optimal call profile — keep the current pattern.'
       if (t.errorRate > 0.1) {
-        recommendation = 'Wysoki współczynnik błędów — dodaj walidację argumentów i regułę error_prevention_guard.'
+        recommendation = 'High error rate — add argument validation and the error_prevention_guard rule.'
       } else if (t.calls >= 4 && ['memory_get', 'memory_list', 'memory_search', 'skill_list'].includes(t.tool)) {
-        recommendation = 'Częste odczyty — zastąp pojedynczym wywołaniem knowledge_context lub pre-iniekcją pamięci.'
+        recommendation = 'Frequent reads — replace them with a single knowledge_context call or a memory pre-injection.'
       } else if (t.p95Ms > 500) {
-        recommendation = 'Podwyższona latencja p95 — keszuj wynik w pamięci sesji, aby uniknąć ponownych wywołań.'
+        recommendation = 'Raised p95 latency — cache the result in session memory to avoid repeated calls.'
       }
       return {
         tool: t.tool,
@@ -513,7 +513,7 @@ export class TracePromptOptimizerStore {
     const directiveBullets = selectedDirectives.map((d) => `- ${d.ruleText}`).join('\n')
     const memoryAnchorsBlock =
       input.includeMemoryHints !== false && matchedMemories.length > 0
-        ? `\n[PRE-INIEKCJA PAMIĘCI MCP — GOTOWE FAKTY BEZ DODATKOWYCH ZAPYTAŃ]:\n${matchedMemories
+        ? `\n[MCP MEMORY PRE-INJECTION — READY FACTS WITHOUT EXTRA QUERIES]:\n${matchedMemories
             .map((m) => `* [${m.namespace}] ${m.key}: ${m.preview}`)
             .join('\n')}`
         : ''
@@ -526,8 +526,8 @@ export class TracePromptOptimizerStore {
       `[CEL ZADANIA]:\n${rawPrompt}`,
       memoryAnchorsBlock,
       skillPinBlock,
-      `\n[DYREKTYWY OPTYMALIZACJI ZE ŚLADÓW WYKONANIA (TRACE AUTO-OPTIMIZER)]:\n${directiveBullets}`,
-      `[BUDŻET WYKONANIA]: Maksymalnie ${recommendedMaxSteps} kroków · Aktywne grupy narzędzi: ${recommendedToolGroups.join(', ')}.`,
+      `\n[OPTIMIZATION DIRECTIVES FROM THE EXECUTION TRACES (TRACE AUTO-OPTIMIZER)]:\n${directiveBullets}`,
+      `[EXECUTION BUDGET]: at most ${recommendedMaxSteps} steps · active tool groups: ${recommendedToolGroups.join(', ')}.`,
     ]
       .filter(Boolean)
       .join('\n')
@@ -585,7 +585,7 @@ export class TracePromptOptimizerStore {
       await stores.prompts.save({
         slug,
         title: `Zoptymalizowany Prompt: ${rawPrompt.slice(0, 48)}`,
-        description: `Automatycznie zoptymalizowany na podstawie ${report.telemetrySummary.totalTraceEvents} śladów (-${tokenSavingsPct}% tokenów, -${speedupPct}% czasu).`,
+        description: `Optimised automatically from ${report.telemetrySummary.totalTraceEvents} traces (-${tokenSavingsPct}% tokens, -${speedupPct}% time).`,
         category: 'trace-optimized',
         template: optimizedPrompt,
         arguments: [],
@@ -619,7 +619,7 @@ export class TracePromptOptimizerStore {
       estimatedDurationMsBefore,
       estimatedDurationMsAfter,
       speedupPct,
-      qualityGainSummary: `Zredukowano schemat z ${originalSchemaToolsCount} do ${prunedSchemaToolsCount} narzędzi, wstrzyknięto ${matchedMemories.length} kotwic pamięci i ograniczono liczbę rund z ${estimatedTurnsBefore} do ${estimatedTurnsAfter}.`,
+      qualityGainSummary: `The schema went from ${originalSchemaToolsCount} to ${prunedSchemaToolsCount} tools, ${matchedMemories.length} memory anchors were injected and the round count went from ${estimatedTurnsBefore} to ${estimatedTurnsAfter}.`,
       appliedDirectiveIds: selectedDirectives.map((d) => d.id),
       injectedMemoryKeys: matchedMemories.map((m) => m.key),
       savedToTemplateSlug,

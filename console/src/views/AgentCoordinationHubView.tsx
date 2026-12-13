@@ -1898,7 +1898,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         : st === 'verified'
                           ? 'Potwierdzone'
                           : st === 'in_progress'
-                            ? 'W toku'
+                            ? __t('w-toku-9dycib')
                             : st === 'hypothesis'
                               ? 'Hipotezy'
                               : __t('zablokowane-fnzqhk')}
@@ -2078,7 +2078,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="block text-xs space-y-1">
-                    <span className="font-medium">ID Agenta</span>
+                    <span className="font-medium">{__t('id-agenta-td8v5s')}</span>
                     <input
                       type="text"
                       value={bbOwnerId}
@@ -2087,7 +2087,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="block text-xs space-y-1">
-                    <span className="font-medium">Rola Agenta</span>
+                    <span className="font-medium">{__t('rola-agenta-kiwpy7')}</span>
                     <input
                       type="text"
                       value={bbOwnerRole}
@@ -2237,7 +2237,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     onChange={(e) => setLockKind(e.target.value as SemanticResourceKind)}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
                   >
-                    <option value="code_symbol">Symbol / Funkcja (code_symbol)</option>
+                    <option value="code_symbol">{__t('symbol-funkcja-code-symbol-xve72b')}</option>
                     <option value="api_contract">Kontrakt API (api_contract)</option>
                     <option value="db_schema">Schemat SQLite (db_schema)</option>
                     <option value="shared_skill">{__t('skill-wspoldzielony-shared-skill-p4yhgl')}</option>
@@ -2248,7 +2248,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="block text-xs space-y-1">
-                  <span className="font-medium">ID Agenta</span>
+                  <span className="font-medium">{__t('id-agenta-td8v5s')}</span>
                   <input
                     type="text"
                     required
@@ -2258,7 +2258,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   />
                 </label>
                 <label className="block text-xs space-y-1">
-                  <span className="font-medium">Rola Agenta</span>
+                  <span className="font-medium">{__t('rola-agenta-kiwpy7')}</span>
                   <input
                     type="text"
                     value={lockRole}
@@ -2354,7 +2354,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     type="text"
                     value={newRfcAuthorId}
                     onChange={(e) => setNewRfcAuthorId(e.target.value)}
-                    placeholder="ID Agenta autora"
+                    placeholder={__t('id-agenta-autora-o0tfey')}
                     className="px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                   />
                 </div>
@@ -2539,7 +2539,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                     <label className="space-y-1">
-                      <span className="font-medium">ID Agenta</span>
+                      <span className="font-medium">{__t('id-agenta-td8v5s')}</span>
                       <input
                         type="text"
                         required
@@ -2549,7 +2549,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="font-medium">Rola Agenta</span>
+                      <span className="font-medium">{__t('rola-agenta-kiwpy7')}</span>
                       <input
                         type="text"
                         value={voteAgentRole}
@@ -2809,7 +2809,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Rola Agenta</span>
+                    <span className="font-medium">{__t('rola-agenta-kiwpy7')}</span>
                     <input
                       type="text"
                       required
@@ -3109,7 +3109,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               <form onSubmit={(e) => void handleRegisterPresence(e)} className="space-y-3 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <label className="space-y-1">
-                    <span className="font-medium">ID Agenta</span>
+                    <span className="font-medium">{__t('id-agenta-td8v5s')}</span>
                     <input
                       type="text"
                       required
@@ -3132,7 +3132,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <label className="space-y-1">
-                    <span className="font-medium">Rola Agenta</span>
+                    <span className="font-medium">{__t('rola-agenta-kiwpy7')}</span>
                     <input
                       type="text"
                       required
@@ -3389,7 +3389,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <label className="space-y-1">
-                    <span className="font-medium">Od Agenta (ID)</span>
+                    <span className="font-medium">{__t('od-agenta-id-cqsyle')}</span>
                     <input
                       type="text"
                       required
@@ -3399,7 +3399,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Do Agenta (ID)</span>
+                    <span className="font-medium">{__t('do-agenta-id-29lsz4')}</span>
                     <input
                       type="text"
                       required
@@ -3517,7 +3517,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </select>
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium">Docelowa rola</span>
+                    <span className="font-medium">{__t('docelowa-rola-igcf03')}</span>
                     <input
                       type="text"
                       value={pbRoles}
@@ -3654,7 +3654,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-bold text-accent">
-                          Krok #{step.stepOrder}
+                          {__t('krok-d5oxt3')}{step.stepOrder}
                         </span>
                         <code className="px-1.5 py-0.5 rounded bg-raised/70 font-mono text-[10px]">
                           {step.toolName}
@@ -3734,8 +3734,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
               </select>
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] font-semibold text-muted-ink whitespace-nowrap">
-                  Pull do Agenta:
-                </span>
+                  {__t('pull-do-agenta-juvzzp')}</span>
                 <select
                   value={pullTargetAgentId}
                   onChange={(e) => setPullTargetAgentId(e.target.value)}

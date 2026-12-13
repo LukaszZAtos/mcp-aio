@@ -294,7 +294,7 @@ async function collectGraphEntities(stores: UnifiedStores): Promise<{
       kind: 'run',
       id: run.id,
       label: run.title,
-      subtitle: `${run.status} · ${run.stepsUsed} kroków`,
+      subtitle: `${run.status} · ${run.stepsUsed} steps`,
       updatedAt: run.updatedAt,
       degree: degreeMap.get(ref) ?? 0,
     }
@@ -378,7 +378,7 @@ async function collectGraphEntities(stores: UnifiedStores): Promise<{
           kind: side.kind,
           id: side.id,
           label: side.id,
-          subtitle: `Powiązany węzeł (${side.kind})`,
+          subtitle: `Related node (${side.kind})`,
           updatedAt: edge.createdAt,
           degree: degreeMap.get(ref) ?? 1,
         }

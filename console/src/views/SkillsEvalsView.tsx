@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -75,7 +76,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
   const [suitePrompt, setSuitePrompt] = useState('')
   const [assertionKind, setAssertionKind] = useState<EvalAssertionKind>('no_tool_errors')
   const [assertionTarget, setAssertionTarget] = useState('0')
-  const [assertionDesc, setAssertionDesc] = useState('Brak błędów narzędziowych w trakcie uruchomienia')
+  const [assertionDesc, setAssertionDesc] = useState(__t('brak-bledow-narzedziowych-w-trakcie-2u5agy'))
 
   const [benchmarkVersion, setBenchmarkVersion] = useState<string>('latest')
   const [runningSuiteId, setRunningSuiteId] = useState<string | null>(null)
@@ -126,7 +127,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         selectPruningCluster(null)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przeanalizować duplikatów skilli.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-przeanalizowac-duplikatow-8qc8s9'))
     } finally {
       setPruningLoading(false)
     }
@@ -151,7 +152,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       setSelectedSlug((prev) => prev ?? sRes.skills[0]?.slug ?? null)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd ładowania biblioteki skilli.')
+      setError(err instanceof Error ? err.message : __t('blad-ladowania-biblioteki-skilli-1eq9uy'))
     } finally {
       setLoading(false)
     }
@@ -177,10 +178,10 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       await loadPruningReport()
       setSelectedSlug(res.sharedSkill.slug)
       setFeedback(
-        `Skonsolidowano wspólną logikę narzędzi do komponentu "${res.sharedSkill.slug}" (${res.sharedSkill.versionId}) i zoptymalizowano ${res.refactoredMembers.length} skilli (oszczędność: -${res.totalSavedTokens} tokenów).`,
+        __t('skonsolidowano-wspolna-logike-narzedzi-do-g9wcr1', { 0: res.sharedSkill.slug, 1: res.sharedSkill.versionId, 2: res.refactoredMembers.length, 3: res.totalSavedTokens }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd konsolidacji klastra skilli.')
+      setError(err instanceof Error ? err.message : __t('blad-konsolidacji-klastra-skilli-sl3irk'))
     } finally {
       setConsolidating(false)
     }
@@ -204,7 +205,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         setSelectedSlug(res.hits[0].slug)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wyszukiwania semantycznego skilli.')
+      setError(err instanceof Error ? err.message : __t('blad-wyszukiwania-semantycznego-skilli-fbev93'))
     } finally {
       setSemanticSearching(false)
     }
@@ -233,7 +234,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         await runSemanticSearch(semanticQuery)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przeindeksować wektorów skilli.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-przeindeksowac-wektorow-hhhpt0'))
     } finally {
       setReindexingVectors(false)
     }
@@ -261,7 +262,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         setDiffTo(res.versions[0]!.versionId)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się odczytać szczegółów skilla.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-odczytac-szczegolow-dtww6r'))
     }
   }, [])
 
@@ -295,15 +296,15 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           name: detail.skill.name,
           description: editDesc,
           instructions: editInstructions,
-          reason: editReason.trim() || 'Ręczna edycja w Laboratorium Skilli',
+          reason: editReason.trim() || __t('reczna-edycja-w-laboratorium-skilli-bey308'),
           overwrite: true,
         },
       })
       await loadSkills()
       await loadSkillDetail(detail.skill.slug)
-      setFeedback(`Zapisano niezmienną migawkę wersji ${res.version.versionId} dla "${detail.skill.name}".`)
+      setFeedback(__t('zapisano-niezmienna-migawke-wersji-0-s0t2q1', { 0: res.version.versionId, 1: detail.skill.name }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać nowej wersji skilla.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-nowej-d5n545'))
     } finally {
       setSavingSkill(false)
     }
@@ -314,7 +315,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
     setError(null)
     setFeedback(null)
     if (!newName.trim() || !newDesc.trim() || !newInstructions.trim()) {
-      setError('Wypełnij nazwę, opis oraz instrukcje nowego skilla.')
+      setError(__t('wypelnij-nazwe-opis-oraz-instrukcje-x12jca'))
       return
     }
     try {
@@ -324,7 +325,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           name: newName.trim(),
           description: newDesc.trim(),
           instructions: newInstructions.trim(),
-          reason: 'Utworzenie nowego skilla przez operatora',
+          reason: __t('utworzenie-nowego-skilla-przez-operatora-633jek'),
           overwrite: false,
         },
       })
@@ -336,7 +337,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       setSelectedSlug(res.record.slug)
       setFeedback(`Utworzono skill "${res.record.name}" (${res.version.versionId}).`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd tworzenia skilla.')
+      setError(err instanceof Error ? err.message : __t('blad-tworzenia-skilla-9m608l'))
     }
   }
 
@@ -354,9 +355,9 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       )
       await loadSkills()
       await loadSkillDetail(detail.skill.slug)
-      setFeedback(`Przywrócono treść z ${targetVersion} jako nową audytowalną wersję ${res.version.versionId}.`)
+      setFeedback(__t('przywrocono-tresc-z-0-jako-5n1x1g', { 0: targetVersion, 1: res.version.versionId }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd przywracania wersji.')
+      setError(err instanceof Error ? err.message : __t('blad-przywracania-wersji-lmbwvz'))
     }
   }
 
@@ -365,7 +366,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
     setError(null)
     setFeedback(null)
     if (!suiteName.trim() || !suitePrompt.trim()) {
-      setError('Podaj nazwę i prompt testowy dla zestawu ewaluacyjnego.')
+      setError(__t('podaj-nazwe-i-prompt-testowy-kp2mxw'))
       return
     }
     try {
@@ -391,9 +392,9 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       setSuitePrompt('')
       await loadSkills()
       if (selectedSlug) await loadSkillDetail(selectedSlug)
-      setFeedback('Zapisano nowy zestaw testów regresyjnych (EvalSuite).')
+      setFeedback(__t('zapisano-nowy-zestaw-testow-regresyjnych-8ktrbh'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć zestawu ewaluacyjnego.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-zestawu-n0kr6b'))
     }
   }
 
@@ -408,9 +409,9 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           skillVersion: benchmarkVersion === 'latest' ? undefined : benchmarkVersion,
         },
       })
-      setFeedback(`Uruchomiono benchmark (${res.run.id}). Wyniki asercji pojawią się automatycznie po zakończeniu procesu.`)
+      setFeedback(__t('uruchomiono-benchmark-0-wyniki-asercji-xjw37v', { 0: res.run.id }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić zestawu ewaluacyjnego.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-zestawu-415kfn'))
     } finally {
       setRunningSuiteId(null)
     }
@@ -422,7 +423,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
       await loadSkills()
       if (selectedSlug) await loadSkillDetail(selectedSlug)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd usuwania zestawu.')
+      setError(err instanceof Error ? err.message : __t('blad-usuwania-zestawu-e0ow2e'))
     }
   }
 
@@ -433,8 +434,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-ink">
-          Każda zmiana instrukcji <code className="font-mono">SKILL.md</code> tworzy niezmienną migawkę wersji, umożliwiając porównanie diff, rollback, deduplikację między przestrzeniami nazw i testy regresyjne.
-        </p>
+          {__t('kazda-zmiana-instrukcji-qnz1cw')}{' '}<code className="font-mono">SKILL.md</code> {__t('tworzy-niezmienna-migawke-wersji-umozliwiajac-r415u9')}{' '}</p>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <button
             type="button"
@@ -471,8 +471,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           >
             <GitCompare className="w-3.5 h-3.5" />
             <span>
-              Skill Pruning ({pruningReport?.clustersCount ?? 0} duplikatów)
-            </span>
+              Skill Pruning ({pruningReport?.clustersCount ?? 0} {__t('duplikatow-pccwwg')}{' '}</span>
           </button>
           <button
             type="button"
@@ -480,7 +479,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            {showNewSkill ? 'Anuluj nowy skill' : 'Nowy skill'}
+            {showNewSkill ? __t('anuluj-nowy-skill-g4ifry') : __t('nowy-skill-nhor3b')}
           </button>
         </div>
       </div>
@@ -500,11 +499,10 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-ink">
-                Automatyczny Skill Pruning — konsolidacja logiki narzędzi między przestrzeniami nazw
-              </h2>
+                {__t('automatyczny-skill-pruning-konsolidacja-logiki-5gpx4w')}</h2>
               <p className="text-xs text-muted-ink mt-0.5 font-mono tabular-nums">
-                Przeskanowane skille: {pruningReport?.totalSkillsScanned ?? 0} · Przestrzenie nazw agentów:{' '}
-                {pruningReport?.totalNamespacesCount ?? 0} · Wykryte klastry duplikatów:{' '}
+                {__t('przeskanowane-skille-seglxv')}{' '}{pruningReport?.totalSkillsScanned ?? 0} {__t('przestrzenie-nazw-agentow-drdrli')}{' '}
+                {pruningReport?.totalNamespacesCount ?? 0} {__t('wykryte-klastry-duplikatow-ijkzdb')}{' '}
                 {pruningReport?.clustersCount ?? 0} · Szacowana redukcja kontekstu:{' '}
                 <span className="text-ok font-semibold">
                   -{pruningReport?.totalEstimatedTokenSavings ?? 0} tok
@@ -518,14 +516,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${pruningLoading ? 'animate-spin' : ''}`} />
-              <span>{pruningLoading ? 'Skanowanie…' : 'Odśwież analizę duplikatów'}</span>
+              <span>{pruningLoading ? 'Skanowanie…' : __t('odswiez-analize-duplikatow-gnfjka')}</span>
             </button>
           </div>
 
           {!pruningReport || pruningReport.clusters.length === 0 ? (
             <div className="p-6 text-xs text-muted-ink">
-              Brak zduplikowanych łańcuchów wywołań narzędziowych pomiędzy przestrzeniami nazw agentów. Gdy pojawią się skille dzielące powtarzalną logikę narzędzi MCP, moduł zaproponuje tutaj wyodrębnienie współdzielonego komponentu biblioteki MCP.
-            </div>
+              {__t('brak-zduplikowanych-lancuchow-wywolan-narzedziow-aj5fhn')}</div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line">
               {/* Left: Duplicate Tool Logic Clusters Table */}
@@ -533,10 +530,10 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 <table className="w-full text-left text-xs">
                   <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                     <tr>
-                      <th className="px-4 py-2.5">Klaster i Wspólne Narzędzia</th>
+                      <th className="px-4 py-2.5">{__t('klaster-i-wspolne-narzedzia-u7wy72')}</th>
                       <th className="px-4 py-2.5">Przestrzenie Nazw</th>
                       <th className="px-4 py-2.5 text-right">Pokrycie</th>
-                      <th className="px-4 py-2.5 text-right">Zysk Tokenów</th>
+                      <th className="px-4 py-2.5 text-right">{__t('zysk-tokenow-1ivhkl')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -557,7 +554,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                             <p className="font-mono text-[11px] text-muted-ink mt-0.5">
                               {cluster.sharedTools.length > 0
                                 ? cluster.sharedTools.join(' · ')
-                                : `grupa: ${cluster.primaryToolGroup}`}
+                                : __t('grupa-0-m19ows', { 0: cluster.primaryToolGroup })}
                             </p>
                           </td>
                           <td className="px-4 py-3 font-mono text-[11px] text-ink">
@@ -591,14 +588,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
                         <div>
                           <h3 className="text-xs font-semibold text-ink">
-                            Konsolidacja do współdzielonego komponentu biblioteki MCP
-                          </h3>
+                            {__t('konsolidacja-do-wspoldzielonego-komponentu-bibli-05yy4z')}</h3>
                           <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-0.5">
-                            Skille źródłowe: {activeCluster.memberSkills.map((m) => `${m.slug} (${m.namespace})`).join(' · ')}
+                            {__t('skille-zrodlowe-vhbqwn')}{' '}{activeCluster.memberSkills.map((m) => `${m.slug} (${m.namespace})`).join(' · ')}
                           </p>
                         </div>
                         <span className="text-xs font-mono tabular-nums font-semibold text-ok">
-                          Oszczędność -{activeCluster.estimatedTokenSavings} tok
+                          {__t('oszczednosc-4ejejp')}{activeCluster.estimatedTokenSavings} tok
                         </span>
                       </div>
 
@@ -613,7 +609,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           />
                         </div>
                         <div>
-                          <label className="block font-medium mb-1">Opis współdzielonego komponentu</label>
+                          <label className="block font-medium mb-1">{__t('opis-wspoldzielonego-komponentu-lyjf8r')}</label>
                           <input
                             type="text"
                             value={consolidateDesc}
@@ -625,8 +621,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
 
                       <div>
                         <label className="block text-xs font-medium mb-1">
-                          Zsyntetyzowana procedura współdzielona (SKILL.md)
-                        </label>
+                          {__t('zsyntetyzowana-procedura-wspoldzielona-skill-md-dvs0y0')}</label>
                         <textarea
                           rows={6}
                           value={consolidateInstructions}
@@ -643,7 +638,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                             onChange={(e) => setPruneMembersToggle(e.target.checked)}
                             className="rounded border-line"
                           />
-                          <span>Zrefaktoruj skille członkowskie (zastąp duplikaty delegacją do biblioteki)</span>
+                          <span>{__t('zrefaktoruj-skille-czlonkowskie-zastap-duplikaty-tclddd')}</span>
                         </label>
 
                         <button
@@ -680,10 +675,10 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           onSubmit={handleCreateSkill}
           className="bg-surface border border-line rounded-lg p-5 space-y-4"
         >
-          <h2 className="text-sm font-semibold">Utwórz nowy skill (procedurę agenta)</h2>
+          <h2 className="text-sm font-semibold">{__t('utworz-nowy-skill-procedure-agenta-y005oa')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="new-skill-name" className="block text-xs font-medium mb-1">Nazwa (slug)</label>
+              <label htmlFor="new-skill-name" className="block text-xs font-medium mb-1">{__t('nazwa-slug-52o85c')}</label>
               <input
                 id="new-skill-name"
                 type="text"
@@ -694,13 +689,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               />
             </div>
             <div>
-              <label htmlFor="new-skill-desc" className="block text-xs font-medium mb-1">Krótki opis (kiedy stosować)</label>
+              <label htmlFor="new-skill-desc" className="block text-xs font-medium mb-1">{__t('krotki-opis-kiedy-stosowac-08o1co')}</label>
               <input
                 id="new-skill-desc"
                 type="text"
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="Jednozdaniowy opis celu procedury"
+                placeholder={__t('jednozdaniowy-opis-celu-procedury-88h5ax')}
                 className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line"
               />
             </div>
@@ -722,14 +717,12 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               onClick={() => setShowNewSkill(false)}
               className="px-3.5 py-2 text-xs rounded-md border border-line cursor-pointer"
             >
-              Anuluj
-            </button>
+              {__t('anuluj-kr93jw')}</button>
             <button
               type="submit"
               className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
-              Zapisz jako v1
-            </button>
+              {__t('zapisz-jako-v1-vaaq3e')}</button>
           </div>
         </form>
       )}
@@ -739,7 +732,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-accent shrink-0" />
-            <h2 className="text-sm font-semibold">Wyszukiwanie semantyczne skilli (podobieństwo wektorowe)</h2>
+            <h2 className="text-sm font-semibold">{__t('wyszukiwanie-semantyczne-skilli-podobienstwo-wek-iz193z')}</h2>
           </div>
           <button
             type="button"
@@ -759,14 +752,14 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               type="text"
               value={semanticQuery}
               onChange={(e) => setSemanticQuery(e.target.value)}
-              placeholder='Opisz intencję lub cel agenta, np. "bezpieczny audyt repozytorium i zapis wniosków"…'
+              placeholder={__t('opisz-intencje-lub-cel-agenta-8gp4j9')}
               aria-label="Semantyczne wyszukiwanie skilli po intencji"
               className="w-full pl-9 pr-8 py-2 text-sm rounded-md bg-raised border border-line focus:outline-none focus:border-accent"
             />
             {semanticQuery && (
               <button
                 type="button"
-                aria-label="Wyczyść wyszukiwanie"
+                aria-label={__t('wyczysc-wyszukiwanie-k3rxvb')}
                 onClick={() => {
                   setSemanticQuery('')
                   setSemanticResult(null)
@@ -782,16 +775,16 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             disabled={semanticSearching || semanticQuery.trim().length < 2}
             className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
-            {semanticSearching ? 'Dopasowuję wektory…' : 'Szukaj po intencji'}
+            {semanticSearching ? __t('dopasowuje-wektory-jzcket') : __t('szukaj-po-intencji-396b9m')}
           </button>
         </form>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-ink">
-          <span>Przykładowe intencje:</span>
+          <span>{__t('przykladowe-intencje-m88eir')}</span>
           {[
-            'bezpieczny audyt repozytorium i kontrola kodu',
-            'migracje bazy danych SQL i plan rollbacku',
-            'optymalizacja tokenów i eliminacja powtórzeń narzędzi',
+            __t('bezpieczny-audyt-repozytorium-i-kontrola-s9a2o0'),
+            __t('migracje-bazy-danych-sql-i-hc4703'),
+            __t('optymalizacja-tokenow-i-eliminacja-powtorzen-nah5a7'),
           ].map((example) => (
             <button
               key={example}
@@ -819,14 +812,12 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 onClick={() => setSemanticResult(null)}
                 className="text-muted-ink hover:text-ink underline cursor-pointer font-sans"
               >
-                Zamknij wyniki
-              </button>
+                {__t('zamknij-wyniki-euu1u2')}</button>
             </div>
 
             {semanticResult.hits.length === 0 ? (
               <p className="text-xs text-muted-ink py-1">
-                Nie znaleziono skilli o wystarczającym podobieństwie wektorowym dla podanej intencji. Spróbuj opisać zadanie szerszymi pojęciami lub utwórz nowy skill.
-              </p>
+                {__t('nie-znaleziono-skilli-o-wystarczajacym-cr2inm')}</p>
             ) : (
               <div className="divide-y divide-line border border-line rounded-md overflow-hidden">
                 {semanticResult.hits.map((hit) => (
@@ -876,7 +867,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                             ? ' · '
                             : ''}
                           {Array.isArray(hit.matchedTerms) && hit.matchedTerms.length > 0
-                            ? `Sygnały: ${hit.matchedTerms.join(', ')}`
+                            ? __t('sygnaly-0-qu2v56', { 0: hit.matchedTerms.join(', ') })
                             : ''}
                         </p>
                       ) : null}
@@ -921,8 +912,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             </div>
           ) : skills.length === 0 ? (
             <div className="p-5 text-xs text-muted-ink">
-              Brak zapisanych skilli. Utwórz pierwszy skill lub zaimportuj go ze źródeł w zakładce Narzędzia i Pliki.
-            </div>
+              {__t('brak-zapisanych-skilli-utworz-pierwszy-1rfkjp')}</div>
           ) : (
             <div className="divide-y divide-line">
               {skills.map((s) => {
@@ -958,14 +948,14 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         {/* Skill Inspector */}
         <div className="lg:col-span-8 bg-surface border border-line rounded-lg p-5 space-y-5">
           {!detail ? (
-            <p className="text-sm text-muted-ink">Wybierz skill z listy po lewej stronie.</p>
+            <p className="text-sm text-muted-ink">{__t('wybierz-skill-z-listy-po-v3iflr')}</p>
           ) : (
             <>
               <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
                 <div>
                   <h2 className="text-base font-semibold font-mono">{detail.skill.name}</h2>
                   <p className="text-xs text-muted-ink mt-0.5">
-                    Aktualna wersja: <span className="font-mono">{detail.skill.latestVersion ?? 'v1'}</span> · Autorzy: {(Array.isArray(detail.skill.authors) ? detail.skill.authors.join(', ') : '') || '—'} · Aktualizacja: {formatTimestamp(detail.skill.updatedAt)}
+                    {__t('aktualna-wersja-o4gauy')}{' '}<span className="font-mono">{detail.skill.latestVersion ?? 'v1'}</span> · Autorzy: {(Array.isArray(detail.skill.authors) ? detail.skill.authors.join(', ') : '') || '—'} · Aktualizacja: {formatTimestamp(detail.skill.updatedAt)}
                   </p>
                 </div>
 
@@ -979,7 +969,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         : 'text-ink'
                     }`}
                   >
-                    Edycja i Historia ({detail.versions.length})
+                    {__t('edycja-i-historia-k0ytep')}{detail.versions.length})
                   </button>
                   <button
                     type="button"
@@ -990,8 +980,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         : 'text-ink'
                     }`}
                   >
-                    Porównanie wersji (Diff)
-                  </button>
+                    {__t('porownanie-wersji-diff-5m79cj')}</button>
                   <button
                     type="button"
                     onClick={() => setActiveTab('evals')}
@@ -1010,7 +999,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 <div className="space-y-6">
                   <form onSubmit={handleSaveSkillUpdate} className="space-y-3">
                     <div>
-                      <label htmlFor="edit-desc" className="block text-xs font-medium mb-1">Opis przeznaczenia</label>
+                      <label htmlFor="edit-desc" className="block text-xs font-medium mb-1">{__t('opis-przeznaczenia-rz3bd8')}</label>
                       <input
                         id="edit-desc"
                         type="text"
@@ -1020,7 +1009,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       />
                     </div>
                     <div>
-                      <label htmlFor="edit-body" className="block text-xs font-medium mb-1">Treść procedury (SKILL.md)</label>
+                      <label htmlFor="edit-body" className="block text-xs font-medium mb-1">{__t('tresc-procedury-skill-md-2xwne0')}</label>
                       <textarea
                         id="edit-body"
                         rows={10}
@@ -1031,13 +1020,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                     </div>
                     <div className="flex flex-wrap items-end gap-3">
                       <div className="flex-1 min-w-[220px]">
-                        <label htmlFor="edit-reason" className="block text-xs font-medium mb-1">Uzasadnienie zmiany (zapisywane w historii wersji)</label>
+                        <label htmlFor="edit-reason" className="block text-xs font-medium mb-1">{__t('uzasadnienie-zmiany-zapisywane-w-historii-ebc3sx')}</label>
                         <input
                           id="edit-reason"
                           type="text"
                           value={editReason}
                           onChange={(e) => setEditReason(e.target.value)}
-                          placeholder="Np. dodano weryfikację ścieżek przed edycją"
+                          placeholder={__t('np-dodano-weryfikacje-sciezek-przed-oe671j')}
                           className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
                         />
                       </div>
@@ -1047,7 +1036,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                       >
                         <Save className="w-3.5 h-3.5" />
-                        {savingSkill ? 'Zapisywanie…' : 'Zapisz nową wersję'}
+                        {savingSkill ? 'Zapisywanie…' : __t('zapisz-nowa-wersje-2fqi5p')}
                       </button>
                     </div>
                   </form>
@@ -1056,15 +1045,14 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                   <div className="pt-4 border-t border-line space-y-2.5">
                     <div className="flex items-center gap-1.5">
                       <History className="w-4 h-4 text-muted-ink" />
-                      <h3 className="text-xs font-semibold">Historia niezmiennych migawek wersji</h3>
+                      <h3 className="text-xs font-semibold">{__t('historia-niezmiennych-migawek-wersji-ttxx0m')}</h3>
                     </div>
                     <div className="divide-y divide-line border border-line rounded-md">
                       {detail.versions.map((ver, idx) => (
                         <div key={ver.versionId} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                           <div className="space-y-0.5 min-w-0">
                             <p className="font-mono font-semibold">
-                              {ver.versionId} · hash {ver.contentHash} · {ver.chars} znaków
-                              {idx === 0 ? ' (aktywna)' : ''}
+                              {ver.versionId} · hash {ver.contentHash} · {ver.chars} {__t('znakow-0rdmrv')}{' '}{idx === 0 ? __t('aktywna-eb7ell') : ''}
                             </p>
                             <p className="text-ink">
                               {ver.reason ?? 'Aktualizacja'} · autor: {ver.author ?? '—'} · {formatTimestamp(ver.createdAt)}
@@ -1076,7 +1064,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                               onClick={() => handleRollback(ver.versionId)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              <RotateCcw className="w-3.5 h-3.5" /> Przywróć {ver.versionId}
+                              <RotateCcw className="w-3.5 h-3.5" /> {__t('przywroc-895aqh')}{' '}{ver.versionId}
                             </button>
                           )}
                         </div>
@@ -1118,13 +1106,12 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       <span className="font-mono tabular-nums text-muted-ink ml-auto">
                         <span className="text-ok">+{diffResult.addedLines}</span>
                         {' / '}
-                        <span className="text-danger">-{diffResult.removedLines}</span> linii
-                      </span>
+                        <span className="text-danger">-{diffResult.removedLines}</span> {__t('linii-mrcf8e')}{' '}</span>
                     )}
                   </div>
 
                   {!diffResult ? (
-                    <p className="text-xs text-muted-ink">Wybierz dwie różne wersje, aby zobaczyć różnice wiersz po wierszu.</p>
+                    <p className="text-xs text-muted-ink">{__t('wybierz-dwie-rozne-wersje-aby-gzcszv')}</p>
                   ) : (
                     <div className="rounded-md border border-line overflow-x-auto bg-raised text-ink font-mono text-xs">
                       {diffResult.lines.map((line, i) => (
@@ -1159,7 +1146,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 <div className="space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-muted-ink">Wersja testowana w benchmarku:</span>
+                      <span className="text-muted-ink">{__t('wersja-testowana-w-benchmarku-4c7qdi')}</span>
                       <select
                         value={benchmarkVersion}
                         onChange={(e) => setBenchmarkVersion(e.target.value)}
@@ -1176,8 +1163,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                       onClick={() => setShowNewSuite((v) => !v)}
                       className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Nowy zestaw asercji
-                    </button>
+                      <Plus className="w-3.5 h-3.5" /> {__t('nowy-zestaw-asercji-oasi9l')}{' '}</button>
                   </div>
 
                   {showNewSuite && (
@@ -1190,14 +1176,14 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           type="text"
                           value={suiteName}
                           onChange={(e) => setSuiteName(e.target.value)}
-                          placeholder="Nazwa benchmarku"
+                          placeholder={__t('nazwa-benchmarku-qc26v0')}
                           className="px-3 py-1.5 text-xs rounded-md bg-surface border border-line"
                         />
                         <input
                           type="text"
                           value={suiteDesc}
                           onChange={(e) => setSuiteDesc(e.target.value)}
-                          placeholder="Co weryfikuje test?"
+                          placeholder={__t('co-weryfikuje-test-afy051')}
                           className="px-3 py-1.5 text-xs rounded-md bg-surface border border-line"
                         />
                       </div>
@@ -1205,7 +1191,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         rows={2}
                         value={suitePrompt}
                         onChange={(e) => setSuitePrompt(e.target.value)}
-                        placeholder="Prompt zadania uruchamianego w benchmarku…"
+                        placeholder={__t('prompt-zadania-uruchamianego-w-benchmarku-8n4nb6')}
                         className="w-full px-3 py-1.5 text-xs rounded-md bg-surface border border-line"
                       />
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -1225,24 +1211,22 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                           type="text"
                           value={assertionTarget}
                           onChange={(e) => setAssertionTarget(e.target.value)}
-                          placeholder="Wartość / cel asercji"
+                          placeholder={__t('wartosc-cel-asercji-lp81ny')}
                           className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                         />
                         <input
                           type="text"
                           value={assertionDesc}
                           onChange={(e) => setAssertionDesc(e.target.value)}
-                          placeholder="Opis kryterium"
+                          placeholder={__t('opis-kryterium-8ve46u')}
                           className="px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                         />
                       </div>
                       <div className="flex justify-end gap-2">
                         <button type="button" onClick={() => setShowNewSuite(false)} className="px-3 py-1.5 text-xs cursor-pointer">
-                          Anuluj
-                        </button>
+                          {__t('anuluj-kr93jw')}</button>
                         <button type="submit" className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent text-on-accent cursor-pointer">
-                          Zapisz zestaw
-                        </button>
+                          {__t('zapisz-zestaw-wskwnc')}</button>
                       </div>
                     </form>
                   )}
@@ -1267,11 +1251,11 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                             >
                               <Play className="w-3.5 h-3.5" />
-                              {runningSuiteId === suite.id ? 'Uruchamianie…' : `Uruchom (${benchmarkVersion})`}
+                              {runningSuiteId === suite.id ? 'Uruchamianie…' : __t('uruchom-0-0iezer', { 0: benchmarkVersion })}
                             </button>
                             <button
                               type="button"
-                              aria-label={`Usuń zestaw ${suite.name}`}
+                              aria-label={__t('usun-zestaw-0-xy50pg', { 0: suite.name })}
                               onClick={() => handleDeleteSuite(suite.id)}
                               className="p-1.5 text-muted-ink hover:text-danger cursor-pointer"
                             >
@@ -1292,11 +1276,10 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
 
                   {/* Historical Eval Results Comparison */}
                   <div className="pt-3 border-t border-line space-y-2">
-                    <h3 className="text-xs font-semibold">Historia wyników benchmarków (dowody weryfikacji)</h3>
+                    <h3 className="text-xs font-semibold">{__t('historia-wynikow-benchmarkow-dowody-weryfikacji-s02wt2')}</h3>
                     {displayedResults.length === 0 ? (
                       <p className="text-xs text-muted-ink">
-                        Brak ukończonych uruchomień benchmarku dla tego skilla. Uruchom powyższy zestaw, aby porównać skuteczność i koszt tokenów między wersjami.
-                      </p>
+                        {__t('brak-ukonczonych-uruchomien-benchmarku-dla-7f8nv1')}</p>
                     ) : (
                       <div className="divide-y divide-line border border-line rounded-md">
                         {displayedResults.map((res) => (
@@ -1312,7 +1295,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                                   {res.passed ? 'ZALICZONY' : 'NIEZALICZONY'} ({res.passedAssertions}/{res.totalAssertions})
                                 </span>
                                 <span className="text-muted-ink">
-                                  · wersja {res.skillVersion ?? 'latest'} · {res.tokensUsed} tok · {res.durationMs} ms
+                                  {__t('wersja-0lmw6c')}{' '}{res.skillVersion ?? 'latest'} · {res.tokensUsed} tok · {res.durationMs} ms
                                 </span>
                               </div>
                               <button
@@ -1349,7 +1332,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           void loadSkills()
           setSelectedSlug(committedSlug)
           setFeedback(
-            `Zweryfikowano parametry w żywej piaskownicy i zapisano umiejętność "${committedSlug}" w SkillStore.`,
+            __t('zweryfikowano-parametry-w-zywej-piaskownicy-7zklqx', { 0: committedSlug }),
           )
         }}
       />

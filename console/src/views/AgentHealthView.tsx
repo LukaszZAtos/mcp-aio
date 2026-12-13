@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import { Activity, AlertTriangle, ArrowUpRight, RefreshCw, Sparkles, Timer, Users } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -32,7 +33,7 @@ function statusMeta(status: AgentHealthProfile['status']): {
       }
     case 'degraded':
       return {
-        label: 'Ostrzeżenie',
+        label: __t('ostrzezenie-siq869'),
         dotClass: 'bg-warn',
         textClass: 'text-warn',
       }
@@ -76,7 +77,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
       }
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać danych kondycji agentów.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-danych-aip7v9'))
     } finally {
       setLoading(false)
     }
@@ -95,7 +96,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
     return [
       {
         id: 'success-rate',
-        label: 'Skuteczność (%)',
+        label: __t('skutecznosc-ryd0mn'),
         color: 'var(--chart-3)',
         area: true,
         data: profile.daily.map((d) => ({
@@ -111,7 +112,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
     return [
       {
         id: 'error-count',
-        label: 'Błędy / dzień',
+        label: __t('bledy-dzien-67sjtq'),
         color: 'var(--chart-5)',
         area: true,
         data: profile.daily.map((d) => ({
@@ -127,7 +128,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
     const base: D3LineSeries[] = [
       {
         id: 'skill-total',
-        label: 'Wszystkie skille',
+        label: __t('wszystkie-skille-3hkbgc'),
         color: 'var(--chart-1)',
         area: true,
         data: profile.daily.map((d) => ({
@@ -163,18 +164,16 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-ink">
-            Health Dashboard Agentów
-          </h2>
+            {__t('health-dashboard-agentow-qfl9ak')}</h2>
           <p className="mt-1 text-xs text-muted-ink">
-            Skuteczność, częstotliwość błędów i statystyki użycia skilli dla poszczególnych agentów w oknie {days} dni.
-          </p>
+            {__t('skutecznosc-czestotliwosc-bledow-i-statystyki-j7x6gh')}{' '}{days} {__t('dni-jk5euk')}{' '}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
             className="inline-flex rounded-md border border-line bg-surface p-0.5"
             role="group"
-            aria-label="Zakres czasu"
+            aria-label={__t('zakres-czasu-hsytrx')}
           >
             {TIMEFRAMES.map((tf) => {
               const active = days === tf.days
@@ -202,8 +201,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Odśwież
-          </button>
+            {__t('odswiez-rx68qi')}{' '}</button>
         </div>
       </div>
 
@@ -212,7 +210,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-medium text-ink">
             <Users className="h-3.5 w-3.5 text-muted-ink" />
-            <span>Wybierz agenta</span>
+            <span>{__t('wybierz-agenta-6nu8m1')}</span>
             <span className="font-mono tabular-nums text-muted-ink">
               · {data?.agents.length ?? 0} wykrytych
             </span>
@@ -220,10 +218,10 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
           {profile && (
             <div className="flex items-center gap-2 text-xs">
               <span className={`inline-block h-2 w-2 rounded-full ${statusInfo.dotClass}`} />
-              <span className={`font-medium ${statusInfo.textClass}`}>Status: {statusInfo.label}</span>
+              <span className={`font-medium ${statusInfo.textClass}`}>{__t('status-k6dje7')}{' '}{statusInfo.label}</span>
               <span className="text-muted-ink">·</span>
               <span className="font-mono text-[11px] tabular-nums text-muted-ink">
-                Aktywne dni: {activeDaysCount}/{days}
+                {__t('aktywne-dni-ep9osv')}{' '}{activeDaysCount}/{days}
               </span>
             </div>
           )}
@@ -264,8 +262,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   <span className="max-w-[160px] truncate">{ag.agent}</span>
                 </div>
                 <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-ink">
-                  {ag.totalCalls} wyw. · {ag.successRate !== null ? `${ag.successRate}%` : '—'} · {ag.errorCount} błęd.
-                </div>
+                  {ag.totalCalls} wyw. · {ag.successRate !== null ? `${ag.successRate}%` : '—'} · {ag.errorCount} {__t('bled-npjz7e')}{' '}</div>
               </button>
             )
           })}
@@ -280,8 +277,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             onClick={() => void fetchHealth()}
             className="rounded border border-danger px-2.5 py-1 font-medium hover:bg-danger-soft cursor-pointer"
           >
-            Ponów
-          </button>
+            {__t('ponow-2u6en8')}</button>
         </div>
       )}
 
@@ -309,7 +305,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-lg border border-line bg-surface p-4">
               <div className="flex items-center justify-between text-xs text-muted-ink">
-                <span>Skuteczność ({days}d)</span>
+                <span>{__t('skutecznosc-jh4pn5')}{days}d)</span>
                 <Activity className="h-3.5 w-3.5 text-ok" />
               </div>
               <div className="mt-2 flex items-baseline justify-between gap-2">
@@ -319,19 +315,18 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <span className={`text-xs font-medium ${statusInfo.textClass}`}>{statusInfo.label}</span>
               </div>
               <p className="mt-2 font-mono text-[11px] tabular-nums text-muted-ink">
-                {formatNumber(profile.okCalls)} ok · {formatNumber(profile.totalCalls)} wywołań
-              </p>
+                {formatNumber(profile.okCalls)} ok · {formatNumber(profile.totalCalls)} {__t('wywolan-wojuxi')}{' '}</p>
             </div>
 
             <div className="rounded-lg border border-line bg-surface p-4">
               <div className="flex items-center justify-between text-xs text-muted-ink">
-                <span>Częstotliwość błędów</span>
+                <span>{__t('czestotliwosc-bledow-0pd537')}</span>
                 <AlertTriangle className="h-3.5 w-3.5 text-danger" />
               </div>
               <div className="mt-2 flex items-baseline justify-between gap-2">
                 <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-ink">
                   {profile.errorsPerDay.toFixed(2)}
-                  <span className="ml-1 text-xs font-normal text-muted-ink">/ dzień</span>
+                  <span className="ml-1 text-xs font-normal text-muted-ink">{__t('dzien-7irqoa')}</span>
                 </span>
                 <span
                   className={`font-mono text-xs font-medium tabular-nums ${
@@ -344,13 +339,12 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 </span>
               </div>
               <p className="mt-2 font-mono text-[11px] tabular-nums text-muted-ink">
-                {formatNumber(profile.errorCount)} błędów łącznie · {profile.topErrors.length} unikalnych wzorców
-              </p>
+                {formatNumber(profile.errorCount)} {__t('bledow-lacznie-mcdr3f')}{' '}{profile.topErrors.length} {__t('unikalnych-wzorcow-2te5ty')}{' '}</p>
             </div>
 
             <div className="rounded-lg border border-line bg-surface p-4">
               <div className="flex items-center justify-between text-xs text-muted-ink">
-                <span>Użycie skilli</span>
+                <span>{__t('uzycie-skilli-ay8h7a')}</span>
                 <Sparkles className="h-3.5 w-3.5 text-accent" />
               </div>
               <div className="mt-2 flex items-baseline justify-between gap-2">
@@ -364,13 +358,13 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               <p className="mt-2 truncate font-mono text-[11px] tabular-nums text-muted-ink">
                 {profile.skillUsage[0]
                   ? `Top: ${profile.skillUsage[0].skill} (${profile.skillUsage[0].count}×)`
-                  : 'Brak zarejestrowanych użyć skilli'}
+                  : __t('brak-zarejestrowanych-uzyc-skilli-87h683')}
               </p>
             </div>
 
             <div className="rounded-lg border border-line bg-surface p-4">
               <div className="flex items-center justify-between text-xs text-muted-ink">
-                <span>Latencja i aktywność</span>
+                <span>{__t('latencja-i-aktywnosc-l34ts1')}</span>
                 <Timer className="h-3.5 w-3.5 text-muted-ink" />
               </div>
               <div className="mt-2 flex items-baseline justify-between gap-2">
@@ -394,24 +388,22 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-ink">
-                    Skuteczność agenta (Success Rate)
-                  </h3>
+                    {__t('skutecznosc-agenta-success-rate-c9v2nn')}</h3>
                   <p className="mt-0.5 text-xs text-muted-ink">
-                    Dzienny procent wywołań zakończonych statusem OK w ostatnich {days} dniach.
+                    {__t('dzienny-procent-wywolan-zakonczonych-statusem-ymmi5d')}{' '}{days} dniach.
                   </p>
                 </div>
                 <span className="font-mono text-xs tabular-nums text-muted-ink">
-                  Cel SLO: 95%
-                </span>
+                  {__t('cel-slo-95-dog4ae')}</span>
               </div>
               <D3LineChart
                 series={successRateSeries}
                 yDomain={[0, 100]}
                 formatValue={(v) => `${v.toFixed(1)}%`}
                 formatYAxis={(v) => `${Math.round(v)}%`}
-                referenceLine={{ value: 95, label: 'Cel 95%', color: 'var(--muted)' }}
-                emptyLabel="Brak zarejestrowanych wywołań w wybranym okresie"
-                ariaLabel={`Wykres skuteczności agenta ${profile.agent} z ostatnich ${days} dni`}
+                referenceLine={{ value: 95, label: __t('cel-95-tpd43q'), color: 'var(--muted)' }}
+                emptyLabel={__t('brak-zarejestrowanych-wywolan-w-wybranym-3wr8fz')}
+                ariaLabel={__t('wykres-skutecznosci-agenta-0-z-9munbg', { 0: profile.agent, 1: days })}
               />
             </div>
 
@@ -419,23 +411,22 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-ink">
-                    Częstotliwość błędów (Error Frequency)
-                  </h3>
+                    {__t('czestotliwosc-bledow-error-frequency-lk21ng')}</h3>
                   <p className="mt-0.5 text-xs text-muted-ink">
-                    Dzienna liczba błędów narzędzi i wyjątków w ostatnich {days} dniach.
+                    {__t('dzienna-liczba-bledow-narzedzi-i-har84y')}{' '}{days} dniach.
                   </p>
                 </div>
                 <span className="font-mono text-xs tabular-nums text-muted-ink">
-                  Łącznie: {formatNumber(profile.errorCount)}
+                  {__t('lacznie-yr1ad4')}{' '}{formatNumber(profile.errorCount)}
                 </span>
               </div>
               <D3LineChart
                 series={errorFrequencySeries}
                 yIntegerOnly
-                formatValue={(v) => `${Math.round(v)} błęd.`}
+                formatValue={(v) => __t('0-bled-l96g7s', { 0: Math.round(v) })}
                 formatYAxis={(v) => String(Math.round(v))}
-                emptyLabel="Brak błędów w wybranym okresie"
-                ariaLabel={`Wykres częstotliwości błędów agenta ${profile.agent} z ostatnich ${days} dni`}
+                emptyLabel={__t('brak-bledow-w-wybranym-okresie-5wna5w')}
+                ariaLabel={__t('wykres-czestotliwosci-bledow-agenta-0-o9k6g4', { 0: profile.agent, 1: days })}
               />
             </div>
           </section>
@@ -445,11 +436,9 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-ink">
-                  Statystyki użycia skilli (Skill Usage Statistics)
-                </h3>
+                  {__t('statystyki-uzycia-skilli-skill-usage-4dsguv')}</h3>
                 <p className="mt-0.5 text-xs text-muted-ink">
-                  Dzienna liczba wywołań wszystkich skilli oraz najczęściej używanych pojedynczych procedur ({days} dni).
-                </p>
+                  {__t('dzienna-liczba-wywolan-wszystkich-skilli-b9lgma')}{days} {__t('dni-7kw445')}{' '}</p>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-ink">
                 {skillUsageSeries.map((s) => (
@@ -469,8 +458,8 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               yIntegerOnly
               formatValue={(v) => `${Math.round(v)}×`}
               formatYAxis={(v) => String(Math.round(v))}
-              emptyLabel="Brak zarejestrowanych wywołań skilli w wybranym okresie"
-              ariaLabel={`Wykres statystyk użycia skilli agenta ${profile.agent} z ostatnich ${days} dni`}
+              emptyLabel={__t('brak-zarejestrowanych-wywolan-skilli-w-la1l7d')}
+              ariaLabel={__t('wykres-statystyk-uzycia-skilli-agenta-sqyl2m', { 0: profile.agent, 1: days })}
             />
           </section>
 
@@ -483,15 +472,14 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                     Zestawienie skilli
                   </h3>
                   <p className="text-[11px] text-muted-ink">
-                    Udział i niezawodność poszczególnych skilli agenta
-                  </p>
+                    {__t('udzial-i-niezawodnosc-poszczegolnych-skilli-9uyy19')}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('skills')}
                   className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent cursor-pointer"
                 >
-                  <span>Skille</span>
+                  <span>{__t('skille-fg2dhl')}</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -499,15 +487,14 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               {profile.skillUsage.length === 0 ? (
                 <div className="px-5 py-10 text-center">
                   <p className="text-xs text-muted-ink">
-                    Ten agent nie wywołał jeszcze żadnego skilla w ostatnich {days} dniach.
+                    {__t('ten-agent-nie-wywolal-jeszcze-l1rx4w')}{' '}{days} dniach.
                   </p>
                   <button
                     type="button"
                     onClick={() => onNavigate('dojo')}
                     className="mt-3 rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised cursor-pointer"
                   >
-                    Uruchom zadanie w Poligonie
-                  </button>
+                    {__t('uruchom-zadanie-w-poligonie-o307dp')}</button>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -515,9 +502,9 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                     <thead>
                       <tr className="border-b border-line text-[11px] font-medium text-muted-ink">
                         <th className="px-5 py-2.5">Skill</th>
-                        <th className="px-3 py-2.5 text-right">Użycia</th>
-                        <th className="px-3 py-2.5 text-right">OK / Błąd</th>
-                        <th className="px-3 py-2.5 text-right">Skuteczność</th>
+                        <th className="px-3 py-2.5 text-right">{__t('uzycia-daw6ii')}</th>
+                        <th className="px-3 py-2.5 text-right">{__t('ok-blad-ttts87')}</th>
+                        <th className="px-3 py-2.5 text-right">{__t('skutecznosc-4xhu35')}</th>
                         <th className="px-5 py-2.5 text-right">Ostatnio</th>
                       </tr>
                     </thead>
@@ -558,18 +545,16 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
                 <div>
                   <h3 className="text-sm font-semibold text-ink">
-                    Najczęstsze błędy narzędzi
-                  </h3>
+                    {__t('najczestsze-bledy-narzedzi-3zgdbo')}</h3>
                   <p className="text-[11px] text-muted-ink">
-                    Zgrupowane sygnatury błędów z okresu {days} dni
-                  </p>
+                    {__t('zgrupowane-sygnatury-bledow-z-okresu-w77hfl')}{' '}{days} {__t('dni-mxs1fu')}{' '}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('reflections')}
                   className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent cursor-pointer"
                 >
-                  <span>Refleksja i Ślady</span>
+                  <span>{__t('refleksja-i-slady-qiei8b')}</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -577,11 +562,11 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               {profile.topErrors.length === 0 ? (
                 <div className="px-5 py-10 text-center">
                   <p className="text-xs text-muted-ink">
-                    Brak błędów dla wybranego agenta w ostatnich {days} dniach.
+                    {__t('brak-bledow-dla-wybranego-agenta-i09tyl')}{' '}{days} dniach.
                   </p>
                   {profile.lastActiveAt && (
                     <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-ink">
-                      Ostatnia aktywność: {formatTimestamp(profile.lastActiveAt)}
+                      {__t('ostatnia-aktywnosc-c3vm59')}{' '}{formatTimestamp(profile.lastActiveAt)}
                     </p>
                   )}
                 </div>
@@ -590,8 +575,8 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-line text-[11px] font-medium text-muted-ink">
-                        <th className="px-5 py-2.5">Narzędzie i komunikat</th>
-                        <th className="px-3 py-2.5 text-right">Liczba</th>
+                        <th className="px-5 py-2.5">{__t('narzedzie-i-komunikat-ddsulj')}</th>
+                        <th className="px-3 py-2.5 text-right">{__t('liczba-apl0j6')}</th>
                         <th className="px-5 py-2.5 text-right">Ostatnio</th>
                       </tr>
                     </thead>

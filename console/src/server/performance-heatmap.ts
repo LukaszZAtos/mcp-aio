@@ -22,41 +22,41 @@ export const LOGIC_FLOW_STAGES: LogicFlowStageMeta[] = [
   {
     id: 'orientation',
     order: 1,
-    shortLabel: '01 · Orientacja',
-    label: '01 · Orientacja i Kontekst',
-    description: 'Rozpoznanie środowiska, odczyt skilli, szablonów promptów, źródeł i indeksu RAG.',
+    shortLabel: '01 · Orientation',
+    label: '01 · Orientation and Context',
+    description: 'Reads the environment, the skills, the prompt templates, the sources and the RAG index.',
     groups: ['environment', 'skills', 'prompts', 'sources', 'rag'],
   },
   {
     id: 'memory_graph',
     order: 2,
-    shortLabel: '02 · Pamięć i Graf',
-    label: '02 · Pamięć i Graf Wiedzy',
-    description: 'Odczyt i zapis faktów w pamięci trwałej oraz budowanie relacji w grafie wiedzy.',
+    shortLabel: '02 · Memory and Graph',
+    label: '02 · Memory and Knowledge Graph',
+    description: 'Reads and writes facts in durable memory and builds relations in the knowledge graph.',
     groups: ['memory', 'graph'],
   },
   {
     id: 'exploration_io',
     order: 3,
-    shortLabel: '03 · Eksploracja I/O',
-    label: '03 · Pliki, Baza i Sieć',
-    description: 'Operacje na plikach workspace, zapytania SQLite, pobieranie stron WWW, żądania HTTP i mostki MCP.',
+    shortLabel: '03 · I/O exploration',
+    label: '03 · Files, Database and Network',
+    description: 'Workspace file operations, SQLite queries, web page fetches, HTTP requests and MCP bridges.',
     groups: ['files', 'sqlite', 'web', 'http', 'mcp_bridge'],
   },
   {
     id: 'execution_mutation',
     order: 4,
-    shortLabel: '04 · Wykonanie',
-    label: '04 · Wykonanie i Wdrożenia',
-    description: 'Piaskownica powłoki, procesy, Git, workflowy, kontenery, Cloudflare Pages, przeglądarka CDP i zadania.',
+    shortLabel: '04 · Execution',
+    label: '04 · Execution and Deployments',
+    description: 'Shell sandbox, processes, Git, workflows, containers, Cloudflare Pages, the CDP browser and tasks.',
     groups: ['sandbox', 'processes', 'git', 'workflows', 'apps', 'cloudflare', 'browser', 'tasks', 'automations'],
   },
   {
     id: 'governance_evolution',
     order: 5,
-    shortLabel: '05 · Weryfikacja',
-    label: '05 · Polityki, Telemetria i Ewolucja',
-    description: 'Bramki zgód, profilowanie, refleksje, ewaluacje, ślady wykonania, sekrety i modele AI.',
+    shortLabel: '05 · Verification',
+    label: '05 · Policies, Telemetry and Evolution',
+    description: 'Consent gates, profiling, reflections, evaluations, execution traces, secrets and AI models.',
     groups: ['governance', 'evolution', 'traces', 'handovers', 'inference', 'secrets', 'tokens'],
   },
 ]
@@ -258,7 +258,7 @@ export async function buildPerformanceHeatmapReport(
     skillNameBySlug.set(sm.slug, sm.name)
   }
   const UNASSIGNED_SLUG = '__unassigned__'
-  skillNameBySlug.set(UNASSIGNED_SLUG, 'Sesje ad-hoc (bez przypiętego skilla)')
+  skillNameBySlug.set(UNASSIGNED_SLUG, 'Ad-hoc sessions (no pinned skill)')
 
   // Map sessionId -> skillSlug from Dojo runs and Eval runs
   const sessionToSkill = new Map<string, string>()
@@ -334,7 +334,7 @@ export async function buildPerformanceHeatmapReport(
     const { group, stage } = resolveStageForTool(tool)
     const durationMs = typeof tr.durationMs === 'number' && Number.isFinite(tr.durationMs) ? Math.max(0, Math.round(tr.durationMs)) : 0
     const tokens = typeof tr.tokens === 'number' && Number.isFinite(tr.tokens) ? Math.max(0, Math.round(tr.tokens)) : 0
-    const rawDetail = tr.error ? `BŁĄD: ${tr.error}` : tr.args ?? 'Wywołanie zakończone statusem ok'
+    const rawDetail = tr.error ? `ERROR: ${tr.error}` : tr.args ?? 'Call finished with status ok'
 
     tracedSessionIds.add(tr.sessionId)
     events.push({

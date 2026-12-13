@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   ArrowRight,
   Check,
@@ -28,17 +29,17 @@ interface AgentInteractionLogViewProps {
 }
 
 const KIND_LABELS: Record<InteractionLogKind, { label: string; colorClass: string }> = {
-  task_partition: { label: 'Podział zadań', colorClass: 'text-accent' },
+  task_partition: { label: __t('podzial-zadan-g1e4fk'), colorClass: 'text-accent' },
   reasoning: { label: 'Dialog / Rozumowanie', colorClass: 'text-ink' },
   handoff: { label: 'Handoff', colorClass: 'text-warn' },
   contract_publish: { label: 'Kontrakt API', colorClass: 'text-ok' },
-  tool_call: { label: 'Wywołanie MCP', colorClass: 'text-accent' },
-  tool_result: { label: 'Wynik narzędzia', colorClass: 'text-ink' },
-  memory_share: { label: 'Pamięć współdzielona', colorClass: 'text-ok' },
-  approval_wait: { label: 'Bramka zgód', colorClass: 'text-warn' },
+  tool_call: { label: __t('wywolanie-mcp-yjflua'), colorClass: 'text-accent' },
+  tool_result: { label: __t('wynik-narzedzia-4def0l'), colorClass: 'text-ink' },
+  memory_share: { label: __t('pamiec-wspoldzielona-wt4nnz'), colorClass: 'text-ok' },
+  approval_wait: { label: __t('bramka-zgod-l8l0ut'), colorClass: 'text-warn' },
   operator_note: { label: 'Dyrektywa operatora', colorClass: 'text-accent' },
-  synthesis: { label: 'Synteza końcowa', colorClass: 'text-ok' },
-  error: { label: 'Błąd / Bloker', colorClass: 'text-danger' },
+  synthesis: { label: __t('synteza-koncowa-bfjukb'), colorClass: 'text-ok' },
+  error: { label: __t('blad-bloker-crsxho'), colorClass: 'text-danger' },
 }
 
 export function AgentInteractionLogView({
@@ -85,7 +86,7 @@ export function AgentInteractionLogView({
         return res.entries[0]?.id ?? null
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać logu interakcji agentów.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-logu-jui37g'))
     } finally {
       setLoading(false)
     }
@@ -134,12 +135,10 @@ export function AgentInteractionLogView({
             <div className="flex items-center gap-2">
               <MessageSquareText className="w-4 h-4 text-accent shrink-0" />
               <h2 className="text-sm font-semibold">
-                Log Interakcji Agentów — audyt dialogów wieloagentowych i podziału zadań
-              </h2>
+                {__t('log-interakcji-agentow-audyt-dialogow-ex7uvh')}</h2>
             </div>
             <p className="text-xs text-ink">
-              Przeglądaj ślady wymiany rozumowania, wywołań MCP, współdzielonej pamięci oraz podziału pracy między agentami. Filtruj po Collaboration ID z widoku Współpracy Agentów.
-            </p>
+              {__t('przegladaj-slady-wymiany-rozumowania-wywolan-75cjpi')}</p>
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -149,16 +148,14 @@ export function AgentInteractionLogView({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
             >
               <Users className="w-3.5 h-3.5" />
-              Współpraca Agentów
-            </button>
+              {__t('wspolpraca-agentow-fnet9m')}{' '}</button>
             <button
               type="button"
               onClick={() => void loadLogs()}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              Odśwież
-            </button>
+              {__t('odswiez-rx68qi')}{' '}</button>
           </div>
         </div>
 
@@ -169,8 +166,7 @@ export function AgentInteractionLogView({
               htmlFor="ilog-collab-select"
               className="block text-[11px] font-medium text-ink mb-1"
             >
-              Collaboration ID (sesja Alpha ⇄ Beta)
-            </label>
+              {__t('collaboration-id-sesja-alpha-beta-0zua3w')}</label>
             <div className="flex items-center gap-1.5">
               <select
                 id="ilog-collab-select"
@@ -178,7 +174,7 @@ export function AgentInteractionLogView({
                 onChange={(e) => setCollaborationIdFilter(e.target.value)}
                 className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
               >
-                <option value="">Wszystkie sesje współpracy ({data?.collaborations.length ?? 0})</option>
+                <option value="">{__t('wszystkie-sesje-wspolpracy-1tt0rk')}{data?.collaborations.length ?? 0})</option>
                 {(data?.collaborations ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.id} · {c.title.slice(0, 48)} ({c.status})
@@ -187,7 +183,7 @@ export function AgentInteractionLogView({
               </select>
               <input
                 type="text"
-                aria-label="Wpisz Collaboration ID"
+                aria-label={__t('wpisz-collaboration-id-zu2i6m')}
                 placeholder="col_..."
                 value={collaborationIdFilter}
                 onChange={(e) => setCollaborationIdFilter(e.target.value)}
@@ -201,15 +197,14 @@ export function AgentInteractionLogView({
               htmlFor="ilog-project-select"
               className="block text-[11px] font-medium text-ink mb-1"
             >
-              Projekt Orkiestratora
-            </label>
+              {__t('projekt-orkiestratora-zi0oc0')}</label>
             <select
               id="ilog-project-select"
               value={projectIdFilter}
               onChange={(e) => setProjectIdFilter(e.target.value)}
               className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
             >
-              <option value="">Wszystkie projekty</option>
+              <option value="">{__t('wszystkie-projekty-bu1uhs')}</option>
               {(data?.projects ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -223,15 +218,14 @@ export function AgentInteractionLogView({
               htmlFor="ilog-kind-select"
               className="block text-[11px] font-medium text-ink mb-1"
             >
-              Typ zdarzenia
-            </label>
+              {__t('typ-zdarzenia-c52rfm')}</label>
             <select
               id="ilog-kind-select"
               value={kindFilter}
               onChange={(e) => setKindFilter(e.target.value)}
               className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
             >
-              <option value="">Wszystkie typy</option>
+              <option value="">{__t('wszystkie-typy-w2jtsw')}</option>
               {Object.entries(KIND_LABELS).map(([k, meta]) => (
                 <option key={k} value={k}>
                   {meta.label}
@@ -262,15 +256,14 @@ export function AgentInteractionLogView({
               htmlFor="ilog-search-input"
               className="block text-[11px] font-medium text-ink mb-1"
             >
-              Szukaj w treści i kluczach
-            </label>
+              {__t('szukaj-w-tresci-i-kluczach-gar408')}</label>
             <div className="flex items-center gap-1.5">
               <div className="relative flex-1 min-w-0">
                 <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2 pointer-events-none" />
                 <input
                   id="ilog-search-input"
                   type="text"
-                  placeholder="Narzędzie, ścieżka, klucz..."
+                  placeholder={__t('narzedzie-sciezka-klucz-i0yxrm')}
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
                   className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
@@ -280,7 +273,7 @@ export function AgentInteractionLogView({
                 <button
                   type="button"
                   onClick={resetFilters}
-                  title="Wyczyść filtry"
+                  title={__t('wyczysc-filtry-m0tqlz')}
                   className="p-1.5 rounded-md border border-line text-ink hover:bg-raised cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -298,8 +291,7 @@ export function AgentInteractionLogView({
         >
           <span>{error}</span>
           <button type="button" onClick={() => void loadLogs()} className="underline cursor-pointer">
-            Ponów
-          </button>
+            {__t('ponow-2u6en8')}</button>
         </div>
       )}
 
@@ -310,14 +302,12 @@ export function AgentInteractionLogView({
             <div className="flex items-center gap-2 min-w-0">
               <Split className="w-4 h-4 text-accent shrink-0" />
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                Audyt podziału zadań i wymiany zasobów
-              </h3>
+                {__t('audyt-podzialu-zadan-i-wymiany-cy6pbw')}</h3>
             </div>
             <div className="text-xs font-mono tabular-nums text-ink">
-              {data.summary.totalMatched} wpisów · {data.summary.totalTokens.toLocaleString()} tok. ·{' '}
-              {data.summary.uniqueCollaborationsCount} sesji współpracy ·{' '}
-              {data.summary.sharedMemoryKeys.length} kluczy pamięci
-            </div>
+              {data.summary.totalMatched} {__t('wpisow-g4vhf1')}{' '}{data.summary.totalTokens.toLocaleString()} tok. ·{' '}
+              {data.summary.uniqueCollaborationsCount} {__t('sesji-wspolpracy-es6viw')}{' '}
+              {data.summary.sharedMemoryKeys.length} {__t('kluczy-pamieci-pcl8hv')}{' '}</div>
           </div>
 
           {selectedCollabMeta && (
@@ -327,7 +317,7 @@ export function AgentInteractionLogView({
                   {selectedCollabMeta.title}
                 </div>
                 <div className="text-xs font-mono tabular-nums text-ink">
-                  {selectedCollabMeta.id} · status: {selectedCollabMeta.status} · runda{' '}
+                  {selectedCollabMeta.id} {__t('status-et0hdu')}{' '}{selectedCollabMeta.status} · runda{' '}
                   {selectedCollabMeta.currentRound}/{selectedCollabMeta.maxRounds} ·{' '}
                   {selectedCollabMeta.tokensUsed.toLocaleString()}/
                   {selectedCollabMeta.maxTokenBudget.toLocaleString()} tok.
@@ -351,11 +341,10 @@ export function AgentInteractionLogView({
                     {ab.agent}
                   </div>
                   <div className="text-[11px] font-mono tabular-nums text-ink">
-                    {ab.turns} tur · {ab.toolCalls} narzędzi · {ab.handoffs} podziałów/handoff
-                  </div>
+                    {ab.turns} tur · {ab.toolCalls} {__t('narzedzi-ezhd11')}{' '}{ab.handoffs} {__t('podzialow-handoff-wq2ohh')}{' '}</div>
                   <div className="text-[11px] font-mono tabular-nums text-ink">
-                    {ab.memoryShares} zapisów pamięci · {ab.tokens.toLocaleString()} tok.
-                    {ab.errors > 0 ? ` · ${ab.errors} błędów` : ''}
+                    {ab.memoryShares} {__t('zapisow-pamieci-aopwcr')}{' '}{ab.tokens.toLocaleString()} tok.
+                    {ab.errors > 0 ? __t('0-bledow-puhmz5', { 0: ab.errors }) : ''}
                   </div>
                 </div>
               ))}
@@ -366,7 +355,7 @@ export function AgentInteractionLogView({
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-[11px] text-ink pt-1">
               {data.summary.sharedMemoryKeys.length > 0 && (
                 <div className="min-w-0">
-                  <span className="font-medium text-ink">Współdzielone klucze pamięci: </span>
+                  <span className="font-medium text-ink">{__t('wspoldzielone-klucze-pamieci-9pkbdg')}</span>
                   <span className="font-mono break-all">
                     {data.summary.sharedMemoryKeys.slice(0, 8).join(' · ')}
                   </span>
@@ -374,7 +363,7 @@ export function AgentInteractionLogView({
               )}
               {data.summary.partitionPaths.length > 0 && (
                 <div className="min-w-0">
-                  <span className="font-medium text-ink">Ścieżki podziału pracy: </span>
+                  <span className="font-medium text-ink">{__t('sciezki-podzialu-pracy-8xllg9')}</span>
                   <span className="font-mono break-all">
                     {data.summary.partitionPaths.slice(0, 8).join(' · ')}
                   </span>
@@ -389,8 +378,8 @@ export function AgentInteractionLogView({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <section className="xl:col-span-7 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold">Chronologia dialogów i przekazania zadań</span>
-            {loading && <span className="text-xs text-muted-ink">Ładowanie…</span>}
+            <span className="text-xs font-semibold">{__t('chronologia-dialogow-i-przekazania-zadan-nhfnaf')}</span>
+            {loading && <span className="text-xs text-muted-ink">{__t('ladowanie-yhi63s')}</span>}
           </div>
 
           {!loading && (!data || data.entries.length === 0) ? (
@@ -398,13 +387,13 @@ export function AgentInteractionLogView({
               <Filter className="w-5 h-5 text-muted-ink mx-auto" />
               <p className="text-xs font-medium text-ink">
                 {hasActiveFilter
-                  ? 'Brak wpisów interakcji spełniających wybrane kryteria filtra.'
-                  : 'Brak zarejestrowanych dialogów wieloagentowych.'}
+                  ? __t('brak-wpisow-interakcji-spelniajacych-wybrane-uzrz8z')
+                  : __t('brak-zarejestrowanych-dialogow-wieloagentowych-1jx0l5')}
               </p>
               <p className="text-xs text-muted-ink">
                 {hasActiveFilter
-                  ? 'Wyczyść filtr Collaboration ID lub zmień typ zdarzenia.'
-                  : 'Uruchom sesję we Współpracy Agentów lub handoff w Orkiestratorze Projektów, aby zobaczyć audyt wymiany.'}
+                  ? __t('wyczysc-filtr-collaboration-id-lub-ljq8s9')
+                  : __t('uruchom-sesje-we-wspolpracy-agentow-tg1gdi')}
               </p>
             </div>
           ) : (
@@ -412,8 +401,8 @@ export function AgentInteractionLogView({
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 bg-raised border-b border-line text-[11px] uppercase tracking-wider text-muted-ink">
                   <tr>
-                    <th className="py-2.5 px-3 font-medium">Czas</th>
-                    <th className="py-2.5 px-3 font-medium">Przepływ agentów</th>
+                    <th className="py-2.5 px-3 font-medium">{__t('czas-xlq0t4')}</th>
+                    <th className="py-2.5 px-3 font-medium">{__t('przeplyw-agentow-jdjj2n')}</th>
                     <th className="py-2.5 px-3 font-medium">Zdarzenie</th>
                     <th className="py-2.5 px-3 font-medium">ID Sesji / Projektu</th>
                     <th className="py-2.5 px-3 font-medium text-right">Tokeny</th>
@@ -470,7 +459,7 @@ export function AgentInteractionLogView({
                                 setCollaborationIdFilter(entry.collaborationId!)
                               }}
                               className="text-accent hover:underline cursor-pointer"
-                              title="Filtruj po tym Collaboration ID"
+                              title={__t('filtruj-po-tym-collaboration-id-b3p6fu')}
                             >
                               {entry.collaborationId}
                             </button>
@@ -505,8 +494,7 @@ export function AgentInteractionLogView({
         <section className="xl:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
           {!selectedEntry ? (
             <div className="py-12 text-center text-xs text-muted-ink">
-              Wybierz wpis z listy, aby zbadać pełny dialog, argumenty narzędzi MCP i artefakty podziału pracy.
-            </div>
+              {__t('wybierz-wpis-z-listy-aby-vs7sn2')}</div>
           ) : (
             <>
               <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-line">
@@ -549,7 +537,7 @@ export function AgentInteractionLogView({
                         type="button"
                         onClick={() => void handleCopy(selectedEntry.collaborationId!)}
                         className="text-muted-ink hover:text-ink cursor-pointer"
-                        title="Kopiuj Collaboration ID"
+                        title={__t('kopiuj-collaboration-id-y1bfar')}
                       >
                         {copiedId === selectedEntry.collaborationId ? (
                           <Check className="w-3.5 h-3.5 text-ok" />
@@ -563,7 +551,7 @@ export function AgentInteractionLogView({
 
                 {selectedEntry.sessionId && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-muted-ink">Sesja MCP:</span>
+                    <span className="text-muted-ink">{__t('sesja-mcp-y5gegf')}</span>
                     <div className="flex items-center gap-2">
                       <span className="text-ink">{selectedEntry.sessionId}</span>
                       <button
@@ -580,7 +568,7 @@ export function AgentInteractionLogView({
 
                 {selectedEntry.projectId && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-muted-ink">Projekt Orkiestratora:</span>
+                    <span className="text-muted-ink">{__t('projekt-orkiestratora-w9szb2')}</span>
                     <button
                       type="button"
                       onClick={() => onNavigate('orchestrator', selectedEntry.projectId!)}
@@ -595,8 +583,7 @@ export function AgentInteractionLogView({
               {/* Content */}
               <div className="space-y-1.5">
                 <div className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
-                  Treść komunikatu / dowód źródłowy
-                </div>
+                  {__t('tresc-komunikatu-dowod-zrodlowy-e8z6bu')}</div>
                 <pre tabIndex={0} className="p-3 rounded-md bg-raised border border-line text-xs whitespace-pre-wrap break-words max-h-72 overflow-y-auto font-sans leading-relaxed text-ink">
                   {selectedEntry.content}
                 </pre>
@@ -606,7 +593,7 @@ export function AgentInteractionLogView({
               {selectedEntry.argsSummary && (
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-medium uppercase tracking-wider text-muted-ink">
-                    Parametry narzędzia ({selectedEntry.tool ?? 'MCP'})
+                    {__t('parametry-narzedzia-2s2mem')}{selectedEntry.tool ?? 'MCP'})
                   </div>
                   <pre tabIndex={0} className="p-3 rounded-md bg-raised border border-line text-[11px] font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto text-ink">
                     {selectedEntry.argsSummary}
@@ -619,7 +606,7 @@ export function AgentInteractionLogView({
                 <div className="space-y-2 pt-2 border-t border-line text-xs">
                   {selectedEntry.sharedMemoryKeys.length > 0 && (
                     <div>
-                      <span className="font-medium text-ink">Klucze pamięci współdzielonej: </span>
+                      <span className="font-medium text-ink">{__t('klucze-pamieci-wspoldzielonej-wlbggg')}</span>
                       <span className="font-mono text-ink break-all">
                         {selectedEntry.sharedMemoryKeys.join(', ')}
                       </span>
@@ -627,7 +614,7 @@ export function AgentInteractionLogView({
                   )}
                   {selectedEntry.partitionPaths.length > 0 && (
                     <div>
-                      <span className="font-medium text-ink">Ścieżki podziału pracy: </span>
+                      <span className="font-medium text-ink">{__t('sciezki-podzialu-pracy-8xllg9')}</span>
                       <span className="font-mono text-ink break-all">
                         {selectedEntry.partitionPaths.join(', ')}
                       </span>

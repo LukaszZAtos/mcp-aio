@@ -34,7 +34,11 @@ const STORAGE_KEY = 'console.lang'
 
 export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en }
 
-let currentLang: Lang = DEFAULT_LANG
+// Read once at load, not in a component: a module-level label table
+// (`const STATUSES = [{ label: __t('…') }]`) is built while the modules load,
+// so the language has to be known before the first import finishes. A render
+// then only has to re-read it.
+let currentLang: Lang = readLang()
 
 function isLang(value: unknown): value is Lang {
   return value === 'pl' || value === 'en'

@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import * as d3 from 'd3'
 import {
   Activity,
@@ -80,7 +81,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
   // Quick completion test playground
   const [playProviderId, setPlayProviderId] = useState<string>('')
   const [playModel, setPlayModel] = useState<string>('')
-  const [playPrompt, setPlayPrompt] = useState('Przedstaw się jednym zdaniem i podaj nazwę modelu, na którym działasz.')
+  const [playPrompt, setPlayPrompt] = useState(__t('przedstaw-sie-jednym-zdaniem-i-3vr30m'))
   const [playRunning, setPlayRunning] = useState(false)
   const [playOutput, setPlayOutput] = useState<{
     providerName: string
@@ -101,7 +102,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       setError(null)
       setPlayProviderId((prev) => prev || res.defaultProviderId || res.providers[0]?.id || '')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać listy dostawców AI.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-listy-ld4hum'))
     } finally {
       setLoading(false)
     }
@@ -131,12 +132,12 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             ? (res.samples.reduce((sum, s) => sum + s.tokensPerSec, 0) / res.samples.length).toFixed(1)
             : '0.0'
         setFeedback(
-          `Sonda benchmarkowa zakończona: zmierzono ${res.samples.length} endpoint(ów) modeli (średnio ${avgTok} tok/s).`,
+          __t('sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz', { 0: res.samples.length, 1: avgTok }),
         )
       }
     } catch (err) {
       if (!silent) {
-        setError(err instanceof Error ? err.message : 'Nie udało się uruchomić sondy latencji.')
+        setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-sondy-sqml2x'))
       }
     } finally {
       setProbingLatency(false)
@@ -368,7 +369,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             method: 'POST',
           })
         }
-        setFeedback(`Zaktualizowano dostawcę "${res.provider.name}".`)
+        setFeedback(__t('zaktualizowano-dostawce-0-zijiig', { 0: res.provider.name }))
       } else {
         const res = await apiRequest<{ provider: InferenceProviderView }>('/api/inference/providers', {
           method: 'POST',
@@ -388,7 +389,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           },
         })
         setFeedback(
-          `Dodano dostawcę "${res.provider.name}" (${res.provider.defaultModel}). Klucz został zaszyfrowany w Skarbcu MCP-AIO.`,
+          __t('dodano-dostawce-0-1-klucz-04i3op', { 0: res.provider.name, 1: res.provider.defaultModel }),
         )
         setPlayProviderId(res.provider.id)
       }
@@ -397,7 +398,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       setEditingId(null)
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać dostawcy AI.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-dostawcy-3kdx22'))
     } finally {
       setSaving(false)
     }
@@ -411,10 +412,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         `/api/inference/providers/${encodeURIComponent(id)}/default`,
         { method: 'POST' },
       )
-      setFeedback(`Ustawiono "${res.provider.name}" jako domyślnego dostawcę AI dla Poligonu i Refleksji.`)
+      setFeedback(__t('ustawiono-0-jako-domyslnego-dostawce-30kddk', { 0: res.provider.name }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić domyślnego dostawcy.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zmienic-domyslnego-1ua8en'))
     }
   }
 
@@ -425,10 +426,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         method: 'PATCH',
         body: { defaultModel: nextModel },
       })
-      setFeedback(`Zmieniono domyślny model dla "${provider.name}" na ${nextModel}.`)
+      setFeedback(__t('zmieniono-domyslny-model-dla-0-4kbxzw', { 0: provider.name, 1: nextModel }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zaktualizować modelu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaktualizowac-modelu-rzbe5g'))
     }
   }
 
@@ -441,7 +442,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       })
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić statusu dostawcy.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zmienic-statusu-134qqt'))
     }
   }
 
@@ -457,14 +458,14 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       setLastTestResult(res.result)
       if (res.result.ok) {
         setFeedback(
-          `Połączenie z ${res.result.providerName} (${res.result.model}) działa (${res.result.latencyMs} ms). Odpowiedź: "${res.result.replyExcerpt ?? 'OK'}"`,
+          __t('polaczenie-z-0-1-dziala-yqh92p', { 0: res.result.providerName, 1: res.result.model, 2: res.result.latencyMs, 3: res.result.replyExcerpt ?? 'OK' }),
         )
       } else {
-        setError(`Test połączenia z ${res.result.providerName} nie powiódł się: ${res.result.error ?? 'nieznany błąd'}`)
+        setError(__t('test-polaczenia-z-0-nie-t48bw1', { 0: res.result.providerName, 1: res.result.error ?? 'unknown error' }))
       }
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd testu połączenia.')
+      setError(err instanceof Error ? err.message : __t('blad-testu-polaczenia-i3ny59'))
     } finally {
       setTestingId(null)
     }
@@ -481,7 +482,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       setFeedback(res.note || `Zsynchronizowano ${res.models.length} modeli.`)
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać listy modeli z API dostawcy.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-listy-ijo1sb'))
     } finally {
       setFetchingModelsId(null)
     }
@@ -492,10 +493,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     setFeedback(null)
     try {
       await apiRequest(`/api/inference/providers/${encodeURIComponent(provider.id)}`, { method: 'DELETE' })
-      setFeedback(`Usunięto konfigurację dostawcy "${provider.name}".`)
+      setFeedback(__t('usunieto-konfiguracje-dostawcy-0-mfq3v1', { 0: provider.name }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć dostawcy.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-dostawcy-uqjc72'))
     }
   }
 
@@ -522,7 +523,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       setPlayOutput(res)
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wywołania modelu AI.')
+      setError(err instanceof Error ? err.message : __t('blad-wywolania-modelu-ai-o9arhj'))
     } finally {
       setPlayRunning(false)
     }
@@ -531,9 +532,9 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
   const metricUnit = chartMetric === 'tokensPerSec' ? 'tok/s' : 'ms'
   const metricLabel =
     chartMetric === 'tokensPerSec'
-      ? 'Przepustowość generowania (tokeny / sek)'
+      ? __t('przepustowosc-generowania-tokeny-sek-vk6tb4')
       : chartMetric === 'latencyMs'
-        ? 'Całkowita latencja odpowiedzi (ms)'
+        ? __t('calkowita-latencja-odpowiedzi-ms-g92gxf')
         : 'Time-To-First-Token / TTFT (ms)'
 
   return (
@@ -544,10 +545,9 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           <div className="space-y-1">
             <h2 className="text-base font-semibold flex items-center gap-2">
               <Cpu className="w-4 h-4 text-accent" />
-              Router API Inferencji AI &amp; Monitor Przepustowości (D3.js)
-            </h2>
+              {__t('router-api-inferencji-ai-monitor-3vgp3x')}{' '}</h2>
             <p className="text-xs text-ink max-w-2xl">
-              Podpinaj dowolne API modeli językowych: OpenRouter, Nous Research, UnoRouter, Mistral AI, Anthropic, OpenAI, Groq, DeepSeek, Together AI, xAI lub własny endpoint OpenAI-compatible i monitoruj w czasie rzeczywistym wydajność <code className="font-mono">tok/s</code> oraz latencję <code className="font-mono">p50/p95</code>.
+              {__t('podpinaj-dowolne-api-modeli-jezykowych-ag7aqh')}{' '}<code className="font-mono">tok/s</code> {__t('oraz-latencje-1wvhcj')}{' '}<code className="font-mono">p50/p95</code>.
             </p>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -556,23 +556,20 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               onClick={() => void loadData()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" /> Odśwież
-            </button>
+              <RefreshCw className="w-3.5 h-3.5" /> {__t('odswiez-rx68qi')}{' '}</button>
             <button
               type="button"
               onClick={() => onNavigate('access')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
-              <KeyRound className="w-3.5 h-3.5" /> Skarbiec sekretów
-            </button>
+              <KeyRound className="w-3.5 h-3.5" /> {__t('skarbiec-sekretow-bv402p')}{' '}</button>
           </div>
         </div>
 
         {/* Preset Quick-Add Grid */}
         <div className="space-y-2 pt-2 border-t border-line">
           <p className="text-xs font-medium text-ink">
-            Szybkie podpięcie dostawcy (kliknij szablon, aby skonfigurować):
-          </p>
+            {__t('szybkie-podpiecie-dostawcy-kliknij-szablon-h0v078')}</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
             {externalPresets.map((preset) => (
               <button
@@ -620,8 +617,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               <div className="flex items-center gap-2">
                 <Gauge className="w-4 h-4 text-accent" />
                 <h3 className="text-sm font-semibold">
-                  Monitor Latencji i Przepustowości w Czasie Rzeczywistym (D3.js Line Chart)
-                </h3>
+                  {__t('monitor-latencji-i-przepustowosci-w-fqkp8k')}</h3>
                 {autoMonitorEnabled && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded bg-ok/15 text-ok">
                     <Radio className="w-3 h-3 animate-pulse" /> LIVE 5s
@@ -629,8 +625,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 )}
               </div>
               <p className="text-xs text-ink">
-                Porównanie wydajności <span className="font-mono">tokeny/sekundę (tok/s)</span>, czasu pierwszego tokenu (<span className="font-mono">TTFT</span>) oraz całkowitego opóźnienia odpowiedzi dla wszystkich skonfigurowanych endpointów modeli.
-              </p>
+                {__t('porownanie-wydajnosci-h7q9tw')}{' '}<span className="font-mono">{__t('tokeny-sekunde-tok-s-1zfhyg')}</span>{__t('czasu-pierwszego-tokenu-n031zk')}<span className="font-mono">TTFT</span>{__t('oraz-calkowitego-opoznienia-odpowiedzi-dla-o7yivr')}{' '}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -644,8 +639,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                       : 'bg-raised text-ink hover:bg-raised'
                   }`}
                 >
-                  Przepustowość (tok/s)
-                </button>
+                  {__t('przepustowosc-tok-s-p4jh2s')}</button>
                 <button
                   type="button"
                   onClick={() => setChartMetric('latencyMs')}
@@ -690,7 +684,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
-                {autoMonitorEnabled ? 'Auto-Monitor: WŁ.' : 'Auto-Monitor (5s)'}
+                {autoMonitorEnabled ? __t('auto-monitor-wl-vjk193') : 'Auto-Monitor (5s)'}
               </button>
             </div>
           </div>
@@ -699,8 +693,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-[11px] text-muted-ink block">
-                Średnia przepustowość (wszystkie endpointy)
-              </span>
+                {__t('srednia-przepustowosc-wszystkie-endpointy-6ioa12')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-accent">
                 {monitor.totals.overallAvgTokensPerSec.toFixed(1)} tok/s
               </span>
@@ -717,7 +710,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 {fastestEndpoint ? `${fastestEndpoint.providerName} (${fastestEndpoint.model})` : '—'}
               </span>
               <span className="text-[11px] font-mono text-ok block">
-                {fastestEndpoint ? `${fastestEndpoint.avgTokensPerSec.toFixed(1)} tok/s (śr.)` : '—'}
+                {fastestEndpoint ? __t('0-tok-s-sr-i0j2vp', { 0: fastestEndpoint.avgTokensPerSec.toFixed(1) }) : '—'}
               </span>
             </div>
 
@@ -735,13 +728,12 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-[11px] text-muted-ink block">
-                Skuteczność i próbki telemetryczne
-              </span>
+                {__t('skutecznosc-i-probki-telemetryczne-a92eu2')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 {monitor.totals.overallSuccessRatePct}%
               </span>
               <span className="text-[11px] font-mono text-muted-ink block">
-                {monitor.totals.totalSamples} pomiarów · {monitor.totals.endpointsCount} modeli
+                {monitor.totals.totalSamples} {__t('pomiarow-csow4i')}{' '}{monitor.totals.endpointsCount} modeli
               </span>
             </div>
           </div>
@@ -778,7 +770,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               })}
             </div>
             <span className="text-[11px] font-mono text-muted-ink">
-              Oś Y: {metricLabel}
+              {__t('os-y-9lmn3m')}{' '}{metricLabel}
             </span>
           </div>
 
@@ -790,7 +782,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   viewBox={`0 0 ${d3ChartLayout.width} ${d3ChartLayout.height}`}
                   className="w-full h-64 overflow-visible select-none"
                   role="img"
-                  aria-label={`Wykres D3 wydajności modeli AI: ${metricLabel}`}
+                  aria-label={__t('wykres-d3-wydajnosci-modeli-ai-w56qlk', { 0: metricLabel })}
                 >
                   <g transform={`translate(${d3ChartLayout.margin.left}, ${d3ChartLayout.margin.top})`}>
                     {/* Horizontal Y gridlines & labels */}
@@ -922,15 +914,13 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                     </>
                   ) : (
                     <span className="text-muted-ink">
-                      Najedź kursorem na punkt pomiarowy na wykresie D3, aby odczytać dokładny profil TTFT, tok/s i rozmiar wygenerowanego okna tokenów.
-                    </span>
+                      {__t('najedz-kursorem-na-punkt-pomiarowy-ud8euf')}</span>
                   )}
                 </div>
               </div>
             ) : (
               <p className="text-xs text-muted-ink py-8 text-center">
-                Brak widocznych serii na wykresie. Włącz przynajmniej jeden endpoint modelu powyżej.
-              </p>
+                {__t('brak-widocznych-serii-na-wykresie-2setvo')}</p>
             )}
           </div>
 
@@ -941,10 +931,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 <tr className="border-b border-line bg-raised text-[11px] font-mono text-muted-ink">
                   <th className="py-2.5 px-3">Endpoint Modelu</th>
                   <th className="py-2.5 px-3 text-right">Aktualnie (tok/s)</th>
-                  <th className="py-2.5 px-3 text-right">Średnio / p95 (tok/s)</th>
+                  <th className="py-2.5 px-3 text-right">{__t('srednio-p95-tok-s-8uqjmy')}</th>
                   <th className="py-2.5 px-3 text-right">Latencja p50 / p95</th>
-                  <th className="py-2.5 px-3 text-right">Śr. TTFT</th>
-                  <th className="py-2.5 px-3 text-right">Skuteczność</th>
+                  <th className="py-2.5 px-3 text-right">{__t('sr-ttft-hcp4ft')}</th>
+                  <th className="py-2.5 px-3 text-right">{__t('skutecznosc-4xhu35')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line font-mono">
@@ -979,8 +969,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                       </td>
                       <td className="py-2.5 px-3 text-right tabular-nums">
                         <span className={ep.successRatePct >= 95 ? 'text-ok' : 'text-warn'}>
-                          {ep.successRatePct}% ({ep.samplesCount} próbek)
-                        </span>
+                          {ep.successRatePct}% ({ep.samplesCount} {__t('probek-5an2xt')}{' '}</span>
                       </td>
                     </tr>
                   )
@@ -999,7 +988,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">
-              {editingId ? `Edycja dostawcy: ${name}` : `Podłącz nowe API inferencji: ${name}`}
+              {editingId ? `Edycja dostawcy: ${name}` : __t('podlacz-nowe-api-inferencji-0-f76m1o', { 0: name })}
             </h3>
             <button
               type="button"
@@ -1009,15 +998,13 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               }}
               className="text-xs text-muted-ink hover:text-ink cursor-pointer"
             >
-              Zamknij
-            </button>
+              {__t('zamknij-0pdbt5')}</button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label htmlFor="inf-name" className="block text-xs font-medium mb-1">
-                Nazwa wyświetlana
-              </label>
+                {__t('nazwa-wyswietlana-toehsw')}</label>
               <input
                 id="inf-name"
                 type="text"
@@ -1030,8 +1017,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
             <div>
               <label htmlFor="inf-format" className="block text-xs font-medium mb-1">
-                Protokół API
-              </label>
+                {__t('protokol-api-dprepb')}</label>
               <select
                 id="inf-format"
                 value={apiFormat}
@@ -1046,8 +1032,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
             <div>
               <label htmlFor="inf-model" className="block text-xs font-medium mb-1">
-                Domyślny model (ID modelu z API)
-              </label>
+                {__t('domyslny-model-id-modelu-z-h7ulwx')}</label>
               <input
                 id="inf-model"
                 type="text"
@@ -1063,8 +1048,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label htmlFor="inf-url" className="block text-xs font-medium mb-1">
-                Bazowy adres URL (HTTPS)
-              </label>
+                {__t('bazowy-adres-url-https-uurcx3')}</label>
               <input
                 id="inf-url"
                 type="url"
@@ -1078,8 +1062,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
             <div>
               <label htmlFor="inf-models" className="block text-xs font-medium mb-1">
-                Lista modeli do szybkiego wyboru (rozdzielone przecinkiem)
-              </label>
+                {__t('lista-modeli-do-szybkiego-wyboru-ngi4o9')}</label>
               <input
                 id="inf-models"
                 type="text"
@@ -1094,8 +1077,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-line">
             <div>
               <label htmlFor="inf-secret-name" className="block text-xs font-medium mb-1">
-                Nazwa sekretu w Skarbcu (AES-256)
-              </label>
+                {__t('nazwa-sekretu-w-skarbcu-aes-r8ptfn')}</label>
               <input
                 id="inf-secret-name"
                 type="text"
@@ -1122,15 +1104,14 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 autoComplete="off"
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder={editingId ? 'Zostaw puste, aby zachować obecny klucz' : 'Wklej klucz (zostanie zaszyfrowany)'}
+                placeholder={editingId ? __t('zostaw-puste-aby-zachowac-obecny-tez7yz') : 'Wklej klucz (zostanie zaszyfrowany)'}
                 className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
 
             <div>
               <label htmlFor="inf-env" className="block text-xs font-medium mb-1">
-                Lub zmienna ENV serwera (fallback)
-              </label>
+                {__t('lub-zmienna-env-serwera-fallback-7x1amr')}</label>
               <input
                 id="inf-env"
                 type="text"
@@ -1145,8 +1126,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label htmlFor="inf-referer" className="block text-xs font-medium mb-1">
-                Opcjonalny nagłówek HTTP-Referer (np. dla OpenRouter)
-              </label>
+                {__t('opcjonalny-naglowek-http-referer-np-wl1hm3')}</label>
               <input
                 id="inf-referer"
                 type="text"
@@ -1158,8 +1138,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             </div>
             <div>
               <label htmlFor="inf-title" className="block text-xs font-medium mb-1">
-                Opcjonalny nagłówek X-Title
-              </label>
+                {__t('opcjonalny-naglowek-x-title-2c4r3z')}</label>
               <input
                 id="inf-title"
                 type="text"
@@ -1179,7 +1158,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 onChange={(e) => setSetAsDefault(e.target.checked)}
                 className="rounded border-line"
               />
-              <span>Ustaw jako domyślnego dostawcę AI dla Poligonu i Refleksji</span>
+              <span>{__t('ustaw-jako-domyslnego-dostawce-ai-0jbs7l')}</span>
             </label>
 
             <div className="flex items-center gap-2">
@@ -1191,14 +1170,13 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 }}
                 className="px-4 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
-                Anuluj
-              </button>
+                {__t('anuluj-kr93jw')}</button>
               <button
                 type="submit"
                 disabled={saving}
                 className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
               >
-                {saving ? 'Zapisywanie…' : editingId ? 'Zapisz zmiany' : 'Dodaj dostawcę AI'}
+                {saving ? 'Zapisywanie…' : editingId ? __t('zapisz-zmiany-pgkr68') : __t('dodaj-dostawce-ai-foa3n3')}
               </button>
             </div>
           </div>
@@ -1233,11 +1211,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                         <span className="text-sm font-semibold">{p.name}</span>
                         {p.isDefault && (
                           <span className="text-[11px] font-mono font-semibold text-accent">
-                            [DOMYŚLNY]
-                          </span>
+                            {__t('domyslny-ss3xgt')}</span>
                         )}
                         {!p.enabled && (
-                          <span className="text-[11px] font-mono text-muted-ink">[WYŁĄCZONY]</span>
+                          <span className="text-[11px] font-mono text-muted-ink">{__t('wylaczony-i6lkih')}</span>
                         )}
                       </div>
                       <p className="text-xs font-mono text-muted-ink break-all">
@@ -1247,15 +1224,15 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                         <span className={p.configured ? 'text-ok font-medium' : 'text-warn font-medium'}>
                           {p.configured
                             ? p.credentialSource === 'secret_store'
-                              ? `Klucz gotowy (Skarbiec: ${p.secretName})`
-                              : `Klucz gotowy (ENV: ${p.envVarName})`
+                              ? __t('klucz-gotowy-skarbiec-0-g14g5g', { 0: p.secretName })
+                              : __t('klucz-gotowy-env-0-w1idll', { 0: p.envVarName })
                             : p.builtin
-                              ? 'Brak klucza serwera (Settings > Secrets)'
-                              : `Brak klucza (${p.secretName || p.envVarName || 'nieprzypisany'})`}
+                              ? __t('brak-klucza-serwera-settings-secrets-iducbn')
+                              : __t('brak-klucza-0-3byqv8', { 0: p.secretName || p.envVarName || 'nieprzypisany' })}
                         </span>
                         <span className="text-muted-ink">·</span>
                         <span className="font-mono text-ink">
-                          Model: {p.defaultModel}
+                          {__t('model-frds1s')}{' '}{p.defaultModel}
                         </span>
                         <span className="text-muted-ink">·</span>
                         <span className="font-mono text-muted-ink">{p.models.length} modeli</span>
@@ -1269,8 +1246,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                           onClick={() => void handleSetDefault(p.id)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                         >
-                          <Star className="w-3.5 h-3.5" /> Domyślny
-                        </button>
+                          <Star className="w-3.5 h-3.5" /> {__t('domyslny-atred8')}{' '}</button>
                       )}
                       <button
                         type="button"
@@ -1279,7 +1255,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-40 cursor-pointer"
                       >
                         <Play className="w-3 h-3" />
-                        {testingId === p.id ? 'Test…' : 'Testuj'}
+                        {testingId === p.id ? __t('test-c6soih') : 'Testuj'}
                       </button>
                       {p.apiFormat === 'openai-compatible' && (
                         <button
@@ -1298,7 +1274,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                             type="button"
                             onClick={() => openEditForm(p)}
                             className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
-                            title="Edytuj konfigurację"
+                            title={__t('edytuj-konfiguracje-j7ru32')}
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
@@ -1307,13 +1283,13 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                             onClick={() => void handleToggleEnabled(p)}
                             className="px-2 py-1 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
                           >
-                            {p.enabled ? 'Wyłącz' : 'Włącz'}
+                            {p.enabled ? __t('wylacz-tcpl7l') : __t('wlacz-5by6k6')}
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleDeleteProvider(p)}
                             className="p-1.5 text-xs rounded-md border border-danger-soft text-danger hover:bg-danger-soft cursor-pointer"
-                            title="Usuń dostawcę"
+                            title={__t('usun-dostawce-hgxgsq')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1325,9 +1301,9 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   {/* Built-in Gemini model selector (no API key input — managed strictly via server env) */}
                   {p.builtin && (
                     <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
-                      <span className="text-muted-ink">Domyślny model Gemini:</span>
+                      <span className="text-muted-ink">{__t('domyslny-model-gemini-lxqm76')}</span>
                       <select
-                        aria-label="Domyślny model Gemini"
+                        aria-label={__t('domyslny-model-gemini-m7d5v0')}
                         value={p.defaultModel}
                         onChange={(e) => void handleUpdateBuiltinModel(p, e.target.value)}
                         className="px-2.5 py-1 text-xs font-mono rounded-md bg-raised border border-line"
@@ -1349,8 +1325,8 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                         <XCircle className="w-3.5 h-3.5 text-danger shrink-0" />
                       )}
                       <span className="truncate">
-                        Ostatni test ({formatTimestamp(p.lastTestedAt)}):{' '}
-                        {p.lastTestOk ? 'OK' : p.lastTestError ?? 'Błąd'}
+                        {__t('ostatni-test-bv2ybf')}{formatTimestamp(p.lastTestedAt)}):{' '}
+                        {p.lastTestOk ? 'OK' : p.lastTestError ?? __t('blad-nm8izw')}
                       </span>
                     </div>
                   )}
@@ -1363,10 +1339,9 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         {/* Interactive Inference Test Console */}
         <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Szybki test modelu (Serwerowy proxy inferencji)</h3>
+            <h3 className="text-sm font-semibold">{__t('szybki-test-modelu-serwerowy-proxy-b3lz7o')}</h3>
             <p className="text-xs text-muted-ink">
-              Wyślij testowe zapytanie przez wybrany endpoint API. Każdy pomiar automatycznie zasila wykres D3 Monitora Latencji.
-            </p>
+              {__t('wyslij-testowe-zapytanie-przez-wybrany-nbjfb4')}</p>
           </div>
 
           <form onSubmit={handleRunPlayground} className="space-y-3">
@@ -1385,7 +1360,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               >
                 {(data?.providers ?? []).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({p.configured ? p.defaultModel : 'brak klucza'})
+                    {p.name} ({p.configured ? p.defaultModel : __t('brak-klucza-521zy9')})
                   </option>
                 ))}
               </select>
@@ -1401,7 +1376,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 list="play-model-options"
                 value={playModel}
                 onChange={(e) => setPlayModel(e.target.value)}
-                placeholder={selectedPlayProvider?.defaultModel || 'Domyślny model dostawcy'}
+                placeholder={selectedPlayProvider?.defaultModel || __t('domyslny-model-dostawcy-d0cdll')}
                 className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
               <datalist id="play-model-options">
@@ -1430,14 +1405,14 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-4 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-40 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
-              {playRunning ? 'Generowanie odpowiedzi…' : 'Wyślij zapytanie przez router AI'}
+              {playRunning ? 'Generowanie odpowiedzi…' : __t('wyslij-zapytanie-przez-router-ai-nsz82c')}
             </button>
           </form>
 
           {lastTestResult && !playOutput && (
             <div className="p-3 rounded-md bg-raised border border-line text-xs space-y-1 font-mono">
               <p className="font-semibold">
-                Wynik testu: {lastTestResult.providerName} · {lastTestResult.ok ? 'OK' : 'BŁĄD'} ({lastTestResult.latencyMs} ms)
+                {__t('wynik-testu-ub6qno')}{' '}{lastTestResult.providerName} · {lastTestResult.ok ? 'OK' : __t('blad-9tg1qs')} ({lastTestResult.latencyMs} ms)
               </p>
               {lastTestResult.replyExcerpt && <p className="text-ink">{lastTestResult.replyExcerpt}</p>}
               {lastTestResult.discoveredModelsCount !== null && (

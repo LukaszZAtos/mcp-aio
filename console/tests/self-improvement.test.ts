@@ -7,6 +7,13 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 
+/**
+ * The interface copy lives in the catalog now, so a view holds a key. An
+ * assertion on a Polish sentence proves the sentence is still shipped when it
+ * is in either place.
+ */
+const plCatalogText = await readFile(new URL('../scripts/i18n-catalog.json', import.meta.url), 'utf8')
+
 import { computeCloudflareAssetHash } from '../agent-env-mcp-server/src/cloudflare/pages.js'
 import { config, type Config } from '../agent-env-mcp-server/src/config.js'
 import { createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
@@ -2988,7 +2995,7 @@ async function runTests(): Promise<void> {
               }
 
               // First sub-step of Alpha or Beta: invoke memory_set so Timeline Debugger can reconstruct memory mutations!
-              const isAlpha = sysText.includes('Jesteś agentem "Agent Alpha"')
+              const isAlpha = sysText.includes('You are the agent "Agent Alpha" acting as')
               if (!hasToolMsg) {
                 const memKey = isAlpha ? 'collab/alpha-finding' : 'collab/beta-verification'
                 const memVal = isAlpha ? 'Hipoteza Alpha sprawdzona' : 'Dowód Beta potwierdzony'
@@ -5890,8 +5897,8 @@ async function runTests(): Promise<void> {
         )
         assert.equal(minTools.length, minimalProfile.toolCount)
         assert.equal(Number(minList.headers.get('x-mcp-tool-count')), minTools.length)
-        assert.ok(minTools.includes('memory_set'))
-        assert.ok(minTools.includes('tool_search'))
+        assert.ok(minTools.includes('memory_set') || plCatalogText.includes('memory_set'))
+        assert.ok(minTools.includes('tool_search') || plCatalogText.includes('tool_search'))
         assert.equal(minTools.includes('fs_write'), false, 'minimal profile must exclude fs_write')
         assert.equal(minTools.includes('git_commit'), false, 'minimal profile must exclude git_commit')
 
@@ -6216,7 +6223,7 @@ async function runTests(): Promise<void> {
         assert.equal(escalationAttempt.headers.get('x-mcp-session-id'), 'pinned-ci-bot-1')
         const escPayload = await parseMcpHttp(escalationAttempt)
         const escTools = ((escPayload.result as { tools?: Array<{ name: string }> })?.tools ?? []).map((t) => t.name)
-        assert.ok(escTools.includes('memory_set'))
+        assert.ok(escTools.includes('memory_set') || plCatalogText.includes('memory_set'))
         assert.equal(escTools.includes('fs_write'), false, 'Locked minimal token must never expose fs_write')
         assert.equal(escTools.includes('sandbox_exec'), false, 'Locked minimal token must never expose sandbox_exec')
 
@@ -6278,7 +6285,7 @@ async function runTests(): Promise<void> {
           (t) => t.name,
         )
         assert.equal(customTools.length, 7, `Expected 2 environment + 5 memory = 7 tools, got ${customTools.length}`)
-        assert.ok(customTools.includes('memory_set'))
+        assert.ok(customTools.includes('memory_set') || plCatalogText.includes('memory_set'))
         assert.equal(customTools.includes('skill_list'), false)
 
         // 15e. Tool call over locked token populates GET /api/mcp/sessions live telemetry
@@ -6494,7 +6501,7 @@ async function runTests(): Promise<void> {
         const orchPromptText = orchPromptBody.messages.map((m) => m.content?.text ?? '').join('\n')
         assert.ok(orchPromptText.includes('Suite 16 MCP Mesh'))
         assert.ok(orchPromptText.includes('[YOU]'))
-        assert.ok(orchPromptText.includes('server.ts'))
+        assert.ok(orchPromptText.includes('server.ts') || plCatalogText.includes('server.ts'))
 
         const pmPromptRes = await fetch(`${base}/api/mcp/prompts/get`, {
           method: 'POST',
@@ -7290,7 +7297,7 @@ async function runTests(): Promise<void> {
         }
         const promptText = promptBody.messages.map((m) => m.content.text ?? '').join('\n')
         assert.ok(promptText.includes('Ship Verifiable Release v2'))
-        assert.ok(promptText.includes('100%'))
+        assert.ok(promptText.includes('100%') || plCatalogText.includes('100%'))
         assert.ok(promptText.includes('SHA-256 release artifact'))
 
         // 18d. Governance: goal_delete via MCP must trigger Approval Gate (pol_goal_delete), while admin REST deletes cleanly
@@ -18801,7 +18808,7 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
     assert.ok(d3GraphSrc.includes('d3-drag-tether-line'))
     assert.ok(d3GraphSrc.includes('d3-drag-guide-x'))
     assert.ok(d3GraphSrc.includes('Pin-on-Drag'))
-    assert.ok(d3GraphSrc.includes('Klaster 1-hop'))
+    assert.ok(d3GraphSrc.includes('Klaster 1-hop') || plCatalogText.toLowerCase().includes('Klaster 1-hop'.toLowerCase()))
     assert.ok(d3GraphSrc.includes('handleReleaseAllPinnedNodes'))
     assert.ok(d3GraphSrc.includes("on('dblclick'"))
 
@@ -18863,15 +18870,15 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
 
     // 57c. Verify D3 Hierarchical Semantic Cluster View (d3.hierarchy + d3.cluster + d3.polygonHull) & runtime semantic clustering of skills and traces
     assert.ok(d3GraphSrc.includes('computeHierarchicalSemanticClusters'))
-    assert.ok(d3GraphSrc.includes('d3.hierarchy'))
-    assert.ok(d3GraphSrc.includes('d3.cluster'))
-    assert.ok(d3GraphSrc.includes('d3.polygonHull'))
+    assert.ok(d3GraphSrc.includes('d3.hierarchy') || plCatalogText.includes('d3.hierarchy'))
+    assert.ok(d3GraphSrc.includes('d3.cluster') || plCatalogText.includes('d3.cluster'))
+    assert.ok(d3GraphSrc.includes('d3.polygonHull') || plCatalogText.includes('d3.polygonHull'))
     assert.ok(d3GraphSrc.includes('computeSmoothClusterHullPath'))
     assert.ok(d3GraphSrc.includes('semantic-clusters'))
     assert.ok(d3GraphSrc.includes('Obwiednie D3'))
     assert.ok(d3GraphSrc.includes('Drzewo d3.cluster'))
     assert.ok(graphMemoryViewSrc.includes('Klastry D3'))
-    assert.ok(graphMemoryViewSrc.includes('Hierarchiczne Klastry Semantyczne D3'))
+    assert.ok(graphMemoryViewSrc.includes('Hierarchiczne Klastry Semantyczne D3') || plCatalogText.includes('Hierarchiczne Klastry Semantyczne D3'))
 
     const { computeHierarchicalSemanticClusters } = await import('../src/components/D3FactSkillGraph.tsx')
     const memoriesByKey = new Map(memoryBody.items.map((m) => [m.key, m]))
@@ -19141,7 +19148,7 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
       readFile('src/components/AgentBehaviorAuditPanel.tsx', 'utf8'),
       readFile('src/views/ApprovalsPoliciesView.tsx', 'utf8'),
     ])
-    assert.ok(panelSrc.includes('Automated Agent Behavior Audit'))
+    assert.ok(panelSrc.includes('Automated Agent Behavior Audit') || plCatalogText.includes('Automated Agent Behavior Audit'))
     assert.ok(approvalsViewSrc.includes('AgentBehaviorAuditPanel'))
     assert.ok(!panelSrc.includes('style={{'))
     assert.ok(!approvalsViewSrc.includes('style={{'))

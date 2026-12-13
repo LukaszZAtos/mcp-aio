@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Check,
   Code2,
@@ -92,7 +93,7 @@ export function McpPluginScaffolderPanel({
           setSelectedFilePath(res.scaffold.files[0]?.relativePath ?? 'src/index.ts')
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Nie udało się wygenerować szkieletu TypeScript serwera MCP.')
+        setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wygenerowac-szkieletu-paeopy'))
       } finally {
         setGenerating(false)
       }
@@ -139,7 +140,7 @@ export function McpPluginScaffolderPanel({
         })
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać szablonów MCP Plugin Scaffolder.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-szablonow-n2wla9'))
     } finally {
       setLoading(false)
     }
@@ -180,7 +181,7 @@ export function McpPluginScaffolderPanel({
       {
         name: `custom_team_tool_${prev.length + 1}`,
         title: `Custom Team Tool #${prev.length + 1}`,
-        description: 'Wykonywanie dedykowanej operacji domenowej dla zespołu agentów.',
+        description: __t('wykonywanie-dedykowanej-operacji-domenowej-dla-57onqs'),
         readOnlyHint: true,
         destructiveHint: false,
         parameters: [
@@ -188,7 +189,7 @@ export function McpPluginScaffolderPanel({
             name: 'targetKey',
             type: 'string',
             required: true,
-            description: 'Klucz lub ścieżka zasobu docelowego.',
+            description: __t('klucz-lub-sciezka-zasobu-docelowego-hymyx3'),
           },
         ],
       },
@@ -210,7 +211,7 @@ export function McpPluginScaffolderPanel({
     e.preventDefault()
     setFeedback(null)
     await runGenerateScaffold()
-    setFeedback(`Wygenerowano ustandaryzowany kod TypeScript dla serwera MCP "${serverName}" (${toolsDraft.length} narzędzi).`)
+    setFeedback(__t('wygenerowano-ustandaryzowany-kod-typescript-dla-yedpyx', { 0: serverName, 1: toolsDraft.length }))
   }
 
   const handleMaterializeToWorkspace = async () => {
@@ -238,10 +239,10 @@ export function McpPluginScaffolderPanel({
       )
       setScaffoldResult(res.scaffold)
       setFeedback(
-        `Zapisano ${res.scaffold.materializedFilePaths.length} plików szkieletu TypeScript bezpośrednio w workspace (${res.scaffold.targetDirectory}).`,
+        __t('zapisano-0-plikow-szkieletu-typescript-qr2qr9', { 0: res.scaffold.materializedFilePaths.length, 1: res.scaffold.targetDirectory }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać plików wtyczki w workspace.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-plikow-ioz4wt'))
     } finally {
       setMaterializing(false)
     }
@@ -267,15 +268,11 @@ export function McpPluginScaffolderPanel({
             <div className="flex items-center gap-2">
               <FileCode2 className="w-4 h-4 text-accent" />
               <h2 className="text-base font-semibold text-ink">
-                MCP Plugin Scaffolder (Generator Ustandaryzowanego Boilerplate’u TypeScript dla Serwerów MCP)
-              </h2>
+                {__t('mcp-plugin-scaffolder-generator-ustandaryzowaneg-6723s5')}</h2>
             </div>
             <p className="text-xs text-ink max-w-3xl">
-              Wybierz szablon architektury serwera MCP, dostosuj listę narzędzi i schematy parametrów Zod, a następnie
-              wygeneruj kompletny projekt TypeScript (<code>src/index.ts</code>, <code>package.json</code>,{' '}
-              <code>tsconfig.json</code>, <code>mcp-bridge-config.json</code>) gotowy do zapisu w Workspace i podpięcia
-              w Mostku MCP.
-            </p>
+              {__t('wybierz-szablon-architektury-serwera-mcp-clragg')}<code>src/index.ts</code>, <code>package.json</code>,{' '}
+              <code>tsconfig.json</code>, <code>mcp-bridge-config.json</code>{__t('gotowy-do-zapisu-w-workspace-u3cbgp')}{' '}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -286,7 +283,7 @@ export function McpPluginScaffolderPanel({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent cursor-pointer"
             >
               <FolderGit2 className="w-3.5 h-3.5" />
-              {materializing ? 'Zapisywanie w Workspace…' : 'Zapisz pliki projektu w Workspace'}
+              {materializing ? 'Zapisywanie w Workspace…' : __t('zapisz-pliki-projektu-w-workspace-0xghun')}
             </button>
 
             {scaffoldResult && onPrefillBridgeRegistration && (
@@ -296,8 +293,7 @@ export function McpPluginScaffolderPanel({
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <Server className="w-3.5 h-3.5" />
-                Przekaż do rejestracji w Mostku MCP
-              </button>
+                {__t('przekaz-do-rejestracji-w-mostku-heucav')}{' '}</button>
             )}
           </div>
         </div>
@@ -368,7 +364,7 @@ export function McpPluginScaffolderPanel({
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink flex items-center gap-1.5">
               <Wrench className="w-3.5 h-3.5" />
-              <span>Konfiguracja Serwera i Narzędzi MCP</span>
+              <span>{__t('konfiguracja-serwera-i-narzedzi-mcp-q5ql7u')}</span>
             </h3>
             <button
               type="submit"
@@ -376,7 +372,7 @@ export function McpPluginScaffolderPanel({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              {generating ? 'Generowanie…' : 'Odśwież kod TS'}
+              {generating ? 'Generowanie…' : __t('odswiez-kod-ts-5wtb61')}
             </button>
           </div>
 
@@ -386,8 +382,7 @@ export function McpPluginScaffolderPanel({
                 htmlFor="scaffolder-server-name"
                 className="block text-xs font-medium text-ink mb-1"
               >
-                Nazwa serwera MCP (slug)
-              </label>
+                {__t('nazwa-serwera-mcp-slug-brqp8l')}</label>
               <input
                 id="scaffolder-server-name"
                 type="text"
@@ -440,8 +435,7 @@ export function McpPluginScaffolderPanel({
                 htmlFor="scaffolder-target-dir"
                 className="block text-xs font-medium text-ink mb-1"
               >
-                Katalog docelowy w Workspace
-              </label>
+                {__t('katalog-docelowy-w-workspace-8txj00')}</label>
               <input
                 id="scaffolder-target-dir"
                 type="text"
@@ -459,7 +453,7 @@ export function McpPluginScaffolderPanel({
                 checked={includeResourceProvider}
                 onChange={(e) => setIncludeResourceProvider(e.target.checked)}
               />
-              <span>Dołącz MCP Resource (manifest)</span>
+              <span>{__t('dolacz-mcp-resource-manifest-eiwvqc')}</span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
@@ -467,7 +461,7 @@ export function McpPluginScaffolderPanel({
                 checked={includePromptTemplates}
                 onChange={(e) => setIncludePromptTemplates(e.target.checked)}
               />
-              <span>Dołącz MCP Prompt Template</span>
+              <span>{__t('dolacz-mcp-prompt-template-pns3go')}</span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
@@ -483,7 +477,7 @@ export function McpPluginScaffolderPanel({
           <div className="space-y-2.5 pt-2 border-t border-line">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-ink">
-                Narzędzia wtyczki ({toolsDraft.length})
+                {__t('narzedzia-wtyczki-ia31ws')}{toolsDraft.length})
               </span>
               <button
                 type="button"
@@ -491,8 +485,7 @@ export function McpPluginScaffolderPanel({
                 className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-line hover:bg-raised cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
-                Dodaj narzędzie
-              </button>
+                {__t('dodaj-narzedzie-h0wq17')}{' '}</button>
             </div>
 
             <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
@@ -506,7 +499,7 @@ export function McpPluginScaffolderPanel({
                       type="text"
                       value={tool.name}
                       onChange={(e) => handleUpdateToolField(idx, { name: e.target.value })}
-                      aria-label={`Nazwa narzędzia #${idx + 1}`}
+                      aria-label={__t('nazwa-narzedzia-0-8f1hyn', { 0: idx + 1 })}
                       className="flex-1 px-2 py-1 text-xs font-mono font-semibold rounded border border-line bg-surface"
                     />
                     {toolsDraft.length > 1 && (
@@ -514,7 +507,7 @@ export function McpPluginScaffolderPanel({
                         type="button"
                         onClick={() => handleRemoveToolSpec(idx)}
                         className="p-1 text-muted-ink hover:text-danger cursor-pointer"
-                        title="Usuń narzędzie"
+                        title={__t('usun-narzedzie-dqr8po')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -525,7 +518,7 @@ export function McpPluginScaffolderPanel({
                     type="text"
                     value={tool.description}
                     onChange={(e) => handleUpdateToolField(idx, { description: e.target.value })}
-                    aria-label={`Opis narzędzia #${idx + 1}`}
+                    aria-label={__t('opis-narzedzia-0-7b54fj', { 0: idx + 1 })}
                     className="w-full px-2 py-1 text-xs rounded border border-line bg-surface"
                   />
 
@@ -549,7 +542,7 @@ export function McpPluginScaffolderPanel({
                       </label>
                     </div>
                     <span className="font-mono">
-                      Parametry Zod: {tool.parameters.map((p) => `${p.name}:${p.type}`).join(', ') || 'brak'}
+                      Parametry Zod: {tool.parameters.map((p) => `${p.name}:${p.type}`).join(', ') || __t('brak-vgti7p')}
                     </span>
                   </div>
                 </div>
@@ -564,11 +557,11 @@ export function McpPluginScaffolderPanel({
             <div>
               <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
                 <Code2 className="w-4 h-4 text-accent" />
-                <span>Wygenerowane Pliki Projektu TypeScript ({scaffoldResult?.files.length ?? 0})</span>
+                <span>{__t('wygenerowane-pliki-projektu-typescript-vwq7nq')}{scaffoldResult?.files.length ?? 0})</span>
               </h3>
               <p className="text-xs text-muted-ink mt-0.5 font-mono">
-                Katalog: workspace/{scaffoldResult?.targetDirectory ?? targetDirectory}
-                {scaffoldResult?.materializedToWorkspace ? ' · [ZAPISANO NA DYSKU WORKSPACE]' : ''}
+                {__t('katalog-workspace-s7c2to')}{scaffoldResult?.targetDirectory ?? targetDirectory}
+                {scaffoldResult?.materializedToWorkspace ? __t('zapisano-na-dysku-workspace-y9707f') : ''}
               </p>
             </div>
 
@@ -586,7 +579,7 @@ export function McpPluginScaffolderPanel({
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5" />
-                    Kopiuj {activeFile.relativePath}
+                    {__t('kopiuj-wvoq9f')}{' '}{activeFile.relativePath}
                   </>
                 )}
               </button>

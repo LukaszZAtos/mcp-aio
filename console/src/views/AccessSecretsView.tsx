@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import { Activity, ArrowRight, Check, Container, Copy, Key, Lock, Plus, RefreshCw, ShieldOff, Trash2 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 
@@ -64,7 +65,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
       if (sessRes) setMcpSessions(sessRes)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać danych dostępu i sekretów.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-danych-0gs0ro'))
     } finally {
       setLoading(false)
     }
@@ -98,9 +99,9 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
       setTokenLabel('')
       setTokenDefaultSession('')
       await loadData()
-      setFeedback(`Wydano token dla "${res.record.label}". Zostanie wyświetlony tylko raz.`)
+      setFeedback(__t('wydano-token-dla-0-zostanie-y26bmi', { 0: res.record.label }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wygenerować tokenu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wygenerowac-tokenu-u03jn2'))
     }
   }
 
@@ -110,7 +111,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
       await apiRequest(`/api/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' })
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się unieważnić tokenu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uniewaznic-tokenu-72kj9w'))
     }
   }
 
@@ -133,9 +134,9 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
       setSecretValue('')
       setSecretDesc('')
       await loadData()
-      setFeedback('Sekret został zaszyfrowany (AES-256-GCM) i zarejestrowany w filtrze redakcji.')
+      setFeedback(__t('sekret-zostal-zaszyfrowany-aes-256-vo3sho'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać sekretu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-sekretu-ks3cvv'))
     }
   }
 
@@ -145,7 +146,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
       await apiRequest(`/api/secrets/${encodeURIComponent(name)}`, { method: 'DELETE' })
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć sekretu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-sekretu-2eylg9'))
     }
   }
 
@@ -204,15 +205,13 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
         <div className="p-4 rounded-lg bg-accent-soft border border-accent space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-accent">
-              Nowy token Bearer dla &ldquo;{mintedResult.record.label}&rdquo; (zapisz teraz — klucz nie jest przechowywany w postaci jawnej)
-            </p>
+              {__t('nowy-token-bearer-dla-ldquo-y9qnih')}{mintedResult.record.label}{__t('rdquo-zapisz-teraz-klucz-nie-nttiep')}{' '}</p>
             <button
               type="button"
               onClick={() => setMintedResult(null)}
               className="text-xs text-muted-ink hover:underline cursor-pointer"
             >
-              Zamknij
-            </button>
+              {__t('zamknij-0pdbt5')}</button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <code className="flex-1 min-w-[200px] p-2.5 rounded bg-raised text-ok text-xs font-mono overflow-x-auto">
@@ -224,7 +223,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-accent text-on-accent hover:bg-accent whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedKey === 'token' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              {copiedKey === 'token' ? 'Skopiowano' : 'Kopiuj token'}
+              {copiedKey === 'token' ? 'Skopiowano' : __t('kopiuj-token-2bivdq')}
             </button>
             <button
               type="button"
@@ -232,7 +231,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-accent text-accent hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedKey === 'mcp-json' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              {copiedKey === 'mcp-json' ? 'Skopiowano JSON' : 'Kopiuj gotowy JSON (/mcp)'}
+              {copiedKey === 'mcp-json' ? 'Skopiowano JSON' : __t('kopiuj-gotowy-json-mcp-nun57q')}
             </button>
           </div>
         </div>
@@ -244,42 +243,39 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-accent shrink-0" />
             <div>
-              <h2 className="text-sm font-semibold">Aktywne i ostatnie sesje klientów zewnętrznych (/mcp)</h2>
+              <h2 className="text-sm font-semibold">{__t('aktywne-i-ostatnie-sesje-klientow-x0oegw')}</h2>
               <p className="text-xs text-muted-ink">
-                Telemetria połączeń Streamable HTTP — profil, liczba wywołań narzędzi, blokady polityk tokenu i Bramka Zgód.
-              </p>
+                {__t('telemetria-polaczen-streamable-http-profil-gvig2f')}</p>
             </div>
           </div>
           <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-ink">
             <span>
-              Sesje: {mcpSessions?.summary.totalSessions ?? 0} (aktywne 5 min: {mcpSessions?.summary.activeLast5m ?? 0})
+              {__t('sesje-eavl9j')}{' '}{mcpSessions?.summary.totalSessions ?? 0} {__t('aktywne-5-min-qpzl3r')}{' '}{mcpSessions?.summary.activeLast5m ?? 0})
             </span>
-            <span>Wywołania narzędzi: {mcpSessions?.summary.totalToolCalls ?? 0}</span>
+            <span>{__t('wywolania-narzedzi-7vgor7')}{' '}{mcpSessions?.summary.totalToolCalls ?? 0}</span>
             <button
               type="button"
               onClick={() => void loadData()}
               className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-sans font-medium rounded border border-line hover:bg-raised cursor-pointer"
             >
-              <RefreshCw className="w-3 h-3" /> Odśwież
-            </button>
+              <RefreshCw className="w-3 h-3" /> {__t('odswiez-rx68qi')}{' '}</button>
           </div>
         </div>
 
         {!mcpSessions || mcpSessions.sessions.length === 0 ? (
           <p className="text-xs text-muted-ink">
-            Brak zarejestrowanych wywołań zewnętrznych na endpoint <code className="font-mono">/mcp</code> od startu serwera. Wygeneruj token z zakresem <code className="font-mono">mcp:call</code> poniżej, aby podłączyć Cursor, Claude Code lub własnego agenta.
-          </p>
+            {__t('brak-zarejestrowanych-wywolan-zewnetrznych-na-ppd70y')}{' '}<code className="font-mono">/mcp</code> od startu serwera. Wygeneruj token z zakresem <code className="font-mono">mcp:call</code> {__t('ponizej-aby-podlaczyc-cursor-claude-jl78r9')}{' '}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-line text-muted-ink">
-                  <th className="py-2 pr-3 font-medium">Sesja / Agent</th>
+                  <th className="py-2 pr-3 font-medium">{__t('sesja-agent-mcij2j')}</th>
                   <th className="py-2 pr-3 font-medium">Token</th>
                   <th className="py-2 pr-3 font-medium">Profil MCP</th>
-                  <th className="py-2 pr-3 font-medium text-right">Wywołania</th>
-                  <th className="py-2 pr-3 font-medium">Ostatnie narzędzie</th>
-                  <th className="py-2 font-medium text-right">Aktywność</th>
+                  <th className="py-2 pr-3 font-medium text-right">{__t('wywolania-w5kfx2')}</th>
+                  <th className="py-2 pr-3 font-medium">{__t('ostatnie-narzedzie-oze3ks')}</th>
+                  <th className="py-2 font-medium text-right">{__t('aktywnosc-7qqf4i')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -295,16 +291,15 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                         {sess.profileId} ({sess.toolCount} narz.)
                       </div>
                       {sess.clampedByToken && (
-                        <div className="text-warn">Ograniczony polityką tokenu</div>
+                        <div className="text-warn">{__t('ograniczony-polityka-tokenu-y3pshd')}</div>
                       )}
                     </td>
                     <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
                       <div>
-                        {sess.toolCallCount} narz. / {sess.requestCount} żądań
-                      </div>
+                        {sess.toolCallCount} narz. / {sess.requestCount} {__t('zadan-70mssf')}{' '}</div>
                       {(sess.errorCount > 0 || sess.approvalWaitCount > 0) && (
                         <div className="text-warn">
-                          błędy: {sess.errorCount} · zgody: {sess.approvalWaitCount}
+                          {__t('bledy-1ohlfn')}{' '}{sess.errorCount} {__t('zgody-omlsx1')}{' '}{sess.approvalWaitCount}
                         </div>
                       )}
                     </td>
@@ -321,7 +316,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                           onClick={() => onNavigate('timeline', sess.sessionId)}
                           className="inline-flex items-center gap-0.5 text-accent hover:underline mt-0.5 cursor-pointer"
                         >
-                          Oś czasu <ArrowRight className="w-3 h-3" />
+                          {__t('os-czasu-d66yrj')}{' '}<ArrowRight className="w-3 h-3" />
                         </button>
                       )}
                     </td>
@@ -339,9 +334,9 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
           <div className="flex items-center gap-2">
             <Key className="w-4 h-4 text-accent" />
             <div>
-              <h2 className="text-sm font-semibold">Tokeny dostępowe dla klientów MCP (/mcp)</h2>
+              <h2 className="text-sm font-semibold">{__t('tokeny-dostepowe-dla-klientow-mcp-j0bl73')}</h2>
               <p className="text-xs text-muted-ink">
-                Przechowywane wyłącznie jako skróty SHA-256. Użyj w nagłówku <code className="font-mono">Authorization: Bearer aenv_...</code>
+                {__t('przechowywane-wylacznie-jako-skroty-sha-kbqimv')}{' '}<code className="font-mono">Authorization: Bearer aenv_...</code>
               </p>
             </div>
           </div>
@@ -352,7 +347,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 type="text"
                 value={tokenLabel}
                 onChange={(e) => setTokenLabel(e.target.value)}
-                placeholder="Etykieta (np. cursor-local)…"
+                placeholder={__t('etykieta-np-cursor-local-k3ebeu')}
                 className="sm:col-span-2 px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
               <select
@@ -360,8 +355,8 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 onChange={(e) => setTokenRole(e.target.value as 'agent' | 'admin')}
                 className="px-3 py-2 text-xs rounded-md bg-raised border border-line"
               >
-                <option value="agent">Rola: Agent (zakresy)</option>
-                <option value="admin">Rola: Admin (pełna)</option>
+                <option value="agent">{__t('rola-agent-zakresy-9hbidi')}</option>
+                <option value="admin">{__t('rola-admin-pelna-kpu1cz')}</option>
               </select>
             </div>
 
@@ -390,14 +385,13 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label className="block space-y-1">
                 <span className="text-[11px] font-medium text-ink">
-                  Blokada profilu MCP (maks. uprawnienia)
-                </span>
+                  {__t('blokada-profilu-mcp-maks-uprawnienia-zatjvw')}</span>
                 <select
                   value={tokenMcpProfile}
                   onChange={(e) => setTokenMcpProfile(e.target.value)}
                   className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
-                  <option value="">Bez blokady (wg żądania klienta)</option>
+                  <option value="">{__t('bez-blokady-wg-zadania-klienta-obwb41')}</option>
                   {mcpProfiles.map((prof) => (
                     <option key={prof.id} value={prof.id}>
                       {prof.name}
@@ -408,8 +402,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
 
               <label className="block space-y-1">
                 <span className="text-[11px] font-medium text-ink">
-                  Domyślne ID sesji MCP (opcjonalne)
-                </span>
+                  {__t('domyslne-id-sesji-mcp-opcjonalne-whzxth')}</span>
                 <input
                   type="text"
                   value={tokenDefaultSession}
@@ -426,14 +419,12 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               disabled={!tokenLabel.trim()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> Wydaj nowy token Bearer
-            </button>
+              <Plus className="w-3.5 h-3.5" /> {__t('wydaj-nowy-token-bearer-5leq1n')}{' '}</button>
           </form>
 
           {tokens.length === 0 ? (
             <p className="text-xs text-muted-ink">
-              Brak wydanych tokenów zewnętrznych. Utwórz token powyżej, aby podłączyć zewnętrznego klienta MCP.
-            </p>
+              {__t('brak-wydanych-tokenow-zewnetrznych-utworz-m6fh2z')}</p>
           ) : (
             <div className="divide-y divide-line">
               {tokens.map((tok) => (
@@ -442,11 +433,11 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium">{tok.label}</span>
                       <span className={`text-xs font-mono ${tok.active ? 'text-ok' : 'text-danger'}`}>
-                        {tok.active ? 'aktywny' : tok.revokedAt ? 'unieważniony' : 'wygasł'}
+                        {tok.active ? __t('aktywny-tu7p0i') : tok.revokedAt ? __t('uniewazniony-v2st6r') : __t('wygasl-ol8h5k')}
                       </span>
                     </div>
                     <p className="text-xs font-mono tabular-nums text-muted-ink">
-                      prefiks: {tok.prefix} · rola: {tok.role} · użyć: {tok.uses}
+                      prefiks: {tok.prefix} {__t('rola-cubh38')}{' '}{tok.role} {__t('uzyc-h208fv')}{' '}{tok.uses}
                     </p>
                     <p className="text-xs font-mono text-muted-ink truncate">
                       zakresy: {tok.scopes.join(', ')}
@@ -465,7 +456,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                         {tok.mcpProfile ? `limit profilu MCP: ${tok.mcpProfile}` : ''}
                         {tok.mcpAllowedGroups ? `${tok.mcpProfile ? ' · ' : ''}grupy: ${tok.mcpAllowedGroups.join(',')}` : ''}
                         {tok.defaultSessionId
-                          ? `${tok.mcpProfile || tok.mcpAllowedGroups ? ' · ' : ''}domyślna sesja: ${tok.defaultSessionId}`
+                          ? __t('0-domyslna-sesja-1-93rwqt', { 0: tok.mcpProfile || tok.mcpAllowedGroups ? ' · ' : '', 1: tok.defaultSessionId })
                           : ''}
                       </p>
                     )}
@@ -476,8 +467,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                       onClick={() => void handleRevokeToken(tok.id)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-danger text-danger hover:bg-danger-soft shrink-0 cursor-pointer"
                     >
-                      <ShieldOff className="w-3.5 h-3.5" /> Unieważnij
-                    </button>
+                      <ShieldOff className="w-3.5 h-3.5" /> {__t('uniewaznij-4zspzp')}{' '}</button>
                   )}
                 </div>
               ))}
@@ -491,10 +481,9 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             <div className="flex items-center gap-2">
               <Lock className="w-4 h-4 text-ok" />
               <div>
-                <h2 className="text-sm font-semibold">Zaszyfrowany skarbiec sekretów (AES-256-GCM)</h2>
+                <h2 className="text-sm font-semibold">{__t('zaszyfrowany-skarbiec-sekretow-aes-256-5oooxo')}</h2>
                 <p className="text-xs text-muted-ink">
-                  Agenci używają w wywołaniach <code className="font-mono">http_request</code> zapisu <code className="font-mono">{'{{secret:nazwa}}'}</code>. Wartości nigdy nie wracają do kontekstu i są redagowane ze śladów.
-                </p>
+                  {__t('agenci-uzywaja-w-wywolaniach-ho6nd4')}{' '}<code className="font-mono">http_request</code> zapisu <code className="font-mono">{'{{secret:nazwa}}'}</code>{__t('wartosci-nigdy-nie-wracaja-do-uv3tyb')}{' '}</p>
               </div>
             </div>
 
@@ -504,14 +493,14 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                   type="text"
                   value={secretName}
                   onChange={(e) => setSecretName(e.target.value)}
-                  placeholder="Nazwa (np. github-token)…"
+                  placeholder={__t('nazwa-np-github-token-4cy0b2')}
                   className="px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
                 />
                 <input
                   type="password"
                   value={secretValue}
                   onChange={(e) => setSecretValue(e.target.value)}
-                  placeholder="Wartość (min. 8 znaków)…"
+                  placeholder={__t('wartosc-min-8-znakow-x0emgh')}
                   className="px-3 py-2 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
@@ -519,7 +508,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 type="text"
                 value={secretDesc}
                 onChange={(e) => setSecretDesc(e.target.value)}
-                placeholder="Opis przeznaczenia sekretu (opcjonalnie)…"
+                placeholder={__t('opis-przeznaczenia-sekretu-opcjonalnie-oksih4')}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -551,14 +540,13 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                   disabled={!secretName.trim() || secretValue.length < 8}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Zapisz zaszyfrowany sekret
-                </button>
+                  <Plus className="w-3.5 h-3.5" /> {__t('zapisz-zaszyfrowany-sekret-8cfs0t')}{' '}</button>
               </div>
             </form>
 
             {secrets.length === 0 ? (
               <p className="text-xs text-muted-ink">
-                Brak zapisanych sekretów w magazynie <code className="font-mono">secrets.json</code>.
+                {__t('brak-zapisanych-sekretow-w-magazynie-1exxor')}{' '}<code className="font-mono">secrets.json</code>.
               </p>
             ) : (
               <div className="divide-y divide-line">
@@ -568,13 +556,13 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                       <p className="text-sm font-mono font-medium">{sec.name}</p>
                       {sec.description && <p className="text-xs text-ink">{sec.description}</p>}
                       <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-                        długość: {sec.length} zn. · autor: {sec.author} · {formatTimestamp(sec.updatedAt)}
+                        {__t('dlugosc-0a8rpk')}{' '}{sec.length} zn. · autor: {sec.author} · {formatTimestamp(sec.updatedAt)}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => void handleDeleteSecret(sec.name)}
-                      aria-label={`Usuń sekret ${sec.name}`}
+                      aria-label={__t('usun-sekret-0-vh0jhy', { 0: sec.name })}
                       className="p-1.5 rounded text-muted-ink hover:text-danger cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -590,7 +578,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Container className="w-4 h-4 text-ink" />
-                <h2 className="text-sm font-semibold">Usługi i kontenery Docker (app_deploy)</h2>
+                <h2 className="text-sm font-semibold">{__t('uslugi-i-kontenery-docker-app-ho4l7q')}</h2>
               </div>
               <span
                 className={`text-xs font-mono ${
@@ -598,14 +586,14 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 }`}
               >
                 {appsData?.engine.available
-                  ? `Silnik aktywny (${appsData.engine.serverVersion ?? 'Docker'})`
-                  : 'Brak demona Docker na hoście'}
+                  ? __t('silnik-aktywny-0-vkw867', { 0: appsData.engine.serverVersion ?? 'Docker' })
+                  : __t('brak-demona-docker-na-hoscie-miwxhd')}
               </span>
             </div>
 
             {!appsData?.engine.available && (
               <p className="text-xs text-ink">
-                {appsData?.engine.error || 'Kontenery nie mogą być uruchamiane w tym środowisku bez działającego demona Docker/Podman.'}
+                {appsData?.engine.error || __t('kontenery-nie-moga-byc-uruchamiane-816ins')}
               </p>
             )}
 
@@ -622,7 +610,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-muted-ink">Brak zarejestrowanych kontenerów aplikacji.</p>
+              <p className="text-xs text-muted-ink">{__t('brak-zarejestrowanych-kontenerow-aplikacji-yu199y')}</p>
             )}
           </section>
         </div>

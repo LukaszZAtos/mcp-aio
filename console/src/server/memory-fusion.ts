@@ -105,31 +105,31 @@ const KNOWN_NAMESPACES: Record<
     label: 'Agent Architect (architect/*)',
     agentRole: 'Architektura Systemu & Kontrakty API',
     color: 'var(--chart-1)',
-    description: 'Wzorce projektowe, kontrakty REST/MCP, decyzje o schematach i strukturze komponentów.',
+    description: 'Design patterns, REST/MCP contracts, schema and component-structure decisions.',
   },
   'security-auditor': {
     label: 'Security Auditor (security-auditor/*)',
-    agentRole: 'Granice Bezpieczeństwa & Sandboxy',
+    agentRole: 'Security Boundaries & Sandboxes',
     color: 'var(--chart-5)',
-    description: 'Reguły izolacji procesów, walidacja danych wejściowych, polityki zgód i ochrona sekretów.',
+    description: 'Process isolation rules, input validation, consent policies and secret protection.',
   },
   'dojo-runner': {
     label: 'Dojo Runner (dojo-runner/*)',
-    agentRole: 'Ewaluacje, Benchmarki & Budżety Tokenów',
+    agentRole: 'Evaluations, Benchmarks & Token Budgets',
     color: 'var(--chart-4)',
-    description: 'Parametry uruchomień, limity kroków, optymalizacje latencji i wyniki przebiegów testowych.',
+    description: 'Run parameters, step limits, latency optimisations and test-run results.',
   },
   'mcp-dogfood': {
     label: 'MCP Self-Evolution (mcp-dogfood/*)',
-    agentRole: 'Autonomiczny Dogfooding & Telemetria Śladów',
+    agentRole: 'Autonomous Dogfooding & Trace Telemetry',
     color: 'var(--chart-3)',
-    description: 'Wnioski z autodiagnostyki MCP-AIO, ewolucja skilli v1→v2 i dyrektywy optymalizacji promptów.',
+    description: 'Findings from MCP-AIO self-diagnostics, skill evolution v1→v2 and prompt optimisation directives.',
   },
   'shared-core': {
     label: 'Shared Core (shared-core/*)',
-    agentRole: 'Wspólna Baza Wiedzy Wszystkich Agentów',
+    agentRole: 'Shared Knowledge Base of All Agents',
     color: 'var(--chart-2)',
-    description: 'Skonsolidowane reguły między-agentowe powstałe w wyniku zapylania wiedzy (cross-pollination).',
+    description: 'Consolidated cross-agent rules created by knowledge pollination (cross-pollination).',
   },
 }
 
@@ -258,7 +258,7 @@ export class MemoryFusionStore {
       {
         key: 'architect/contracts/unified-stores-boundary',
         value:
-          'Wszystkie operacje agentów przechodzą przez UnifiedStores i szyny InMemoryTransport z aktywną kontrolą uprawnień PolicyStore oraz automatycznym śladem w TraceStore.',
+          'Every agent operation goes through UnifiedStores and the InMemoryTransport channels with active PolicyStore permission checks and an automatic trace in the TraceStore.',
         tags: ['architecture', 'contracts', 'mcp', 'stores'],
         author: 'agent-architect',
       },
@@ -272,14 +272,14 @@ export class MemoryFusionStore {
       {
         key: 'dojo-runner/benchmarks/token-budget-convergence',
         value:
-          'Ograniczenie maxSteps do 5 oraz przycięcie grup narzędzi do wymaganych domen zmniejsza zużycie tokenów o 48-55% i eliminuje pętle retry w przebiegach Dojo.',
+          'Limiting maxSteps to 5 and trimming the tool groups to the required domains cuts token use by 48-55% and removes the retry loops in Dojo runs.',
         tags: ['dojo', 'tokens', 'latency', 'optimization'],
         author: 'dojo-runner',
       },
       {
         key: 'shared-core/guidelines/evidence-first-verification',
         value:
-          'Wspólna dyrektywa wszystkich agentów: rozróżniaj obserwację ze śladu, hipotezę przyczyny głównej oraz zweryfikowane ustalenie potwierdzone testem ewaluacyjnym.',
+          'A shared directive for every agent: keep a trace observation, a root-cause hypothesis and a verified finding confirmed by an evaluation test apart.',
         tags: ['shared', 'verification', 'evidence', 'cross-pollinated'],
         author: 'memory-fusion-engine',
       },
@@ -297,7 +297,7 @@ export class MemoryFusionStore {
       if (!existingKeys.has(targetKey)) {
         await stores.memory.set(
           targetKey,
-          '[ZAPYLONO Z security-auditor -> dojo-runner]: Przed zatwierdzeniem wyniku w Dojo Runner wykonaj deterministyczny test w sandbox_vm_eval z profilem strict i walidacją struktur tablicowych.',
+          '[POLLINATED FROM security-auditor -> dojo-runner]: before approving a result in the Dojo Runner, run a deterministic test in sandbox_vm_eval with the strict profile and array-structure validation.',
           ['security', 'sandbox', 'dojo', 'cross-pollinated', 'from:security-auditor', 'to:dojo-runner'],
           'overwrite',
           { author: 'memory-fusion-engine' },
@@ -321,7 +321,7 @@ export class MemoryFusionStore {
         targetKey,
         targetNamespace: 'dojo-runner',
         fusionMode: 'synthesize_rule',
-        note: 'Przeniesienie reguły izolacji sandbox_vm_eval z przestrzeni audytora bezpieczeństwa do runnera Dojo.',
+        note: 'Move the sandbox_vm_eval isolation rule from the security auditor namespace to the Dojo runner.',
         tagsAdded: ['cross-pollinated', 'from:security-auditor', 'to:dojo-runner'],
         graphEdgeId: edge.id,
         estimatedTokenSavings: 520,
@@ -482,8 +482,8 @@ export class MemoryFusionStore {
             isCrossNamespace,
             isCrossPollinationBridge: isCrossNamespace && (sameTopic || a.isCrossPollinated || b.isCrossPollinated),
             note: sameTopic
-              ? `Wspólny temat "${a.topicSlug}" pomiędzy przestrzeniami ${a.namespace} i ${b.namespace}`
-              : `Wspólne tagi: ${sharedTags.join(', ')}`,
+              ? `Shared topic "${a.topicSlug}" between the namespaces ${a.namespace} and ${b.namespace}`
+              : `Shared tags: ${sharedTags.join(', ')}`,
             author: 'semantic-linker',
             createdAt: a.updatedAt,
           })
@@ -508,10 +508,10 @@ export class MemoryFusionStore {
         return {
           id,
           label: known?.label ?? `Agent Namespace (${id}/*)`,
-          agentRole: known?.agentRole ?? 'Specjalizowana przestrzeń pamięci agenta',
+          agentRole: known?.agentRole ?? 'A dedicated agent memory namespace',
           color: known?.color ?? FALLBACK_COLORS[idx % FALLBACK_COLORS.length]!,
           description:
-            known?.description ?? `Izolowana przestrzeń kluczy pamięci prefiksowanych "${id}/".`,
+            known?.description ?? `An isolated namespace for the memory keys prefixed "${id}/".`,
           memoriesCount: counts.memories,
           crossPollinatedInCount: counts.inCount,
           crossPollinatedOutCount: counts.outCount,
@@ -556,7 +556,7 @@ export class MemoryFusionStore {
     await this.init(stores)
     const sourceRecord = await stores.memory.get(input.sourceKey)
     if (!sourceRecord) {
-      throw new Error(`Nie znaleziono źródłowego węzła pamięci "${input.sourceKey}".`)
+      throw new Error(`The source memory node "${input.sourceKey}" was not found.`)
     }
 
     const { namespace: sourceNamespace, topicSlug } = resolveMemoryNamespace(
@@ -569,11 +569,11 @@ export class MemoryFusionStore {
       .replace(/[^a-z0-9_-]+/g, '-')
 
     if (!targetNamespace) {
-      throw new Error('Wskaż docelową przestrzeń nazw agenta (targetNamespace).')
+      throw new Error('Name the target agent namespace (targetNamespace).')
     }
     if (targetNamespace === sourceNamespace && input.fusionMode !== 'synthesize_rule') {
       throw new Error(
-        `Węzeł "${sourceRecord.key}" należy już do przestrzeni "${targetNamespace}". Przeciągnij go do innej strefy agenta.`,
+        `The node "${sourceRecord.key}" already belongs to the namespace "${targetNamespace}". Drop it in another agent zone.`,
       )
     }
 
@@ -603,9 +603,9 @@ export class MemoryFusionStore {
     let fusedValue: string
     if (fusionMode === 'synthesize_rule') {
       fusedValue = [
-        `[SYNTEZA MIĘDZY-AGENTOWA: ${sourceNamespace} ➔ ${targetNamespace}]`,
+        `[CROSS-AGENT SYNTHESIS: ${sourceNamespace} ➔ ${targetNamespace}]`,
         `Kontekst operacyjny (${targetNamespace}): ${noteText}`,
-        `Wiedza źródłowa (${sourceRecord.key}): ${sourceRecord.value}`,
+        `Source knowledge (${sourceRecord.key}): ${sourceRecord.value}`,
         existingTarget ? `Poprzedni stan w ${targetNamespace}: ${existingTarget.value}` : '',
       ]
         .filter(Boolean)
@@ -696,7 +696,7 @@ export class MemoryFusionStore {
         targetNamespace: 'shared-core',
         fusionMode: 'synthesize_rule',
         customNote:
-          'Automatyczna fuzja kluczowej reguły domenowej do wspólnego rdzenia wiedzy (shared-core) w celu redukcji zapytań odkrywczych wszystkich agentów.',
+          'Automatic fusion of a key domain rule into the shared knowledge core (shared-core) to cut the discovery queries of every agent.',
         author,
       })
       createdEvents.push(res.event)

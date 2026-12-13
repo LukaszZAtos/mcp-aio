@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -37,11 +38,11 @@ interface SkillBuilderModalProps {
 
 const PARAM_TYPE_LABELS: Record<SkillBuilderParamType, string> = {
   string: 'Tekst (string)',
-  number: 'Liczba (number)',
+  number: __t('liczba-number-jejvpm'),
   boolean: 'Flaga (boolean)',
-  path_in_sandbox: 'Ścieżka w piaskownicy (path_in_sandbox)',
+  path_in_sandbox: __t('sciezka-w-piaskownicy-path-in-g0nqic'),
   json_object: 'Obiekt JSON (json_object)',
-  enum: 'Wartości dozwolone (enum)',
+  enum: __t('wartosci-dozwolone-enum-a2ij6u'),
 }
 
 const MODE_BADGE_MAP: Record<
@@ -59,7 +60,7 @@ const MODE_BADGE_MAP: Record<
       'text-accent border-accent bg-accent-soft',
   },
   'guarded-shell': {
-    label: 'Guarded Shell (lista blokad)',
+    label: __t('guarded-shell-lista-blokad-r87t00'),
     className:
       'text-warn border-warn bg-warn-soft',
   },
@@ -82,7 +83,7 @@ export function SkillBuilderModal({
   const [selectedSandboxId, setSelectedSandboxId] = useState<string>('default')
   const [executionMode, setExecutionMode] = useState<'js-vm' | 'program-args' | 'guarded-shell'>('program-args')
   const [skillSlug, setSkillSlug] = useState<string>('sandbox-verified-tool-runner')
-  const [skillTitle, setSkillTitle] = useState<string>('Zweryfikowany Runner Narzędzi Piaskownicy')
+  const [skillTitle, setSkillTitle] = useState<string>(__t('zweryfikowany-runner-narzedzi-piaskownicy-87c2q6'))
   const [toolName, setToolName] = useState<string>('sandbox_run')
   const [parameters, setParameters] = useState<SkillBuilderParamSpec[]>([])
   const [testArgsDraft, setTestArgsDraft] = useState<Record<string, string>>({})
@@ -128,7 +129,7 @@ export function SkillBuilderModal({
         applyTemplate(res.overview.toolTemplates[0]!)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się załadować środowiska Skill Buildera.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaladowac-srodowiska-12eq3e'))
     } finally {
       setLoading(false)
     }
@@ -168,14 +169,14 @@ export function SkillBuilderModal({
       nextDraft[parameters[0].name] = '../../etc/shadow; rm -rf /'
     }
     setTestArgsDraft(nextDraft)
-    setNotice('Wstrzyknięto próbę wyjścia poza katalog piaskownicy (../../etc/passwd) w celu sprawdzenia blokady walidatora.')
+    setNotice(__t('wstrzyknieto-probe-wyjscia-poza-katalog-2tc1q2'))
   }
 
   function restoreValidTestScenario() {
     const tpl = overview?.toolTemplates.find((t) => t.templateId === selectedTemplateId)
     if (tpl) {
       applyTemplate(tpl)
-      setNotice('Przywrócono poprawne parametry wzorcowe dla wybranego szablonu narzędzia MCP.')
+      setNotice(__t('przywrocono-poprawne-parametry-wzorcowe-dla-oobasd'))
     }
   }
 
@@ -188,7 +189,7 @@ export function SkillBuilderModal({
         name: paramName,
         type: 'string',
         required: true,
-        description: 'Dodatkowy parametr weryfikowany w piaskownicy',
+        description: __t('dodatkowy-parametr-weryfikowany-w-piaskownicy-n87ftc'),
         defaultValue: 'sample-ok',
         disallowPathTraversal: true,
         disallowShellMetachars: true,
@@ -253,13 +254,13 @@ export function SkillBuilderModal({
       } else if (res.validation.status === 'passed') {
         setActiveStep(3)
         setNotice(
-          `Walidacja w żywej piaskownicy "${res.validation.sandboxName}" zakończona sukcesem (${res.validation.liveSandboxProbe.durationMs} ms, kod wyjścia: ${res.validation.liveSandboxProbe.exitCode}).`,
+          __t('walidacja-w-zywej-piaskownicy-0-7dwhxg', { 0: res.validation.sandboxName, 1: res.validation.liveSandboxProbe.durationMs, 2: res.validation.liveSandboxProbe.exitCode }),
         )
       } else {
         setActiveStep(3)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd podczas walidacji parametrów w piaskownicy.')
+      setError(err instanceof Error ? err.message : __t('blad-podczas-walidacji-parametrow-w-7dx48u'))
     } finally {
       setValidating(false)
       setCommitting(false)
@@ -285,14 +286,13 @@ export function SkillBuilderModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 id="skill-builder-modal-title" className="text-sm font-semibold text-ink">
-                  Interaktywny Skill Builder — Testowanie i Walidacja Parametrów MCP w Żywej Piaskownicy
-                </h2>
+                  {__t('interaktywny-skill-builder-testowanie-i-jxpmg0')}</h2>
                 <span className="px-2 py-0.5 text-[10px] font-mono rounded border border-ok/40 bg-ok/10 text-ok">
                   LIVE SANDBOX HARNESS
                 </span>
               </div>
               <p className="text-xs text-muted-ink">
-                Przeprowadź agenta przez definicję kontraktu parametrów narzędzia MCP, uruchom próbę wykonawczą oraz sondę negatywnej izolacji i zapisz certyfikowany <code className="font-mono">SKILL.md</code>.
+                {__t('przeprowadz-agenta-przez-definicje-kontraktu-zmcngu')}{' '}<code className="font-mono">SKILL.md</code>.
               </p>
             </div>
           </div>
@@ -304,12 +304,12 @@ export function SkillBuilderModal({
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Odśwież piaskownice</span>
+              <span>{__t('odswiez-piaskownice-e3y52l')}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Zamknij kreator Skill Builder"
+              aria-label={__t('zamknij-kreator-skill-builder-s7gngv')}
               className="p-1.5 rounded-md text-muted-ink hover:text-ink hover:bg-raised/60 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -321,9 +321,9 @@ export function SkillBuilderModal({
         <div className="px-5 py-2.5 border-b border-line bg-surface flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {[
-              { step: 1 as const, label: '1. Szablon narzędzia MCP i Piaskownica' },
-              { step: 2 as const, label: '2. Reguły parametrów i dane testowe' },
-              { step: 3 as const, label: '3. Wykonanie w żywej piaskownicy + Sonda izolacji' },
+              { step: 1 as const, label: __t('1-szablon-narzedzia-mcp-i-df4d5d') },
+              { step: 2 as const, label: __t('2-reguly-parametrow-i-dane-j7fnpt') },
+              { step: 3 as const, label: __t('3-wykonanie-w-zywej-piaskownicy-7b9b8v') },
               { step: 4 as const, label: '4. Certyfikat SHA-256 i publikacja SKILL.md' },
             ].map((s) => {
               const isCurrent = activeStep === s.step
@@ -354,7 +354,7 @@ export function SkillBuilderModal({
             <div className="flex items-center gap-2 text-[11px] font-mono text-muted-ink">
               <Terminal className="w-3.5 h-3.5 text-accent" />
               <span>
-                Komórka: <strong className="text-ink">{activeSandbox.name}</strong> ({activeSandbox.id}) · {activeSandbox.isolationLevel}
+                {__t('komorka-k713nz')}{' '}<strong className="text-ink">{activeSandbox.name}</strong> ({activeSandbox.id}) · {activeSandbox.isolationLevel}
               </span>
             </div>
           )}
@@ -382,11 +382,10 @@ export function SkillBuilderModal({
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-ink flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-accent" />
-                  <span>Wzorce narzędzi MCP do walidacji w piaskownicy</span>
+                  <span>{__t('wzorce-narzedzi-mcp-do-walidacji-9135fl')}</span>
                 </h3>
                 <span className="text-[11px] font-mono text-muted-ink">
-                  {overview?.toolTemplates.length ?? 0} szablonów
-                </span>
+                  {overview?.toolTemplates.length ?? 0} {__t('szablonow-seq76y')}{' '}</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {(overview?.toolTemplates ?? []).map((tpl) => {
@@ -435,7 +434,7 @@ export function SkillBuilderModal({
             <div className="lg:col-span-5 border border-line rounded-lg p-4 space-y-3 bg-raised/40">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink flex items-center gap-1.5">
                 <Cpu className="w-3.5 h-3.5 text-ok" />
-                <span>Żywa komórka piaskownicy i metadane Skilla</span>
+                <span>{__t('zywa-komorka-piaskownicy-i-metadane-3v764o')}</span>
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -459,8 +458,7 @@ export function SkillBuilderModal({
 
                 <div className="space-y-1">
                   <label htmlFor="sb-mode-select" className="block text-[11px] font-medium text-ink">
-                    Tryb wykonania harnessu
-                  </label>
+                    {__t('tryb-wykonania-harnessu-t0l6k4')}</label>
                   <select
                     id="sb-mode-select"
                     value={executionMode}
@@ -469,9 +467,9 @@ export function SkillBuilderModal({
                     }
                     className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line font-mono"
                   >
-                    <option value="js-vm">js-vm (Izolowany kontekst V8)</option>
-                    <option value="program-args">program-args (execFile bez powłoki)</option>
-                    <option value="guarded-shell">guarded-shell (Ochrona poleceń)</option>
+                    <option value="js-vm">{__t('js-vm-izolowany-kontekst-v8-4bvnra')}</option>
+                    <option value="program-args">{__t('program-args-execfile-bez-powloki-1nieoz')}</option>
+                    <option value="guarded-shell">{__t('guarded-shell-ochrona-polecen-82eobh')}</option>
                   </select>
                 </div>
               </div>
@@ -491,8 +489,7 @@ export function SkillBuilderModal({
                 </div>
                 <div className="space-y-1">
                   <label htmlFor="sb-tool-name" className="block text-[11px] font-medium text-ink">
-                    Docelowe narzędzie MCP
-                  </label>
+                    {__t('docelowe-narzedzie-mcp-kcuqvx')}</label>
                   <input
                     id="sb-tool-name"
                     type="text"
@@ -505,8 +502,7 @@ export function SkillBuilderModal({
 
               <div className="space-y-1">
                 <label htmlFor="sb-skill-title" className="block text-[11px] font-medium text-ink">
-                  Tytuł umiejętności (SKILL.md)
-                </label>
+                  {__t('tytul-umiejetnosci-skill-md-7gxatt')}</label>
                 <input
                   id="sb-skill-title"
                   type="text"
@@ -523,8 +519,7 @@ export function SkillBuilderModal({
                   onChange={(e) => setRunNegativeProbe(e.target.checked)}
                 />
                 <span>
-                  Uruchom negatywną sondę bezpieczeństwa (<code className="font-mono">cat ../../etc/passwd</code> musi zostać zablokowane)
-                </span>
+                  {__t('uruchom-negatywna-sonde-bezpieczenstwa-0o5uh3')}<code className="font-mono">cat ../../etc/passwd</code> {__t('musi-zostac-zablokowane-64485l')}{' '}</span>
               </label>
             </div>
           </div>
@@ -534,10 +529,9 @@ export function SkillBuilderModal({
             <div className="px-4 py-3 border-b border-line bg-raised/70 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-semibold text-ink">
-                  Kontrakt parametrów narzędzia MCP i wartości testowe dla piaskownicy
-                </h3>
+                  {__t('kontrakt-parametrow-narzedzia-mcp-i-0oxk5v')}</h3>
                 <p className="text-[11px] text-muted-ink">
-                  Każdy parametr przechodzi walidację typu, zakresu liczbowego, znaków powłoki oraz zakazu wyjścia poza katalog piaskownicy (<code className="font-mono">..</code>).
+                  {__t('kazdy-parametr-przechodzi-walidacje-typu-mlu04b')}<code className="font-mono">..</code>).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -547,14 +541,14 @@ export function SkillBuilderModal({
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-warn/60 bg-warn/10 text-warn hover:bg-warn/20 cursor-pointer"
                 >
                   <ShieldAlert className="w-3.5 h-3.5" />
-                  <span>Symuluj próbę Path Traversal</span>
+                  <span>{__t('symuluj-probe-path-traversal-6aykrh')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={restoreValidTestScenario}
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-line hover:bg-raised cursor-pointer"
                 >
-                  <span>Przywróć poprawne dane</span>
+                  <span>{__t('przywroc-poprawne-dane-4dzxct')}</span>
                 </button>
                 <button
                   type="button"
@@ -562,7 +556,7 @@ export function SkillBuilderModal({
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-raised text-on-accent cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Dodaj parametr</span>
+                  <span>{__t('dodaj-parametr-kjxtnb')}</span>
                 </button>
               </div>
             </div>
@@ -571,11 +565,11 @@ export function SkillBuilderModal({
               <table className="w-full text-left text-xs">
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
-                    <th className="px-3 py-2">Nazwa parametru</th>
+                    <th className="px-3 py-2">{__t('nazwa-parametru-a02f13')}</th>
                     <th className="px-3 py-2">Typ i ograniczenia</th>
-                    <th className="px-3 py-2">Ochrona granic</th>
-                    <th className="px-3 py-2">Wartość testowa (Live Sandbox Input)</th>
-                    <th className="px-3 py-2">Status walidacji</th>
+                    <th className="px-3 py-2">{__t('ochrona-granic-gtrbyz')}</th>
+                    <th className="px-3 py-2">{__t('wartosc-testowa-live-sandbox-input-7hak05')}</th>
+                    <th className="px-3 py-2">{__t('status-walidacji-ixkqx7')}</th>
                     <th className="px-3 py-2 text-right">Akcja</th>
                   </tr>
                 </thead>
@@ -591,7 +585,7 @@ export function SkillBuilderModal({
                             type="text"
                             value={param.name}
                             onChange={(e) => handleUpdateParameter(idx, { name: e.target.value })}
-                            aria-label={`Nazwa parametru ${idx + 1}`}
+                            aria-label={__t('nazwa-parametru-0-n4ml49', { 0: idx + 1 })}
                             className="w-36 px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
                           />
                           <label className="flex items-center gap-1.5 text-[11px] text-muted-ink cursor-pointer">
@@ -600,7 +594,7 @@ export function SkillBuilderModal({
                               checked={param.required}
                               onChange={(e) => handleUpdateParameter(idx, { required: e.target.checked })}
                             />
-                            <span>Wymagany</span>
+                            <span>{__t('wymagany-3l6u4m')}</span>
                           </label>
                         </td>
 
@@ -645,7 +639,7 @@ export function SkillBuilderModal({
                                 handleUpdateParameter(idx, { disallowShellMetachars: e.target.checked })
                               }
                             />
-                            <span>Blokuj metaznaki powłoki (; | &amp;)</span>
+                            <span>{__t('blokuj-metaznaki-powloki-495rqt')}</span>
                           </label>
                         </td>
 
@@ -659,8 +653,8 @@ export function SkillBuilderModal({
                                 [param.name]: e.target.value,
                               }))
                             }
-                            placeholder={param.defaultValue ?? 'Wprowadź argument testowy…'}
-                            aria-label={`Wartość testowa dla ${param.name}`}
+                            placeholder={param.defaultValue ?? __t('wprowadz-argument-testowy-2xg60z')}
+                            aria-label={__t('wartosc-testowa-dla-0-i1jr5u', { 0: param.name })}
                             className="w-full min-w-[210px] px-2.5 py-1.5 text-xs font-mono rounded bg-surface border border-line"
                           />
                         </td>
@@ -689,7 +683,7 @@ export function SkillBuilderModal({
                               </p>
                               {paramOutcome.remediationHint && (
                                 <p className="text-[10px] font-mono text-warn">
-                                  Wskazówka: {paramOutcome.remediationHint}
+                                  {__t('wskazowka-a692px')}{' '}{paramOutcome.remediationHint}
                                 </p>
                               )}
                             </div>
@@ -701,7 +695,7 @@ export function SkillBuilderModal({
                             type="button"
                             onClick={() => handleRemoveParameter(param.name)}
                             disabled={parameters.length <= 1}
-                            aria-label={`Usuń parametr ${param.name}`}
+                            aria-label={__t('usun-parametr-0-s35mbw', { 0: param.name })}
                             className="p-1 rounded text-muted-ink hover:text-danger disabled:opacity-30 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -717,8 +711,7 @@ export function SkillBuilderModal({
             {/* Action bar inside parameter table */}
             <div className="px-4 py-3 border-t border-line bg-raised/70 flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-muted-ink">
-                Uruchomienie testu wykonuje rzeczywistą próbę w <code className="font-mono">SandboxStore</code> i wystawia kryptograficzny skrót walidacji.
-              </div>
+                {__t('uruchomienie-testu-wykonuje-rzeczywista-probe-ehh1bh')}{' '}<code className="font-mono">SandboxStore</code> {__t('i-wystawia-kryptograficzny-skrot-walidacji-5chj3m')}{' '}</div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -728,7 +721,7 @@ export function SkillBuilderModal({
                 >
                   <Play className="w-3.5 h-3.5" />
                   <span>
-                    {validating ? 'Wykonywanie w piaskownicy…' : 'Przetestuj i waliduj w żywej piaskownicy'}
+                    {validating ? 'Wykonywanie w piaskownicy…' : __t('przetestuj-i-waliduj-w-zywej-6hcdi9')}
                   </span>
                 </button>
                 <button
@@ -761,7 +754,7 @@ export function SkillBuilderModal({
                       <ShieldAlert className="w-4 h-4 text-danger" />
                     )}
                     <h4 className="text-xs font-semibold text-ink">
-                      Raport wykonania w żywej piaskownicy ({validationResult.sandboxName})
+                      {__t('raport-wykonania-w-zywej-piaskownicy-2rq4jr')}{validationResult.sandboxName})
                     </h4>
                   </div>
                   <span
@@ -771,13 +764,13 @@ export function SkillBuilderModal({
                         : 'border-danger/40 bg-danger/10 text-danger'
                     }`}
                   >
-                    STATUS: {validationResult.status.toUpperCase()}
+                    {__t('status-32eci7')}{' '}{validationResult.status.toUpperCase()}
                   </span>
                 </div>
 
                 <div className="p-2.5 rounded border border-line bg-raised font-mono text-[11px] space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-muted-ink">
-                    <span>Komenda: {validationResult.liveSandboxProbe.commandSummary}</span>
+                    <span>{__t('komenda-ivbp5w')}{' '}{validationResult.liveSandboxProbe.commandSummary}</span>
                     <span>
                       Exit: {validationResult.liveSandboxProbe.exitCode} ·{' '}
                       {validationResult.liveSandboxProbe.durationMs} ms
@@ -852,8 +845,8 @@ export function SkillBuilderModal({
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] text-muted-ink">
                     {validationResult.committedToSkillStore
-                      ? `Zapisano w SkillStore jako wersja ${validationResult.committedSkillVersionId}`
-                      : 'Gotowy do publikacji w repozytorium umiejętności agentów'}
+                      ? __t('zapisano-w-skillstore-jako-wersja-onk0s0', { 0: validationResult.committedSkillVersionId })
+                      : __t('gotowy-do-publikacji-w-repozytorium-3tte93')}
                   </span>
                   {validationResult.status === 'passed' && !validationResult.committedToSkillStore && (
                     <button
@@ -863,7 +856,7 @@ export function SkillBuilderModal({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent cursor-pointer"
                     >
                       <Code2 className="w-3.5 h-3.5" />
-                      <span>Zapisz zweryfikowany SKILL.md w bibliotece</span>
+                      <span>{__t('zapisz-zweryfikowany-skill-md-w-x7qquk')}</span>
                     </button>
                   )}
                 </div>
@@ -875,7 +868,7 @@ export function SkillBuilderModal({
           {overview && overview.recentValidations.length > 0 && (
             <div className="border border-line rounded-lg p-3.5 space-y-2 bg-raised/40">
               <h4 className="text-xs font-semibold text-ink">
-                Ostatnie sesje walidacji w piaskownicy ({overview.recentValidations.length})
+                {__t('ostatnie-sesje-walidacji-w-piaskownicy-5ywgi2')}{overview.recentValidations.length})
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 {overview.recentValidations.slice(0, 3).map((rec) => (

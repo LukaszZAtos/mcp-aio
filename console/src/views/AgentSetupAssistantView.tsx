@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
@@ -58,9 +59,9 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
   // Form state for the Agent Setup Assistant
   const [agentId, setAgentId] = useState('agent-progressive-coder')
   const [agentName, setAgentName] = useState('Progressive Gateway Coder')
-  const [role, setRole] = useState('Inżynier Oprogramowania & Wykonawca Sandbox')
+  const [role, setRole] = useState(__t('inzynier-oprogramowania-wykonawca-sandbox-ns6pgs'))
   const [goal, setGoal] = useState(
-    'Implementacja zmian w kodzie z weryfikacją testów regresyjnych i pełną izolacją ścieżek zapisu',
+    __t('implementacja-zmian-w-kodzie-z-3zncr8'),
   )
   const [projectId, setProjectId] = useState('proj_mcp_core_v2')
   const [model, setModel] = useState('gemini-2.5-flash')
@@ -168,7 +169,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
           }
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Nie udało się pobrać danych Asystenta Konfiguracji Agenta.')
+        setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-danych-4cbtnl'))
       } finally {
         setLoading(false)
       }
@@ -238,7 +239,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
         value: newEnvValue.trim(),
         isSecret: newEnvSecret,
         category: newEnvCategory,
-        description: newEnvDesc.trim() || `Zmienna środowiskowa ${cleanKey} skonfigurowana dla agenta`,
+        description: newEnvDesc.trim() || __t('zmienna-srodowiskowa-0-skonfigurowana-dla-pn1x0e', { 0: cleanKey }),
         required: true,
       },
     ])
@@ -264,7 +265,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
         riskLevel: newRuleRisk,
         description:
           newRuleDesc.trim() ||
-          `Reguła bezpieczeństwa dla ${pattern} (${newRuleAction}, ryzyko: ${newRuleRisk})`,
+          __t('regula-bezpieczenstwa-dla-0-1-i3yh1o', { 0: pattern, 1: newRuleAction, 2: newRuleRisk }),
         enabled: true,
       },
     ])
@@ -315,7 +316,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
       }
       setActiveStep(4)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zastosować konfiguracji agenta.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zastosowac-konfiguracji-gbdl07'))
     } finally {
       setApplying(false)
     }
@@ -331,7 +332,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
       })
       setNotifReport(res.report)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wstrzymać zadania.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wstrzymac-zadania-2aeqfd'))
     } finally {
       setPausingNotifId(null)
     }
@@ -341,7 +342,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
     return (
       <div className="flex items-center justify-center py-20 text-sm text-muted-ink">
         <RefreshCw className="mr-2 h-4 w-4 animate-spin text-accent" />
-        <span>Ładowanie Asystenta Konfiguracji Agenta i katalogu MCP...</span>
+        <span>{__t('ladowanie-asystenta-konfiguracji-agenta-i-tkfp55')}</span>
       </div>
     )
   }
@@ -358,12 +359,9 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
             </span>
           </div>
           <h1 className="mt-1 text-xl font-semibold tracking-tight text-ink">
-            Asystent Konfiguracji Agenta & Powiadomienia Budżetowe (80%)
-          </h1>
+            {__t('asystent-konfiguracji-agenta-powiadomienia-budze-2ihm77')}</h1>
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-ink">
-            Przeprowadź spójne wdrożenie nowej instancji agenta: skonfiguruj szyfrowane zmienne środowiskowe (
-            <span className="font-mono text-ink">SecretStore AES-256-GCM</span>), dobierz początkowe grupy narzędzi z katalogu MCP pod limit okna kontekstu i zdefiniuj nadrzędne reguły bezpieczeństwa (
-            <span className="font-mono text-ink">PolicyStore + Resource Notification Service @ 80%</span>).
+            {__t('przeprowadz-spojne-wdrozenie-nowej-instancji-zdu5s8')}{' '}<span className="font-mono text-ink">SecretStore AES-256-GCM</span>{__t('dobierz-poczatkowe-grupy-narzedzi-z-k01cm3')}{' '}<span className="font-mono text-ink">PolicyStore + Resource Notification Service @ 80%</span>).
           </p>
         </div>
 
@@ -374,7 +372,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
             className="flex items-center gap-1.5 rounded-md border border-line-strong bg-raised px-3 py-1.5 text-xs text-ink transition-colors hover:border-line-strong hover:text-ink"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            <span>Odśwież stan</span>
+            <span>{__t('odswiez-stan-3r816q')}</span>
           </button>
           <button
             type="button"
@@ -384,7 +382,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
           >
             <ShieldCheck className="h-3.5 w-3.5" />
             <span>
-              {applying ? 'Wdrażanie konfiguracji...' : 'Zastosuj i wdróż instancję agenta'}
+              {applying ? __t('wdrazanie-konfiguracji-yueb4a') : __t('zastosuj-i-wdroz-instancje-agenta-1nqm4s')}
             </span>
           </button>
         </div>
@@ -398,13 +396,12 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
       )}
 
       {/* High-Value Presets Bar */}
-      <section aria-label="Szablony konfiguracji o wysokiej wartości" className="space-y-2.5">
+      <section aria-label={__t('szablony-konfiguracji-o-wysokiej-wartosci-bhhz2n')} className="space-y-2.5">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-ink">
-            Szablony startowe wysokiej wartości (High-Value Agent Presets)
-          </span>
+            {__t('szablony-startowe-wysokiej-wartosci-high-v2wdal')}</span>
           <span className="text-muted-ink">
-            Wybierz szablon lub wczytaj istniejący profil ({overview?.profiles.length ?? 0} zapisanych)
+            {__t('wybierz-szablon-lub-wczytaj-istniejacy-5brncw')}{overview?.profiles.length ?? 0} zapisanych)
           </span>
         </div>
 
@@ -428,14 +425,13 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     <Sparkles className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-accent' : 'text-muted-ink'}`} />
                   </div>
                   <div className="mt-1 font-mono text-[11px] text-accent">
-                    {preset.badge} · {preset.selectedToolGroups.length} grup MCP · {preset.safetyRules.length} reguł
-                  </div>
+                    {preset.badge} · {preset.selectedToolGroups.length} grup MCP · {preset.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
                   <p className="mt-1.5 text-[11px] leading-relaxed text-muted-ink">
                     {preset.description}
                   </p>
                 </div>
                 <div className="mt-2.5 border-t border-line-strong/70 pt-2 font-mono text-[11px] text-muted-ink tabular-nums">
-                  Budżet: {preset.maxTokenBudget.toLocaleString()} tok. · {Math.round(preset.maxMemoryBytes / 1024)} KB RAM · model: {preset.defaultModel}
+                  {__t('budzet-ajkor5')}{' '}{preset.maxTokenBudget.toLocaleString()} tok. · {Math.round(preset.maxMemoryBytes / 1024)} {__t('kb-ram-model-v15ur6')}{' '}{preset.defaultModel}
                 </div>
               </button>
             )
@@ -445,32 +441,32 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
 
       {/* 4-Step Wizard Navigation Bar */}
       <nav
-        aria-label="Kroki Asystenta Konfiguracji Agenta"
+        aria-label={__t('kroki-asystenta-konfiguracji-agenta-dmebzp')}
         className="grid grid-cols-1 gap-2 rounded-lg border border-line-strong bg-raised/90 p-2 sm:grid-cols-4"
       >
         {[
           {
             step: 1 as SetupWizardStep,
-            title: '1. Tożsamość & Zmienne Env',
+            title: __t('1-tozsamosc-zmienne-env-jra7r0'),
             sub: `${envVars.length} zmiennych · SecretStore AES-256`,
             icon: Key,
           },
           {
             step: 2 as SetupWizardStep,
-            title: '2. Katalog Narzędzi MCP',
+            title: __t('2-katalog-narzedzi-mcp-mhbkbz'),
             sub: `${catalogMetrics.estimatedToolCount} narz. · ~${catalogMetrics.estimatedSchemaTokens} tok.`,
             icon: Boxes,
           },
           {
             step: 3 as SetupWizardStep,
-            title: '3. Reguły Bezpieczeństwa',
-            sub: `${safetyRules.filter((r) => r.enabled).length} aktywnych reguł · próg ${safetyInvariants.notifyAtResourceThresholdPct}%`,
+            title: __t('3-reguly-bezpieczenstwa-a3vgf6'),
+            sub: __t('0-aktywnych-regul-prog-1-9lbl5d', { 0: safetyRules.filter((r) => r.enabled).length, 1: safetyInvariants.notifyAtResourceThresholdPct }),
             icon: Shield,
           },
           {
             step: 4 as SetupWizardStep,
-            title: '4. Weryfikacja & Wdrożenie',
-            sub: applyResult ? 'Wdrożono spójnie' : 'Gotowe do zapisu',
+            title: __t('4-weryfikacja-wdrozenie-uu5mu0'),
+            sub: applyResult ? __t('wdrozono-spojnie-4et1ah') : __t('gotowe-do-zapisu-iuaeuv'),
             icon: CheckCircle2,
           },
         ].map((item) => {
@@ -507,18 +503,16 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
             <div className="space-y-5 rounded-lg border border-line-strong bg-raised/80 p-5">
               <div>
                 <h2 className="text-sm font-semibold text-ink">
-                  Krok 1: Tożsamość Instancji Agenta, Budżety i Zmienne Środowiskowe
-                </h2>
+                  {__t('krok-1-tozsamosc-instancji-agenta-u4lvzm')}</h2>
                 <p className="mt-0.5 text-xs text-muted-ink">
-                  Zdefiniuj parametry wykonawcze agenta oraz zmienne środowiskowe. Zmienne oznaczone jako poufne są automatycznie szyfrowane algorytmem AES-256-GCM w <span className="font-mono text-ink">SecretStore</span>.
+                  {__t('zdefiniuj-parametry-wykonawcze-agenta-oraz-run3vd')}{' '}<span className="font-mono text-ink">SecretStore</span>.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
-                    Identyfikator Agenta (Agent ID)
-                  </label>
+                    {__t('identyfikator-agenta-agent-id-znme3v')}</label>
                   <input
                     type="text"
                     value={agentId}
@@ -530,8 +524,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
-                    Nazwa Wyświetlana Agenta
-                  </label>
+                    {__t('nazwa-wyswietlana-agenta-mg7a1s')}</label>
                   <input
                     type="text"
                     value={agentName}
@@ -543,8 +536,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
-                    Rola Operacyjna w Zespole
-                  </label>
+                    {__t('rola-operacyjna-w-zespole-8f4qmc')}</label>
                   <input
                     type="text"
                     value={role}
@@ -555,8 +547,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
-                    Model Wnioskowania & Projekt
-                  </label>
+                    {__t('model-wnioskowania-projekt-8dk9sp')}</label>
                   <div className="grid grid-cols-2 gap-2">
                     <select
                       value={model}
@@ -579,8 +570,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
 
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-medium text-ink">
-                    Główny Cel Misji (Workstream Goal)
-                  </label>
+                    {__t('glowny-cel-misji-workstream-goal-ildg9i')}</label>
                   <input
                     type="text"
                     value={goal}
@@ -591,7 +581,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
-                    Budżet Tokenów Instancji (80% alert = {Math.round(maxTokenBudget * 0.8).toLocaleString()} tok.)
+                    {__t('budzet-tokenow-instancji-80-alert-4uizhj')}{' '}{Math.round(maxTokenBudget * 0.8).toLocaleString()} tok.)
                   </label>
                   <input
                     type="number"
@@ -606,7 +596,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
-                    Budżet Pamięci Roboczej (Bajtów · 80% alert = {Math.round((maxMemoryBytes * 0.8) / 1024)} KB)
+                    {__t('budzet-pamieci-roboczej-bajtow-80-dl2mxr')}{' '}{Math.round((maxMemoryBytes * 0.8) / 1024)} KB)
                   </label>
                   <input
                     type="number"
@@ -625,11 +615,10 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-xs font-semibold text-ink">
                     <Terminal className="h-3.5 w-3.5 text-accent" />
-                    <span>Zmienne Środowiskowe i Poświadczenia ({envVars.length})</span>
+                    <span>{__t('zmienne-srodowiskowe-i-poswiadczenia-d22du8')}{envVars.length})</span>
                   </div>
                   <span className="text-[11px] text-muted-ink">
-                    Zapisywane w SecretStore (AES-256-GCM) i profilu pamięci agenta
-                  </span>
+                    {__t('zapisywane-w-secretstore-aes-256-7oxdt2')}</span>
                 </div>
 
                 <div className="divide-y divide-line-strong/80 rounded-md border border-line-strong bg-raised/40">
@@ -657,7 +646,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                         type="button"
                         onClick={() => handleRemoveEnvVar(env.key)}
                         className="self-end rounded p-1 text-muted-ink hover:bg-raised hover:text-danger sm:self-center"
-                        title="Usuń zmienną środowiskową"
+                        title={__t('usun-zmienna-srodowiskowa-9fj944')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -678,7 +667,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     type={newEnvSecret ? 'password' : 'text'}
                     value={newEnvValue}
                     onChange={(e) => setNewEnvValue(e.target.value)}
-                    placeholder="Wartość zmiennej lub sekretu"
+                    placeholder={__t('wartosc-zmiennej-lub-sekretu-kpm6ta')}
                     className="rounded border border-line-strong bg-raised px-2.5 py-1.5 font-mono text-xs text-ink sm:col-span-4"
                   />
                   <select
@@ -699,14 +688,14 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     className="flex items-center justify-center gap-1 rounded bg-raised px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-raised sm:col-span-2"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>Dodaj</span>
+                    <span>{__t('dodaj-p2fvrf')}</span>
                   </button>
                   <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-12">
                     <input
                       type="text"
                       value={newEnvDesc}
                       onChange={(e) => setNewEnvDesc(e.target.value)}
-                      placeholder="Opis przeznaczenia zmiennej środowiskowej (opcjonalnie)"
+                      placeholder={__t('opis-przeznaczenia-zmiennej-srodowiskowej-opcjon-796e9h')}
                       className="min-w-0 flex-1 rounded border border-line-strong bg-raised px-2.5 py-1 text-xs text-ink"
                     />
                     <label className="flex items-center gap-1.5 text-xs text-ink">
@@ -716,7 +705,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                         onChange={(e) => setNewEnvSecret(e.target.checked)}
                         className="rounded border-line-strong bg-raised"
                       />
-                      <span>Szyfruj jako sekret AES-256-GCM</span>
+                      <span>{__t('szyfruj-jako-sekret-aes-256-iavgxi')}</span>
                     </label>
                   </div>
                 </div>
@@ -728,7 +717,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   onClick={() => setActiveStep(2)}
                   className="flex items-center gap-1.5 rounded-md bg-raised px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-surface"
                 >
-                  <span>Dalej: Wybór Narzędzi z Katalogu MCP</span>
+                  <span>{__t('dalej-wybor-narzedzi-z-katalogu-fcohal')}</span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -740,19 +729,16 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
                   <h2 className="text-sm font-semibold text-ink">
-                    Krok 2: Wybór Początkowych Narzędzi z Katalogu MCP
-                  </h2>
+                    {__t('krok-2-wybor-poczatkowych-narzedzi-f1tu1s')}</h2>
                   <p className="mt-0.5 text-xs text-muted-ink">
-                    Dobierz profil klienta MCP lub zaznacz grupy narzędzi. Kontroluj narzut tokenów schematu i limit 40 narzędzi dla Cursor / Claude Code.
-                  </p>
+                    {__t('dobierz-profil-klienta-mcp-lub-ljqa1f')}</p>
                 </div>
                 <div className="rounded-md border border-line-strong bg-raised px-3 py-2 font-mono text-xs tabular-nums">
                   <span className="font-semibold text-ink">
-                    {catalogMetrics.estimatedToolCount} narzędzi
-                  </span>
+                    {catalogMetrics.estimatedToolCount} {__t('narzedzi-jgbrgg')}{' '}</span>
                   <span className="text-muted-ink">
                     {' '}
-                    · ~{catalogMetrics.estimatedSchemaTokens.toLocaleString()} tok./turę ·{' '}
+                    · ~{catalogMetrics.estimatedSchemaTokens.toLocaleString()} {__t('tok-ture-32enr5')}{' '}
                   </span>
                   <span
                     className={
@@ -804,11 +790,10 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
               <div className="space-y-2 border-t border-line-strong/80 pt-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-ink">
-                    Grupy Narzędzi w Katalogu MCP ({selectedToolGroups.length} wybranych):
+                    {__t('grupy-narzedzi-w-katalogu-mcp-ekfeo2')}{selectedToolGroups.length} wybranych):
                   </span>
                   <span className="font-mono text-[11px] text-muted-ink tabular-nums">
-                    {overview?.mcpCatalog.estimatedTokensPerTool ?? 65} tokenów schematu / narzędzie
-                  </span>
+                    {overview?.mcpCatalog.estimatedTokensPerTool ?? 65} {__t('tokenow-schematu-narzedzie-vcl8pl')}{' '}</span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
@@ -860,7 +845,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   onClick={() => setActiveStep(3)}
                   className="flex items-center gap-1.5 rounded-md bg-raised px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-surface"
                 >
-                  <span>Dalej: Podstawowe Reguły Bezpieczeństwa</span>
+                  <span>{__t('dalej-podstawowe-reguly-bezpieczenstwa-dsk888')}</span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -871,11 +856,9 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
             <div className="space-y-5 rounded-lg border border-line-strong bg-raised/80 p-5">
               <div>
                 <h2 className="text-sm font-semibold text-ink">
-                  Krok 3: Podstawowe Reguły Bezpieczeństwa i Niezmienniki (Primary Safety Rules)
-                </h2>
+                  {__t('krok-3-podstawowe-reguly-bezpieczenstwa-ixpgdh')}</h2>
                 <p className="mt-0.5 text-xs text-muted-ink">
-                  Skonfiguruj reguły egzekwowane przez <span className="font-mono text-ink">PolicyStore</span> przed każdym wywołaniem narzędzia MCP oraz niezmienniki ochrony kontekstu i powiadomień zasobowych.
-                </p>
+                  {__t('skonfiguruj-reguly-egzekwowane-przez-84bv4a')}{' '}<span className="font-mono text-ink">PolicyStore</span> {__t('przed-kazdym-wywolaniem-narzedzia-mcp-5wpnts')}{' '}</p>
               </div>
 
               {/* Primary Safety Invariants Toggles */}
@@ -894,11 +877,9 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   />
                   <div>
                     <div className="font-semibold text-ink">
-                      Bramka Zgód Operatora (Policy Approval Gates)
-                    </div>
+                      {__t('bramka-zgod-operatora-policy-approval-mzg69a')}</div>
                     <p className="mt-0.5 text-[11px] text-muted-ink">
-                      Wymaga kryptograficznie powiązanej zgody (SHA-256 parametrów) dla operacji wysokiego ryzyka.
-                    </p>
+                      {__t('wymaga-kryptograficznie-powiazanej-zgody-sha-mtn183')}</p>
                   </div>
                 </label>
 
@@ -919,8 +900,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       Firewall Indirect Prompt Injection
                     </div>
                     <p className="mt-0.5 text-[11px] text-muted-ink">
-                      Skanuje zewnętrzne treści HTTP/Web/RAG pod kątem prób nadpisania reguł bezpieczeństwa.
-                    </p>
+                      {__t('skanuje-zewnetrzne-tresci-http-web-ny48rt')}</p>
                   </div>
                 </label>
 
@@ -938,17 +918,15 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   />
                   <div>
                     <div className="font-semibold text-ink">
-                      Domyślna Izolacja Sandbox Zero-I/O
-                    </div>
+                      {__t('domyslna-izolacja-sandbox-zero-i-yij8dc')}</div>
                     <p className="mt-0.5 text-[11px] text-muted-ink">
-                      Uruchamia skrypty pomocnicze w izolowanej piaskownicy V8 bez dostępu do sieci i plików hosta.
-                    </p>
+                      {__t('uruchamia-skrypty-pomocnicze-w-izolowanej-kkl7p4')}</p>
                   </div>
                 </label>
 
                 <div className="rounded-md border border-line-strong bg-raised/50 p-3 text-xs">
                   <div className="flex items-center justify-between font-semibold text-ink">
-                    <span>Próg Alertu Toast Zarządcy Zasobów</span>
+                    <span>{__t('prog-alertu-toast-zarzadcy-zasobow-kxnmha')}</span>
                     <span className="font-mono text-warn tabular-nums">
                       {safetyInvariants.notifyAtResourceThresholdPct}%
                     </span>
@@ -968,8 +946,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     className="mt-2 w-full accent-amber-400"
                   />
                   <p className="mt-1 text-[11px] text-muted-ink">
-                    Wysyła systemowe powiadomienie toast ze skrótem wstrzymania zadania przy osiągnięciu progu budżetu.
-                  </p>
+                    {__t('wysyla-systemowe-powiadomienie-toast-ze-8zqegf')}</p>
                 </div>
               </div>
 
@@ -977,11 +954,10 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
               <div className="space-y-3 border-t border-line-strong/80 pt-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-ink">
-                    Reguły Polityki Narzędzi MCP ({safetyRules.length})
+                    {__t('reguly-polityki-narzedzi-mcp-axeir7')}{safetyRules.length})
                   </span>
                   <span className="text-muted-ink">
-                    Synchronizowane bezpośrednio z PolicyStore
-                  </span>
+                    {__t('synchronizowane-bezposrednio-z-policystore-m6oabd')}</span>
                 </div>
 
                 <div className="divide-y divide-line-strong/80 rounded-md border border-line-strong bg-raised/40">
@@ -1029,7 +1005,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                         type="button"
                         onClick={() => handleRemoveSafetyRule(rule.id)}
                         className="self-end rounded p-1 text-muted-ink hover:bg-raised hover:text-danger sm:self-center"
-                        title="Usuń regułę"
+                        title={__t('usun-regule-nqcz70')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1043,7 +1019,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     type="text"
                     value={newRulePattern}
                     onChange={(e) => setNewRulePattern(e.target.value)}
-                    placeholder="Wzorzec narzędzia (np. sandbox_exec, db_*)"
+                    placeholder={__t('wzorzec-narzedzia-np-sandbox-exec-t950n6')}
                     className="rounded border border-line-strong bg-raised px-2.5 py-1.5 font-mono text-xs text-ink sm:col-span-4"
                   />
                   <select
@@ -1075,13 +1051,13 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     className="flex items-center justify-center gap-1 rounded bg-raised px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-raised sm:col-span-2"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>Dodaj</span>
+                    <span>{__t('dodaj-p2fvrf')}</span>
                   </button>
                   <input
                     type="text"
                     value={newRuleDesc}
                     onChange={(e) => setNewRuleDesc(e.target.value)}
-                    placeholder="Uzasadnienie reguły bezpieczeństwa..."
+                    placeholder={__t('uzasadnienie-reguly-bezpieczenstwa-j6u45d')}
                     className="rounded border border-line-strong bg-raised px-2.5 py-1 text-xs text-ink sm:col-span-12"
                   />
                 </div>
@@ -1104,8 +1080,8 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   <ShieldCheck className="h-3.5 w-3.5" />
                   <span>
                     {applying
-                      ? 'Zapisywanie i wdrażanie...'
-                      : 'Zastosuj konfigurację i przejdź do weryfikacji →'}
+                      ? __t('zapisywanie-i-wdrazanie-zwt9ih')
+                      : __t('zastosuj-konfiguracje-i-przejdz-do-oo9hqz')}
                   </span>
                 </button>
               </div>
@@ -1117,11 +1093,9 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-semibold text-ink">
-                    Krok 4: Weryfikacja Spójności i Uruchomienie Instancji Agenta
-                  </h2>
+                    {__t('krok-4-weryfikacja-spojnosci-i-v68bvl')}</h2>
                   <p className="mt-0.5 text-xs text-muted-ink">
-                    Podsumowanie spójnego wdrożenia zmiennych środowiskowych, narzędzi katalogu MCP i podstawowych reguł bezpieczeństwa.
-                  </p>
+                    {__t('podsumowanie-spojnego-wdrozenia-zmiennych-srodow-c7ykzr')}</p>
                 </div>
                 {!applyResult && (
                   <button
@@ -1131,7 +1105,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     className="flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-accent"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>Zastosuj teraz</span>
+                    <span>{__t('zastosuj-teraz-0ktuxm')}</span>
                   </button>
                 )}
               </div>
@@ -1142,8 +1116,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     <div className="flex items-center gap-2 text-xs font-semibold text-ok">
                       <CheckCircle2 className="h-4 w-4 text-ok" />
                       <span>
-                        Instancja "{applyResult.profile.agentName}" ({applyResult.profile.agentId}) została spójnie skonfigurowana
-                      </span>
+                        Instancja "{applyResult.profile.agentName}" ({applyResult.profile.agentId}{__t('zostala-spojnie-skonfigurowana-0ssem0')}{' '}</span>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
@@ -1153,13 +1126,13 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                         </div>
                       </div>
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
-                        <div className="text-[11px] text-muted-ink">Reguły w PolicyStore</div>
+                        <div className="text-[11px] text-muted-ink">{__t('reguly-w-policystore-46iwh7')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
                           {applyResult.verification.appliedSafetyRulesCount} aktywnych
                         </div>
                       </div>
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
-                        <div className="text-[11px] text-muted-ink">Katalog Narzędzi MCP</div>
+                        <div className="text-[11px] text-muted-ink">{__t('katalog-narzedzi-mcp-htot3l')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
                           {applyResult.verification.estimatedToolCount} narz. (~
                           {applyResult.verification.estimatedSchemaTokens} tok.)
@@ -1174,7 +1147,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     </div>
 
                     <div className="mt-3 font-mono text-[11px] text-ink">
-                      Kotwica konfiguracji pamięci: <span className="text-accent">{applyResult.verification.memoryConfigKey}</span>
+                      {__t('kotwica-konfiguracji-pamieci-sw9pm3')}{' '}<span className="text-accent">{applyResult.verification.memoryConfigKey}</span>
                     </div>
                   </div>
 
@@ -1182,11 +1155,9 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     <div className="flex flex-col justify-between gap-3 rounded-lg border border-line-strong bg-raised/60 p-4 sm:flex-row sm:items-center">
                       <div>
                         <div className="text-xs font-semibold text-ink">
-                          Gotowy do uruchomienia w Autonomicznym Dojo
-                        </div>
+                          {__t('gotowy-do-uruchomienia-w-autonomicznym-hyt1ne')}</div>
                         <p className="mt-0.5 text-[11px] text-muted-ink">
-                          Przekaż skonfigurowane grupy narzędzi MCP, budżet tokenów i kotwicę środowiskową bezpośrednio do nowego wykonania Dojo.
-                        </p>
+                          {__t('przekaz-skonfigurowane-grupy-narzedzi-mcp-elphd7')}</p>
                       </div>
                       <button
                         type="button"
@@ -1194,7 +1165,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                         className="flex items-center gap-1.5 rounded-md bg-ok px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-ok"
                       >
                         <Play className="h-3.5 w-3.5" />
-                        <span>Uruchom skonfigurowanego agenta w Dojo</span>
+                        <span>{__t('uruchom-skonfigurowanego-agenta-w-dojo-f8c9m1')}</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     </div>
@@ -1202,8 +1173,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 </div>
               ) : (
                 <div className="rounded-md border border-line-strong bg-raised/40 p-4 text-xs text-ink">
-                  Kliknij <strong>"Zastosuj i wdróż instancję agenta"</strong>, aby zapisać zmienne środowiskowe w SecretStore, zaktualizować reguły w PolicyStore i utworzyć workstream w Orkiestratorze.
-                </div>
+                  Kliknij <strong>{__t('zastosuj-i-wdroz-instancje-agenta-25vznu')}</strong>{__t('aby-zapisac-zmienne-srodowiskowe-w-nmw391')}{' '}</div>
               )}
             </div>
           )}
@@ -1215,7 +1185,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
           <div className="rounded-lg border border-line-strong bg-raised/80 p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                Zapisane Profile Instancji ({overview?.profiles.length ?? 0})
+                {__t('zapisane-profile-instancji-993pqy')}{overview?.profiles.length ?? 0})
               </h3>
               <Layers className="h-3.5 w-3.5 text-accent" />
             </div>
@@ -1237,10 +1207,9 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     </button>
                   </div>
                   <div className="mt-0.5 font-mono text-[11px] text-muted-ink tabular-nums">
-                    {prof.agentId} · {prof.estimatedToolCount} narz. MCP · {prof.safetyRules.length} reguł
-                  </div>
+                    {prof.agentId} · {prof.estimatedToolCount} narz. MCP · {prof.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
                   <div className="mt-1 text-[11px] text-muted-ink">
-                    Budżet: {prof.maxTokenBudget.toLocaleString()} tok. · {Math.round(prof.maxMemoryBytes / 1024)} KB RAM
+                    {__t('budzet-ajkor5')}{' '}{prof.maxTokenBudget.toLocaleString()} tok. · {Math.round(prof.maxMemoryBytes / 1024)} KB RAM
                   </div>
                 </div>
               ))}
@@ -1253,17 +1222,15 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
               <div className="flex items-center gap-1.5">
                 <Bell className="h-3.5 w-3.5 text-warn" />
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                  Resource Notification Service (Próg {notifReport?.config.thresholdPct ?? 80}%)
+                  {__t('resource-notification-service-prog-xl0gub')}{' '}{notifReport?.config.thresholdPct ?? 80}%)
                 </h3>
               </div>
               <span className="font-mono text-[11px] text-muted-ink tabular-nums">
-                {notifReport?.summary.activeToastCount ?? 0} aktywne
-              </span>
+                {notifReport?.summary.activeToastCount ?? 0} {__t('aktywne-qicgou')}{' '}</span>
             </div>
 
             <p className="mt-1.5 text-[11px] leading-relaxed text-muted-ink">
-              Odpytuje Global Resource Governor i wysyła powiadomienia systemowe toast po przekroczeniu 80% budżetu tokenów lub pamięci, umożliwiając natychmiastowe wstrzymanie zadania.
-            </p>
+              {__t('odpytuje-global-resource-governor-i-t6bxnb')}</p>
 
             <div className="mt-3 space-y-2.5">
               {(notifReport?.notifications ?? []).slice(0, 4).map((notif) => (
@@ -1295,12 +1262,12 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       <span>
                         {pausingNotifId === notif.id
                           ? 'Wstrzymywanie...'
-                          : 'Wstrzymaj zadanie (Pause Task)'}
+                          : __t('wstrzymaj-zadanie-pause-task-w07ago')}
                       </span>
                     </button>
                   ) : (
                     <div className="mt-1.5 font-mono text-[11px] text-ok">
-                      {notif.pauseConfirmationNote ?? 'Zadanie wstrzymane przez operatora.'}
+                      {notif.pauseConfirmationNote ?? __t('zadanie-wstrzymane-przez-operatora-cn5kkx')}
                     </div>
                   )}
                 </div>

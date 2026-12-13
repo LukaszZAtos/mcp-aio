@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   AlertTriangle,
   ArrowRight,
@@ -86,7 +87,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       const res = await apiRequest<ToolchainCheckResponse>('/api/toolchain')
       setDiagData(res)
     } catch (err) {
-      setDiagError(err instanceof Error ? err.message : 'Nie udało się wykonać diagnostyki środowiska.')
+      setDiagError(err instanceof Error ? err.message : __t('nie-udalo-sie-wykonac-diagnostyki-h330vb'))
     } finally {
       setDiagLoading(false)
     }
@@ -108,15 +109,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
   if (error && !data) {
     return (
       <div role="alert" className="p-6 rounded-lg bg-surface border border-danger">
-        <h2 className="text-base font-semibold text-danger mb-1">Nie udało się pobrać stanu środowiska</h2>
+        <h2 className="text-base font-semibold text-danger mb-1">{__t('nie-udalo-sie-pobrac-stanu-86ja6t')}</h2>
         <p className="text-sm text-ink mb-4">{error}</p>
         <button
           type="button"
           onClick={onRefresh}
           className="px-4 py-2 text-xs font-medium rounded-md bg-accent text-on-accent hover:bg-accent transition-colors cursor-pointer"
         >
-          Ponów próbę pobrania
-        </button>
+          {__t('ponow-probe-pobrania-e0ozba')}</button>
       </div>
     )
   }
@@ -139,7 +139,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
   const scopedHttpUrl = urlParams.toString() ? `${baseHttpUrl}?${urlParams.toString()}` : baseHttpUrl
 
   const httpHeaders: Record<string, string> = {
-    Authorization: 'Bearer <WYGENERUJ_TOKEN_W_ZAKLADCE_DOSTEP>',
+    Authorization: __t('bearer-wygeneruj-token-w-zakladce-dmmjaw'),
   }
   if (validSessionId) {
     httpHeaders['X-MCP-Session-Id'] = validSessionId
@@ -193,12 +193,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           <div className="flex items-start gap-3">
             <FlaskConical className="w-5 h-5 text-accent shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-semibold">Dane demo — nie Twoja historia pracy</p>
+              <p className="text-sm font-semibold">{__t('dane-demo-nie-twoja-historia-d13445')}</p>
               <p className="text-xs text-ink">
-                Ta instancja pracuje na przykładach bootstrapu (marker <span className="font-mono">_seed_</span>). Wyłącz{' '}
-                <span className="font-mono">AGENT_ENV_DEMO</span> i uruchom konsolę na świeżym{' '}
-                <span className="font-mono">AGENT_ENV_HOME</span>, aby zacząć od pustego stanu z krokami dalej.
-              </p>
+                {__t('ta-instancja-pracuje-na-przykladach-tyfets')}{' '}<span className="font-mono">_seed_</span>{__t('wylacz-qqemgy')}{' '}
+                <span className="font-mono">AGENT_ENV_DEMO</span> {__t('i-uruchom-konsole-na-swiezym-zv4szf')}{' '}
+                <span className="font-mono">AGENT_ENV_HOME</span>{__t('aby-zaczac-od-pustego-stanu-8n4wr2')}{' '}</p>
             </div>
           </div>
         </div>
@@ -211,11 +210,10 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <ShieldAlert className="w-5 h-5 text-warn shrink-0" />
             <div>
               <p className="text-sm font-semibold text-ink">
-                Oczekujące wnioski w Bramce Zgód: <span className="font-mono tabular-nums">{data.counts.pendingApprovals}</span>
+                {__t('oczekujace-wnioski-w-bramce-zgod-xxu6fo')}{' '}<span className="font-mono tabular-nums">{data.counts.pendingApprovals}</span>
               </p>
               <p className="text-xs text-ink">
-                Operacje wysokiego ryzyka zostały wstrzymane do momentu weryfikacji parametrów przez operatora.
-              </p>
+                {__t('operacje-wysokiego-ryzyka-zostaly-wstrzymane-n7nr6d')}</p>
             </div>
           </div>
           <button
@@ -233,10 +231,9 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-warn shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-semibold">Runner AI nie ma jeszcze skonfigurowanego dostawcy modeli</p>
+              <p className="text-sm font-semibold">{__t('runner-ai-nie-ma-jeszcze-1cyokl')}</p>
               <p className="text-xs text-ink">
-                Wszystkie {data.totalTools} narzędzia MCP, wersjonowanie skilli, graf pamięci oraz protokoły HTTP/stdio działają aktywnie. Podłącz OpenRouter, Nous Research, UnoRouter, Mistral, OpenAI, Anthropic lub ustaw klucz Gemini w ustawieniach środowiska.
-              </p>
+                {__t('wszystkie-h9h1as')}{' '}{data.totalTools} {__t('narzedzia-mcp-wersjonowanie-skilli-graf-qzdvwh')}{' '}</p>
             </div>
           </div>
           <button
@@ -244,15 +241,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             onClick={() => onNavigate('inference')}
             className="px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Skonfiguruj dostawców AI
-          </button>
+            {__t('skonfiguruj-dostawcow-ai-p9hdp1')}</button>
         </div>
       )}
 
       {/* Analytical KPI Strip — each answers a concrete operational question */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-lg bg-surface border border-line">
-          <p className="text-xs text-muted-ink mb-1">Zarejestrowane narzędzia MCP</p>
+          <p className="text-xs text-muted-ink mb-1">{__t('zarejestrowane-narzedzia-mcp-yhfsq5')}</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.totalTools}</span>
             <span className="text-xs text-muted-ink font-mono tabular-nums">
@@ -264,23 +260,22 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               type="button"
               onClick={() => onNavigate('inference')}
               className="mt-2 inline-flex items-center gap-1 text-xs text-accent hover:underline truncate max-w-full cursor-pointer"
-              title={`Aktywny model AI: ${data.activeInferenceProvider.name} (${data.activeInferenceProvider.defaultModel})`}
+              title={__t('aktywny-model-ai-0-1-hjbfif', { 0: data.activeInferenceProvider.name, 1: data.activeInferenceProvider.defaultModel })}
             >
               AI: {data.activeInferenceProvider.name} · {data.activeInferenceProvider.defaultModel}
             </button>
           ) : (
             <p className="text-xs text-muted-ink mt-2">
-              Wspólny rejestr dla stdio, /mcp oraz Dojo
-            </p>
+              {__t('wspolny-rejestr-dla-stdio-mcp-abzvu9')}</p>
           )}
         </div>
 
         <div className="p-4 rounded-lg bg-surface border border-line">
-          <p className="text-xs text-muted-ink mb-1">Biblioteka skilli i skuteczność evali</p>
+          <p className="text-xs text-muted-ink mb-1">{__t('biblioteka-skilli-i-skutecznosc-evali-ouffyn')}</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.skills}</span>
             <span className="text-xs font-mono tabular-nums text-ink">
-              {data.counts.evalPassRate !== null ? `${data.counts.evalPassRate}% zaliczonych` : `${data.counts.evalSuites} zestawów`}
+              {data.counts.evalPassRate !== null ? `${data.counts.evalPassRate}% zaliczonych` : __t('0-zestawow-c9j5cz', { 0: data.counts.evalSuites })}
             </span>
           </div>
           <button
@@ -288,16 +283,16 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             onClick={() => onNavigate('skills')}
             className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline cursor-pointer"
           >
-            Porównaj wersje i benchmarki <ArrowRight className="w-3.5 h-3.5" />
+            {__t('porownaj-wersje-i-benchmarki-mjk5x4')}{' '}<ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
         <div className="p-4 rounded-lg bg-surface border border-line">
-          <p className="text-xs text-muted-ink mb-1">Ślady sesji i błędy wykonania</p>
+          <p className="text-xs text-muted-ink mb-1">{__t('slady-sesji-i-bledy-wykonania-lctx1j')}</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.traces.events}</span>
             <span className={`text-xs font-mono tabular-nums ${data.counts.traces.errors > 0 ? 'text-danger' : 'text-ok'}`}>
-              {data.counts.traces.errors} błędów · {data.counts.reflections} refleksji
+              {data.counts.traces.errors} {__t('bledow-kl4pu3')}{' '}{data.counts.reflections} refleksji
             </span>
           </div>
           <button
@@ -305,17 +300,16 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             onClick={() => onNavigate('reflections')}
             className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline cursor-pointer"
           >
-            Analizuj ślady i post-mortem <ArrowRight className="w-3.5 h-3.5" />
+            {__t('analizuj-slady-i-post-mortem-ybouis')}{' '}<ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
         <div className="p-4 rounded-lg bg-surface border border-line">
-          <p className="text-xs text-muted-ink mb-1">Graf wiedzy i pamięć trwała</p>
+          <p className="text-xs text-muted-ink mb-1">{__t('graf-wiedzy-i-pamiec-trwala-79m91u')}</p>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-bold font-mono tabular-nums">{data.counts.memories}</span>
             <span className="text-xs text-muted-ink font-mono tabular-nums">
-              {data.counts.graphEdges} krawędzi relacji
-            </span>
+              {data.counts.graphEdges} {__t('krawedzi-relacji-viptr2')}{' '}</span>
           </div>
           <button
             type="button"
@@ -330,7 +324,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
       {/* Agent Executive Summary Widget (Optimization Journal + Team Skill Matrix Insights) */}
       {execSummary && (
         <section
-          aria-label="Podsumowanie Wykonawcze Agentów"
+          aria-label={__t('podsumowanie-wykonawcze-agentow-y3vbb7')}
           className="bg-surface border border-line rounded-lg p-5 space-y-5"
         >
           <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
@@ -343,15 +337,13 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 <span>Agregacja z Dziennika Optymalizacji i Macierzy Kompetencji</span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">
-                  Gotowość zespołu: {execSummary.teamSummary.teamReadinessScorePct}%
+                  {__t('gotowosc-zespolu-ajn9b6')}{' '}{execSummary.teamSummary.teamReadinessScorePct}%
                 </span>
               </div>
               <h2 className="text-base font-semibold text-ink">
-                Podsumowanie Wykonawcze Agentów: Top 3 Zwycięstwa Efektywnościowe i 3 Szanse Rozwoju Skilli
-              </h2>
+                {__t('podsumowanie-wykonawcze-agentow-top-3-pdcba5')}</h2>
               <p className="text-xs text-ink">
-                Synteza potwierdzonych śladami redukcji tokenów/opóźnień oraz priorytetowych luk kompetencyjnych bieżącego zespołu agentów.
-              </p>
+                {__t('synteza-potwierdzonych-sladami-redukcji-tokenow-gt4885')}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -360,40 +352,38 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 onClick={() => onNavigate('optimization-journal')}
                 className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
-                Otwórz Dziennik Optymalizacji →
-              </button>
+                {__t('otworz-dziennik-optymalizacji-x6fotm')}</button>
               <button
                 type="button"
                 onClick={() => onNavigate('skill-matrix')}
                 className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
-                Macierz Kompetencji Zespołu →
-              </button>
+                {__t('macierz-kompetencji-zespolu-c3i609')}</button>
             </div>
           </div>
 
           {/* Executive Summary KPI Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-md bg-raised border border-line text-xs">
             <div>
-              <span className="text-[11px] text-muted-ink block">Średnia redukcja tokenów</span>
+              <span className="text-[11px] text-muted-ink block">{__t('srednia-redukcja-tokenow-3lkady')}</span>
               <span className="text-base font-bold font-mono tabular-nums text-ok">
                 -{execSummary.teamSummary.avgTokenReductionPct}%
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-muted-ink block">Średnia redukcja latencji</span>
+              <span className="text-[11px] text-muted-ink block">{__t('srednia-redukcja-latencji-ozt6n5')}</span>
               <span className="text-base font-bold font-mono tabular-nums text-ok">
                 -{execSummary.teamSummary.avgLatencyReductionPct}%
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-muted-ink block">Wzrost skuteczności (Success Lift)</span>
+              <span className="text-[11px] text-muted-ink block">{__t('wzrost-skutecznosci-success-lift-44qg9s')}</span>
               <span className="text-base font-bold font-mono tabular-nums text-accent">
                 +{execSummary.teamSummary.avgSuccessRateLiftPct}%
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-muted-ink block">Oszczędność zespołu / 100 uruchomień</span>
+              <span className="text-[11px] text-muted-ink block">{__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')}</span>
               <span className="text-base font-bold font-mono tabular-nums text-ink">
                 {execSummary.teamSummary.estimatedTeamTokensSavedPer100Runs.toLocaleString('pl-PL')} tok
               </span>
@@ -406,11 +396,10 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-ok">
-                  Top 3 Zwycięstwa Efektywnościowe ({execSummary.topEfficiencyWins.length})
+                  {__t('top-3-zwyciestwa-efektywnosciowe-2wxjr1')}{execSummary.topEfficiencyWins.length})
                 </h3>
                 <span className="text-[11px] font-mono text-muted-ink">
-                  Zweryfikowane przed / po w śladach
-                </span>
+                  {__t('zweryfikowane-przed-po-w-sladach-j43gwk')}</span>
               </div>
 
               <div className="divide-y divide-line border border-line rounded-md">
@@ -428,7 +417,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                           </span>
                           <span>({win.versionTransition})</span>
                           <span aria-hidden="true">·</span>
-                          <span>{win.evidenceTraceCount} śladów dowodowych</span>
+                          <span>{win.evidenceTraceCount} {__t('sladow-dowodowych-1zoa12')}</span>
                         </div>
                         <p className="text-sm font-semibold text-ink">
                           {win.title}
@@ -447,11 +436,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                         </span>
                         <span aria-hidden="true" className="text-muted-ink">·</span>
                         <span className="text-ok font-semibold">
-                          Czas: -{win.latencyReductionPct}% (-{win.latencySavedMs} ms)
+                          {__t('czas-3prpf1')}{win.latencyReductionPct}% (-{win.latencySavedMs} ms)
                         </span>
                         <span aria-hidden="true" className="text-muted-ink">·</span>
                         <span className="text-accent font-semibold">
-                          Skuteczność: +{win.successRateLiftPct}%
+                          {__t('skutecznosc-39klyw')}{win.successRateLiftPct}%
                         </span>
                       </div>
 
@@ -475,8 +464,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   3 Natychmiastowe Szanse Rozwoju Skilli ({execSummary.immediateSkillOpportunities.length})
                 </h3>
                 <span className="text-[11px] font-mono text-muted-ink">
-                  Dla bieżącego zespołu agentów
-                </span>
+                  {__t('dla-biezacego-zespolu-agentow-x1smd4')}</span>
               </div>
 
               <div className="divide-y divide-line border border-line rounded-md">
@@ -500,11 +488,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                         </span>
                         <span aria-hidden="true" className="text-muted-ink">·</span>
                         <span className="text-muted-ink">
-                          pewność: {Math.round(opp.confidenceScore * 100)}%
+                          {__t('pewnosc-etpwp4')}{' '}{Math.round(opp.confidenceScore * 100)}%
                         </span>
                       </div>
                       <span className="text-ok tabular-nums font-semibold">
-                        potencjał: -{opp.estimatedTokenSavingsPerRun.toLocaleString('pl-PL')} tok / -{opp.estimatedLatencySavingsMs} ms
+                        {__t('potencjal-jdf642')}{opp.estimatedTokenSavingsPerRun.toLocaleString('pl-PL')} tok / -{opp.estimatedLatencySavingsMs} ms
                       </span>
                     </div>
 
@@ -513,7 +501,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                     </p>
 
                     <p className="text-xs text-ink">
-                      <strong className="text-ink">Obserwacja:</strong> {opp.observation}
+                      <strong className="text-ink">{__t('obserwacja-y0kfi8')}</strong> {opp.observation}
                     </p>
 
                     <p className="text-xs text-ink">
@@ -540,8 +528,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent cursor-pointer"
                         >
                           <Play className="w-3 h-3" />
-                          Wdróż w Poligonie Dojo
-                        </button>
+                          {__t('wdroz-w-poligonie-dojo-ag7ouk')}{' '}</button>
                       </div>
                     </div>
                   </div>
@@ -559,24 +546,21 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           <section className="bg-surface border border-line rounded-lg">
             <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-sm font-semibold">Ostatnie procesy Poligonu (Agent Runs)</h2>
+                <h2 className="text-sm font-semibold">{__t('ostatnie-procesy-poligonu-agent-runs-3z4s9c')}</h2>
                 <p className="text-xs text-muted-ink">
-                  Kliknij wiersz, aby otworzyć pełny dziennik kroków, dowody i kontrolę procesu
-                </p>
+                  {__t('kliknij-wiersz-aby-otworzyc-pelny-jw1p3v')}</p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('dojo')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Play className="w-3.5 h-3.5" /> Nowe uruchomienie
-              </button>
+                <Play className="w-3.5 h-3.5" /> {__t('nowe-uruchomienie-di4s7n')}{' '}</button>
             </div>
 
             {data.recentRuns.length === 0 ? (
               <div className="p-6 text-sm text-muted-ink">
-                Brak zarejestrowanych uruchomień w Poligonie. Przejdź do sekcji Poligon i Zadania, aby uruchomić pierwszy scenariusz lub przetestować dowolne narzędzie MCP.
-              </div>
+                {__t('brak-zarejestrowanych-uruchomien-w-poligonie-4exgyx')}</div>
             ) : (
               <div className="divide-y divide-line">
                 {data.recentRuns.map((run) => (
@@ -589,7 +573,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{run.title}</p>
                       <p className="text-xs text-muted-ink mt-0.5 font-mono tabular-nums truncate">
-                        {run.id} · stan: {run.status} · kroki: {run.stepsUsed}/{run.maxSteps} · tokeny: {run.tokensUsed}
+                        {run.id} {__t('stan-6i4084')}{' '}{run.status} · kroki: {run.stepsUsed}/{run.maxSteps} · tokeny: {run.tokensUsed}
                       </p>
                     </div>
                     <span className="text-xs text-muted-ink font-mono tabular-nums whitespace-nowrap shrink-0">
@@ -605,24 +589,21 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           <section className="bg-surface border border-line rounded-lg">
             <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-sm font-semibold">Ostatnie wnioski z refleksji (Lessons Learned)</h2>
+                <h2 className="text-sm font-semibold">{__t('ostatnie-wnioski-z-refleksji-lessons-lc1epw')}</h2>
                 <p className="text-xs text-muted-ink">
-                  Rozdzielona waga, pewność i status weryfikacji dowodowej
-                </p>
+                  {__t('rozdzielona-waga-pewnosc-i-status-f2it6w')}</p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('reflections')}
                 className="text-xs font-medium text-accent hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Wszystkie raporty
-              </button>
+                {__t('wszystkie-raporty-ag4p0x')}</button>
             </div>
 
             {data.recentReflections.length === 0 ? (
               <div className="p-6 text-sm text-muted-ink">
-                Brak raportów refleksji. Wybierz zakończoną sesję w zakładce Refleksja i Ślady, aby wygenerować analizę.
-              </div>
+                {__t('brak-raportow-refleksji-wybierz-zakonczona-8skfe3')}</div>
             ) : (
               <div className="divide-y divide-line">
                 {data.recentReflections.map((rep) => (
@@ -636,9 +617,9 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                     <p className="text-xs text-muted-ink mt-1">
                       <span>Waga: {rep.severity}</span>
                       <span aria-hidden="true"> · </span>
-                      <span>Pewność: {rep.confidence}</span>
+                      <span>{__t('pewnosc-qht3s8')}{' '}{rep.confidence}</span>
                       <span aria-hidden="true"> · </span>
-                      <span>Status: {rep.verificationStatus}</span>
+                      <span>{__t('status-k6dje7')}{' '}{rep.verificationStatus}</span>
                       <span aria-hidden="true"> · </span>
                       <span className="font-mono tabular-nums">Dowody: {rep.evidence.length}</span>
                     </p>
@@ -655,7 +636,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-accent shrink-0" />
-                <h2 className="text-sm font-semibold">Konfiguracja klientów MCP (HTTP + stdio)</h2>
+                <h2 className="text-sm font-semibold">{__t('konfiguracja-klientow-mcp-http-stdio-mtbfnh')}</h2>
               </div>
               <button
                 type="button"
@@ -663,17 +644,16 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 className="inline-flex items-center gap-1 text-xs text-accent hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {copiedKey === 'http-url' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedKey === 'http-url' ? 'Skopiowano URL' : 'Kopiuj URL'}
+                {copiedKey === 'http-url' ? 'Skopiowano URL' : __t('kopiuj-url-rwk2gq')}
               </button>
             </div>
             <p className="text-xs text-ink">
-              Dobierz profil narzędzi, aby ograniczyć narzut schematów w oknie kontekstu i zachować jedną trwałą sesję dla Bramki Zgód, dzierżaw ścieżek oraz śladów.
-            </p>
+              {__t('dobierz-profil-narzedzi-aby-ograniczyc-as1z33')}</p>
 
             {/* Profile & Persistent Session Selector */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-ink">Profil narzędzi MCP</span>
+                <span className="text-xs font-medium text-ink">{__t('profil-narzedzi-mcp-fddbd8')}</span>
                 <select
                   value={selectedProfileId}
                   onChange={(e) => setSelectedProfileId(e.target.value)}
@@ -686,15 +666,14 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                       </option>
                     ))
                   ) : (
-                    <option value="full">Pełny ({data.totalTools} narz.)</option>
+                    <option value="full">{__t('pelny-8mx72d')}{data.totalTools} narz.)</option>
                   )}
                 </select>
               </label>
 
               <label className="block space-y-1">
                 <span className="text-xs font-medium text-ink">
-                  Stałe ID sesji (opcjonalne)
-                </span>
+                  {__t('stale-id-sesji-opcjonalne-2xhjtd')}</span>
                 <input
                   type="text"
                   value={customSessionId}
@@ -710,8 +689,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               <div className="py-2.5 border-y border-line space-y-1 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono tabular-nums text-ink">
-                    Narzędzia: {activeProfile.toolCount} · Narzut schematu: ~{activeProfile.estimatedSchemaTokensPerTurn.toLocaleString('pl-PL')} tok/turę
-                  </span>
+                    {__t('narzedzia-b1huiz')}{' '}{activeProfile.toolCount} · Narzut schematu: ~{activeProfile.estimatedSchemaTokensPerTurn.toLocaleString('pl-PL')} {__t('tok-ture-8cocg8')}{' '}</span>
                   <span
                     className={`font-medium ${
                       activeProfile.cursorCompatible
@@ -721,7 +699,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   >
                     {activeProfile.cursorCompatible
                       ? `Zgodny z limitem ≤${profilesData?.cursorToolLimit ?? 40} (Cursor)`
-                      : `Powyżej limitu ${profilesData?.cursorToolLimit ?? 40} narzędzi`}
+                      : __t('powyzej-limitu-0-narzedzi-g0ya3u', { 0: profilesData?.cursorToolLimit ?? 40 })}
                   </span>
                 </div>
                 <p className="text-muted-ink">
@@ -729,7 +707,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 </p>
                 {customSessionId.trim().length > 0 && !validSessionId && (
                   <p className="text-warn">
-                    ID sesji musi mieć 3–64 znaki (litery, cyfry, <code className="font-mono">._:-</code> bez <code className="font-mono">..</code>).
+                    {__t('id-sesji-musi-miec-3-ire0cn')}{' '}<code className="font-mono">._:-</code> bez <code className="font-mono">..</code>).
                   </p>
                 )}
               </div>
@@ -746,7 +724,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   className="inline-flex items-center gap-1 text-xs text-accent hover:underline cursor-pointer"
                 >
                   {copiedKey === 'http' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedKey === 'http' ? 'Skopiowano' : 'Kopiuj JSON'}
+                  {copiedKey === 'http' ? 'Skopiowano' : __t('kopiuj-json-okmdzr')}
                 </button>
               </div>
               <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto leading-relaxed">
@@ -765,7 +743,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   className="inline-flex items-center gap-1 text-xs text-accent hover:underline cursor-pointer"
                 >
                   {copiedKey === 'stdio' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedKey === 'stdio' ? 'Skopiowano' : 'Kopiuj konfigurację'}
+                  {copiedKey === 'stdio' ? 'Skopiowano' : __t('kopiuj-konfiguracje-gqmmcl')}
                 </button>
               </div>
               <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-40 leading-relaxed">
@@ -779,7 +757,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Wrench className="w-4 h-4 text-ink shrink-0" />
-                <h2 className="text-sm font-semibold">Diagnostyka narzędzi systemowych</h2>
+                <h2 className="text-sm font-semibold">{__t('diagnostyka-narzedzi-systemowych-m9yytr')}</h2>
               </div>
               <button
                 type="button"
@@ -788,13 +766,12 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${diagLoading ? 'animate-spin' : ''}`} />
-                {diagLoading ? 'Sprawdzanie…' : 'Sprawdź środowisko'}
+                {diagLoading ? 'Sprawdzanie…' : __t('sprawdz-srodowisko-tsw2v4')}
               </button>
             </div>
 
             <p className="text-xs text-ink">
-              Rzeczywista weryfikacja binarek maszyny dla <code className="font-mono">sandbox_exec</code>, <code className="font-mono">browser_open</code> oraz <code className="font-mono">app_deploy</code> (bez symulacji brakujących demonów).
-            </p>
+              Rzeczywista weryfikacja binarek maszyny dla <code className="font-mono">sandbox_exec</code>, <code className="font-mono">browser_open</code> {__t('oraz-u2s4pr')}{' '}<code className="font-mono">app_deploy</code> {__t('bez-symulacji-brakujacych-demonow-ui7my0')}{' '}</p>
 
             {diagError && (
               <p className="text-xs text-danger">{diagError}</p>
@@ -812,20 +789,20 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   <span className="text-muted-ink shrink-0">Silnik Docker (app_*)</span>
                   <span className={`font-mono text-right ${diagData.docker.available ? 'text-ok' : 'text-warn'}`}>
                     {diagData.docker.available
-                      ? `Dostępny (${diagData.docker.serverVersion ?? 'aktywny'})`
-                      : `Brak połączenia z demonem (${diagData.docker.error?.slice(0, 60) ?? 'niedostępny'})`}
+                      ? __t('dostepny-0-1wn82u', { 0: diagData.docker.serverVersion ?? 'aktywny' })
+                      : __t('brak-polaczenia-z-demonem-0-frutd9', { 0: diagData.docker.error?.slice(0, 60) ?? 'unavailable' })}
                   </span>
                 </div>
                 <div className="flex items-start justify-between gap-4">
-                  <span className="text-muted-ink shrink-0">Przeglądarka headless</span>
+                  <span className="text-muted-ink shrink-0">{__t('przegladarka-headless-3s02f2')}</span>
                   <span className={`font-mono text-right ${diagData.toolchain.browser.available ? 'text-ok' : 'text-warn'}`}>
                     {diagData.toolchain.browser.available
-                      ? `Gotowa (${diagData.toolchain.browser.version ?? diagData.toolchain.browser.command})`
-                      : 'Niezainstalowana (użyj web_fetch dla stron statycznych)'}
+                      ? __t('gotowa-0-ncsevv', { 0: diagData.toolchain.browser.version ?? diagData.toolchain.browser.command })
+                      : __t('niezainstalowana-uzyj-web-fetch-dla-xkxhlo')}
                   </span>
                 </div>
                 <div className="pt-1">
-                  <p className="text-muted-ink mb-1">Wykryte narzędzia CLI:</p>
+                  <p className="text-muted-ink mb-1">{__t('wykryte-narzedzia-cli-hhviy8')}</p>
                   <p className="font-mono text-ink leading-relaxed">
                     {diagData.toolchain.tools
                       .filter((t) => t.available)

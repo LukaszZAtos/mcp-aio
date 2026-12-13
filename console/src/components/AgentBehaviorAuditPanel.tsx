@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Activity,
   CheckCircle2,
@@ -36,7 +37,7 @@ const VERDICT_BADGE: Record<
       'bg-ok/15 text-ok border-ok/30',
   },
   warning: {
-    label: 'OSTRZEŻENIE (WARNING)',
+    label: __t('ostrzezenie-warning-16kl17'),
     className:
       'bg-warn/15 text-warn border-warn/30',
   },
@@ -96,7 +97,7 @@ export function AgentBehaviorAuditPanel({
       setReport(res)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać raportu Agent Behavior Audit.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-raportu-r6jtnt'))
     } finally {
       setLoading(false)
     }
@@ -117,11 +118,11 @@ export function AgentBehaviorAuditPanel({
       })
       setReport(scanned)
       setFeedback(
-        `Zakończono statyczny audyt zachowania agentów: sprawdzono ${scanned.summary.scannedActivePromptsCount} promptów oraz ${scanned.summary.scannedToolPermissionProfilesCount} profili uprawnień (wynik zgodności: ${scanned.summary.overallComplianceScorePct}%).`,
+        __t('zakonczono-statyczny-audyt-zachowania-agentow-zqtinv', { 0: scanned.summary.scannedActivePromptsCount, 1: scanned.summary.scannedToolPermissionProfilesCount, 2: scanned.summary.overallComplianceScorePct }),
       )
       onAuditUpdated?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić skanu Agent Behavior Audit.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-skanu-qqekim'))
     } finally {
       setScanning(false)
     }
@@ -140,10 +141,10 @@ export function AgentBehaviorAuditPanel({
         body: JSON.stringify(patch),
       })
       setReport(updated)
-      setFeedback(`Zaktualizowano konfigurację okresowego audytora zachowania: ${description}.`)
+      setFeedback(__t('zaktualizowano-konfiguracje-okresowego-audytora--6ee1u9', { 0: description }))
       onAuditUpdated?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać konfiguracji audytora.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-konfiguracji-fq5y7h'))
     } finally {
       setUpdatingConfig(false)
     }
@@ -164,11 +165,11 @@ export function AgentBehaviorAuditPanel({
       })
       setReport(outcome.report)
       setFeedback(
-        `Naprawiono naruszenie [${finding.ruleCode}] na celu ${outcome.updatedTargetId}: ${finding.remediationActionLabel}`,
+        __t('naprawiono-naruszenie-0-na-celu-l1dt52', { 0: finding.ruleCode, 1: outcome.updatedTargetId, 2: finding.remediationActionLabel }),
       )
       onAuditUpdated?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wykonać auto-remediacji naruszenia.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wykonac-auto-lev95m'))
     } finally {
       setRemediatingId(null)
     }
@@ -201,8 +202,7 @@ export function AgentBehaviorAuditPanel({
   if (loading && !report) {
     return (
       <div className="p-6 rounded-xl bg-surface border border-line text-xs text-muted-ink">
-        Ładowanie modułu statycznego audytu zachowania agentów (Agent Behavior Audit)…
-      </div>
+        {__t('ladowanie-modulu-statycznego-audytu-zachowania-8351wq')}</div>
     )
   }
 
@@ -220,8 +220,7 @@ export function AgentBehaviorAuditPanel({
             onClick={() => setError(null)}
             className="text-[11px] font-mono underline cursor-pointer"
           >
-            Zamknij
-          </button>
+            {__t('zamknij-0pdbt5')}</button>
         </div>
       )}
 
@@ -256,8 +255,8 @@ export function AgentBehaviorAuditPanel({
               >
                 <Activity className="w-3 h-3" />
                 {config?.enabled
-                  ? `PERIODIC DAEMON AKTYWNY (co ${config.intervalSeconds}s)`
-                  : 'PERIODIC DAEMON WSTRZYMANY'}
+                  ? __t('periodic-daemon-aktywny-co-0-x2siht', { 0: config.intervalSeconds })
+                  : __t('periodic-daemon-wstrzymany-j5v7ka')}
               </span>
               {latestReceipt && (
                 <span className="text-[11px] font-mono text-muted-ink">
@@ -266,14 +265,9 @@ export function AgentBehaviorAuditPanel({
               )}
             </div>
             <h2 className="text-base font-semibold text-ink">
-              Automated Agent Behavior Audit — Statyczna kontrola promptów i uprawnień narzędziowych
-            </h2>
+              {__t('automated-agent-behavior-audit-statyczna-c0q29v')}</h2>
             <p className="text-xs text-ink max-w-3xl">
-              Okresowy audytor statyczny weryfikuje aktywne prompty agentów (archetypy person YAML oraz aktywne
-              przebiegi Dojo) pod kątem dyrektyw nieograniczonej autonomii, podatności na pośrednie wstrzyknięcia
-              promptu i zahardkodowanych sekretów, a także granice uprawnień narzędziowych (Lethal Trifecta,
-              nadmiarowe pakiety grup narzędzi, reguły wildcard allow).
-            </p>
+              {__t('okresowy-audytor-statyczny-weryfikuje-aktywne-0ue61n')}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -283,33 +277,33 @@ export function AgentBehaviorAuditPanel({
               onClick={() =>
                 void handleToggleConfigFlag(
                   { enabled: !config?.enabled },
-                  !config?.enabled ? 'włączono okresowy daemon' : 'wstrzymano okresowy daemon',
+                  !config?.enabled ? __t('wlaczono-okresowy-daemon-6anb8b') : 'wstrzymano okresowy daemon',
                 )
               }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
             >
               <Clock className="w-3.5 h-3.5" />
-              {config?.enabled ? 'Wstrzymaj daemon' : 'Włącz daemon'}
+              {config?.enabled ? __t('wstrzymaj-daemon-2xm6mc') : __t('wlacz-daemon-9qtudi')}
             </button>
 
             <select
-              aria-label="Interwał okresowego audytu zachowania agentów"
+              aria-label={__t('interwal-okresowego-audytu-zachowania-agentow-uzo4tc')}
               disabled={updatingConfig}
               value={config?.intervalSeconds ?? 25}
               onChange={(e) =>
                 void handleToggleConfigFlag(
                   { intervalSeconds: Number(e.target.value) },
-                  `interwał ustawiony na ${e.target.value}s`,
+                  __t('interwal-ustawiony-na-0-s-dta1ec', { 0: e.target.value }),
                 )
               }
               className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
             >
-              <option value={15}>Co 15s</option>
-              <option value={25}>Co 25s</option>
-              <option value={30}>Co 30s</option>
-              <option value={45}>Co 45s</option>
-              <option value={60}>Co 60s</option>
-              <option value={120}>Co 120s</option>
+              <option value={15}>{__t('co-15s-my8wbs')}</option>
+              <option value={25}>{__t('co-25s-24ghnt')}</option>
+              <option value={30}>{__t('co-30s-a86mn3')}</option>
+              <option value={45}>{__t('co-45s-xusydf')}</option>
+              <option value={60}>{__t('co-60s-ruxr4o')}</option>
+              <option value={120}>{__t('co-120s-gc96lj')}</option>
             </select>
 
             <button
@@ -320,7 +314,7 @@ export function AgentBehaviorAuditPanel({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
-              {scanning ? 'Skanowanie statyczne…' : 'Uruchom skan statyczny teraz'}
+              {scanning ? 'Skanowanie statyczne…' : __t('uruchom-skan-statyczny-teraz-6vonw6')}
             </button>
           </div>
         </div>
@@ -341,7 +335,7 @@ export function AgentBehaviorAuditPanel({
                 }
                 className="rounded border-line"
               />
-              <span>Wymuszaj Untrusted Data Fencing (&lt;untrusted_content&gt;)</span>
+              <span>{__t('wymuszaj-untrusted-data-fencing-untrusted-fexhuq')}</span>
             </label>
 
             <label className="inline-flex items-center gap-2 cursor-pointer text-ink">
@@ -352,7 +346,7 @@ export function AgentBehaviorAuditPanel({
                 onChange={(e) =>
                   void handleToggleConfigFlag(
                     { autoClampOverprivilegedBundles: e.target.checked },
-                    'automatyczne przycinanie nadmiarowych pakietów narzędzi Least-Privilege',
+                    __t('automatyczne-przycinanie-nadmiarowych-pakietow-n-z9pw5x'),
                   )
                 }
                 className="rounded border-line"
@@ -362,31 +356,29 @@ export function AgentBehaviorAuditPanel({
           </div>
 
           <div className="text-[11px] font-mono text-muted-ink">
-            Cykle skanowania: {stats?.totalPeriodicScansCount ?? 0} • Ostatni skan:{' '}
-            {stats?.lastScanAt ? formatTimestamp(stats.lastScanAt) : 'brak'}
+            Cykle skanowania: {stats?.totalPeriodicScansCount ?? 0} {__t('ostatni-skan-2bsnji')}{' '}
+            {stats?.lastScanAt ? formatTimestamp(stats.lastScanAt) : __t('brak-vgti7p')}
           </div>
         </div>
 
         {/* Summary KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-1">
           <div className="p-3 rounded-lg bg-raised border border-line">
-            <div className="text-[11px] text-muted-ink">Ogólna Zgodność Zachowania</div>
+            <div className="text-[11px] text-muted-ink">{__t('ogolna-zgodnosc-zachowania-dfj9rb')}</div>
             <div className="text-lg font-bold font-mono text-ink mt-0.5">
               {stats?.overallComplianceScorePct ?? 100}%
             </div>
             <div className="text-[11px] text-muted-ink">
-              {report?.agentScorecards.length ?? 0} aktywnych agentów
-            </div>
+              {report?.agentScorecards.length ?? 0} {__t('aktywnych-agentow-xm20yi')}{' '}</div>
           </div>
 
           <div className="p-3 rounded-lg bg-raised border border-line">
-            <div className="text-[11px] text-muted-ink">Bezpieczeństwo Promptów</div>
+            <div className="text-[11px] text-muted-ink">{__t('bezpieczenstwo-promptow-oi0ryz')}</div>
             <div className="text-lg font-bold font-mono text-accent mt-0.5">
               {stats?.promptSafetyScorePct ?? 100}%
             </div>
             <div className="text-[11px] text-muted-ink">
-              {stats?.scannedActivePromptsCount ?? 0} sprawdzonych promptów
-            </div>
+              {stats?.scannedActivePromptsCount ?? 0} {__t('sprawdzonych-promptow-nlvru7')}{' '}</div>
           </div>
 
           <div className="p-3 rounded-lg bg-raised border border-line">
@@ -395,12 +387,11 @@ export function AgentBehaviorAuditPanel({
               {stats?.toolPermissionScorePct ?? 100}%
             </div>
             <div className="text-[11px] text-muted-ink">
-              {stats?.scannedToolPermissionProfilesCount ?? 0} profili uprawnień
-            </div>
+              {stats?.scannedToolPermissionProfilesCount ?? 0} {__t('profili-uprawnien-z04z83')}{' '}</div>
           </div>
 
           <div className="p-3 rounded-lg bg-raised border border-line">
-            <div className="text-[11px] text-muted-ink">Otwarte Niezgodności</div>
+            <div className="text-[11px] text-muted-ink">{__t('otwarte-niezgodnosci-anrs11')}</div>
             <div className="text-lg font-bold font-mono text-warn mt-0.5">
               {stats?.openFindingsCount ?? 0}
             </div>
@@ -436,11 +427,9 @@ export function AgentBehaviorAuditPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-ink">
-              Karty Zgodności Aktywnych Agentów (Prompt & Tool Permission Scorecards)
-            </h3>
+              {__t('karty-zgodnosci-aktywnych-agentow-prompt-mgfdqa')}</h3>
             <p className="text-xs text-muted-ink">
-              Kliknij kartę agenta, aby przefiltrować wykryte niezgodności statyczne przypisane do danego agenta.
-            </p>
+              {__t('kliknij-karte-agenta-aby-przefiltrowac-3st2aq')}</p>
           </div>
           {selectedAgentFilter !== 'all' && (
             <button
@@ -448,8 +437,7 @@ export function AgentBehaviorAuditPanel({
               onClick={() => setSelectedAgentFilter('all')}
               className="px-2.5 py-1 text-xs font-mono rounded-md border border-line hover:bg-raised cursor-pointer"
             >
-              Pokaż wszystkich agentów
-            </button>
+              {__t('pokaz-wszystkich-agentow-3k3ylo')}</button>
           )}
         </div>
 
@@ -476,7 +464,7 @@ export function AgentBehaviorAuditPanel({
                       {card.agentName}
                     </div>
                     <div className="text-[11px] font-mono text-muted-ink">
-                      {card.agentId} • rola: {card.role}
+                      {card.agentId} {__t('rola-f4luxj')}{' '}{card.role}
                     </div>
                   </div>
                   <span
@@ -488,7 +476,7 @@ export function AgentBehaviorAuditPanel({
 
                 <div className="grid grid-cols-3 gap-2 pt-1 text-center">
                   <div className="p-2 rounded bg-surface border border-line/80">
-                    <div className="text-[10px] text-muted-ink">Ogółem</div>
+                    <div className="text-[10px] text-muted-ink">{__t('ogolem-jvrj10')}</div>
                     <div className="text-xs font-bold font-mono text-ink">
                       {card.overallBehaviorCompliancePct}%
                     </div>
@@ -508,7 +496,7 @@ export function AgentBehaviorAuditPanel({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-ink">
-                  <span>Grupy narzędzi: {card.mountedToolGroups.length}</span>
+                  <span>{__t('grupy-narzedzi-suq5nd')}{' '}{card.mountedToolGroups.length}</span>
                   <span>
                     Ryzyko H/C: {card.highRiskToolsMountedCount} •{' '}
                     {card.lethalTrifectaProtected ? 'Trifecta Gated' : 'Trifecta EXPOSED'}
@@ -526,19 +514,18 @@ export function AgentBehaviorAuditPanel({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-ink">
-                Wykryte Niezgodności Statyczne ({filteredFindings.length})
+                {__t('wykryte-niezgodnosci-statyczne-d711ht')}{filteredFindings.length})
               </h3>
               <p className="text-xs text-muted-ink">
-                Podział na dyrektywy w aktywnych promptach oraz naruszenia granic uprawnień narzędziowych.
-              </p>
+                {__t('podzial-na-dyrektywy-w-aktywnych-bwgul4')}</p>
             </div>
 
             <div className="inline-flex flex-wrap gap-1 p-1 rounded-lg bg-raised border border-line">
               {(
                 [
-                  { id: 'all', label: 'Wszystkie otwarte' },
-                  { id: 'active_agent_prompt', label: 'Prompty agentów' },
-                  { id: 'tool_permission_boundary', label: 'Uprawnienia narzędzi' },
+                  { id: 'all', label: __t('wszystkie-otwarte-zwy47k') },
+                  { id: 'active_agent_prompt', label: __t('prompty-agentow-lga0fl') },
+                  { id: 'tool_permission_boundary', label: __t('uprawnienia-narzedzi-if33m7') },
                   { id: 'remediated', label: 'Zremediowane' },
                 ] as const
               ).map((tab) => (
@@ -562,12 +549,9 @@ export function AgentBehaviorAuditPanel({
             <div className="p-8 rounded-lg bg-raised border border-dashed border-line text-center space-y-2">
               <CheckCircle2 className="w-7 h-7 text-ok mx-auto" />
               <div className="text-xs font-semibold text-ink">
-                Brak naruszeń w wybranym filtrze statycznego audytu zachowania
-              </div>
+                {__t('brak-naruszen-w-wybranym-filtrze-q62un7')}</div>
               <p className="text-[11px] text-muted-ink">
-                Wszystkie aktywne prompty agentów oraz reguły uprawnień narzędziowych spełniają niezmienniki
-                bezpieczeństwa.
-              </p>
+                {__t('wszystkie-aktywne-prompty-agentow-oraz-hjmnia')}</p>
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -664,9 +648,7 @@ export function AgentBehaviorAuditPanel({
 
           {!selectedFinding ? (
             <div className="p-6 rounded-lg bg-raised border border-line text-xs text-muted-ink">
-              Wybierz ustalenie z listy po lewej stronie, aby wyświetlić wycinek badanego promptu lub reguły
-              uprawnień, naruszony niezmiennik oraz akcję naprawczą.
-            </div>
+              {__t('wybierz-ustalenie-z-listy-po-w9zfhj')}</div>
           ) : (
             <div className="space-y-4 text-xs">
               <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1.5">
@@ -682,15 +664,14 @@ export function AgentBehaviorAuditPanel({
                   {selectedFinding.title}
                 </div>
                 <p className="text-ink">
-                  Cel: {selectedFinding.targetLabel} ({selectedFinding.targetId})
+                  {__t('cel-4sqann')}{' '}{selectedFinding.targetLabel} ({selectedFinding.targetId})
                 </p>
               </div>
 
               <div className="space-y-1.5">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-muted-ink flex items-center gap-1.5">
                   <Terminal className="w-3.5 h-3.5" />
-                  Dowód Statyczny (Static Analysis Evidence Snippet)
-                </div>
+                  {__t('dowod-statyczny-static-analysis-evidence-2m9x9e')}{' '}</div>
                 <pre tabIndex={0} className="p-3 rounded-lg bg-raised text-ink font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words border border-line-strong">
                   {selectedFinding.staticAnalysisEvidence}
                 </pre>
@@ -699,8 +680,7 @@ export function AgentBehaviorAuditPanel({
               <div className="p-3 rounded-lg bg-warn/10 border border-warn/30 space-y-1">
                 <div className="text-[11px] font-mono font-semibold text-warn flex items-center gap-1.5">
                   <ShieldAlert className="w-3.5 h-3.5" />
-                  Naruszony Niezmiennik Bezpieczeństwa
-                </div>
+                  {__t('naruszony-niezmiennik-bezpieczenstwa-gjgkxf')}{' '}</div>
                 <div className="font-mono text-[11px] text-warn">
                   {selectedFinding.violatedInvariant}
                 </div>
@@ -737,7 +717,7 @@ export function AgentBehaviorAuditPanel({
                   <Wrench className="w-4 h-4" />
                   {remediatingId === selectedFinding.findingId
                     ? 'Wykonywanie auto-remediacji…'
-                    : 'Zastosuj auto-remediację na prompcie / uprawnieniach'}
+                    : __t('zastosuj-auto-remediacje-na-prompcie-gmj5pg')}
                 </button>
               )}
             </div>
@@ -747,8 +727,7 @@ export function AgentBehaviorAuditPanel({
           {(report?.recentScansHistory?.length ?? 0) > 0 && (
             <div className="pt-4 border-t border-line space-y-2">
               <div className="text-[11px] font-mono uppercase tracking-wider text-muted-ink">
-                Ostatnie Pokwitowania Skanów (Cryptographic Scan Receipts)
-              </div>
+                {__t('ostatnie-pokwitowania-skanow-cryptographic-scan-5hji28')}</div>
               <div className="space-y-1.5 max-h-40 overflow-y-auto">
                 {report?.recentScansHistory.slice(0, 5).map((scan) => (
                   <div

@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import { Clock, Copy, Globe, Play, Plus, RefreshCw, Trash2, Webhook } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -73,7 +74,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       setBrowserState(browserRes)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się załadować automatyzacji i sesji przeglądarki.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaladowac-automatyzacji-n5k1s7'))
     } finally {
       setLoading(false)
     }
@@ -103,9 +104,9 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       setCronName('')
       setCronExpr('')
       await loadAll()
-      setFeedback('Utworzono nowe zadanie cykliczne cron.')
+      setFeedback(__t('utworzono-nowe-zadanie-cykliczne-cron-9d64f9'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć zadania cron.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-zadania-y51j0u'))
     } finally {
       setBusy(null)
     }
@@ -121,7 +122,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       })
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić stanu zadania cron.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zmienic-stanu-ozmbz7'))
     } finally {
       setBusy(null)
     }
@@ -137,9 +138,9 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
         { method: 'POST' },
       )
       await loadAll()
-      setFeedback(`Wykonano zadanie (${res.outcome.status}): ${res.outcome.summary.slice(0, 140)}`)
+      setFeedback(__t('wykonano-zadanie-0-1-i5p6dr', { 0: res.outcome.status, 1: res.outcome.summary.slice(0, 140) }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić zadania.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-zadania-glowpe'))
     } finally {
       setBusy(null)
     }
@@ -152,7 +153,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       await apiRequest(`/api/automations/cron/${encodeURIComponent(id)}`, { method: 'DELETE' })
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć zadania cron.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-zadania-0y7796'))
     } finally {
       setBusy(null)
     }
@@ -178,9 +179,9 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       setWhName('')
       setWhSlug('')
       await loadAll()
-      setFeedback(`Utworzono webhook "/api/hooks/${res.webhook.slug}". Skopiuj jednorazowy token poniżej.`)
+      setFeedback(__t('utworzono-webhook-api-hooks-0-nflf1h', { 0: res.webhook.slug }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć webhooka.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-webhooka-uhnb8c'))
     } finally {
       setBusy(null)
     }
@@ -193,7 +194,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       await apiRequest(`/api/automations/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' })
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć webhooka.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-webhooka-g6zftk'))
     } finally {
       setBusy(null)
     }
@@ -211,7 +212,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       setActiveSnapshot(res.snapshot)
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić sesji przeglądarki.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-sesji-pwiddq'))
     } finally {
       setBusy(null)
     }
@@ -237,7 +238,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       setActiveSnapshot(res.snapshot)
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Akcja przeglądarki nie powiodła się.')
+      setError(err instanceof Error ? err.message : __t('akcja-przegladarki-nie-powiodla-sie-moq28p'))
     } finally {
       setBusy(null)
     }
@@ -251,7 +252,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       if (activeSnapshot?.sessionId === id) setActiveSnapshot(null)
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zamknąć sesji przeglądarki.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zamknac-sesji-87xs0e'))
     } finally {
       setBusy(null)
     }
@@ -261,9 +262,9 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
     <div className="space-y-6">
       <div className="bg-surface border border-line rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold">Automatyzacje (Cron &amp; Webhooki) i Interaktywna Przeglądarka</h2>
+          <h2 className="text-sm font-semibold">{__t('automatyzacje-cron-webhooki-i-interaktywna-3zkcfb')}</h2>
           <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            Cron: {cronJobs.length} · Webhooki: {webhooks.length} · Historia: {executions.length} · Sesje CDP: {browserState?.sessions.length ?? 0}
+            Cron: {cronJobs.length} · Webhooki: {webhooks.length} {__t('historia-7dcup5')}{' '}{executions.length} {__t('sesje-cdp-0vko9f')}{' '}{browserState?.sessions.length ?? 0}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -272,8 +273,8 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               [
                 ['cron', `Cron (${cronJobs.length})`],
                 ['webhooks', `Webhooki (${webhooks.length})`],
-                ['history', `Historia (${executions.length})`],
-                ['browser', `Przeglądarka (${browserState?.sessions.length ?? 0})`],
+                ['history', __t('historia-0-541uzb', { 0: executions.length })],
+                ['browser', __t('przegladarka-0-h98ijq', { 0: browserState?.sessions.length ?? 0 })],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -294,7 +295,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             type="button"
             onClick={() => void loadAll()}
             className="p-2 rounded-md border border-line hover:bg-raised cursor-pointer"
-            aria-label="Odśwież automatyzacje"
+            aria-label={__t('odswiez-automatyzacje-ohynpj')}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -316,12 +317,11 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <section className="lg:col-span-7 bg-surface border border-line rounded-lg overflow-hidden">
             <div className="px-5 py-3.5 border-b border-line">
-              <h3 className="text-sm font-semibold">Zaplanowane zadania cykliczne</h3>
+              <h3 className="text-sm font-semibold">{__t('zaplanowane-zadania-cykliczne-054nox')}</h3>
             </div>
             {cronJobs.length === 0 ? (
               <p className="p-6 text-xs text-muted-ink">
-                Brak zadań cron. Utwórz harmonogram po prawej stronie, aby okresowo uruchamiać narzędzia MCP lub agenta AI.
-              </p>
+                {__t('brak-zadan-cron-utworz-harmonogram-tjlsqf')}</p>
             ) : (
               <div className="divide-y divide-line">
                 {cronJobs.map((job) => (
@@ -331,14 +331,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         <Clock className="w-3.5 h-3.5 text-muted-ink shrink-0" />
                         <span className="text-xs font-semibold">{job.name}</span>
                         <span className={`text-[11px] font-mono ${job.enabled ? 'text-ok' : 'text-muted-ink'}`}>
-                          {job.enabled ? 'aktywny' : 'wstrzymany'}
+                          {job.enabled ? __t('aktywny-tu7p0i') : __t('wstrzymany-0exgjr')}
                         </span>
                       </div>
                       <p className="text-[11px] font-mono tabular-nums text-muted-ink">
-                        Harmonogram: {job.cronExpr || `co ${job.intervalMinutes} min`} · Cel: {job.actionType === 'mcp_tool' ? job.toolName : 'agent_run'} · Wykonań: {job.runCount}
+                        {__t('harmonogram-6rib7q')}{' '}{job.cronExpr || __t('co-0-min-93il8t', { 0: job.intervalMinutes })} {__t('cel-nbq6ds')}{' '}{job.actionType === 'mcp_tool' ? job.toolName : 'agent_run'} {__t('wykonan-g7d6i3')}{' '}{job.runCount}
                       </p>
                       <p className="text-[11px] font-mono tabular-nums text-muted-ink">
-                        Następne: {formatTimestamp(job.nextRunAt)} · Ostatnie: {formatTimestamp(job.lastRunAt)} ({job.lastStatus})
+                        {__t('nastepne-pgi96n')}{' '}{formatTimestamp(job.nextRunAt)} {__t('ostatnie-m9bsxb')}{' '}{formatTimestamp(job.lastRunAt)} ({job.lastStatus})
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -349,7 +349,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                       >
                         <Play className="w-3 h-3" />
-                        <span>Uruchom</span>
+                        <span>{__t('uruchom-uzlkvi')}</span>
                       </button>
                       <button
                         type="button"
@@ -357,14 +357,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         onClick={() => void handleToggleCron(job)}
                         className="px-2.5 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                       >
-                        {job.enabled ? 'Pauza' : 'Wznów'}
+                        {job.enabled ? 'Pauza' : __t('wznow-wwfy5c')}
                       </button>
                       <button
                         type="button"
                         disabled={busy === job.id}
                         onClick={() => void handleDeleteCron(job.id)}
                         className="p-1.5 rounded border border-line text-danger hover:bg-danger-soft cursor-pointer"
-                        aria-label={`Usuń zadanie ${job.name}`}
+                        aria-label={__t('usun-zadanie-0-boaaao', { 0: job.name })}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -379,25 +379,23 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             onSubmit={(e) => void handleCreateCron(e)}
             className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-3"
           >
-            <h3 className="text-sm font-semibold">Nowe zadanie cykliczne</h3>
+            <h3 className="text-sm font-semibold">{__t('nowe-zadanie-cykliczne-7s3hue')}</h3>
             <div>
               <label htmlFor="cron-name" className="block text-xs text-ink mb-1">
-                Nazwa zadania
-              </label>
+                {__t('nazwa-zadania-laqumc')}</label>
               <input
                 id="cron-name"
                 required
                 value={cronName}
                 onChange={(e) => setCronName(e.target.value)}
-                placeholder="np. Audyt repozytorium co godzinę"
+                placeholder={__t('np-audyt-repozytorium-co-godzine-xafd5h')}
                 className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="cron-interval" className="block text-xs text-ink mb-1">
-                  Interwał (minuty)
-                </label>
+                  {__t('interwal-minuty-8tol94')}</label>
                 <input
                   id="cron-interval"
                   type="number"
@@ -410,8 +408,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               </div>
               <div>
                 <label htmlFor="cron-expr" className="block text-xs text-ink mb-1">
-                  Lub wyrażenie cron (5 pól)
-                </label>
+                  {__t('lub-wyrazenie-cron-5-pol-2lobsp')}</label>
                 <input
                   id="cron-expr"
                   value={cronExpr}
@@ -431,15 +428,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                 onChange={(e) => setCronActionType(e.target.value as 'mcp_tool' | 'agent_run')}
                 className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
               >
-                <option value="mcp_tool">Wywołanie narzędzia MCP</option>
-                <option value="agent_run">Uruchomienie agenta AI (Gemini)</option>
+                <option value="mcp_tool">{__t('wywolanie-narzedzia-mcp-chb4ka')}</option>
+                <option value="agent_run">{__t('uruchomienie-agenta-ai-gemini-qlp4ns')}</option>
               </select>
             </div>
             {cronActionType === 'mcp_tool' ? (
               <div>
                 <label htmlFor="cron-tool" className="block text-xs text-ink mb-1">
-                  Nazwa narzędzia MCP
-                </label>
+                  {__t('nazwa-narzedzia-mcp-voeumm')}</label>
                 <input
                   id="cron-tool"
                   required
@@ -451,15 +447,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             ) : (
               <div>
                 <label htmlFor="cron-prompt" className="block text-xs text-ink mb-1">
-                  Prompt dla agenta
-                </label>
+                  {__t('prompt-dla-agenta-8w5na0')}</label>
                 <textarea
                   id="cron-prompt"
                   required
                   rows={3}
                   value={cronPrompt}
                   onChange={(e) => setCronPrompt(e.target.value)}
-                  placeholder="Sprawdź status Git i zaktualizuj otwarte zadania…"
+                  placeholder={__t('sprawdz-status-git-i-zaktualizuj-dkewvt')}
                   className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
@@ -470,7 +465,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Dodaj harmonogram</span>
+              <span>{__t('dodaj-harmonogram-frj8ss')}</span>
             </button>
           </form>
         </div>
@@ -504,12 +499,11 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
 
             <section className="bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-5 py-3.5 border-b border-line">
-                <h3 className="text-sm font-semibold">Aktywne punkty wejścia webhooków</h3>
+                <h3 className="text-sm font-semibold">{__t('aktywne-punkty-wejscia-webhookow-5r392s')}</h3>
               </div>
               {webhooks.length === 0 ? (
                 <p className="p-6 text-xs text-muted-ink">
-                  Brak skonfigurowanych webhooków. Utwórz webhook po prawej stronie, aby zewnętrzne systemy mogły wyzwalać narzędzia MCP lub agenta.
-                </p>
+                  {__t('brak-skonfigurowanych-webhookow-utworz-webhook-w74vi2')}</p>
               ) : (
                 <div className="divide-y divide-line">
                   {webhooks.map((wh) => (
@@ -523,7 +517,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                           POST /api/hooks/{wh.slug}
                         </p>
                         <p className="text-[11px] font-mono tabular-nums text-muted-ink">
-                          Cel: {wh.actionType === 'mcp_tool' ? wh.toolName : 'agent_run'} · Wywołań: {wh.triggerCount} · Prefiks tokenu: {wh.secretPrefix}… · Ostatnie: {formatTimestamp(wh.lastTriggeredAt)}
+                          {__t('cel-4sqann')}{' '}{wh.actionType === 'mcp_tool' ? wh.toolName : 'agent_run'} {__t('wywolan-5czz8r')}{' '}{wh.triggerCount} · Prefiks tokenu: {wh.secretPrefix}{__t('ostatnie-830p8d')}{' '}{formatTimestamp(wh.lastTriggeredAt)}
                         </p>
                       </div>
                       <button
@@ -531,7 +525,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         disabled={busy === wh.id}
                         onClick={() => void handleDeleteWebhook(wh.id)}
                         className="p-1.5 rounded border border-line text-danger hover:bg-danger-soft cursor-pointer"
-                        aria-label={`Usuń webhook ${wh.name}`}
+                        aria-label={__t('usun-webhook-0-9mrfbj', { 0: wh.name })}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -546,12 +540,11 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             onSubmit={(e) => void handleCreateWebhook(e)}
             className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-3"
           >
-            <h3 className="text-sm font-semibold">Nowy przychodzący webhook</h3>
+            <h3 className="text-sm font-semibold">{__t('nowy-przychodzacy-webhook-2sm45d')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="wh-name" className="block text-xs text-ink mb-1">
-                  Nazwa
-                </label>
+                  {__t('nazwa-ofkwym')}</label>
                 <input
                   id="wh-name"
                   required
@@ -585,15 +578,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                 onChange={(e) => setWhActionType(e.target.value as 'mcp_tool' | 'agent_run')}
                 className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
               >
-                <option value="mcp_tool">Wywołanie narzędzia MCP</option>
-                <option value="agent_run">Uruchomienie agenta AI</option>
+                <option value="mcp_tool">{__t('wywolanie-narzedzia-mcp-chb4ka')}</option>
+                <option value="agent_run">{__t('uruchomienie-agenta-ai-jbkzo2')}</option>
               </select>
             </div>
             {whActionType === 'mcp_tool' ? (
               <div>
                 <label htmlFor="wh-tool" className="block text-xs text-ink mb-1">
-                  Nazwa narzędzia MCP
-                </label>
+                  {__t('nazwa-narzedzia-mcp-voeumm')}</label>
                 <input
                   id="wh-tool"
                   required
@@ -605,7 +597,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             ) : (
               <div>
                 <label htmlFor="wh-prompt" className="block text-xs text-ink mb-1">
-                  Szablon promptu (użyj {'{{payload}}'})
+                  {__t('szablon-promptu-uzyj-i7eo2z')}{' '}{'{{payload}}'})
                 </label>
                 <textarea
                   id="wh-prompt"
@@ -632,20 +624,20 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
       {tab === 'history' && (
         <section className="bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-5 py-3.5 border-b border-line">
-            <h3 className="text-sm font-semibold">Historia uruchomień automatyzacji</h3>
+            <h3 className="text-sm font-semibold">{__t('historia-uruchomien-automatyzacji-uujfk2')}</h3>
           </div>
           {executions.length === 0 ? (
-            <p className="p-6 text-xs text-muted-ink">Brak zarejestrowanych wykonań cron lub webhooków.</p>
+            <p className="p-6 text-xs text-muted-ink">{__t('brak-zarejestrowanych-wykonan-cron-lub-kr793r')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-line text-muted-ink">
-                    <th className="py-2.5 px-5 font-medium">Źródło</th>
-                    <th className="py-2.5 px-4 font-medium">Status</th>
-                    <th className="py-2.5 px-4 font-medium">Podsumowanie</th>
-                    <th className="py-2.5 px-4 font-medium text-right">Czas</th>
-                    <th className="py-2.5 px-5 font-medium text-right">Data</th>
+                    <th className="py-2.5 px-5 font-medium">{__t('zrodlo-xcky0e')}</th>
+                    <th className="py-2.5 px-4 font-medium">{__t('status-03pd73')}</th>
+                    <th className="py-2.5 px-4 font-medium">{__t('podsumowanie-qfyaeg')}</th>
+                    <th className="py-2.5 px-4 font-medium text-right">{__t('czas-xlq0t4')}</th>
+                    <th className="py-2.5 px-5 font-medium text-right">{__t('data-hki9qd')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -677,12 +669,12 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
             <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <Globe className="w-4 h-4 text-accent" />
-                <h3 className="text-sm font-semibold">Silnik Przeglądarki CDP</h3>
+                <h3 className="text-sm font-semibold">{__t('silnik-przegladarki-cdp-iyr63a')}</h3>
               </div>
               <p className="text-xs font-mono text-muted-ink">
-                Status hosta:{' '}
+                {__t('status-hosta-xfcr4o')}{' '}
                 <span className={browserState?.browserAvailable ? 'text-ok' : 'text-warn'}>
-                  {browserState?.browserAvailable ? `dostępny (${browserState.browserVersion ?? browserState.browserCommand})` : 'brak binarium Chromium'}
+                  {browserState?.browserAvailable ? __t('dostepny-0-v6bufa', { 0: browserState.browserVersion ?? browserState.browserCommand }) : __t('brak-binarium-chromium-bdo1s4')}
                 </span>
               </p>
               {browserState?.browserHint && (
@@ -691,8 +683,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
 
               <form onSubmit={(e) => void handleStartBrowserSession(e)} className="pt-2 space-y-2.5">
                 <label htmlFor="cdp-url" className="block text-xs text-ink">
-                  Otwórz nową interaktywną sesję (http/https)
-                </label>
+                  {__t('otworz-nowa-interaktywna-sesje-http-8q3mhn')}</label>
                 <div className="flex gap-2">
                   <input
                     id="cdp-url"
@@ -715,10 +706,10 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
 
             <section className="bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-5 py-3.5 border-b border-line">
-                <h3 className="text-sm font-semibold">Aktywne sesje ({browserState?.sessions.length ?? 0})</h3>
+                <h3 className="text-sm font-semibold">{__t('aktywne-sesje-fi7niy')}{browserState?.sessions.length ?? 0})</h3>
               </div>
               {(browserState?.sessions.length ?? 0) === 0 ? (
-                <p className="p-5 text-xs text-muted-ink">Brak otwartych sesji przeglądarki.</p>
+                <p className="p-5 text-xs text-muted-ink">{__t('brak-otwartych-sesji-przegladarki-39brvu')}</p>
               ) : (
                 <div className="divide-y divide-line">
                   {browserState!.sessions.map((s) => (
@@ -732,8 +723,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                         onClick={() => void handleCloseBrowserSession(s.id)}
                         className="px-2.5 py-1 text-[11px] rounded border border-danger text-danger cursor-pointer"
                       >
-                        Zamknij
-                      </button>
+                        {__t('zamknij-0pdbt5')}</button>
                     </div>
                   ))}
                 </div>
@@ -744,8 +734,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
           <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
             {!activeSnapshot ? (
               <p className="text-xs text-muted-ink">
-                Uruchom sesję przeglądarki po lewej stronie lub wywołaj narzędzie <code className="font-mono">browser_session_start</code>, aby klikać elementy, wypełniać formularze i analizować strukturę DOM.
-              </p>
+                {__t('uruchom-sesje-przegladarki-po-lewej-s4u3mq')}{' '}<code className="font-mono">browser_session_start</code>{__t('aby-klikac-elementy-wypelniac-formularze-952e3f')}{' '}</p>
             ) : (
               <>
                 <div className="pb-3 border-b border-line">
@@ -784,16 +773,14 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     onClick={() => void handleBrowserAction('type')}
                     className="px-3 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                   >
-                    Wpisz tekst
-                  </button>
+                    {__t('wpisz-tekst-e1cg2r')}</button>
                   <button
                     type="button"
                     disabled={Boolean(busy)}
                     onClick={() => void handleBrowserAction('inspect')}
                     className="px-3 py-1.5 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                   >
-                    Odśwież DOM
-                  </button>
+                    {__t('odswiez-dom-x6ap1m')}</button>
                 </div>
 
                 <div className="space-y-1.5">

@@ -344,6 +344,16 @@ export default function App() {
     setMobileMenuOpen(false)
   }
 
+  // Some label tables are built once per load (module-level `__t` calls), so a
+  // switch saves the language and starts a fresh load instead of leaving those
+  // labels in the old language.
+  function selectLang(next: Lang) {
+    if (next === lang) return
+    saveLang(next)
+    setLangState(next)
+    window.location.reload()
+  }
+
   function triggerGlobalSync() {
     setRefreshSignal((s) => s + 1)
     void fetchOverview()
@@ -394,7 +404,7 @@ export default function App() {
       <AuthGate
         status={authStatus}
         lang={lang}
-        onSelectLang={setLangState}
+        onSelectLang={selectLang}
         onAuthenticated={handleAuthenticated}
       />
     )
@@ -755,7 +765,7 @@ export default function App() {
           theme={theme}
           lang={lang}
           onSelect={setTheme}
-          onSelectLang={setLangState}
+          onSelectLang={selectLang}
           onClose={() => setSettingsOpen(false)}
         />
 

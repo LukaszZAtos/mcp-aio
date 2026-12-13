@@ -2240,8 +2240,7 @@ export function DojoRunsView({
               <div className="bg-surface border border-line rounded-lg overflow-hidden">
                 <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-ink">
-                    Zestawienie Krok po Kroku (Przebieg A vs Przebieg B)
-                  </h3>
+                    {__t('zestawienie-krok-po-kroku-przebieg-r1le5o')}</h3>
                   <span className="text-xs font-mono tabular-nums text-muted-ink">
                     {__t('wyrownane-kroki-g31k3l')}{' '}{deltas.stepByStepAlignment.length}
                   </span>
@@ -3262,7 +3261,7 @@ export function DojoRunsView({
                           >
                             <div className="md:col-span-3">
                               <label className="block text-[10px] font-mono text-muted-ink mb-0.5">
-                                Krok #{idx + 1} {__t('tytul-fazy-a3j307')}{' '}</label>
+                                {__t('krok-d5oxt3')}{idx + 1} {__t('tytul-fazy-a3j307')}{' '}</label>
                               <input
                                 type="text"
                                 value={step.phaseTitle}
@@ -3502,7 +3501,7 @@ export function DojoRunsView({
                             <div key={step.stepOrder} className="p-3.5 space-y-1.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-xs font-semibold text-ink">
-                                  Krok {step.stepOrder}: {step.phaseTitle}
+                                  {__t('krok-7keyi2')}{' '}{step.stepOrder}: {step.phaseTitle}
                                 </span>
                                 <span className="text-[11px] font-mono text-accent">
                                   {__t('narzedzie-ix3cyn')}{' '}{step.recommendedTool}
@@ -4989,7 +4988,7 @@ export function DojoRunsView({
                                       type="button"
                                       onClick={() =>
                                         setEvidenceSubject({
-                                          title: `Krok #${step.index}: ${step.title}`,
+                                          title: __t('krok-0-1-wiau9c', { 0: step.index, 1: step.title }),
                                           sessionId: selectedDetail.run.sessionId,
                                           traceId: step.traceId ?? correlatedTrace?.id ?? null,
                                           trace: correlatedTrace,

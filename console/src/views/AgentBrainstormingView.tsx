@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Activity,
   ArrowRight,
@@ -205,7 +206,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       setError(
         err instanceof Error
           ? err.message
-          : 'Nie udało się załadować tablic Agent Brainstorming.',
+          : __t('nie-udalo-sie-zaladowac-tablic-tpfobm'),
       )
     } finally {
       setLoading(false)
@@ -472,13 +473,13 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       const fromNote = activeBoard.stickyNotes.find((n) => n.id === fromNoteId)
       const toNote = activeBoard.stickyNotes.find((n) => n.id === toNoteId)
       setFeedback(
-        `Połączono węzły (@${fromNote?.agentId ?? fromNoteId} → @${toNote?.agentId ?? toNoteId}) i uruchomiono animację strumienia komunikatów A2A w czasie rzeczywistym.`,
+        __t('polaczono-wezly-0-1-i-bjknuu', { 0: fromNote?.agentId ?? fromNoteId, 1: toNote?.agentId ?? toNoteId }),
       )
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Nie udało się utworzyć połączenia i uruchomić ścieżki routingu.',
+          : __t('nie-udalo-sie-utworzyc-polaczenia-uel6dd'),
       )
     } finally {
       setPulsingRoute(false)
@@ -506,12 +507,12 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       setLiveRoutingAnimated(true)
       if (action === 'broadcast_full_wave') {
         setFeedback(
-          `Rozgłoszono pełną falę routingu A2A (${res.telemetry.activeInTransitPacketsCount} aktywnych pakietów w locie, średnie opóźnienie ${res.telemetry.avgHopLatencyMs} ms).`,
+          __t('rozgloszono-pelna-fale-routingu-a2a-rwfggz', { 0: res.telemetry.activeInTransitPacketsCount, 1: res.telemetry.avgHopLatencyMs }),
         )
       }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Nie udało się wyzwolić impulsu routingu A2A.',
+        err instanceof Error ? err.message : __t('nie-udalo-sie-wyzwolic-impulsu-0uhi7l'),
       )
     } finally {
       setPulsingRoute(false)
@@ -535,9 +536,9 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       setNewBoardName('')
       setNewBoardDesc('')
       setShowNewBoardForm(false)
-      setFeedback(`Utworzono tablicę burzy mózgów "${res.board.name}".`)
+      setFeedback(__t('utworzono-tablice-burzy-mozgow-0-s997a3', { 0: res.board.name }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć tablicy.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-tablicy-un9pxw'))
     }
   }
 
@@ -563,9 +564,9 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       setBoards((prev) => prev.map((b) => (b.id === res.board.id ? res.board : b)))
       setSelectedNoteId(res.note.id)
       setNewNoteTitle('')
-      setFeedback(`Dodano karteczkę strategii "${res.note.title}" na kanwę.`)
+      setFeedback(__t('dodano-karteczke-strategii-0-na-qyg11d', { 0: res.note.title }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się dodać karteczki.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-dodac-karteczki-et6rwe'))
     }
   }
 
@@ -597,9 +598,9 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       )
       setBoards((prev) => prev.map((b) => (b.id === res.board.id ? res.board : b)))
       void loadRoutingTelemetry(activeBoard.id)
-      setFeedback(`Zapisano zmiany w karteczce "${res.note.title}".`)
+      setFeedback(__t('zapisano-zmiany-w-karteczce-0-taepmh', { 0: res.note.title }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać zmian w karteczce.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-zmian-q5a3k0'))
     }
   }
 
@@ -616,9 +617,9 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
         setSelectedNoteId(res.board.stickyNotes[0]?.id ?? null)
       }
       void loadRoutingTelemetry(activeBoard.id)
-      setFeedback('Usunięto karteczkę oraz powiązane strzałki z kanwy.')
+      setFeedback(__t('usunieto-karteczke-oraz-powiazane-strzalki-lxh95z'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć karteczki.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-karteczki-1vth8g'))
     }
   }
 
@@ -631,9 +632,9 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       )
       setBoards((prev) => prev.map((b) => (b.id === res.board.id ? res.board : b)))
       void loadRoutingTelemetry(activeBoard.id)
-      setFeedback('Usunięto strzałkę przepływu.')
+      setFeedback(__t('usunieto-strzalke-przeplywu-f26cbz'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć strzałki.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-strzalki-6efkuw'))
     }
   }
 
@@ -657,13 +658,13 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
       setBoards((prev) => prev.map((b) => (b.id === res.board.id ? res.board : b)))
       await loadData()
       setFeedback(
-        `Zserializowano strategię do Project Orchestrator ("${res.projectName}"): utworzono ${res.serializedQueue.length} zadań w ${res.wavesCount} falach wykonawczych oraz ${res.createdContractsCount} kontraktów handoff.`,
+        __t('zserializowano-strategie-do-project-orchestrator-5atyqh', { 0: res.projectName, 1: res.serializedQueue.length, 2: res.wavesCount, 3: res.createdContractsCount }),
       )
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Nie udało się zserializować tablicy do Orkiestratora Projektów.',
+          : __t('nie-udalo-sie-zserializowac-tablicy-bdcqwi'),
       )
     } finally {
       setSerializing(false)
@@ -682,17 +683,15 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
             <div className="flex items-center gap-2">
               <Network className="w-4 h-4 text-accent" />
               <h2 className="text-sm font-semibold text-ink">
-                Agent Brainstorming — Kanwa Strategii i Animowany Routing Komunikatów A2A w Czasie Rzeczywistym
-              </h2>
+                {__t('agent-brainstorming-kanwa-strategii-i-bhn02e')}</h2>
             </div>
             <p className="text-xs text-muted-ink">
-              Przeciągaj węzły agentów oraz uchwyty portów połączeń (<code className="font-mono">● Port A2A →</code>), aby na żywo tworzyć animowane ścieżki routingu komunikatów, wizualizować pakiety przekazywania kontraktów i serializować graf do Project Orchestrator.
-            </p>
+              {__t('przeciagaj-wezly-agentow-oraz-uchwyty-4ki6f5')}<code className="font-mono">● Port A2A →</code>{__t('aby-na-zywo-tworzyc-animowane-jzf9xd')}{' '}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Wybierz tablicę burzy mózgów"
+              aria-label={__t('wybierz-tablice-burzy-mozgow-hrlqas')}
               value={activeBoard?.id ?? ''}
               onChange={(e) => {
                 setSelectedBoardId(e.target.value)
@@ -704,8 +703,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
             >
               {boards.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name} ({b.stickyNotes.length} karteczek · {b.arrows.length} strzałek)
-                </option>
+                  {b.name} ({b.stickyNotes.length} karteczek · {b.arrows.length} {__t('strzalek-dtu85s')}{' '}</option>
               ))}
             </select>
 
@@ -715,8 +713,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              Nowa tablica
-            </button>
+              {__t('nowa-tablica-c1h8oa')}{' '}</button>
 
             <select
               aria-label="Docelowa misja w Project Orchestrator"
@@ -724,10 +721,10 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               onChange={(e) => setTargetProjectId(e.target.value)}
               className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
             >
-              <option value="new">+ Utwórz nową misję w Orkiestratorze</option>
+              <option value="new">{__t('utworz-nowa-misje-w-orkiestratorze-hn6cbf')}</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
-                  Aktualizuj projekt: {p.name}
+                  {__t('aktualizuj-projekt-9td9wk')}{' '}{p.name}
                 </option>
               ))}
             </select>
@@ -753,22 +750,21 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               type="text"
               value={newBoardName}
               onChange={(e) => setNewBoardName(e.target.value)}
-              placeholder="Nazwa nowej tablicy strategii…"
+              placeholder={__t('nazwa-nowej-tablicy-strategii-o77xf5')}
               className="px-2.5 py-1.5 rounded border border-line bg-surface min-w-[220px]"
             />
             <input
               type="text"
               value={newBoardDesc}
               onChange={(e) => setNewBoardDesc(e.target.value)}
-              placeholder="Cel strategii wieloagentowej (opcjonalnie)…"
+              placeholder={__t('cel-strategii-wieloagentowej-opcjonalnie-nrmpr0')}
               className="flex-1 min-w-[240px] px-2.5 py-1.5 rounded border border-line bg-surface"
             />
             <button
               type="submit"
               className="px-3 py-1.5 rounded bg-ok hover:bg-ok text-on-accent font-medium cursor-pointer"
             >
-              Utwórz tablicę
-            </button>
+              {__t('utworz-tablice-1d05z6')}</button>
           </form>
         )}
       </section>
@@ -792,7 +788,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 onClick={() => onNavigate('orchestrator')}
                 className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
               >
-                Otwórz Orkiestrator Projektów <ArrowRight className="w-3.5 h-3.5" />
+                {__t('otworz-orkiestrator-projektow-fbj3yo')}{' '}<ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
             <button
@@ -817,30 +813,29 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               </span>
               <span className="text-muted-ink">·</span>
               <span className="font-mono tabular-nums text-muted-ink">
-                Węzły: {activeBoard?.stickyNotes.length ?? 0} · Ścieżki A2A:{' '}
+                {__t('wezly-wrjyei')}{' '}{activeBoard?.stickyNotes.length ?? 0} {__t('sciezki-a2a-5ac377')}{' '}
                 {activeBoard?.arrows.length ?? 0}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="arrow-kind-select" className="text-muted-ink">
-                Protokół połączenia:
-              </label>
+                {__t('protokol-polaczenia-1we4nl')}</label>
               <select
                 id="arrow-kind-select"
                 value={arrowKindToCreate}
                 onChange={(e) => setArrowKindToCreate(e.target.value as BrainstormingArrowKind)}
                 className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
               >
-                <option value="contract_handoff">contract_handoff (kontrakt danych)</option>
-                <option value="dependency">dependency (kolejność wykonania)</option>
-                <option value="verification_gate">verification_gate (bramka QA)</option>
+                <option value="contract_handoff">{__t('contract-handoff-kontrakt-danych-xbfl7o')}</option>
+                <option value="dependency">{__t('dependency-kolejnosc-wykonania-ugy82g')}</option>
+                <option value="verification_gate">{__t('verification-gate-bramka-qa-asvs0b')}</option>
               </select>
               <input
                 type="text"
                 value={arrowLabelInput}
                 onChange={(e) => setArrowLabelInput(e.target.value)}
-                placeholder="Etykieta ścieżki (opcjonalnie)…"
+                placeholder={__t('etykieta-sciezki-opcjonalnie-nqohyy')}
                 className="px-2 py-1 text-xs rounded bg-raised border border-line w-44"
               />
             </div>
@@ -855,7 +850,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               </span>
               <span className="text-muted-ink">·</span>
               <span className="font-mono tabular-nums text-ink">
-                Aktywny skok:{' '}
+                {__t('aktywny-skok-lf92ec')}{' '}
                 <strong>
                   #{routingTelemetry ? routingTelemetry.activeHopCursor + 1 : 1}/
                   {Math.max(1, activeBoard?.arrows.length ?? 1)}
@@ -867,7 +862,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               </span>
               <span className="text-muted-ink">·</span>
               <span className="font-mono tabular-nums text-muted-ink">
-                Śr. RTT: {routingTelemetry?.avgHopLatencyMs ?? 19} ms ·{' '}
+                {__t('sr-rtt-kd41eb')}{' '}{routingTelemetry?.avgHopLatencyMs ?? 19} ms ·{' '}
                 {routingTelemetry?.totalRoutedTokens ?? 0} tok
               </span>
             </div>
@@ -887,7 +882,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 ) : (
                   <Play className="w-3 h-3" />
                 )}
-                <span>{liveRoutingAnimated ? 'Animacja: WŁ.' : 'Animacja: WYŁ.'}</span>
+                <span>{liveRoutingAnimated ? __t('animacja-wl-2sd5hb') : __t('animacja-wyl-yszuns')}</span>
               </button>
 
               <button
@@ -907,7 +902,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 text-[11px] font-medium cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Activity className="w-3 h-3" />
-                <span>Rozgłoś falę A2A</span>
+                <span>{__t('rozglos-fale-a2a-u024k5')}</span>
               </button>
 
               <button
@@ -929,15 +924,11 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               <span>
                 {draggingConnection ? (
                   <>
-                    Przeciąganie połączenia A2A z węzła{' '}
-                    <code className="font-mono">@{draggingConnection.fromAgentId}</code> — upuść
-                    kursor na docelowym węźle agenta, aby utworzyć animowaną ścieżkę routingu
-                    komunikatów.
-                  </>
+                    {__t('przeciaganie-polaczenia-a2a-z-wezla-doxvha')}{' '}
+                    <code className="font-mono">@{draggingConnection.fromAgentId}</code> {__t('upusc-kursor-na-docelowym-wezle-f2gy44')}{' '}</>
                 ) : (
                   <>
-                    Tryb łączenia strzałką: kliknij docelową karteczkę na kanwie, do której ma
-                    prowadzić ścieżka z <code className="font-mono">{connectingFromNoteId}</code>.
+                    {__t('tryb-laczenia-strzalka-kliknij-docelowa-lgqw98')}{' '}<code className="font-mono">{connectingFromNoteId}</code>.
                   </>
                 )}
               </span>
@@ -949,8 +940,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 }}
                 className="underline font-medium cursor-pointer"
               >
-                Anuluj łączenie
-              </button>
+                {__t('anuluj-laczenie-rsuwyh')}</button>
             </div>
           )}
 
@@ -963,7 +953,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               onMouseUp={() => void handleCanvasMouseUp()}
               onMouseLeave={() => void handleCanvasMouseUp()}
               className="w-full max-w-full h-auto select-none block"
-              aria-label="Kanwa Agent Brainstorming z animowanym routingiem komunikatów między agentami"
+              aria-label={__t('kanwa-agent-brainstorming-z-animowanym-1hwm89')}
             >
               <defs>
                 <pattern
@@ -1180,7 +1170,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                         <button
                           type="button"
                           onClick={() => void handleDeleteArrow(arrow.id)}
-                          title="Usuń ścieżkę routingu"
+                          title={__t('usun-sciezke-routingu-ceaol1')}
                           className="text-muted-ink hover:text-danger shrink-0 cursor-pointer"
                         >
                           ×
@@ -1292,7 +1282,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
                           <span className={`font-semibold truncate ${style.accentText}`}>
-                            Fala #{waveInfo?.wave ?? 1} · Kolejka #{waveInfo?.order ?? 1}
+                            Fala #{waveInfo?.wave ?? 1} {__t('kolejka-wopa02')}{waveInfo?.order ?? 1}
                           </span>
                         </div>
 
@@ -1306,7 +1296,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                                 prev === note.id ? null : note.id,
                               )
                             }}
-                            title="Przeciągnij uchwyt portu na inną karteczkę lub kliknij, aby połączyć ścieżką routingu A2A"
+                            title={__t('przeciagnij-uchwyt-portu-na-inna-c9ir8x')}
                             className={`px-1.5 py-0.5 rounded border text-[10px] font-medium cursor-crosshair ${
                               isConnectingSource
                                 ? 'bg-accent text-on-accent border-accent'
@@ -1314,7 +1304,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                             }`}
                           >
                             <Link2 className="w-3 h-3 inline mr-0.5" />
-                            {isConnectingSource ? 'Upuść na cel…' : 'Port A2A →'}
+                            {isConnectingSource ? __t('upusc-na-cel-ls0xg0') : 'Port A2A →'}
                           </button>
                           <button
                             type="button"
@@ -1322,7 +1312,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                               e.stopPropagation()
                               void handleDeleteNote(note.id)
                             }}
-                            title="Usuń karteczkę"
+                            title={__t('usun-karteczke-frwbf8')}
                             className="p-0.5 text-muted-ink hover:text-danger cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -1362,12 +1352,11 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 <span className="font-semibold text-ink flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5 text-accent" />
                   <span>
-                    Strumień Pakietów Routingu Komunikatów A2A ({routingTelemetry.activePackets.length})
+                    {__t('strumien-pakietow-routingu-komunikatow-a2a-7e19k2')}{routingTelemetry.activePackets.length})
                   </span>
                 </span>
                 <span className="font-mono text-muted-ink">
-                  Przeciągnij przycisk „Port A2A →” między dwoma węzłami, aby utworzyć nową animowaną ścieżkę
-                </span>
+                  {__t('przeciagnij-przycisk-port-a2a-miedzy-uw53pm')}</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 {routingTelemetry.activePackets.slice(0, 4).map((pkt) => (
@@ -1410,13 +1399,12 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
           <div className="px-5 py-2.5 border-t border-line bg-raised/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-ink">
             <span className="inline-flex items-center gap-1.5">
               <Move className="w-3.5 h-3.5" />
-              Przeciągaj węzły po kanwie · Przeciągnij uchwyt „Port A2A →” z węzła źródłowego na docelowy, aby animować połączenie i routing komunikatów.
-            </span>
+              {__t('przeciagaj-wezly-po-kanwie-przeciagnij-b0wp4y')}{' '}</span>
             <span className="font-mono">
-              Ostatnia serializacja:{' '}
+              {__t('ostatnia-serializacja-j0lbuw')}{' '}
               {activeBoard?.lastSerializedAt
                 ? formatTimestamp(activeBoard.lastSerializedAt)
-                : 'jeszcze nie wykonano'}
+                : __t('jeszcze-nie-wykonano-fy1cqx')}
             </span>
           </div>
         </section>
@@ -1427,8 +1415,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
           <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
             <h3 className="text-sm font-semibold flex items-center gap-2">
               <Plus className="w-4 h-4 text-accent" />
-              Dodaj nowy węzeł agenta (Sticky Note)
-            </h3>
+              {__t('dodaj-nowy-wezel-agenta-sticky-on57k9')}{' '}</h3>
 
             <form onSubmit={(e) => void handleAddStickyNote(e)} className="space-y-3 text-xs">
               <div>
@@ -1436,14 +1423,13 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                   htmlFor="new-note-title"
                   className="block text-[11px] font-medium text-ink mb-1"
                 >
-                  Tytuł kroku strategii
-                </label>
+                  {__t('tytul-kroku-strategii-5uybvz')}</label>
                 <input
                   id="new-note-title"
                   type="text"
                   value={newNoteTitle}
                   onChange={(e) => setNewNoteTitle(e.target.value)}
-                  placeholder="Np. 5. Walidacja regresji kontraktów API"
+                  placeholder={__t('np-5-walidacja-regresji-kontraktow-kcu5ap')}
                   className="w-full px-2.5 py-1.5 rounded-md bg-raised border border-line"
                 />
               </div>
@@ -1469,8 +1455,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     htmlFor="new-note-role"
                     className="block text-[11px] font-medium text-ink mb-1"
                   >
-                    Rola w strumieniu
-                  </label>
+                    {__t('rola-w-strumieniu-lve4sp')}</label>
                   <input
                     id="new-note-role"
                     type="text"
@@ -1495,11 +1480,11 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     onChange={(e) => setNewNoteColor(e.target.value as StickyNoteColor)}
                     className="w-full px-2.5 py-1.5 rounded-md bg-raised border border-line"
                   >
-                    <option value="amber">amber (żółty)</option>
-                    <option value="sky">sky (błękitny)</option>
+                    <option value="amber">{__t('amber-zolty-7owngt')}</option>
+                    <option value="sky">{__t('sky-blekitny-vz6dl5')}</option>
                     <option value="emerald">emerald (zielony)</option>
                     <option value="violet">violet (fioletowy)</option>
-                    <option value="rose">rose (różowy)</option>
+                    <option value="rose">{__t('rose-rozowy-9vzfwj')}</option>
                     <option value="slate">slate (szary)</option>
                   </select>
                 </div>
@@ -1508,8 +1493,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     htmlFor="new-note-priority"
                     className="block text-[11px] font-medium text-ink mb-1"
                   >
-                    Priorytet zadania
-                  </label>
+                    {__t('priorytet-zadania-9y7iid')}</label>
                   <select
                     id="new-note-priority"
                     value={newNotePriority}
@@ -1529,8 +1513,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                 className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md bg-raised text-on-accent hover:opacity-90 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Umieść węzeł na kanwie
-              </button>
+                {__t('umiesc-wezel-na-kanwie-y45lu8')}{' '}</button>
             </form>
           </section>
 
@@ -1538,13 +1521,11 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
           <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
             <h3 className="text-sm font-semibold flex items-center gap-2">
               <Layers className="w-4 h-4 text-warn" />
-              Inspektor wybranego węzła
-            </h3>
+              {__t('inspektor-wybranego-wezla-gt64kp')}{' '}</h3>
 
             {!selectedNote ? (
               <p className="text-xs text-muted-ink">
-                Kliknij dowolny węzeł na kanwie, aby edytować jego cel, izolację ścieżek zapisu (ownedPaths) i budżet tokenów.
-              </p>
+                {__t('kliknij-dowolny-wezel-na-kanwie-ntzomu')}</p>
             ) : (
               <form onSubmit={(e) => void handleSaveNoteInspector(e)} className="space-y-3 text-xs">
                 <div>
@@ -1552,8 +1533,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     htmlFor="edit-note-title"
                     className="block text-[11px] font-medium text-ink mb-1"
                   >
-                    Tytuł kroku
-                  </label>
+                    {__t('tytul-kroku-df95bj')}</label>
                   <input
                     id="edit-note-title"
                     type="text"
@@ -1568,8 +1548,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     htmlFor="edit-note-obj"
                     className="block text-[11px] font-medium text-ink mb-1"
                   >
-                    Szczegółowy cel dla agenta
-                  </label>
+                    {__t('szczegolowy-cel-dla-agenta-lh59yy')}</label>
                   <textarea
                     id="edit-note-obj"
                     rows={3}
@@ -1617,8 +1596,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     htmlFor="edit-note-paths"
                     className="block text-[11px] font-medium text-ink mb-1"
                   >
-                    Ścieżki wyłącznego zapisu (ownedPaths, po przecinku)
-                  </label>
+                    {__t('sciezki-wylacznego-zapisu-ownedpaths-po-21czhl')}</label>
                   <input
                     id="edit-note-paths"
                     type="text"
@@ -1632,8 +1610,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                   type="submit"
                   className="w-full px-3 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                 >
-                  Zapisz parametry węzła
-                </button>
+                  {__t('zapisz-parametry-wezla-tqyrcs')}</button>
               </form>
             )}
           </section>
@@ -1647,12 +1624,10 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
             <div className="flex items-center gap-2">
               <GitBranch className="w-4 h-4 text-ok" />
               <h3 className="text-sm font-semibold">
-                Zserializowana Kolejka Zadań dla Project Orchestrator (Topologiczne Fale Wykonawcze)
-              </h3>
+                {__t('zserializowana-kolejka-zadan-dla-project-hdpz79')}</h3>
             </div>
             <p className="text-xs text-muted-ink">
-              Wynik konwersji grafu węzłów i ścieżek routingu na uporządkowane strumienie robocze (
-              <code className="font-mono">AgentWorkstream</code>), kontrakty przekazania oraz zadania w{' '}
+              {__t('wynik-konwersji-grafu-wezlow-i-o6j8u2')}{' '}<code className="font-mono">AgentWorkstream</code>{__t('kontrakty-przekazania-oraz-zadania-w-l0r278')}{' '}
               <code className="font-mono">TaskStore</code>
             </p>
           </div>
@@ -1664,27 +1639,25 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-accent" />
-              Przejdź do widoku Project Orchestrator
-            </button>
+              {__t('przejdz-do-widoku-project-orchestrator-c4ntz3')}{' '}</button>
           )}
         </div>
 
         {displayedQueue.length === 0 ? (
           <div className="p-6 text-xs text-muted-ink">
-            Ta tablica nie została jeszcze zserializowana. Kliknij przycisk{' '}
-            <strong>„Serializuj do Kolejki Project Orchestrator”</strong> w górnym pasku, aby przekształcić węzły i ścieżki routingu w aktywne strumienie robocze i zadania.
-          </div>
+            {__t('ta-tablica-nie-zostala-jeszcze-pxn5f8')}{' '}
+            <strong>„Serializuj do Kolejki Project Orchestrator”</strong> {__t('w-gornym-pasku-aby-przeksztalcic-vvv1fw')}{' '}</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-line text-muted-ink">
-                  <th className="py-3 px-5 font-medium">Kolejność / Fala</th>
-                  <th className="py-3 px-4 font-medium">Zadanie i cel</th>
-                  <th className="py-3 px-4 font-medium">Agent i rola</th>
-                  <th className="py-3 px-4 font-medium">Zależności i kontrakty wejściowe</th>
-                  <th className="py-3 px-4 font-medium">Blokady ścieżek (ownedPaths)</th>
-                  <th className="py-3 px-5 font-medium text-right">Status w Orkiestratorze</th>
+                  <th className="py-3 px-5 font-medium">{__t('kolejnosc-fala-k6ootw')}</th>
+                  <th className="py-3 px-4 font-medium">{__t('zadanie-i-cel-qjd85a')}</th>
+                  <th className="py-3 px-4 font-medium">{__t('agent-i-rola-kscz8r')}</th>
+                  <th className="py-3 px-4 font-medium">{__t('zaleznosci-i-kontrakty-wejsciowe-far125')}</th>
+                  <th className="py-3 px-4 font-medium">{__t('blokady-sciezek-ownedpaths-je5ygz')}</th>
+                  <th className="py-3 px-5 font-medium text-right">{__t('status-w-orkiestratorze-vpyiuc')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -1715,8 +1688,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                         </div>
                       ) : (
                         <span className="text-ok">
-                          Start równoległy (Fala 1)
-                        </span>
+                          {__t('start-rownolegly-fala-1-jfzj6n')}</span>
                       )}
                       {item.incomingHandoffContracts.length > 0 && (
                         <div className="text-muted-ink">

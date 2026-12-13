@@ -270,7 +270,9 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               onSubmit={handleSavePrompt}
               className="bg-surface border border-line rounded-lg p-5 space-y-3"
             >
-              <h2 className="text-sm font-semibold">{__t('nowy-szablon-promptu-mcp-zmienne-x0htvu')}{' '}{__t('nazwa-rn9dmq')} wykrywane automatycznie)</h2>
+              <h2 className="text-sm font-semibold">
+                {__t('nowy-szablon-promptu-mcp-zmienne-x0htvu')} {__t('wykrywane-automatycznie-auto-7c1m4p')}
+              </h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium mb-1">Slug</label>

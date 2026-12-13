@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Check,
   Code2,
@@ -30,22 +31,22 @@ const NEW_CUSTOM_YAML_TEMPLATE = `# Agent Persona Archetype: Custom Behavioral P
 archetype_name: Performance Refactor Specialist
 slug: performance-refactor-specialist
 category: debugging
-summary: Specjalista optymalizacji ścieżek krytycznych, redukcji alokacji i eliminacji zbędnych wywołań I/O.
-role_directive: Jesteś inżynierem wydajności i profilowania. Przed każdą zmianą zmierz koszt operacji i wskaż wąskie gardło w kodzie lub zapytaniach.
-tone: Analityczny, konkretny, zorientowany na mierzalne metryki (latencja, p95, tokeny)
+summary: Specialist for critical-path optimisation, allocation reduction and removing needless I/O calls.
+role_directive: You are a performance and profiling engineer. Before every change, measure the cost of the operation and point to the bottleneck in the code or the queries.
+tone: Analytical, concrete, focused on measurable metrics (latency, p95, tokens)
 risk_tolerance: conservative
 verification_policy: strict_evidence_first
-tool_usage_strategy: Najpierw odczytaj ślady wykonania i profil modułu, a po zmianie porównaj wynik przed i po optymalizacji.
+tool_usage_strategy: Read the execution traces and the module profile first, then compare the result before and after the optimisation.
 max_steps_hint: 8
 token_budget_hint: 28000
 auto_inject_in_dojo: false
 core_directives:
-  - Wskazuj dokładną złożoność obliczeniową i koszt I/O badanego fragmentu kodu.
-  - Zachowuj 100% kompatybilności wstecznej istniejących kontraktów API i testów.
-  - Dokumentuj uzyskane przyspieszenie lub redukcję rozmiaru kontekstu.
+  - State the exact computational complexity and I/O cost of the code you examine.
+  - Keep 100% backward compatibility with the existing API contracts and tests.
+  - Document the speed-up or the context-size reduction you achieved.
 forbidden_behaviors:
-  - Nie wprowadzaj przedwczesnych mikro-optymalizacji kosztem czytelności architektury.
-  - Nie zmieniaj zachowania biznesowego bez jawnego potwierdzenia w testach.
+  - Do not add premature micro-optimisations at the cost of architectural clarity.
+  - Do not change business behaviour without explicit confirmation in the tests.
 recommended_tool_groups:
   - environment
   - files
@@ -98,7 +99,7 @@ export function AgentPersonaModelerPanel({
         })
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać archetypów Agent Persona Modeler.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-archetypow-u4wmpx'))
     } finally {
       setLoading(false)
     }
@@ -127,7 +128,7 @@ export function AgentPersonaModelerPanel({
     setSelectedSlug('performance-refactor-specialist')
     setYamlDraft(NEW_CUSTOM_YAML_TEMPLATE)
     setAutoInjectDraft(false)
-    setFeedback('Wczytano szablon YAML dla nowego archetypu behawioralnego. Dostosuj pola i kliknij „Skompiluj i zapisz archetyp YAML”.')
+    setFeedback(__t('wczytano-szablon-yaml-dla-nowego-7okwmu'))
     void handleCompilePreview(NEW_CUSTOM_YAML_TEMPLATE)
   }
 
@@ -142,7 +143,7 @@ export function AgentPersonaModelerPanel({
       })
       setLivePreview(preview)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się skompilować podglądu YAML.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-skompilowac-podgladu-1hfwp1'))
     } finally {
       setPreviewBusy(false)
     }
@@ -179,12 +180,10 @@ export function AgentPersonaModelerPanel({
         modifierSha256: res.persona.modifierSha256,
       })
       setFeedback(
-        `Zapisano i skompilowano archetyp YAML "${res.persona.name}" (${res.persona.slug}, SHA-256: ${res.persona.modifierSha256.slice(0, 12)})${
-          res.persona.autoInjectInDojo ? ' — aktywne automatyczne wstrzykiwanie do nowych sesji Dojo.' : '.'
-        }`,
+        __t('zapisano-i-skompilowano-archetyp-yaml-qywyea', { 0: res.persona.name, 1: res.persona.slug, 2: res.persona.modifierSha256.slice(0, 12), 3: res.persona.autoInjectInDojo ? ' — aktywne automatyczne wstrzykiwanie do nowych sesji Dojo.' : '.' }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd zapisu szablonu YAML persony.')
+      setError(err instanceof Error ? err.message : __t('blad-zapisu-szablonu-yaml-persony-u6vf7n'))
     } finally {
       setSaving(false)
     }
@@ -212,11 +211,11 @@ export function AgentPersonaModelerPanel({
       }
       setFeedback(
         nextAutoInject
-          ? `Ustawiono "${res.persona.name}" jako domyślną personę automatycznie wstrzykiwaną do system-promptu wszystkich nowych sesji Dojo.`
-          : `Wyłączono automatyczne wstrzykiwanie persony "${res.persona.name}" w Dojo.`,
+          ? __t('ustawiono-0-jako-domyslna-persone-buiryi', { 0: res.persona.name })
+          : __t('wylaczono-automatyczne-wstrzykiwanie-persony-0-nbdcj9', { 0: res.persona.name }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przełączyć statusu Auto-Inject.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-przelaczyc-statusu-00vdyq'))
     } finally {
       setSaving(false)
     }
@@ -237,9 +236,9 @@ export function AgentPersonaModelerPanel({
       if (fallback) {
         handleSelectArchetype(fallback)
       }
-      setFeedback(`Usunięto niestandardowy archetyp "${persona.name}".`)
+      setFeedback(__t('usunieto-niestandardowy-archetyp-0-d9c5t9', { 0: persona.name }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć archetypu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-archetypu-33s9u9'))
     } finally {
       setSaving(false)
     }
@@ -270,9 +269,8 @@ export function AgentPersonaModelerPanel({
               </h2>
             </div>
             <p className="text-xs text-ink max-w-3xl">
-              Definiuj wysokopoziomowe archetypy zachowania agentów (np. <strong>Conservative Debugger</strong>,{' '}
-              <strong>Creative Prototyper</strong>, <strong>Zero-Trust Security Sentinel</strong>) za pomocą deklaratywnych
-              szablonów YAML. System kompiluje je do deterministycznych modyfikatorów <code>systemInstruction</code> i
+              {__t('definiuj-wysokopoziomowe-archetypy-zachowania-ag-3pqmjx')}{' '}<strong>Conservative Debugger</strong>,{' '}
+              <strong>Creative Prototyper</strong>, <strong>Zero-Trust Security Sentinel</strong>{__t('za-pomoca-deklaratywnych-szablonow-yaml-illa3y')}{' '}<code>systemInstruction</code> i
               automatycznie wstrzykuje do nowych sesji w Poligonie Dojo.
             </p>
           </div>
@@ -284,8 +282,7 @@ export function AgentPersonaModelerPanel({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line bg-surface text-ink hover:bg-raised cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              Nowy archetyp YAML
-            </button>
+              {__t('nowy-archetyp-yaml-mxqm6x')}{' '}</button>
             <button
               type="button"
               onClick={() => void loadPersonas()}
@@ -293,8 +290,7 @@ export function AgentPersonaModelerPanel({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Odśwież
-            </button>
+              {__t('odswiez-rx68qi')}{' '}</button>
           </div>
         </div>
 
@@ -302,14 +298,13 @@ export function AgentPersonaModelerPanel({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-line">
           <div className="p-3 rounded-md bg-raised border border-line">
             <div className="text-[11px] text-muted-ink">
-              Aktywny domyślny modyfikator Dojo (Auto-Inject)
-            </div>
+              {__t('aktywny-domyslny-modyfikator-dojo-auto-duc66o')}</div>
             <div className="text-xs font-semibold text-ink mt-1 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-ok shrink-0" />
               <span>
                 {report?.activeDefaultPersona
                   ? `${report.activeDefaultPersona.name} (${report.activeDefaultPersona.slug})`
-                  : 'Brak aktywnej domyślnej persony'}
+                  : __t('brak-aktywnej-domyslnej-persony-djyban')}
               </span>
             </div>
           </div>
@@ -319,14 +314,13 @@ export function AgentPersonaModelerPanel({
               Zarejestrowane archetypy YAML
             </div>
             <div className="text-sm font-mono font-semibold text-ink mt-1 tabular-nums">
-              {report?.archetypes.length ?? 0} archetypów ({report?.autoInjectEnabledCount ?? 0} auto-inject)
+              {report?.archetypes.length ?? 0} {__t('archetypow-lndspf')}{report?.autoInjectEnabledCount ?? 0} auto-inject)
             </div>
           </div>
 
           <div className="p-3 rounded-md bg-raised border border-line">
             <div className="text-[11px] text-muted-ink">
-              Łączna liczba wstrzyknięć do sesji Dojo
-            </div>
+              {__t('laczna-liczba-wstrzykniec-do-sesji-jqh2qw')}</div>
             <div className="text-sm font-mono font-semibold text-accent mt-1 tabular-nums">
               {report?.totalInjectionsCount ?? 0} sesji agentowych
             </div>
@@ -396,7 +390,7 @@ export function AgentPersonaModelerPanel({
                           )}
                         </div>
                         <div className="text-[11px] font-mono text-muted-ink mt-0.5">
-                          {persona.slug} · ryzyko: {persona.parsedSpec.riskTolerance} · wstrzyknięć:{' '}
+                          {persona.slug} · ryzyko: {persona.parsedSpec.riskTolerance} {__t('wstrzykniec-pkgsvt')}{' '}
                           {persona.injectionsCount}
                         </div>
                         <p className="text-xs text-ink mt-1.5 line-clamp-2">
@@ -408,7 +402,7 @@ export function AgentPersonaModelerPanel({
                         <button
                           type="button"
                           onClick={() => void handleDeletePersona(persona)}
-                          title="Usuń niestandardowy archetyp"
+                          title={__t('usun-niestandardowy-archetyp-51fq6u')}
                           className="p-1 text-muted-ink hover:text-danger cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -427,7 +421,7 @@ export function AgentPersonaModelerPanel({
                             : 'bg-surface text-ink border-line hover:bg-raised'
                         }`}
                       >
-                        {persona.autoInjectInDojo ? 'Domyślny w Dojo (Aktywny)' : 'Ustaw jako Auto-Inject w Dojo'}
+                        {persona.autoInjectInDojo ? __t('domyslny-w-dojo-aktywny-2y6eyd') : __t('ustaw-jako-auto-inject-w-8p7by6')}
                       </button>
 
                       {onApplyPersonaToDojoDraft && (
@@ -437,8 +431,7 @@ export function AgentPersonaModelerPanel({
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-accent hover:bg-accent text-on-accent cursor-pointer"
                         >
                           <Play className="w-3 h-3" />
-                          Użyj w nowym zadaniu Dojo
-                        </button>
+                          {__t('uzyj-w-nowym-zadaniu-dojo-1appk8')}{' '}</button>
                       )}
                     </div>
                   </div>
@@ -461,7 +454,7 @@ export function AgentPersonaModelerPanel({
                   <span>Edytor Szablonu YAML Archetypu Behawioralnego</span>
                 </h3>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  Obsługiwane klucze: <code>archetype_name</code>, <code>slug</code>, <code>category</code>,{' '}
+                  {__t('obslugiwane-klucze-ug5bf9')}{' '}<code>archetype_name</code>, <code>slug</code>, <code>category</code>,{' '}
                   <code>role_directive</code>, <code>tone</code>, <code>risk_tolerance</code>,{' '}
                   <code>verification_policy</code>, <code>core_directives</code>, <code>forbidden_behaviors</code>,{' '}
                   <code>recommended_tool_groups</code>, <code>recommended_skills</code>.
@@ -476,15 +469,14 @@ export function AgentPersonaModelerPanel({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                 >
                   <Code2 className="w-3.5 h-3.5" />
-                  Waliduj i odśwież podgląd promptu
-                </button>
+                  {__t('waliduj-i-odswiez-podglad-promptu-uob1cf')}{' '}</button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  {saving ? 'Kompilacja YAML…' : 'Skompiluj i zapisz archetyp YAML'}
+                  {saving ? 'Kompilacja YAML…' : __t('skompiluj-i-zapisz-archetyp-yaml-38t7y0')}
                 </button>
               </div>
             </div>
@@ -495,7 +487,7 @@ export function AgentPersonaModelerPanel({
                   htmlFor="persona-yaml-editor"
                   className="text-xs font-medium text-ink"
                 >
-                  Definicja YAML ({selectedPersona?.name ?? 'Nowy archetyp'})
+                  Definicja YAML ({selectedPersona?.name ?? __t('nowy-archetyp-bntzqm')})
                 </label>
                 <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
                   <input
@@ -504,7 +496,7 @@ export function AgentPersonaModelerPanel({
                     onChange={(e) => setAutoInjectDraft(e.target.checked)}
                     className="rounded border-line"
                   />
-                  <span>Automatycznie wstrzykuj jako domyślny system-prompt dla nowych sesji Dojo</span>
+                  <span>{__t('automatycznie-wstrzykuj-jako-domyslny-system-nki0js')}</span>
                 </label>
               </div>
 
@@ -532,7 +524,7 @@ export function AgentPersonaModelerPanel({
                           : 'bg-danger-soft text-danger'
                       }`}
                     >
-                      {livePreview.valid ? 'YAML ZWERYFIKOWANY' : 'BŁĄD WALIDACJI YAML'}
+                      {livePreview.valid ? 'YAML ZWERYFIKOWANY' : __t('blad-walidacji-yaml-y8729z')}
                     </span>
                     <span className="text-xs font-semibold text-ink">
                       Skompilowany Modyfikator System-Promptu (wstrzykiwany do Dojo Runner)
@@ -558,8 +550,7 @@ export function AgentPersonaModelerPanel({
                       ) : (
                         <>
                           <Copy className="w-3 h-3" />
-                          Kopiuj System-Prompt
-                        </>
+                          {__t('kopiuj-system-prompt-3srtzp')}{' '}</>
                       )}
                     </button>
                   </div>
@@ -579,18 +570,18 @@ export function AgentPersonaModelerPanel({
 
                 <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink">
                   <span>
-                    Rekomendowane grupy narzędzi:{' '}
+                    {__t('rekomendowane-grupy-narzedzi-az0mik')}{' '}
                     <strong className="font-mono">
-                      {livePreview.parsedSpec.recommendedToolGroups.join(', ') || 'brak'}
+                      {livePreview.parsedSpec.recommendedToolGroups.join(', ') || __t('brak-vgti7p')}
                     </strong>
                   </span>
                   <span>·</span>
                   <span>
-                    Sugerowany limit kroków: <strong className="font-mono">{livePreview.parsedSpec.maxStepsHint}</strong>
+                    {__t('sugerowany-limit-krokow-dsz5zd')}{' '}<strong className="font-mono">{livePreview.parsedSpec.maxStepsHint}</strong>
                   </span>
                   <span>·</span>
                   <span>
-                    Budżet tokenów:{' '}
+                    {__t('budzet-tokenow-11ipb4')}{' '}
                     <strong className="font-mono">
                       {livePreview.parsedSpec.tokenBudgetHint.toLocaleString('pl-PL')}
                     </strong>
@@ -604,16 +595,14 @@ export function AgentPersonaModelerPanel({
           <div className="bg-surface border border-line rounded-lg p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
-                Rejestr Wstrzyknięć System-Promptu do Sesji Dojo ({report?.recentInjectionReceipts.length ?? 0})
+                {__t('rejestr-wstrzykniec-system-promptu-do-h19xvl')}{report?.recentInjectionReceipts.length ?? 0})
               </h3>
               <span className="text-[11px] text-muted-ink">Dowody wykonania (Run ID &amp; SHA-256)</span>
             </div>
 
             {(report?.recentInjectionReceipts ?? []).length === 0 ? (
               <div className="text-xs text-muted-ink py-3">
-                Brak zarejestrowanych wstrzyknięć persony. Uruchom nowe zadanie w Poligonie Dojo, aby zobaczyć ślad
-                automatycznej iniekcji system-promptu.
-              </div>
+                {__t('brak-zarejestrowanych-wstrzykniec-persony-urucho-agvnlg')}</div>
             ) : (
               <div className="space-y-2">
                 {(report?.recentInjectionReceipts ?? []).slice(0, 6).map((rec) => (
@@ -630,7 +619,7 @@ export function AgentPersonaModelerPanel({
                         <span className="font-mono text-[11px] text-muted-ink">Run: {rec.runId}</span>
                       </div>
                       <div className="text-[11px] font-mono text-muted-ink">
-                        Sesja: {rec.sessionId} · Hash promptu: {rec.modifierSha256.slice(0, 12)}
+                        {__t('sesja-bl52wj')}{' '}{rec.sessionId} · Hash promptu: {rec.modifierSha256.slice(0, 12)}
                       </div>
                     </div>
                     <span className="text-[11px] font-mono text-muted-ink">{formatTimestamp(rec.injectedAt)}</span>

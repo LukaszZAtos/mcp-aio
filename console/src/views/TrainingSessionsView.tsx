@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import * as d3 from 'd3'
 import {
   AlertTriangle,
@@ -32,13 +33,13 @@ interface TrainingSessionsViewProps {
 }
 
 const FAILURE_CATEGORY_LABELS: Record<SkillEvolutionCheckpoint['failureCategory'], string> = {
-  budget_steps_exceeded: 'Przekroczony limit kroków (maxSteps)',
-  budget_tokens_exceeded: 'Przekroczony budżet tokenów',
-  timeout_exceeded: 'Przekroczony czas wykonania (timeout)',
-  missing_tool_group: 'Brakująca grupa narzędzi MCP',
-  tool_argument_error: 'Błąd argumentów wywołania narzędzia',
-  hallucinated_path: 'Nieistniejąca ścieżka pliku (ENOENT)',
-  policy_rejection: 'Odrzucenie przez Bramkę Zgód',
+  budget_steps_exceeded: __t('przekroczony-limit-krokow-maxsteps-okcxfj'),
+  budget_tokens_exceeded: __t('przekroczony-budzet-tokenow-4nvi16'),
+  timeout_exceeded: __t('przekroczony-czas-wykonania-timeout-mxri5r'),
+  missing_tool_group: __t('brakujaca-grupa-narzedzi-mcp-lkbs67'),
+  tool_argument_error: __t('blad-argumentow-wywolania-narzedzia-1l1gi0'),
+  hallucinated_path: __t('nieistniejaca-sciezka-pliku-enoent-btcat7'),
+  policy_rejection: __t('odrzucenie-przez-bramke-zgod-b3mo4i'),
 }
 
 export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSessionsViewProps) {
@@ -89,7 +90,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
         return res.sessions[0]?.skillSlug ?? null
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać sesji treningowych skilli.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-sesji-2vcxi9'))
     } finally {
       setLoading(false)
     }
@@ -305,12 +306,12 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
       setFormTitle('')
       setFormSymptom('')
       setFormRootCause('')
-      setFeedback(`Zapisano nowy punkt kontrolny ewolucji skilla: "${res.checkpoint.title}".`)
+      setFeedback(__t('zapisano-nowy-punkt-kontrolny-ewolucji-ig046r', { 0: res.checkpoint.title }))
       await loadSessions()
       setSelectedSkillSlug(res.checkpoint.skillSlug)
       setSelectedCheckpointId(res.checkpoint.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać punktu kontrolnego.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-punktu-jeayoh'))
     } finally {
       setCreating(false)
     }
@@ -329,11 +330,10 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
           <div className="space-y-1">
             <h2 className="text-base font-semibold flex items-center gap-2">
               <GraduationCap className="w-4 h-4 text-accent" />
-              Sesje Treningowe Agentów &amp; Punkty Kontrolne Ewolucji (<code className="font-mono text-xs">skill-evolution-checkpoints</code>)
+              {__t('sesje-treningowe-agentow-punkty-kontrolne-rbxbdv')}<code className="font-mono text-xs">skill-evolution-checkpoints</code>)
             </h2>
             <p className="text-xs text-ink max-w-3xl">
-              Śledź historię dostrajania parametrów uruchomieniowych (<code className="font-mono">maxSteps</code>, <code className="font-mono">maxTokenBudget</code>, <code className="font-mono">maxDurationMs</code>, <code className="font-mono">allowedToolGroups</code>, wersje <code className="font-mono">SKILL.md</code>) po nieudanych przebiegach w Poligonie (Dojo) oraz analizuj ich wpływ na skuteczność ewaluacji i redukcję zużycia tokenów.
-            </p>
+              {__t('sledz-historie-dostrajania-parametrow-uruchomien-5k8v4t')}<code className="font-mono">maxSteps</code>, <code className="font-mono">maxTokenBudget</code>, <code className="font-mono">maxDurationMs</code>, <code className="font-mono">allowedToolGroups</code>, wersje <code className="font-mono">SKILL.md</code>{__t('po-nieudanych-przebiegach-w-poligonie-nfy6ta')}{' '}</p>
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -342,8 +342,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               onClick={() => void loadSessions()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" /> Odśwież
-            </button>
+              <RefreshCw className="w-3.5 h-3.5" /> {__t('odswiez-rx68qi')}{' '}</button>
             <button
               type="button"
               onClick={() => setShowCreateForm((v) => !v)}
@@ -359,20 +358,16 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-line">
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-[11px] text-muted-ink block">
-                Sesje Treningowe / Skille
-              </span>
+                {__t('sesje-treningowe-skille-6y3y3s')}</span>
               <span className="text-lg font-bold font-mono tabular-nums">
-                {data.totals.totalSessions} skille
-              </span>
+                {data.totals.totalSessions} {__t('skille-w03fs9')}{' '}</span>
               <span className="text-[11px] font-mono text-muted-ink block">
-                {data.totals.totalCheckpoints} punktów kontrolnych ewolucji
-              </span>
+                {data.totals.totalCheckpoints} {__t('punktow-kontrolnych-ewolucji-vkbup4')}{' '}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-[11px] text-muted-ink block">
-                Średni przyrost skuteczności (Dojo &amp; Eval)
-              </span>
+                {__t('sredni-przyrost-skutecznosci-dojo-eval-v2svwc')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok flex items-center gap-1">
                 <TrendingUp className="w-4 h-4" /> +{data.totals.avgSuccessRateLiftPct}%
               </span>
@@ -383,25 +378,22 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-[11px] text-muted-ink block">
-                Średnia redukcja kosztu tokenów
-              </span>
+                {__t('srednia-redukcja-kosztu-tokenow-gz4tto')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-accent flex items-center gap-1">
                 <TrendingDown className="w-4 h-4" /> -{data.totals.avgTokenReductionPct}%
               </span>
               <span className="text-[11px] font-mono text-muted-ink block">
-                Eliminacja pętli retry i duplikatów
-              </span>
+                {__t('eliminacja-petli-retry-i-duplikatow-zkcj3h')}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-[11px] text-muted-ink block">
-                Zastosowane korekty parametrów
-              </span>
+                {__t('zastosowane-korekty-parametrow-m3tyt4')}</span>
               <span className="text-lg font-bold font-mono tabular-nums">
                 {totalTweaksCount} zmian
               </span>
               <span className="text-[11px] font-mono text-muted-ink truncate block">
-                Kroki: {data.totals.parameterTweakCounts.maxSteps} · Budżet: {data.totals.parameterTweakCounts.maxTokenBudget} · Grupy: {data.totals.parameterTweakCounts.allowedToolGroups}
+                Kroki: {data.totals.parameterTweakCounts.maxSteps} {__t('budzet-men2t0')}{' '}{data.totals.parameterTweakCounts.maxTokenBudget} · Grupy: {data.totals.parameterTweakCounts.allowedToolGroups}
               </span>
             </div>
           </div>
@@ -442,8 +434,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               onClick={() => setShowCreateForm(false)}
               className="text-xs text-muted-ink hover:text-ink cursor-pointer"
             >
-              Zamknij
-            </button>
+              {__t('zamknij-0pdbt5')}</button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -463,15 +454,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
             <div>
               <label htmlFor="ckpt-title" className="block text-xs font-medium mb-1">
-                Tytuł korekty / hipotezy treningowej
-              </label>
+                {__t('tytul-korekty-hipotezy-treningowej-dio4ob')}</label>
               <input
                 id="ckpt-title"
                 type="text"
                 required
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="np. Redukcja maxSteps z 8 do 5 po pętli workspace_walk"
+                placeholder={__t('np-redukcja-maxsteps-z-8-4oxta9')}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
             </div>
@@ -488,13 +478,13 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 }
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               >
-                <option value="budget_steps_exceeded">Przekroczony limit kroków (maxSteps)</option>
-                <option value="budget_tokens_exceeded">Przekroczony budżet tokenów</option>
-                <option value="timeout_exceeded">Przekroczony czas wykonania (timeout)</option>
-                <option value="missing_tool_group">Brakująca grupa narzędzi MCP</option>
-                <option value="tool_argument_error">Błąd argumentów narzędzia</option>
-                <option value="hallucinated_path">Nieistniejąca ścieżka pliku (ENOENT)</option>
-                <option value="policy_rejection">Odrzucenie przez Bramkę Zgód</option>
+                <option value="budget_steps_exceeded">{__t('przekroczony-limit-krokow-maxsteps-okcxfj')}</option>
+                <option value="budget_tokens_exceeded">{__t('przekroczony-budzet-tokenow-4nvi16')}</option>
+                <option value="timeout_exceeded">{__t('przekroczony-czas-wykonania-timeout-mxri5r')}</option>
+                <option value="missing_tool_group">{__t('brakujaca-grupa-narzedzi-mcp-lkbs67')}</option>
+                <option value="tool_argument_error">{__t('blad-argumentow-narzedzia-fb8asp')}</option>
+                <option value="hallucinated_path">{__t('nieistniejaca-sciezka-pliku-enoent-btcat7')}</option>
+                <option value="policy_rejection">{__t('odrzucenie-przez-bramke-zgod-b3mo4i')}</option>
               </select>
             </div>
           </div>
@@ -510,21 +500,20 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 required
                 value={formSymptom}
                 onChange={(e) => setFormSymptom(e.target.value)}
-                placeholder="Opisz przekroczenie budżetu, błąd narzędzia lub pętlę powtórzeń…"
+                placeholder={__t('opisz-przekroczenie-budzetu-blad-narzedzia-3h9hdw')}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
             </div>
             <div>
               <label htmlFor="ckpt-rootcause" className="block text-xs font-medium mb-1">
-                Analiza przyczyny źródłowej (Root Cause &amp; Tweak Rationale)
-              </label>
+                {__t('analiza-przyczyny-zrodlowej-root-cause-5w4x6c')}</label>
               <textarea
                 id="ckpt-rootcause"
                 rows={2}
                 required
                 value={formRootCause}
                 onChange={(e) => setFormRootCause(e.target.value)}
-                placeholder="Dlaczego zmiana parametrów agenta eliminuje ten problem?"
+                placeholder={__t('dlaczego-zmiana-parametrow-agenta-eliminuje-mvfov3')}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               />
             </div>
@@ -556,8 +545,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
             <div>
               <label htmlFor="ckpt-budget-before" className="block text-[11px] font-mono text-muted-ink mb-1">
-                Budżet tok (PRZED → PO)
-              </label>
+                {__t('budzet-tok-przed-po-3dvlui')}</label>
               <div className="flex items-center gap-1">
                 <input
                   id="ckpt-budget-before"
@@ -568,7 +556,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 />
                 <span>→</span>
                 <input
-                  aria-label="Budżet tokenów po"
+                  aria-label={__t('budzet-tokenow-po-5qzvfz')}
                   type="number"
                   value={formAfterBudget}
                   onChange={(e) => setFormAfterBudget(Number(e.target.value))}
@@ -602,8 +590,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
             <div>
               <label htmlFor="ckpt-ver-before" className="block text-[11px] font-mono text-muted-ink mb-1">
-                Wersja Skilla (PRZED → PO)
-              </label>
+                {__t('wersja-skilla-przed-po-oxxsz8')}</label>
               <div className="flex items-center gap-1">
                 <input
                   id="ckpt-ver-before"
@@ -614,7 +601,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 />
                 <span>→</span>
                 <input
-                  aria-label="Wersja skilla po"
+                  aria-label={__t('wersja-skilla-po-6go7cu')}
                   type="text"
                   value={formToVersion}
                   onChange={(e) => setFormToVersion(e.target.value)}
@@ -625,8 +612,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
             <div>
               <label htmlFor="ckpt-sr-before" className="block text-[11px] font-mono text-muted-ink mb-1">
-                Skuteczność % (PRZED → PO)
-              </label>
+                {__t('skutecznosc-przed-po-8r8i89')}</label>
               <div className="flex items-center gap-1">
                 <input
                   id="ckpt-sr-before"
@@ -637,7 +623,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 />
                 <span>→</span>
                 <input
-                  aria-label="Skuteczność po"
+                  aria-label={__t('skutecznosc-po-q2gi0i')}
                   type="number"
                   value={formSuccessAfter}
                   onChange={(e) => setFormSuccessAfter(Number(e.target.value))}
@@ -648,8 +634,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
             <div>
               <label htmlFor="ckpt-tok-before" className="block text-[11px] font-mono text-muted-ink mb-1">
-                Śr. Tokeny (PRZED → PO)
-              </label>
+                {__t('sr-tokeny-przed-po-67rou6')}</label>
               <div className="flex items-center gap-1">
                 <input
                   id="ckpt-tok-before"
@@ -660,7 +645,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 />
                 <span>→</span>
                 <input
-                  aria-label="Średnie tokeny po"
+                  aria-label={__t('srednie-tokeny-po-iw0rkx')}
                   type="number"
                   value={formTokensAfter}
                   onChange={(e) => setFormTokensAfter(Number(e.target.value))}
@@ -673,8 +658,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label htmlFor="ckpt-tools-before" className="block text-xs font-medium mb-1">
-                Grupy narzędzi PRZED (allowedToolGroups)
-              </label>
+                {__t('grupy-narzedzi-przed-allowedtoolgroups-par4zl')}</label>
               <input
                 id="ckpt-tools-before"
                 type="text"
@@ -685,8 +669,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             </div>
             <div>
               <label htmlFor="ckpt-tools-after" className="block text-xs font-medium mb-1">
-                Grupy narzędzi PO (allowedToolGroups)
-              </label>
+                {__t('grupy-narzedzi-po-allowedtoolgroups-gqkzxf')}</label>
               <input
                 id="ckpt-tools-after"
                 type="text"
@@ -703,14 +686,13 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               onClick={() => setShowCreateForm(false)}
               className="px-4 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
-              Anuluj
-            </button>
+              {__t('anuluj-kr93jw')}</button>
             <button
               type="submit"
               disabled={creating}
               className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
-              {creating ? 'Zapisywanie…' : 'Zapisz Checkpoint Ewolucji'}
+              {creating ? 'Zapisywanie…' : __t('zapisz-checkpoint-ewolucji-upps4u')}
             </button>
           </div>
         </form>
@@ -722,7 +704,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
         <section className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-4 py-3.5 border-b border-line flex items-center justify-between">
             <h3 className="text-sm font-semibold">
-              Ścieżki Treningowe Skilli ({data?.sessions.length ?? 0})
+              {__t('sciezki-treningowe-skilli-n26nrw')}{data?.sessions.length ?? 0})
             </h3>
             <span className="text-[11px] font-mono text-muted-ink">Dojo → Checkpoint</span>
           </div>
@@ -735,8 +717,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
             </div>
           ) : (data?.sessions.length ?? 0) === 0 ? (
             <div className="p-6 text-center text-xs text-muted-ink">
-              Brak zarejestrowanych sesji treningowych.
-            </div>
+              {__t('brak-zarejestrowanych-sesji-treningowych-ur1fnf')}</div>
           ) : (
             <div className="divide-y divide-line">
               {(data?.sessions ?? []).map((sess) => {
@@ -762,15 +743,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                         </span>
                       </div>
                       <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-ok/15 text-ok shrink-0">
-                        +{sess.netSuccessRateLiftPct}% skuteczności
-                      </span>
+                        +{sess.netSuccessRateLiftPct}{__t('skutecznosci-3m4zh5')}{' '}</span>
                     </div>
 
                     {/* Success Rate Progress Bar */}
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-[11px] font-mono">
                         <span className="text-muted-ink">
-                          Skuteczność: {sess.initialSuccessRatePct}% →{' '}
+                          {__t('skutecznosc-r8lve9')}{' '}{sess.initialSuccessRatePct}% →{' '}
                           <strong className="text-ok">
                             {sess.currentSuccessRatePct}%
                           </strong>
@@ -783,7 +763,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                         <div
                           className="bg-raised h-full"
                           style={{ width: `${Math.min(100, sess.initialSuccessRatePct)}%` }}
-                          title={`Bazowa skuteczność: ${sess.initialSuccessRatePct}%`}
+                          title={__t('bazowa-skutecznosc-0-0m0ny2', { 0: sess.initialSuccessRatePct })}
                         />
                         <div
                           className="bg-ok h-full"
@@ -822,8 +802,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     Trajektoria Ewolucji Skilla: <span className="font-mono">{selectedSession.skillSlug}</span>
                   </h3>
                   <p className="text-xs text-muted-ink">
-                    Oś lewa (zielona): wskaźnik sukcesu uruchomień Dojo (%). Oś prawa (niebieska): średnie zużycie tokenów na przebieg.
-                  </p>
+                    {__t('os-lewa-zielona-wskaznik-sukcesu-7bbozj')}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -831,8 +810,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     onClick={() => onNavigate('skills', selectedSession.skillSlug)}
                     className="px-2.5 py-1 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                   >
-                    Otwórz w Rejestrze Skilli
-                  </button>
+                    {__t('otworz-w-rejestrze-skilli-lob0kx')}</button>
                   <button
                     type="button"
                     onClick={() => onNavigate('dojo')}
@@ -850,7 +828,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     viewBox={`0 0 ${d3Trajectory.width} ${d3Trajectory.height}`}
                     className="w-full h-52 overflow-visible select-none"
                     role="img"
-                    aria-label="Wykres D3 trajektorii skuteczności i zużycia tokenów w kolejnych punktach kontrolnych"
+                    aria-label={__t('wykres-d3-trajektorii-skutecznosci-i-bf1bew')}
                   >
                     <g transform={`translate(${d3Trajectory.margin.left}, ${d3Trajectory.margin.top})`}>
                       {/* Horizontal gridlines (Success Rate %) */}
@@ -938,7 +916,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                               className="fill-ink text-[10px] font-mono font-semibold"
                             >
                               {node.checkpointNumber === 0
-                                ? `Bazowy (${node.version})`
+                                ? __t('bazowy-0-xhom2y', { 0: node.version })
                                 : `Checkpoint #${node.checkpointNumber} (${node.version})`}
                             </text>
                           </g>
@@ -1030,19 +1008,19 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger">
                       <AlertTriangle className="w-3.5 h-3.5" />
-                      Stan PRZED ({selectedCheckpoint.failedRunStatus.toUpperCase()})
+                      {__t('stan-przed-pnhw6s')}{selectedCheckpoint.failedRunStatus.toUpperCase()})
                     </span>
                     <span className="text-[11px] font-mono text-muted-ink">
                       {selectedCheckpoint.fromSkillVersion} · {selectedCheckpoint.failedRunId ?? 'run-before'}
                     </span>
                   </div>
                   <p className="text-[11px] font-mono text-danger bg-danger-soft/70 p-2 rounded">
-                    Skuteczność: {selectedCheckpoint.metricsBefore.successRatePct}% · Błędy narzędzi: {selectedCheckpoint.metricsBefore.toolErrorsCount}
+                    {__t('skutecznosc-r8lve9')}{' '}{selectedCheckpoint.metricsBefore.successRatePct}{__t('bledy-narzedzi-wnhgdw')}{' '}{selectedCheckpoint.metricsBefore.toolErrorsCount}
                   </p>
                   <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-ink pt-1">
                     <span>maxSteps: {selectedCheckpoint.beforeParams.maxSteps}</span>
-                    <span>Śr. tokeny: {selectedCheckpoint.metricsBefore.avgTokensUsed}</span>
-                    <span>Czas: {(selectedCheckpoint.metricsBefore.avgDurationMs / 1000).toFixed(1)}s</span>
+                    <span>{__t('sr-tokeny-swqzrf')}{' '}{selectedCheckpoint.metricsBefore.avgTokensUsed}</span>
+                    <span>{__t('czas-k7yvpi')}{' '}{(selectedCheckpoint.metricsBefore.avgDurationMs / 1000).toFixed(1)}s</span>
                   </div>
                 </div>
 
@@ -1059,20 +1037,20 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ok">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Stan PO ({selectedCheckpoint.recoveryRunStatus.toUpperCase()})
+                      {__t('stan-po-ai7l4e')}{selectedCheckpoint.recoveryRunStatus.toUpperCase()})
                     </span>
                     <span className="text-[11px] font-mono text-muted-ink">
                       {selectedCheckpoint.toSkillVersion} · {selectedCheckpoint.recoveryRunId ?? 'run-after'}
                     </span>
                   </div>
                   <div className="p-2 rounded bg-ok-soft/70 text-[11px] font-mono text-ok flex items-center justify-between">
-                    <span>Skuteczność: {selectedCheckpoint.metricsAfter.successRatePct}% (+{selectedCheckpoint.successRateLiftPct}%)</span>
+                    <span>{__t('skutecznosc-r8lve9')}{' '}{selectedCheckpoint.metricsAfter.successRatePct}% (+{selectedCheckpoint.successRateLiftPct}%)</span>
                     <span>Tokeny: -{selectedCheckpoint.tokenReductionPct}%</span>
                   </div>
                   <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-ink pt-1">
                     <span>maxSteps: {selectedCheckpoint.afterParams.maxSteps}</span>
-                    <span>Śr. tokeny: {selectedCheckpoint.metricsAfter.avgTokensUsed}</span>
-                    <span>Czas: {(selectedCheckpoint.metricsAfter.avgDurationMs / 1000).toFixed(1)}s</span>
+                    <span>{__t('sr-tokeny-swqzrf')}{' '}{selectedCheckpoint.metricsAfter.avgTokensUsed}</span>
+                    <span>{__t('czas-k7yvpi')}{' '}{(selectedCheckpoint.metricsAfter.avgDurationMs / 1000).toFixed(1)}s</span>
                   </div>
                 </div>
               </div>
@@ -1089,8 +1067,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 </div>
                 <div className="p-3.5 rounded-lg bg-raised border border-line space-y-1">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-accent font-semibold">
-                    Przyczyna źródłowa i mechanizm naprawy (Root Cause)
-                  </span>
+                    {__t('przyczyna-zrodlowa-i-mechanizm-naprawy-eo4aaa')}</span>
                   <p className="text-xs text-ink leading-relaxed">
                     {selectedCheckpoint.rootCauseAnalysis}
                   </p>
@@ -1102,22 +1079,21 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-ink flex items-center gap-1.5">
                     <Sliders className="w-3.5 h-3.5 text-accent" />
-                    Dostrojone parametry agenta ({selectedCheckpoint.parameterTweaks.length})
+                    {__t('dostrojone-parametry-agenta-0zbyal')}{selectedCheckpoint.parameterTweaks.length})
                   </h4>
                   <span className="text-[11px] font-mono text-muted-ink">
-                    Porównanie konfiguracji uruchomieniowej PRZED i PO
-                  </span>
+                    {__t('porownanie-konfiguracji-uruchomieniowej-przed-i-ixoqwd')}</span>
                 </div>
 
                 <div className="overflow-x-auto border border-line rounded-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-line bg-raised text-[11px] font-mono text-muted-ink">
-                        <th className="py-2.5 px-3">Parametr Agenta</th>
-                        <th className="py-2.5 px-3">Wartość PRZED</th>
-                        <th className="py-2.5 px-3">Wartość PO</th>
+                        <th className="py-2.5 px-3">{__t('parametr-agenta-t7h0yh')}</th>
+                        <th className="py-2.5 px-3">{__t('wartosc-przed-yeqr8r')}</th>
+                        <th className="py-2.5 px-3">{__t('wartosc-po-vlux8j')}</th>
                         <th className="py-2.5 px-3">Zmiana (Delta)</th>
-                        <th className="py-2.5 px-3">Uzasadnienie inżynieryjne</th>
+                        <th className="py-2.5 px-3">{__t('uzasadnienie-inzynieryjne-n39121')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -1164,8 +1140,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     </span>
                     {skillDiff && (
                       <span className="font-mono text-[11px] text-muted-ink">
-                        (+{skillDiff.addedLines} / -{skillDiff.removedLines} linii)
-                      </span>
+                        (+{skillDiff.addedLines} / -{skillDiff.removedLines} {__t('linii-62y4yd')}{' '}</span>
                     )}
                   </button>
 
@@ -1174,14 +1149,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     onClick={() => setShowSkillDiff((v) => !v)}
                     className="text-xs text-accent hover:underline cursor-pointer"
                   >
-                    {showSkillDiff ? 'Zwiń diff' : 'Rozwiń diff'}
+                    {showSkillDiff ? __t('zwin-diff-102tbq') : __t('rozwin-diff-hwtfwb')}
                   </button>
                 </div>
 
                 {showSkillDiff && (
                   <div className="rounded-lg border border-line bg-raised text-ink overflow-hidden">
                     {loadingDiff ? (
-                      <p className="p-4 text-xs font-mono text-muted-ink">Ładowanie porównania wersji SKILL.md…</p>
+                      <p className="p-4 text-xs font-mono text-muted-ink">{__t('ladowanie-porownania-wersji-skill-md-izctkc')}</p>
                     ) : skillDiff && (skillDiff.addedLines > 0 || skillDiff.removedLines > 0) ? (
                       <div className="max-h-72 overflow-y-auto font-mono text-xs divide-y divide-line-strong">
                         {skillDiff.lines.map((line, idx) => (
@@ -1209,7 +1184,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       <div className="p-4 text-xs font-mono text-muted-ink flex items-center gap-2">
                         <Layers className="w-4 h-4 text-muted-ink shrink-0" />
                         <span>
-                          W tym punkcie kontrolnym dostrojono parametry wykonawcze agenta ({Array.isArray(selectedCheckpoint.parameterTweaks) ? selectedCheckpoint.parameterTweaks.map((t) => t.param).join(', ') : ''}) na wersji SKILL.md ({selectedCheckpoint.fromSkillVersion} → {selectedCheckpoint.toSkillVersion}).
+                          {__t('w-tym-punkcie-kontrolnym-dostrojono-34ch26')}{Array.isArray(selectedCheckpoint.parameterTweaks) ? selectedCheckpoint.parameterTweaks.map((t) => t.param).join(', ') : ''}{__t('na-wersji-skill-md-psgry3')}{selectedCheckpoint.fromSkillVersion} → {selectedCheckpoint.toSkillVersion}).
                         </span>
                       </div>
                     )}

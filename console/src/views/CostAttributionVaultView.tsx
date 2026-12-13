@@ -161,7 +161,7 @@ export const AgentCostAttributionView: React.FC<{
         }),
       })
       setReport(res.report)
-      setFeedbackMsg(__t('zaktualizowano-budzet-dla-0-1-pbgs3r', { 0: budgetTargetType === 'agent' ? 'agenta' : 'projektu', 1: budgetTargetId, 2: amount.toFixed(2) }))
+      setFeedbackMsg(__t('zaktualizowano-budzet-dla-0-1-pbgs3r', { 0: budgetTargetType === 'agent' ? __t('agenta-49oc3p') : 'projektu', 1: budgetTargetId, 2: amount.toFixed(2) }))
       onChanged?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-alokacji-raxoe9'))
@@ -982,7 +982,7 @@ export const AgentCostAttributionView: React.FC<{
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-line text-muted-ink font-mono uppercase">
-                      <th className="py-2.5 px-3">Agent / Rola</th>
+                      <th className="py-2.5 px-3">{__t('agent-rola-9c17xh')}</th>
                       <th className="py-2.5 px-3 text-right">Tokeny</th>
                       <th className="py-2.5 px-3 text-right">Koszt USD</th>
                       <th className="py-2.5 px-3 text-right">{__t('budzet-k2fuwh')}</th>
@@ -1056,8 +1056,7 @@ export const AgentCostAttributionView: React.FC<{
                   <div className="border-b border-line pb-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-mono uppercase tracking-wider text-accent">
-                        Profil Kosztowy Agenta
-                      </span>
+                        {__t('profil-kosztowy-agenta-0ksnwx')}</span>
                       <span className="text-xs font-mono tabular-nums text-muted-ink">
                         {selectedAgent.succeededRunsCount}/{selectedAgent.runsCount} {__t('zweryfikowanych-przebiegow-kpmhbb')}{' '}</span>
                     </div>
@@ -1716,8 +1715,7 @@ export const KnowledgeVaultView: React.FC<{
             </div>
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
-                Referencje dowodowe (traceId, pliki)
-              </label>
+                {__t('referencje-dowodowe-traceid-pliki-18vwua')}</label>
               <input
                 type="text"
                 value={commitEvidence}

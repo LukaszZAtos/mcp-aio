@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Activity,
   AlertTriangle,
@@ -1351,7 +1352,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                         <thead>
                           <tr className="border-b border-ph-faint text-ph-dim">
                             <th scope="col" className="py-1 pr-2 font-normal">Agent</th>
-                            <th scope="col" className="py-1 pr-2 font-normal">Status</th>
+                            <th scope="col" className="py-1 pr-2 font-normal">{__t('status-03pd73')}</th>
                             <th scope="col" className="py-1 pr-2 font-normal">Result</th>
                             <th scope="col" className="py-1 font-normal">Finished</th>
                           </tr>

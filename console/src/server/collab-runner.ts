@@ -73,7 +73,7 @@ export class CollaborationRunnerManager {
 
   async requestCancel(collabId: string): Promise<CollaborationSessionRecord> {
     const current = await this.collaborations.get(collabId)
-    if (!current) throw new Error(`Nie znaleziono sesji współpracy ${collabId}.`)
+    if (!current) throw new Error(`Collaboration session ${collabId} was not found.`)
     if (['succeeded', 'failed', 'cancelled'].includes(current.status)) {
       return current
     }
@@ -81,7 +81,7 @@ export class CollaborationRunnerManager {
     this.hub.publish('collab_updated', { collabId, status: updated.status })
     const ctrl = this.controllers.get(collabId)
     if (ctrl) {
-      ctrl.abort(new Error('Sesja współpracy zatrzymana przez operatora.'))
+      ctrl.abort(new Error('The collaboration session was stopped by the operator.'))
     } else {
       const done = await this.collaborations.updateStatus(collabId, 'cancelled', {
         errorReason: 'Zatrzymano przez operatora.',
@@ -140,14 +140,14 @@ export class CollaborationRunnerManager {
     }
 
     return [
-      `Jesteś agentem "${agent.name}" pełniącym rolę: ${agent.role}.`,
-      `Współpracujesz w czasie rzeczywistym w jednej sesji MCP z drugim agentem "${partner.name}" (rola: ${partner.role}).`,
+      `You are the agent "${agent.name}" acting as: ${agent.role}.`,
+      `You work in real time in one MCP session with the other agent "${partner.name}" (role: ${partner.role}).`,
       agent.personaPrompt,
-      `Macie dostęp do wspólnej przestrzeni narzędzi MCP oraz wspólnej pamięci (możecie wymieniać artefakty pod kluczami memory_set np. "collab/${collabId}/ustalenia").`,
-      'Zasady współpracy:',
-      '- Odnoś się bezpośrednio do ustaleń i wyników narzędzi partnera, nie powtarzaj identycznych wywołań MCP, które partner już wykonał.',
-      '- Wykorzystuj narzędzia MCP do zdobycia twardych dowodów i weryfikacji hipotez.',
-      '- Gdy problem jest w pełni rozwiązany i zweryfikowany, zakończ swoją wypowiedź znacznikiem [COLLAB_RESOLVED] oraz kompletnym podsumowaniem dla operatora.',
+      `You share one MCP tool space and one memory (you can exchange artifacts under memory_set keys, for example "collab/${collabId}/findings").`,
+      'Collaboration rules:',
+      '- Refer directly to your partner findings and tool results, and do not repeat MCP calls your partner already made.',
+      '- Use the MCP tools to collect hard evidence and verify hypotheses.',
+      '- When the problem is fully solved and verified, end your answer with the [COLLAB_RESOLVED] marker and a complete summary for the operator.',
       skillSection,
     ]
       .filter(Boolean)
@@ -203,13 +203,13 @@ export class CollaborationRunnerManager {
 
       const isFinalSubTurn = round === collab.maxRounds && agent.id === 'beta'
       const contextPrompt = [
-        `ZADANIE WSPÓLNE: ${collab.problemPrompt}`,
+        `SHARED TASK: ${collab.problemPrompt}`,
         `RUNDA: ${round} z ${collab.maxRounds} · Twoja kolej jako ${agent.name} (${agent.role}).`,
         sharedTranscript.length > 0
-          ? `\nDOTYCHCZASOWY PRZEBIEG WSPÓŁPRACY:\n${sharedTranscript.slice(-14).join('\n\n')}`
-          : '\nRozpoczynasz sesję jako pierwszy agent. Zbadaj środowisko/problem narzędziami MCP i przekaż konkretne ustalenia oraz pytania do partnera.',
+          ? `\nCOLLABORATION SO FAR:\n${sharedTranscript.slice(-14).join('\n\n')}`
+          : '\nYou start the session as the first agent. Explore the environment and the problem with the MCP tools and hand concrete findings and questions to your partner.',
         isFinalSubTurn
-          ? '\nTo ostatnia tura sesji — zweryfikuj ustalenia i sformułuj wspólne rozwiązanie końcowe ze znacznikiem [COLLAB_RESOLVED].'
+          ? '\nThis is the last turn of the session — verify the findings and state the shared final solution with the [COLLAB_RESOLVED] marker.'
           : '',
       ]
         .filter(Boolean)
@@ -224,7 +224,7 @@ export class CollaborationRunnerManager {
 
         const latest = await this.collaborations.get(collab.id)
         if (latest && latest.tokensUsed >= collab.maxTokenBudget) {
-          throw new Error(`Przekroczono wspólny budżet tokenów sesji (${latest.tokensUsed}/${collab.maxTokenBudget}).`)
+          throw new Error(`The shared token budget of the session was exceeded (${latest.tokensUsed}/${collab.maxTokenBudget}).`)
         }
 
         const turn = await runInferenceChatTurn({
@@ -294,7 +294,7 @@ export class CollaborationRunnerManager {
             speaker: agent.id,
             speakerName: agent.name,
             kind: 'tool_call',
-            content: `Wywołanie narzędzia ${toolName}`,
+            content: `Tool call ${toolName}`,
             tool: toolName,
             argsSummary: serializedArgs,
           })
@@ -309,7 +309,7 @@ export class CollaborationRunnerManager {
             kind: callKind,
             tool: toolName,
             argsSummary: serializedArgs,
-            content: `Wywołanie narzędzia ${toolName}`,
+            content: `Tool call ${toolName}`,
             source: 'collab_runner',
           })
           this.hub.publish('collab_updated', { collabId: collab.id, round, tool: toolName })
@@ -354,10 +354,10 @@ export class CollaborationRunnerManager {
 
             const decision = await this.waitForApprovalDecision(approvalId, signal)
             if (decision.decision === 'aborted') {
-              throw new Error('Sesja anulowana podczas oczekiwania na zatwierdzenie narzędzia.')
+              throw new Error('The session was cancelled while waiting for the tool approval.')
             }
             if (decision.decision === 'timeout') {
-              throw new Error(`Upłynął czas oczekiwania na zatwierdzenie wniosku ${approvalId}.`)
+              throw new Error(`The wait for approval ${approvalId} timed out.`)
             }
 
             await this.collaborations.updateStatus(collab.id, 'running', { pendingApprovalId: null })
@@ -371,7 +371,7 @@ export class CollaborationRunnerManager {
                     .join('\n')
                 : ''
             } else {
-              textOut = `Error: Operator odrzucił wywołanie "${toolName}"${decision.note ? `: ${decision.note}` : '.'}`
+              textOut = `Error: the operator rejected the call "${toolName}"${decision.note ? `: ${decision.note}` : '.'}`
             }
           }
 
@@ -461,7 +461,7 @@ export class CollaborationRunnerManager {
         toAgent: initial.agentBeta.name,
         speakerRole: 'system',
         kind: 'task_partition',
-        content: `Podział ról sesji "${initial.title}": ${initial.agentAlpha.name} [${initial.agentAlpha.role}] ⇄ ${initial.agentBeta.name} [${initial.agentBeta.role}]. Budżet: ${initial.maxTokenBudget} tok., max rund: ${initial.maxRounds}.`,
+        content: `Role split of the session "${initial.title}": ${initial.agentAlpha.name} [${initial.agentAlpha.role}] ⇄ ${initial.agentBeta.name} [${initial.agentBeta.role}]. Budget: ${initial.maxTokenBudget} tok., max rounds: ${initial.maxRounds}.`,
         source: 'collab_runner',
       })
       this.hub.publish('interaction_log_updated', { collaborationId: collabId })
@@ -501,7 +501,7 @@ export class CollaborationRunnerManager {
 
       if (controller.signal.aborted) {
         await this.collaborations.updateStatus(collabId, 'cancelled', {
-          errorReason: 'Współpraca zatrzymana przez operatora.',
+          errorReason: 'Collaboration stopped by the operator.',
         })
         this.hub.publish('collab_updated', { collabId, status: 'cancelled' })
         return
@@ -509,7 +509,7 @@ export class CollaborationRunnerManager {
 
       await this.stores.memory.set(
         `collab/${collabId}/synthesis`,
-        finalSynthesis || 'Sesja współpracy zakończona.',
+        finalSynthesis || 'The collaboration session has ended.',
         ['collaboration', initial.agentAlpha.id, initial.agentBeta.id],
         'overwrite',
         { author: `${initial.agentAlpha.name}+${initial.agentBeta.name}`, sessionId: initial.sessionId },
@@ -524,7 +524,7 @@ export class CollaborationRunnerManager {
         kind: 'memory_share',
         tool: 'memory_set',
         sharedMemoryKeys: [`collab/${collabId}/synthesis`],
-        content: finalSynthesis || 'Sesja współpracy zakończona.',
+        content: finalSynthesis || 'The collaboration session has ended.',
         source: 'collab_runner',
       })
       this.hub.publish('interaction_log_updated', { collaborationId: collabId })
@@ -535,7 +535,7 @@ export class CollaborationRunnerManager {
         toKind: 'session',
         toId: initial.sessionId,
         relation: 'authored_in_session',
-        note: `Wspólna synteza: ${initial.title}`,
+        note: `Shared synthesis: ${initial.title}`,
         author: 'collab-runner',
       })
 
@@ -554,7 +554,7 @@ export class CollaborationRunnerManager {
             skills: this.stores.skills,
           },
           {
-            label: `Współpraca zakończona: ${initial.title}`,
+            label: `Collaboration finished: ${initial.title}`,
             milestone: 'collab_resolved',
             triggeredBy: `${initial.agentAlpha.name}+${initial.agentBeta.name}`,
             sessionId: initial.sessionId,
@@ -574,7 +574,7 @@ export class CollaborationRunnerManager {
       }
 
       await this.collaborations.updateStatus(collabId, 'succeeded', {
-        sharedSynthesis: finalSynthesis || 'Zakończono wszystkie rundy współpracy.',
+        sharedSynthesis: finalSynthesis || 'Every collaboration round has finished.',
       })
       this.hub.publish('collab_updated', { collabId, status: 'succeeded' })
     } catch (error) {

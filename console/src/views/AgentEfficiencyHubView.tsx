@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   CheckCircle2,
   Cpu,
@@ -67,10 +68,10 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
   const [dryResult, setDryResult] = useState<DryRunSimulationReport | null>(null)
 
   // #4 Hypothesis Ledger state
-  const [hypTitle, setHypTitle] = useState('Wpływ rozmiaru schematu narzędzi na latencję TTFT')
-  const [hypObs, setHypObs] = useState('Profil full (175 narzędzi) zwiększa czas pierwszej odpowiedzi o ~420 ms.')
+  const [hypTitle, setHypTitle] = useState(__t('wplyw-rozmiaru-schematu-narzedzi-na-vtrq55'))
+  const [hypObs, setHypObs] = useState(__t('profil-full-175-narzedzi-zwieksza-mnkckk'))
   const [hypStmt, setHypStmt] = useState(
-    'Przełączenie klienta na profil gateway (3 meta-narzędzia) zredukuje narzut schematu o >95%.',
+    __t('przelaczenie-klienta-na-profil-gateway-w1eemr'),
   )
   const [hypStatus, setHypStatus] = useState<HypothesisStatus>('testing')
   const [hypEvidence, setHypEvidence] = useState('agent-env-mcp-server/src/tools/env.ts:MCP_CLIENT_PROFILES')
@@ -82,13 +83,13 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
 
   // #6 Grounding Verifier state
   const [groundDraft, setGroundDraft] = useState(
-    'Plan naprawczy: najpierw wywołamy env_overview oraz odczytamy plik package.json i server.ts, a następnie uruchomimy zmyślone narzędzie magic_auto_fix_repo na pliku src/fake_nonexistent_module.ts.',
+    __t('plan-naprawczy-najpierw-wywolamy-env-2rigxv'),
   )
   const [groundResult, setGroundResult] = useState<GroundingVerificationReport | null>(null)
 
   // #7 Adaptive Model Tier Router state
   const [routePrompt, setRoutePrompt] = useState(
-    'Sformatuj poniższe 3 klucze JSON i wypisz krótki status zadania.',
+    __t('sformatuj-ponizsze-3-klucze-json-8g5pdi'),
   )
   const [routeRateLimited, setRouteRateLimited] = useState(false)
   const [routeSecurity, setRouteSecurity] = useState(false)
@@ -96,12 +97,12 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
 
   // #8 Malformed JSON Auto-Repair state
   const [jsonRawInput, setJsonRawInput] = useState(
-    '```json\n{\n  // Komentarz LLM wewnątrz wywołania narzędzia\n  path: "package.json",\n  maxLines: "150",\n  strictMode: "true",\n}\n```',
+    __t('json-komentarz-llm-wewnatrz-wywolania-n4boz6'),
   )
   const [jsonRepairResult, setJsonRepairResult] = useState<JsonAutoRepairResult | null>(null)
 
   // #9 Checkpoint Cursor Queue state
-  const [ckptTitle, setCkptTitle] = useState('Weryfikacja kontraktów bezpieczeństwa w 4 modułach')
+  const [ckptTitle, setCkptTitle] = useState(__t('weryfikacja-kontraktow-bezpieczenstwa-w-4-sjp5g1'))
   const [ckptItemsRaw, setCkptItemsRaw] = useState(
     'server.ts, agent-env-mcp-server/src/runtime.ts, agent-env-mcp-server/src/store/sandboxes.ts, src/App.tsx',
   )
@@ -125,7 +126,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       setJsonRepairResult((prev) => prev ?? res.recentJsonRepairs[0] ?? null)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd pobierania Audytu i Centrum Efektywności Agentów.')
+      setError(err instanceof Error ? err.message : __t('blad-pobierania-audytu-i-centrum-e9pmaj'))
     } finally {
       setLoading(false)
     }
@@ -151,11 +152,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       })
       setFpResult(res)
       setActionMessage(
-        `Fuzzy Patch dopasował blok ze strategią "${res.matchStrategy}" (${res.matchConfidencePct}% ufności, oszczędność ~${res.tokensSavedVsFullRewrite} tok).`,
+        __t('fuzzy-patch-dopasowal-blok-ze-dgo1xn', { 0: res.matchStrategy, 1: res.matchConfidencePct, 2: res.tokensSavedVsFullRewrite }),
       )
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wykonania Fuzzy Patch.')
+      setError(err instanceof Error ? err.message : __t('blad-wykonania-fuzzy-patch-fb39rb'))
     } finally {
       setBusy(false)
     }
@@ -171,11 +172,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       })
       setSkelResult(res)
       setActionMessage(
-        `Wyodrębniono szkielet ${res.symbolsCount} symboli z pliku ${res.path} (kompresja tokenów: -${res.compressionRatioPct}%).`,
+        __t('wyodrebniono-szkielet-0-symboli-z-htrom4', { 0: res.symbolsCount, 1: res.path, 2: res.compressionRatioPct }),
       )
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd indeksowania szkieletu symboli.')
+      setError(err instanceof Error ? err.message : __t('blad-indeksowania-szkieletu-symboli-nictjs'))
     } finally {
       setBusy(false)
     }
@@ -198,11 +199,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       })
       setDryResult(res)
       setActionMessage(
-        `Symulacja Dry-Run zakończona: gotowość ${res.readinessScorePct}%, wykryte brakujące ścieżki: ${res.missingPathsCount}.`,
+        __t('symulacja-dry-run-zakonczona-gotowosc-foo155', { 0: res.readinessScorePct, 1: res.missingPathsCount }),
       )
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd symulacji Dry-Run.')
+      setError(err instanceof Error ? err.message : __t('blad-symulacji-dry-run-gl0kr4'))
     } finally {
       setBusy(false)
     }
@@ -225,10 +226,10 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           nextVerificationTool: 'tool_search',
         },
       })
-      setActionMessage(`Zapisano hipotezę "${hypTitle}" w rejestrze Hypothesis Ledger (${hypStatus}).`)
+      setActionMessage(__t('zapisano-hipoteze-0-w-rejestrze-tv88wi', { 0: hypTitle, 1: hypStatus }))
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd zapisu hipotezy.')
+      setError(err instanceof Error ? err.message : __t('blad-zapisu-hipotezy-jb9nv4'))
     } finally {
       setBusy(false)
     }
@@ -247,10 +248,10 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           confidencePct: status === 'confirmed' || status === 'refuted' ? 96 : 60,
         },
       })
-      setActionMessage(`Zaktualizowano status hipotezy ${id} na "${status}".`)
+      setActionMessage(__t('zaktualizowano-status-hipotezy-0-na-vkx164', { 0: id, 1: status }))
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd aktualizacji hipotezy.')
+      setError(err instanceof Error ? err.message : __t('blad-aktualizacji-hipotezy-i5vzi6'))
     } finally {
       setBusy(false)
     }
@@ -269,11 +270,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       })
       setPackResult(res)
       setActionMessage(
-        `Złożono pakiet kontekstu: ${res.includedChunksCount} fragmentów w ${res.totalTokensUsed}/${res.maxTokenBudget} tokenach (${res.budgetUtilizationPct}% budżetu).`,
+        __t('zlozono-pakiet-kontekstu-0-fragmentow-6dd3p2', { 0: res.includedChunksCount, 1: res.totalTokensUsed, 2: res.maxTokenBudget, 3: res.budgetUtilizationPct }),
       )
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd składania pakietu kontekstu.')
+      setError(err instanceof Error ? err.message : __t('blad-skladania-pakietu-kontekstu-fnypl7'))
     } finally {
       setBusy(false)
     }
@@ -289,11 +290,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       })
       setGroundResult(res)
       setActionMessage(
-        `Weryfikacja uziemienia: wynik ${res.groundingScorePct}% (${res.verifiedCount} potwierdzonych, ${res.hallucinatedCount} halucynacji).`,
+        __t('weryfikacja-uziemienia-wynik-0-1-9qyati', { 0: res.groundingScorePct, 1: res.verifiedCount, 2: res.hallucinatedCount }),
       )
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd weryfikacji uziemienia referencji.')
+      setError(err instanceof Error ? err.message : __t('blad-weryfikacji-uziemienia-referencji-cfx4fl'))
     } finally {
       setBusy(false)
     }
@@ -313,11 +314,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       })
       setRouteResult(res)
       setActionMessage(
-        `Router modelu wybrał tier "${res.recommendedTier}" (${res.primaryModel}) — oszczędność kosztu: ${res.costSavingsPct}%.`,
+        __t('router-modelu-wybral-tier-0-p2yzct', { 0: res.recommendedTier, 1: res.primaryModel, 2: res.costSavingsPct }),
       )
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd routingu modelu.')
+      setError(err instanceof Error ? err.message : __t('blad-routingu-modelu-nh7m8n'))
     } finally {
       setBusy(false)
     }
@@ -336,11 +337,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       })
       setJsonRepairResult(res)
       setActionMessage(
-        `Naprawa JSON zakończona (${res.repairsApplied.length} reguł naprawczych: ${res.repairsApplied.join(', ')}).`,
+        __t('naprawa-json-zakonczona-0-regul-s1eyx6', { 0: res.repairsApplied.length, 1: res.repairsApplied.join(', ') }),
       )
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd naprawy JSON.')
+      setError(err instanceof Error ? err.message : __t('blad-naprawy-json-hbn3xe'))
     } finally {
       setBusy(false)
     }
@@ -367,11 +368,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         },
       })
       setActionMessage(
-        `Kolejka Checkpoint Cursor (${action}): postęp ${res.activeQueue?.progressPct ?? 0}%, następny element: ${res.activeQueue?.nextPendingItem ?? 'ZAKOŃCZONO'}.`,
+        __t('kolejka-checkpoint-cursor-0-postep-8m73xu', { 0: action, 1: res.activeQueue?.progressPct ?? 0, 2: res.activeQueue?.nextPendingItem ?? 'FINISHED' }),
       )
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd operacji na kolejce Checkpoint Cursor.')
+      setError(err instanceof Error ? err.message : __t('blad-operacji-na-kolejce-checkpoint-64gdyf'))
     } finally {
       setBusy(false)
     }
@@ -395,7 +396,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
       setActionMessage(res.message)
       await loadHubReport()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd strażnika idempotentności.')
+      setError(err instanceof Error ? err.message : __t('blad-straznika-idempotentnosci-vpnm70'))
     } finally {
       setBusy(false)
     }
@@ -404,8 +405,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
   if (loading && !report) {
     return (
       <div className="bg-surface border border-line rounded-lg p-6 text-xs text-muted-ink">
-        Ładowanie Audytu i 10 Filarów Efektywności Agentów AI…
-      </div>
+        {__t('ladowanie-audytu-i-10-filarow-12z3cm')}</div>
     )
   }
 
@@ -422,12 +422,10 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-accent" />
               <h2 className="text-base font-semibold text-ink">
-                Audyt i 10 Nowych Filarów Efektywności Agentów AI (Agent Efficiency & Autonomy Hub)
-              </h2>
+                {__t('audyt-i-10-nowych-filarow-ezqu2k')}</h2>
             </div>
             <p className="text-xs text-ink max-w-4xl">
-              Kompleksowy audyt wąskich gardeł, na których agenci AI najczęściej tracą tokeny, czas lub ulegają awariom, połączony z 10 wdrożonymi end-to-end mechanizmami wykonawczymi MCP (`agent_efficiency_*`) i REST API (`/api/agent-efficiency/*`).
-            </p>
+              {__t('kompleksowy-audyt-waskich-gardel-na-imslhc')}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -436,8 +434,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               onClick={() => onNavigate('dojo')}
               className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
-              Poligon i Porównanie A/B
-            </button>
+              {__t('poligon-i-porownanie-a-b-x2015i')}</button>
             <button
               type="button"
               disabled={loading || busy}
@@ -445,8 +442,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Odśwież telemetrię audytu
-            </button>
+              {__t('odswiez-telemetrie-audytu-sx2my2')}{' '}</button>
           </div>
         </div>
 
@@ -454,17 +450,16 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         {summary && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3 border-t border-line">
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">Wdrożone Filary Efektywności</span>
+              <span className="text-[11px] text-muted-ink block">{__t('wdrozone-filary-efektywnosci-p2nga3')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ok">
                 {summary.totalPillarsActive} / 10 AKTYWNYCH
               </span>
               <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
-                {summary.totalEfficiencyInvocations} wywołań łącznie
-              </span>
+                {summary.totalEfficiencyInvocations} {__t('wywolan-lacznie-lk8xqm')}{' '}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">Zaoszczędzone tokeny kontekstu</span>
+              <span className="text-[11px] text-muted-ink block">{__t('zaoszczedzone-tokeny-kontekstu-b4gro8')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ink">
                 {summary.totalTokensSavedByHub.toLocaleString('pl-PL')} tok
               </span>
@@ -474,7 +469,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-[11px] text-muted-ink block">Uniknięte błędy i pętle agentów</span>
+              <span className="text-[11px] text-muted-ink block">{__t('unikniete-bledy-i-petle-agentow-7psd0f')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-accent">
                 {summary.totalPreventedAgentFailures} awarii
               </span>
@@ -489,8 +484,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 {summary.confirmedHypothesesCount} potw. · {summary.refutedDeadEndsBlocked} obalonych
               </span>
               <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
-                Blokada powtarzania ślepych uliczek
-              </span>
+                {__t('blokada-powtarzania-slepych-uliczek-i52g84')}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
@@ -499,18 +493,15 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 {summary.averageGroundingScorePct}% prawdy
               </span>
               <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
-                Weryfikacja ścieżek i narzędzi MCP
-              </span>
+                {__t('weryfikacja-sciezek-i-narzedzi-mcp-vyf4uh')}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-[11px] text-muted-ink block">Deduplikacja Idempotentna</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ink">
-                {summary.idempotencyDeduplicatedReplays} powtórzeń
-              </span>
+                {summary.idempotencyDeduplicatedReplays} {__t('powtorzen-6yazjp')}{' '}</span>
               <span className="block text-[10px] font-mono tabular-nums text-muted-ink">
-                {summary.activeCheckpointQueuesCount} aktywne kursory wznowień
-              </span>
+                {summary.activeCheckpointQueuesCount} {__t('aktywne-kursory-wznowien-n99c0a')}{' '}</span>
             </div>
           </div>
         )}
@@ -539,15 +530,12 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
         <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-ink">
-              Macierz Audytu: Czego potrzebują agenci AI do efektywnej pracy (10 Wdrożonych Mechanizmów)
-            </h3>
+              {__t('macierz-audytu-czego-potrzebuja-agenci-s34csk')}</h3>
             <p className="text-xs text-ink">
-              Kliknij wybrany wiersz lub przycisk „Otwórz silnik”, aby przetestować mechanizm na żywo w interaktywnym stanowisku poniżej.
-            </p>
+              {__t('kliknij-wybrany-wiersz-lub-przycisk-96fykq')}</p>
           </div>
           <span className="text-xs font-mono tabular-nums text-muted-ink">
-            10 narzędzi MCP + 10 endpointów REST API
-          </span>
+            {__t('10-narzedzi-mcp-10-endpointow-lrpehm')}</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -555,10 +543,10 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <thead>
               <tr className="border-b border-line bg-raised text-[11px] font-semibold text-muted-ink">
                 <th className="py-2.5 px-3 font-mono">#</th>
-                <th className="py-2.5 px-3">Filar Efektywności i Narzędzie MCP</th>
-                <th className="py-2.5 px-3">Zidentyfikowana Bariera Pracy Agenta (Audyt)</th>
-                <th className="py-2.5 px-3">Wdrożony Mechanizm i Efekt</th>
-                <th className="py-2.5 px-3 text-right font-mono">Oszczędność / Uniknięte Błędy</th>
+                <th className="py-2.5 px-3">{__t('filar-efektywnosci-i-narzedzie-mcp-dpohfp')}</th>
+                <th className="py-2.5 px-3">{__t('zidentyfikowana-bariera-pracy-agenta-audyt-33ahjx')}</th>
+                <th className="py-2.5 px-3">{__t('wdrozony-mechanizm-i-efekt-fyvr3v')}</th>
+                <th className="py-2.5 px-3 text-right font-mono">{__t('oszczednosc-unikniete-bledy-u2edy5')}</th>
                 <th className="py-2.5 px-3 text-right">Akcja</th>
               </tr>
             </thead>
@@ -598,7 +586,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                         {p.tokensSavedTotal.toLocaleString('pl-PL')} tok
                       </span>
                       <span className="text-[11px] text-ok">
-                        {p.preventedFailuresTotal} unikniętych awarii ({p.usageCount}×)
+                        {p.preventedFailuresTotal} {__t('uniknietych-awarii-1i89ub')}{p.usageCount}×)
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right">
@@ -614,7 +602,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                             : 'bg-surface border-line text-ink'
                         }`}
                       >
-                        {isSelected ? 'Aktywny poniżej' : 'Otwórz silnik'}
+                        {isSelected ? __t('aktywny-ponizej-p05hzl') : __t('otworz-silnik-e5y05q')}
                       </button>
                     </td>
                   </tr>
@@ -659,12 +647,12 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 </span>
               </div>
               <p className="text-xs text-ink">
-                Narzędzie MCP: <code className="font-mono">{activePillarMeta.mcpToolName}</code> · Endpoint:{' '}
+                {__t('narzedzie-mcp-6vb1oj')}{' '}<code className="font-mono">{activePillarMeta.mcpToolName}</code> · Endpoint:{' '}
                 <code className="font-mono">{activePillarMeta.apiEndpoint}</code>
               </p>
             </div>
             <div className="text-xs font-mono tabular-nums text-muted-ink">
-              Wywołania: <strong>{activePillarMeta.usageCount}</strong> · Zaoszczędzone:{' '}
+              {__t('wywolania-p3bb9g')}{' '}<strong>{activePillarMeta.usageCount}</strong> {__t('zaoszczedzone-3uih5z')}{' '}
               <strong className="text-ok">
                 {activePillarMeta.tokensSavedTotal.toLocaleString('pl-PL')} tok
               </strong>
@@ -678,12 +666,10 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="space-y-3">
               <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
                 <FileCode2 className="w-3.5 h-3.5 text-accent" />
-                Testuj Rozmyte Łatanie Kodu z Auto-Naprawą Wcięć
-              </h4>
+                {__t('testuj-rozmyte-latanie-kodu-z-t8c6wv')}{' '}</h4>
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Ścieżka docelowa
-                </label>
+                  {__t('sciezka-docelowa-6k07f0')}</label>
                 <input
                   type="text"
                   value={fpPath}
@@ -693,8 +679,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Zawartość pliku (z głębokimi wcięciami 6 spacji)
-                </label>
+                  {__t('zawartosc-pliku-z-glebokimi-wcieciami-yvo4yz')}</label>
                 <textarea
                   rows={4}
                   value={fpSource}
@@ -705,8 +690,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-medium text-ink mb-1">
-                    Szukany blok (bez wcięć — dryf whitespace)
-                  </label>
+                    {__t('szukany-blok-bez-wciec-dryf-a6q9e7')}</label>
                   <textarea
                     rows={3}
                     value={fpTarget}
@@ -716,8 +700,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-ink mb-1">
-                    Nowy blok zastępujący
-                  </label>
+                    {__t('nowy-blok-zastepujacy-qvapqh')}</label>
                   <textarea
                     rows={3}
                     value={fpReplacement}
@@ -733,26 +716,24 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
-                Dopasuj i uzdrów wcięcia (Fuzzy Patch)
-              </button>
+                {__t('dopasuj-i-uzdrow-wciecia-fuzzy-jyvghd')}{' '}</button>
             </div>
 
             {fpResult && (
               <div className="p-4 rounded-md bg-raised border border-line space-y-2.5 text-xs font-mono">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-ok">
-                    Strategia: {fpResult.matchStrategy} ({fpResult.matchConfidencePct}% ufności)
-                  </span>
+                    Strategia: {fpResult.matchStrategy} ({fpResult.matchConfidencePct}{__t('ufnosci-flugvg')}{' '}</span>
                   <span className="tabular-nums text-muted-ink">
-                    Linie: L{fpResult.matchedStartLine}–L{fpResult.matchedEndLine} · Wcięcia uzdrowione:{' '}
-                    {fpResult.indentationHealed ? 'TAK' : 'NIE'}
+                    Linie: L{fpResult.matchedStartLine}–L{fpResult.matchedEndLine} {__t('wciecia-uzdrowione-uezqjp')}{' '}
+                    {fpResult.indentationHealed ? __t('tak-a1mahj') : __t('nie-onp4l3')}
                   </span>
                 </div>
                 <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap text-[11px] text-ink">
                   {fpResult.diffPreview}
                 </pre>
                 <div>
-                  <span className="text-[11px] text-muted-ink block mb-1">Wynikowy kod po wyrównaniu wcięć:</span>
+                  <span className="text-[11px] text-muted-ink block mb-1">{__t('wynikowy-kod-po-wyrownaniu-wciec-825xgt')}</span>
                   <pre tabIndex={0} className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap text-[11px] text-ok">
                     {fpResult.repairedContentExcerpt}
                   </pre>
@@ -768,8 +749,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[240px]">
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Wybierz lub wpisz ścieżkę pliku z repozytorium do ekstrakcji szkieletu symboli
-                </label>
+                  {__t('wybierz-lub-wpisz-sciezke-pliku-hx6mno')}</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -796,18 +776,17 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <Layers className="w-3.5 h-3.5" />
-                Wyodrębnij Szkielet Symboli
-              </button>
+                {__t('wyodrebnij-szkielet-symboli-k78q06')}{' '}</button>
             </div>
 
             {skelResult && (
               <div className="p-4 rounded-md bg-raised border border-line space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
                   <span>
-                    Plik: <strong>{skelResult.path}</strong> ({skelResult.totalLines} linii · {skelResult.symbolsCount} symboli)
+                    {__t('plik-taesn5')}{' '}<strong>{skelResult.path}</strong> ({skelResult.totalLines} {__t('linii-vjfizb')}{' '}{skelResult.symbolsCount} symboli)
                   </span>
                   <span className="text-ok font-semibold">
-                    Redukcja tokenów: −{skelResult.compressionRatioPct}% ({skelResult.originalEstimatedTokens.toLocaleString('pl-PL')} tok → {skelResult.skeletonEstimatedTokens.toLocaleString('pl-PL')} tok)
+                    {__t('redukcja-tokenow-043ud1')}{skelResult.compressionRatioPct}% ({skelResult.originalEstimatedTokens.toLocaleString('pl-PL')} tok → {skelResult.skeletonEstimatedTokens.toLocaleString('pl-PL')} tok)
                   </span>
                 </div>
                 <pre tabIndex={0} className="p-3 rounded bg-surface border border-line max-h-64 overflow-y-auto font-mono text-[11px] text-ink whitespace-pre-wrap">
@@ -824,8 +803,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Tożsamość agenta
-                </label>
+                  {__t('tozsamosc-agenta-mfqhem')}</label>
                 <input
                   type="text"
                   value={dryAgentId}
@@ -835,8 +813,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Krok #1 (fs_read — ścieżka istniejąca)
-                </label>
+                  {__t('krok-1-fs-read-sciezka-6fgpme')}</label>
                 <input
                   type="text"
                   value={dryPath1}
@@ -846,8 +823,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Krok #2 (fs_edit — test detekcji ENOENT / Lease)
-                </label>
+                  {__t('krok-2-fs-edit-test-zfzzd3')}</label>
                 <input
                   type="text"
                   value={dryPath2}
@@ -863,15 +839,13 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              Symuluj Plan Kroków (Dry-Run bez skutków ubocznych)
-            </button>
+              {__t('symuluj-plan-krokow-dry-run-69puvy')}{' '}</button>
 
             {dryResult && (
               <div className="p-4 rounded-md bg-raised border border-line space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
                   <span>
-                    Wynik gotowości planu: <strong>{dryResult.readinessScorePct}%</strong> ({dryResult.readyStepsCount}/{dryResult.totalSteps} kroków gotowych)
-                  </span>
+                    {__t('wynik-gotowosci-planu-fc4v5x')}{' '}<strong>{dryResult.readinessScorePct}%</strong> ({dryResult.readyStepsCount}/{dryResult.totalSteps} {__t('krokow-gotowych-tl0w37')}{' '}</span>
                   <span
                     className={
                       dryResult.canProceedWithoutBlocker
@@ -879,7 +853,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                         : 'text-warn font-semibold'
                     }
                   >
-                    {dryResult.canProceedWithoutBlocker ? 'BRAK BLOKAD KRYTYCZNYCH' : `WYKRYTO BLOKADY (Brakujące pliki: ${dryResult.missingPathsCount})`}
+                    {dryResult.canProceedWithoutBlocker ? __t('brak-blokad-krytycznych-ltjk4i') : __t('wykryto-blokady-brakujace-pliki-0-yil3yo', { 0: dryResult.missingPathsCount })}
                   </span>
                 </div>
                 <p className="text-xs text-ink">{dryResult.remediationAdvice}</p>
@@ -916,8 +890,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Tytuł hipotezy diagnostycznej
-                </label>
+                  {__t('tytul-hipotezy-diagnostycznej-49p2x9')}</label>
                 <input
                   type="text"
                   value={hypTitle}
@@ -938,8 +911,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Treść hipotezy do weryfikacji
-                </label>
+                  {__t('tresc-hipotezy-do-weryfikacji-fchswd')}</label>
                 <input
                   type="text"
                   value={hypStmt}
@@ -950,8 +922,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <label className="block text-[11px] font-medium text-ink mb-1">
-                    Status weryfikacji
-                  </label>
+                    {__t('status-weryfikacji-a8pqgr')}</label>
                   <select
                     value={hypStatus}
                     onChange={(e) => setHypStatus(e.target.value as HypothesisStatus)}
@@ -969,8 +940,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                   onClick={() => void handleProposeHypothesis()}
                   className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                 >
-                  Zapisz hipotezę
-                </button>
+                  {__t('zapisz-hipoteze-66ctua')}</button>
               </div>
             </div>
 
@@ -998,7 +968,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       </span>
                     </div>
                     <p className="text-ink">
-                      <strong>Obserwacja:</strong> {h.observation}
+                      <strong>{__t('obserwacja-y0kfi8')}</strong> {h.observation}
                     </p>
                     <p className="text-ink">
                       <strong>Hipoteza:</strong> {h.hypothesisStatement}
@@ -1010,15 +980,13 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       onClick={() => void handleUpdateHypothesisStatus(h.id, 'confirmed')}
                       className="px-2 py-1 text-[11px] rounded border border-ok text-ok cursor-pointer"
                     >
-                      Potwierdź
-                    </button>
+                      {__t('potwierdz-l52fep')}</button>
                     <button
                       type="button"
                       onClick={() => void handleUpdateHypothesisStatus(h.id, 'refuted')}
                       className="px-2 py-1 text-[11px] rounded border border-danger text-danger cursor-pointer"
                     >
-                      Obal (Zablokuj pętlę)
-                    </button>
+                      {__t('obal-zablokuj-petle-lo127c')}</button>
                   </div>
                 </div>
               ))}
@@ -1032,8 +1000,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[240px]">
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Zapytanie kontekstowe (przeszukuje jednocześnie Vault, Cele, Skille i Pamięć)
-                </label>
+                  {__t('zapytanie-kontekstowe-przeszukuje-jednoczesnie-v-xbtbpr')}</label>
                 <input
                   type="text"
                   value={packQuery}
@@ -1043,8 +1010,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               </div>
               <div className="w-44">
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Twardy limit tokenów
-                </label>
+                  {__t('twardy-limit-tokenow-zu9wgo')}</label>
                 <input
                   type="number"
                   min={150}
@@ -1060,18 +1026,17 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 onClick={() => void handleRunContextPack()}
                 className="px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
-                Złóż Budżetowany Pakiet Kontekstu
-              </button>
+                {__t('zloz-budzetowany-pakiet-kontekstu-vp1ijy')}</button>
             </div>
 
             {packResult && (
               <div className="p-4 rounded-md bg-raised border border-line space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                   <span>
-                    Zapakowane fragmenty: <strong>{packResult.includedChunksCount}</strong> (pominięto ponad budżet: {packResult.omittedChunksCount})
+                    Zapakowane fragmenty: <strong>{packResult.includedChunksCount}</strong> {__t('pominieto-ponad-budzet-c2o0h7')}{' '}{packResult.omittedChunksCount})
                   </span>
                   <span className="text-ok font-semibold">
-                    Wykorzystanie budżetu: {packResult.totalTokensUsed} / {packResult.maxTokenBudget} tok ({packResult.budgetUtilizationPct}%)
+                    {__t('wykorzystanie-budzetu-8kl3n3')}{' '}{packResult.totalTokensUsed} / {packResult.maxTokenBudget} tok ({packResult.budgetUtilizationPct}%)
                   </span>
                 </div>
                 <pre tabIndex={0} className="p-3 rounded bg-surface border border-line whitespace-pre-wrap font-mono text-[11px] text-ink">
@@ -1087,8 +1052,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="space-y-4">
             <div>
               <label className="block text-[11px] font-medium text-ink mb-1">
-                Szkic planu lub odpowiedzi agenta do weryfikacji uziemienia (ścieżki plików i nazwy narzędzi MCP)
-              </label>
+                {__t('szkic-planu-lub-odpowiedzi-agenta-luvy87')}</label>
               <textarea
                 rows={3}
                 value={groundDraft}
@@ -1103,8 +1067,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <SearchCheck className="w-3.5 h-3.5" />
-              Zweryfikuj Uziemienie i Wykryj Halucynacje
-            </button>
+              {__t('zweryfikuj-uziemienie-i-wykryj-halucynacje-ip2gqr')}{' '}</button>
 
             {groundResult && (
               <div className="p-4 rounded-md bg-raised border border-line space-y-3 text-xs">
@@ -1119,7 +1082,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                         : 'text-danger font-semibold'
                     }
                   >
-                    {groundResult.isSafeToPublish ? '100% UZIEMIONE W REPOZYTORIUM' : 'WYKRYTO HALUCYNACJE REFERENCJI'}
+                    {groundResult.isSafeToPublish ? __t('100-uziemione-w-repozytorium-6e6kvu') : 'WYKRYTO HALUCYNACJE REFERENCJI'}
                   </span>
                 </div>
                 <p className="text-ink">{groundResult.summary}</p>
@@ -1156,8 +1119,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Prompt podzadania do klasyfikacji kosztowo-wydajnościowej
-                </label>
+                  {__t('prompt-podzadania-do-klasyfikacji-kosztowo-0sz2qz')}</label>
                 <input
                   type="text"
                   value={routePrompt}
@@ -1172,7 +1134,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     checked={routeSecurity}
                     onChange={(e) => setRouteSecurity(e.target.checked)}
                   />
-                  <span>Wymaga głębokiego audytu architektury / bezpieczeństwa</span>
+                  <span>{__t('wymaga-glebokiego-audytu-architektury-bezpieczen-gf7hud')}</span>
                 </label>
                 <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
                   <input
@@ -1180,7 +1142,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     checked={routeRateLimited}
                     onChange={(e) => setRouteRateLimited(e.target.checked)}
                   />
-                  <span>Symuluj błąd 429 Rate Limit na głównym modelu (Failover)</span>
+                  <span>{__t('symuluj-blad-429-rate-limit-2uqvys')}</span>
                 </label>
                 <button
                   type="button"
@@ -1202,11 +1164,11 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     <strong className="text-accent">{routeResult.recommendedTier}</strong>
                   </span>
                   <span className="text-ok font-semibold">
-                    Oszczędność kosztu: −{routeResult.costSavingsPct}% (${routeResult.estimatedCostUsd} vs frontier ${routeResult.baselineFrontierCostUsd})
+                    {__t('oszczednosc-kosztu-5vs0h2')}{routeResult.costSavingsPct}% (${routeResult.estimatedCostUsd} vs frontier ${routeResult.baselineFrontierCostUsd})
                   </span>
                 </div>
                 <p className="font-sans text-ink">
-                  Wybrany model: <strong className="font-mono">{routeResult.primaryModel}</strong> (Failover:{' '}
+                  {__t('wybrany-model-kcqgc2')}{' '}<strong className="font-mono">{routeResult.primaryModel}</strong> (Failover:{' '}
                   <code className="font-mono">{routeResult.failoverModel}</code>) — {routeResult.rationale}
                 </p>
               </div>
@@ -1219,8 +1181,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="space-y-3">
               <label className="block text-[11px] font-medium text-ink">
-                Uszkodzony payload JSON z odpowiedzi LLM (otoczki Markdown, komentarze //, brak cudzysłowów, wiszący przecinek, stringi liczbowe)
-              </label>
+                {__t('uszkodzony-payload-json-z-odpowiedzi-cr966l')}</label>
               <textarea
                 rows={6}
                 value={jsonRawInput}
@@ -1242,10 +1203,10 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="p-4 rounded-md bg-raised border border-line space-y-2 text-xs font-mono">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-ok font-semibold">
-                    Poprawny po naprawie: {jsonRepairResult.isValidAfterRepair ? 'TAK (100%)' : 'NIE'}
+                    {__t('poprawny-po-naprawie-8puksl')}{' '}{jsonRepairResult.isValidAfterRepair ? __t('tak-100-k07844') : __t('nie-onp4l3')}
                   </span>
                   <span className="text-muted-ink">
-                    Zastosowane reguły ({jsonRepairResult.repairsApplied.length}): {jsonRepairResult.repairsApplied.join(', ')}
+                    {__t('zastosowane-reguly-4aoz5x')}{jsonRepairResult.repairsApplied.length}): {jsonRepairResult.repairsApplied.join(', ')}
                   </span>
                 </div>
                 <pre tabIndex={0} className="p-3 rounded bg-surface border border-line whitespace-pre-wrap text-[11px] text-ok">
@@ -1262,8 +1223,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Tytuł kolejki wsadowej z kursorem wznowienia
-                </label>
+                  {__t('tytul-kolejki-wsadowej-z-kursorem-xj8j0j')}</label>
                 <input
                   type="text"
                   value={ckptTitle}
@@ -1273,8 +1233,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Lista elementów do przetworzenia (oddzielona przecinkami)
-                </label>
+                  {__t('lista-elementow-do-przetworzenia-oddzielona-tbia4i')}</label>
                 <input
                   type="text"
                   value={ckptItemsRaw}
@@ -1292,16 +1251,14 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <ListChecks className="w-3.5 h-3.5" />
-                Utwórz nową kolejkę Checkpoint Cursor
-              </button>
+                {__t('utworz-nowa-kolejke-checkpoint-cursor-0iwsh4')}{' '}</button>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handleCheckpointAction('advance', report?.checkpointQueues[0]?.queueId)}
                 className="px-3.5 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
-                Przesuń kursor o +1 element (Advance Cursor)
-              </button>
+                {__t('przesun-kursor-o-1-element-jefpe2')}</button>
             </div>
 
             <div className="space-y-3">
@@ -1315,8 +1272,8 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                       <strong>{q.title}</strong> ({q.queueId})
                     </span>
                     <span className="text-ok font-semibold">
-                      Postęp: {q.completedCount}/{q.totalItems} ({q.progressPct}%) · Następny przy wznowieniu:{' '}
-                      {q.nextPendingItem ?? 'UKOŃCZONO'}
+                      {__t('postep-lzgxik')}{' '}{q.completedCount}/{q.totalItems} ({q.progressPct}{__t('nastepny-przy-wznowieniu-wjxshk')}{' '}
+                      {q.nextPendingItem ?? __t('ukonczono-gg9ur4')}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
@@ -1345,8 +1302,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Klucz idempotentności operacji (Idempotency Key)
-                </label>
+                  {__t('klucz-idempotentnosci-operacji-idempotency-key-ql3qfj')}</label>
                 <input
                   type="text"
                   value={idemKey}
@@ -1356,8 +1312,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-ink mb-1">
-                  Chronione narzędzie ze skutkiem ubocznym
-                </label>
+                  {__t('chronione-narzedzie-ze-skutkiem-ubocznym-r9ylrx')}</label>
                 <input
                   type="text"
                   value={idemTool}
@@ -1375,8 +1330,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <GitCompare className="w-3.5 h-3.5" />
-                Sprawdź / Zablokuj Duplikat (check_or_lock)
-              </button>
+                {__t('sprawdz-zablokuj-duplikat-check-or-1bs9pu')}{' '}</button>
               <button
                 type="button"
                 disabled={busy}
@@ -1384,8 +1338,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Zatwierdź Kanoniczny Wynik (commit)
-              </button>
+                {__t('zatwierdz-kanoniczny-wynik-commit-xk1anx')}{' '}</button>
             </div>
 
             {idemResult && (
@@ -1403,7 +1356,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                   >
                     {idemResult.deduplicatedReplay
                       ? `ZABLOKOWANO DUPLIKAT (Replay #${idemResult.deduplicatedHits})`
-                      : 'PIERWSZE WYKONANIE / COMMIT'}
+                      : __t('pierwsze-wykonanie-commit-7m4b27')}
                   </span>
                 </div>
                 <p className="font-sans text-ink">{idemResult.message}</p>

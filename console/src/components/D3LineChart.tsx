@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
 
@@ -52,7 +53,7 @@ export const D3LineChart: React.FC<D3LineChartProps> = ({
   formatValue = (v) => String(v),
   formatYAxis,
   referenceLine,
-  emptyLabel = 'Brak danych w wybranym okresie',
+  emptyLabel = __t('brak-danych-w-wybranym-okresie-wuzz9e'),
   ariaLabel = 'Wykres liniowy D3',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);

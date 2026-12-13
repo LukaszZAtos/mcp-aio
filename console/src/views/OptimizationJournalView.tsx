@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -81,7 +82,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       setRoiLicenseDraft(roiRes.config.monthlyLicenseCostUsd)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać dziennika optymalizacji i wzorców.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-dziennika-nxaw23'))
     } finally {
       setLoading(false)
     }
@@ -108,9 +109,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
         setSelectedFindingId(res.findings[0]!.id)
       }
       setSubTab('insights')
-      setFeedback(`Agent Insight Engine przeanalizował ślady i wykrył ${res.findings.length} zaleceń optymalizacyjnych.`)
+      setFeedback(__t('agent-insight-engine-przeanalizowal-slady-87cjoh', { 0: res.findings.length }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd analizy śladów przez Insight Engine.')
+      setError(err instanceof Error ? err.message : __t('blad-analizy-sladow-przez-insight-dq7wiv'))
     } finally {
       setAnalyzing(false)
     }
@@ -128,10 +129,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       }
       setSubTab('patterns')
       setFeedback(
-        `Agent Pattern Analyzer przeskanował logi Dojo i wykrył ${res.patternsDetected} powtarzających się sekwencji narzędziowych (potencjał redukcji opóźnienia: -${res.totalEstimatedLatencySavingsMs} ms).`,
+        __t('agent-pattern-analyzer-przeskanowal-logi-wop7zu', { 0: res.patternsDetected, 1: res.totalEstimatedLatencySavingsMs }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd skanowania sekwencji narzędziowych.')
+      setError(err instanceof Error ? err.message : __t('blad-skanowania-sekwencji-narzedziowych-5aq6ee'))
     } finally {
       setScanningPatterns(false)
     }
@@ -166,11 +167,11 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       }
       setMacroArgsDraft(initialArgs)
       setFeedback(
-        `Zarejestrowano Macro-Tool "${res.macro.macroName}" (redukcja opóźnienia -${res.macro.latencyReductionPct}%) oraz zapisano wpis przed/po w Dzienniku Optymalizacji.`,
+        __t('zarejestrowano-macro-tool-0-redukcja-vkz1n8', { 0: res.macro.macroName, 1: res.macro.latencyReductionPct }),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zarejestrować Macro-Toola.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zarejestrowac-macro-v4ys91'))
     } finally {
       setPromotingPatternId(null)
     }
@@ -205,11 +206,11 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       )
       setLastMacroOutcome(res.outcome)
       setFeedback(
-        `Wykonano Macro-Tool "${macro.macroName}" w ${res.outcome.totalDurationMs} ms (zaoszczędzono ~${res.outcome.latencySavedMs} ms względem sekwencji wieloturowej).`,
+        __t('wykonano-macro-tool-0-w-2ner7e', { 0: macro.macroName, 1: res.outcome.totalDurationMs, 2: res.outcome.latencySavedMs }),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wykonania Macro-Toola.')
+      setError(err instanceof Error ? err.message : __t('blad-wykonania-macro-toola-6nk0i5'))
     } finally {
       setExecutingMacroId(null)
     }
@@ -224,10 +225,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       if (selectedMacroId === macro.id) {
         setSelectedMacroId(null)
       }
-      setFeedback(`Usunięto Macro-Tool "${macro.macroName}".`)
+      setFeedback(__t('usunieto-macro-tool-0-kb3ul2', { 0: macro.macroName }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć Macro-Toola.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-macro-uxzmvk'))
     }
   }
 
@@ -246,10 +247,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       })
       setRoiReport(updated)
       setFeedback(
-        `Przeliczono Business Case ROI dla zespołu ${updated.config.teamSizeSeats} os. — zwrot z inwestycji: ${updated.monthlyProjection.roiMultiplier}x (okres zwrotu: ${updated.monthlyProjection.paybackPeriodDays} dni).`,
+        __t('przeliczono-business-case-roi-dla-5cgv3c', { 0: updated.config.teamSizeSeats, 1: updated.monthlyProjection.roiMultiplier, 2: updated.monthlyProjection.paybackPeriodDays }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zaktualizować parametrów kalkulatora ROI.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaktualizowac-parametrow-4ripnn'))
     } finally {
       setSavingRoiConfig(false)
     }
@@ -285,10 +286,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       })
       await loadData()
       setFeedback(
-        `Cross-Agent Semantic Tool Cache: Agent Beta pobrał gotowy wynik od Agenta Alpha (${lookup.matchType}, podobieństwo ${Math.round(lookup.similarity * 100)}%, 0 tokenów LLM, 0 ms opóźnienia).`,
+        __t('cross-agent-semantic-tool-cache-ku7w5o', { 0: lookup.matchType, 1: Math.round(lookup.similarity * 100) }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przetestować Cross-Agent Cache.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-przetestowac-cross-z6k99g'))
     } finally {
       setSeedingCache(false)
     }
@@ -327,11 +328,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             </div>
             <div>
               <h2 className="text-base font-bold text-ink tracking-tight">
-                Dziennik Optymalizacji, Agent Pattern Analyzer &amp; Insight Engine
-              </h2>
+                {__t('dziennik-optymalizacji-agent-pattern-analyzer-vyfy5m')}</h2>
               <p className="text-xs text-muted-ink">
-                Wykrywanie nieefektywnych sekwencji wywołań narzędzi w Dojo, automatyczna generacja Macro-Tooli MCP oraz analiza przed/po opóźnień i kosztów tokenowych.
-              </p>
+                {__t('wykrywanie-nieefektywnych-sekwencji-wywolan-narz-82d9cy')}</p>
             </div>
           </div>
         </div>
@@ -358,7 +357,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             type="button"
             onClick={() => void loadData()}
             className="p-2 rounded-md border border-line hover:bg-raised text-ink cursor-pointer shrink-0"
-            title="Odśwież dane"
+            title={__t('odswiez-dane-5l1jas')}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -390,7 +389,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               : 'text-ink hover:bg-raised'
           }`}
         >
-          Agent Pattern Analyzer &amp; Macro-Tools ({patterns.length} wzorców · {macros.length} aktywnych)
+          Agent Pattern Analyzer &amp; Macro-Tools ({patterns.length} {__t('wzorcow-yh8w85')}{' '}{macros.length} aktywnych)
         </button>
         <button
           type="button"
@@ -401,7 +400,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               : 'text-ink hover:bg-raised'
           }`}
         >
-          Dziennik Refaktoryzacji Przed/Po ({optimizations.length})
+          {__t('dziennik-refaktoryzacji-przed-po-20dotu')}{optimizations.length})
         </button>
         <button
           type="button"
@@ -432,7 +431,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           {/* Telemetry summary strip */}
           <div className="bg-surface border border-line rounded-lg p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
             <div className="pt-2 sm:pt-0 sm:px-3 first:pl-0">
-              <span className="text-xs text-muted-ink block">Przeskanowane ślady Dojo</span>
+              <span className="text-xs text-muted-ink block">{__t('przeskanowane-slady-dojo-4skghq')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ink">
                 {patternReport?.totalTracesScanned ?? 0}
               </span>
@@ -445,21 +444,21 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <span className="text-lg font-bold font-mono tabular-nums text-accent">
                 {patterns.length}
               </span>
-              <span className="text-[11px] text-muted-ink block">Powtarzalne łańcuchy 2–3 narzędzi</span>
+              <span className="text-[11px] text-muted-ink block">{__t('powtarzalne-lancuchy-2-3-narzedzi-e54l12')}</span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-muted-ink block">Aktywne Macro-Toole MCP</span>
+              <span className="text-xs text-muted-ink block">{__t('aktywne-macro-toole-mcp-2e5xrm')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 {macros.length}
               </span>
-              <span className="text-[11px] text-muted-ink block">Gotowe do wywołania w 1 turze</span>
+              <span className="text-[11px] text-muted-ink block">{__t('gotowe-do-wywolania-w-1-hjtedu')}</span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-muted-ink block">Łączny potencjał redukcji latencji</span>
+              <span className="text-xs text-muted-ink block">{__t('laczny-potencjal-redukcji-latencji-k5re1g')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 -{patternReport?.totalEstimatedLatencySavingsMs ?? 0} ms
               </span>
-              <span className="text-[11px] text-muted-ink block">Eliminacja pośrednich tur LLM</span>
+              <span className="text-[11px] text-muted-ink block">{__t('eliminacja-posrednich-tur-llm-ico2mn')}</span>
             </div>
           </div>
 
@@ -469,23 +468,20 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <div className="p-4 border-b border-line flex items-center justify-between">
                 <div>
                   <h3 className="text-xs font-semibold text-ink">
-                    Wykryte Nieefektywne Sekwencje Wywołań w Dojo
-                  </h3>
+                    {__t('wykryte-nieefektywne-sekwencje-wywolan-w-qqt77f')}</h3>
                   <p className="text-[11px] text-muted-ink">
-                    Kliknij wiersz, aby przejrzeć proponowany Macro-Tool i skonsolidować łańcuch wywołań.
-                  </p>
+                    {__t('kliknij-wiersz-aby-przejrzec-proponowany-9olp2b')}</p>
                 </div>
                 <span className="font-mono tabular-nums text-xs text-muted-ink">
-                  {patterns.length} wzorców
-                </span>
+                  {patterns.length} {__t('wzorcow-kbv8wg')}{' '}</span>
               </div>
 
               <div className="overflow-x-auto flex-1">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                     <tr>
-                      <th className="px-4 py-3">Sekwencja Narzędzi / Proponowane Makro</th>
-                      <th className="px-4 py-3 text-right">Wystąpienia</th>
+                      <th className="px-4 py-3">{__t('sekwencja-narzedzi-proponowane-makro-1tn1j4')}</th>
+                      <th className="px-4 py-3 text-right">{__t('wystapienia-uugpn7')}</th>
                       <th className="px-4 py-3 text-right">Sekwencyjnie vs Makro</th>
                       <th className="px-4 py-3 text-right">Zysk Latencji</th>
                     </tr>
@@ -494,8 +490,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     {patterns.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="px-4 py-8 text-center text-muted-ink">
-                          Brak wykrytych sekwencji. Kliknij „Skanuj Sekwencje Macro-Tools”.
-                        </td>
+                          {__t('brak-wykrytych-sekwencji-kliknij-skanuj-igrf7y')}</td>
                       </tr>
                     ) : (
                       patterns.map((pat) => {
@@ -543,8 +538,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                                 -{pat.latencyReductionPct}% (-{pat.latencyReductionMs}ms)
                               </span>
                               <span className="block text-[10px] text-muted-ink">
-                                -{pat.estimatedTokenSavingsPerCall} tok/wywołanie
-                              </span>
+                                -{pat.estimatedTokenSavingsPerCall} {__t('tok-wywolanie-021j2j')}{' '}</span>
                             </td>
                           </tr>
                         )
@@ -564,7 +558,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                       <div className="text-[11px] font-mono text-accent">
                         <span>{selectedPattern.proposedMacro.macroName}</span>
                         <span aria-hidden="true"> · </span>
-                        <span>{selectedPattern.sequence.length} kroki w 1 wywołaniu</span>
+                        <span>{selectedPattern.sequence.length} {__t('kroki-w-1-wywolaniu-p14hma')}</span>
                       </div>
                       <h3 className="text-sm font-bold text-ink mt-0.5">
                         {selectedPattern.proposedMacro.title}
@@ -591,8 +585,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     <p>{selectedPattern.proposedMacro.description}</p>
                     <div className="p-3 bg-raised border border-line rounded-md">
                       <span className="font-semibold text-ink block mb-0.5">
-                        Diagnoza wąskiego gardła latencji:
-                      </span>
+                        {__t('diagnoza-waskiego-gardla-latencji-5fa821')}</span>
                       <span className="text-ink">
                         {selectedPattern.inefficiencyReason}
                       </span>
@@ -613,7 +606,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                       </span>
                     </div>
                     <div className="p-2.5 bg-raised border border-line rounded-md">
-                      <span className="text-[11px] font-sans text-muted-ink block">Zysk tokenów</span>
+                      <span className="text-[11px] font-sans text-muted-ink block">{__t('zysk-tokenow-35u0k5')}</span>
                       <span className="text-sm font-bold text-accent">
                         -{selectedPattern.estimatedTokenSavingsPerCall} tok
                       </span>
@@ -643,8 +636,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 </>
               ) : (
                 <div className="py-12 text-center text-muted-ink text-xs">
-                  Wybierz wzorzec sekwencji z tabeli, aby zobaczyć specyfikację Macro-Toola.
-                </div>
+                  {__t('wybierz-wzorzec-sekwencji-z-tabeli-y56wal')}</div>
               )}
             </div>
           </div>
@@ -654,25 +646,21 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
               <div>
                 <h3 className="text-sm font-bold text-ink">
-                  Zarejestrowane Macro-Toole MCP i Konsola Wykonawcza 1-Turn
-                </h3>
+                  {__t('zarejestrowane-macro-toole-mcp-i-cfae9e')}</h3>
                 <p className="text-xs text-muted-ink">
-                  Każdy aktywny Macro-Tool jest automatycznie montowany w serwerze MCP jako natywne narzędzie <code className="font-mono">macro_*</code> oraz powiązany z przepływem w WorkflowStore.
-                </p>
+                  {__t('kazdy-aktywny-macro-tool-jest-9va810')}{' '}<code className="font-mono">macro_*</code> {__t('oraz-powiazany-z-przeplywem-w-iiy2dn')}{' '}</p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('mcp-catalog')}
                 className="text-xs font-medium text-accent hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
-                Otwórz Katalog Narzędzi MCP →
-              </button>
+                {__t('otworz-katalog-narzedzi-mcp-skbph2')}</button>
             </div>
 
             {macros.length === 0 ? (
               <div className="py-6 text-center text-xs text-muted-ink">
-                Brak aktywnych Macro-Tooli. Kliknij „Zarejestruj Macro-Tool” przy wybranej sekwencji powyżej, aby utworzyć pierwsze makro.
-              </div>
+                {__t('brak-aktywnych-macro-tooli-kliknij-kb5rb4')}</div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-6 overflow-x-auto">
@@ -680,9 +668,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                       <tr>
                         <th className="px-3 py-2.5">Macro-Tool</th>
-                        <th className="px-3 py-2.5">Łańcuch</th>
+                        <th className="px-3 py-2.5">{__t('lancuch-cjutyy')}</th>
                         <th className="px-3 py-2.5 text-right">Zysk Latencji</th>
-                        <th className="px-3 py-2.5 text-right">Wywołania</th>
+                        <th className="px-3 py-2.5 text-right">{__t('wywolania-w5kfx2')}</th>
                         <th className="px-3 py-2.5 text-right">Akcje</th>
                       </tr>
                     </thead>
@@ -717,7 +705,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                                   void handleDeleteMacro(m)
                                 }}
                                 className="p-1 text-muted-ink hover:text-danger cursor-pointer"
-                                title="Usuń Macro-Tool"
+                                title={__t('usun-macro-tool-bqncfp')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -747,7 +735,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                         >
                           <Play className="w-3.5 h-3.5" />
                           <span>
-                            {executingMacroId === selectedMacro.id ? 'Wykonywanie...' : 'Uruchom Macro-Tool (1-Turn)'}
+                            {executingMacroId === selectedMacro.id ? 'Wykonywanie...' : __t('uruchom-macro-tool-1-turn-hlmyhx')}
                           </span>
                         </button>
                       </div>
@@ -776,10 +764,10 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                         <div className="pt-2 space-y-2 border-t border-line">
                           <div className="flex items-center justify-between text-xs font-mono tabular-nums">
                             <span className="text-ok font-semibold">
-                              Status: {lastMacroOutcome.status} · Czas całkowity: {lastMacroOutcome.totalDurationMs} ms
+                              {__t('status-k6dje7')}{' '}{lastMacroOutcome.status} {__t('czas-calkowity-xyfs2e')}{' '}{lastMacroOutcome.totalDurationMs} ms
                             </span>
                             <span className="text-muted-ink">
-                              Zaoszczędzono ~{lastMacroOutcome.latencySavedMs} ms
+                              {__t('zaoszczedzono-4yl5my')}{lastMacroOutcome.latencySavedMs} ms
                             </span>
                           </div>
                           <div className="space-y-1.5 max-h-48 overflow-y-auto">
@@ -795,7 +783,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                                   <span>{sr.durationMs} ms</span>
                                 </div>
                                 <pre tabIndex={0} className="text-[10px] text-muted-ink truncate mt-0.5">
-                                  {sr.outputExcerpt || '(brak wyjścia tekstowego)'}
+                                  {sr.outputExcerpt || __t('brak-wyjscia-tekstowego-vhwh3k')}
                                 </pre>
                               </div>
                             ))}
@@ -817,13 +805,12 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           <div className="lg:col-span-7 bg-surface border border-line rounded-lg overflow-hidden flex flex-col">
             <div className="p-4 border-b border-line flex items-center justify-between gap-3">
               <h3 className="text-xs font-semibold text-ink">
-                Historia Zmian i Metryki Przed/Po
-              </h3>
+                {__t('historia-zmian-i-metryki-przed-4t9p3w')}</h3>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-muted-ink absolute left-2.5 top-2.5" />
                 <input
                   type="text"
-                  placeholder="Filtruj skill lub tytuł..."
+                  placeholder={__t('filtruj-skill-lub-tytul-25w0s9')}
                   value={skillFilter}
                   onChange={(e) => setSkillFilter(e.target.value)}
                   className="pl-8 pr-3 py-1.5 bg-raised border border-line rounded-md text-xs text-ink focus:outline-hidden focus:ring-1 focus:ring-accent w-48 sm:w-60"
@@ -836,8 +823,8 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
                     <th className="px-4 py-3">Skill / Kategoria</th>
-                    <th className="px-4 py-3">Opis i Wersje</th>
-                    <th className="px-4 py-3 text-right">Delta Opóźnienia</th>
+                    <th className="px-4 py-3">{__t('opis-i-wersje-lwyho1')}</th>
+                    <th className="px-4 py-3 text-right">{__t('delta-opoznienia-oe7sqt')}</th>
                     <th className="px-4 py-3 text-right">Delta Kosztu</th>
                   </tr>
                 </thead>
@@ -845,8 +832,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   {filteredOptimizations.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-4 py-8 text-center text-muted-ink">
-                        Brak zarejestrowanych optymalizacji w dzienniku.
-                      </td>
+                        {__t('brak-zarejestrowanych-optymalizacji-w-dzienniku-bqg5e0')}</td>
                     </tr>
                   ) : (
                     filteredOptimizations.map((item) => {
@@ -933,7 +919,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 {/* Metric Cards Before / After */}
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div className="p-3 bg-raised rounded-md border border-line">
-                    <span className="text-[11px] text-muted-ink block">Opóźnienie (Latency)</span>
+                    <span className="text-[11px] text-muted-ink block">{__t('opoznienie-latency-hq32sy')}</span>
                     <div className="flex items-baseline justify-between mt-1 font-mono tabular-nums">
                       <span className="text-xs text-muted-ink line-through">
                         {selectedOpt.beforeAfterComparison.latencyBeforeMs} ms
@@ -949,7 +935,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                           : 'text-danger'
                       }`}
                     >
-                      Zysk opóźnienia: {selectedOpt.beforeAfterComparison.latencyDeltaPct}%
+                      {__t('zysk-opoznienia-isq1dy')}{' '}{selectedOpt.beforeAfterComparison.latencyDeltaPct}%
                     </span>
                   </div>
 
@@ -970,7 +956,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                           : 'text-danger'
                       }`}
                     >
-                      Oszczędność tokenów: {selectedOpt.beforeAfterComparison.costDeltaPct}%
+                      {__t('oszczednosc-tokenow-d6y0ix')}{' '}{selectedOpt.beforeAfterComparison.costDeltaPct}%
                     </span>
                   </div>
                 </div>
@@ -991,8 +977,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </>
             ) : (
               <div className="py-12 text-center text-muted-ink text-xs">
-                Wybierz rekord optymalizacji z tabeli, aby zobaczyć szczegóły.
-              </div>
+                {__t('wybierz-rekord-optymalizacji-z-tabeli-0p88fc')}</div>
             )}
           </div>
         </div>
@@ -1006,7 +991,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <h3 className="text-xs font-semibold text-ink">
                 Wykryte Wzorce i Zalecenia Insight Engine
               </h3>
-              <span className="font-mono tabular-nums text-xs text-muted-ink">{findings.length} zaleceń</span>
+              <span className="font-mono tabular-nums text-xs text-muted-ink">{findings.length} {__t('zalecen-zlgrel')}</span>
             </div>
 
             <div className="overflow-x-auto flex-1">
@@ -1014,17 +999,16 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
                     <th className="px-4 py-3">Zalecenie / Kategoria</th>
-                    <th className="px-4 py-3">Wzorzec w Śladach</th>
+                    <th className="px-4 py-3">{__t('wzorzec-w-sladach-90z7j1')}</th>
                     <th className="px-4 py-3 text-right">Szacowany Zysk</th>
-                    <th className="px-4 py-3 text-right">Pewność</th>
+                    <th className="px-4 py-3 text-right">{__t('pewnosc-gjvtfm')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {findings.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-4 py-8 text-center text-muted-ink">
-                        Brak wygenerowanych zaleceń. Kliknij „Agent Insight Engine”, aby przeskanować ślady.
-                      </td>
+                        {__t('brak-wygenerowanych-zalecen-kliknij-agent-vsvg28')}</td>
                     </tr>
                   ) : (
                     findings.map((finding) => {
@@ -1049,7 +1033,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             <span className="font-mono text-[11px] text-ink block truncate max-w-xs">
                               {finding.tracePattern}
                             </span>
-                            <span className="text-[10px] text-muted-ink">Skill: {finding.skillSlug ?? 'ogólny'}</span>
+                            <span className="text-[10px] text-muted-ink">Skill: {finding.skillSlug ?? __t('ogolny-pri3kt')}</span>
                           </td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums text-ok font-semibold">
                             -{finding.estimatedTokenSavingsPerRun} tok
@@ -1073,7 +1057,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
                   <div>
                     <span className="text-[11px] font-mono text-accent block">
-                      Zalecenie Insight Engine · Pewność {selectedFinding.confidenceScore}%
+                      {__t('zalecenie-insight-engine-pewnosc-owvge5')}{' '}{selectedFinding.confidenceScore}%
                     </span>
                     <h3 className="text-sm font-bold text-ink">{selectedFinding.title}</h3>
                   </div>
@@ -1081,7 +1065,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
                 <div className="space-y-2 text-xs">
                   <div>
-                    <span className="font-semibold text-ink block mb-1">Obserwacja ze śladów Dojo:</span>
+                    <span className="font-semibold text-ink block mb-1">{__t('obserwacja-ze-sladow-dojo-fdwi0l')}</span>
                     <p className="p-3 bg-raised rounded-md text-ink leading-relaxed border border-line">
                       {selectedFinding.observation}
                     </p>
@@ -1096,13 +1080,13 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
 
                   <div className="grid grid-cols-2 gap-3 pt-2 font-mono tabular-nums">
                     <div className="p-2.5 bg-raised rounded-md border border-line">
-                      <span className="text-[11px] font-sans text-muted-ink block">Szac. Zysk Tokenów</span>
+                      <span className="text-[11px] font-sans text-muted-ink block">{__t('szac-zysk-tokenow-wqjo0m')}</span>
                       <span className="text-sm font-bold text-ok">
                         -{selectedFinding.estimatedTokenSavingsPerRun} tok / run
                       </span>
                     </div>
                     <div className="p-2.5 bg-raised rounded-md border border-line">
-                      <span className="text-[11px] font-sans text-muted-ink block">Szac. Zysk Opóźnienia</span>
+                      <span className="text-[11px] font-sans text-muted-ink block">{__t('szac-zysk-opoznienia-5hapox')}</span>
                       <span className="text-sm font-bold text-ok">
                         -{selectedFinding.estimatedLatencySavingsMs} ms
                       </span>
@@ -1122,8 +1106,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </>
             ) : (
               <div className="py-12 text-center text-muted-ink text-xs">
-                Wybierz zalecenie z tabeli, aby zobaczyć szczegóły i sugerowany patch.
-              </div>
+                {__t('wybierz-zalecenie-z-tabeli-aby-2ipu8s')}</div>
             )}
           </div>
         </div>
@@ -1134,7 +1117,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           {/* Top Executive ROI KPI Strip */}
           <div className="bg-surface border border-line rounded-lg p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
             <div className="pt-2 sm:pt-0 sm:px-3 first:pl-0">
-              <span className="text-xs text-muted-ink block">Miesięczna Wartość Brutto</span>
+              <span className="text-xs text-muted-ink block">{__t('miesieczna-wartosc-brutto-i1kac8')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 ${roiReport.monthlyProjection.monthlyGrossValueUsd.toLocaleString('en-US')} / mies.
               </span>
@@ -1143,7 +1126,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-muted-ink block">Mnożnik Zwrotu (ROI Multiple)</span>
+              <span className="text-xs text-muted-ink block">{__t('mnoznik-zwrotu-roi-multiple-k644u5')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-accent">
                 {roiReport.monthlyProjection.roiMultiplier}x ROI
               </span>
@@ -1152,22 +1135,21 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-muted-ink block">Oszczędność Czasu Inżynierów</span>
+              <span className="text-xs text-muted-ink block">{__t('oszczednosc-czasu-inzynierow-a5cm5m')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ink">
                 {roiReport.monthlyProjection.projectedMonthlyEngineeringHoursSaved} h / mies.
               </span>
               <span className="text-[11px] text-muted-ink font-mono tabular-nums block">
-                Wartość: ${roiReport.monthlyProjection.projectedMonthlyEngineeringValueUsd.toLocaleString('en-US')} (@ ${roiReport.config.engineerHourlyRateUsd}/h)
+                {__t('wartosc-6h1vc0')}{roiReport.monthlyProjection.projectedMonthlyEngineeringValueUsd.toLocaleString('en-US')} (@ ${roiReport.config.engineerHourlyRateUsd}/h)
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
-              <span className="text-xs text-muted-ink block">Redukcja Tokenów &amp; Cross-Agent Cache</span>
+              <span className="text-xs text-muted-ink block">{__t('redukcja-tokenow-cross-agent-cache-r2b8k3')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 {(roiReport.monthlyProjection.projectedMonthlyTokenSavings / 1_000_000).toFixed(2)}M tok / mies.
               </span>
               <span className="text-[11px] text-muted-ink font-mono tabular-nums block">
-                ${roiReport.monthlyProjection.projectedMonthlyApiSavingsUsd}/mies. API · {roiReport.observedMetrics.cacheHitsCount} trafień 0-tok
-              </span>
+                ${roiReport.monthlyProjection.projectedMonthlyApiSavingsUsd}/mies. API · {roiReport.observedMetrics.cacheHitsCount} {__t('trafien-0-tok-r641jx')}{' '}</span>
             </div>
           </div>
 
@@ -1176,11 +1158,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
               <div>
                 <h3 className="text-xs font-semibold text-ink">
-                  Kalkulator Uzasadnienia Zakupu (FinOps Procurement &amp; Team ROI Model)
-                </h3>
+                  {__t('kalkulator-uzasadnienia-zakupu-finops-procuremen-v7aawb')}</h3>
                 <p className="text-[11px] text-muted-ink">
-                  Dostosuj wielkość zespołu, stawkę godzinową inżyniera i koszt licencji, aby wygenerować audytowalny Business Case dla CTO / działu zakupów.
-                </p>
+                  {__t('dostosuj-wielkosc-zespolu-stawke-godzinowa-ycaedk')}</p>
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <button
@@ -1196,7 +1176,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   onClick={handleCopyJustificationMemo}
                   className="px-3.5 py-1.5 rounded-md text-xs font-semibold border border-line hover:bg-raised text-ink cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  {copiedMemo ? 'Skopiowano Memo Markdown!' : 'Kopiuj Memo dla CTO (Markdown)'}
+                  {copiedMemo ? 'Skopiowano Memo Markdown!' : __t('kopiuj-memo-dla-cto-markdown-esqioc')}
                 </button>
               </div>
             </div>
@@ -1204,8 +1184,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
               <div>
                 <label className="block text-[11px] text-muted-ink mb-1">
-                  Liczba stanowisk w zespole (Seats)
-                </label>
+                  {__t('liczba-stanowisk-w-zespole-seats-wm0jst')}</label>
                 <input
                   type="number"
                   min={1}
@@ -1217,8 +1196,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </div>
               <div>
                 <label className="block text-[11px] text-muted-ink mb-1">
-                  Koszt godziny pracy inżyniera (USD / h)
-                </label>
+                  {__t('koszt-godziny-pracy-inzyniera-usd-0lcpl0')}</label>
                 <input
                   type="number"
                   min={15}
@@ -1230,8 +1208,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               </div>
               <div>
                 <label className="block text-[11px] text-muted-ink mb-1">
-                  Miesięczny koszt licencji platformy (USD / mies.)
-                </label>
+                  {__t('miesieczny-koszt-licencji-platformy-usd-b8t933')}</label>
                 <input
                   type="number"
                   min={10}
@@ -1249,23 +1226,20 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             <div className="p-4 border-b border-line flex items-center justify-between">
               <div>
                 <h3 className="text-xs font-semibold text-ink">
-                  5 Filarów Wartości MCP-AIO (Dowody z Telemetrii Środowiska)
-                </h3>
+                  {__t('5-filarow-wartosci-mcp-aio-92cuus')}</h3>
                 <p className="text-[11px] text-muted-ink">
-                  Każdy filar opiera się na rzeczywistych zdarzeniach zarejestrowanych w magazynie .agent-env (ślady, artefakty SHA-256, Macro-Toole i przebiegi Dojo).
-                </p>
+                  {__t('kazdy-filar-opiera-sie-na-gah6jq')}</p>
               </div>
               <span className="font-mono tabular-nums text-xs text-muted-ink">
-                {roiReport.observedMetrics.totalObservedTokensSaved.toLocaleString('en-US')} tok zaoszczędzonych lokalnie
-              </span>
+                {roiReport.observedMetrics.totalObservedTokensSaved.toLocaleString('en-US')} {__t('tok-zaoszczedzonych-lokalnie-bhmn2k')}{' '}</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
-                    <th className="px-4 py-2.5">Filar Wartości i Mechanizm</th>
-                    <th className="px-4 py-2.5 text-right">Zdarzenia</th>
-                    <th className="px-4 py-2.5 text-right">Zaoszczędzone Tokeny</th>
+                    <th className="px-4 py-2.5">{__t('filar-wartosci-i-mechanizm-2c1w8a')}</th>
+                    <th className="px-4 py-2.5 text-right">{__t('zdarzenia-meuv9f')}</th>
+                    <th className="px-4 py-2.5 text-right">{__t('zaoszczedzone-tokeny-9f27ki')}</th>
                     <th className="px-4 py-2.5 text-right">Zredukowana Latencja</th>
                     <th className="px-4 py-2.5 text-right">Projekcja USD / mies.</th>
                   </tr>
@@ -1306,10 +1280,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
                 <div>
                   <h3 className="text-xs font-semibold text-ink">
-                    Cross-Agent Semantic Tool Cache (Współdzielone Wyniki 0-Token)
-                  </h3>
+                    {__t('cross-agent-semantic-tool-cache-yndj9e')}</h3>
                   <p className="text-[11px] text-muted-ink">
-                    Narzędzia MCP: <code className="font-mono">roi_cache_lookup</code> · <code className="font-mono">roi_cache_store</code> · <code className="font-mono">roi_budget_guard</code>
+                    {__t('narzedzia-mcp-6e948n')}{' '}<code className="font-mono">roi_cache_lookup</code> · <code className="font-mono">roi_cache_store</code> · <code className="font-mono">roi_budget_guard</code>
                   </p>
                 </div>
                 <button
@@ -1318,20 +1291,19 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   disabled={seedingCache}
                   className="px-3 py-1.5 rounded-md text-xs font-semibold bg-ok hover:bg-ok text-on-accent cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
-                  {seedingCache ? 'Weryfikacja...' : 'Testuj Wymianę Alpha → Beta (0-Token)'}
+                  {seedingCache ? 'Weryfikacja...' : __t('testuj-wymiane-alpha-beta-0-o3vhe9')}
                 </button>
               </div>
 
               {roiReport.cacheEntries.length === 0 ? (
                 <div className="py-8 text-center text-xs text-muted-ink">
-                  Brak wpisów w pamięci podręcznej narzędzi. Kliknij „Testuj Wymianę Alpha → Beta (0-Token)”, aby zarejestrować współdzielony wynik SHA-256 i zweryfikować trafienie cache.
-                </div>
+                  {__t('brak-wpisow-w-pamieci-podrecznej-h7pua5')}</div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                       <tr>
-                        <th className="px-3 py-2">Narzędzie &amp; Skrót SHA-256</th>
+                        <th className="px-3 py-2">{__t('narzedzie-skrot-sha-256-or66tc')}</th>
                         <th className="px-3 py-2">Producent → Konsumenci</th>
                         <th className="px-3 py-2 text-right">Trafienia / Zysk</th>
                       </tr>
@@ -1366,10 +1338,9 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <div className="flex items-center justify-between border-b border-line pb-3">
                 <div>
                   <h3 className="text-xs font-semibold text-ink">
-                    Gotowy Dokument Uzasadnienia Zakupu (Executive Procurement Memo)
-                  </h3>
+                    {__t('gotowy-dokument-uzasadnienia-zakupu-executive-jyxvj4')}</h3>
                   <p className="text-[11px] text-muted-ink">
-                    Raport generowany na żywo przez narzędzie MCP <code className="font-mono">roi_business_case_report</code>.
+                    {__t('raport-generowany-na-zywo-przez-n99egr')}{' '}<code className="font-mono">roi_business_case_report</code>.
                   </p>
                 </div>
               </div>

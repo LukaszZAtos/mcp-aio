@@ -122,7 +122,7 @@ export async function listTimelineSessions(
     summaries.push({
       sessionId,
       runId: run?.id ?? null,
-      title: run?.title ?? `Sesja narzędziowa ${sessionId}`,
+      title: run?.title ?? `Tool session ${sessionId}`,
       agent,
       status: run?.status ?? (errorsCount > 0 ? 'failed' : 'succeeded'),
       skillSlug: run?.skillSlug ?? null,
@@ -229,8 +229,8 @@ export async function buildAgentTimelineDetail(
       status: 'ok',
       argsText: redactText(matchedRun.prompt),
       outputText: matchedRun.skillSlug
-        ? `Aktywny skill: ${matchedRun.skillSlug} (${matchedRun.skillVersion ?? 'latest'}) · Grupy narzędzi: ${matchedRun.allowedToolGroups.join(', ')}`
-        : `Grupy narzędzi: ${matchedRun.allowedToolGroups.join(', ')}`,
+        ? `Active skill: ${matchedRun.skillSlug} (${matchedRun.skillVersion ?? 'latest'}) · Tool groups: ${matchedRun.allowedToolGroups.join(', ')}`
+        : `Tool groups: ${matchedRun.allowedToolGroups.join(', ')}`,
       durationMs: 0,
       tokens: Math.max(1, Math.ceil(matchedRun.prompt.length / 4)),
       traceId: null,
@@ -300,7 +300,7 @@ export async function buildAgentTimelineDetail(
             rawItems.push({
               ts: tr.ts,
               kind: tr.status === 'error' ? 'error' : 'tool_result',
-              title: `Zapis pamięci: ${parsed.key}`,
+              title: `Memory write: ${parsed.key}`,
               actor: tr.agent,
               tool: tr.tool,
               status: tr.status,
@@ -363,7 +363,7 @@ export async function buildAgentTimelineDetail(
             : tr.kind === 'session-end'
               ? `Koniec sesji (${tr.agent})`
               : tr.tool
-                ? `${tr.status === 'error' ? 'Błąd' : 'Wywołanie'}: ${tr.tool}`
+                ? `${tr.status === 'error' ? 'Error' : 'Call'}: ${tr.tool}`
                 : tr.kind,
         actor: tr.agent,
         tool: tr.tool ?? null,
@@ -374,7 +374,7 @@ export async function buildAgentTimelineDetail(
           : tr.meta && typeof tr.meta.note === 'string'
             ? redactText(tr.meta.note)
             : tr.outputChars !== undefined
-              ? `Zwrócono ${tr.outputChars} znaków (${tr.tokens ?? 0} tok)`
+              ? `Returned ${tr.outputChars} characters (${tr.tokens ?? 0} tok)`
               : null,
         durationMs: tr.durationMs ?? null,
         tokens: tr.tokens ?? 0,
@@ -467,7 +467,7 @@ export async function buildAgentTimelineDetail(
         changeKind = 'deleted'
         const prev = workingMemory.get(changedKey)
         workingMemory.set(changedKey, {
-          valuePreview: '(klucz usunięty w tym kroku)',
+          valuePreview: '(key deleted in this step)',
           tags: toSafeTags(prev?.tags),
           updatedAt: item.ts,
           source: 'trace_mutation',
@@ -775,17 +775,17 @@ export class DojoReplayStore {
       stepNumber: 1,
       frameIndex: simFrameCursor++,
       kind: 'thought',
-      title: `Fork od kroku #${safeForkIdx + 1} (${forkFrame.title.slice(0, 48)}) — inicjalizacja nowej gałęzi`,
+      title: `Fork from step #${safeForkIdx + 1} (${forkFrame.title.slice(0, 48)}) — starting a new branch`,
       tool: null,
       status: 'ok',
       argsSummary: input.injectedContext?.trim()
-        ? `Wstrzyknięty kontekst: ${redactText(input.injectedContext.trim())}`
+        ? `Injected context: ${redactText(input.injectedContext.trim())}`
         : `Cel po rozwidleniu: ${redactText(baseModifiedPrompt.slice(0, 240))}`,
       outputExcerpt: [
-        `Odziedziczono ${inheritedFrames.length} kroków (${inheritedTokensAtFork} tok) oraz ${inheritedMemoryKeys.length} kluczy pamięci roboczej.`,
+        `Inherited ${inheritedFrames.length} steps (${inheritedTokensAtFork} tok) and ${inheritedMemoryKeys.length} working-memory keys.`,
         nextSkillSlug
           ? `Aktywowano skill: ${nextSkillSlug} @ ${nextSkillVersion ?? 'latest'}.`
-          : 'Tryb bezpośredniego wykonania narzędzi MCP.',
+          : 'Direct MCP tool execution mode.',
         optimizedPromptUsed ? 'Zastosowano dyrektywy Trace Prompt Auto-Optimizera.' : '',
       ]
         .filter(Boolean)
@@ -796,14 +796,14 @@ export class DojoReplayStore {
 
     // Step 2: Execute consolidated knowledge/skill lookup
     const t2Start = Date.now()
-    let skillInstructionSummary = 'Brak przypiętego skilla — użyto pamięci roboczej.'
+    let skillInstructionSummary = 'No pinned skill — working memory was used.'
     if (nextSkillSlug) {
       const verSnap = nextSkillVersion
         ? await stores.skills.getVersion(nextSkillSlug, nextSkillVersion)
         : (await stores.skills.listVersions(nextSkillSlug))[0] ?? null
       const liveSkill = verSnap ?? (await stores.skills.read(nextSkillSlug))
       if (liveSkill) {
-        skillInstructionSummary = `Załadowano procedurę "${liveSkill.name}" (${nextSkillVersion ?? 'latest'}): ${redactText(
+        skillInstructionSummary = `Loaded the procedure "${liveSkill.name}" (${nextSkillVersion ?? 'latest'}): ${redactText(
           liveSkill.instructions.slice(0, 220),
         )}`
       }
@@ -846,7 +846,7 @@ export class DojoReplayStore {
     // Step 3: Run deterministic sandbox_vm_eval verification if sandbox group is enabled
     const sandboxList = stores.sandboxes.list()
     const targetSandboxId = sandboxList[0]?.id ?? null
-    let sandboxVerifyOutput = 'Zweryfikowano spójność parametrów i stanu pamięci po rozwidleniu.'
+    let sandboxVerifyOutput = 'Verified that the parameters and the memory state agree after the fork.'
     let t3Dur = 68
     if (targetSandboxId) {
       const code = `({
@@ -885,7 +885,7 @@ export class DojoReplayStore {
       stepNumber: 3,
       frameIndex: simFrameCursor++,
       kind: 'tool_result',
-      title: 'Deterministyczna weryfikacja gałęzi w izolowanym sandboxie (sandbox_vm_eval)',
+      title: 'Deterministic branch verification in the isolated sandbox (sandbox_vm_eval)',
       tool: 'sandbox_vm_eval',
       status: 'ok',
       argsSummary: JSON.stringify({
@@ -901,9 +901,9 @@ export class DojoReplayStore {
     // Step 4: Final synthesized outcome of the forked simulation
     const step4Tokens = 145
     const finalReplaySummary = [
-      `Symulacja Dojo Replay rozwidlona od kroku #${safeForkIdx + 1} zakończona powodzeniem.`,
+      `The Dojo Replay simulation forked at step #${safeForkIdx + 1} finished successfully.`,
       nextSkillSlug ? `Zastosowano skill ${nextSkillSlug} (${nextSkillVersion ?? 'latest'}).` : '',
-      `Skonsolidowano wywołania do ${simulatedSteps.length + 1} kroków po rozwidleniu bez błędów wykonania.`,
+      `Consolidated the calls into ${simulatedSteps.length + 1} steps after the fork with no execution errors.`,
     ]
       .filter(Boolean)
       .join(' ')
@@ -912,7 +912,7 @@ export class DojoReplayStore {
       stepNumber: 4,
       frameIndex: simFrameCursor++,
       kind: 'final_answer',
-      title: 'Odpowiedź końcowa sforkowanej gałęzi Dojo Replay',
+      title: 'Final answer of the forked Dojo Replay branch',
       tool: null,
       status: 'ok',
       argsSummary: null,
@@ -984,19 +984,19 @@ export class DojoReplayStore {
       parameterChangesSummary.push(`maxTokenBudget: ${originalMaxTokenBudget} ➔ ${nextMaxTokenBudget}`)
     }
     if (nextToolGroups.join(',') !== originalToolGroups.join(',')) {
-      parameterChangesSummary.push(`Grupy narzędzi: [${originalToolGroups.join(', ')}] ➔ [${nextToolGroups.join(', ')}]`)
+      parameterChangesSummary.push(`Tool groups: [${originalToolGroups.join(', ')}] ➔ [${nextToolGroups.join(', ')}]`)
     }
     if (input.modifiedPrompt && input.modifiedPrompt.trim() !== originalPrompt.trim()) {
-      parameterChangesSummary.push('Zmodyfikowano prompt wejściowy gałęzi')
+      parameterChangesSummary.push('Modified the branch input prompt')
     }
     if (input.injectedContext?.trim()) {
-      parameterChangesSummary.push('Wstrzyknięto dodatkowy kontekst pamięci w punkcie forka')
+      parameterChangesSummary.push('Injected extra memory context at the fork point')
     }
     if (input.autoOptimizePrompt) {
-      parameterChangesSummary.push('Włączono Trace Auto-Optimizer promptu')
+      parameterChangesSummary.push('Enabled the prompt Trace Auto-Optimizer')
     }
     if (parameterChangesSummary.length === 0) {
-      parameterChangesSummary.push('Re-ewaluacja od kroku forka ze skonsolidowanym wywołaniem sandbox_vm_eval')
+      parameterChangesSummary.push('Re-evaluated from the fork step with a consolidated sandbox_vm_eval call')
     }
 
     const outcomeChanged =
@@ -1052,7 +1052,7 @@ export class DojoReplayStore {
           detail.run?.finalOutput ??
           detail.run?.errorReason ??
           detail.frames.at(-1)?.outputText ??
-          `Zakończono po ${detail.frames.length} klatkach (${originalStatus}).`,
+          `Finished after ${detail.frames.length} frames (${originalStatus}).`,
       },
       replayBranchOutcome: {
         status: 'succeeded',
@@ -1073,8 +1073,8 @@ export class DojoReplayStore {
         errorsEliminated,
         divergenceAnalysis:
           errorsEliminated > 0
-            ? `Rozwidlenie w kroku #${safeForkIdx + 1} wyeliminowało ${errorsEliminated} błędów z oryginalnej ścieżki i zastąpiło pozostałe ${remainingOriginalFrames.length} kroków ${simulatedSteps.length} zweryfikowanymi krokami.`
-            : `Rozwidlenie w kroku #${safeForkIdx + 1} zastąpiło ${remainingOriginalFrames.length} oryginalnych kroków skonsolidowaną ścieżką (${simulatedSteps.length} kr.), zmieniając bilans tokenów o ${tokenDelta} tok (${tokenSavingsPct >= 0 ? `-${tokenSavingsPct}%` : `+${Math.abs(tokenSavingsPct)}%`}).`,
+            ? `The fork at step #${safeForkIdx + 1} removed ${errorsEliminated} errors from the original path and replaced the remaining ${remainingOriginalFrames.length} steps with ${simulatedSteps.length} verified steps.`
+            : `The fork at step #${safeForkIdx + 1} replaced ${remainingOriginalFrames.length} original steps with a consolidated path (${simulatedSteps.length} steps), changing the token balance by ${tokenDelta} tok (${tokenSavingsPct >= 0 ? `-${tokenSavingsPct}%` : `+${Math.abs(tokenSavingsPct)}%`}).`,
         parameterChangesSummary,
       },
       simulatedSteps,

@@ -486,7 +486,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                   className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="workspace">{__t('workspace-glowne-repozytorium-a9tp8m')}</option>
-                  <option value="sandbox">sandbox (piaskownica agenta)</option>
+                  <option value="sandbox">{__t('sandbox-piaskownica-agenta-xsgcyo')}</option>
                 </select>
               </div>
 

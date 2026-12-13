@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   BookOpen,
   FolderSearch,
@@ -58,7 +59,7 @@ interface CatalogToolOption {
 function emptyStep(idx: number): StepDraft {
   return {
     id: `step_${idx}`,
-    title: `Krok ${idx}`,
+    title: __t('krok-0-y37vcw', { 0: idx }),
     kind: 'mcp_tool',
     toolName: 'env_overview',
     toolArgsJson: '{}',
@@ -77,7 +78,7 @@ function defaultStarterSteps(): StepDraft[] {
   return [
     {
       id: 'search_code',
-      title: 'Przeszukaj bazę RAG',
+      title: __t('przeszukaj-baze-rag-91vqqi'),
       kind: 'mcp_tool',
       toolName: 'rag_search',
       toolArgsJson: '{"query": "{{inputs.topic}}", "limit": 5}',
@@ -92,11 +93,11 @@ function defaultStarterSteps(): StepDraft[] {
     },
     {
       id: 'summarize',
-      title: 'Synteza AI z wyników RAG',
+      title: __t('synteza-ai-z-wynikow-rag-eirncj'),
       kind: 'ai_prompt',
       toolName: '',
       toolArgsJson: '{}',
-      prompt: 'Podsumuj najważniejsze informacje dla tematu "{{inputs.topic}}" na podstawie kontekstu:\n\n{{steps.search_code.output}}',
+      prompt: __t('podsumuj-najwazniejsze-informacje-dla-tematu-x7oxq9'),
       providerId: '',
       model: '',
       skillSlug: '',
@@ -121,7 +122,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
   const [toolGroups, setToolGroups] = useState<Array<{ group: string; tools: string[] }>>([])
   const [catalogTools, setCatalogTools] = useState<CatalogToolOption[]>([])
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null)
-  const [runInputsRaw, setRunInputsRaw] = useState('{\n  "focus": "przegląd stanu repozytorium"\n}')
+  const [runInputsRaw, setRunInputsRaw] = useState(__t('focus-przeglad-stanu-repozytorium-c13c30'))
   const [runningWorkflowId, setRunningWorkflowId] = useState<string | null>(null)
   const [selectedRun, setSelectedRun] = useState<WorkflowRunRecord | null>(null)
 
@@ -178,7 +179,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       }
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać danych Workflows i RAG.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-danych-svfr88'))
     }
   }, [])
 
@@ -243,12 +244,12 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       try {
         const obj = JSON.parse(runInputsRaw) as Record<string, unknown>
         if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-          setError('Parametry wejściowe muszą być obiektem JSON, np. {"focus": "audyt"}.')
+          setError(__t('parametry-wejsciowe-musza-byc-obiektem-0ktlpb'))
           return
         }
         for (const [k, v] of Object.entries(obj)) parsedInputs[k] = String(v ?? '')
       } catch {
-        setError('Niepoprawny JSON w polu parametrów wejściowych.')
+        setError(__t('niepoprawny-json-w-polu-parametrow-92csp9'))
         return
       }
     }
@@ -259,10 +260,10 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
         body: { inputs: parsedInputs },
       })
       setSelectedRun(res.run)
-      setFeedback(`Workflow zakończony ze statusem: ${res.run.status} (${res.run.durationMs} ms).`)
+      setFeedback(__t('workflow-zakonczony-ze-statusem-0-rfj9fj', { 0: res.run.status, 1: res.run.durationMs }))
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wykonania workflow.')
+      setError(err instanceof Error ? err.message : __t('blad-wykonania-workflow-vgx4y0'))
     } finally {
       setRunningWorkflowId(null)
     }
@@ -273,7 +274,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
     setError(null)
     setFeedback(null)
     if (!wfName.trim()) {
-      setError('Podaj nazwę nowego workflow.')
+      setError(__t('podaj-nazwe-nowego-workflow-hx8i4u'))
       return
     }
     const builtSteps: WorkflowStepDefinition[] = []
@@ -283,7 +284,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
         try {
           parsedArgs = JSON.parse(s.toolArgsJson || '{}') as Record<string, unknown>
         } catch {
-          setError(`Niepoprawny JSON argumentów w kroku "${s.id}".`)
+          setError(__t('niepoprawny-json-argumentow-w-kroku-qsg30n', { 0: s.id }))
           return
         }
       }
@@ -323,11 +324,11 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       setWfName('')
       setWfDesc('')
       setFeedback(
-        `${wasEdit ? 'Zaktualizowano' : 'Zapisano'} workflow „${res.workflow.name}” (${res.workflow.steps.length} kroków).`,
+        __t('0-workflow-1-2-krokow-h24emk', { 0: wasEdit ? 'Zaktualizowano' : 'Zapisano', 1: res.workflow.name, 2: res.workflow.steps.length }),
       )
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać workflow.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-workflow-szu59h'))
     } finally {
       setSavingWorkflow(false)
     }
@@ -338,10 +339,10 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
     try {
       await apiRequest(`/api/workflows/${encodeURIComponent(id)}`, { method: 'DELETE' })
       if (selectedWorkflowId === id) setSelectedWorkflowId(null)
-      setFeedback('Usunięto definicję workflow.')
+      setFeedback(__t('usunieto-definicje-workflow-f4utx5'))
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć workflow.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-workflow-px7qjr'))
     }
   }
 
@@ -365,11 +366,11 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
         },
       })
       setFeedback(
-        `Zaindeksowano ${res.indexedFiles} plików (${res.totalChunksAdded} fragmentów) do kolekcji "${res.collection}". Pominięto: ${res.skippedFiles}.`,
+        __t('zaindeksowano-0-plikow-1-fragmentow-r97xro', { 0: res.indexedFiles, 1: res.totalChunksAdded, 2: res.collection, 3: res.skippedFiles }),
       )
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zaindeksować katalogu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaindeksowac-katalogu-rgdlj8'))
     } finally {
       setIndexing(false)
     }
@@ -391,10 +392,10 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       })
       setIngestTitle('')
       setIngestContent('')
-      setFeedback(`Dodano dokument "${res.document.title}" (${res.document.chunkCount} fragmentów) do kolekcji "${res.document.collection}".`)
+      setFeedback(__t('dodano-dokument-0-1-fragmentow-v0ftu8', { 0: res.document.title, 1: res.document.chunkCount, 2: res.document.collection }))
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się dodać dokumentu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-dodac-dokumentu-0cna9i'))
     } finally {
       setIngesting(false)
     }
@@ -416,7 +417,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       })
       setRagHits(res.hits)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wyszukiwania w bazie RAG.')
+      setError(err instanceof Error ? err.message : __t('blad-wyszukiwania-w-bazie-rag-i1hy3m'))
     } finally {
       setSearchingRag(false)
     }
@@ -426,10 +427,10 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
     setError(null)
     try {
       await apiRequest(`/api/rag/documents/${encodeURIComponent(docId)}`, { method: 'DELETE' })
-      setFeedback('Usunięto dokument z indeksu RAG.')
+      setFeedback(__t('usunieto-dokument-z-indeksu-rag-wyxcuf'))
       await loadAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć dokumentu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-dokumentu-uzj6fs'))
     }
   }
 
@@ -473,7 +474,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              {showBuilder ? 'Zamknij kreator' : 'Nowy Workflow'}
+              {showBuilder ? __t('zamknij-kreator-9rd6qh') : __t('nowy-workflow-lxc5gf')}
             </button>
           )}
           <button
@@ -481,8 +482,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
             onClick={() => void loadAll()}
             className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" /> Odśwież
-          </button>
+            <RefreshCw className="w-3.5 h-3.5" /> {__t('odswiez-rx68qi')}{' '}</button>
         </div>
       </div>
 
@@ -521,7 +521,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       : 'Kreator wieloetapowego Workflow (MCP + AI + Pod-agenci)'}
                   </h2>
                   <p className="text-[11px] text-muted-ink mt-0.5">
-                    Katalog narzędzi zawiera <span className="font-mono tabular-nums">{catalogTools.length}</span> pozycji (w tym zamontowane narzędzia <code className="font-mono">bridge_*</code>).
+                    {__t('katalog-narzedzi-zawiera-mvzt4g')}{' '}<span className="font-mono tabular-nums">{catalogTools.length}</span> {__t('pozycji-w-tym-zamontowane-narzedzia-iiesof')}{' '}<code className="font-mono">bridge_*</code>).
                   </p>
                 </div>
                 <button
@@ -529,27 +529,26 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   onClick={() => setWfSteps((prev) => [...prev, emptyStep(prev.length + 1)])}
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Dodaj krok
-                </button>
+                  <Plus className="w-3.5 h-3.5" /> {__t('dodaj-krok-xpw20u')}{' '}</button>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Nazwa workflow</label>
+                  <label className="block text-xs font-medium mb-1">{__t('nazwa-workflow-ofizrv')}</label>
                   <input
                     type="text"
                     value={wfName}
                     onChange={(e) => setWfName(e.target.value)}
-                    placeholder="np. RAG + Synteza Mistral + Zapis pamięci"
+                    placeholder={__t('np-rag-synteza-mistral-zapis-9156qm')}
                     className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Opis</label>
+                  <label className="block text-xs font-medium mb-1">{__t('opis-jjirfi')}</label>
                   <input
                     type="text"
                     value={wfDesc}
                     onChange={(e) => setWfDesc(e.target.value)}
-                    placeholder="Krótki opis celu pipeline-u"
+                    placeholder={__t('krotki-opis-celu-pipeline-u-ld6ber')}
                     className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
@@ -563,7 +562,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   >
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
                       <div>
-                        <label className="block text-[11px] font-medium mb-1">ID kroku (używane w {'{{steps.<id>.output}}'})</label>
+                        <label className="block text-[11px] font-medium mb-1">{__t('id-kroku-uzywane-w-89cn92')}{' '}{'{{steps.<id>.output}}'})</label>
                         <input
                           type="text"
                           value={step.id}
@@ -574,7 +573,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium mb-1">Tytuł kroku</label>
+                        <label className="block text-[11px] font-medium mb-1">{__t('tytul-kroku-df95bj')}</label>
                         <input
                           type="text"
                           value={step.title}
@@ -595,9 +594,9 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           }
                           className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                         >
-                          <option value="mcp_tool">Wywołanie narzędzia MCP</option>
+                          <option value="mcp_tool">{__t('wywolanie-narzedzia-mcp-chb4ka')}</option>
                           <option value="ai_prompt">Prompt AI (dowolny dostawca)</option>
-                          <option value="agent_run">Uruchomienie pod-agenta (Poligon)</option>
+                          <option value="agent_run">{__t('uruchomienie-pod-agenta-poligon-u1rzdn')}</option>
                         </select>
                       </div>
                       <div className="flex items-center justify-between gap-2">
@@ -611,14 +610,13 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                               )
                             }
                           />
-                          Kontynuuj przy błędzie
-                        </label>
+                          {__t('kontynuuj-przy-bledzie-a92l02')}{' '}</label>
                         {wfSteps.length > 1 && (
                           <button
                             type="button"
                             onClick={() => setWfSteps((prev) => prev.filter((_, i) => i !== idx))}
                             className="p-1.5 text-danger hover:bg-danger-soft rounded cursor-pointer"
-                            aria-label="Usuń krok"
+                            aria-label={__t('usun-krok-9yhca3')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -629,7 +627,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     {step.kind === 'mcp_tool' ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[11px] font-medium mb-1">Nazwa narzędzia MCP (autouzupełnianie z katalogu)</label>
+                          <label className="block text-[11px] font-medium mb-1">{__t('nazwa-narzedzia-mcp-autouzupelnianie-z-84vmr3')}</label>
                           <input
                             type="text"
                             list="wf-mcp-tools-datalist"
@@ -637,12 +635,12 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             onChange={(e) =>
                               setWfSteps((prev) => prev.map((it, i) => (i === idx ? { ...it, toolName: e.target.value } : it)))
                             }
-                            placeholder="np. rag_search, git_status, memory_set, bridge_*"
+                            placeholder={__t('np-rag-search-git-status-ulkmbd')}
                             className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-medium mb-1">Argumenty (JSON z interpolacją {'{{inputs.*}}'})</label>
+                          <label className="block text-[11px] font-medium mb-1">{__t('argumenty-json-z-interpolacja-g9owln')}{' '}{'{{inputs.*}}'})</label>
                           <input
                             type="text"
                             value={step.toolArgsJson}
@@ -669,7 +667,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                               }
                               className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                             >
-                              <option value="">Domyślny aktywny dostawca</option>
+                              <option value="">{__t('domyslny-aktywny-dostawca-eou88l')}</option>
                               {providers.map((p) => (
                                 <option key={p.id} value={p.id}>
                                   {p.name} ({p.defaultModel})
@@ -685,7 +683,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                               onChange={(e) =>
                                 setWfSteps((prev) => prev.map((it, i) => (i === idx ? { ...it, model: e.target.value } : it)))
                               }
-                              placeholder="domyślny model dostawcy"
+                              placeholder={__t('domyslny-model-dostawcy-ao4su1')}
                               className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                             />
                           </div>
@@ -695,7 +693,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                           <div className="space-y-3 pt-2 border-t border-line">
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                               <div>
-                                <label className="block text-[11px] font-medium mb-1">Skill pod-agenta (opcjonalnie)</label>
+                                <label className="block text-[11px] font-medium mb-1">{__t('skill-pod-agenta-opcjonalnie-ug86jd')}</label>
                                 <select
                                   value={step.skillSlug}
                                   onChange={(e) =>
@@ -705,7 +703,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                   }
                                   className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                                 >
-                                  <option value="">(Brak przypiętego skilla)</option>
+                                  <option value="">{__t('brak-przypietego-skilla-28ijgm')}</option>
                                   {skills.map((sk) => (
                                     <option key={sk.slug} value={sk.slug}>
                                       {sk.name} ({sk.latestVersion ?? 'v1'})
@@ -714,7 +712,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                 </select>
                               </div>
                               <div>
-                                <label className="block text-[11px] font-medium mb-1">Limit kroków pod-agenta (1–30)</label>
+                                <label className="block text-[11px] font-medium mb-1">{__t('limit-krokow-pod-agenta-1-kqp0ud')}</label>
                                 <input
                                   type="number"
                                   min={1}
@@ -740,14 +738,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                                     )
                                   }
                                 />
-                                <span>Czekaj na wynik końcowy (do interpolacji)</span>
+                                <span>{__t('czekaj-na-wynik-koncowy-do-spuy3s')}</span>
                               </label>
                             </div>
 
                             {toolGroups.length > 0 && (
                               <div>
                                 <p className="text-[11px] font-medium text-ink mb-1.5">
-                                  Dozwolone grupy narzędzi pod-agenta ({step.allowedToolGroups.length || 'domyślne wszystkie'}):
+                                  {__t('dozwolone-grupy-narzedzi-pod-agenta-wlfjae')}{step.allowedToolGroups.length || __t('domyslne-wszystkie-75p2jf')}):
                                 </p>
                                 <div className="flex flex-wrap gap-1.5">
                                   {toolGroups.map((grp) => {
@@ -774,7 +772,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         )}
 
                         <div>
-                          <label className="block text-[11px] font-medium mb-1">Treść promptu</label>
+                          <label className="block text-[11px] font-medium mb-1">{__t('tresc-promptu-wd3bb1')}</label>
                           <textarea
                             rows={2}
                             value={step.prompt}
@@ -799,8 +797,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   }}
                   className="px-3.5 py-1.5 text-xs rounded-md border border-line cursor-pointer"
                 >
-                  Anuluj
-                </button>
+                  {__t('anuluj-kr93jw')}</button>
                 <button
                   type="submit"
                   disabled={savingWorkflow}
@@ -809,8 +806,8 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   {savingWorkflow
                     ? 'Zapisywanie…'
                     : editingWorkflowId
-                      ? 'Zapisz zmiany'
-                      : 'Zapisz Workflow'}
+                      ? __t('zapisz-zmiany-pgkr68')
+                      : __t('zapisz-workflow-c3m5jz')}
                 </button>
               </div>
             </form>
@@ -826,7 +823,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <aside className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-4 py-3 border-b border-line">
-                <h2 className="text-sm font-semibold">Zapisane Workflow ({workflows.length})</h2>
+                <h2 className="text-sm font-semibold">{__t('zapisane-workflow-2insjb')}{workflows.length})</h2>
               </div>
               <div className="divide-y divide-line">
                 {workflows.map((wf) => (
@@ -841,8 +838,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     <p className="text-xs font-semibold">{wf.name}</p>
                     <p className="text-[11px] text-muted-ink mt-0.5 line-clamp-2">{wf.description}</p>
                     <p className="text-[11px] font-mono text-muted-ink mt-1">
-                      {wf.id} · {wf.steps.length} kroków
-                    </p>
+                      {wf.id} · {wf.steps.length} {__t('krokow-2444tg')}{' '}</p>
                   </button>
                 ))}
               </div>
@@ -864,27 +860,25 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5" />
-                        {runningWorkflowId === selectedWorkflow.id ? 'Wykonywanie…' : 'Uruchom pipeline'}
+                        {runningWorkflowId === selectedWorkflow.id ? 'Wykonywanie…' : __t('uruchom-pipeline-pkgh2s')}
                       </button>
                       <button
                         type="button"
                         onClick={() => openEditBuilder(selectedWorkflow)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <Pencil className="w-3.5 h-3.5" /> Edytuj
-                      </button>
+                        <Pencil className="w-3.5 h-3.5" /> {__t('edytuj-3g3i3m')}{' '}</button>
                       <button
                         type="button"
                         onClick={() => void handleDeleteWorkflow(selectedWorkflow.id)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-danger text-danger hover:bg-danger-soft whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" /> Usuń
-                      </button>
+                        <Trash2 className="w-3.5 h-3.5" /> {__t('usun-t27asg')}{' '}</button>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium mb-1">Parametry wejściowe (JSON dla {'{{inputs.*}}'})</label>
+                    <label className="block text-xs font-medium mb-1">{__t('parametry-wejsciowe-json-dla-6krn03')}{' '}{'{{inputs.*}}'})</label>
                     <textarea
                       rows={3}
                       value={runInputsRaw}
@@ -915,7 +909,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                               {[
                                 st.skillSlug ? `skill: ${st.skillSlug}` : null,
                                 `maxSteps: ${st.maxSteps ?? 6}`,
-                                st.waitForCompletion === false ? 'asynchroniczny' : 'oczekuje na wynik',
+                                st.waitForCompletion === false ? 'asynchroniczny' : __t('oczekuje-na-wynik-tdmqcm'),
                                 st.allowedToolGroups && st.allowedToolGroups.length > 0
                                   ? `grupy: ${st.allowedToolGroups.join(', ')}`
                                   : null,
@@ -935,7 +929,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               {/* Execution History & Step Trace */}
               <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold">Historia wykonań ({runs.length})</h3>
+                  <h3 className="text-sm font-semibold">{__t('historia-wykonan-3ne253')}{runs.length})</h3>
                   {runs.length > 0 && (
                     <select
                       value={selectedRun?.id ?? ''}
@@ -953,12 +947,11 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
 
                 {!selectedRun ? (
                   <p className="text-xs text-muted-ink">
-                    Brak zarejestrowanych uruchomień workflow. Kliknij „Uruchom pipeline”, aby wykonać wybrany scenariusz.
-                  </p>
+                    {__t('brak-zarejestrowanych-uruchomien-workflow-klikni-nl739n')}</p>
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs font-mono text-muted-ink">
-                      Run: {selectedRun.id} · Status: {selectedRun.status} · Czas: {selectedRun.durationMs} ms · Start: {formatTimestamp(selectedRun.startedAt)}
+                      Run: {selectedRun.id} {__t('status-d5q1nm')}{' '}{selectedRun.status} {__t('czas-ll12uv')}{' '}{selectedRun.durationMs} ms · Start: {formatTimestamp(selectedRun.startedAt)}
                     </p>
                     {selectedRun.stepResults.map((sr) => (
                       <div
@@ -987,7 +980,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             onClick={() => onNavigate('dojo', sr.runId!)}
                             className="text-xs text-accent hover:underline cursor-pointer"
                           >
-                            Otwórz uruchomienie agenta {sr.runId} w Poligonie →
+                            {__t('otworz-uruchomienie-agenta-yxlemf')}{' '}{sr.runId} w Poligonie →
                           </button>
                         )}
                         {sr.error && <p className="text-xs text-danger font-mono">{sr.error}</p>}
@@ -1014,19 +1007,18 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
             >
               <div className="flex items-center gap-2">
                 <FolderSearch className="w-4 h-4 text-accent" />
-                <h2 className="text-sm font-semibold">Indeksuj pliki projektu do RAG</h2>
+                <h2 className="text-sm font-semibold">{__t('indeksuj-pliki-projektu-do-rag-d3v1ts')}</h2>
               </div>
               <p className="text-xs text-muted-ink">
-                Automatycznie pomija <code className="font-mono">.env</code>, klucze prywatne, <code className="font-mono">node_modules</code>, <code className="font-mono">.git</code> oraz binaria.
-              </p>
+                Automatycznie pomija <code className="font-mono">.env</code>, klucze prywatne, <code className="font-mono">node_modules</code>, <code className="font-mono">.git</code> {__t('oraz-binaria-9ct16r')}{' '}</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Ścieżka w repozytorium</label>
+                  <label className="block text-xs font-medium mb-1">{__t('sciezka-w-repozytorium-sy6ico')}</label>
                   <input
                     type="text"
                     value={indexPath}
                     onChange={(e) => setIndexPath(e.target.value)}
-                    placeholder="np. src lub ."
+                    placeholder={__t('np-src-lub-p29aqs')}
                     className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                   />
                 </div>
@@ -1042,8 +1034,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               </div>
               <div className="flex items-center justify-between gap-3">
                 <label className="text-xs text-ink">
-                  Limit plików:
-                  <input
+                  {__t('limit-plikow-7ujtdk')}{' '}<input
                     type="number"
                     min={1}
                     max={200}
@@ -1057,7 +1048,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   disabled={indexing}
                   className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
-                  {indexing ? 'Indeksowanie…' : 'Indeksuj teraz'}
+                  {indexing ? 'Indeksowanie…' : __t('indeksuj-teraz-xrep9s')}
                 </button>
               </div>
             </form>
@@ -1066,10 +1057,10 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               onSubmit={handleIngestText}
               className="bg-surface border border-line rounded-lg p-5 space-y-3"
             >
-              <h2 className="text-sm font-semibold">Dodaj własny dokument / specyfikację</h2>
+              <h2 className="text-sm font-semibold">{__t('dodaj-wlasny-dokument-specyfikacje-ke633k')}</h2>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Tytuł dokumentu</label>
+                  <label className="block text-xs font-medium mb-1">{__t('tytul-dokumentu-4dz18p')}</label>
                   <input
                     type="text"
                     required
@@ -1094,7 +1085,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 required
                 value={ingestContent}
                 onChange={(e) => setIngestContent(e.target.value)}
-                placeholder="Wklej treść dokumentacji, procedury lub fragment kodu…"
+                placeholder={__t('wklej-tresc-dokumentacji-procedury-lub-l1qm5k')}
                 className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
               <button
@@ -1102,7 +1093,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 disabled={ingesting}
                 className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
               >
-                {ingesting ? 'Zapisywanie…' : 'Dodaj do indeksu RAG'}
+                {ingesting ? 'Zapisywanie…' : __t('dodaj-do-indeksu-rag-as7x67')}
               </button>
             </form>
           </div>
@@ -1121,7 +1112,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   type="search"
                   value={ragQuery}
                   onChange={(e) => setRagQuery(e.target.value)}
-                  placeholder="Zadaj pytanie lub podaj słowa kluczowe z kodu / dokumentacji…"
+                  placeholder={__t('zadaj-pytanie-lub-podaj-slowa-01n7ea')}
                   className="flex-1 min-w-[200px] px-3 py-2 text-xs rounded-md bg-raised border border-line"
                 />
                 <select
@@ -1129,7 +1120,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   onChange={(e) => setRagSearchCol(e.target.value)}
                   className="px-2.5 py-2 text-xs font-mono rounded-md bg-raised border border-line"
                 >
-                  <option value="">Wszystkie kolekcje</option>
+                  <option value="">{__t('wszystkie-kolekcje-rxtcxa')}</option>
                   {collections.map((c) => (
                     <option key={c.name} value={c.name}>
                       {c.name} ({c.documentsCount})
@@ -1141,14 +1132,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   disabled={searchingRag}
                   className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
-                  {searchingRag ? 'Szukanie…' : 'Szukaj'}
+                  {searchingRag ? 'Szukanie…' : __t('szukaj-43ywun')}
                 </button>
               </div>
 
               {ragHits !== null && (
                 <div className="space-y-2.5 pt-2">
                   {ragHits.length === 0 ? (
-                    <p className="text-xs text-muted-ink">Brak dopasowań dla tego zapytania.</p>
+                    <p className="text-xs text-muted-ink">{__t('brak-dopasowan-dla-tego-zapytania-75rasi')}</p>
                   ) : (
                     ragHits.map((hit) => (
                       <div
@@ -1180,8 +1171,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
               </div>
               {documents.length === 0 ? (
                 <div className="p-5 text-xs text-muted-ink">
-                  Indeks RAG jest pusty. Zaindeksuj katalog <code className="font-mono">src</code> po lewej stronie lub dodaj własny dokument.
-                </div>
+                  {__t('indeks-rag-jest-pusty-zaindeksuj-poue1z')}{' '}<code className="font-mono">src</code> {__t('po-lewej-stronie-lub-dodaj-sd5vw1')}{' '}</div>
               ) : (
                 <div className="divide-y divide-line max-h-80 overflow-y-auto">
                   {documents.map((doc) => (
@@ -1189,14 +1179,13 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       <div className="min-w-0">
                         <p className="font-medium truncate">{doc.title}</p>
                         <p className="text-[11px] font-mono text-muted-ink">
-                          {doc.collection} · {doc.chunkCount} fragmentów · {doc.charCount} znaków
-                        </p>
+                          {doc.collection} · {doc.chunkCount} {__t('fragmentow-st5vp2')}{' '}{doc.charCount} {__t('znakow-0rdmrv')}{' '}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleDeleteDoc(doc.id)}
                         className="p-1.5 text-danger hover:bg-danger-soft rounded shrink-0 cursor-pointer"
-                        aria-label="Usuń dokument"
+                        aria-label={__t('usun-dokument-gjphk1')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

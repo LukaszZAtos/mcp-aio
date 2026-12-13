@@ -110,10 +110,10 @@ export function validateAndPlanBatchDag(tasks: BatchTaskInput[]): {
   topologicalOrder: string[]
 } {
   if (!Array.isArray(tasks) || tasks.length === 0) {
-    throw new Error('Batch musi zawierać co najmniej 1 zadanie agenta.')
+    throw new Error('A batch must contain at least 1 agent task.')
   }
   if (tasks.length > 24) {
-    throw new Error('Maksymalna liczba zadań w jednym batchu to 24.')
+    throw new Error('A batch holds at most 24 tasks.')
   }
 
   const keySet = new Set<string>()
@@ -123,7 +123,7 @@ export function validateAndPlanBatchDag(tasks: BatchTaskInput[]): {
     const key = t.key.trim()
     if (!KEY_REGEX.test(key)) {
       throw new Error(
-        `Nieprawidłowy identyfikator zadania "${t.key}". Dozwolone są litery, cyfry, "-" i "_" (1–40 znaków).`,
+        `Invalid task id "${t.key}". Letters, digits, "-" and "_" are allowed (1–40 characters).`,
       )
     }
     if (keySet.has(key)) {
@@ -137,10 +137,10 @@ export function validateAndPlanBatchDag(tasks: BatchTaskInput[]): {
     const cleanDeps = Array.from(new Set((t.dependsOn ?? []).map((d) => d.trim()).filter(Boolean)))
     for (const dep of cleanDeps) {
       if (dep === key) {
-        throw new Error(`Zadanie "${key}" nie może zależeć od samego siebie.`)
+        throw new Error(`Task "${key}" cannot depend on itself.`)
       }
       if (!keySet.has(dep)) {
-        throw new Error(`Zadanie "${key}" wskazuje nieistniejącą zależność "${dep}".`)
+        throw new Error(`Task "${key}" points to a dependency that does not exist: "${dep}".`)
       }
     }
     depsByKey.set(key, cleanDeps)
@@ -190,7 +190,7 @@ export function validateAndPlanBatchDag(tasks: BatchTaskInput[]): {
   if (topologicalOrder.length !== keySet.size) {
     const cyclicKeys = Array.from(keySet).filter((k) => !topologicalOrder.includes(k))
     throw new Error(
-      `Wykryto cykl zależności (DAG nie może zawierać pętli) w zadaniach: ${cyclicKeys.join(', ')}.`,
+      `Dependency cycle found (a DAG cannot contain a loop) in the tasks: ${cyclicKeys.join(', ')}.`,
     )
   }
 
@@ -217,7 +217,7 @@ export function renderTaskPromptWithUpstream(
   for (const depKey of task.dependsOn) {
     const rawOut = completedOutputs.get(depKey) ?? ''
     const bounded = rawOut.length > MAX_UPSTREAM_INJECT_CHARS
-      ? `${rawOut.slice(0, MAX_UPSTREAM_INJECT_CHARS)}\n…[skrócono wynik zadania ${depKey}]`
+      ? `${rawOut.slice(0, MAX_UPSTREAM_INJECT_CHARS)}\n…[task ${depKey} output shortened]`
       : rawOut
     const token = `{{task.${depKey}.output}}`
     if (prompt.includes(token)) {
@@ -232,13 +232,13 @@ export function renderTaskPromptWithUpstream(
       const out = completedOutputs.get(depKey)
       if (out && out.trim()) {
         const bounded = out.length > MAX_UPSTREAM_INJECT_CHARS
-          ? `${out.slice(0, MAX_UPSTREAM_INJECT_CHARS)}\n…[skrócono]`
+          ? `${out.slice(0, MAX_UPSTREAM_INJECT_CHARS)}\n…[shortened]`
           : out
-        sections.push(`### Wynik zadania nadrzędnego "${depKey}":\n${bounded}`)
+        sections.push(`### Output of the upstream task "${depKey}":\n${bounded}`)
       }
     }
     if (sections.length > 0) {
-      prompt = `${prompt}\n\n---\nKontekst z ukończonych zależności tego batcha:\n${sections.join('\n\n')}`
+      prompt = `${prompt}\n\n---\nContext from the completed dependencies of this batch:\n${sections.join('\n\n')}`
     }
   }
 
@@ -420,7 +420,7 @@ export class BatchRunnerManager {
       return existing.batch
     }
     if (existing.batch.status !== 'queued') {
-      throw new Error(`Batch ${batchId} ma status "${existing.batch.status}" i nie może zostać ponownie uruchomiony bezpośrednio (użyj opcji ponowienia nieudanych zadań).`)
+      throw new Error(`Batch ${batchId} has status "${existing.batch.status}" and cannot be restarted directly (use the retry of failed tasks instead).`)
     }
 
     const updated = await this.mutateBatch(batchId, (b) => {
@@ -442,7 +442,7 @@ export class BatchRunnerManager {
     const updated = await this.mutateBatch(batchId, (b) => {
       const retryable = b.tasks.filter((t) => t.status === 'failed' || t.status === 'blocked' || t.status === 'cancelled')
       if (retryable.length === 0) {
-        throw new Error('Brak nieudanych, zablokowanych lub anulowanych zadań do ponowienia.')
+        throw new Error('No failed, blocked or cancelled tasks to retry.')
       }
       for (const task of retryable) {
         task.status = 'pending'
@@ -502,7 +502,7 @@ export class BatchRunnerManager {
 
   async deleteBatch(batchId: string): Promise<boolean> {
     if (this.activeLoops.has(batchId)) {
-      throw new Error('Nie można usunąć działającego batcha. Najpierw go anuluj.')
+      throw new Error('A running batch cannot be deleted. Cancel it first.')
     }
     let deleted = false
     await withLock(this.lockDir, 'batches', async () => {
@@ -510,7 +510,7 @@ export class BatchRunnerManager {
       const idx = all.findIndex((b) => b.id === batchId)
       if (idx === -1) return
       if (all[idx]!.status === 'running') {
-        throw new Error('Nie można usunąć działającego batcha. Najpierw go anuluj.')
+        throw new Error('A running batch cannot be deleted. Cancel it first.')
       }
       all.splice(idx, 1)
       await this.saveAll(all)
@@ -590,7 +590,7 @@ export class BatchRunnerManager {
         if (batch.failurePolicy === 'fail_fast' && anyFailed) {
           newlyBlocked.push({
             key: task.key,
-            reason: 'Zatrzymano (polityka fail-fast po błędzie w batchu).',
+            reason: 'Stopped (fail-fast policy after an error in the batch).',
           })
           continue
         }
@@ -601,7 +601,7 @@ export class BatchRunnerManager {
         if (badDeps.length > 0) {
           newlyBlocked.push({
             key: task.key,
-            reason: `Zablokowane z powodu niepowodzenia zależności: ${badDeps.join(', ')}.`,
+            reason: `Blocked because a dependency failed: ${badDeps.join(', ')}.`,
           })
         }
       }

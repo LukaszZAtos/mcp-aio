@@ -52,7 +52,7 @@ export class DojoTaskSchedulerService {
       const summary =
         run?.finalOutput?.slice(0, 600) ||
         run?.errorReason ||
-        `Przebieg Dojo ${runId} zakończył się ze stanem ${status}.`
+        `Dojo run ${runId} finished with state ${status}.`
 
       await this.stores.dojoScheduler.finalizeExecutionByRunId(runId, {
         status: outcomeStatus,
@@ -69,7 +69,7 @@ export class DojoTaskSchedulerService {
             workstreamId: ws.id,
             agentId: ws.agentId,
             status: outcomeStatus === 'succeeded' ? 'done' : 'blocked',
-            progressNote: `[Dojo Scheduler] Zakończono cykliczne wykonanie (${status}).`,
+            progressNote: `[Dojo Scheduler] Recurring run finished (${status}).`,
           })
           this.hub.publish('orchestrator_updated', {
             action: 'scheduled_run_finished',
@@ -209,7 +209,7 @@ export class DojoTaskSchedulerService {
           triggerSource,
           offlineExecution,
           status: 'skipped_paused',
-          summary: `Projekt orkiestratora "${task.projectId}" nie istnieje — pominięto uruchomienie.`,
+          summary: `Orchestrator project "${task.projectId}" does not exist — the run was skipped.`,
         })
         this.hub.publish('dojo_schedule_updated', { action: 'task_skipped', taskId: task.id })
         return { ...res, runId: null, skipped: true }
@@ -256,8 +256,8 @@ export class DojoTaskSchedulerService {
         scopedPrompt = [
           `[DOJO TASK SCHEDULER${offlineExecution ? ' · TRYB OFFLINE' : ''} | Projekt: ${project.name} (${project.id})]`,
           `[Workstream: ${targetWs.agentName} (${targetWs.agentId}) | Priorytet: ${task.priority}]`,
-          `Wyłączne ścieżki zapisu (ownedPaths): ${targetWs.ownedPaths.join(', ') || '(brak)'}`,
-          `Zakaz edycji (zajęte przez innych): ${peerBlocked.join(', ') || 'brak'}`,
+          `Exclusive write paths (ownedPaths): ${targetWs.ownedPaths.join(', ') || '(none)'}`,
+          `Edit ban (taken by others): ${peerBlocked.join(', ') || 'none'}`,
           '',
           task.prompt,
         ].join('\n')
@@ -281,7 +281,7 @@ export class DojoTaskSchedulerService {
           triggerSource,
           offlineExecution,
           status: 'skipped_budget',
-          summary: `Global Resource Governor dławi niekrytyczne zadania projektu "${project.name}" (${govSnap.effectiveUtilizationPct}% zużycia).`,
+          summary: `The Global Resource Governor is throttling the non-critical tasks of the project "${project.name}" (${govSnap.effectiveUtilizationPct}% use).`,
         })
         this.hub.publish('dojo_schedule_updated', { action: 'task_throttled', taskId: task.id })
         return { ...res, runId: null, skipped: true }
@@ -333,7 +333,7 @@ export class DojoTaskSchedulerService {
           speakerRole: 'system',
           kind: 'task_partition',
           tool: 'dojo_schedule_trigger',
-          content: `Orkiestrator wyzwolił cykliczne zadanie Dojo "${task.name}" (${offlineExecution ? 'tryb offline — brak aktywnych klientów UI' : 'tryb aktywny'}) -> przebieg ${run.id}.`,
+          content: `The orchestrator triggered the recurring Dojo task "${task.name}" (${offlineExecution ? 'offline mode — no active UI clients' : 'active mode'}) -> run ${run.id}.`,
           source: 'orchestrator',
         })
         this.hub.publish('orchestrator_updated', {

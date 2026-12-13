@@ -119,10 +119,10 @@ interface TrainingCheckpointsFile {
 }
 
 const PARAM_LABELS: Record<ParameterTweakKey, string> = {
-  maxSteps: 'Limit kroków (maxSteps)',
-  maxTokenBudget: 'Budżet tokenów (maxTokenBudget)',
+  maxSteps: 'Step limit (maxSteps)',
+  maxTokenBudget: 'Token budget (maxTokenBudget)',
   maxDurationMs: 'Limit czasu (maxDurationMs)',
-  allowedToolGroups: 'Grupy narzędzi MCP (allowedToolGroups)',
+  allowedToolGroups: 'MCP tool groups (allowedToolGroups)',
   skillVersion: 'Wersja procedury (skillVersion)',
   model: 'Model wnioskowania (model)',
   providerId: 'Dostawca AI (providerId)',
@@ -144,7 +144,7 @@ export function computeParameterTweaks(
       deltaSummary: `${before.skillVersion} → ${after.skillVersion}`,
       rationale:
         customRationales?.skillVersion ??
-        'Wdrożono zaktualizowaną wersję instrukcji SKILL.md po analizie refleksji z nieudanego uruchomienia.',
+        'Deployed the updated SKILL.md after reviewing the reflections of a failed run.',
     })
   }
 
@@ -155,12 +155,12 @@ export function computeParameterTweaks(
       label: PARAM_LABELS.maxSteps,
       beforeValue: String(before.maxSteps),
       afterValue: String(after.maxSteps),
-      deltaSummary: `${diff > 0 ? `+${diff}` : diff} kroków (${before.maxSteps} → ${after.maxSteps})`,
+      deltaSummary: `${diff > 0 ? `+${diff}` : diff} steps (${before.maxSteps} → ${after.maxSteps})`,
       rationale:
         customRationales?.maxSteps ??
         (diff > 0
-          ? 'Zwiększono pułap kroków po przedwczesnym przerwaniu pętli narzędziowej.'
-          : 'Zacieśniono limit kroków po eliminacji redundantnych wywołań.'),
+          ? 'Raised the step ceiling after the tool loop stopped early.'
+          : 'Tightened the step limit after removing the redundant calls.'),
     })
   }
 
@@ -175,8 +175,8 @@ export function computeParameterTweaks(
       rationale:
         customRationales?.maxTokenBudget ??
         (diff > 0
-          ? 'Rozszerzono budżet tokenów po przekroczeniu limitu na dużych wyjściach narzędzi.'
-          : 'Obniżono budżet tokenów dzięki celowanemu wyszukiwaniu fs_grep zamiast pełnego fs_read.'),
+          ? 'Widened the token budget after hitting the limit on large tool outputs.'
+          : 'Lowered the token budget by searching with fs_grep instead of a full fs_read.'),
     })
   }
 
@@ -190,7 +190,7 @@ export function computeParameterTweaks(
       deltaSummary: `${diffSec > 0 ? `+${diffSec}` : diffSec} s`,
       rationale:
         customRationales?.maxDurationMs ??
-        'Dostosowano maksymalny czas wykonania do rzeczywistego p95 latencji narzędzi.',
+        'Matched the maximum duration to the real p95 tool latency.',
     })
   }
 
@@ -210,7 +210,7 @@ export function computeParameterTweaks(
       deltaSummary: parts.join(' / ') || 'zmiana grup',
       rationale:
         customRationales?.allowedToolGroups ??
-        'Skorygowano zakres dozwolonych grup narzędzi MCP względem wymagań zadania.',
+        'Adjusted the allowed MCP tool groups to the task requirements.',
     })
   }
 
@@ -223,7 +223,7 @@ export function computeParameterTweaks(
       deltaSummary: `${before.model} → ${after.model}`,
       rationale:
         customRationales?.model ??
-        'Przełączono model wnioskowania w celu poprawy trafności argumentów tool-calling.',
+        'Switched the inference model to improve the accuracy of tool-calling arguments.',
     })
   }
 
@@ -236,7 +236,7 @@ export function computeParameterTweaks(
       deltaSummary: `${before.providerId} → ${after.providerId}`,
       rationale:
         customRationales?.providerId ??
-        'Zmieniono dostawcę inferencji po błędach połączenia lub przekroczeniu czasu odpowiedzi.',
+        'Changed the inference provider after connection errors or response timeouts.',
     })
   }
 
@@ -360,14 +360,14 @@ export class TrainingSessionStore {
           sessionId: 'ses_bootstrap_01',
           skillSlug: 'workspace-audit-protocol',
           skillName: 'workspace-audit-protocol',
-          title: 'Eliminacja przekroczenia budżetu tokenów i błędów ENOENT przez wymuszenie fs_grep w v2',
+          title: 'Removing the token-budget overrun and the ENOENT errors by requiring fs_grep in v2',
           failureCategory: 'budget_tokens_exceeded',
           failedRunId: 'run_seed_failed_audit_01',
           failedRunStatus: 'failed',
           failureSymptom:
-            'Uruchomienie Dojo przekroczyło pułap 3500 tokenów po pełnym odczycie dużego pliku (fs_read) w 3. kroku oraz zgłosiło ENOENT przy niezweryfikowanej ścieżce względnej.',
+            'The Dojo run went over the 3500-token ceiling after a full read of a large file (fs_read) in step 3 and reported ENOENT on an unverified relative path.',
           rootCauseAnalysis:
-            'Wersja v1 nie nakazywała wstępnego zawężenia zakresu wierszy przez fs_grep ani nie udostępniała grup memory/graph do utrwalenia kontekstu.',
+            'Version v1 did not require narrowing the line range with fs_grep first and offered no memory/graph groups to persist the context.',
           recoveryRunId: 'run_seed_recovered_audit_02',
           recoveryRunStatus: 'succeeded',
           fromSkillVersion: 'v1',
@@ -375,11 +375,11 @@ export class TrainingSessionStore {
           beforeParams: c1Before,
           afterParams: c1After,
           parameterTweaks: computeParameterTweaks(c1Before, c1After, {
-            skillVersion: 'Zaktualizowano procedurę z v1 do v2 (obowiązkowe fs_list + fs_grep przed fs_read/fs_edit).',
-            maxSteps: 'Zwiększono limit kroków z 4 do 6, aby pomieścić krok orientacji i zapisu w Grafie Pamięci.',
+            skillVersion: 'Updated the procedure from v1 to v2 (fs_list + fs_grep required before fs_read/fs_edit).',
+            maxSteps: 'Raised the step limit from 4 to 6 to fit the orientation step and the write to the memory graph.',
             maxTokenBudget: 'Podniesiono bezpieczny sufit z 3500 do 6000 tok dla asercji ewaluacyjnych.',
             allowedToolGroups: 'Dodano grupy memory oraz graph wymagane przez krok 4 procedury v2.',
-            model: 'Przełączono z gemini-3.1-flash-lite na gemini-4-hydrogen dla precyzyjnego doboru zakresów linii.',
+            model: 'Switched from gemini-3.1-flash-lite to gemini-4-hydrogen for a precise choice of line ranges.',
           }),
           reflectionId: firstReflectionId,
           snapshotId: firstSnapshotId,
@@ -405,14 +405,14 @@ export class TrainingSessionStore {
           sessionId: 'ses_sandbox_train_02',
           skillSlug: 'safe-sandbox-verification',
           skillName: 'safe-sandbox-verification',
-          title: 'Dostosowanie okna czasowego i grup handover/traces dla izolowanych testów w piaskownicy',
+          title: 'Adjusting the time window and the handover/traces groups for isolated sandbox tests',
           failureCategory: 'timeout_exceeded',
           failedRunId: 'run_seed_failed_sbx_01',
           failedRunStatus: 'timed_out',
           failureSymptom:
-            'Przebieg testowy w piaskownicy został przerwany ze statusem timed_out po 20 s podczas oczekiwania na zatwierdzenie bramki zgód i zapis raportu.',
+            'The sandbox test run was interrupted with status timed_out after 20 s while waiting for the consent gate and the report write.',
           rootCauseAnalysis:
-            'Brak grupy handovers uniemożliwiał wykonanie kroku 3 procedury (handover_save), a 20-sekundowy limit czasu był zbyt krótki dla cyklu z weryfikacją.',
+            'A missing handovers group blocked step 3 of the procedure (handover_save), and the 20-second limit was too short for a cycle with verification.',
           recoveryRunId: 'run_seed_recovered_sbx_02',
           recoveryRunStatus: 'succeeded',
           fromSkillVersion: 'v1',
@@ -420,9 +420,9 @@ export class TrainingSessionStore {
           beforeParams: c2Before,
           afterParams: c2After,
           parameterTweaks: computeParameterTweaks(c2Before, c2After, {
-            maxDurationMs: 'Wydłużono limit czasu z 20 s do 60 s, uwzględniając czas weryfikacji w klatce.',
-            maxSteps: 'Podniesiono maxSteps z 5 do 8 dla pełnej sekwencji test + weryfikacja + handover.',
-            allowedToolGroups: 'Odblokowano grupy handovers i traces wymagane przez instrukcję skilla.',
+            maxDurationMs: 'Extended the limit from 20 s to 60 s to allow for the in-frame verification.',
+            maxSteps: 'Raised maxSteps from 5 to 8 for the full test + verification + handover sequence.',
+            allowedToolGroups: 'Unblocked the handovers and traces groups required by the skill instructions.',
           }),
           reflectionId: firstReflectionId,
           snapshotId: firstSnapshotId,
@@ -448,14 +448,14 @@ export class TrainingSessionStore {
           sessionId: 'ses_bootstrap_01',
           skillSlug: 'workspace-audit-protocol',
           skillName: 'workspace-audit-protocol',
-          title: 'Włączenie hybrydowego indeksu RAG i redukcja budżetu tokenów o dodatkowe 24%',
+          title: 'Enabling the hybrid RAG index and cutting the token budget by a further 24%',
           failureCategory: 'missing_tool_group',
           failedRunId: 'run_seed_failed_audit_03',
           failedRunStatus: 'failed',
           failureSymptom:
-            'Agent wykonywał wielokrotne wywołania fs_grep przy pytaniach przekrojowych o architekturę, zużywając 5 z 6 kroków na samo wyszukiwanie.',
+            'The agent made repeated fs_grep calls on cross-cutting architecture questions and spent 5 of 6 steps on the search alone.',
           rootCauseAnalysis:
-            'Dodanie grupy rag (rag_search) pozwala w 1 kroku pobrać precyzyjne wycinki kodu z numerami linii, co pozwala obniżyć maxTokenBudget do 4800 tok.',
+            'Adding the rag group (rag_search) fetches precise code excerpts with line numbers in 1 step, which allows maxTokenBudget to drop to 4800 tok.',
           recoveryRunId: 'run_seed_recovered_audit_04',
           recoveryRunStatus: 'succeeded',
           fromSkillVersion: 'v2',
@@ -463,8 +463,8 @@ export class TrainingSessionStore {
           beforeParams: c3Before,
           afterParams: c3After,
           parameterTweaks: computeParameterTweaks(c3Before, c3After, {
-            allowedToolGroups: 'Dodano grupę rag do szybkiego wyszukiwania semantyczno-leksykalnego.',
-            maxTokenBudget: 'Zredukowano docelowy budżet tokenów z 6000 do 4800 tok po zastąpieniu serii fs_read przez rag_search.',
+            allowedToolGroups: 'Added the rag group for fast semantic and lexical search.',
+            maxTokenBudget: 'Reduced the target token budget from 6000 to 4800 tok by replacing the series of fs_read calls with rag_search.',
             maxSteps: 'Ustawiono maxSteps=7 z zapasem na zapis grafu.',
           }),
           reflectionId: firstReflectionId,
@@ -622,7 +622,7 @@ export class TrainingSessionStore {
             sessionId: rNext.sessionId,
             skillSlug: rFail.skillSlug,
             skillName: rFail.skillSlug,
-            title: `Korekta parametrów po nieudanym przebiegu ${rFail.id} → ${rNext.id}`,
+            title: `Parameter correction after the failed run ${rFail.id} → ${rNext.id}`,
             failureCategory:
               rFail.budgetExceeded === 'tokens'
                 ? 'budget_tokens_exceeded'
@@ -631,9 +631,9 @@ export class TrainingSessionStore {
                   : 'budget_steps_exceeded',
             failedRunId: rFail.id,
             failedRunStatus: rFail.status === 'timed_out' ? 'timed_out' : 'failed',
-            failureSymptom: rFail.errorReason || `Przebieg ${rFail.id} zakończony statusem ${rFail.status}.`,
+            failureSymptom: rFail.errorReason || `Run ${rFail.id} finished with status ${rFail.status}.`,
             rootCauseAnalysis:
-              'Automatyczna korelacja przebiegu nieudanego z kolejnym przebiegiem zakończonym sukcesem po korekcie parametrów uruchomieniowych.',
+              'Automatic correlation of the failed run with the next run that succeeded after the launch parameters were corrected.',
             recoveryRunId: rNext.id,
             recoveryRunStatus: 'succeeded',
             fromSkillVersion: beforeP.skillVersion,

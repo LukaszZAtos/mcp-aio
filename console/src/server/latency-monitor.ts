@@ -277,7 +277,7 @@ export class InferenceLatencyMonitorStore {
               provider: resolved.provider,
               apiKey: resolved.apiKey,
               model: modelName,
-              systemInstruction: 'Odpowiedz jednym słowem: OK.',
+              systemInstruction: 'Answer with one word: OK.',
               messages: [{ role: 'user', text: 'Ping benchmarkowy tok/s.' }],
               allowLoopback: this.stores.inference.allowLoopback,
               timeoutMs: Math.min(this.stores.config.inferenceTimeoutMs, 15_000),

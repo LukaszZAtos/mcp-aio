@@ -438,7 +438,7 @@ export class GlobalResourceGovernorService {
         snapshotBefore.effectiveUtilizationPct >= 95
 
       if (shouldPause) {
-        const reason = `Resource Governor wstrzymał mniej krytyczne zadanie "${ws.agentId}" (wykorzystanie zasobów ${snapshotBefore.effectiveUtilizationPct}% >= próg ${snapshotBefore.triggerThresholdPct}%), aby zachować pulę ${project.resourceBudget.reservePctForCollaborative}% dla współpracy wieloagentowej.`
+        const reason = `The Resource Governor paused the less critical task "${ws.agentId}" (resource use ${snapshotBefore.effectiveUtilizationPct}% >= threshold ${snapshotBefore.triggerThresholdPct}%) to keep a ${project.resourceBudget.reservePctForCollaborative}% pool for multi-agent collaboration.`
         updates.push({
           workstreamId: ws.id,
           nextStatus: 'paused',
@@ -461,11 +461,11 @@ export class GlobalResourceGovernorService {
             workstreamId: ws.id,
             agentId: ws.agentId,
             action: 'cancelled_run',
-            reason: `Zatrzymano powiązany run ${usage.activeRunId} w celu zwolnienia budżetu tokenów.`,
+            reason: `Stopped the related run ${usage.activeRunId} to free the token budget.`,
           })
         }
       } else if (ws.priority === 'normal' && ws.governorAction !== 'throttled_low_priority') {
-        const reason = `Resource Governor obniżył priorytet "${ws.agentId}" z normal -> low (wykorzystanie ${snapshotBefore.effectiveUtilizationPct}%), chroniąc przepustowość dla zadań collaborative.`
+        const reason = `The Resource Governor lowered the priority of "${ws.agentId}" z normal -> low (use ${snapshotBefore.effectiveUtilizationPct}%), protecting throughput for collaborative tasks.`
         updates.push({
           workstreamId: ws.id,
           nextPriority: 'low',
@@ -534,13 +534,13 @@ export class GlobalResourceGovernorService {
             allowed: false,
             reason:
               refreshedWs.governorNote ??
-              `Global Resource Governor wstrzymał mniej krytyczne zadanie "${ws.agentId}" dla ochrony przepustowości współpracy.`,
+              `Global The Resource Governor paused the less critical task "${ws.agentId}" to protect collaboration throughput.`,
           }
         }
         if (refreshedWs?.governorAction === 'throttled_low_priority' && currentStepIndex >= 2) {
           return {
             allowed: false,
-            reason: `Global Resource Governor ograniczył liczbę kroków zadania "${ws.agentId}" (obniżony priorytet low) dla zachowania pojemności współpracy.`,
+            reason: `The Global Resource Governor limited the steps of the task "${ws.agentId}" (lowered to low priority) to keep collaboration capacity.`,
           }
         }
       }

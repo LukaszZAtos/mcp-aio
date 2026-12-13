@@ -134,20 +134,37 @@ const POLISH_WORDS = new RegExp(
       'zostanie', 'zostaly', 'zrobione', 'zwiazane', 'zwiekszenie', 'zwrot',
     ].join('|') +
     ')\\b',
-  'i',
+  'gi',
 )
 
 const WIDTHS = pickNumbers('--widths=', ALL_WIDTHS)
 const LANGS = pickStrings('--langs=', ALL_LANGS)
 const ONLY_ROUTES = pickStrings('--routes=', [])
-const UPDATE_BUDGET = process.argv.includes('--update-budget')
 
 const consoleRoot = resolve(import.meta.dirname, '..')
+
+/**
+ * Every Polish word the catalog holds, minus the ones English also uses. The
+ * list is generated from the Polish values, so a new Polish string brings its
+ * words with it and the gate cannot fall behind the interface.
+ */
+const CATALOG_POLISH_WORDS = new RegExp(
+  '\\b(' +
+    (
+      JSON.parse(readFileSync(join(consoleRoot, 'scripts/i18n-pl-words.json'), 'utf8')) as {
+        words: string[]
+      }
+    ).words
+      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|') +
+    ')\\b',
+  'gi',
+)
 const proofDir = join(consoleRoot, 'docs/proof-i18n')
 const shotsDir = join(proofDir, 'shots')
 const tablePath = join(proofDir, 'widths.md')
 const observedPath = join(proofDir, 'widths-observed.json')
-const budgetPath = join(proofDir, 'widths-budget.json')
+const stringsDir = join(proofDir, 'english-text')
 
 interface Measurement {
   route: string
@@ -157,6 +174,7 @@ interface Measurement {
   culprit: string
   polishLetters: number
   polishWords: number
+  polishSample: string
   shot: string
 }
 
@@ -289,6 +307,29 @@ const MEASURE_SOURCE = `(() => {
   return { overflow, culprit }
 })()`
 
+/**
+ * The English check reads what a person can read: the painted text plus the
+ * labels a screen reader or a tooltip would speak. An `aria-label` in Polish is
+ * Polish in the interface even when no pixel of it is text.
+ */
+const STRINGS_SOURCE = `(() => {
+  const visible = (element) => {
+    const rect = element.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return false
+    const style = window.getComputedStyle(element)
+    return style.visibility !== 'hidden' && style.display !== 'none' && style.opacity !== '0'
+  }
+  const out = []
+  for (const element of Array.from(document.body.querySelectorAll('[aria-label],[title],[placeholder],[alt]'))) {
+    if (!visible(element)) continue
+    for (const name of ['aria-label', 'title', 'placeholder', 'alt']) {
+      const value = element.getAttribute(name)
+      if (value && value.trim()) out.push(name + ': ' + value)
+    }
+  }
+  return { text: document.body.innerText, attributes: out.join('\\n') }
+})()`
+
 interface PageMeasurement {
   overflow: number
   culprit: string
@@ -326,6 +367,18 @@ async function signIn(page: import('playwright-core').Page, base: string, lang: 
     }
   }
   throw new Error(`Sign-in in ${lang} failed twice.`, { cause: lastError })
+}
+
+/** The first Polish words on a page, so a failure names what to translate. */
+function polishSample(text: string): string {
+  const seen: string[] = []
+  for (const match of text.matchAll(new RegExp(CATALOG_POLISH_WORDS.source, 'gi'))) {
+    const word = match[0]
+    if (seen.includes(word)) continue
+    seen.push(word)
+    if (seen.length === 6) break
+  }
+  return seen.join(', ')
 }
 
 function renderTable(rows: Measurement[], notes: string[]): string {
@@ -375,6 +428,7 @@ function renderTable(rows: Measurement[], notes: string[]): string {
 
 async function main(): Promise<void> {
   mkdirSync(shotsDir, { recursive: true })
+  mkdirSync(stringsDir, { recursive: true })
   if (!existsSync(join(consoleRoot, 'dist/index.html'))) buildConsole()
 
   const token = `widths-${Math.random().toString(36).slice(2, 10)}`
@@ -455,7 +509,9 @@ async function main(): Promise<void> {
           await page.waitForTimeout(180)
 
           const measured = (await page.evaluate(MEASURE_SOURCE)) as PageMeasurement
-          const text = await page.evaluate(() => document.body.innerText)
+          const strings = (await page.evaluate(STRINGS_SOURCE)) as { text: string; attributes: string }
+          const readable = `${strings.text}\n${strings.attributes}`
+          if (lang === 'en') writeFileSync(join(stringsDir, `${route.id}-${width}.txt`), readable)
           const shot = join(shotsDir, `${route.id}-${lang}-${width}.png`)
           await page.screenshot({ path: shot, animations: 'disabled' })
 
@@ -465,8 +521,10 @@ async function main(): Promise<void> {
             lang,
             overflow: measured.overflow,
             culprit: measured.culprit,
-            polishLetters: (text.match(LETTERS) ?? []).length,
-            polishWords: (text.match(POLISH_WORDS) ?? []).length,
+            polishLetters: (readable.match(LETTERS) ?? []).length,
+            polishWords:
+              (readable.match(POLISH_WORDS) ?? []).length + (readable.match(CATALOG_POLISH_WORDS) ?? []).length,
+            polishSample: polishSample(readable),
             shot: `shots/${route.id}-${lang}-${width}.png`,
           })
           const row = rows[rows.length - 1]!
@@ -487,20 +545,21 @@ async function main(): Promise<void> {
   const overflow = rows.filter((row) => row.overflow > 0)
   const englishRows = rows.filter((row) => row.lang === 'en')
   const polishLettersInEnglish = englishRows.reduce((sum, row) => sum + row.polishLetters, 0)
+  const polishWordsInEnglish = englishRows.reduce((sum, row) => sum + row.polishWords, 0)
   const cleanRoutes = [...new Set(englishRows.filter((row) => row.polishLetters === 0 && row.polishWords === 0).map((row) => row.route))]
   const dirtyRoutes = [...new Set(englishRows.filter((row) => row.polishLetters > 0 || row.polishWords > 0).map((row) => row.route))]
 
   notes.push(
     '',
     `Overflow: **${overflow.length}** of ${rows.length} measurements read over 0 px.`,
-    `Polish in English: **${polishLettersInEnglish}** letters on ${dirtyRoutes.length} routes` +
+    `Polish in English: **${polishWordsInEnglish}** Polish words and **${polishLettersInEnglish}** letters on ${dirtyRoutes.length} routes` +
       ` (${cleanRoutes.length} routes read clean).`,
   )
 
   writeFileSync(tablePath, renderTable(rows, notes))
   writeFileSync(
     observedPath,
-    `${JSON.stringify({ measuredAt: new Date().toISOString(), rows: rows.length, overflow: overflow.length, polishLettersInEnglish, cleanRoutes, dirtyRoutes }, null, 2)}\n`,
+    `${JSON.stringify({ measuredAt: new Date().toISOString(), rows: rows.length, overflow: overflow.length, polishLettersInEnglish, polishWordsInEnglish, cleanRoutes, dirtyRoutes }, null, 2)}\n`,
   )
   process.stdout.write(`\nWrote ${tablePath} and ${rows.length} screenshots under ${shotsDir}\n`)
 
@@ -512,37 +571,14 @@ async function main(): Promise<void> {
     }
   }
 
-  if (UPDATE_BUDGET) {
-    writeFileSync(
-      budgetPath,
-      `${JSON.stringify({ polishLettersInEnglish, cleanRoutes, dirtyRoutes }, null, 2)}\n`,
+  // A Polish word in the English interface is a failure on every route, with no
+  // allowance for a route that already read Polish: the bar is zero, not "no
+  // worse than yesterday".
+  for (const row of englishRows) {
+    if (row.polishLetters === 0 && row.polishWords === 0) continue
+    problems.push(
+      `Polish in English at ${row.route} ${row.width}px: ${row.polishWords} words, ${row.polishLetters} letters${row.polishSample ? ` — ${row.polishSample}` : ''}`,
     )
-    process.stdout.write(`Recorded the budget in ${budgetPath}\n`)
-  } else if (existsSync(budgetPath)) {
-    const budget = JSON.parse(readFileSync(budgetPath, 'utf8')) as {
-      polishLettersInEnglish: number
-      cleanRoutes: string[]
-    }
-    // The demo home is seeded fresh on every run and a few counters wobble by a
-    // handful of letters, so the gate allows two percent. A migrated view that
-    // regresses adds far more than that.
-    const ceiling = Math.ceil(budget.polishLettersInEnglish * 1.02)
-    if (polishLettersInEnglish > ceiling) {
-      problems.push(
-        `Polish in English grew from ${budget.polishLettersInEnglish} to ${polishLettersInEnglish} letters (ceiling ${ceiling}).`,
-      )
-    }
-    const dirtyNow = new Set(dirtyRoutes)
-    for (const route of budget.cleanRoutes) {
-      if (dirtyNow.has(route)) {
-        const row = englishRows.find((entry) => entry.route === route)
-        problems.push(
-          `route ${route} used to read English and now shows Polish (${row?.polishLetters ?? 0} letters, ${row?.polishWords ?? 0} words).`,
-        )
-      }
-    }
-  } else {
-    process.stdout.write(`No ${budgetPath} yet, so this run only records the numbers.\n`)
   }
 
   if (problems.length > 0) {

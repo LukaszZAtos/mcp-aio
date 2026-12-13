@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Activity,
   Check,
@@ -79,7 +80,7 @@ export function McpJsonRpcTelemetryDrawer({
           setError(
             err instanceof Error
               ? err.message
-              : 'Nie udało się pobrać strumienia ramek JSON-RPC 2.0 dla wybranego narzędzia MCP.',
+              : __t('nie-udalo-sie-pobrac-strumienia-p5f1ra'),
           )
         }
       } finally {
@@ -118,7 +119,7 @@ export function McpJsonRpcTelemetryDrawer({
         parsedArgs = parsed as Record<string, unknown>
       }
     } catch {
-      setError('Podany JSON argumentów wywołania jest niepoprawny składniowo.')
+      setError(__t('podany-json-argumentow-wywolania-jest-vofpof'))
       setCapturing(false)
       return
     }
@@ -143,7 +144,7 @@ export function McpJsonRpcTelemetryDrawer({
       setError(
         err instanceof Error
           ? err.message
-          : 'Błąd podczas przechwytywania ramki JSON-RPC 2.0.',
+          : __t('blad-podczas-przechwytywania-ramki-json-fdi621'),
       )
     } finally {
       setCapturing(false)
@@ -172,7 +173,7 @@ export function McpJsonRpcTelemetryDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-raised/60 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Szuflada Telemetrii JSON-RPC 2.0 na Żywo"
+      aria-label={__t('szuflada-telemetrii-json-rpc-2-6pbfg4')}
     >
       <div className="w-full max-w-4xl h-full bg-surface border-l border-line flex flex-col overflow-hidden shadow-2xl">
         {/* Drawer Header */}
@@ -181,10 +182,9 @@ export function McpJsonRpcTelemetryDrawer({
             <Terminal className="w-4 h-4 text-accent shrink-0" />
             <div>
               <h2 className="text-sm font-semibold text-ink">
-                Live JSON-RPC 2.0 Telemetry Drawer — Surowe Wejścia i Wyjścia Narzędzia MCP
-              </h2>
+                {__t('live-json-rpc-2-0-vok83h')}</h2>
               <p className="text-[11px] text-muted-ink font-mono">
-                Narzędzie: {activeToolName} · Grupa: {telemetry?.toolGroup ?? 'core'} · Transport:{' '}
+                {__t('narzedzie-cscev3')}{' '}{activeToolName} {__t('grupa-0ea0zd')}{' '}{telemetry?.toolGroup ?? 'core'} · Transport:{' '}
                 {telemetry?.transport ?? 'stdio'}
               </p>
             </div>
@@ -205,7 +205,7 @@ export function McpJsonRpcTelemetryDrawer({
               ) : (
                 <Play className="w-3.5 h-3.5" />
               )}
-              <span>{liveStreamEnabled ? 'Strumień Live: Aktywny' : 'Strumień Live: Wstrzymany'}</span>
+              <span>{liveStreamEnabled ? __t('strumien-live-aktywny-2zzvwl') : __t('strumien-live-wstrzymany-vy99ge')}</span>
             </button>
 
             <button
@@ -215,13 +215,13 @@ export function McpJsonRpcTelemetryDrawer({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Odśwież</span>
+              <span>{__t('odswiez-rx68qi')}</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              aria-label="Zamknij szufladę telemetrii JSON-RPC"
+              aria-label={__t('zamknij-szuflade-telemetrii-json-rpc-1hz94n')}
               className="p-1.5 rounded-md text-muted-ink hover:text-ink hover:bg-raised/60 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -239,8 +239,7 @@ export function McpJsonRpcTelemetryDrawer({
                   htmlFor="jsonrpc-drawer-tool-select"
                   className="block text-[11px] font-medium text-ink mb-1"
                 >
-                  Śledzone Narzędzie MCP we Flocie
-                </label>
+                  {__t('sledzone-narzedzie-mcp-we-flocie-9pdcp6')}</label>
                 <select
                   id="jsonrpc-drawer-tool-select"
                   value={activeToolName}
@@ -266,7 +265,7 @@ export function McpJsonRpcTelemetryDrawer({
                     onChange={(e) => setSimulateErrorToggle(e.target.checked)}
                     className="rounded border-line"
                   />
-                  <span>Symuluj błąd JSON-RPC (-32602)</span>
+                  <span>{__t('symuluj-blad-json-rpc-32602-4l01bq')}</span>
                 </label>
               </div>
 
@@ -278,7 +277,7 @@ export function McpJsonRpcTelemetryDrawer({
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>{capturing ? 'Wysyłanie…' : 'Wyślij Sondę JSON-RPC'}</span>
+                  <span>{capturing ? __t('wysylanie-chr7ye') : __t('wyslij-sonde-json-rpc-f12rsa')}</span>
                 </button>
               </div>
             </div>
@@ -316,13 +315,13 @@ export function McpJsonRpcTelemetryDrawer({
                 </div>
               </div>
               <div className="p-2.5 rounded border border-line bg-raised/50">
-                <div className="text-[10px] text-muted-ink">Średnie Opóźnienie RTT</div>
+                <div className="text-[10px] text-muted-ink">{__t('srednie-opoznienie-rtt-ihyu10')}</div>
                 <div className="text-sm font-bold tabular-nums text-ok">
                   {telemetry.avgLatencyMs} ms (p95: {telemetry.p95LatencyMs} ms)
                 </div>
               </div>
               <div className="p-2.5 rounded border border-line bg-raised/50">
-                <div className="text-[10px] text-muted-ink">Średni Rozmiar Payloadu</div>
+                <div className="text-[10px] text-muted-ink">{__t('sredni-rozmiar-payloadu-slfyt8')}</div>
                 <div className="text-sm font-bold tabular-nums text-accent">
                   {telemetry.avgPayloadBytes} B
                 </div>
@@ -344,7 +343,7 @@ export function McpJsonRpcTelemetryDrawer({
                 <div className="px-3 py-2 border-b border-line bg-raised flex items-center justify-between text-xs font-semibold">
                   <span className="inline-flex items-center gap-1.5">
                     <Radio className="w-3.5 h-3.5 text-ok" />
-                    <span>Strumień Ramek ({telemetry.frames.length})</span>
+                    <span>{__t('strumien-ramek-gahp28')}{telemetry.frames.length})</span>
                   </span>
                 </div>
 
@@ -417,7 +416,7 @@ export function McpJsonRpcTelemetryDrawer({
                           ) : (
                             <>
                               <Copy className="w-3 h-3" />
-                              <span>Kopiuj Request</span>
+                              <span>{__t('kopiuj-request-50pjqm')}</span>
                             </>
                           )}
                         </button>
@@ -452,7 +451,7 @@ export function McpJsonRpcTelemetryDrawer({
                           ) : (
                             <>
                               <Copy className="w-3 h-3" />
-                              <span>Kopiuj Response</span>
+                              <span>{__t('kopiuj-response-k6jcky')}</span>
                             </>
                           )}
                         </button>
@@ -464,8 +463,7 @@ export function McpJsonRpcTelemetryDrawer({
                   </>
                 ) : (
                   <div className="p-6 text-xs text-muted-ink border border-line rounded-md">
-                    Brak ramek JSON-RPC dla wybranego narzędzia. Kliknij „Wyślij Sondę JSON-RPC”, aby przechwycić wywołanie.
-                  </div>
+                    {__t('brak-ramek-json-rpc-dla-3xyvks')}</div>
                 )}
               </div>
             </div>

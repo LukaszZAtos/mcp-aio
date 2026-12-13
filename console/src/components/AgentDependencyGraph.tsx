@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import * as d3 from 'd3'
 import { AlertOctagon, AlertTriangle, CheckCircle2, GitBranch, Link2, ShieldAlert, Unlink } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -228,8 +229,8 @@ export function AgentDependencyGraph({
         .attr('class', 'dep-node')
         .attr('data-ws-id', node.ws.id)
         .attr('tabindex', '0')
-        .attr('role', 'button')
-        .attr('aria-label', `Węzeł zależności ${node.ws.agentName} (${node.ws.agentId})`)
+        .attr(__t('role-4fsdg9'), 'button')
+        .attr('aria-label', __t('wezel-zaleznosci-0-1-blg820', { 0: node.ws.agentName, 1: node.ws.agentId }))
         .style('cursor', 'pointer')
         .on('click', () => setSelectedWsId(node.ws.id))
         .on('keydown', (event: KeyboardEvent) => {
@@ -281,7 +282,7 @@ export function AgentDependencyGraph({
       const flagText = node.inCycle
         ? 'CYKL'
         : node.isBottleneck
-          ? 'WĄSKIE GARDŁO'
+          ? __t('waskie-gardlo-61zhuw')
           : node.ws.governorAction === 'paused_by_governor'
             ? 'PAUZA GOV'
             : node.ws.governorAction === 'throttled_low_priority'
@@ -354,7 +355,7 @@ export function AgentDependencyGraph({
         <div className="p-3.5 rounded-md border border-danger bg-danger-soft space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-danger">
             <AlertOctagon className="w-4 h-4 shrink-0" />
-            <span>Wykryto {analysis.cycles.length} zależność cykliczną — grozi zakleszczeniem (deadlock) agentów!</span>
+            <span>Wykryto {analysis.cycles.length} {__t('zaleznosc-cykliczna-grozi-zakleszczeniem-deadloc-h8d1qy')}</span>
           </div>
           <div className="space-y-1.5">
             {analysis.cycles.map((cycle: DependencyCircularChain, idx: number) => {
@@ -387,7 +388,7 @@ export function AgentDependencyGraph({
       {!analysis.hasCycles && analysis.bottlenecks.length === 0 && (
         <div className="p-3 rounded-md border border-ok-soft bg-ok-soft/50 flex items-center gap-2 text-xs text-ok">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>Graf zależności jest acykliczny (DAG) i nie wykazuje zatorów między agentami.</span>
+          <span>{__t('graf-zaleznosci-jest-acykliczny-dag-nsxzko')}</span>
         </div>
       )}
 
@@ -397,21 +398,18 @@ export function AgentDependencyGraph({
           <div className="px-3.5 py-2 border-b border-line-strong flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <GitBranch className="w-3.5 h-3.5 text-accent" />
-              Agent Dependency Graph (D3 DAG · przewijaj kółkiem / przeciągaj tło)
-            </span>
+              {__t('agent-dependency-graph-d3-dag-eiqrs6')}{' '}</span>
             <span className="font-mono text-muted-ink">
-              {project.workstreams.length} węzłów · {analysis.edges.length} krawędzi · {analysis.bottlenecks.length} wąskich gardeł
-            </span>
+              {project.workstreams.length} {__t('wezlow-7aln6m')}{' '}{analysis.edges.length} {__t('krawedzi-i91utx')}{' '}{analysis.bottlenecks.length} {__t('waskich-gardel-v4sbp6')}{' '}</span>
           </div>
           {project.workstreams.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted-ink">
-              Dodaj co najmniej 2 workstreamy, aby zwizualizować graf zależności i wykrywanie wąskich gardeł.
-            </div>
+              {__t('dodaj-co-najmniej-2-workstreamy-taloj8')}</div>
           ) : (
             <svg
               ref={svgRef}
               className="w-full h-[360px] select-none block"
-              aria-label="Interaktywny graf zależności pomiędzy agentami"
+              aria-label={__t('interaktywny-graf-zaleznosci-pomiedzy-agentami-uym2fd')}
             />
           )}
         </div>
@@ -422,12 +420,11 @@ export function AgentDependencyGraph({
           <div className="p-3.5 rounded-lg border border-line bg-raised/70 space-y-2">
             <h4 className="text-xs font-semibold flex items-center gap-1.5">
               <ShieldAlert className="w-3.5 h-3.5 text-warn" />
-              Wykryte wąskie gardła ({analysis.bottlenecks.length})
+              {__t('wykryte-waskie-gardla-ohy27v')}{analysis.bottlenecks.length})
             </h4>
             {analysis.bottlenecks.length === 0 ? (
               <p className="text-[11px] text-muted-ink">
-                Brak aktywnych wąskich gardeł w przepływie zadań.
-              </p>
+                {__t('brak-aktywnych-waskich-gardel-w-vj06da')}</p>
             ) : (
               <div className="space-y-2 max-h-44 overflow-y-auto">
                 {analysis.bottlenecks.map((bn: DependencyBottleneckInfo) => (
@@ -443,7 +440,7 @@ export function AgentDependencyGraph({
                   >
                     <div className="flex items-center justify-between gap-2 font-mono">
                       <span className="font-semibold">@{bn.agentId}</span>
-                      <span>{bn.severity === 'high' ? 'KRYTYCZNE' : 'ŚREDNIE'}</span>
+                      <span>{bn.severity === 'high' ? 'KRYTYCZNE' : __t('srednie-1hv80w')}</span>
                     </div>
                     <p className="leading-snug">{bn.reason}</p>
                   </button>
@@ -467,16 +464,14 @@ export function AgentDependencyGraph({
                   onClick={() => onOpenWorkstreamEdit(selectedWs)}
                   className="px-2 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer shrink-0"
                 >
-                  Edytuj
-                </button>
+                  {__t('edytuj-3g3i3m')}</button>
               </div>
 
               <div className="space-y-1.5">
                 <span className="text-[11px] font-medium text-ink block">
-                  Wymaga wcześniejszego zakończenia (upstream):
-                </span>
+                  {__t('wymaga-wczesniejszego-zakonczenia-upstream-cmgfey')}</span>
                 {selectedWs.dependsOnWorkstreams.length === 0 ? (
-                  <p className="text-[11px] text-muted-ink">Brak jawnych zależności upstream (fala 1).</p>
+                  <p className="text-[11px] text-muted-ink">{__t('brak-jawnych-zaleznosci-upstream-fala-mw5cbk')}</p>
                 ) : (
                   <div className="space-y-1">
                     {selectedWs.dependsOnWorkstreams.map((depId) => {
@@ -495,8 +490,7 @@ export function AgentDependencyGraph({
                             onClick={() => void onToggleDependency(selectedWs, depId, false)}
                             className="text-danger hover:underline cursor-pointer shrink-0"
                           >
-                            Usuń
-                          </button>
+                            {__t('usun-t27asg')}</button>
                         </div>
                       )
                     })}
@@ -507,12 +501,12 @@ export function AgentDependencyGraph({
               {availableUpstreams.length > 0 && (
                 <div className="flex items-center gap-1.5 pt-1">
                   <select
-                    aria-label="Dodaj zależność upstream"
+                    aria-label={__t('dodaj-zaleznosc-upstream-o6lp21')}
                     value={addUpstreamId}
                     onChange={(e) => setAddUpstreamId(e.target.value)}
                     className="flex-1 min-w-0 px-2 py-1 text-[11px] rounded bg-surface border border-line"
                   >
-                    <option value="">Wybierz agenta upstream…</option>
+                    <option value="">{__t('wybierz-agenta-upstream-peqsqg')}</option>
                     {availableUpstreams.map((up) => (
                       <option key={up.id} value={up.id}>
                         {up.agentName} (@{up.agentId})
@@ -531,16 +525,14 @@ export function AgentDependencyGraph({
                     className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer shrink-0"
                   >
                     <Link2 className="w-3 h-3" />
-                    Powiąż
-                  </button>
+                    {__t('powiaz-u9jd0t')}{' '}</button>
                 </div>
               )}
 
               {analysis.edges.some((e) => e.fromWorkstreamId === selectedWs.id && e.kind === 'active_blocker') && (
                 <p className="text-[11px] text-warn flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3 shrink-0" />
-                  Ten agent wstrzymuje otwartą prośbę o dostęp lub bloker.
-                </p>
+                  {__t('ten-agent-wstrzymuje-otwarta-prosbe-3skp4i')}{' '}</p>
               )}
             </div>
           )}

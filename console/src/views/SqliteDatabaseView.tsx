@@ -339,8 +339,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                       mode === 'query' ? 'bg-surface font-medium shadow-sm' : 'text-muted-ink'
                     }`}
                   >
-                    Odczyt (SELECT)
-                  </button>
+                    {__t('odczyt-select-u5gm55')}</button>
                   <button
                     type="button"
                     onClick={() => setMode('execute')}

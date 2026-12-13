@@ -37,7 +37,7 @@ const CRON_PRESETS = [
 
 const STATUS_META: Record<DojoScheduleLastStatus, { label: string; colorClass: string }> = {
   idle: { label: 'Oczekuje', colorClass: 'text-ink' },
-  running: { label: 'W toku', colorClass: 'text-accent' },
+  running: { label: __t('w-toku-9dycib'), colorClass: 'text-accent' },
   succeeded: { label: __t('sukces-c1rt3f'), colorClass: 'text-ok' },
   failed: { label: __t('blad-nm8izw'), colorClass: 'text-danger' },
   skipped_paused: { label: __t('pominieto-wstrzymany-0olo2s'), colorClass: 'text-warn' },
