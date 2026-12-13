@@ -307,11 +307,9 @@ English and no language gives Polish. This part is proved by the catalog parity
 and the typecheck, not by a live run: a real Dojo run needs a model provider key,
 and this environment has none.
 
-The layout-capable check still cannot run here: the Playwright chromium binary is
-present but needs `libglib-2.0.so.0`, which is not installed and needs root. No new
-attempt was made this batch. The defensive `overflow-wrap: break-word` rule on the
-body from 0.1.38 is still in place, so 375px overflow remains unverified rather than
-checked.
+Widths are measured now: `scripts/i18n-widths.mts` runs in the `Console widths`
+job on a machine with Chromium and its libraries, and writes
+`docs/proof-i18n/widths.md`. See "Widths, measured in Chromium" below.
 
 ## Batch 6 - the demo workspace seed, 0.1.41
 
@@ -347,10 +345,8 @@ GET /api/reflections?lang=en                          -> English report
 GET /api/evals?lang=en                                -> English suite
 ```
 
-The layout check is still not possible here: the Playwright chromium binary needs
-`libglib-2.0.so.0`, which is not installed and needs root. The defensive
-`overflow-wrap: break-word` on the body is still in place, so 375px overflow
-stays unverified rather than checked.
+Widths for these routes are in `docs/proof-i18n/widths.md`, measured in Chromium
+by `scripts/i18n-widths.mts`.
 
 ## Batch 6, part 2 - the four largest views, 0.1.42
 
@@ -377,9 +373,54 @@ The three `*-modal-en-1440.txt` dumps keep an older header that has no
 `polish lines` field; their letters and words are 0 and the dialog text is
 English. That is a header difference, not Polish text.
 
-Two limits stay:
-- The 375px check cannot run here: the Playwright chromium binary needs
-  `libglib-2.0.so.0`, which needs root. The defensive `overflow-wrap: break-word`
-  on the body is still in place, so 375px overflow stays unverified.
-- The demo seeds keep their Polish in the seed layer; the console API translates
-  them for an English request, and the dumps above ran with `lang=en`.
+One limit stays: the demo seeds keep their Polish in the seed layer; the console
+API translates them for an English request, and the dumps above ran with `lang=en`.
+The 375 px layout is measured in Chromium now - see "Widths, measured in Chromium"
+below.
+
+## Widths, measured in Chromium, 0.1.43
+
+`console/scripts/i18n-widths.mts` boots the built console on a free port with an
+`AGENT_ENV_HOME` outside the repository, signs in with the UI token, and walks all
+38 navigation sections at 375, 768, 1440 and 2560 pixels in English and Polish in a
+real Chromium. Per case it records
+`document.documentElement.scrollWidth - window.innerWidth`, the widest element that
+crosses the right edge (with a CSS path), the Polish letters and Polish-only words
+still visible in English, and a screenshot.
+
+```
+38 routes x 4 widths x 2 languages = 304 cases
+overflow over 0 px: 0
+Polish in English: 5836 letters summed over the four widths on 31 routes
+                   (7 routes read clean: product, agents, mcp-catalog, dojo-scheduler,
+                    database, workspace, cloudflare)
+screenshots: docs/proof-i18n/shots/<route>-<lang>-<width>.png (304 files)
+```
+
+The full table - route, width, language, overflow and the culprit - is
+[`widths.md`](widths.md). The screenshots upload as the `console-widths-shots`
+artifact of the `Console widths` CI job. The script runs with:
+
+```
+npx tsx scripts/i18n-widths.mts                    # every route, width and language
+npx tsx scripts/i18n-widths.mts --widths=375 --langs=en
+npx tsx scripts/i18n-widths.mts --update-budget    # record today's Polish numbers
+```
+
+`widths-budget.json` records the measured Polish total and the routes that read
+clean. The step fails when any case overflows, when a clean route shows Polish
+again, or when the Polish total grows. The Polish that the table still shows is
+the 4 449 letters of `docs/i18n-backlog.json` that are in views this migration has
+not reached yet, plus the filter labels of `DojoRunsView` and the blackboard line
+of `AgentCoordinationHubView`.
+
+Fixes this measurement forced:
+
+- `src/index.css`: `overflow-wrap: anywhere` on the body instead of `break-word`,
+  because `break-word` did not lower the min-content width of a flex child, and
+  `button { max-width: 100% }` so a long label wraps inside its toolbar.
+- `src/views/WorkflowsRagView.tsx`: the two action-button rows wrap and may
+  shrink.
+- The demo console now serves the VT323 font from `public/fonts`. A Google Fonts
+  request failed in the measurement container, and a font that does not load
+  renders text with a zero height, which would have made the numbers meaningless.

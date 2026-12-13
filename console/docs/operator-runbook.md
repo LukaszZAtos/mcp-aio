@@ -1620,7 +1620,7 @@ that does not exist, or when a file carries more Polish than
 prints the same numbers without a server:
 
 ```
-I18N keys pl=3021 en=3021 missing_en=0 missing_pl=0
+I18N keys pl=3022 en=3022 missing_en=0 missing_pl=0
 I18N source files=… with_polish=… polish_letters=… backlog=… grew=0
 ```
 
@@ -1629,5 +1629,16 @@ Polish body text when English is selected. `docs/i18n-backlog.json` is the work
 list, one number per file; migrate a view, then lower its number (or delete the
 row) in the same commit. Deriving a new backlog from the tree instead of lowering
 the recorded numbers hides regressions, and suite 83 accepts a lower total only.
+
+Widths are measured in real Chromium, not guessed: the `Console widths` CI job runs
+
+```
+cd console && npm run build && npx tsx scripts/i18n-widths.mts
+```
+
+which walks all 38 routes at 375, 768, 1440 and 2560 pixels in `en` and `pl`, writes
+`docs/proof-i18n/widths.md` and one screenshot per case under
+`docs/proof-i18n/shots/`, and fails on any horizontal overflow or on Polish text
+that comes back to a route that read clean. Last measured run: 304 cases, 0 overflow.
 
 Full guide: `docs/i18n.md`.

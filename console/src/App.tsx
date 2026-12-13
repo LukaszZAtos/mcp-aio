@@ -101,6 +101,16 @@ interface NavItem {
   primaryActionTarget?: NavSection
 }
 
+function readSectionFromUrl(): NavSection {
+  try {
+    const asked = new URLSearchParams(window.location.search).get('view')
+    if (asked && NAV_ITEMS.some((item) => item.id === asked)) return asked as NavSection
+  } catch {
+    // No window means no query string.
+  }
+  return 'overview'
+}
+
 const NAV_ITEMS: NavItem[] = [
   { id: 'overview', labelKey: 'nav.overview', icon: LayoutDashboard, actionKey: 'nav.action.efficiency-audit', primaryActionTarget: 'agent-efficiency' },
   { id: 'product', labelKey: 'nav.product', icon: Gauge, actionKey: 'nav.action.efficiency-audit', primaryActionTarget: 'agent-efficiency' },
@@ -160,7 +170,9 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null)
   const [session, setSession] = useState<SessionInfo | null>(null)
 
-  const [section, setSection] = useState<NavSection>('overview')
+  // `?view=dojo` opens that section on load. The width proof walks the whole
+  // navigation this way; without it every run would start on Overview.
+  const [section, setSection] = useState<NavSection>(() => readSectionFromUrl())
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null)
   const [dojoPrefillDraft, setDojoPrefillDraft] = useState<DojoRunPrefillDraft | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -438,6 +450,7 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
+                data-nav-id={item.id}
                 onClick={() => handleNavigate(item.id)}
                 className={`flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left text-body transition-colors ${
                   active

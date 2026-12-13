@@ -41,6 +41,14 @@ function isLang(value: unknown): value is Lang {
 }
 
 export function readLang(): Lang {
+  // `?lang=en` pins the language for one load, so a screenshot script or a
+  // shared link shows the language it asked for. The switch still saves later.
+  try {
+    const asked = new URLSearchParams(window.location.search).get('lang')
+    if (isLang(asked)) return asked
+  } catch {
+    // No window (a unit test) means no query string either.
+  }
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
     return isLang(saved) ? saved : DEFAULT_LANG

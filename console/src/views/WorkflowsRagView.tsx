@@ -465,7 +465,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {subTab === 'workflows' && (
             <button
               type="button"
@@ -856,7 +856,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                       <h3 className="text-base font-semibold">{selectedWorkflow.name}</h3>
                       <p className="text-xs text-muted-ink mt-0.5">{selectedWorkflow.description}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={runningWorkflowId === selectedWorkflow.id}
