@@ -44,17 +44,21 @@ ten top-level links still fit at 1024 px.
 - The measured manifest cost and CI result: `MEASURED` in `src/facts.ts`, with
   the command and commit that produced them in the comment above it.
 - Every other string, command and link: `src/content.ts`. Change it first.
-- Console captures: `public/images/console-overview.png`, `console-tools.png`,
-  `console-cost.png`, `console-sandbox.png`, `console-consent.png` (2880×1800,
-  the console at 1440 px and 2x). Each has a 2200 px WebP and a 1440 px WebP;
-  `Shot` serves them with `srcset` and keeps the PNG as the fallback.
-  Captions and alt text live in `CONSOLE_SHOTS`. A missing file hides its figure
-  instead of showing a broken frame.
-- The hero capture is not a second copy in this repository: `scripts/copy-images.mjs`
-  copies `console/docs/proof-themes/phosphor-overview.png` into
-  `public/images/console-overview.png` before every build, so a fresh clone
-  builds a page with its image. `Shot single` serves that one PNG, which is also
-  the `og:image`.
+- Console captures: three figures, each copied out of `console/docs` by
+  `scripts/copy-images.mjs` before every build, so no capture is stored twice:
+  `console-overview.png` (hero, from `proof-themes/phosphor-overview.png`,
+  2880×1800), `console-catalog.png` (from `proof-i18n/mcp-catalog-and-bridge-en-1440.png`,
+  1280×844) and `console-approval.png` (from `proof-i18n/approval-gate-en-1440.png`,
+  1280×844). `Shot` serves one PNG and no WebP variant. Captions and alt
+  text live in `CONSOLE_SHOTS` and describe what each capture shows; the console
+  follows the operator's language, so these run its Polish interface.
+  A capture the page no longer shows is deleted from `public/images` at build
+  time. There is no cost figure and no sandbox figure: the repository holds no
+  capture of either screen, so those two sections keep their text only.
+- `scripts/check-images.mjs` runs at the end of `bun run build` and in
+  `.github/workflows/site-images.yml`: it reads every `/images/...` literal in
+  `dist` and every `file:` in `src/content.ts`, and fails when one of them is not
+  in `dist/client/images`. A missing figure cannot reach a reader.
 - Version drift: `bun run check:repo` compares `src/facts.ts` and
   `src/product.ts` with `console/package.json` and the registry, prints what
   moved and exits 0. `.github/workflows/site-version.yml` runs it on every push
