@@ -1,0 +1,37 @@
+name: Site version
+
+# The page in the repository root quotes a product version, a tool count and a
+# suite count. The console releases new versions often, so this job compares the
+# two on every push to main and prints the gap. It is a warning: the step never
+# fails the run, because a page that is one release behind is not a broken
+# build. `bun run check:facts` stays the blocking check.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: site-version-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    name: Page against the repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install exactly what the lockfile records
+        run: bun install --frozen-lockfile
+      # MCP_AIO_DIR=. makes the check read this checkout instead of GitHub, so
+      # the numbers come from the same commit the page is built from.
+      - name: Page version against the repository (warning only)
+        continue-on-error: true
+        env:
+          MCP_AIO_DIR: .
+        run: bun run check:repo
