@@ -5,8 +5,9 @@
   Input:  public/images/console-*.png, copied from the repository by
           scripts/copy-images.mjs (the hero capture is 2880 px wide, already 2x
           for a 1440 px layout).
-  Output: public/images/resp/<name>-<width>.webp at 640, 1280 and 1920,
-          skipping any width larger than the source.
+  Output: public/images/resp/<name>-<width>.webp at 640, 960, 1280, 1920 and
+          2880, skipping any width larger than the source. The 960 step is for a
+          phone at DPR 2.6, which needs about 960 device pixels for a 364 px box.
 
   Run by `bun run build`, before Vite copies public/ into dist/.
 */
@@ -16,7 +17,7 @@ import sharp from 'sharp'
 
 const SRC = 'public/images'
 const OUT = join(SRC, 'resp')
-const WIDTHS = [640, 1280, 1920]
+const WIDTHS = [640, 960, 1280, 1920]
 
 await mkdir(OUT, { recursive: true })
 

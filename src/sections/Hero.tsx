@@ -11,7 +11,9 @@ import { cx } from '../lib/cx'
 /*
   The opening, on the grid: the promise as a 96 px statement across all twelve
   columns, the sample session beside the argument, the four numbers, and a real
-  console capture underneath. One background, no gradient.
+  console capture underneath. One background, no gradient. The capture is
+  preloaded from index.html with the same srcset, and it is the largest paint on
+  a phone, so nothing may stand between it and the network.
 */
 export function Hero() {
   const overview = CONSOLE_SHOTS[0]
@@ -77,7 +79,7 @@ export function Hero() {
             caption="The console from the repository, in the phosphor theme: 360 catalogue entries in 47 groups, 6 traces with 0 errors and the agent executive summary. Three tools sit in two groups, so the fleet has 357 distinct tools."
             w={overview.w}
             h={overview.h}
-            widths={[640, 1280, 1920]}
+            widths={[640, 960, 1280, 1920]}
             sizes="(min-width: 1280px) 1216px, calc(100vw - 48px)"
             className="col-span-12 mt-16"
             eager
