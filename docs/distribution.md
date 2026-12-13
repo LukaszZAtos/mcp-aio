@@ -84,7 +84,7 @@ Local Docker is not available in this workspace (no daemon, no root), so the
 local check is the Dockerfile lint with `hadolint` (clean) and the YAML
 validation of the workflow; the real build, run, `/api/health` call and MCP
 probe happened in GitHub Actions on Ubuntu, and the job log shows
-`MCP PROBE OK agent-env 0.2.0 tools=88 first=memory_set`.
+`MCP PROBE OK agent-env 0.2.0`, with 88 tools and `memory_set` first.
 
 CI publishes the image to `ghcr.io/lukaszzatos/mcp-aio` on `main` only, after
 the package job passes, tagged with the commit SHA and `latest`. It logs in with
