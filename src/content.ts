@@ -292,34 +292,36 @@ export const COORDINATION = {
   ],
 }
 
-export type ConsoleShot = { file: string; alt: string; caption: string }
+/* w and h are the file's own pixel size, so the figure keeps its shape while it loads. */
+export type ConsoleShot = { file: string; alt: string; caption: string; w: number; h: number }
 
-/* Real captures of the console, 1440 px at 2x. Files live in public/images/. */
+/*
+  Real captures of the console. Files live in public/images/ and are copied there
+  from console/docs by scripts/copy-images.mjs before every build, so a fresh
+  clone shows the same figures as the deployed page. The console follows the
+  operator's language; these captures run its Polish interface.
+*/
 export const CONSOLE_SHOTS: ConsoleShot[] = [
   {
     file: 'console-overview.png',
     alt: 'Console overview in the phosphor theme: 360 registered MCP tools in 47 groups, 6 session traces with 0 errors, the agent executive summary and the efficiency audit panel.',
     caption: 'Overview in the phosphor theme: 360 catalogue entries in 47 groups, fresh traces with 0 errors and the agent executive summary.',
+    w: 2880,
+    h: 1800,
   },
   {
-    file: 'console-tools.png',
-    alt: 'Tool catalogue: a searchable list of the registered tools with group, policy and schema cost, next to the memory_set call form.',
-    caption: 'Tool catalogue: every registered tool with group, policy, schema cost and a call form, here for memory_set.',
+    file: 'console-catalog.png',
+    alt: 'Catalogue and bridge in the console: 357 registered tools with group, policy and schema cost, a search field and group filters, next to the memory_set call form with its JSON input schema.',
+    caption: 'Catalogue and bridge: 357 registered tools with group, policy and schema cost, next to the memory_set call form and its input schema.',
+    w: 1280,
+    h: 844,
   },
   {
-    file: 'console-cost.png',
-    alt: 'Cost attribution: $1.2470 of inference cost, 586,760 tokens, cost per agent and a 14-day forecast with a critical budget alert.',
-    caption: 'Cost attribution: $1.2470 spent, 586,760 tokens, cost per agent, and a 14-day forecast that raises one budget alert.',
-  },
-  {
-    file: 'console-sandbox.png',
-    alt: 'Safe sandboxes: an isolated execution cell with a 256 MB and 15 second limit, 19 allowed binaries and an argv run form.',
-    caption: 'Safe sandboxes: an isolated cell with limits, allowed binaries and an argv-only run form.',
-  },
-  {
-    file: 'console-consent.png',
-    alt: 'Consent gate: an empty approval queue, the auto-compliance auditor at 62% with 2 security errors, and policy rules such as sandbox_exec requiring approval.',
-    caption: 'Consent gate: the approval queue, the compliance auditor at 62% and policy rules that require approval.',
+    file: 'console-approval.png',
+    alt: 'Approval gate in the console: an empty approval queue, the auto-compliance auditor reporting 62% with 2 findings, and policy rows where sandbox_exec, fs_delete and env.write wait for approval.',
+    caption: 'Approval gate: the queue, the compliance auditor at 62% with 2 findings, and policy rows that hold sandbox_exec, deletes and environment writes until a human approves.',
+    w: 1280,
+    h: 844,
   },
 ]
 
