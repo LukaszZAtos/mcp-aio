@@ -1,13 +1,15 @@
 import { Check, Lock } from 'lucide-react'
 
 import { Container } from '../components/Container'
+import { ConsentTrace } from '../components/diagrams/ConsentTrace'
 import { SectionHeading } from '../components/SectionHeading'
 import { AGENTS, COORDINATION, SECURITY } from '../content'
 
 /*
-  Layout: split-reverse. The fleet and the command it receives on the left,
-  the six rules that hold it on the right. Security and agent control share one
-  subject: who may do what, and who can see it.
+  Layout: split-reverse. The call walks from request to receipt above; the
+  fleet and the command it receives on the left, the six rules that hold it on
+  the right. Security and agent control share one subject: who may do what, and
+  who can see it.
 */
 const HEAD = {
   eyebrow: 'Control',
@@ -21,6 +23,8 @@ export function Control() {
       <span id="agents" className="sr-only" />
       <Container>
         <SectionHeading id="control-title" eyebrow={HEAD.eyebrow} title={HEAD.title} sub={HEAD.sub} />
+
+        <ConsentTrace className="col-span-12 mt-10" />
 
         <div className="col-span-12 mt-12 grid gap-x-12 gap-y-12 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
