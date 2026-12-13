@@ -14,15 +14,43 @@
 @source '../src/sections';
 @source '../src/components/Art.tsx';
 @source '../src/components/Button.tsx';
-@source '../src/components/Card.tsx';
 @source '../src/components/Container.tsx';
 @source '../src/components/CopyButton.tsx';
 @source '../src/components/CountUp.tsx';
 @source '../src/components/Fold.tsx';
 @source '../src/components/Logo.tsx';
-@source '../src/components/Reveal.tsx';
 @source '../src/components/SectionHeading.tsx';
 @source '../src/components/Shot.tsx';
+
+/*
+  Fallback faces with matched metrics. If a webfont does not arrive, the text
+  takes the local face at the same widths, so the line breaks and the heights
+  stay put and the page does not jump when the webfont finally lands.
+*/
+@font-face {
+  font-family: 'Jost Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Liberation Sans');
+  size-adjust: 96%;
+  ascent-override: 98%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Serif Fallback';
+  src: local('Georgia'), local('Times New Roman'), local('Liberation Serif');
+  size-adjust: 101%;
+  ascent-override: 92%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Mono Fallback';
+  src: local('Courier New'), local('Liberation Mono'), local('Menlo');
+  size-adjust: 100%;
+  ascent-override: 84%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
 
 /*
   One display face (Jost), one text face (Source Serif 4), one mono face
@@ -30,9 +58,9 @@
   three backgrounds, a proof green and a warning. Nothing else is a colour.
 */
 @theme {
-  --font-display: 'Jost', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-sans: 'Source Serif 4', ui-serif, Georgia, 'Times New Roman', serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-display: 'Jost', 'Jost Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Source Serif 4', 'Serif Fallback', ui-serif, Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', 'Mono Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
   /* Backgrounds: page, panel, raised. */
   --color-page: #050b0d;
