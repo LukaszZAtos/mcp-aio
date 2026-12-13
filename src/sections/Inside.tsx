@@ -1,12 +1,15 @@
 import { Bars } from '../components/charts/Bars'
 import { Container } from '../components/Container'
+import { Fold } from '../components/Fold'
 import { SectionHeading } from '../components/SectionHeading'
 import { LANGUAGES, THEMES } from '../content'
+
 
 /*
   Layout: duo. The eight themes on the left with their real accent and the four
   contrast pairs suite 81 computes; the two languages on the right with the
-  counts in a chart and a table, the migrated routes and both catalogues.
+  counts, the migrated routes and the links to both catalogues. On a phone the
+  two long tables sit behind one summary line each.
 */
 export function Inside() {
   return (
@@ -25,6 +28,7 @@ export function Inside() {
           <div className="min-w-0 lg:col-span-7">
             <h3 className="t-body font-semibold text-fg">{THEMES.title}</h3>
             <p className="mt-1 t-body-sm text-muted">Eight palettes, four contrast pairs, and suite 81 failing below the floor.</p>
+            <Fold title="Theme table · 8 rows">
             <table className="mt-4 w-full table-fixed border-collapse text-left">
               <caption className="sr-only">{THEMES.required}</caption>
               <thead>
@@ -51,6 +55,7 @@ export function Inside() {
                 ))}
               </tbody>
             </table>
+            </Fold>
             <p className="mt-3 t-mono leading-[1.4] text-faint">{THEMES.required}</p>
             <p className="mt-2 t-body-sm leading-[1.4] text-muted">{THEMES.note}</p>
             <p className="mt-1 t-mono text-faint">
@@ -88,6 +93,7 @@ export function Inside() {
                   { label: 'en', value: 3022, display: '3 022', tone: 'proof' as const },
                 ]}
               />
+              <Fold title="Keys table · 5 rows">
               <table className="mt-3 w-full border-collapse text-left">
                 <caption className="sr-only">Keys per catalogue and the routes that read them</caption>
                 <thead>
@@ -117,6 +123,7 @@ export function Inside() {
                   ))}
                 </tbody>
               </table>
+              </Fold>
               <p className="mt-2 t-mono leading-[1.4] text-faint">
                 source · console/src/i18n/pl.ts · en.ts · docs/i18n-backlog.json · 0.1.43
               </p>

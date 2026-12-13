@@ -51,7 +51,7 @@ export function ConsentTrace({ className }: { className?: string }) {
                   <path d={`M60 ${y + 92} V${y + 114}`} stroke="var(--color-line-strong)" strokeWidth="2" fill="none" markerEnd="url(#consent-head)" pathLength={1} style={drawStyle(drawn, i + 2, 500)} />
                 )}
                 {s.tone === 'accent' && (
-                  <text x="676" y={y + 40} textAnchor="end" fill="var(--color-proof)" fontFamily={DIAGRAM_FONT} fontSize="28" style={fadeStyle(drawn, 5)}>
+                  <text x="676" y={y + 40} textAnchor="end" fill="var(--color-proof)" fontFamily={DIAGRAM_FONT} fontSize="34" style={fadeStyle(drawn, 5)}>
                     allow
                   </text>
                 )}
