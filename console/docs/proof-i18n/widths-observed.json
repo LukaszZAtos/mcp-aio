@@ -1,13 +1,14 @@
 {
-  "measuredAt": "2026-12-13T15:50:55.498Z",
+  "measuredAt": "2026-12-13T16:13:50.059Z",
   "rows": 304,
   "overflow": 0,
-  "polishLettersInEnglish": 5840,
+  "polishLettersInEnglish": 5852,
   "cleanRoutes": [
     "product",
     "agents",
     "mcp-catalog",
     "dojo-scheduler",
+    "batches",
     "database",
     "workspace",
     "cloudflare"

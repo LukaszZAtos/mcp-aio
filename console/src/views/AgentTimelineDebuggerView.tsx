@@ -448,7 +448,7 @@ export function AgentTimelineDebuggerView({
           <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               {/* Transport Controls */}
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
