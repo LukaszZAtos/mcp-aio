@@ -48,8 +48,8 @@ before its content.
 
 Three section heights, above and below: `rhythm-short` 96 px, `rhythm-mid`
 160 px, `rhythm-tall` 240 px. On a phone (under 768 px) the same steps scale to
-64, 96 and 128 px. No two neighbours share a step, and no two neighbours share a
-layout.
+32, 56 and 80 px, so the fourteen sections come to about 38 000 px at 375 px. No
+two neighbours share a step, and no two neighbours share a layout.
 
 | # | Section | Layout | Rhythm | Why |
 | --- | --- | --- | --- | --- |
@@ -109,3 +109,39 @@ direct child spans all twelve columns and a section narrows one with
 - Numbers count from zero once, 800 ms.
 - All of it is off under `prefers-reduced-motion: reduce`.
 - No animation loops. No parallax.
+
+## Figures, charts and images
+
+Every figure on the page is code, not a picture: three diagrams and four bar
+charts are inline SVG with real values, a `<title>`, a `<desc>` and
+`role="img"`. All text inside them is `<text>`, at 30–34 units in a 720 unit
+box, which is 12 px or more once a 375 px screen scales it. Paths draw once, in
+about 800 ms, when the figure first reaches the viewport, and nothing moves
+under `prefers-reduced-motion: reduce`. The hook is
+`src/components/diagrams/useDraw.ts`.
+
+| Figure | Component | Data | Source |
+| --- | --- | --- | --- |
+| How the agent works | `diagrams/AgentLoop.tsx` | the loop a session follows | `src/facts.ts`, `docs/` |
+| One connection, 47 groups | `diagrams/OneServer.tsx` | 7 profiles, 357 tools, 47 groups | `src/profile-data.ts`, `src/facts.ts` |
+| Consent and trail | `diagrams/ConsentTrace.tsx` | request, policy, action, receipt | consent gate, receipts |
+| Schema weight per profile | `charts/Bars.tsx` (`log`) | 86 403 / 7 908 / 840 tokens | `src/facts.ts`, `tools/list` at 852fd7f |
+| Groups by tools per group | `charts/Bars.tsx` | 8 / 27 / 9 / 2 / 1 = 47 | `src/chart-data.ts` |
+| Keys in each catalogue | `charts/Bars.tsx` | 3 022 pl, 3 022 en | `console/src/i18n/pl.ts`, `en.ts` |
+| Suites, one dot each | `charts/Bars.tsx` (`SuiteMatrix`) | 83 | console suite count |
+
+Under each chart sits the same numbers as a table, with the file and commit they
+came from. There is no chart library; `Bars` is about 120 lines.
+
+Screenshots come from the console in the same repository, copied to
+`public/images/` by `scripts/copy-images.mjs`. `scripts/responsive-images.mjs`
+writes WebP steps at 640, 960, 1280 and 1920 px during `bun run build`, and
+`Shot` renders them as `srcset` + `sizes`, with the PNG as the fallback and the
+file's own width and height on the `<img>` so the space is reserved before it
+loads. The hero capture is preloaded with `imagesrcset` and
+`fetchpriority="high"`; every other figure is `loading="lazy"` and
+`decoding="async"`.
+
+On a phone, three long tables (themes, keys, five releases) sit behind one
+closed summary each, from `src/components/Fold.tsx`; from 640 px up they render
+as before, with no wrapper.
