@@ -1,47 +1,49 @@
-import { Agents } from '../sections/Agents'
-import { Console } from '../sections/Console'
+import type { ReactElement } from 'react'
+
 import { Ai } from '../sections/Ai'
-import { Budget } from '../sections/Budget'
-import { Charts } from '../sections/Charts'
-import { Compare } from '../sections/Compare'
+import { Catalogue } from '../sections/Catalogue'
+import { Console } from '../sections/Console'
+import { Control } from '../sections/Control'
+import { Cost } from '../sections/Cost'
 import { Cta } from '../sections/Cta'
-import { Distribution } from '../sections/Distribution'
 import { Faq } from '../sections/Faq'
 import { Hero } from '../sections/Hero'
 import { Hosting } from '../sections/Hosting'
+import { Inside } from '../sections/Inside'
 import { Install } from '../sections/Install'
 import { Knowledge } from '../sections/Knowledge'
-import { Languages } from '../sections/Languages'
-import { Savings } from '../sections/Savings'
-import { Security } from '../sections/Security'
-import { Themes } from '../sections/Themes'
-import { Tools } from '../sections/Tools'
-import { Verify } from '../sections/Verify'
-import { WhatsNew } from '../sections/WhatsNew'
+import { Proof } from '../sections/Proof'
+import { Releases } from '../sections/Releases'
+import { SECTIONS } from '../sections/layouts'
+
+/*
+  The order and the layout of every section come from src/sections/layouts.ts.
+  This file only maps a component to each id, so the narrative is in one place.
+*/
+const RENDER: Record<string, () => ReactElement> = {
+  hero: Hero,
+  savings: Cost,
+  tools: Catalogue,
+  knowledge: Knowledge,
+  ai: Ai,
+  hosting: Hosting,
+  security: Control,
+  console: Console,
+  inside: Inside,
+  proof: Proof,
+  'whats-new': Releases,
+  install: Install,
+  faq: Faq,
+  cta: Cta,
+}
 
 export function Home() {
   return (
     <>
-      <Hero />
-      <Savings />
-      <Charts />
-      <Tools />
-      <Compare />
-      <Knowledge />
-      <Budget />
-      <Ai />
-      <Hosting />
-      <Security />
-      <Console />
-      <Agents />
-      <Themes />
-      <Languages />
-      <Distribution />
-      <Verify />
-      <WhatsNew />
-      <Install />
-      <Faq />
-      <Cta />
+      {SECTIONS.map((s) => {
+        const Section = RENDER[s.id]
+        return Section ? <Section key={s.id} /> : null
+      })}
     </>
   )
 }

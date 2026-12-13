@@ -1,44 +1,35 @@
-import { ArrowUpRight, ChevronDown, Menu } from 'lucide-react'
+import { ArrowUpRight, Menu } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { ButtonLink, IconButton } from '../components/Button'
 import { Logo } from '../components/Logo'
-import { NAV, NAV_ACTIONS } from '../content'
-import type { NavItem } from '../content'
+import { NAV_ACTIONS } from '../content'
 import { cx } from '../lib/cx'
 import { Link, useLocation } from '../lib/router'
 import { WHATS_NEW_LINK } from '../whats-new'
 
-/*
-  The four sections that describe the product itself. They sit behind one
-  "Product" button, because ten top-level links do not fit at 1024 px.
-*/
-const PRODUCT_MENU = {
-  label: 'Product',
-  items: [
-    { label: 'Agent control', href: '/#agents', note: 'Inbox, commands, scopes' },
-    { label: 'Themes', href: '/#themes', note: '8 palettes, contrast pairs' },
-    { label: 'Languages', href: '/#languages', note: 'Polish and English' },
-    { label: 'Distribution', href: '/#distribution', note: 'npm, GHCR, action' },
-  ],
-}
+/* The section list of this page, in narrative order (src/sections/layouts.ts). */
+const NAV = [
+  { label: 'Why it pays', href: '/#savings' },
+  { label: 'Catalogue', href: '/#tools' },
+  { label: 'Security', href: '/#security' },
+  { label: 'Console', href: '/#console' },
+  { label: 'Inside', href: '/#inside' },
+  { label: 'Proof', href: '/#proof' },
+  { label: 'Install', href: '/#install' },
+  { label: 'Questions', href: '/#faq' },
+]
 
-const NAV_ITEMS: NavItem[] = [...NAV, WHATS_NEW_LINK]
-const SECTION_IDS = [...NAV_ITEMS, ...PRODUCT_MENU.items]
-  .map((n) => n.href.split('#')[1])
-  .filter((id): id is string => !!id)
-const PRODUCT_IDS = PRODUCT_MENU.items.map((n) => n.href.split('#')[1])
+const NAV_ITEMS = [...NAV, WHATS_NEW_LINK]
+const SECTION_IDS = NAV_ITEMS.map((n) => n.href.split('#')[1]).filter((id): id is string => !!id)
 
 /** Site header: anchors to the page sections, plus the repository and the docs. */
 export function Nav() {
   const { path } = useLocation()
   const [open, setOpen] = useState(false)
-  const [menu, setMenu] = useState(false)
   const [progress, setProgress] = useState(0)
   const [active, setActive] = useState('')
   const toggle = useRef<HTMLButtonElement>(null)
-  const productButton = useRef<HTMLButtonElement>(null)
-  const productWrap = useRef<HTMLDivElement>(null)
 
   /* Escape closes the mobile menu and returns focus to the button that opened it. */
   useEffect(() => {
@@ -51,25 +42,6 @@ export function Nav() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
-
-  /* The Product menu closes on Escape, on a click outside it, and on a link. */
-  useEffect(() => {
-    if (!menu) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      setMenu(false)
-      productButton.current?.focus()
-    }
-    const onDown = (e: PointerEvent) => {
-      if (!productWrap.current?.contains(e.target as Node)) setMenu(false)
-    }
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('pointerdown', onDown)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('pointerdown', onDown)
-    }
-  }, [menu])
 
   useEffect(() => {
     if (path !== '/') {
@@ -102,11 +74,10 @@ export function Nav() {
   }, [path])
 
   const link = 'whitespace-nowrap rounded-lg px-1 py-2.5 t-mono text-soft transition-colors hover:text-fg'
-  const productOn = PRODUCT_IDS.includes(active)
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-5 px-[var(--grid-margin)] lg:gap-4 xl:gap-5">
+      <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-5 px-[var(--grid-margin)] lg:gap-3.5 xl:gap-5">
         <Logo className="shrink-0 whitespace-nowrap" />
         <nav aria-label="Main" className="hidden items-center gap-2 lg:flex xl:gap-4">
           {NAV_ITEMS.map((n) => {
@@ -123,47 +94,6 @@ export function Nav() {
               </Link>
             )
           })}
-          <div ref={productWrap} className="relative">
-            <button
-              ref={productButton}
-              type="button"
-              onClick={() => setMenu((m) => !m)}
-              aria-expanded={menu}
-              aria-controls="product-menu"
-              className={cx(link, 'inline-flex items-center gap-1', productOn && 'text-fg')}
-            >
-              <span className="relative">
-                {PRODUCT_MENU.label}
-                <span
-                  aria-hidden
-                  className={cx('absolute -bottom-1 left-0 h-px w-full bg-brand transition-opacity', productOn ? 'opacity-100' : 'opacity-0')}
-                />
-              </span>
-              <ChevronDown aria-hidden className={cx('size-3.5 transition-transform', menu && 'rotate-180')} />
-            </button>
-            {menu && (
-              <div
-                id="product-menu"
-                className="absolute left-0 top-[calc(100%+10px)] w-[286px] rounded-xl border border-line-strong bg-raised p-1.5 shadow-float"
-              >
-                <ul className="grid">
-                  {PRODUCT_MENU.items.map((item) => (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={() => setMenu(false)}
-                        aria-current={active === item.href.split('#')[1] ? 'location' : undefined}
-                        className="block rounded-lg px-3 py-2.5 transition-colors hover:bg-page aria-[current=location]:bg-page"
-                      >
-                        <span className="block t-body-sm text-fg">{item.label}</span>
-                        <span className="mt-0.5 block t-mono text-faint">{item.note}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
         </nav>
         <div className="ml-auto hidden items-center gap-4 lg:flex">
           <Link
@@ -179,7 +109,14 @@ export function Nav() {
             {NAV_ACTIONS.github.label}
           </ButtonLink>
         </div>
-        <IconButton ref={toggle} label={open ? 'Close menu' : 'Open menu'} className="ml-auto lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="mobile-nav">
+        <IconButton
+          ref={toggle}
+          label={open ? 'Close menu' : 'Open menu'}
+          className="ml-auto lg:hidden"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls="mobile-nav"
+        >
           <Menu className="size-5" />
         </IconButton>
       </div>
@@ -203,24 +140,6 @@ export function Nav() {
               </li>
             ))}
             <li className="mt-2 border-t border-line pt-2">
-              <p className="px-0 py-1 t-mono tracking-[0.14em] text-faint uppercase">{PRODUCT_MENU.label}</p>
-              <ul className="grid">
-                {PRODUCT_MENU.items.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setOpen(false)}
-                      aria-current={active === item.href.split('#')[1] ? 'location' : undefined}
-                      className="t-body flex min-h-11 items-center gap-2 text-fg aria-[current=location]:text-brand-text"
-                    >
-                      <span aria-hidden className="h-px w-3 bg-brand/60" />
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </li>
-            <li>
               <Link href={NAV_ACTIONS.docs.href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 t-body text-fg">
                 {NAV_ACTIONS.docs.label}
                 <ArrowUpRight aria-hidden className="size-4" />

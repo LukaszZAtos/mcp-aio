@@ -1,15 +1,50 @@
 import { Logo } from '../components/Logo'
 import { Container } from '../components/Container'
-import { FOOTER, REPO } from '../content'
+import { FOOTER, ISSUES, REPO, TOOL_REF } from '../content'
 import { FACTS } from '../facts'
 import { Link } from '../lib/router'
 import { PRODUCT } from '../product'
-import { WHATS_NEW_LINK } from '../whats-new'
 
-/* The header and the footer both point at the release notes. */
-const COLUMNS = FOOTER.columns.map((col) =>
-  col.title === 'Product' ? { ...col, links: [...col.links, WHATS_NEW_LINK] } : col,
-)
+/* The footer links follow the page: fourteen sections, four columns. */
+const COLUMNS = [
+  {
+    title: 'Product',
+    links: [
+      { label: 'Why it pays', href: '/#savings' },
+      { label: `The ${FACTS.tools} tools`, href: '/#tools' },
+      { label: 'Security', href: '/#security' },
+      { label: 'Console', href: '/#console' },
+      { label: 'Install', href: '/#install' },
+      { label: 'Questions', href: '/#faq' },
+    ],
+  },
+  {
+    title: 'Inside',
+    links: [
+      { label: 'Agent control', href: '/#agents' },
+      { label: 'Themes and languages', href: '/#inside' },
+      { label: 'Proof', href: '/#proof' },
+      { label: 'Releases', href: '/#whats-new' },
+    ],
+  },
+  {
+    title: 'Docs',
+    links: [
+      { label: 'Console README', href: TOOL_REF },
+      { label: 'Architecture', href: `${REPO}/blob/main/docs/all-in-one-plan.md` },
+      { label: 'Changelog', href: `${REPO}/blob/main/console/CHANGELOG.md` },
+      { label: 'Troubleshooting', href: TOOL_REF },
+    ],
+  },
+  {
+    title: 'Repository',
+    links: [
+      { label: 'mcp-aio on GitHub', href: REPO },
+      { label: 'Issues', href: ISSUES },
+      { label: 'MIT licence', href: `${REPO}/blob/main/LICENSE` },
+    ],
+  },
+]
 
 export function Footer() {
   return (

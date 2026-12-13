@@ -1,41 +1,42 @@
 import type { ReactNode } from 'react'
 import { cx } from '../lib/cx'
 
+/*
+  Every section opens the same way: a mono 13 px uppercase label with one short
+  rule, the thesis as the section's only H2, and one sentence under it. No
+  section writes an intro paragraph of its own.
+*/
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p className={cx('t-mono inline-flex items-center gap-3 text-brand-text', className)}>
-      <span aria-hidden className="h-px w-6 bg-brand" />
+    <p className={cx('font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase flex items-center gap-3 text-brand-text', className)}>
+      <span aria-hidden className="h-px w-8 bg-brand" />
       {children}
     </p>
   )
 }
 
-/* One H2 size on the whole page: `t-h2` is 32, 44 or 56 px by width. */
 export function SectionHeading({
   eyebrow,
   title,
   sub,
-  align = 'center',
   className,
   id,
   as: H = 'h2',
 }: {
-  eyebrow?: string
+  eyebrow?: ReactNode
   title: ReactNode
   sub?: ReactNode
-  align?: 'center' | 'left'
   className?: string
   id?: string
   as?: 'h1' | 'h2'
 }) {
-  const centered = align === 'center'
   return (
-    <div className={cx('col-span-12', centered && 'text-center', className)}>
-      {eyebrow && <Eyebrow className={centered ? 'justify-center' : undefined}>{eyebrow}</Eyebrow>}
-      <H id={id} className={cx('t-h2 mt-4 max-w-[24ch] text-fg', centered && 'mx-auto')}>
+    <div className={cx('col-span-12', className)}>
+      {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+      <H id={id} className="t-h2 mt-4 max-w-[28ch] text-fg">
         {title}
       </H>
-      {sub && <p className={cx('t-body mt-6 max-w-[60ch] text-muted', centered && 'mx-auto')}>{sub}</p>}
+      {sub && <p className="t-body mt-4 max-w-[60ch] text-muted">{sub}</p>}
     </div>
   )
 }
