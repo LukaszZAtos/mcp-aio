@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Check,
   Copy,
@@ -101,7 +102,7 @@ export function SessionReportExportModal({
         setError(
           err instanceof Error
             ? err.message
-            : 'Nie udało się skompilować raportu audytowego sesji Dojo.',
+            : __t('nie-udalo-sie-skompilowac-raportu-sr1kb7'),
         )
       } finally {
         setLoading(false)
@@ -122,7 +123,7 @@ export function SessionReportExportModal({
     if (!report) return
     const blob = new Blob([report.markdownContent], { type: 'text/markdown;charset=utf-8' })
     triggerBrowserBlobDownload(blob, report.markdownFileName)
-    setDownloadedNotice(`Pobrano raport Markdown: ${report.markdownFileName}`)
+    setDownloadedNotice(__t('pobrano-raport-markdown-0-y1g13x', { 0: report.markdownFileName }))
   }
 
   function handleDownloadPdf() {
@@ -131,7 +132,7 @@ export function SessionReportExportModal({
     const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })
     triggerBrowserBlobDownload(blob, report.pdfFileName)
     setDownloadedNotice(
-      `Pobrano raport PDF 1.4: ${report.pdfFileName} (${(report.pdfByteSize / 1024).toFixed(1)} KB, ${report.pdfPageCount} str.)`,
+      __t('pobrano-raport-pdf-1-4-rtup3r', { 0: report.pdfFileName, 1: (report.pdfByteSize / 1024).toFixed(1), 2: report.pdfPageCount }),
     )
   }
 
@@ -166,14 +167,13 @@ export function SessionReportExportModal({
               </span>
             </div>
             <p className="text-xs text-muted-ink">
-              Kompiluje logi wykonania Dojo i ślady protokołu MCP, topologię grafu pamięci oraz punkty kontrolne ewolucji skilli do czystego pliku PDF lub Markdown.
-            </p>
+              {__t('kompiluje-logi-wykonania-dojo-i-sx7t4k')}</p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij okno eksportu raportu sesji"
+            aria-label={__t('zamknij-okno-eksportu-raportu-sesji-9b51pa')}
             className="p-1.5 rounded-md border border-line text-muted-ink hover:text-ink hover:bg-raised cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -184,7 +184,7 @@ export function SessionReportExportModal({
         <div className="px-5 py-3.5 border-b border-line bg-surface flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-xs">
-              <span className="font-medium text-ink">Sesja / Przebieg Dojo:</span>
+              <span className="font-medium text-ink">{__t('sesja-przebieg-dojo-kq5154')}</span>
               <select
                 value={targetRunId}
                 onChange={(e) => {
@@ -209,7 +209,7 @@ export function SessionReportExportModal({
                   onChange={(e) => setIncludeExecutionLogs(e.target.checked)}
                   className="rounded border-line"
                 />
-                <span>Logi wykonania Dojo</span>
+                <span>{__t('logi-wykonania-dojo-45opx5')}</span>
               </label>
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -218,7 +218,7 @@ export function SessionReportExportModal({
                   onChange={(e) => setIncludeMemoryGraph(e.target.checked)}
                   className="rounded border-line"
                 />
-                <span>Graf pamięci</span>
+                <span>{__t('graf-pamieci-5irqmb')}</span>
               </label>
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -238,8 +238,7 @@ export function SessionReportExportModal({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Przelicz raport
-            </button>
+              {__t('przelicz-raport-kxnsym')}{' '}</button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -250,8 +249,7 @@ export function SessionReportExportModal({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-raised text-on-accent hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Pobierz Markdown (.md)
-            </button>
+              {__t('pobierz-markdown-md-1ms0v7')}{' '}</button>
 
             <button
               type="button"
@@ -260,8 +258,7 @@ export function SessionReportExportModal({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Pobierz Raport PDF (.pdf)
-            </button>
+              {__t('pobierz-raport-pdf-pdf-dv2h27')}{' '}</button>
           </div>
         </div>
 
@@ -292,20 +289,18 @@ export function SessionReportExportModal({
               {/* Summary Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="p-3 rounded-md bg-raised border border-line">
-                  <span className="text-muted-ink block">Dziennik Wykonania Dojo</span>
+                  <span className="text-muted-ink block">{__t('dziennik-wykonania-dojo-39n3la')}</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5">
-                    {report.executionLogs.stepsCount} kroków · {report.executionLogs.toolCallsCount} wywołań MCP
-                  </p>
+                    {report.executionLogs.stepsCount} {__t('krokow-u72vs1')}{' '}{report.executionLogs.toolCallsCount} {__t('wywolan-mcp-hkuqvy')}{' '}</p>
                   <span className="text-[11px] font-mono text-muted-ink">
-                    Ślady protokołu: {report.executionLogs.correlatedTraces.length} · Błędy: {report.executionLogs.errorStepsCount}
+                    {__t('slady-protokolu-nhdoj2')}{' '}{report.executionLogs.correlatedTraces.length} {__t('bledy-sqhgdg')}{' '}{report.executionLogs.errorStepsCount}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-md bg-raised border border-line">
-                  <span className="text-muted-ink block">Topologia Grafu Pamięci</span>
+                  <span className="text-muted-ink block">{__t('topologia-grafu-pamieci-c506zq')}</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5">
-                    {report.memoryGraph.totalGraphNodesCount} węzłów · {report.memoryGraph.totalGraphEdgesCount} krawędzi
-                  </p>
+                    {report.memoryGraph.totalGraphNodesCount} {__t('wezlow-7aln6m')}{' '}{report.memoryGraph.totalGraphEdgesCount} {__t('krawedzi-vxr7mo')}{' '}</p>
                   <span className="text-[11px] font-mono text-muted-ink">
                     Notatki sesyjne: {report.memoryGraph.sessionMemoriesCount}
                   </span>
@@ -317,7 +312,7 @@ export function SessionReportExportModal({
                     {report.skillEvolutionCheckpoints.totalCheckpointsCount} pkt · +{report.skillEvolutionCheckpoints.avgSuccessRateLiftPct}% lift
                   </p>
                   <span className="text-[11px] font-mono text-muted-ink">
-                    Redukcja tokenów: -{report.skillEvolutionCheckpoints.avgTokenReductionPct}%
+                    {__t('redukcja-tokenow-4vrfaw')}{report.skillEvolutionCheckpoints.avgTokenReductionPct}%
                   </span>
                 </div>
 
@@ -335,7 +330,7 @@ export function SessionReportExportModal({
                       onClick={() => void handleCopyText('sha', report.reportSha256)}
                       className="text-[10px] text-accent hover:underline cursor-pointer shrink-0"
                     >
-                      {copiedKey === 'sha' ? 'Skopiowano' : 'Kopiuj SHA'}
+                      {copiedKey === 'sha' ? 'Skopiowano' : __t('kopiuj-sha-h82zgp')}
                     </button>
                   </div>
                 </div>
@@ -354,8 +349,7 @@ export function SessionReportExportModal({
                     }`}
                   >
                     <Layers className="w-3.5 h-3.5" />
-                    Przegląd Sekcji Audytowych
-                  </button>
+                    {__t('przeglad-sekcji-audytowych-7oap5a')}{' '}</button>
                   <button
                     type="button"
                     onClick={() => setActiveTab('markdown')}
@@ -366,8 +360,7 @@ export function SessionReportExportModal({
                     }`}
                   >
                     <FileCode2 className="w-3.5 h-3.5" />
-                    Kod źródłowy Markdown (.md)
-                  </button>
+                    {__t('kod-zrodlowy-markdown-md-y1fihi')}{' '}</button>
                   <button
                     type="button"
                     onClick={() => setActiveTab('pdf_meta')}
@@ -378,7 +371,7 @@ export function SessionReportExportModal({
                     }`}
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    Specyfikacja Dokumentu PDF 1.4 & Historia ({history.length})
+                    {__t('specyfikacja-dokumentu-pdf-1-4-uir10s')}{history.length})
                   </button>
                 </div>
 
@@ -395,10 +388,10 @@ export function SessionReportExportModal({
                     <div className="px-4 py-2.5 bg-raised border-b border-line flex items-center justify-between">
                       <div className="flex items-center gap-2 text-xs font-semibold">
                         <Terminal className="w-3.5 h-3.5 text-accent" />
-                        <span>1. Dziennik Wykonania Dojo (Dojo Execution Logs & Protocol Traces)</span>
+                        <span>{__t('1-dziennik-wykonania-dojo-dojo-qt5u79')}</span>
                       </div>
                       <span className="text-[11px] font-mono text-muted-ink">
-                        {report.executionLogs.steps.length} kroków · {report.tokensUsed} tok · {report.totalDurationMs} ms
+                        {report.executionLogs.steps.length} {__t('krokow-u72vs1')}{' '}{report.tokensUsed} tok · {report.totalDurationMs} ms
                       </span>
                     </div>
                     <div className="overflow-x-auto max-h-60">
@@ -408,8 +401,8 @@ export function SessionReportExportModal({
                             <th className="py-2 px-3 font-mono">#</th>
                             <th className="py-2 px-3">Rodzaj</th>
                             <th className="py-2 px-3">Operacja / Krok</th>
-                            <th className="py-2 px-3 font-mono">Narzędzie MCP</th>
-                            <th className="py-2 px-3 font-mono text-right">Czas</th>
+                            <th className="py-2 px-3 font-mono">{__t('narzedzie-mcp-kw3ijv')}</th>
+                            <th className="py-2 px-3 font-mono text-right">{__t('czas-xlq0t4')}</th>
                             <th className="py-2 px-3 font-mono text-right">Tokeny</th>
                           </tr>
                         </thead>
@@ -456,17 +449,15 @@ export function SessionReportExportModal({
                     <div className="px-4 py-2.5 bg-raised border-b border-line flex items-center justify-between">
                       <div className="flex items-center gap-2 text-xs font-semibold">
                         <GitBranch className="w-3.5 h-3.5 text-accent" />
-                        <span>2. Graf Pamięci i Relacje Semantyczne (Memory Graph Nodes & Edges)</span>
+                        <span>{__t('2-graf-pamieci-i-relacje-778tyc')}</span>
                       </div>
                       <span className="text-[11px] font-mono text-muted-ink">
-                        {report.memoryGraph.nodes.length} węzłów · {report.memoryGraph.edges.length} krawędzi
-                      </span>
+                        {report.memoryGraph.nodes.length} {__t('wezlow-7aln6m')}{' '}{report.memoryGraph.edges.length} {__t('krawedzi-vxr7mo')}{' '}</span>
                     </div>
                     <div className="p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       <div className="space-y-1.5 max-h-48 overflow-y-auto">
                         <span className="text-[11px] font-semibold text-muted-ink block">
-                          Węzły Grafu Pamięci (Memory & Entity Nodes)
-                        </span>
+                          {__t('wezly-grafu-pamieci-memory-entity-1zahrx')}</span>
                         {report.memoryGraph.nodes.map((node) => (
                           <div
                             key={`${node.kind}:${node.id}`}
@@ -487,8 +478,7 @@ export function SessionReportExportModal({
 
                       <div className="space-y-1.5 max-h-48 overflow-y-auto">
                         <span className="text-[11px] font-semibold text-muted-ink block">
-                          Krawędzie Relacji Grafu Wiedzy (Semantic Edges)
-                        </span>
+                          {__t('krawedzie-relacji-grafu-wiedzy-semantic-7rohhl')}</span>
                         {report.memoryGraph.edges.map((edge) => (
                           <div
                             key={edge.id}
@@ -519,8 +509,7 @@ export function SessionReportExportModal({
                         <span>3. Punkty Kontrolne Ewolucji Skilli (Skill Evolution Checkpoints)</span>
                       </div>
                       <span className="text-[11px] font-mono text-muted-ink">
-                        {report.skillEvolutionCheckpoints.checkpoints.length} punktów kontrolnych
-                      </span>
+                        {report.skillEvolutionCheckpoints.checkpoints.length} {__t('punktow-kontrolnych-biiq26')}{' '}</span>
                     </div>
                     <div className="p-3.5 space-y-2.5 max-h-56 overflow-y-auto">
                       {report.skillEvolutionCheckpoints.checkpoints.map((cp) => (
@@ -534,11 +523,9 @@ export function SessionReportExportModal({
                             </div>
                             <div className="flex items-center gap-2 font-mono text-[11px]">
                               <span className="text-ok font-semibold">
-                                +{cp.successRateLiftPct}% skuteczności
-                              </span>
+                                +{cp.successRateLiftPct}{__t('skutecznosci-3m4zh5')}{' '}</span>
                               <span className="text-accent">
-                                -{cp.tokenReductionPct}% tokenów
-                              </span>
+                                -{cp.tokenReductionPct}{__t('tokenow-9h3gov')}{' '}</span>
                             </div>
                           </div>
                           <p className="text-[11px] text-ink">
@@ -567,15 +554,14 @@ export function SessionReportExportModal({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-mono text-muted-ink">
-                      {report.markdownFileName} ({report.markdownContent.length} znaków)
-                    </span>
+                      {report.markdownFileName} ({report.markdownContent.length} {__t('znakow-vbc552')}{' '}</span>
                     <button
                       type="button"
                       onClick={() => void handleCopyText('md', report.markdownContent)}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer"
                     >
                       {copiedKey === 'md' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedKey === 'md' ? 'Skopiowano Markdown' : 'Kopiuj cały Markdown'}
+                      {copiedKey === 'md' ? 'Skopiowano Markdown' : __t('kopiuj-caly-markdown-hpfvil')}
                     </button>
                   </div>
                   <pre tabIndex={0} className="p-4 rounded-md bg-raised text-ink font-mono text-xs overflow-x-auto max-h-96 leading-relaxed whitespace-pre-wrap">
@@ -597,17 +583,17 @@ export function SessionReportExportModal({
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-[11px] pt-1">
                       <div>
-                        <span className="text-muted-ink block">Nazwa pliku PDF:</span>
+                        <span className="text-muted-ink block">{__t('nazwa-pliku-pdf-s48ox3')}</span>
                         <strong>{report.pdfFileName}</strong>
                       </div>
                       <div>
                         <span className="text-muted-ink block">Rozmiar i paginacja:</span>
                         <strong>
-                          {report.pdfByteSize} bajtów ({report.pdfPageCount} stron A4)
+                          {report.pdfByteSize} {__t('bajtow-v5quv8')}{report.pdfPageCount} stron A4)
                         </strong>
                       </div>
                       <div>
-                        <span className="text-muted-ink block">Bezpośredni URL pobierania:</span>
+                        <span className="text-muted-ink block">{__t('bezposredni-url-pobierania-ccvgy3')}</span>
                         <a
                           href={`/api/dojo/session-report/download/${encodeURIComponent(report.runId)}?format=pdf`}
                           target="_blank"
@@ -622,10 +608,10 @@ export function SessionReportExportModal({
 
                   <div className="space-y-2">
                     <h3 className="font-semibold text-ink">
-                      Historia wyeksportowanych raportów audytowych sesji ({history.length})
+                      {__t('historia-wyeksportowanych-raportow-audytowych-se-6jyn6w')}{history.length})
                     </h3>
                     {history.length === 0 ? (
-                      <p className="text-muted-ink">Brak wcześniejszych eksportów.</p>
+                      <p className="text-muted-ink">{__t('brak-wczesniejszych-eksportow-avongc')}</p>
                     ) : (
                       <div className="divide-y divide-line border border-line rounded-md max-h-56 overflow-y-auto">
                         {history.map((item) => (
@@ -639,7 +625,7 @@ export function SessionReportExportModal({
                               </span>{' '}
                               <span className="text-muted-ink">({item.runId})</span>
                               <div className="text-[10px] text-muted-ink">
-                                Kroki: {item.stepsCount} · Węzły grafu: {item.memoryNodesCount} · Krawędzie:{' '}
+                                Kroki: {item.stepsCount} {__t('wezly-grafu-6z7lrm')}{' '}{item.memoryNodesCount} {__t('krawedzie-dfmzhw')}{' '}
                                 {item.memoryEdgesCount} · Checkpointy: {item.checkpointsCount}
                               </div>
                             </div>

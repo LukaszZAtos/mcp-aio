@@ -266,7 +266,18 @@ export async function collectRecords(sources: ProductSources): Promise<Collected
   }
 }
 
-export function computeWindow(records: CollectedRecords, days: ProductWindowDays, now = new Date()): ProductWindow {
+export type MetricLang = 'pl' | 'en'
+
+/** Server text follows the language the console asked for, so an English screen
+ *  never shows a Polish note produced on the server. */
+const pick = (lang: MetricLang, pl: string, en: string): string => (lang === 'en' ? en : pl)
+
+export function computeWindow(
+  records: CollectedRecords,
+  days: ProductWindowDays,
+  now = new Date(),
+  lang: MetricLang = 'pl',
+): ProductWindow {
   const until = now.toISOString()
   const sinceMs = now.getTime() - days * 86_400_000
   const since = new Date(sinceMs).toISOString()
@@ -306,7 +317,7 @@ export function computeWindow(records: CollectedRecords, days: ProductWindowDays
       'Minutes from the first write in the home to the first task with outcome: success. Independent of the window.',
     )
   } else {
-    push('ttfs', null, 0, { outcomes: records.outcomes.length }, firstSuccess ? 'Brak pierwszego zapisu.' : 'Brak zadania z outcome: success.')
+    push('ttfs', null, 0, { outcomes: records.outcomes.length }, pick(lang, firstSuccess ? 'Brak pierwszego zapisu.' : 'Brak zadania z outcome: success.', firstSuccess ? 'No first record yet.' : 'No task with outcome: success.'))
   }
 
   // Autonomy: a success whose session carries no approval request. A success
@@ -355,7 +366,7 @@ export function computeWindow(records: CollectedRecords, days: ProductWindowDays
       savingPct: round(savingPct) ?? 0,
     },
     savingPct === null
-      ? 'Brak zadania z sukcesem i paragonem; cel −20% wymaga linii bazowej.'
+      ? pick(lang, 'Brak zadania z sukcesem i paragonem; cel −20% wymaga linii bazowej.', 'No task with both a success and a receipt; the -20% target needs a baseline.')
       : `Median against the receipt baseline price: ${(savingPct * 100).toFixed(1)}% saved. The -20% plan target needs a 0.6 benchmark on the same task set, so no alert is raised.`,
   )
 
@@ -397,7 +408,7 @@ export function computeWindow(records: CollectedRecords, days: ProductWindowDays
   return { days, since, until, metrics, alerts }
 }
 
-export function computeReport(records: CollectedRecords, now = new Date()): ProductReport {
+export function computeReport(records: CollectedRecords, now = new Date(), lang: MetricLang = 'pl'): ProductReport {
   const firstRecordAt = earliest([
     ...records.traces.map((event) => event.ts),
     ...records.outcomes.map((record) => record.at),
@@ -407,7 +418,7 @@ export function computeReport(records: CollectedRecords, now = new Date()): Prod
   return {
     version: PRODUCT_METRICS_VERSION,
     generatedAt: now.toISOString(),
-    windows: PRODUCT_METRICS_WINDOWS.map((days) => computeWindow(records, days, now)),
+    windows: PRODUCT_METRICS_WINDOWS.map((days) => computeWindow(records, days, now, lang)),
     slo: PRODUCT_SLO,
     sources: {
       traces: { events: records.traces.length, skipped: 0 },
@@ -423,13 +434,17 @@ export function computeReport(records: CollectedRecords, now = new Date()): Prod
     firstRecordAt,
     windowIndependent: ['ttfs'],
     deferred: [
-      { id: 'escapeRate', needs: 'benchmark 3.9 (obserwacja poza MCP)' },
+      { id: 'escapeRate', needs: pick(lang, 'benchmark 3.9 (obserwacja poza MCP)', 'benchmark 3.9 (observation outside MCP)') },
       { id: 'retention', needs: 'home_id in traces' },
       { id: 'rollbackRate', needs: 'A6 (deploy history)' },
     ],
   }
 }
 
-export async function collectProductReport(sources: ProductSources, now = new Date()): Promise<ProductReport> {
-  return computeReport(await collectRecords(sources), now)
+export async function collectProductReport(
+  sources: ProductSources,
+  now = new Date(),
+  lang: MetricLang = 'pl',
+): Promise<ProductReport> {
+  return computeReport(await collectRecords(sources), now, lang)
 }

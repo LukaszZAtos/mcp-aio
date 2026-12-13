@@ -1620,7 +1620,7 @@ that does not exist, or when a file carries more Polish than
 prints the same numbers without a server:
 
 ```
-I18N keys pl=866 en=866 missing_en=0 missing_pl=0
+I18N keys pl=1283 en=1283 missing_en=0 missing_pl=0
 I18N source files=… with_polish=… polish_letters=… backlog=… grew=0
 ```
 

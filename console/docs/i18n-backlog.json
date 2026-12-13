@@ -1,9 +1,8 @@
 {
   "note": "Polish text still inside the console. Each number is the count of Polish letters in that file. The i18n suite fails when a number goes up; lower it when a view moves to the catalog.",
-  "total": 9097,
-  "files": 63,
+  "total": 8340,
+  "files": 61,
   "byFile": {
-    "src/views/DojoRunsView.tsx": 708,
     "src/views/ProjectOrchestratorView.tsx": 495,
     "src/views/CostAttributionVaultView.tsx": 305,
     "src/views/BatchRunnerView.tsx": 290,
@@ -55,7 +54,6 @@
     "src/components/TechnicalEvidenceModal.tsx": 56,
     "src/components/AgentDependencyGraph.tsx": 54,
     "src/components/AutomatedBenchmarkingSuitePanel.tsx": 50,
-    "src/components/SessionReportExportModal.tsx": 49,
     "src/server/batch-runner.ts": 44,
     "src/components/McpFleetAuditExportModal.tsx": 38,
     "src/components/McpPluginScaffolderPanel.tsx": 38,

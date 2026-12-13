@@ -3,6 +3,29 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.37 - 2026-12-13
+
+### English batch 3: the Dojo run arena, and a way to see the screen
+
+- **Dojo runs in English.** `DojoRunsView` reads all 380 of its strings from the
+  catalog: process controls, OOM and token thresholds, the A/B comparison, the
+  recovery panels, the template library, every toast and error. The view has no
+  Polish left.
+- **The session export modal too.** The render check opened it and found it Polish
+  end to end, so `SessionReportExportModal` is migrated as well: 40 strings, section
+  headings, PDF and Markdown downloads and the copy buttons.
+- **Server notes follow the console language.** `product/metrics.ts` takes a
+  language and the console sends `Accept-Language`, so an English screen no longer
+  shows a Polish metric note such as "No task with outcome: success." in Polish.
+- **`scripts/i18n-render.mts`.** The preview host refused the automated browser and
+  loopback is blocked here, so this script renders the real route components in a
+  DOM with English selected, against the running console, and writes the text the
+  user would read plus the modal to `docs/proof-i18n/`. It also counts Polish
+  letters, Polish lines and Polish words; the letter count alone hides Polish
+  written without diacritics.
+- **Guard.** Suite 83 sees 1 283 keys, 0 gaps, 0 dead keys, 0 Polish words in
+  English. The backlog fell from 9 097 to 8 340 Polish letters across 61 files.
+
 ## 0.1.36 - 2026-12-13
 
 ### English batch 2: the agent coordination hub

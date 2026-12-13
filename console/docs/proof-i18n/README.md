@@ -167,3 +167,50 @@ The route itself could not be walked in this session: the preview host answered
 "This preview is private" for the automated browser and loopback navigation was
 blocked by policy. The English for the hub is therefore committed but not yet
 seen on screen, and the screenshots for batch 2 are still to be taken.
+
+## Batch 3 - Dojo run arena and the render harness, 0.1.37
+
+The preview host still answered "This preview is private" for the automated
+browser, and navigation to loopback is blocked by policy in this sandbox. The
+screen check now runs as `scripts/i18n-render.mts`: a jsdom DOM with the
+language set to English, the real route component rendered into it against a
+running console on `127.0.0.1:3002`, the API calls proxied through the same
+login the browser uses. It writes what a reader would see into
+`render-<route>-en-<width>.txt`, plus one file for an open modal.
+
+Measured in this build:
+
+```
+I18N keys pl=1283 en=1283 missing 0
+I18N dead keys=0
+I18N polish_words_in_english=0
+I18N backlog=8340 letters in 61 of 88 files
+I18N polish_letters_in_DojoRunsView=0
+I18N polish_letters_in_SessionReportExportModal=0
+```
+
+Rendered text dumps (English selected, `lang=en`, console on port 3002):
+
+| Dump | Route | Width | Nodes | Polish letters | Polish lines | Polish words |
+| --- | --- | --- | --- | --- | --- | --- |
+| `render-dojo-runs-en-1440.txt` | Dojo runs | 1440 | 200 | 0 | 0 | 0 |
+| `render-dojo-runs-en-375.txt` | Dojo runs | 375 | 200 | 0 | 0 | 0 |
+| `render-coordination-hub-en-1440.txt` | Coordination hub | 1440 | 337 | 0 | 0 | 0 |
+| `render-coordination-hub-en-375.txt` | Coordination hub | 375 | 337 | 0 | 0 | 0 |
+| `render-product-metrics-en-1440.txt` | Product metrics | 1440 | 284 | 0 | 0 | 0 |
+| `render-product-metrics-en-375.txt` | Product metrics | 375 | 284 | 0 | 0 | 0 |
+| `render-dojo-runs-modal-en-1440.txt` | Dojo runs, export modal | 1440 | 1 dialog | 0 | - | 0 |
+
+The modal dump is the one that found new work in this batch: the session export
+modal was Polish end to end, so it is migrated too (40 keys).
+
+The Product metrics dump also confirmed the server fix: the notes now read
+"No task with outcome: success.", "No task with both a success and a receipt; the
+-20% target needs a baseline." and "benchmark 3.9 (observation outside MCP)",
+because `product/metrics.ts` takes a language and the console sends
+`Accept-Language`.
+
+What this proof does not cover: jsdom has no layout engine, so these dumps show
+text and node counts, not pixel width. Horizontal overflow at 375 px is still
+unverified for every batch; it needs a real browser. No screenshot exists for
+batch 2 or 3 for the same reason.

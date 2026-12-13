@@ -1674,7 +1674,9 @@ export async function createMcpAioApp(
   // --- Optimization Journal & Agent Insight Engine ---
   // D6: the product view and the product_metrics tool answer from the same module,
   // so the screen cannot show a number the files do not hold.
-  app.get('/api/product/metrics', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/product/metrics', requireScope('traces:read'), async (req, res) => {
+    // The console sends Accept-Language; the notes come back in that language.
+    const lang = (req.header('accept-language') ?? '').toLowerCase().startsWith('en') ? 'en' : 'pl'
     try {
       const outcomes = new OutcomeStore(stores.config.outcomesFile)
       const report = await collectProductReport({
@@ -1684,7 +1686,7 @@ export async function createMcpAioApp(
         policies: stores.policies,
         reflections: new GroundedReflectionStore(stores.config.groundedReflectionsFile, outcomes, stores.traces),
         promotions: new PromotionStore(stores.config.promotionsFile),
-      })
+      }, new Date(), lang)
       sendRedactedJson(res, 200, report)
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error), code: 'PRODUCT_METRICS_UNAVAILABLE' })

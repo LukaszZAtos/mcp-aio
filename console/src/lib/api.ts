@@ -1,5 +1,5 @@
 import { getLocalTabInstanceId, notifyCrossTabMutationFromApi } from './agent-state-sync'
-import { formatDate, formatRelative, t } from './i18n'
+import { formatDate, formatRelative, readLang, t } from './i18n'
 
 export class ApiRequestError extends Error {
   readonly status: number
@@ -37,6 +37,9 @@ export async function apiRequest<T>(
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-MCP-Tab-Id': getLocalTabInstanceId(),
+    // Server-side text (for example the product metric notes) answers in the
+    // language the console is showing.
+    'Accept-Language': readLang(),
   }
   if (options?.body !== undefined) {
     headers['Content-Type'] = 'application/json'
