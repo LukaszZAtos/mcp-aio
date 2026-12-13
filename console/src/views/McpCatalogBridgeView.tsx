@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   BookOpen,
   Check,
@@ -225,7 +226,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       }
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się załadować katalogu narzędzi MCP.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaladowac-katalogu-mcuq4k'))
     } finally {
       setLoading(false)
     }
@@ -252,7 +253,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       )
       await loadCatalog()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wykonać operacji Pull z Universal Registry.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wykonac-operacji-snfcgv'))
     } finally {
       setUregBusySlug(null)
     }
@@ -272,10 +273,10 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
           verificationNote: 'Zweryfikowano z poziomu Katalogu i Mostka MCP.',
         },
       })
-      setFeedback(`Nadano status ${status === 'gold_standard' ? 'GOLD STANDARD' : 'PEER VERIFIED'} dla "${slug}".`)
+      setFeedback(__t('nadano-status-0-dla-1-gocx24', { 0: status === 'gold_standard' ? 'GOLD STANDARD' : 'PEER VERIFIED', 1: slug }))
       await loadCatalog()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zweryfikować artefaktu w Universal Registry.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zweryfikowac-artefaktu-d8lkhi'))
     } finally {
       setUregBusySlug(null)
     }
@@ -299,7 +300,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       }
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać zasobów i promptów MCP.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-zasobow-hpg8k0'))
     } finally {
       setExplorerLoading(false)
     }
@@ -394,10 +395,10 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       })
       await loadCatalog()
       setFeedback(
-        `Wzbogacono i wdrożono kontrakt operacyjny "${selectedTool.name}" (sekcje [WHEN] / [PARAMS] / [RECOVERY] są już aktywne w tools/list i tool_search).`,
+        __t('wzbogacono-i-wdrozono-kontrakt-operacyjny-35ilyz', { 0: selectedTool.name }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wzbogacić docstringa narzędzia.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wzbogacic-docstringa-vkajf0'))
     } finally {
       setHealBusy(false)
     }
@@ -418,7 +419,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       if (argsJson.trim()) {
         const parsed = JSON.parse(argsJson) as unknown
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          throw new Error('Argumenty narzędzia muszą być obiektem JSON (np. {"limit": 10}).')
+          throw new Error(__t('argumenty-narzedzia-musza-byc-obiektem-al2wpw'))
         }
         parsedArgs = parsed as Record<string, unknown>
       }
@@ -433,7 +434,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       setRunResult(res)
       void loadCatalog()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wykonania narzędzia.')
+      setError(err instanceof Error ? err.message : __t('blad-wykonania-narzedzia-1vvvdh'))
     } finally {
       setRunBusy(false)
     }
@@ -465,7 +466,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       })
       setInlineDiagnosis(res.diagnosis)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wygenerować playbooka samonaprawy.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wygenerowac-playbooka-vbhgwa'))
     } finally {
       setDiagBusy(false)
     }
@@ -508,11 +509,11 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       await loadCatalog()
       setFeedback(
         res.syncWarning
-          ? `Zarejestrowano serwer "${res.server.name}", ale synchronizacja narzędzi zgłosiła ostrzeżenie: ${res.syncWarning}`
-          : `Zarejestrowano i zsynchronizowano serwer "${res.server.name}" (${res.server.tools.length} narzędzi).`,
+          ? __t('zarejestrowano-serwer-0-ale-synchronizacja-hqbpw2', { 0: res.server.name, 1: res.syncWarning })
+          : __t('zarejestrowano-i-zsynchronizowano-serwer-0-pa7w7m', { 0: res.server.name, 1: res.server.tools.length }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zarejestrować zewnętrznego serwera MCP.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zarejestrowac-zewnetrznego-x4xsk0'))
     } finally {
       setBridgeBusy(null)
     }
@@ -532,15 +533,15 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       await loadCatalog()
       if (res.server.pinStatus === 'drift_detected') {
         setFeedback(
-          `UWAGA: Wykryto dryf definicji narzędzi na "${res.server.name}" (${res.server.driftEvents?.length ?? 0} zmian). Serwer objęto kwarantanną do czasu weryfikacji i Re-pin.`,
+          __t('uwaga-wykryto-dryf-definicji-narzedzi-9r19oy', { 0: res.server.name, 1: res.server.driftEvents?.length ?? 0 }),
         )
       } else {
         setFeedback(
-          `Zsynchronizowano "${res.server.name}" — odkryto ${res.server.tools.length} narzędzi (SHA-256 zweryfikowany).`,
+          __t('zsynchronizowano-0-odkryto-1-narzedzi-y5wb8e', { 0: res.server.name, 1: res.server.tools.length }),
         )
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd synchronizacji serwera MCP.')
+      setError(err instanceof Error ? err.message : __t('blad-synchronizacji-serwera-mcp-ov79y5'))
     } finally {
       setBridgeBusy(null)
     }
@@ -559,10 +560,10 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       )
       await loadCatalog()
       setFeedback(
-        `Zatwierdzono nowe hashe SHA-256 dla "${res.server.name}" (odcisk: ${res.server.pinnedFingerprint?.slice(0, 12) ?? '—'}). Kwarantanna została zdjęta.`,
+        __t('zatwierdzono-nowe-hashe-sha-256-qra2id', { 0: res.server.name, 1: res.server.pinnedFingerprint?.slice(0, 12) ?? '—' }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zatwierdzić nowych hashy (Re-pin).')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zatwierdzic-nowych-k5hi3g'))
     } finally {
       setBridgeBusy(null)
     }
@@ -587,12 +588,12 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       if (patch.exposeNativeTools !== undefined) {
         setFeedback(
           res.server.exposeNativeTools
-            ? `Narzędzia serwera "${res.server.name}" są teraz montowane bezpośrednio jako bridge_* w Katalogu i dla agentów.`
-            : `Wyłączono bezpośrednie montowanie bridge_* dla "${res.server.name}" (nadal dostępne przez mcp_bridge_call).`,
+            ? __t('narzedzia-serwera-0-sa-teraz-ll4t37', { 0: res.server.name })
+            : __t('wylaczono-bezposrednie-montowanie-bridge-dla-pq29p8', { 0: res.server.name }),
         )
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zaktualizować konfiguracji serwera.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaktualizowac-konfiguracji-71rusp'))
     } finally {
       setBridgeBusy(null)
     }
@@ -607,9 +608,9 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       setConfirmDeleteId(null)
       if (selectedBridgeServerId === id) setSelectedBridgeServerId(null)
       await loadCatalog()
-      setFeedback('Usunięto zewnętrzny serwer z Mostka MCP.')
+      setFeedback(__t('usunieto-zewnetrzny-serwer-z-mostka-0vdt8o'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć serwera.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-serwera-t0d57l'))
     } finally {
       setBridgeBusy(null)
     }
@@ -632,7 +633,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       setBridgeCallOutcome(res.outcome)
       void loadCatalog()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wywołania zewnętrznego narzędzia MCP.')
+      setError(err instanceof Error ? err.message : __t('blad-wywolania-zewnetrznego-narzedzia-mcp-kmfi71'))
     } finally {
       setBridgeBusy(null)
     }
@@ -678,7 +679,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
     const uri = (uriToRead ?? resourceUriInput).trim()
     if (!uri) return
     if (/\{[a-zA-Z0-9_-]+\}/.test(uri)) {
-      setError('Uzupełnij parametry szablonu URI (np. {key} lub {id}) przed odczytem zasobu.')
+      setError(__t('uzupelnij-parametry-szablonu-uri-np-o278mg'))
       return
     }
     setResourceUriInput(uri)
@@ -694,7 +695,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       })
       setResourceReadResult(res)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się odczytać zasobu MCP.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-odczytac-zasobu-dxm4sm'))
     } finally {
       setResourceReadBusy(false)
     }
@@ -725,7 +726,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       })
       setPromptRenderResult(res)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wyrenderować promptu MCP.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wyrenderowac-promptu-p5ssos'))
     } finally {
       setPromptRenderBusy(false)
     }
@@ -736,10 +737,10 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       {/* Header Metrics & Tab Switcher */}
       <div className="bg-surface border border-line rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold">Centralny Katalog, Mostek i Eksplorator MCP</h2>
+          <h2 className="text-sm font-semibold">{__t('centralny-katalog-mostek-i-eksplorator-lf5ars')}</h2>
           <p className="text-xs text-muted-ink font-mono tabular-nums mt-0.5">
-            Narzędzia w rejestrze: {tools.length} · Grupy: {groups.length} · Wzbogacone docstringi (WHEN/PARAMS/RECOVERY):{' '}
-            {healedCount} · Mostek: {bridgeServers.length} serwerów ({totalBridgedTools} odkrytych, {bridgeNativeToolsCount}{' '}
+            {__t('narzedzia-w-rejestrze-9uru6m')}{' '}{tools.length} · Grupy: {groups.length} · Wzbogacone docstringi (WHEN/PARAMS/RECOVERY):{' '}
+            {healedCount} · Mostek: {bridgeServers.length} {__t('serwerow-s0b9c3')}{totalBridgedTools} odkrytych, {bridgeNativeToolsCount}{' '}
             natywnych bridge_*)
           </p>
         </div>
@@ -754,7 +755,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   : 'text-ink hover:text-ink'
               }`}
             >
-              Katalog Narzędzi ({tools.length})
+              {__t('katalog-narzedzi-t40m81')}{tools.length})
             </button>
             <button
               type="button"
@@ -810,8 +811,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   : 'text-ink hover:text-ink'
               }`}
             >
-              Strażnik Kontekstu i Artefakty
-            </button>
+              {__t('straznik-kontekstu-i-artefakty-yi252h')}</button>
             <button
               type="button"
               onClick={() => setTab('booster')}
@@ -821,16 +821,14 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   : 'text-ink hover:text-ink'
               }`}
             >
-              10 Filarów Wartości MCP
-            </button>
+              {__t('10-filarow-wartosci-mcp-rafxlm')}</button>
           </div>
             <button
               type="button"
               onClick={() => onNavigate('mcp-fleet')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-accent bg-accent-soft/70 text-accent hover:bg-accent-soft cursor-pointer shrink-0"
             >
-              Flota Serwerów MCP (Fleet Overview)
-            </button>
+              {__t('flota-serwerow-mcp-fleet-overview-rge6g7')}</button>
             <button
               type="button"
               onClick={() => {
@@ -838,7 +836,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 if (tab === 'resources') void loadExplorer()
               }}
               className="p-2 rounded-md border border-line hover:bg-raised cursor-pointer shrink-0"
-              aria-label="Odśwież katalog"
+              aria-label={__t('odswiez-katalog-ty1t59')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading || explorerLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -867,18 +865,18 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Szukaj po nazwie, grupie lub opisie…"
+                  placeholder={__t('szukaj-po-nazwie-grupie-lub-hoy7hk')}
                   className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <select
-                  aria-label="Filtr grupy narzędzi"
+                  aria-label={__t('filtr-grupy-narzedzi-rg19cm')}
                   value={groupFilter}
                   onChange={(e) => setGroupFilter(e.target.value)}
                   className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
-                  <option value="all">Wszystkie grupy ({groups.length})</option>
+                  <option value="all">{__t('wszystkie-grupy-oa268f')}{groups.length})</option>
                   {groups.map((g) => (
                     <option key={g.group} value={g.group}>
                       {g.group} ({g.tools.length})
@@ -886,26 +884,26 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   ))}
                 </select>
                 <select
-                  aria-label="Filtr polityki bezpieczeństwa"
+                  aria-label={__t('filtr-polityki-bezpieczenstwa-6dstmb')}
                   value={policyFilter}
                   onChange={(e) => setPolicyFilter(e.target.value as typeof policyFilter)}
                   className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
-                  <option value="all">Wszystkie polityki</option>
+                  <option value="all">{__t('wszystkie-polityki-s09j4d')}</option>
                   <option value="allow">allow</option>
                   <option value="require_approval">require_approval</option>
                   <option value="deny">deny</option>
                 </select>
                 <select
-                  aria-label="Sortowanie narzędzi"
+                  aria-label={__t('sortowanie-narzedzi-v8d4jf')}
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
                   className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
-                  <option value="name">Sortuj: Nazwa A–Z</option>
-                  <option value="calls">Sortuj: Wywołania</option>
+                  <option value="name">{__t('sortuj-nazwa-a-z-d0x54v')}</option>
+                  <option value="calls">{__t('sortuj-wywolania-iw9syh')}</option>
                   <option value="latency">Sortuj: Latencja p50</option>
-                  <option value="errors">Sortuj: Błędy</option>
+                  <option value="errors">{__t('sortuj-bledy-03fwy8')}</option>
                   <option value="tokens">Sortuj: Tokeny schematu</option>
                 </select>
               </div>
@@ -916,7 +914,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     checked={onlyUsedTools}
                     onChange={(e) => setOnlyUsedTools(e.target.checked)}
                   />
-                  <span>Tylko narzędzia z historią w TraceStore</span>
+                  <span>{__t('tylko-narzedzia-z-historia-w-w0df96')}</span>
                 </label>
                 <span className="text-[11px] font-mono tabular-nums text-muted-ink">
                   Widoczne: {filteredTools.length} / {tools.length}
@@ -932,7 +930,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
               </div>
             ) : filteredTools.length === 0 ? (
               <div className="p-6 space-y-2 text-xs text-muted-ink">
-                <p>Brak narzędzi pasujących do bieżących filtrów.</p>
+                <p>{__t('brak-narzedzi-pasujacych-do-biezacych-ufmfkz')}</p>
                 {(search || groupFilter !== 'all' || policyFilter !== 'all' || onlyUsedTools) && (
                   <button
                     type="button"
@@ -944,8 +942,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     }}
                     className="text-accent hover:underline cursor-pointer"
                   >
-                    Wyczyść filtry katalogu
-                  </button>
+                    {__t('wyczysc-filtry-katalogu-166exb')}</button>
                 )}
               </div>
             ) : (
@@ -1003,8 +1000,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
           <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
             {!selectedTool ? (
               <p className="text-xs text-muted-ink">
-                Wybierz narzędzie z listy, aby przejrzeć jego schemat parametrów, statystyki wywołań i wykonać testowe wywołanie.
-              </p>
+                {__t('wybierz-narzedzie-z-listy-aby-1nd24c')}</p>
             ) : (
               <>
                 <div className="pb-3 border-b border-line flex flex-wrap items-start justify-between gap-3">
@@ -1017,11 +1013,11 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         className="text-[11px] text-muted-ink hover:text-ink inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedId === 'tool_name' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedId === 'tool_name' ? 'Skopiowano' : 'Kopiuj nazwę'}</span>
+                        <span>{copiedId === 'tool_name' ? 'Skopiowano' : __t('kopiuj-nazwe-nc1a5e')}</span>
                       </button>
                     </div>
                     <p className="text-xs text-muted-ink mt-1 font-mono tabular-nums">
-                      Grupa:{' '}
+                      {__t('grupa-a33u5q')}{' '}
                       {selectedTool.isBridgedNative
                         ? 'mcp_bridge'
                         : selectedTool.isMacroTool
@@ -1031,8 +1027,8 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       {selectedTool.policy?.riskLevel ?? 'low'} · Koszt schematu: ~
                       {selectedTool.estimatedSchemaTokens ?? 0} tok
                       {selectedTool.stats
-                        ? ` · Telemetria: ${selectedTool.stats.calls} wyw. / ${selectedTool.stats.errors} błędów / p50 ${selectedTool.stats.p50Ms} ms`
-                        : ' · Brak zarejestrowanych wywołań'}
+                        ? __t('telemetria-0-wyw-1-bledow-hly700', { 0: selectedTool.stats.calls, 1: selectedTool.stats.errors, 2: selectedTool.stats.p50Ms })
+                        : __t('brak-zarejestrowanych-wywolan-xv81re')}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1044,7 +1040,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-accent/50 text-accent hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Wrench className="w-3 h-3" />
-                        <span>{healBusy ? 'Wzbogacanie…' : 'Wzbogać docstring (WHEN/PARAMS/RECOVERY)'}</span>
+                        <span>{healBusy ? 'Wzbogacanie…' : __t('wzbogac-docstring-when-params-recovery-shfvdn')}</span>
                       </button>
                     )}
                     <button
@@ -1052,20 +1048,17 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       onClick={() => onNavigate('approvals')}
                       className="text-xs text-accent hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Edytuj w Bramce Zgód
-                    </button>
+                      {__t('edytuj-w-bramce-zgod-c3w225')}</button>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-medium text-ink">
-                      Aktywny opis operacyjny przekazywany do modelu (tools/list &amp; tool_search)
-                    </p>
+                      {__t('aktywny-opis-operacyjny-przekazywany-do-xap411')}</p>
                     {selectedTool.isHealed && (
                       <span className="text-[11px] font-mono text-ok">
-                        Aktywny kontrakt WHEN / PARAMS / RECOVERY (96% klarowności)
-                      </span>
+                        {__t('aktywny-kontrakt-when-params-recovery-t8mnvk')}</span>
                     )}
                   </div>
                   <p className="text-xs text-ink leading-relaxed whitespace-pre-wrap">
@@ -1073,13 +1066,13 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   </p>
                   {selectedTool.isHealed && selectedTool.originalDescription && (
                     <p className="text-[11px] text-muted-ink font-mono">
-                      Oryginalny opis przed wzbogaceniem: {selectedTool.originalDescription}
+                      {__t('oryginalny-opis-przed-wzbogaceniem-g15kkm')}{' '}{selectedTool.originalDescription}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-ink mb-1.5">Schemat wejściowy (JSON Schema)</p>
+                  <p className="text-xs font-medium text-ink mb-1.5">{__t('schemat-wejsciowy-json-schema-1uht2q')}</p>
                   <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-48">
                     {JSON.stringify(selectedTool.inputSchema ?? {}, null, 2)}
                   </pre>
@@ -1088,8 +1081,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 <div className="pt-3 border-t border-line space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label htmlFor="tool-args-json" className="text-xs font-medium text-ink">
-                      Argumenty wywołania (JSON)
-                    </label>
+                      {__t('argumenty-wywolania-json-7nwtex')}</label>
                     <div className="flex flex-wrap items-center gap-3">
                       <button
                         type="button"
@@ -1097,15 +1089,14 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         className="inline-flex items-center gap-1 text-xs text-accent hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Sparkles className="w-3 h-3" />
-                        Wypełnij wszystkie pola ze schematu
-                      </button>
+                        {__t('wypelnij-wszystkie-pola-ze-schematu-rrjeor')}{' '}</button>
                       <label className="inline-flex items-center gap-1.5 text-xs text-muted-ink cursor-pointer">
                         <input
                           type="checkbox"
                           checked={bypassGate}
                           onChange={(e) => setBypassGate(e.target.checked)}
                         />
-                        <span>Tryb administratora (pomiń Bramkę Zgód)</span>
+                        <span>{__t('tryb-administratora-pomin-bramke-zgod-hamcue')}</span>
                       </label>
                     </div>
                   </div>
@@ -1124,7 +1115,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      <span>{runBusy ? 'Wykonywanie…' : `Uruchom ${selectedTool.name}`}</span>
+                      <span>{runBusy ? 'Wykonywanie…' : __t('uruchom-0-heofss', { 0: selectedTool.name })}</span>
                     </button>
                   </div>
 
@@ -1132,13 +1123,13 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     <div className="space-y-2 pt-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-mono tabular-nums text-muted-ink">
-                          Wynik:{' '}
+                          {__t('wynik-eovhch')}{' '}
                           <span className={runResult.isError ? 'text-danger font-semibold' : 'text-ok font-semibold'}>
-                            {runResult.isError ? 'błąd' : 'sukces'}
+                            {runResult.isError ? __t('blad-ca2yz0') : __t('sukces-rx1qln')}
                           </span>{' '}
-                          · Czas: {runResult.durationMs} ms
-                          {runResult.sessionId ? ` · Sesja: ${runResult.sessionId}` : ''}
-                          {runResult.traceId ? ` · Ślad: ${runResult.traceId}` : ''}
+                          {__t('czas-ll12uv')}{' '}{runResult.durationMs} ms
+                          {runResult.sessionId ? __t('sesja-0-sjwzrs', { 0: runResult.sessionId }) : ''}
+                          {runResult.traceId ? __t('slad-0-839q8t', { 0: runResult.traceId }) : ''}
                         </p>
                         <div className="flex flex-wrap items-center gap-2">
                           {runResult.approvalRequiredId && (
@@ -1147,8 +1138,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                               onClick={() => onNavigate('approvals', runResult.approvalRequiredId ?? undefined)}
                               className="px-2.5 py-1 text-xs rounded border border-warn/60 text-warn hover:bg-warn-soft whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              Otwórz wniosek {runResult.approvalRequiredId} w Bramce Zgód
-                            </button>
+                              {__t('otworz-wniosek-nakqx2')}{' '}{runResult.approvalRequiredId} {__t('w-bramce-zgod-76xb3s')}{' '}</button>
                           )}
                           {runResult.isError && (
                             <button
@@ -1157,14 +1147,14 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                               onClick={() => void handleDiagnoseToolError()}
                               className="px-2.5 py-1 text-xs rounded border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              {diagBusy ? 'Diagnozowanie…' : 'Diagnozuj błąd (Playbook Samonaprawy)'}
+                              {diagBusy ? 'Diagnozowanie…' : __t('diagnozuj-blad-playbook-samonaprawy-8a0fh1')}
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() =>
                               setEvidenceModal({
-                                title: `Dowód wywołania narzędzia: ${selectedTool.name}`,
+                                title: __t('dowod-wywolania-narzedzia-0-p8pje9', { 0: selectedTool.name }),
                                 sessionId: runResult.sessionId ?? 'operator',
                                 traceId: runResult.traceId ?? null,
                                 tool: selectedTool.name,
@@ -1178,7 +1168,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
-                            <span>Pełny dowód / Artefakt SHA-256</span>
+                            <span>{__t('pelny-dowod-artefakt-sha-256-20cqc7')}</span>
                           </button>
                         </div>
                       </div>
@@ -1191,12 +1181,12 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             <span className="px-1.5 py-0.5 rounded bg-danger text-on-accent text-[10px] font-mono font-semibold uppercase tracking-wide">
                               {runError.code}
                             </span>
-                            <span className="text-xs font-semibold text-danger">Narzędzie odmówiło wykonania</span>
+                            <span className="text-xs font-semibold text-danger">{__t('narzedzie-odmowilo-wykonania-l0bt6s')}</span>
                           </div>
                           <p className="text-xs text-ink break-words">{runError.message}</p>
                           {runError.hint && (
                             <p className="text-xs text-ink break-words">
-                              <span className="font-semibold">Co dalej: </span>
+                              <span className="font-semibold">{__t('co-dalej-srey8x')}</span>
                               {runError.hint}
                             </p>
                           )}
@@ -1205,8 +1195,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       {runError ? (
                         <details className="rounded-md bg-raised text-ink">
                           <summary className="px-3 py-2 text-[11px] font-mono cursor-pointer select-none">
-                            Surowa odpowiedź (JSON)
-                          </summary>
+                            {__t('surowa-odpowiedz-json-tof94i')}</summary>
                           <pre tabIndex={0} className="px-3 pb-3 text-[11px] font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-all">
                             {runResult.output}
                           </pre>
@@ -1221,11 +1210,10 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         <div className="p-3.5 rounded-md bg-raised border border-line space-y-2 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-semibold">
-                              Playbook Samonaprawy ({inlineDiagnosis.category} · oszczędność ~
-                              {inlineDiagnosis.estimatedTurnsSaved} tur)
+                              Playbook Samonaprawy ({inlineDiagnosis.category} {__t('oszczednosc-a01gxt')}{' '}{inlineDiagnosis.estimatedTurnsSaved} tur)
                             </span>
                             <span className="font-mono text-accent">
-                              Zalecane następne narzędzie: {inlineDiagnosis.suggestedNextTool}
+                              {__t('zalecane-nastepne-narzedzie-dxi8k6')}{' '}{inlineDiagnosis.suggestedNextTool}
                             </span>
                           </div>
                           <p className="text-ink">{inlineDiagnosis.rootCauseSummary}</p>
@@ -1244,20 +1232,18 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 <div className="pt-3 border-t border-line space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-medium text-ink">
-                      Ostatnie ślady wykonania w TraceStore ({(selectedTool.recentTraces ?? []).length})
+                      {__t('ostatnie-slady-wykonania-w-tracestore-tllos9')}{(selectedTool.recentTraces ?? []).length})
                     </p>
                     <button
                       type="button"
                       onClick={() => onNavigate('reflections')}
                       className="text-xs text-accent hover:underline cursor-pointer"
                     >
-                      Otwórz pełny rejestr śladów
-                    </button>
+                      {__t('otworz-pelny-rejestr-sladow-kcbqgv')}</button>
                   </div>
                   {(selectedTool.recentTraces ?? []).length === 0 ? (
                     <p className="text-xs text-muted-ink">
-                      Brak zarejestrowanych wywołań tego narzędzia w bieżącym oknie TraceStore.
-                    </p>
+                      {__t('brak-zarejestrowanych-wywolan-tego-narzedzia-erg6ul')}</p>
                   ) : (
                     <div className="divide-y divide-line border border-line rounded-md">
                       {(selectedTool.recentTraces ?? []).map((tr) => (
@@ -1277,7 +1263,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             type="button"
                             onClick={() =>
                               setEvidenceModal({
-                                title: `Ślad wykonania narzędzia: ${tr.tool ?? selectedTool.name}`,
+                                title: __t('slad-wykonania-narzedzia-0-8xijah', { 0: tr.tool ?? selectedTool.name }),
                                 sessionId: tr.sessionId,
                                 traceId: tr.id,
                                 trace: tr,
@@ -1290,8 +1276,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             }
                             className="px-2 py-1 text-[11px] rounded border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            Dowód
-                          </button>
+                            {__t('dowod-zx5yum')}</button>
                         </div>
                       ))}
                     </div>
@@ -1309,15 +1294,13 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
           <div className="lg:col-span-5 space-y-6">
             <section className="bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-5 py-3.5 border-b border-line">
-                <h3 className="text-sm font-semibold">Zarejestrowane zewnętrzne serwery MCP</h3>
+                <h3 className="text-sm font-semibold">{__t('zarejestrowane-zewnetrzne-serwery-mcp-9q3h7c')}</h3>
                 <p className="text-xs text-muted-ink">
-                  Poświadczenia pobierane są wyłącznie z zaszyfrowanego Skarbca po stronie serwera
-                </p>
+                  {__t('poswiadczenia-pobierane-sa-wylacznie-z-2ckvyv')}</p>
               </div>
               {bridgeServers.length === 0 ? (
                 <div className="p-5 text-xs text-muted-ink">
-                  Nie podpięto jeszcze żadnego zewnętrznego serwera MCP. Użyj formularza poniżej, aby dodać serwer HTTP, SSE lub stdio.
-                </div>
+                  {__t('nie-podpieto-jeszcze-zadnego-zewnetrznego-xkrsj2')}</div>
               ) : (
                 <div className="divide-y divide-line">
                   {bridgeServers.map((srv) => (
@@ -1344,20 +1327,20 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           {srv.pinStatus === 'drift_detected'
                             ? 'KWARANTANNA (dryf SHA-256)'
                             : srv.enabled
-                              ? 'aktywny'
-                              : 'wstrzymany'}
+                              ? __t('aktywny-tu7p0i')
+                              : __t('wstrzymany-0exgjr')}
                         </span>
                       </div>
                       <p className="text-[11px] font-mono text-muted-ink truncate mt-0.5">
                         {srv.transport} · {srv.url || `${srv.command} ${srv.args.join(' ')}`}
                       </p>
                       <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-0.5">
-                        Narzędzia: {srv.tools.length} · Pin:{' '}
+                        {__t('narzedzia-b1huiz')}{' '}{srv.tools.length} · Pin:{' '}
                         {srv.pinStatus === 'drift_detected'
                           ? `DRYF (${srv.driftEvents?.length ?? 0})`
                           : srv.pinStatus === 'pinned'
                             ? `SHA-256 ${srv.pinnedFingerprint?.slice(0, 8) ?? ''}`
-                            : 'brak'}{' '}
+                            : __t('brak-vgti7p')}{' '}
                         · Sync: {formatTimestamp(srv.lastSyncAt)}
                       </p>
                       {srv.lastError && <p className="text-[11px] text-danger mt-1 break-words">{srv.lastError}</p>}
@@ -1372,12 +1355,11 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
               onSubmit={(e) => void handleAddBridge(e)}
               className="bg-surface border border-line rounded-lg p-5 space-y-3"
             >
-              <h3 className="text-sm font-semibold">Podłącz zewnętrzny serwer MCP</h3>
+              <h3 className="text-sm font-semibold">{__t('podlacz-zewnetrzny-serwer-mcp-a360yc')}</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="bridge-name" className="block text-xs text-ink mb-1">
-                    Nazwa serwera
-                  </label>
+                    {__t('nazwa-serwera-beqp7x')}</label>
                   <input
                     id="bridge-name"
                     required
@@ -1451,8 +1433,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="bridge-secret" className="block text-xs text-ink mb-1">
-                    Nazwa sekretu ze Skarbca (opcjonalnie)
-                  </label>
+                    {__t('nazwa-sekretu-ze-skarbca-opcjonalnie-touiky')}</label>
                   <input
                     id="bridge-secret"
                     value={bridgeSecretName}
@@ -1464,8 +1445,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 {bridgeTransport === 'stdio' && (
                   <div>
                     <label htmlFor="bridge-envvar" className="block text-xs text-ink mb-1">
-                      Nazwa zmiennej ENV dla sekretu
-                    </label>
+                      {__t('nazwa-zmiennej-env-dla-sekretu-qne0f5')}</label>
                     <input
                       id="bridge-envvar"
                       value={bridgeEnvVarName}
@@ -1483,7 +1463,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   checked={bridgeExposeNative}
                   onChange={(e) => setBridgeExposeNative(e.target.checked)}
                 />
-                <span>Montuj odkryte narzędzia bezpośrednio jako bridge_* (chronione Bramką Zgód)</span>
+                <span>{__t('montuj-odkryte-narzedzia-bezposrednio-jako-vfxz0l')}</span>
               </label>
 
               <div className="flex items-center justify-between pt-1">
@@ -1492,15 +1472,14 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   onClick={() => onNavigate('access')}
                   className="text-xs text-accent hover:underline cursor-pointer"
                 >
-                  Zarządzaj sekretami
-                </button>
+                  {__t('zarzadzaj-sekretami-j9ehp3')}</button>
                 <button
                   type="submit"
                   disabled={bridgeBusy === 'add'}
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{bridgeBusy === 'add' ? 'Łączenie…' : 'Dodaj i synchronizuj'}</span>
+                  <span>{bridgeBusy === 'add' ? __t('laczenie-optji7') : __t('dodaj-i-synchronizuj-9z5jtg')}</span>
                 </button>
               </div>
             </form>
@@ -1511,7 +1490,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             {!selectedBridge ? (
               <div className="text-xs text-muted-ink flex items-center gap-2">
                 <Unplug className="w-4 h-4 shrink-0" />
-                <span>Wybierz podłączony serwer MCP, aby przeglądać odkryte narzędzia i testować wywołania przez mostek.</span>
+                <span>{__t('wybierz-podlaczony-serwer-mcp-aby-ue54ah')}</span>
               </div>
             ) : (
               <>
@@ -1519,28 +1498,26 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   <div>
                     <h3 className="text-sm font-semibold">{selectedBridge.name}</h3>
                     <p className="text-xs font-mono text-muted-ink">
-                      ID: {selectedBridge.id} · {selectedBridge.transport} · sekret: {selectedBridge.secretName ?? 'brak'}
+                      ID: {selectedBridge.id} · {selectedBridge.transport} · sekret: {selectedBridge.secretName ?? __t('brak-vgti7p')}
                     </p>
                     <p className="text-[11px] font-mono tabular-nums mt-1 flex items-center gap-1.5">
                       {selectedBridge.pinStatus === 'drift_detected' ? (
                         <>
                           <ShieldAlert className="w-3.5 h-3.5 text-danger shrink-0" />
                           <span className="text-danger font-semibold">
-                            KWARANTANNA (ochrona Tool-Poisoning) · wywołania i eksport w tool_search zablokowane
-                          </span>
+                            {__t('kwarantanna-ochrona-tool-poisoning-wywolania-p0908j')}</span>
                         </>
                       ) : selectedBridge.pinStatus === 'pinned' ? (
                         <>
                           <ShieldCheck className="w-3.5 h-3.5 text-ok shrink-0" />
                           <span className="text-ok">
-                            Przypięty SHA-256: {selectedBridge.pinnedFingerprint?.slice(0, 14) ?? '—'} ·{' '}
+                            {__t('przypiety-sha-256-5712ll')}{' '}{selectedBridge.pinnedFingerprint?.slice(0, 14) ?? '—'} ·{' '}
                             {formatTimestamp(selectedBridge.pinnedAt ?? null)}
                           </span>
                         </>
                       ) : (
                         <span className="text-muted-ink">
-                          Status pinowania SHA-256: oczekuje na pierwszą synchronizację
-                        </span>
+                          {__t('status-pinowania-sha-256-oczekuje-6dsgb9')}</span>
                       )}
                     </p>
                   </div>
@@ -1559,7 +1536,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           : 'border-line hover:bg-raised'
                       }`}
                     >
-                      {selectedBridge.exposeNativeTools ? 'Montowanie bridge_*: WŁ.' : 'Montuj jako bridge_*'}
+                      {selectedBridge.exposeNativeTools ? __t('montowanie-bridge-wl-sa7s3k') : __t('montuj-jako-bridge-9yerq1')}
                     </button>
                     <button
                       type="button"
@@ -1567,15 +1544,14 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       onClick={() => void handleSyncBridge(selectedBridge.id)}
                       className="px-3 py-1.5 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Synchronizuj narzędzia
-                    </button>
+                      {__t('synchronizuj-narzedzia-t6rs89')}</button>
                     <button
                       type="button"
                       disabled={bridgeBusy === selectedBridge.id}
                       onClick={() => void handlePatchBridge(selectedBridge, { enabled: !selectedBridge.enabled })}
                       className="px-3 py-1.5 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      {selectedBridge.enabled ? 'Wstrzymaj' : 'Aktywuj'}
+                      {selectedBridge.enabled ? __t('wstrzymaj-e6tk7s') : 'Aktywuj'}
                     </button>
                     {confirmDeleteId === selectedBridge.id ? (
                       <button
@@ -1584,14 +1560,13 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         onClick={() => void handleDeleteBridge(selectedBridge.id)}
                         className="px-3 py-1.5 text-xs rounded-md bg-danger text-on-accent hover:bg-danger whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        Potwierdź usunięcie
-                      </button>
+                        {__t('potwierdz-usuniecie-5ag4nd')}</button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(selectedBridge.id)}
                         className="p-1.5 rounded-md border border-line text-danger hover:bg-danger-soft cursor-pointer"
-                        aria-label="Usuń serwer"
+                        aria-label={__t('usun-serwer-c5g6sk')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1607,11 +1582,9 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
                         <p className="text-xs font-semibold text-danger">
-                          Wykryto nieautoryzowaną zmianę definicji narzędzi (Rug-Pull / Tool-Poisoning)
-                        </p>
+                          {__t('wykryto-nieautoryzowana-zmiane-definicji-narzedz-jbvc1n')}</p>
                         <p className="text-xs text-ink">
-                          Wywołania tego serwera, wyszukiwanie w tool_search oraz montowanie natywne bridge_* zostały automatycznie zablokowane. Sprawdź poniższe zmiany i zatwierdź nowe hashe SHA-256 tylko jeśli aktualizacja jest zamierzona.
-                        </p>
+                          {__t('wywolania-tego-serwera-wyszukiwanie-w-z6yb03')}</p>
                       </div>
                       <button
                         type="button"
@@ -1619,7 +1592,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         onClick={() => void handleRepinBridge(selectedBridge.id)}
                         className="px-3.5 py-2 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        {bridgeBusy === selectedBridge.id ? 'Zatwierdzanie…' : 'Zatwierdź nowe hashe (Re-pin)'}
+                        {bridgeBusy === selectedBridge.id ? 'Zatwierdzanie…' : __t('zatwierdz-nowe-hashe-re-pin-qq3bkf')}
                       </button>
                     </div>
                     {(selectedBridge.driftEvents ?? []).length > 0 && (
@@ -1632,21 +1605,21 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                                 {ev.kind === 'modified'
                                   ? 'ZMODYFIKOWANE'
                                   : ev.kind === 'added'
-                                    ? 'DODANE'
-                                    : 'USUNIĘTE'}
+                                    ? __t('dodane-0ganrq')
+                                    : __t('usuniete-5d5f5g')}
                               </span>
                               <span className="text-ink tabular-nums">
-                                {ev.oldHash ? ev.oldHash.slice(0, 10) : 'brak'} → {ev.newHash ? ev.newHash.slice(0, 10) : 'brak'}
+                                {ev.oldHash ? ev.oldHash.slice(0, 10) : __t('brak-vgti7p')} → {ev.newHash ? ev.newHash.slice(0, 10) : __t('brak-vgti7p')}
                               </span>
                             </div>
                             {ev.oldDescription && ev.oldDescription !== ev.newDescription && (
                               <p className="text-ink break-words">
-                                Poprzedni opis: {ev.oldDescription}
+                                {__t('poprzedni-opis-17lfq3')}{' '}{ev.oldDescription}
                               </p>
                             )}
                             {ev.newDescription && (
                               <p className="text-danger break-words">
-                                Nowy opis: {ev.newDescription}
+                                {__t('nowy-opis-u57ht5')}{' '}{ev.newDescription}
                               </p>
                             )}
                           </div>
@@ -1658,12 +1631,11 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
 
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-ink">
-                    Odkryte narzędzia ({selectedBridge.tools.length})
+                    {__t('odkryte-narzedzia-8quy8x')}{selectedBridge.tools.length})
                   </p>
                   {selectedBridge.tools.length === 0 ? (
                     <p className="text-xs text-muted-ink">
-                      Brak odkrytych narzędzi. Kliknij „Synchronizuj narzędzia", aby pobrać katalog ze zdalnego serwera.
-                    </p>
+                      {__t('brak-odkrytych-narzedzi-kliknij-synchronizuj-hkhz2z')}</p>
                   ) : (
                     <div className="divide-y divide-line border border-line rounded-md max-h-56 overflow-y-auto">
                       {selectedBridge.tools.map((t) => (
@@ -1689,7 +1661,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-muted-ink truncate">{t.description || 'Brak opisu'}</p>
+                          <p className="text-[11px] text-muted-ink truncate">{t.description || __t('brak-opisu-8umj87')}</p>
                         </button>
                       ))}
                     </div>
@@ -1699,7 +1671,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 {selectedBridgedToolMeta?.inputSchema && (
                   <div>
                     <p className="text-xs font-medium text-ink mb-1.5">
-                      Schemat wybranego narzędzia ({selectedBridgedToolMeta.name})
+                      {__t('schemat-wybranego-narzedzia-6hm6ka')}{selectedBridgedToolMeta.name})
                     </p>
                     <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-40">
                       {JSON.stringify(selectedBridgedToolMeta.inputSchema, null, 2)}
@@ -1709,13 +1681,12 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
 
                 <div className="pt-3 border-t border-line space-y-2.5">
                   <p className="text-xs font-medium text-ink">
-                    Wywołanie narzędzia przez mostek (z rejestracją w TraceStore i Strażnikiem Kontekstu)
-                  </p>
+                    {__t('wywolanie-narzedzia-przez-mostek-z-cwvq18')}</p>
                   <input
                     type="text"
                     value={bridgeToolName}
                     onChange={(e) => setBridgeToolName(e.target.value)}
-                    placeholder="Nazwa zewnętrznego narzędzia…"
+                    placeholder={__t('nazwa-zewnetrznego-narzedzia-ep7wfe')}
                     className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                   />
                   <textarea
@@ -1737,29 +1708,29 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     <Play className="w-3.5 h-3.5" />
                     <span>
                       {selectedBridge.pinStatus === 'drift_detected'
-                        ? 'Zablokowane (Kwarantanna SHA-256)'
+                        ? __t('zablokowane-kwarantanna-sha-256-lx4cb9')
                         : bridgeBusy === 'call'
-                          ? 'Wywoływanie…'
-                          : 'Wywołaj narzędzie'}
+                          ? __t('wywolywanie-5ehqdw')
+                          : __t('wywolaj-narzedzie-jjf0k8')}
                     </span>
                   </button>
                   {bridgeCallOutcome && (
                     <div className="space-y-1.5 pt-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-mono tabular-nums text-muted-ink">
-                          Status:{' '}
+                          {__t('status-k6dje7')}{' '}
                           <span className={bridgeCallOutcome.isError ? 'text-danger font-semibold' : 'text-ok font-semibold'}>
-                            {bridgeCallOutcome.isError ? 'błąd' : 'sukces'}
+                            {bridgeCallOutcome.isError ? __t('blad-ca2yz0') : __t('sukces-rx1qln')}
                           </span>
-                          {bridgeCallOutcome.durationMs !== undefined ? ` · Czas: ${bridgeCallOutcome.durationMs} ms` : ''}
-                          {bridgeCallOutcome.traceId ? ` · Ślad: ${bridgeCallOutcome.traceId}` : ''}
+                          {bridgeCallOutcome.durationMs !== undefined ? __t('czas-0-ms-9drio1', { 0: bridgeCallOutcome.durationMs }) : ''}
+                          {bridgeCallOutcome.traceId ? __t('slad-0-839q8t', { 0: bridgeCallOutcome.traceId }) : ''}
                           {bridgeCallOutcome.artifactId ? ` · Przelano do: ${bridgeCallOutcome.artifactId}` : ''}
                         </p>
                         <button
                           type="button"
                           onClick={() =>
                             setEvidenceModal({
-                              title: `Dowód mostka MCP: ${selectedBridge.name} → ${bridgeToolName}`,
+                              title: __t('dowod-mostka-mcp-0-1-skrt4q', { 0: selectedBridge.name, 1: bridgeToolName }),
                               sessionId: bridgeCallOutcome.sessionId ?? 'bridge',
                               traceId: bridgeCallOutcome.traceId ?? null,
                               tool: `bridge:${selectedBridge.name}:${bridgeToolName}`,
@@ -1776,7 +1747,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>Pełny dowód / Artefakt SHA-256</span>
+                          <span>{__t('pelny-dowod-artefakt-sha-256-20cqc7')}</span>
                         </button>
                       </div>
                       <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-56 whitespace-pre-wrap break-all">
@@ -1810,8 +1781,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 onClick={() => void loadExplorer()}
                 className="px-3 py-1.5 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Odśwież
-              </button>
+                {__t('odswiez-rx68qi')}</button>
             </div>
 
             {explorerLoading && resources.length === 0 ? (
@@ -1831,7 +1801,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       type="text"
                       value={resourceSearch}
                       onChange={(e) => setResourceSearch(e.target.value)}
-                      placeholder="Filtruj URI lub opis…"
+                      placeholder={__t('filtruj-uri-lub-opis-rlcvwr')}
                       className="w-48 px-2.5 py-1 text-xs rounded-md bg-raised border border-line"
                     />
                   </div>
@@ -1893,7 +1863,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         ))}
                         {visibleResources.length === 0 && visibleTemplates.length === 0 && (
                           <p className="p-4 text-xs text-muted-ink">
-                            {q ? 'Brak zasobów pasujących do filtra.' : 'Brak zarejestrowanych zasobów MCP.'}
+                            {q ? __t('brak-zasobow-pasujacych-do-filtra-7iuur4') : __t('brak-zarejestrowanych-zasobow-mcp-e4d6hl')}
                           </p>
                         )}
                       </div>
@@ -1920,7 +1890,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             type="text"
                             value={templateParamValues[paramName] ?? ''}
                             onChange={(e) => handleUpdateTemplateParam(paramName, e.target.value)}
-                            placeholder={`Wartość dla {${paramName}}…`}
+                            placeholder={__t('wartosc-dla-0-fgofh5', { 0: paramName })}
                             className="w-full px-2.5 py-1 text-xs font-mono rounded bg-surface border border-line"
                           />
                         </div>
@@ -1931,15 +1901,14 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
 
                 <div className="space-y-2 pt-2 border-t border-line">
                   <label htmlFor="mcp-resource-uri" className="block text-xs font-medium text-ink">
-                    Odczytaj zasób po URI (`resources/read`)
-                  </label>
+                    {__t('odczytaj-zasob-po-uri-resources-lsrhw2')}</label>
                   <div className="flex gap-2">
                     <input
                       id="mcp-resource-uri"
                       type="text"
                       value={resourceUriInput}
                       onChange={(e) => setResourceUriInput(e.target.value)}
-                      placeholder="np. agentenv://manual lub agentenv://memory/klucz"
+                      placeholder={__t('np-agentenv-manual-lub-agentenv-kl104x')}
                       className="flex-1 min-w-0 px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                     />
                     <button
@@ -1949,7 +1918,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <FileCode2 className="w-3.5 h-3.5" />
-                      <span>{resourceReadBusy ? 'Odczyt…' : 'Czytaj URI'}</span>
+                      <span>{resourceReadBusy ? __t('odczyt-iexxis') : 'Czytaj URI'}</span>
                     </button>
                   </div>
                 </div>
@@ -1971,7 +1940,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         className="inline-flex items-center gap-1 text-xs text-accent hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {copiedId === 'resource' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        {copiedId === 'resource' ? 'Skopiowano' : 'Kopiuj'}
+                        {copiedId === 'resource' ? 'Skopiowano' : __t('kopiuj-wvoq9f')}
                       </button>
                     </div>
                     <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-80 whitespace-pre-wrap break-words">
@@ -1997,14 +1966,13 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
 
             {prompts.length === 0 ? (
               <p className="text-xs text-muted-ink">
-                {explorerLoading ? 'Ładowanie promptów MCP…' : 'Brak zarejestrowanych promptów MCP.'}
+                {explorerLoading ? __t('ladowanie-promptow-mcp-52rejg') : __t('brak-zarejestrowanych-promptow-mcp-dfn6lm')}
               </p>
             ) : (
               <>
                 <div className="space-y-2">
                   <label htmlFor="mcp-prompt-select" className="block text-xs font-medium text-ink">
-                    Wybierz prompt MCP
-                  </label>
+                    {__t('wybierz-prompt-mcp-us9mtv')}</label>
                   <select
                     id="mcp-prompt-select"
                     value={selectedPromptName}
@@ -2026,7 +1994,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 {selectedPrompt && (
                   <div className="space-y-3">
                     <p className="text-xs text-ink leading-relaxed">
-                      {selectedPrompt.description || 'Brak opisu promptu.'}
+                      {selectedPrompt.description || __t('brak-opisu-promptu-ycr3oc')}
                     </p>
 
                     {(selectedPrompt.arguments ?? []).length > 0 && (
@@ -2074,8 +2042,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   <div className="space-y-2 pt-2 border-t border-line">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-mono text-muted-ink">
-                        Wyrenderowano: {promptRenderResult.name} ({promptRenderResult.messages.length} wiadomości)
-                      </span>
+                        Wyrenderowano: {promptRenderResult.name} ({promptRenderResult.messages.length} {__t('wiadomosci-u3qwzp')}{' '}</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -2087,7 +2054,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         className="inline-flex items-center gap-1 text-xs text-accent hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {copiedId === 'prompt' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        {copiedId === 'prompt' ? 'Skopiowano' : 'Kopiuj treść'}
+                        {copiedId === 'prompt' ? 'Skopiowano' : __t('kopiuj-tresc-j0gvwo')}
                       </button>
                     </div>
                     <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-[11px] font-mono overflow-x-auto max-h-80 whitespace-pre-wrap break-words">
@@ -2108,11 +2075,9 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
           <div className="bg-surface border border-line rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="text-sm font-semibold text-ink">
-                MCP Universal Registry — Centralny Hub Wersjonowanych Narzędzi i Skilli Zespołu (Browse &amp; Pull)
-              </h3>
+                {__t('mcp-universal-registry-centralny-hub-b31wlx')}</h3>
               <p className="text-xs text-muted-ink mt-0.5">
-                Przeglądaj zweryfikowane narzędzia i skille opublikowane przez innych agentów, sprawdzaj graf zależności DAG i pobieraj (`Pull`) je bezpośrednio na profil wybranego agenta z pokwitowaniem SHA-256.
-              </p>
+                {__t('przegladaj-zweryfikowane-narzedzia-i-skille-ls7gz7')}</p>
             </div>
             <div className="flex items-center gap-2">
               <label htmlFor="catalog-ureg-target-agent" className="text-xs font-medium text-ink">
@@ -2143,8 +2108,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 onClick={() => onNavigate('coordination-hub')}
                 className="px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
-                Otwórz pełny Hub Koordynacji
-              </button>
+                {__t('otworz-pelny-hub-koordynacji-w5i4ca')}</button>
             </div>
           </div>
 
@@ -2201,8 +2165,8 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     <span>Autor: {item.authorAgentId}</span>
                     <span>·</span>
                     <span>
-                      Zależności DAG:{' '}
-                      {item.requiresSkills.length > 0 ? item.requiresSkills.join(', ') : 'brak (root)'}
+                      {__t('zaleznosci-dag-x0tdhf')}{' '}
+                      {item.requiresSkills.length > 0 ? item.requiresSkills.join(', ') : __t('brak-root-0wamzo')}
                     </span>
                     <span>·</span>
                     <span>Grupy MCP: {item.requiredToolGroups.join(', ')}</span>
@@ -2214,7 +2178,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             <div className="lg:col-span-4 space-y-4">
               <div className="bg-surface border border-line rounded-lg p-4 space-y-3">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
-                  Pakiety Wspólnego Środowiska Zespołu ({uregEnvPacks.length})
+                  {__t('pakiety-wspolnego-srodowiska-zespolu-y51p3b')}{uregEnvPacks.length})
                 </h4>
                 {uregEnvPacks.map((pack) => (
                   <div
@@ -2239,7 +2203,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                         onClick={() => void handleCopyText(`pack-${pack.id}`, pack.cursorMcpJson)}
                         className="text-[11px] text-accent hover:underline cursor-pointer"
                       >
-                        {copiedId === `pack-${pack.id}` ? 'Skopiowano mcp.json' : 'Kopiuj mcp.json'}
+                        {copiedId === `pack-${pack.id}` ? 'Skopiowano mcp.json' : __t('kopiuj-mcp-json-9p5uah')}
                       </button>
                     </div>
                   </div>
@@ -2248,7 +2212,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
 
               <div className="bg-surface border border-line rounded-lg p-4 space-y-2.5">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-ink">
-                  Ostatnie Pokwitowania Pull SHA-256 ({uregPullReceipts.length})
+                  {__t('ostatnie-pokwitowania-pull-sha-256-x22ccy')}{uregPullReceipts.length})
                 </h4>
                 {uregPullReceipts.slice(0, 5).map((r) => (
                   <div
@@ -2282,7 +2246,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             if (draft.url) setBridgeUrl(draft.url)
             setTab('bridge')
             setFeedback(
-              `Wstępnie wypełniono formularz Mostka MCP na podstawie wygenerowanego serwera TypeScript "${draft.name}".`,
+              __t('wstepnie-wypelniono-formularz-mostka-mcp-p1u783', { 0: draft.name }),
             )
           }}
         />

@@ -1,0 +1,9 @@
+route: catalog-bridge
+modal opened by: Attach an external MCP server
+button found: no
+dialogs open: 0
+polish letters: 0
+polish words: 0
+
+--- modal text ---
+

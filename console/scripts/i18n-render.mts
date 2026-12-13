@@ -164,6 +164,10 @@ const modules: Record<string, string> = {
   CostAttributionVaultView: '../src/views/CostAttributionVaultView',
   BatchRunnerView: '../src/views/BatchRunnerView',
   McpFleetOverviewView: '../src/views/McpFleetOverviewView',
+  ApprovalsPoliciesView: '../src/views/ApprovalsPoliciesView',
+  McpValueBoosterPanel: '../src/components/McpValueBoosterPanel',
+  McpCatalogBridgeView: '../src/views/McpCatalogBridgeView',
+  WorkspaceTasksView: '../src/views/WorkspaceTasksView',
 }
 
 const loaded: Record<string, Record<string, unknown>> = {}
@@ -179,7 +183,12 @@ const cases: Array<{ name: string; module: string; component: string; props: Rec
   { name: 'cost-attribution', module: 'CostAttributionVaultView', component: 'AgentCostAttributionView', props: { refreshSignal: 0 } },
   { name: 'knowledge-vault', module: 'CostAttributionVaultView', component: 'KnowledgeVaultView', props: { refreshSignal: 0 } },
   { name: 'batch-runner', module: 'BatchRunnerView', component: 'BatchRunnerView', props: { refreshSignal: 0, onNavigate: noop } },
-  { name: 'mcp-fleet', module: 'McpFleetOverviewView', component: 'McpFleetOverviewView', props: { refreshSignal: 0, onNavigate: noop }, modalButton: 'Export the audit report' },
+  { name: 'mcp-fleet', module: 'McpFleetOverviewView', component: 'McpFleetOverviewView', props: { refreshSignal: 0, onNavigate: noop } },
+  { name: 'fleet-modal', module: 'McpFleetOverviewView', component: 'McpFleetOverviewView', props: { refreshSignal: 0, onNavigate: noop }, modalButton: 'Export the audit report' },
+  { name: 'approvals', module: 'ApprovalsPoliciesView', component: 'ApprovalsPoliciesView', props: { refreshSignal: 0 } },
+  { name: 'value-booster', module: 'McpValueBoosterPanel', component: 'McpValueBoosterPanel', props: { refreshSignal: 0 } },
+  { name: 'catalog-bridge', module: 'McpCatalogBridgeView', component: 'McpCatalogBridgeView', props: { refreshSignal: 0, onNavigate: noop }, modalButton: 'Attach an external MCP server' },
+  { name: 'workspace-tasks', module: 'WorkspaceTasksView', component: 'WorkspaceTasksView', props: { refreshSignal: 0, onNavigate: noop } },
 ]
 
 for (const item of cases) {

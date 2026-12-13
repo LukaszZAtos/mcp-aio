@@ -1,0 +1,11 @@
+route: catalog-bridge
+language: en
+viewport: 1440px
+nodes: 61
+dialogs open: 0
+polish letters: 0
+polish lines: 0
+polish words: 0
+
+--- rendered text ---
+Central MCP catalogue, bridge and explorerTools in the registry: 0 · Grupy: 0 · Wzbogacone docstringi (WHEN/PARAMS/RECOVERY): 0 · Mostek: 0 servers (0 odkrytych, 0 natywnych bridge_*)Tool catalogue (0)Universal Registry: Browse & Pull (0)Mostek MCP (0)MCP Plugin Scaffolder (TS)Zasoby i Prompty MCPContext guard and artefacts10 MCP value pillarsMCP server fleet (fleet overview)All groups (0)All policiesallowrequire_approvaldenySort: name A–ZSort: callsSortuj: Latencja p50Sort: errorsSortuj: Tokeny schematuOnly tools with history in TraceStoreWidoczne: 0 / 0Pick a tool in the list to review its parameter schema and call statistics, and to run a test call.

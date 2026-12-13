@@ -1,13 +1,9 @@
 {
   "note": "Polish text still inside the console. Each number is the count of Polish letters in that file. The i18n suite fails when a number goes up; lower it when a view moves to the catalog.",
-  "total": 6670,
-  "files": 52,
+  "total": 5616,
+  "files": 48,
   "byFile": {
-    "src/views/ApprovalsPoliciesView.tsx": 273,
     "src/server/ai-engine.ts": 269,
-    "src/components/McpValueBoosterPanel.tsx": 265,
-    "src/views/McpCatalogBridgeView.tsx": 261,
-    "src/views/WorkspaceTasksView.tsx": 255,
     "src/views/AgentBrainstormingView.tsx": 244,
     "src/views/AgentEfficiencyHubView.tsx": 229,
     "src/components/D3FactSkillGraph.tsx": 220,

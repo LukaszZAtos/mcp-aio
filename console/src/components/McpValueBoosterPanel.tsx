@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import { Activity, Check, Copy, Play, RefreshCw, RotateCcw, ShieldAlert, Sparkles, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -25,15 +26,15 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
   const [diagArgsJson, setDiagArgsJson] = useState('{"scope":"workspace","path":"../../etc/passwd"}')
 
   // Pillar 3 form
-  const [txLabel, setTxLabel] = useState('Atomowa refaktoryzacja plików konfiguracji')
+  const [txLabel, setTxLabel] = useState(__t('atomowa-refaktoryzacja-plikow-konfiguracji-jjv609'))
   const [txPathsText, setTxPathsText] = useState('README.md, CONTEXT.md')
 
   // Pillar 4 form
   const [compactSessionId, setCompactSessionId] = useState('default')
-  const [compactTopic, setCompactTopic] = useState('Optymalizacja wywołań MCP i weryfikacja celów')
+  const [compactTopic, setCompactTopic] = useState(__t('optymalizacja-wywolan-mcp-i-weryfikacja-nj9637'))
 
   // Pillar 5 form
-  const [pipeTitle, setPipeTitle] = useState('Potok inspekcji środowiska, pamięci i celów w 1 turze')
+  const [pipeTitle, setPipeTitle] = useState(__t('potok-inspekcji-srodowiska-pamieci-i-ipfejj'))
 
   // Pillar 6 form (Injection Firewall)
   const [injSourceTool, setInjSourceTool] = useState('web_fetch')
@@ -46,7 +47,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
 
   // Pillar 8 form (Semantic Router)
   const [routeTaskPrompt, setRouteTaskPrompt] = useState(
-    'Pobierz zewnętrzny raport przez web_fetch i przeanalizuj dokumentację RAG bez dostępu do sekretów',
+    __t('pobierz-zewnetrzny-raport-przez-web-allk0o'),
   )
   const [routeGroupsText, setRouteGroupsText] = useState('web, http, rag, secrets')
 
@@ -57,7 +58,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       setReport(res)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się załadować raportu 10 Filarów Wartości MCP.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaladowac-raportu-4f2yu1'))
     } finally {
       setLoading(false)
     }
@@ -81,9 +82,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         },
       })
       setReport(res.report)
-      setFeedback(`Wzbogacono kontrakt operacyjny narzędzia "${item.toolName}" (WHEN / PARAMS / RECOVERY → 96% klarowności).`)
+      setFeedback(__t('wzbogacono-kontrakt-operacyjny-narzedzia-0-3b7dai', { 0: item.toolName }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd auto-naprawy docstringa MCP.')
+      setError(err instanceof Error ? err.message : __t('blad-auto-naprawy-docstringa-mcp-qmibyc'))
     } finally {
       setBusyKey(null)
     }
@@ -107,9 +108,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         },
       })
       setReport(res.report)
-      setFeedback(`Wygenerowano deterministyczny playbook samonaprawy dla błędu w "${diagToolName}".`)
+      setFeedback(__t('wygenerowano-deterministyczny-playbook-samonapra-ui6n0c', { 0: diagToolName }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd klasyfikacji błędu narzędzia.')
+      setError(err instanceof Error ? err.message : __t('blad-klasyfikacji-bledu-narzedzia-gozotd'))
     } finally {
       setBusyKey(null)
     }
@@ -132,9 +133,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         },
       })
       setReport(res.report)
-      setFeedback(`Otwarto transakcję plików ze zrzutem pre-image SHA-256 (${paths.length} ścieżek).`)
+      setFeedback(__t('otwarto-transakcje-plikow-ze-zrzutem-a7klw1', { 0: paths.length }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się rozpocząć transakcji przestrzeni roboczej.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-rozpoczac-transakcji-j0l1y8'))
     } finally {
       setBusyKey(null)
     }
@@ -152,11 +153,11 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       setReport(res.report)
       setFeedback(
         action === 'rollback'
-          ? `Wykonano atomowy rollback transakcji ${txId} — przywrócono oryginalną zawartość plików.`
-          : `Zatwierdzono transakcję ${txId} ze skrótem post-image SHA-256.`,
+          ? __t('wykonano-atomowy-rollback-transakcji-0-rw9bjv', { 0: txId })
+          : __t('zatwierdzono-transakcje-0-ze-skrotem-r0io3j', { 0: txId }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd zmiany stanu transakcji.')
+      setError(err instanceof Error ? err.message : __t('blad-zmiany-stanu-transakcji-jqe66p'))
     } finally {
       setBusyKey(null)
     }
@@ -175,9 +176,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         },
       })
       setReport(res.report)
-      setFeedback('Skompresowano historię sesji do ustrukturyzowanego pakietu kontynuacji (< 600 tokenów).')
+      setFeedback(__t('skompresowano-historie-sesji-do-ustrukturyzowane-hooar5'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd kompresji kontekstu sesji.')
+      setError(err instanceof Error ? err.message : __t('blad-kompresji-kontekstu-sesji-dh9esa'))
     } finally {
       setBusyKey(null)
     }
@@ -200,9 +201,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         },
       })
       setReport(res.report)
-      setFeedback('Wykonano 3-krokowy potok narzędziowy MCP w jednej turze bez pośrednich wywołań LLM.')
+      setFeedback(__t('wykonano-3-krokowy-potok-narzedziowy-0zwc13'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wykonywania potoku wielonarzędziowego.')
+      setError(err instanceof Error ? err.message : __t('blad-wykonywania-potoku-wielonarzedziowego-9lfhs3'))
     } finally {
       setBusyKey(null)
     }
@@ -221,9 +222,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         },
       })
       setReport(res.report)
-      setFeedback('Przeskanowano i zneutralizowano ładunek zewnętrzny w Firewallu Indirect Prompt Injection.')
+      setFeedback(__t('przeskanowano-i-zneutralizowano-ladunek-zewnetrz-itebtz'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd skanowania ładunku przez Firewall IPI.')
+      setError(err instanceof Error ? err.message : __t('blad-skanowania-ladunku-przez-firewall-5cdnwn'))
     } finally {
       setBusyKey(null)
     }
@@ -243,9 +244,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         body: { targetPaths },
       })
       setReport(res.report)
-      setFeedback(`Obliczono promień rażenia zmian dla ${targetPaths.length} ścieżek wraz z listą zależnych modułów i kontraktów.`)
+      setFeedback(__t('obliczono-promien-razenia-zmian-dla-lmvidj', { 0: targetPaths.length }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd analizy promienia rażenia.')
+      setError(err instanceof Error ? err.message : __t('blad-analizy-promienia-razenia-cd7owc'))
     } finally {
       setBusyKey(null)
     }
@@ -269,9 +270,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         },
       })
       setReport(res.report)
-      setFeedback('Wyznaczono optymalny tier modelu i odcięto niebezpieczne grupy Lethal-Trifecta.')
+      setFeedback(__t('wyznaczono-optymalny-tier-modelu-i-xez9zj'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd routingu semantycznego zadania.')
+      setError(err instanceof Error ? err.message : __t('blad-routingu-semantycznego-zadania-0wwmko'))
     } finally {
       setBusyKey(null)
     }
@@ -287,9 +288,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         body: { autoHeal: true },
       })
       setReport(res.report)
-      setFeedback('Przeskanowano grafy oczekiwania Orkiestratora pod kątem zakleszczeń (deadlock) i zawieszonych blokad.')
+      setFeedback(__t('przeskanowano-grafy-oczekiwania-orkiestratora-po-6ar5zg'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd skanowania Watchdoga Zakleszczeń.')
+      setError(err instanceof Error ? err.message : __t('blad-skanowania-watchdoga-zakleszczen-uooxji'))
     } finally {
       setBusyKey(null)
     }
@@ -305,9 +306,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         body: {},
       })
       setReport(res.report)
-      setFeedback('Zweryfikowano integralność pinów SHA-256 Mostu MCP, kontraktów Orkiestratora i kryteriów Celów.')
+      setFeedback(__t('zweryfikowano-integralnosc-pinow-sha-256-yykajz'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd weryfikacji kontraktów i dryfu schematów.')
+      setError(err instanceof Error ? err.message : __t('blad-weryfikacji-kontraktow-i-dryfu-of4lye'))
     } finally {
       setBusyKey(null)
     }
@@ -324,8 +325,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
   if (loading && !report) {
     return (
       <div className="bg-surface border border-line rounded-lg p-6 text-xs text-muted-ink">
-        Ładowanie telemetrii 10 Filarów Wartości MCP…
-      </div>
+        {__t('ladowanie-telemetrii-10-filarow-wartosci-kzxe6x')}</div>
     )
   }
 
@@ -338,10 +338,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <div className="bg-surface border border-line rounded-lg p-3.5">
           <p className="text-xs text-muted-ink">01–02. Schematy i Samonaprawa</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1 text-ok">
-            {sum?.avgToolClarityScorePct ?? 0}% klarowności
-          </p>
+            {sum?.avgToolClarityScorePct ?? 0}{__t('klarownosci-5tp3ke')}{' '}</p>
           <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
-            Uleczone: {sum?.healedToolsCount ?? 0} · Oszczędzone retry: -{sum?.totalTurnsSavedByRecovery ?? 0} tur
+            Uleczone: {sum?.healedToolsCount ?? 0} {__t('oszczedzone-retry-oqs9xj')}{sum?.totalTurnsSavedByRecovery ?? 0} tur
           </p>
         </div>
 
@@ -358,18 +357,16 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <div className="bg-surface border border-line rounded-lg p-3.5">
           <p className="text-xs text-muted-ink">06. Firewall Prompt Injection</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1 text-warn">
-            {sum?.injectionThreatsBlockedCount ?? 0} zagrożeń zablok.
-          </p>
+            {sum?.injectionThreatsBlockedCount ?? 0} {__t('zagrozen-zablok-4vlrne')}{' '}</p>
           <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
-            Skany ładunków zewnętrznych: {sum?.injectionScansCount ?? 0}
+            {__t('skany-ladunkow-zewnetrznych-6d4j2t')}{' '}{sum?.injectionScansCount ?? 0}
           </p>
         </div>
 
         <div className="bg-surface border border-line rounded-lg p-3.5">
           <p className="text-xs text-muted-ink">07–08. Blast Radius i Router</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1">
-            {sum?.blastRadiusAnalysesCount ?? 0} analiz · {sum?.lethalTrifectaClampsCount ?? 0} odcięć
-          </p>
+            {sum?.blastRadiusAnalysesCount ?? 0} analiz · {sum?.lethalTrifectaClampsCount ?? 0} {__t('odciec-vffyvu')}{' '}</p>
           <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
             Wysokie ryzyko zmian: {sum?.highRiskBlastCount ?? 0} · Trasy: {sum?.semanticRoutesCount ?? 0}
           </p>
@@ -378,10 +375,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <div className="bg-surface border border-line rounded-lg p-3.5">
           <p className="text-xs text-muted-ink">09–10. Watchdog i Kontrakty</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1 text-ok">
-            {sum?.deadlocksAutoHealedCount ?? 0} uzdrowień · {sum?.contractChecksCount ?? 0} audytów
-          </p>
+            {sum?.deadlocksAutoHealedCount ?? 0} {__t('uzdrowien-1cxnel')}{' '}{sum?.contractChecksCount ?? 0} {__t('audytow-1bc4c2')}{' '}</p>
           <p className="text-[11px] text-muted-ink font-mono tabular-nums mt-1">
-            Wykryte dryfy kontraktów: {sum?.contractDriftsDetectedCount ?? 0}
+            {__t('wykryte-dryfy-kontraktow-widuvy')}{' '}{sum?.contractDriftsDetectedCount ?? 0}
           </p>
         </div>
       </div>
@@ -401,16 +397,16 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
       <div className="bg-surface border border-line rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised">
           {[
-            { id: 1 as const, label: '01. Audytor Docstringów' },
-            { id: 2 as const, label: '02. Playbooki Błędów' },
+            { id: 1 as const, label: __t('01-audytor-docstringow-qt4p9v') },
+            { id: 2 as const, label: __t('02-playbooki-bledow-ostzyo') },
             { id: 3 as const, label: '03. Rollback SHA-256' },
             { id: 4 as const, label: '04. Kompresor Sesji' },
             { id: 5 as const, label: '05. Potoki 1-Turowe' },
             { id: 6 as const, label: '06. Firewall Prompt Injection' },
-            { id: 7 as const, label: '07. Promień Rażenia Zmian' },
+            { id: 7 as const, label: __t('07-promien-razenia-zmian-o88cf7') },
             { id: 8 as const, label: '08. Semantyczny Router' },
-            { id: 9 as const, label: '09. Watchdog Zakleszczeń' },
-            { id: 10 as const, label: '10. Weryfikator Kontraktów' },
+            { id: 9 as const, label: __t('09-watchdog-zakleszczen-afq06v') },
+            { id: 10 as const, label: __t('10-weryfikator-kontraktow-i8h8wd') },
           ].map((p) => (
             <button
               key={p.id}
@@ -433,7 +429,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer whitespace-nowrap shrink-0"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Odśwież</span>
+          <span>{__t('odswiez-rx68qi')}</span>
         </button>
       </div>
 
@@ -442,19 +438,17 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <section className="bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-5 py-4 border-b border-line">
             <h3 className="text-sm font-semibold">
-              01. Audytor Zapachów Schematu MCP i Auto-Healer Kontraktów Operacyjnych
-            </h3>
+              {__t('01-audytor-zapachow-schematu-mcp-waejym')}</h3>
             <p className="text-xs text-muted-ink mt-0.5">
-              Eliminuje niejednoznaczne opisy narzędzi poprzez automatyczną syntezę sekcji [WHEN], [PARAMS] oraz [RECOVERY].
-            </p>
+              {__t('eliminuje-niejednoznaczne-opisy-narzedzi-poprzez-wv1f9p')}</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-line text-muted-ink">
-                  <th className="py-2.5 px-4 font-medium">Narzędzie MCP</th>
+                  <th className="py-2.5 px-4 font-medium">{__t('narzedzie-mcp-kw3ijv')}</th>
                   <th className="py-2.5 px-4 font-medium">Wykryte zapachy schematu</th>
-                  <th className="py-2.5 px-4 font-medium text-right">Klarowność</th>
+                  <th className="py-2.5 px-4 font-medium text-right">{__t('klarownosc-ptz2c6')}</th>
                   <th className="py-2.5 px-4 font-medium">Kontrakt operacyjny (WHEN / PARAMS / RECOVERY)</th>
                   <th className="py-2.5 px-4 font-medium text-right">Akcja</th>
                 </tr>
@@ -465,12 +459,12 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                     <td className="py-3 px-4 align-top font-mono font-semibold whitespace-nowrap">
                       {item.toolName}
                       <span className="block text-[11px] font-normal text-muted-ink">
-                        grupa: {item.group} · ~{item.estimatedSchemaTokens} tok.
+                        {__t('grupa-pydrny')}{' '}{item.group} · ~{item.estimatedSchemaTokens} tok.
                       </span>
                     </td>
                     <td className="py-3 px-4 align-top text-ink font-mono">
                       {item.smells.length === 0 ? (
-                        <span className="text-ok">Brak zapachów (zweryfikowano)</span>
+                        <span className="text-ok">{__t('brak-zapachow-zweryfikowano-miscya')}</span>
                       ) : (
                         item.smells.join(' · ')
                       )}
@@ -497,7 +491,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>{item.isHealed ? 'Odśwież kontrakt' : 'Auto-Heal Docstring'}</span>
+                        <span>{item.isHealed ? __t('odswiez-kontrakt-yzmgxo') : 'Auto-Heal Docstring'}</span>
                       </button>
                     </td>
                   </tr>
@@ -513,14 +507,13 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
-              <h3 className="text-sm font-semibold">02. Klasyfikator Błędów i Generator Playbooków Samonaprawy</h3>
+              <h3 className="text-sm font-semibold">{__t('02-klasyfikator-bledow-i-generator-5wbs41')}</h3>
               <p className="text-xs text-muted-ink mt-0.5">
-                Przekształca surowy błąd narzędzia MCP w deterministyczne kolejne wywołanie z poprawionymi argumentami.
-              </p>
+                {__t('przeksztalca-surowy-blad-narzedzia-mcp-8j1svo')}</p>
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">Nazwa narzędzia MCP</label>
+                <label className="block font-medium mb-1">{__t('nazwa-narzedzia-mcp-voeumm')}</label>
                 <input
                   type="text"
                   value={diagToolName}
@@ -529,7 +522,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Surowy komunikat błędu</label>
+                <label className="block font-medium mb-1">{__t('surowy-komunikat-bledu-2k3k41')}</label>
                 <textarea
                   rows={3}
                   value={diagErrorMsg}
@@ -538,7 +531,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Argumenty wywołania (JSON)</label>
+                <label className="block font-medium mb-1">{__t('argumenty-wywolania-json-7nwtex')}</label>
                 <input
                   type="text"
                   value={diagArgsJson}
@@ -559,7 +552,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           </section>
 
           <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
-            <h3 className="text-sm font-semibold">Ostatnie Diagnozy i Playbooki Odzyskiwania</h3>
+            <h3 className="text-sm font-semibold">{__t('ostatnie-diagnozy-i-playbooki-odzyskiwania-mz9n0x')}</h3>
             <div className="divide-y divide-line">
               {report.recentDiagnoses.map((d) => (
                 <div key={d.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
@@ -568,13 +561,13 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       {d.toolName} · {d.category}
                     </span>
                     <span className="font-mono tabular-nums text-ok">
-                      Oszczędność: -{d.estimatedTurnsSaved} tury retry · {formatTimestamp(d.diagnosedAt)}
+                      {__t('oszczednosc-dkq3gb')}{d.estimatedTurnsSaved} tury retry · {formatTimestamp(d.diagnosedAt)}
                     </span>
                   </div>
                   <p className="text-ink">{d.rootCauseSummary}</p>
                   <div className="p-2.5 rounded bg-raised border border-line font-mono text-[11px] space-y-1">
                     <p className="text-accent">
-                      Rekomendowane następne narzędzie: {d.suggestedNextTool}
+                      {__t('rekomendowane-nastepne-narzedzie-i2jgea')}{' '}{d.suggestedNextTool}
                     </p>
                     <p className="text-muted-ink">
                       Poprawione argumenty: {JSON.stringify(d.correctedArgsTemplate)}
@@ -592,14 +585,13 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
-              <h3 className="text-sm font-semibold">03. Transakcyjna Ochrona Plików z Atomowym Rollbackiem</h3>
+              <h3 className="text-sm font-semibold">{__t('03-transakcyjna-ochrona-plikow-z-3if8zv')}</h3>
               <p className="text-xs text-muted-ink mt-0.5">
-                Zapisuje zrzut pre-image SHA-256 wskazanych plików przed wielokrokową edycją agenta i pozwala wycofać zmiany jednym kliknięciem.
-              </p>
+                {__t('zapisuje-zrzut-pre-image-sha-wmt6sh')}</p>
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">Etykieta transakcji</label>
+                <label className="block font-medium mb-1">{__t('etykieta-transakcji-aj4iu1')}</label>
                 <input
                   type="text"
                   value={txLabel}
@@ -608,7 +600,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Ścieżki względne plików (oddzielone przecinkiem)</label>
+                <label className="block font-medium mb-1">{__t('sciezki-wzgledne-plikow-oddzielone-przecinkiem-hm7mfx')}</label>
                 <input
                   type="text"
                   value={txPathsText}
@@ -623,7 +615,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Play className="w-3.5 h-3.5" />
-                <span>Otwórz Transakcję (Snapshot Pre-Image)</span>
+                <span>{__t('otworz-transakcje-snapshot-pre-image-0ec21a')}</span>
               </button>
             </div>
           </section>
@@ -632,8 +624,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <h3 className="text-sm font-semibold">Rejestr Transakcji Przestrzeni Roboczej</h3>
             {report.transactions.length === 0 ? (
               <p className="text-xs text-muted-ink">
-                Brak zarejestrowanych transakcji. Otwórz transakcję przed wieloplikową refaktoryzacją.
-              </p>
+                {__t('brak-zarejestrowanych-transakcji-otworz-transakc-dlqc8d')}</p>
             ) : (
               <div className="divide-y divide-line">
                 {report.transactions.map((tx) => (
@@ -642,7 +633,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       <div>
                         <span className="font-semibold">{tx.label}</span>
                         <span className="text-muted-ink font-mono ml-2">
-                          ({tx.id} · status: {tx.status})
+                          ({tx.id} {__t('status-et0hdu')}{' '}{tx.status})
                         </span>
                       </div>
                       {tx.status === 'active' && (
@@ -666,7 +657,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                       )}
                     </div>
                     <p className="font-mono text-[11px] text-muted-ink">
-                      Pliki ({tx.files.length}): {tx.files.map((f) => f.relativePath).join(', ')}
+                      {__t('pliki-8tfrr4')}{tx.files.length}): {tx.files.map((f) => f.relativePath).join(', ')}
                     </p>
                     {tx.resolutionSummary && (
                       <p className="text-ink">{tx.resolutionSummary}</p>
@@ -686,8 +677,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <div>
               <h3 className="text-sm font-semibold">04. Kompresor Kontekstu Sesji i Pakiet Kontynuacji</h3>
               <p className="text-xs text-muted-ink mt-0.5">
-                Destyluje ślady wykonania, fakty z pamięci, kryteria celów i wskaźniki artefaktów do zwięzłego briefu poniżej 600 tokenów.
-              </p>
+                {__t('destyluje-slady-wykonania-fakty-z-10mzdi')}</p>
             </div>
             <div className="space-y-3 text-xs">
               <div>
@@ -724,8 +714,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <h3 className="text-sm font-semibold">Wygenerowane Pakiety Kontynuacji Sesji</h3>
             {report.compactedPackets.length === 0 ? (
               <p className="text-xs text-muted-ink">
-                Brak wygenerowanych pakietów. Kliknij „Generuj Pakiet Kontynuacji”, aby skompaktować bieżącą sesję.
-              </p>
+                {__t('brak-wygenerowanych-pakietow-kliknij-generuj-fnl2o8')}</p>
             ) : (
               <div className="space-y-4">
                 {report.compactedPackets.map((pkt) => (
@@ -735,7 +724,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-semibold">
-                        Sesja: {pkt.sessionId} · Przed: {pkt.tokensBefore} tok. → Po: {pkt.tokensAfter} tok. (-
+                        {__t('sesja-bl52wj')}{' '}{pkt.sessionId} · Przed: {pkt.tokensBefore} tok. → Po: {pkt.tokensAfter} tok. (-
                         {pkt.compressionRatioPct}%)
                       </span>
                       <button
@@ -744,7 +733,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {copiedId === pkt.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedId === pkt.id ? 'Skopiowano' : 'Kopiuj Markdown'}</span>
+                        <span>{copiedId === pkt.id ? 'Skopiowano' : __t('kopiuj-markdown-pw1mdk')}</span>
                       </button>
                     </div>
                     <pre tabIndex={0} className="p-3 rounded bg-raised text-ink font-mono text-[11px] overflow-x-auto max-h-64 whitespace-pre-wrap">
@@ -764,11 +753,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <section className="bg-surface border border-line rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-sm font-semibold">
-                05. Jednoturowe Potoki Wielonarzędziowe (Programmatic Tool Calling)
-              </h3>
+                {__t('05-jednoturowe-potoki-wielonarzedziowe-programma-ud6xd3')}</h3>
               <p className="text-xs text-muted-ink">
-                Wykonuje sekwencję wywołań MCP (`env_overview` → `memory_list` → `goal_list`) w jednym żądaniu HTTP/MCP, zwracając wyłącznie przefiltrowany wywar do okna kontekstowego.
-              </p>
+                {__t('wykonuje-sekwencje-wywolan-mcp-env-pw284g')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -784,27 +771,25 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Play className="w-3.5 h-3.5" />
-                <span>Uruchom Potok 1-Turowy</span>
+                <span>{__t('uruchom-potok-1-turowy-9z8rn3')}</span>
               </button>
             </div>
           </section>
 
           <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
-            <h3 className="text-sm font-semibold">Historia Wykonanych Potoków Wielonarzędziowych</h3>
+            <h3 className="text-sm font-semibold">{__t('historia-wykonanych-potokow-wielonarzedziowych-h00mi7')}</h3>
             {report.batchPipelines.length === 0 ? (
               <p className="text-xs text-muted-ink">
-                Brak uruchomionych potoków. Kliknij „Uruchom Potok 1-Turowy”, aby przetestować wykonanie bez pośrednich tur LLM.
-              </p>
+                {__t('brak-uruchomionych-potokow-kliknij-uruchom-f6zjdc')}</p>
             ) : (
               <div className="divide-y divide-line">
                 {report.batchPipelines.map((pipe) => (
                   <div key={pipe.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold">
-                        {pipe.title} ({pipe.succeededStepsCount}/{pipe.stepsCount} kroków OK)
-                      </span>
+                        {pipe.title} ({pipe.succeededStepsCount}/{pipe.stepsCount} {__t('krokow-ok-7xaix9')}{' '}</span>
                       <span className="font-mono tabular-nums text-ok">
-                        Uniknięte tury LLM: {pipe.llmTurnsAvoided} · Oszczędność: -{pipe.estimatedTokensSaved} tok. (
+                        {__t('unikniete-tury-llm-y78ky4')}{' '}{pipe.llmTurnsAvoided} {__t('oszczednosc-gktbw8')}{pipe.estimatedTokensSaved} tok. (
                         {pipe.totalDurationMs} ms)
                       </span>
                     </div>
@@ -836,12 +821,11 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             <div>
               <h3 className="text-sm font-semibold">06. Firewall Indirect Prompt Injection i Lethal-Trifecta</h3>
               <p className="text-xs text-muted-ink mt-0.5">
-                Skanuje niezaufane wyjścia (`web_fetch`, `http_request`, zewnętrzne MCP) pod kątem nadpisania instrukcji, steganografii znaków zero-width oraz prób eksfiltracji sekretów.
-              </p>
+                {__t('skanuje-niezaufane-wyjscia-web-fetch-3nhpcz')}</p>
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">Narzędzie źródłowe</label>
+                <label className="block font-medium mb-1">{__t('narzedzie-zrodlowe-8ghxip')}</label>
                 <input
                   type="text"
                   value={injSourceTool}
@@ -850,7 +834,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Niezaufany ładunek wejściowy</label>
+                <label className="block font-medium mb-1">{__t('niezaufany-ladunek-wejsciowy-6job99')}</label>
                 <textarea
                   rows={4}
                   value={injPayload}
@@ -865,13 +849,13 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
-                <span>Skanuj i Neutralizuj Ładunek</span>
+                <span>{__t('skanuj-i-neutralizuj-ladunek-24105m')}</span>
               </button>
             </div>
           </section>
 
           <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
-            <h3 className="text-sm font-semibold">Rejestr Skanów Firewalla Indirect Prompt Injection</h3>
+            <h3 className="text-sm font-semibold">{__t('rejestr-skanow-firewalla-indirect-prompt-4yz8uh')}</h3>
             <div className="divide-y divide-line">
               {report.injectionScans.map((scan) => (
                 <div key={scan.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
@@ -884,7 +868,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                     </span>
                   </div>
                   <p className="font-mono text-[11px] text-warn">
-                    Wykryte wektory: {scan.detectedThreats.length > 0 ? scan.detectedThreats.join(', ') : 'brak (czysty)'}
+                    Wykryte wektory: {scan.detectedThreats.length > 0 ? scan.detectedThreats.join(', ') : __t('brak-czysty-fxuxya')}
                     {scan.lethalTrifectaDetected ? ' · [LETHAL-TRIFECTA EXFILTRATION]' : ''}
                   </p>
                   <pre tabIndex={0} className="p-2.5 rounded bg-raised border border-line font-mono text-[11px] whitespace-pre-wrap">
@@ -902,14 +886,13 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
-              <h3 className="text-sm font-semibold">07. Analizator Promienia Rażenia Zmian (Blast Radius)</h3>
+              <h3 className="text-sm font-semibold">{__t('07-analizator-promienia-razenia-zmian-6rq2f1')}</h3>
               <p className="text-xs text-muted-ink mt-0.5">
-                Przed edycją plików wyznacza zależne moduły TS/JS, kolizje dzierżaw ścieżek innych agentów oraz wymagane komendy weryfikacyjne.
-              </p>
+                {__t('przed-edycja-plikow-wyznacza-zalezne-zmzjae')}</p>
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">Docelowe ścieżki plików (oddzielone przecinkiem)</label>
+                <label className="block font-medium mb-1">{__t('docelowe-sciezki-plikow-oddzielone-przecinkiem-uf97rq')}</label>
                 <input
                   type="text"
                   value={blastPathsText}
@@ -924,31 +907,30 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Activity className="w-3.5 h-3.5" />
-                <span>Oblicz Promień Rażenia</span>
+                <span>{__t('oblicz-promien-razenia-whds4g')}</span>
               </button>
             </div>
           </section>
 
           <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
-            <h3 className="text-sm font-semibold">Wyniki Analizy Promienia Rażenia</h3>
+            <h3 className="text-sm font-semibold">{__t('wyniki-analizy-promienia-razenia-cdyvr2')}</h3>
             {report.blastRadiusAnalyses.length === 0 ? (
               <p className="text-xs text-muted-ink">
-                Brak wykonanych analiz. Podaj ścieżki plików i kliknij „Oblicz Promień Rażenia”.
-              </p>
+                {__t('brak-wykonanych-analiz-podaj-sciezki-fjud8g')}</p>
             ) : (
               <div className="divide-y divide-line">
                 {report.blastRadiusAnalyses.map((b) => (
                   <div key={b.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-semibold">
-                        Pliki: {b.targetPaths.join(', ')}
+                        {__t('pliki-a1nxae')}{' '}{b.targetPaths.join(', ')}
                       </span>
                       <span className="font-mono tabular-nums text-warn">
                         Poziom ryzyka: {b.riskTier.toUpperCase()} ({b.blastScore}/100)
                       </span>
                     </div>
                     <p className="text-ink font-mono text-[11px]">
-                      Zależne moduły ({b.dependentModules.length}): {b.dependentModules.slice(0, 6).join(', ') || 'brak'}
+                      {__t('zalezne-moduly-f430vi')}{b.dependentModules.length}): {b.dependentModules.slice(0, 6).join(', ') || __t('brak-vgti7p')}
                     </p>
                     <p className="text-muted-ink font-mono text-[11px]">
                       Rekomendowane testy: {b.recommendedVerificationCommands.join(' · ')}
@@ -966,14 +948,13 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
-              <h3 className="text-sm font-semibold">08. Adaptacyjny Semantyczny Router Zadań i Uprawnień</h3>
+              <h3 className="text-sm font-semibold">{__t('08-adaptacyjny-semantyczny-router-zadan-mon0nt')}</h3>
               <p className="text-xs text-muted-ink mt-0.5">
-                Dobiera tier modelu (`fast_flash`, `balanced_pro`, `deep_reasoning`) oraz profil MCP o minimalnych uprawnieniach, automatycznie odcinając grupę `secrets` przy aktywnym dostępie do sieci (`http`/`web`).
-              </p>
+                {__t('dobiera-tier-modelu-fast-flash-e5q83n')}</p>
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">Opis zadania agenta</label>
+                <label className="block font-medium mb-1">{__t('opis-zadania-agenta-4lfelo')}</label>
                 <textarea
                   rows={3}
                   value={routeTaskPrompt}
@@ -982,7 +963,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Żądane grupy narzędzi MCP</label>
+                <label className="block font-medium mb-1">{__t('zadane-grupy-narzedzi-mcp-jy5ou9')}</label>
                 <input
                   type="text"
                   value={routeGroupsText}
@@ -997,13 +978,13 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Wyznacz Trasę i Profil Least-Privilege</span>
+                <span>{__t('wyznacz-trase-i-profil-least-548src')}</span>
               </button>
             </div>
           </section>
 
           <section className="lg:col-span-7 bg-surface border border-line rounded-lg p-5 space-y-4">
-            <h3 className="text-sm font-semibold">Decyzje Semantycznego Routera Zadań</h3>
+            <h3 className="text-sm font-semibold">{__t('decyzje-semantycznego-routera-zadan-f9ve5e')}</h3>
             <div className="divide-y divide-line">
               {report.semanticRoutes.map((rt) => (
                 <div key={rt.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
@@ -1018,7 +999,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                   <p className="text-ink">{rt.rationale}</p>
                   {rt.clampedForbiddenGroups.length > 0 && (
                     <p className="font-mono text-[11px] text-warn">
-                      Odcięte grupy (Lethal-Trifecta Guard): {rt.clampedForbiddenGroups.join(', ')}
+                      {__t('odciete-grupy-lethal-trifecta-guard-t5sgda')}{' '}{rt.clampedForbiddenGroups.join(', ')}
                     </p>
                   )}
                 </div>
@@ -1034,11 +1015,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <section className="bg-surface border border-line rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-sm font-semibold">
-                09. Watchdog Zakleszczeń Wieloagentowych (Wait-For Graph Cycle Breaker)
-              </h3>
+                {__t('09-watchdog-zakleszczen-wieloagentowych-wait-rmfazo')}</h3>
               <p className="text-xs text-muted-ink">
-                Wykrywa cykliczne zależności `dependsOnWorkstreams` między agentami w Orkiestratorze oraz automatycznie przerywa cykl i publikuje dyrektywę handoff.
-              </p>
+                {__t('wykrywa-cykliczne-zaleznosci-dependsonworkstream-7o7eeo')}</p>
             </div>
             <button
               type="button"
@@ -1047,23 +1026,22 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5" />
-              <span>Skanuj i Uzdrów Zakleszczenia</span>
+              <span>{__t('skanuj-i-uzdrow-zakleszczenia-otz8hb')}</span>
             </button>
           </section>
 
           <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
-            <h3 className="text-sm font-semibold">Historia Audytów Watchdoga Orkiestracji</h3>
+            <h3 className="text-sm font-semibold">{__t('historia-audytow-watchdoga-orkiestracji-nzwujx')}</h3>
             {report.watchdogScans.length === 0 ? (
               <p className="text-xs text-muted-ink">
-                Brak wykonanych skanów Watchdoga. Kliknij „Skanuj i Uzdrów Zakleszczenia”, aby przeanalizować aktywne projekty.
-              </p>
+                {__t('brak-wykonanych-skanow-watchdoga-kliknij-qs0ul7')}</p>
             ) : (
               <div className="divide-y divide-line">
                 {report.watchdogScans.map((ws) => (
                   <div key={ws.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-semibold">
-                        Projekty: {ws.projectsScanned} · Status: {ws.status} · Auto-uzdrowienia: {ws.autoHealedCount}
+                        Projekty: {ws.projectsScanned} {__t('status-d5q1nm')}{' '}{ws.status} · Auto-uzdrowienia: {ws.autoHealedCount}
                       </span>
                       <span className="font-mono text-muted-ink">{formatTimestamp(ws.scannedAt)}</span>
                     </div>
@@ -1086,11 +1064,9 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <section className="bg-surface border border-line rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-sm font-semibold">
-                10. Weryfikator Kontraktów na Żywo i Detektor Dryfu Schematów SHA-256
-              </h3>
+                {__t('10-weryfikator-kontraktow-na-zywo-16blm6')}</h3>
               <p className="text-xs text-muted-ink">
-                Audytuje piny SHA-256 zewnętrznych serwerów Mostu MCP, kontrakty międzyagentowe Orkiestratora oraz kryteria plikowe Celów względem rzeczywistej zawartości przestrzeni roboczej.
-              </p>
+                {__t('audytuje-piny-sha-256-zewnetrznych-h2wxur')}</p>
             </div>
             <button
               type="button"
@@ -1099,16 +1075,15 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Zweryfikuj Kontrakty i Piny SHA-256</span>
+              <span>{__t('zweryfikuj-kontrakty-i-piny-sha-k506rx')}</span>
             </button>
           </section>
 
           <section className="bg-surface border border-line rounded-lg p-5 space-y-3">
-            <h3 className="text-sm font-semibold">Raporty Integralności Kontraktów</h3>
+            <h3 className="text-sm font-semibold">{__t('raporty-integralnosci-kontraktow-j7ybga')}</h3>
             {report.contractChecks.length === 0 ? (
               <p className="text-xs text-muted-ink">
-                Brak uruchomionych audytów kontraktów. Kliknij „Zweryfikuj Kontrakty i Piny SHA-256”.
-              </p>
+                {__t('brak-uruchomionych-audytow-kontraktow-kliknij-461lik')}</p>
             ) : (
               <div className="divide-y divide-line">
                 {report.contractChecks.map((ck) => (

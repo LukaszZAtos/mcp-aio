@@ -3,6 +3,30 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.39 - 2026-12-13
+
+### English batch 5: approvals, value booster, catalogue bridge, workspace tasks
+
+- **Approvals and policies in English.** `ApprovalsPoliciesView` reads 133 strings:
+  the what-if simulator, the policy rule table, the approval queue, the
+  auto-compliance auditor panel and every toast and error.
+- **MCP value booster.** `McpValueBoosterPanel` reads 111 strings: the ten value
+  pillars, the transaction and blast radius panels, the pipeline runner and the
+  deadlock watchdog.
+- **Catalogue and bridge.** `McpCatalogBridgeView` reads 151 strings: the tool
+  catalogue, the external server form, the resource and prompt explorer, the
+  quarantine banner and the SHA-256 pinning flow.
+- **Workspace tasks.** `WorkspaceTasksView` reads 143 strings: goals and criteria,
+  the task list, the handover log, checkpoints and the signed snapshot panel.
+- **Render proof.** New dumps at 1440 and 375 for the four routes, plus the MCP
+  fleet export dialog, in `docs/proof-i18n/`.
+- **Guard.** Suite 83 sees 2 577 keys, 0 gaps, 0 dead keys, 0 Polish words in
+  English. The backlog fell from 6 670 to 5 616 Polish letters across 48 files.
+- **Still open.** The approvals screen shows seeded demo findings from the server
+  stores (`agent-env-mcp-server/src/store/compliance-brainstorming.ts` and
+  `policies.ts`), and that demo text is still Polish. The view is at zero, the seed
+  data is not.
+
 ## 0.1.38 - 2026-12-13
 
 ### English batch 4: the four biggest remaining routes

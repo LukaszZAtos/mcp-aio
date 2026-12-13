@@ -12,6 +12,50 @@
   "pl": "({0} rozłączony)"
  },
  {
+  "key": "01-audytor-docstringow-qt4p9v",
+  "pl": "01. Audytor Docstringów"
+ },
+ {
+  "key": "01-audytor-zapachow-schematu-mcp-waejym",
+  "pl": "01. Audytor Zapachów Schematu MCP i Auto-Healer Kontraktów Operacyjnych"
+ },
+ {
+  "key": "02-klasyfikator-bledow-i-generator-5wbs41",
+  "pl": "02. Klasyfikator Błędów i Generator Playbooków Samonaprawy"
+ },
+ {
+  "key": "02-playbooki-bledow-ostzyo",
+  "pl": "02. Playbooki Błędów"
+ },
+ {
+  "key": "03-transakcyjna-ochrona-plikow-z-3if8zv",
+  "pl": "03. Transakcyjna Ochrona Plików z Atomowym Rollbackiem"
+ },
+ {
+  "key": "05-jednoturowe-potoki-wielonarzedziowe-programma-ud6xd3",
+  "pl": "05. Jednoturowe Potoki Wielonarzędziowe (Programmatic Tool Calling)"
+ },
+ {
+  "key": "07-analizator-promienia-razenia-zmian-6rq2f1",
+  "pl": "07. Analizator Promienia Rażenia Zmian (Blast Radius)"
+ },
+ {
+  "key": "07-promien-razenia-zmian-o88cf7",
+  "pl": "07. Promień Rażenia Zmian"
+ },
+ {
+  "key": "08-adaptacyjny-semantyczny-router-zadan-mon0nt",
+  "pl": "08. Adaptacyjny Semantyczny Router Zadań i Uprawnień"
+ },
+ {
+  "key": "09-watchdog-zakleszczen-afq06v",
+  "pl": "09. Watchdog Zakleszczeń"
+ },
+ {
+  "key": "09-watchdog-zakleszczen-wieloagentowych-wait-rmfazo",
+  "pl": "09. Watchdog Zakleszczeń Wieloagentowych (Wait-For Graph Cycle Breaker)"
+ },
+ {
   "key": "1-delta-tokenow-l3lv4b",
   "pl": "1. Delta Tokenów"
  },
@@ -24,6 +68,10 @@
   "pl": "1. Dziennik Wykonania Dojo (Dojo Execution Logs & Protocol Traces)"
  },
  {
+  "key": "1-hipotetyczny-zestaw-regul-draft-n10h6b",
+  "pl": "1. Hipotetyczny zestaw reguł (Draft What-If)"
+ },
+ {
   "key": "1-uzycie-ud70ds",
   "pl": "+1 Użycie"
  },
@@ -34,6 +82,18 @@
  {
   "key": "1-zdaniowa-synteza-dla-szybkiego-x6gngs",
   "pl": "1-zdaniowa synteza dla szybkiego przeglądu…"
+ },
+ {
+  "key": "10-filarow-wartosci-mcp-rafxlm",
+  "pl": "10 Filarów Wartości MCP"
+ },
+ {
+  "key": "10-weryfikator-kontraktow-i8h8wd",
+  "pl": "10. Weryfikator Kontraktów"
+ },
+ {
+  "key": "10-weryfikator-kontraktow-na-zywo-16blm6",
+  "pl": "10. Weryfikator Kontraktów na Żywo i Detektor Dryfu Schematów SHA-256"
  },
  {
   "key": "2-graf-pamieci-i-relacje-778tyc",
@@ -52,12 +112,20 @@
   "pl": "2 równoległe zadania inspekcji -> 1 zadanie syntezy"
  },
  {
+  "key": "2-scenariusze-wywolan-narzedzi-mse86p",
+  "pl": "2. Scenariusze wywołań narzędzi ("
+ },
+ {
   "key": "2-wariancja-szybkosci-p2tqoi",
   "pl": "2. Wariancja Szybkości"
  },
  {
   "key": "3-fale-1-wejscie-2-45b5g8",
   "pl": "3 fale: 1 wejście -> 2 równoległe -> 1 weryfikacja"
+ },
+ {
+  "key": "3-konsensus-rfc-0-9d4kq",
+  "pl": "3. Konsensus RFC ({0})"
  },
  {
   "key": "3-potrzebujesz-pliku-innego-agenta-09w74m",
@@ -220,6 +288,10 @@
   "pl": "Aktywne procesy / batche"
  },
  {
+  "key": "aktywne-reguly-polityki-wykonywania-narzedzi-auip1f",
+  "pl": "Aktywne reguły polityki wykonywania narzędzi"
+ },
+ {
   "key": "aktywne-ui-d9jaho",
   "pl": "aktywne UI"
  },
@@ -236,12 +308,32 @@
   "pl": "Aktywne zadania w puli:"
  },
  {
+  "key": "aktywny-0j96de",
+  "pl": "AKTYWNY"
+ },
+ {
+  "key": "aktywny-co-0-s-b88m2y",
+  "pl": "AKTYWNY (co {0}s)"
+ },
+ {
+  "key": "aktywny-kontrakt-when-params-recovery-t8mnvk",
+  "pl": "Aktywny kontrakt WHEN / PARAMS / RECOVERY (96% klarowności)"
+ },
+ {
   "key": "aktywny-limit-93tsxs",
   "pl": "Aktywny limit: ×"
  },
  {
+  "key": "aktywny-opis-operacyjny-przekazywany-do-xap411",
+  "pl": "Aktywny opis operacyjny przekazywany do modelu (tools/list & tool_search)"
+ },
+ {
   "key": "aktywny-skill-procedura-fcwbc3",
   "pl": "Aktywny skill (procedura)"
+ },
+ {
+  "key": "aktywny-tu7p0i",
+  "pl": "aktywny"
  },
  {
   "key": "aktywnych-agentow-kapsul-sha-256-lfazc1",
@@ -254,6 +346,10 @@
  {
   "key": "alerty-slo-ostatnie-ca24c6",
   "pl": "Alerty SLO · ostatnie"
+ },
+ {
+  "key": "allow-bezposrednio-uvdmuf",
+  "pl": "allow (bezpośrednio)"
  },
  {
   "key": "analityka-serwerow-mcp-w-czasie-ejfdzj",
@@ -308,12 +404,28 @@
   "pl": "Argumenty narzędzia muszą być obiektem JSON, np. {\"key\": \"value\"}."
  },
  {
+  "key": "argumenty-narzedzia-musza-byc-obiektem-al2wpw",
+  "pl": "Argumenty narzędzia muszą być obiektem JSON (np. {\"limit\": 10})."
+ },
+ {
+  "key": "argumenty-scenariusza-musza-byc-poprawnym-4u9806",
+  "pl": "Argumenty scenariusza muszą być poprawnym obiektem JSON."
+ },
+ {
   "key": "argumenty-wejsciowe-json-foquuu",
   "pl": "Argumenty wejściowe (JSON)"
  },
  {
+  "key": "argumenty-wywolania-json-7nwtex",
+  "pl": "Argumenty wywołania (JSON)"
+ },
+ {
   "key": "artefaktow-gr9j8p",
   "pl": "artefaktów"
+ },
+ {
+  "key": "atomowa-refaktoryzacja-plikow-konfiguracji-jjv609",
+  "pl": "Atomowa refaktoryzacja plików konfiguracji"
  },
  {
   "key": "atomowe-punkty-synchronizacji-wspolnego-srodowis-oiakq6",
@@ -356,8 +468,16 @@
   "pl": "Audyt równoległy + Synteza"
  },
  {
+  "key": "audytow-1bc4c2",
+  "pl": "audytów"
+ },
+ {
   "key": "audytuje-i-automatycznie-dozbraja-brakujace-vxopny",
   "pl": "Audytuje i automatycznie dozbraja brakujące skille w SkillStore"
+ },
+ {
+  "key": "audytuje-piny-sha-256-zewnetrznych-h2wxur",
+  "pl": "Audytuje piny SHA-256 zewnętrznych serwerów Mostu MCP, kontrakty międzyagentowe Orkiestratora oraz kryteria plikowe Celów względem rzeczywistej zawartości przestrzeni roboczej."
  },
  {
   "key": "aukcja-rozstrzygnieta-zadanie-przydzielono-agent-t9mdmn",
@@ -404,6 +524,10 @@
   "pl": "Auto-Scale Concurrency (Ochrona OOM i Budżetu Tokenów)"
  },
  {
+  "key": "auto-snapshot-aktywny-cswyoo",
+  "pl": "Auto-Snapshot aktywny"
+ },
+ {
   "key": "automatyczna-wycena-wg-tabeli-modeli-yfb02t",
   "pl": "Automatyczna wycena wg tabeli modeli"
  },
@@ -416,6 +540,10 @@
   "pl": "Automatycznie dobiera najlepszy pakiet roli i skilli do zadania"
  },
  {
+  "key": "automatycznie-utworz-powiazane-zadania-z-w1dhmp",
+  "pl": "Automatycznie utwórz powiązane zadania z kryteriów"
+ },
+ {
   "key": "automatycznie-wstrzykuj-wyniki-ukonczonych-zalez-y5wxx2",
   "pl": "Automatycznie wstrzykuj wyniki ukończonych zależności do podrzędnych promptów"
  },
@@ -426,6 +554,10 @@
  {
   "key": "automatyczny-reset-and-retry-przy-po86yx",
   "pl": "Automatyczny Reset-and-Retry przy skanie"
+ },
+ {
+  "key": "automatyczny-zapis-i-podpis-cyfrowy-forqeu",
+  "pl": "Automatyczny zapis i podpis cyfrowy stanu pamięci roboczej, grafu wiedzy oraz procedur skilli po osiągnięciu kamieni milowych w Poligonie Dojo. Każdy punkt kontrolny jest powiązany łańcuchem skrótów SHA-256 i weryfikowany przed przywróceniem."
  },
  {
   "key": "autonomous-swarm-analytics-skutecznosc-negocjacj-k7gv3s",
@@ -452,6 +584,10 @@
   "pl": "B (Tok / Czas / RAM)"
  },
  {
+  "key": "backtest-na-historycznych-sladach-wykonania-m9xu6b",
+  "pl": "Backtest na historycznych śladach wykonania MCP"
+ },
+ {
   "key": "bajtow-v5quv8",
   "pl": "bajtów ("
  },
@@ -466,6 +602,10 @@
  {
   "key": "bezpieczenstwo-i-policy-gate-security-bx8xe5",
   "pl": "Bezpieczeństwo i Policy Gate (security_governance)"
+ },
+ {
+  "key": "bezpieczenstwo-kxxumh",
+  "pl": "Bezpieczeństwo"
  },
  {
   "key": "bezposredni-tester-narzedzi-mcp-e01yzi",
@@ -504,6 +644,10 @@
   "pl": "Bieżące wydatki: ${0}"
  },
  {
+  "key": "biezacy-stan-pamieci-grafu-wiedzy-sbhc42",
+  "pl": "Bieżący stan pamięci, grafu wiedzy i skilli jest identyczny z tym punktem kontrolnym."
+ },
+ {
   "key": "blad-0-5uiqag",
   "pl": "Błąd: {0}"
  },
@@ -516,6 +660,10 @@
   "pl": "Błąd aktualizacji projektu."
  },
  {
+  "key": "blad-analizy-promienia-razenia-cd7owc",
+  "pl": "Błąd analizy promienia rażenia."
+ },
+ {
   "key": "blad-aukcji-zadania-fu31lb",
   "pl": "Błąd aukcji zadania."
  },
@@ -524,12 +672,28 @@
   "pl": "Błąd auto-izolacji ścieżek."
  },
  {
+  "key": "blad-auto-naprawy-docstringa-mcp-qmibyc",
+  "pl": "Błąd auto-naprawy docstringa MCP."
+ },
+ {
+  "key": "blad-ca2yz0",
+  "pl": "błąd"
+ },
+ {
   "key": "blad-dopasowania-pakietu-narzedzi-do-5r82kx",
   "pl": "Błąd dopasowania pakietu narzędzi do zadania."
  },
  {
   "key": "blad-federacji-pasow-narzedziowych-roju-qi9wvq",
   "pl": "Błąd federacji pasów narzędziowych roju."
+ },
+ {
+  "key": "blad-klasyfikacji-bledu-narzedzia-gozotd",
+  "pl": "Błąd klasyfikacji błędu narzędzia."
+ },
+ {
+  "key": "blad-kompresji-kontekstu-sesji-dh9esa",
+  "pl": "Błąd kompresji kontekstu sesji."
  },
  {
   "key": "blad-nm8izw",
@@ -576,8 +740,20 @@
   "pl": "Błąd rejestrowania głosu RFC."
  },
  {
+  "key": "blad-routingu-semantycznego-zadania-0wwmko",
+  "pl": "Błąd routingu semantycznego zadania."
+ },
+ {
   "key": "blad-rozwiazywania-drzewa-zaleznosci-skilla-a62xho",
   "pl": "Błąd rozwiązywania drzewa zależności skilla."
+ },
+ {
+  "key": "blad-skanowania-ladunku-przez-firewall-5cdnwn",
+  "pl": "Błąd skanowania ładunku przez Firewall IPI."
+ },
+ {
+  "key": "blad-skanowania-watchdoga-zakleszczen-uooxji",
+  "pl": "Błąd skanowania Watchdoga Zakleszczeń."
  },
  {
   "key": "blad-skladania-pakietu-roli-agenta-4lpbel",
@@ -588,8 +764,16 @@
   "pl": "Błąd składania pakietu wspólnego środowiska."
  },
  {
+  "key": "blad-skladni-json-w-scenariuszu-5nlcax",
+  "pl": "Błąd składni JSON w scenariuszu \"{0}\"."
+ },
+ {
   "key": "blad-symulacji-obciazenia-auto-scale-ccats7",
   "pl": "Błąd symulacji obciążenia Auto-Scale Concurrency."
+ },
+ {
+  "key": "blad-synchronizacji-serwera-mcp-ov79y5",
+  "pl": "Błąd synchronizacji serwera MCP."
  },
  {
   "key": "blad-tworzenia-kapsuly-handoff-rra22u",
@@ -616,6 +800,10 @@
   "pl": "Błąd usuwania projektu."
  },
  {
+  "key": "blad-weryfikacji-kontraktow-i-dryfu-of4lye",
+  "pl": "Błąd weryfikacji kontraktów i dryfu schematów."
+ },
+ {
   "key": "blad-weryfikacji-sha-256-qtxim4",
   "pl": "Błąd weryfikacji SHA-256."
  },
@@ -624,12 +812,20 @@
   "pl": "Błąd weryfikacji skilla w Universal Registry."
  },
  {
+  "key": "blad-wykonania-narzedzia-1vvvdh",
+  "pl": "Błąd wykonania narzędzia."
+ },
+ {
   "key": "blad-wykonania-polecenia-sql-8fp4kb",
   "pl": "Błąd wykonania polecenia SQL."
  },
  {
   "key": "blad-wykonywania-cyklu-autonomous-swarm-fwwhpa",
   "pl": "Błąd wykonywania cyklu Autonomous Swarm Mode."
+ },
+ {
+  "key": "blad-wykonywania-potoku-wielonarzedziowego-9lfhs3",
+  "pl": "Błąd wykonywania potoku wielonarzędziowego."
  },
  {
   "key": "blad-wysylania-komunikatu-l0lp1r",
@@ -642,6 +838,10 @@
  {
   "key": "blad-wywolania-narzedzia-mcp-cak7r1",
   "pl": "Błąd wywołania narzędzia MCP."
+ },
+ {
+  "key": "blad-wywolania-zewnetrznego-narzedzia-mcp-kmfi71",
+  "pl": "Błąd wywołania zewnętrznego narzędzia MCP."
  },
  {
   "key": "blad-zakladania-blokady-semantycznej-x8fqlf",
@@ -660,6 +860,10 @@
   "pl": "Błąd zapisu Playbooka."
  },
  {
+  "key": "blad-zapisu-reguly-polityki-7sj1rf",
+  "pl": "Błąd zapisu reguły polityki."
+ },
+ {
   "key": "blad-zapisu-telemetrii-skilla-2gcq7i",
   "pl": "Błąd zapisu telemetrii skilla."
  },
@@ -672,12 +876,24 @@
   "pl": "Błąd zatwierdzania operacji."
  },
  {
+  "key": "blad-zmiany-stanu-transakcji-jqe66p",
+  "pl": "Błąd zmiany stanu transakcji."
+ },
+ {
   "key": "blad-zwalniania-blokady-semantycznej-v9pcql",
   "pl": "Błąd zwalniania blokady semantycznej."
  },
  {
   "key": "bledow-onhbh5",
   "pl": "błędów)"
+ },
+ {
+  "key": "bledy-bezpieczenstwa-1x3c6z",
+  "pl": "Błędy bezpieczeństwa:"
+ },
+ {
+  "key": "bledy-bezpieczenstwa-t9ougz",
+  "pl": "Błędy bezpieczeństwa"
  },
  {
   "key": "bledy-error-rate-k6thba",
@@ -736,6 +952,10 @@
   "pl": "brak (czysta sesja)"
  },
  {
+  "key": "brak-czysty-fxuxya",
+  "pl": "brak (czysty)"
+ },
+ {
   "key": "brak-danych-4bkj8y",
   "pl": "brak danych"
  },
@@ -772,8 +992,16 @@
   "pl": "— brak kroku —"
  },
  {
+  "key": "brak-kryteriow-dodaj-kryteria-przez-dcreol",
+  "pl": "Brak kryteriów. Dodaj kryteria przez narzędzie"
+ },
+ {
   "key": "brak-mh2k52",
   "pl": "(brak)"
+ },
+ {
+  "key": "brak-narzedzi-pasujacych-do-biezacych-ufmfkz",
+  "pl": "Brak narzędzi pasujących do bieżących filtrów."
  },
  {
   "key": "brak-narzedzi-pasujacych-do-wybranego-b7h9ni",
@@ -784,8 +1012,20 @@
   "pl": "Brak"
  },
  {
+  "key": "brak-odkrytych-narzedzi-kliknij-synchronizuj-hkhz2z",
+  "pl": "Brak odkrytych narzędzi. Kliknij „Synchronizuj narzędzia\", aby pobrać katalog ze zdalnego serwera."
+ },
+ {
   "key": "brak-ogolny-agent-rli39j",
   "pl": "(brak — ogólny agent)"
+ },
+ {
+  "key": "brak-opisu-8umj87",
+  "pl": "Brak opisu"
+ },
+ {
+  "key": "brak-opisu-promptu-ycr3oc",
+  "pl": "Brak opisu promptu."
  },
  {
   "key": "brak-opublikowanych-kontraktow-agenci-moga-8q3sau",
@@ -828,6 +1068,10 @@
   "pl": "Brak repozytorium Git w przestrzeni roboczej"
  },
  {
+  "key": "brak-root-0wamzo",
+  "pl": "brak (root)"
+ },
+ {
   "key": "brak-roznic-w-wybranym-zakresie-bxbpdc",
   "pl": "Brak różnic w wybranym zakresie."
  },
@@ -846,6 +1090,14 @@
  {
   "key": "brak-szablonow-spelniajacych-kryteria-filtra-ly7pjt",
   "pl": "Brak szablonów spełniających kryteria filtra."
+ },
+ {
+  "key": "brak-uruchomionych-audytow-kontraktow-kliknij-461lik",
+  "pl": "Brak uruchomionych audytów kontraktów. Kliknij „Zweryfikuj Kontrakty i Piny SHA-256”."
+ },
+ {
+  "key": "brak-uruchomionych-potokow-kliknij-uruchom-f6zjdc",
+  "pl": "Brak uruchomionych potoków. Kliknij „Uruchom Potok 1-Turowy”, aby przetestować wykonanie bez pośrednich tur LLM."
  },
  {
   "key": "brak-uruchomionych-procesow-w-poligonie-m7p5a9",
@@ -868,8 +1120,16 @@
   "pl": "Brak wcześniejszych eksportów."
  },
  {
+  "key": "brak-wnioskow-o-zatwierdzenie-dla-mie5zt",
+  "pl": "Brak wniosków o zatwierdzenie dla wybranego filtra ("
+ },
+ {
   "key": "brak-workstreamow-z-aktywna-blokada-fwjlbj",
   "pl": "Brak workstreamów z aktywną blokadą lub obniżeniem przez Governor."
+ },
+ {
+  "key": "brak-wpisow-audytu-zgodnosci-dla-hhzfbd",
+  "pl": "Brak wpisów audytu zgodności dla wybranego filtra ("
  },
  {
   "key": "brak-wpisow-na-tablicy-blackboard-prjapo",
@@ -880,12 +1140,24 @@
   "pl": "Brak wpisów spełniających kryteria filtra."
  },
  {
+  "key": "brak-wygenerowanych-pakietow-kliknij-generuj-fnl2o8",
+  "pl": "Brak wygenerowanych pakietów. Kliknij „Generuj Pakiet Kontynuacji”, aby skompaktować bieżącą sesję."
+ },
+ {
+  "key": "brak-wykonanych-analiz-podaj-sciezki-fjud8g",
+  "pl": "Brak wykonanych analiz. Podaj ścieżki plików i kliknij „Oblicz Promień Rażenia”."
+ },
+ {
   "key": "brak-wykonanych-cykli-harmonogramu-dojo-dir50e",
   "pl": "Brak wykonanych cykli harmonogramu Dojo."
  },
  {
   "key": "brak-wykonanych-rund-autonomicznej-negocjacji-rz6x2i",
   "pl": "Brak wykonanych rund autonomicznej negocjacji dla tej misji"
+ },
+ {
+  "key": "brak-wykonanych-skanow-watchdoga-kliknij-qs0ul7",
+  "pl": "Brak wykonanych skanów Watchdoga. Kliknij „Skanuj i Uzdrów Zakleszczenia”, aby przeanalizować aktywne projekty."
  },
  {
   "key": "brak-wykrytych-zawieszonych-procesow-z-f44jyl",
@@ -900,24 +1172,64 @@
   "pl": "Brak zadań pasujących do wybranego filtra strategii lub wyszukiwania."
  },
  {
+  "key": "brak-zadan-spelniajacych-wybrane-kryterium-yadlvo",
+  "pl": "Brak zadań spełniających wybrane kryterium statusu."
+ },
+ {
   "key": "brak-zadan-z-przekroczonym-terminem-t21jj9",
   "pl": "Brak zadań z przekroczonym terminem nextRunAt w tym cyklu."
+ },
+ {
+  "key": "brak-zapachow-zweryfikowano-miscya",
+  "pl": "Brak zapachów (zweryfikowano)"
  },
  {
   "key": "brak-zapisanych-linii-wyjscia-50lypt",
   "pl": "(Brak zapisanych linii wyjścia)"
  },
  {
+  "key": "brak-zapisanych-przekazan-kontekstu-agenci-zxx62p",
+  "pl": "Brak zapisanych przekazań kontekstu. Agenci zapisują je przez narzędzie"
+ },
+ {
+  "key": "brak-zapisanych-punktow-kontrolnych-ukoncz-0q3fdd",
+  "pl": "Brak zapisanych punktów kontrolnych. Ukończ zadanie w Poligonie Dojo lub kliknij „Zapisz podpisany snapshot” powyżej."
+ },
+ {
   "key": "brak-zarejestrowanych-krokow-dla-biezacego-h3k00l",
   "pl": "Brak zarejestrowanych kroków dla bieżącego filtra."
+ },
+ {
+  "key": "brak-zarejestrowanych-promptow-mcp-dfn6lm",
+  "pl": "Brak zarejestrowanych promptów MCP."
  },
  {
   "key": "brak-zarejestrowanych-surowych-sladow-protokolu-alepi9",
   "pl": "Brak zarejestrowanych surowych śladów protokołu dla tej sesji."
  },
  {
+  "key": "brak-zarejestrowanych-transakcji-otworz-transakc-dlqc8d",
+  "pl": "Brak zarejestrowanych transakcji. Otwórz transakcję przed wieloplikową refaktoryzacją."
+ },
+ {
+  "key": "brak-zarejestrowanych-wywolan-tego-narzedzia-erg6ul",
+  "pl": "Brak zarejestrowanych wywołań tego narzędzia w bieżącym oknie TraceStore."
+ },
+ {
+  "key": "brak-zarejestrowanych-wywolan-xv81re",
+  "pl": " · Brak zarejestrowanych wywołań"
+ },
+ {
   "key": "brak-zarejestrowanych-zadan-w-dojo-rr8nzt",
   "pl": "Brak zarejestrowanych zadań w Dojo Task Scheduler."
+ },
+ {
+  "key": "brak-zarejestrowanych-zasobow-mcp-e4d6hl",
+  "pl": "Brak zarejestrowanych zasobów MCP."
+ },
+ {
+  "key": "brak-zasobow-pasujacych-do-filtra-7iuur4",
+  "pl": "Brak zasobów pasujących do filtra."
  },
  {
   "key": "brak-zastrzezonych-wzorcow-v7ue1k",
@@ -930,6 +1242,10 @@
  {
   "key": "brak-zdarzen-w-logach-health-imyh3q",
   "pl": "Brak zdarzeń w logach Health Guardian dla wybranego filtru."
+ },
+ {
+  "key": "brak-zdefiniowanych-celow-utworz-ponizej-k905l4",
+  "pl": "Brak zdefiniowanych celów. Utwórz poniżej cel z mierzalnymi kryteriami akceptacji (pliki, pamięć, skille, zadania, evale), aby agenci MCP mogli automatycznie weryfikować postęp."
  },
  {
   "key": "brak-zgloszonych-planow-zadan-do-jsqhd0",
@@ -1036,6 +1352,14 @@
   "pl": "% całości"
  },
  {
+  "key": "cel-0-fljn9o",
+  "pl": " · cel: {0}"
+ },
+ {
+  "key": "cel-0-osiagniety-1-2-0l5iew",
+  "pl": "Cel \"{0}\" OSIĄGNIĘTY ({1}/{2} kryteriów zaliczonych)."
+ },
+ {
   "key": "cel-1-0-7vswou",
   "pl": "Cel 1.0"
  },
@@ -1048,6 +1372,10 @@
   "pl": "cel:"
  },
  {
+  "key": "cel-4sqann",
+  "pl": "Cel:"
+ },
+ {
   "key": "cel-ct8l4b",
   "pl": "Cel ("
  },
@@ -1058,6 +1386,10 @@
  {
   "key": "cel-glowny-0-gpx1oh",
   "pl": "Cel główny: {0}"
+ },
+ {
+  "key": "cel-i-skrot-parametrow-pcu3zd",
+  "pl": "Cel i skrót parametrów"
  },
  {
   "key": "cel-operacji-intent-description-fym15j",
@@ -1080,6 +1412,14 @@
   "pl": "Cel zadania"
  },
  {
+  "key": "cele-i-weryfikacja-68h7dl",
+  "pl": "Cele i Weryfikacja ("
+ },
+ {
+  "key": "centralny-katalog-mostek-i-eksplorator-lf5ars",
+  "pl": "Centralny Katalog, Mostek i Eksplorator MCP"
+ },
+ {
   "key": "centralny-widok-operacyjny-agregujacy-aktywne-czq7co",
   "pl": "Centralny widok operacyjny agregujący aktywne połączenia z serwerami MCP, monitorujący w czasie rzeczywistym opóźnienie pulsu (Heartbeat RTT Latency), automatycznie alarmujący o rozłączeniu dowolnego serwera MCP oraz zestawiający Success Rate (%) i latencję dla każdego narzędzia."
  },
@@ -1098,6 +1438,10 @@
  {
   "key": "ciagle-odpytywanie-polling-opoznienia-rtt-9owgac",
   "pl": "Ciągłe odpytywanie (polling) opóźnienia RTT dla każdego serwera MCP we flocie z automatycznym wyzwalaniem alarmu przy utracie połączenia (DISCONNECTED) lub przekroczeniu progu latencji ("
+ },
+ {
+  "key": "ciagle-skanowanie-aktywnych-profili-agentow-pv8914",
+  "pl": "Ciągłe skanowanie aktywnych profili agentów, reguł polityk, strumieni Orkiestratora oraz szablonów Dojo pod kątem błędów bezpieczeństwa (np. Lethal Trifecta, brak blokad ścieżek) i przestarzałych wzorców API (np."
  },
  {
   "key": "cisnienie-zasobow-avcwzr",
@@ -1128,8 +1472,16 @@
   "pl": "co 5 s"
  },
  {
+  "key": "co-dalej-srey8x",
+  "pl": "Co dalej:"
+ },
+ {
   "key": "co-godzine-0-qpn5eq",
   "pl": "Co godzinę (0 * * * *)"
+ },
+ {
+  "key": "co-ustalono-zrobiono-lub-co-fz8p8z",
+  "pl": "Co ustalono, zrobiono lub co blokuje realizację…"
  },
  {
   "key": "co-zespol-agentow-ma-wspolnie-fd7w00",
@@ -1140,8 +1492,16 @@
   "pl": "Cofnij do oryginału"
  },
  {
+  "key": "command-npm-test-workdir-sandbox-fsv8li",
+  "pl": "{\"command\":\"npm test\",\"workdir\":\"sandbox\"}"
+ },
+ {
   "key": "cykl-zaleznosci-4hpbkx",
   "pl": "· cykl zależności"
+ },
+ {
+  "key": "czas-0-ms-9drio1",
+  "pl": " · Czas: {0} ms"
  },
  {
   "key": "czas-grr3l2",
@@ -1192,12 +1552,24 @@
   "pl": "Częstotliwość / Peak"
  },
  {
+  "key": "daemon-tla-me08ja",
+  "pl": "Daemon tła:"
+ },
+ {
   "key": "data-hki9qd",
   "pl": "Data"
  },
  {
   "key": "de-kolizja-lease-sciezek-zapisu-24a014",
   "pl": "De-kolizja Lease Ścieżek Zapisu"
+ },
+ {
+  "key": "decyzje-semantycznego-routera-zadan-f9ve5e",
+  "pl": "Decyzje Semantycznego Routera Zadań"
+ },
+ {
+  "key": "destyluje-slady-wykonania-fakty-z-10mzdi",
+  "pl": "Destyluje ślady wykonania, fakty z pamięci, kryteria celów i wskaźniki artefaktów do zwięzłego briefu poniżej 600 tokenów."
  },
  {
   "key": "detektor-konfliktow-dojo-przed-wykonaniem-ag7qxk",
@@ -1210,6 +1582,10 @@
  {
   "key": "diagnostyka-narzedzia-mcp-t4jsyh",
   "pl": "Diagnostyka narzędzia MCP"
+ },
+ {
+  "key": "diagnozuj-blad-playbook-samonaprawy-8a0fh1",
+  "pl": "Diagnozuj błąd (Playbook Samonaprawy)"
  },
  {
   "key": "diament-analiza-2-sciezki-weryfikacja-t52cz3",
@@ -1240,12 +1616,20 @@
   "pl": "dni · Przekroczenia limitów:"
  },
  {
+  "key": "dobiera-tier-modelu-fast-flash-e5q83n",
+  "pl": "Dobiera tier modelu (`fast_flash`, `balanced_pro`, `deep_reasoning`) oraz profil MCP o minimalnych uprawnieniach, automatycznie odcinając grupę `secrets` przy aktywnym dostępie do sieci (`http`/`web`)."
+ },
+ {
   "key": "dobierz-pakiet-narzedzi-i-skilli-6wh4w0",
   "pl": "Dobierz Pakiet Narzędzi i Skilli"
  },
  {
   "key": "docelowe-opoznienie-p95-narzedzi-ms-otrtwr",
   "pl": "Docelowe opóźnienie p95 narzędzi (ms)"
+ },
+ {
+  "key": "docelowe-sciezki-plikow-oddzielone-przecinkiem-uf97rq",
+  "pl": "Docelowe ścieżki plików (oddzielone przecinkiem)"
  },
  {
   "key": "docelowy-strumien-0zya7e",
@@ -1256,6 +1640,10 @@
   "pl": "Dodaj agenta / workstream"
  },
  {
+  "key": "dodaj-co-najmniej-jeden-scenariusz-3rp39h",
+  "pl": "Dodaj co najmniej jeden scenariusz wywołania narzędzia do symulacji."
+ },
+ {
   "key": "dodaj-co-najmniej-jedno-zadanie-afg9vx",
   "pl": "Dodaj co najmniej jedno zadanie."
  },
@@ -1264,12 +1652,20 @@
   "pl": "+ Dodaj do zadania"
  },
  {
+  "key": "dodaj-i-synchronizuj-9z5jtg",
+  "pl": "Dodaj i synchronizuj"
+ },
+ {
   "key": "dodaj-kolejne-zadania-aby-tworzyc-oflwrz",
   "pl": "Dodaj kolejne zadania, aby tworzyć zależności."
  },
  {
   "key": "dodaj-krok-przeplywu-25f7qd",
   "pl": "+ Dodaj krok przepływu"
+ },
+ {
+  "key": "dodaj-kryterium-rtrwq2",
+  "pl": "+ Dodaj kryterium"
  },
  {
   "key": "dodaj-najpierw-workstream-agenta-w-ljgd0v",
@@ -1282,6 +1678,14 @@
  {
   "key": "dodaj-planowane-zadanie-dojo-i-yxhn48",
   "pl": "Dodaj planowane zadanie Dojo i przelicz prognozę"
+ },
+ {
+  "key": "dodaj-regule-do-draftu-r3ex1g",
+  "pl": "Dodaj regułę do draftu"
+ },
+ {
+  "key": "dodaj-scenariusz-zet604",
+  "pl": "Dodaj scenariusz"
  },
  {
   "key": "dodaj-wszystkie-zmiany-git-add-fujsp0",
@@ -1300,6 +1704,18 @@
   "pl": "Dodaj zadanie cykliczne powyżej lub pozwól agentom zarejestrować je narzędziem MCP"
  },
  {
+  "key": "dodane-0ganrq",
+  "pl": "DODANE"
+ },
+ {
+  "key": "dodane-5qg1w9",
+  "pl": "dodane · ~"
+ },
+ {
+  "key": "dodane-r3lgb4",
+  "pl": "dodane · -"
+ },
+ {
   "key": "dodano-planowane-zadanie-dojo-dla-3j4kn1",
   "pl": "Dodano planowane zadanie Dojo dla projektu {0} i przeliczono prognozę kosztów."
  },
@@ -1308,12 +1724,28 @@
   "pl": "Dodano planowane zadanie Dojo — wyzwolono powiadomienie systemowe: {0}"
  },
  {
+  "key": "dodano-zadanie-do-wspoldzielonego-planu-d3ulfy",
+  "pl": "Dodano zadanie do współdzielonego planu."
+ },
+ {
   "key": "dodatkowe-rekomendowane-narzedzia-mcp-uzma3w",
   "pl": "Dodatkowe rekomendowane narzędzia MCP:"
  },
  {
+  "key": "dojo-auto-compliance-auditor-proces-hximkj",
+  "pl": "Dojo Auto-Compliance Auditor — Proces Tła Audytu Konfiguracji Agentów i API"
+ },
+ {
+  "key": "dojo-auto-compliance-auditor-proces-knfznl",
+  "pl": "Dojo Auto-Compliance Auditor (Proces Tła:"
+ },
+ {
   "key": "dojo-skill-suggestion-engine-niewykorzystane-7n8b3t",
   "pl": "Dojo Skill Suggestion Engine (Niewykorzystane Narzędzia MCP z Universal Registry)"
+ },
+ {
+  "key": "dokladne-argumenty-wywolania-zmiana-ktoregokolwi-cc1ox4",
+  "pl": "Dokładne argumenty wywołania (zmiana któregokolwiek unieważnia zgodę):"
  },
  {
   "key": "doktor-srodowiska-automatycznie-wygenerowal-i-xfrkia",
@@ -1356,6 +1788,10 @@
   "pl": " [domyślny]"
  },
  {
+  "key": "dopasowana-regula-oqs5x4",
+  "pl": "Dopasowana reguła"
+ },
+ {
   "key": "dopasowanie-rol-hwt5py",
   "pl": "Dopasowanie ról"
  },
@@ -1366,6 +1802,22 @@
  {
   "key": "dostepne-szablony-json-p1z2wb",
   "pl": "Dostępne Szablony JSON ("
+ },
+ {
+  "key": "dowod-mostka-mcp-0-1-skrt4q",
+  "pl": "Dowód mostka MCP: {0} → {1}"
+ },
+ {
+  "key": "dowod-r15m9o",
+  "pl": "Dowód:"
+ },
+ {
+  "key": "dowod-wywolania-narzedzia-0-p8pje9",
+  "pl": "Dowód wywołania narzędzia: {0}"
+ },
+ {
+  "key": "dowod-z-konfiguracji-wzorzec-kodu-5wd6f3",
+  "pl": "Dowód z konfiguracji / wzorzec kodu (Evidence Snippet):"
  },
  {
   "key": "dowod-zx5yum",
@@ -1412,6 +1864,10 @@
   "pl": "Dziennik kroków procesu i materiał dowodowy ("
  },
  {
+  "key": "dziennik-postepow-decyzji-i-blokerow-6iipfg",
+  "pl": "Dziennik postępów, decyzji i blokerów ("
+ },
+ {
   "key": "dziennik-wykonania-dojo-39n3la",
   "pl": "Dziennik Wykonania Dojo"
  },
@@ -1424,8 +1880,16 @@
   "pl": "Edytuj"
  },
  {
+  "key": "edytuj-hipotetyczne-reguly-ponizej-przetestuj-13j498",
+  "pl": "Edytuj hipotetyczne reguły poniżej, przetestuj wywołania narzędzi oraz wykonaj backtest na historycznych śladach MCP przed publikacją dla aktywnych agentów."
+ },
+ {
   "key": "edytuj-szablony-yaml-rg1t7t",
   "pl": "Edytuj szablony YAML →"
+ },
+ {
+  "key": "edytuj-w-bramce-zgod-c3w225",
+  "pl": "Edytuj w Bramce Zgód"
  },
  {
   "key": "efektywnosc-2lrjyz",
@@ -1452,6 +1916,10 @@
   "pl": "Eksportuj Raport Sesji (PDF / Markdown)"
  },
  {
+  "key": "eliminuje-niejednoznaczne-opisy-narzedzi-poprzez-wv1f9p",
+  "pl": "Eliminuje niejednoznaczne opisy narzędzi poprzez automatyczną syntezę sekcji [WHEN], [PARAMS] oraz [RECOVERY]."
+ },
+ {
   "key": "etapow-d0hazj",
   "pl": "etapów"
  },
@@ -1462,6 +1930,14 @@
  {
   "key": "etykieta-punktu-synchronizacji-ldwbgo",
   "pl": "Etykieta punktu synchronizacji…"
+ },
+ {
+  "key": "etykieta-scenariusza-u50ugp",
+  "pl": "Etykieta scenariusza"
+ },
+ {
+  "key": "etykieta-transakcji-aj4iu1",
+  "pl": "Etykieta transakcji"
  },
  {
   "key": "fail-fast-zatrzymaj-caly-batch-z5iof4",
@@ -1488,8 +1964,16 @@
   "pl": "Federuj Pasy Narzędzi i Skille Roju"
  },
  {
+  "key": "filtr-grupy-narzedzi-rg19cm",
+  "pl": "Filtr grupy narzędzi"
+ },
+ {
   "key": "filtr-kategorii-w-mcp-universal-6whvr8",
   "pl": "Filtr kategorii w MCP Universal Registry"
+ },
+ {
+  "key": "filtr-polityki-bezpieczenstwa-6dstmb",
+  "pl": "Filtr polityki bezpieczeństwa"
  },
  {
   "key": "filtr-serwera-i6ird9",
@@ -1512,6 +1996,18 @@
   "pl": "Filtruj po strategii negocjacji"
  },
  {
+  "key": "filtruj-sciezke-pliku-51cxdc",
+  "pl": "Filtruj ścieżkę pliku…"
+ },
+ {
+  "key": "filtruj-skille-w-repozytorium-opcjonalnie-xvsb3y",
+  "pl": "Filtruj skille w repozytorium (opcjonalnie)…"
+ },
+ {
+  "key": "filtruj-uri-lub-opis-rlcvwr",
+  "pl": "Filtruj URI lub opis…"
+ },
+ {
   "key": "filtruj-workflow-agenta-model-z935qj",
   "pl": "Filtruj workflow, agenta, model…"
  },
@@ -1530,6 +2026,10 @@
  {
   "key": "finops-kompresja-sladow-2m2gjr",
   "pl": "FinOps & Kompresja Śladów"
+ },
+ {
+  "key": "flota-serwerow-mcp-fleet-overview-rge6g7",
+  "pl": "Flota Serwerów MCP (Fleet Overview)"
  },
  {
   "key": "galaz-hgvufw",
@@ -1560,8 +2060,16 @@
   "pl": "Gdy agent napotka blokadę lub wymaga weryfikacji bezpieczeństwa, zgłasza problem, a system automatycznie dobiera pomocnika z najwyższym pokryciem skilli."
  },
  {
+  "key": "gdy-agent-sprobuje-wywolac-operacje-lhrqwt",
+  "pl": "). Gdy agent spróbuje wywołać operację objętą regułą"
+ },
+ {
   "key": "generowanie-kapsuly-sha-256-vkx5rc",
   "pl": "Generowanie kapsuły SHA-256…"
+ },
+ {
+  "key": "genesis-pierwszy-punkt-lancucha-h9q1e8",
+  "pl": "genesis (pierwszy punkt łańcucha)"
  },
  {
   "key": "genesis-v1-pierwszy-wpis-w-tyj2i1",
@@ -1732,6 +2240,10 @@
   "pl": "Hist. skuteczność:"
  },
  {
+  "key": "historia-audytow-watchdoga-orkiestracji-nzwujx",
+  "pl": "Historia Audytów Watchdoga Orkiestracji"
+ },
+ {
   "key": "historia-niezmiennych-wersji-y4z1br",
   "pl": "Historia niezmiennych wersji:"
  },
@@ -1750,6 +2262,10 @@
  {
   "key": "historia-wyeksportowanych-raportow-audytowych-se-6jyn6w",
   "pl": "Historia wyeksportowanych raportów audytowych sesji ("
+ },
+ {
+  "key": "historia-wykonanych-potokow-wielonarzedziowych-h00mi7",
+  "pl": "Historia Wykonanych Potoków Wielonarzędziowych"
  },
  {
   "key": "historia-wywolan-w-tle-w-3ql01n",
@@ -1784,6 +2300,10 @@
   "pl": "ID / Środowisko"
  },
  {
+  "key": "id-zadania-lub-zestawu-eval-9k5vq6",
+  "pl": "ID zadania lub zestawu eval"
+ },
+ {
   "key": "identyfikacja-najbardziej-tokenochlonnych-przepl-7l2udp",
   "pl": "Identyfikacja najbardziej tokenochłonnych przepływów wraz z rekomendacją optymalizacji FinOps."
  },
@@ -1814,6 +2334,10 @@
  {
   "key": "inspekcja-srodowiska-i-plikow-l4gjhs",
   "pl": "Inspekcja środowiska i plików"
+ },
+ {
+  "key": "inspektor-zgodnosci-u83aum",
+  "pl": "Inspektor Zgodności ("
  },
  {
   "key": "instrukcja-prompt-dla-agenta-vas579",
@@ -1904,12 +2428,20 @@
   "pl": "Karta Przebiegu B (Porównywany / Kandydat)"
  },
  {
+  "key": "katalog-j8hnvi",
+  "pl": "Katalog:"
+ },
+ {
   "key": "katalog-mcp-nc7eik",
   "pl": "Katalog MCP ("
  },
  {
   "key": "katalog-mostek-i-scaffolder-mcp-t1lbzd",
   "pl": "Katalog, Mostek i Scaffolder MCP"
+ },
+ {
+  "key": "katalog-narzedzi-t40m81",
+  "pl": "Katalog Narzędzi ("
  },
  {
   "key": "katalog-projektu-statyczny-b6cabk",
@@ -1960,6 +2492,14 @@
   "pl": "Kierunek"
  },
  {
+  "key": "klarownosc-ptz2c6",
+  "pl": "Klarowność"
+ },
+ {
+  "key": "klarownosci-5tp3ke",
+  "pl": "% klarowności"
+ },
+ {
   "key": "kliknij-dowolny-wezel-aby-podejrzec-fx4owo",
   "pl": "Kliknij dowolny węzeł, aby podejrzeć jego kroki, wynik oraz przejść do szczegółów uruchomienia w Dojo."
  },
@@ -1978,6 +2518,22 @@
  {
   "key": "klucz-artefaktu-pamieci-hnrmeg",
   "pl": "Klucz artefaktu/pamięci:"
+ },
+ {
+  "key": "klucz-pamieci-1klqp4",
+  "pl": "Klucz pamięci"
+ },
+ {
+  "key": "klucz-pamieci-memory-key-w5e7em",
+  "pl": "Klucz pamięci (memory_key)"
+ },
+ {
+  "key": "klucz-pamieci-np-plan-auth-iwfokx",
+  "pl": "Klucz pamięci (np. plan/auth)"
+ },
+ {
+  "key": "klucz-podpisujacy-gpobax",
+  "pl": "Klucz podpisujący:"
  },
  {
   "key": "klucz-zadania-id-sp5wha",
@@ -2008,8 +2564,16 @@
   "pl": "Kolejka Pomocy i Peer-Review w Roju Agentów (Cross-Agent Swarm Help)"
  },
  {
+  "key": "kolejka-wnioskow-o-zatwierdzenie-tiqkq9",
+  "pl": "Kolejka wniosków o zatwierdzenie"
+ },
+ {
   "key": "kolejka-wykonawcza-uszeregowana-wg-rl-s071cx",
   "pl": "Kolejka Wykonawcza Uszeregowana wg RL Priority Score ("
+ },
+ {
+  "key": "kolejka-zgod-i-reguly-aktywne-aehu16",
+  "pl": "Kolejka Zgód i Reguły Aktywne ("
  },
  {
   "key": "kolejkuj-niezalezne-zadania-agentow-ai-r4zj6p",
@@ -2072,6 +2636,14 @@
   "pl": "Konfiguruj progi OOM i tokenów"
  },
  {
+  "key": "konkretny-rezultat-biznesowy-lub-techniczny-ahy7kb",
+  "pl": "Konkretny rezultat biznesowy lub techniczny dla agentów MCP…"
+ },
+ {
+  "key": "konsensus-1-rundy-0-8nd3f",
+  "pl": "Konsensus 1. rundy: {0}%"
+ },
+ {
   "key": "konsolidacja-i-koncowa-weryfikacja-etjrzk",
   "pl": "Konsolidacja i końcowa weryfikacja"
  },
@@ -2090,6 +2662,14 @@
  {
   "key": "kontynuuj-weryfikacje-rolqrm",
   "pl": "Kontynuuj weryfikację"
+ },
+ {
+  "key": "kopia-bezpieczenstwa-przed-przywroceniem-ozeh2a",
+  "pl": "Kopia bezpieczeństwa przed przywróceniem"
+ },
+ {
+  "key": "kopiuj-brief-mcp-7y6o7z",
+  "pl": "Kopiuj Brief MCP"
  },
  {
   "key": "kopiuj-caly-markdown-hpfvil",
@@ -2116,8 +2696,16 @@
   "pl": "Kopiuj Manifest Roli"
  },
  {
+  "key": "kopiuj-markdown-pw1mdk",
+  "pl": "Kopiuj Markdown"
+ },
+ {
   "key": "kopiuj-mcp-json-9p5uah",
   "pl": "Kopiuj mcp.json"
+ },
+ {
+  "key": "kopiuj-nazwe-nc1a5e",
+  "pl": "Kopiuj nazwę"
  },
  {
   "key": "kopiuj-pelne-id-sesji-qeaf6y",
@@ -2142,6 +2730,10 @@
  {
   "key": "kopiuj-sha-h82zgp",
   "pl": "Kopiuj SHA"
+ },
+ {
+  "key": "kopiuj-tresc-j0gvwo",
+  "pl": "Kopiuj treść"
  },
  {
   "key": "kopiuj-wvoq9f",
@@ -2180,8 +2772,16 @@
   "pl": "· Krawędzie:"
  },
  {
+  "key": "krawedzie-gacyau",
+  "pl": "· krawędzie"
+ },
+ {
   "key": "krawedzie-grafu-42hm2s",
   "pl": "Δ Krawędzie grafu:"
+ },
+ {
+  "key": "krawedzie-grafu-7kn2wa",
+  "pl": "Krawędzie grafu"
  },
  {
   "key": "krawedzie-relacji-grafu-wiedzy-semantic-7rohhl",
@@ -2212,8 +2812,16 @@
   "pl": "kroków"
  },
  {
+  "key": "krokow-ok-7xaix9",
+  "pl": "kroków OK)"
+ },
+ {
   "key": "krokow-u72vs1",
   "pl": "kroków ·"
+ },
+ {
+  "key": "krotki-opis-uzasadnienia-reguly-bezpieczenstwa-qgxbrw",
+  "pl": "Krótki opis uzasadnienia reguły bezpieczeństwa…"
  },
  {
   "key": "krotkie-podsumowanie-summary-83ai1k",
@@ -2224,12 +2832,24 @@
   "pl": "Kryptograficzny Fingerprint Manifestu Wspólnego Środowiska (SHA-256)"
  },
  {
+  "key": "kryterium-reczne-manual-ozcich",
+  "pl": "Kryterium ręczne (manual)"
+ },
+ {
   "key": "krytyczny-nie-wstrzymywany-5g02mp",
   "pl": "Krytyczny (nie wstrzymywany)"
  },
  {
+  "key": "kwarantanna-ochrona-tool-poisoning-wywolania-p0908j",
+  "pl": "KWARANTANNA (ochrona Tool-Poisoning) · wywołania i eksport w tool_search zablokowane"
+ },
+ {
   "key": "kworum-osiagniete-r263n4",
   "pl": "Kworum osiągnięte"
+ },
+ {
+  "key": "laczenie-optji7",
+  "pl": "Łączenie…"
  },
  {
   "key": "laczna-czestotliwosc-floty-g6lm5w",
@@ -2264,6 +2884,10 @@
   "pl": "Ładowanie Orkiestratora Projektów MCP…"
  },
  {
+  "key": "ladowanie-promptow-mcp-52rejg",
+  "pl": "Ładowanie promptów MCP…"
+ },
+ {
   "key": "ladowanie-roznic-qsxa5n",
   "pl": "Ładowanie różnic…"
  },
@@ -2272,8 +2896,16 @@
   "pl": "Ładowanie Skarbca Wiedzy…"
  },
  {
+  "key": "ladowanie-telemetrii-10-filarow-wartosci-kzxe6x",
+  "pl": "Ładowanie telemetrii 10 Filarów Wartości MCP…"
+ },
+ {
   "key": "ladowanie-yhi63s",
   "pl": "Ładowanie…"
+ },
+ {
+  "key": "lancuch-6brvwr",
+  "pl": "· Łańcuch:"
  },
  {
   "key": "latencja-sr-p95-as8mhy",
@@ -2338,6 +2970,10 @@
  {
   "key": "lista-projektow-pojawi-sie-po-kjagjs",
   "pl": "Lista projektów pojawi się po skonfigurowaniu poświadczeń Cloudflare."
+ },
+ {
+  "key": "lista-zadan-agkj92",
+  "pl": "Lista zadań ("
  },
  {
   "key": "logi-srgcw8",
@@ -2428,6 +3064,10 @@
   "pl": "MB, użycie"
  },
  {
+  "key": "mcp-universal-registry-centralny-hub-b31wlx",
+  "pl": "MCP Universal Registry — Centralny Hub Wersjonowanych Narzędzi i Skilli Zespołu (Browse & Pull)"
+ },
+ {
   "key": "mcp-universal-registry-centralny-hub-ygoxwd",
   "pl": "MCP Universal Registry — Centralny Hub Narzędzi i Skilli z Wersjonowaniem Semantycznym, Grafem DAG oraz Systemem „Browse & Pull” między Agentami"
  },
@@ -2508,6 +3148,18 @@
   "pl": "Monitoruje zużycie tokenów i pamięci MCP w czasie rzeczywistym. Gdy obciążenie przekroczy próg rezerwy, automatycznie obniża priorytet lub wstrzymuje zadania niskiego priorytetu, chroniąc krytyczne sesje kooperacyjne."
  },
  {
+  "key": "montowanie-bridge-wl-sa7s3k",
+  "pl": "Montowanie bridge_*: WŁ."
+ },
+ {
+  "key": "montuj-jako-bridge-9yerq1",
+  "pl": "Montuj jako bridge_*"
+ },
+ {
+  "key": "montuj-odkryte-narzedzia-bezposrednio-jako-vfxz0l",
+  "pl": "Montuj odkryte narzędzia bezpośrednio jako bridge_* (chronione Bramką Zgód)"
+ },
+ {
   "key": "ms-cel-dirsiz",
   "pl": "ms (cel ≤"
  },
@@ -2530,6 +3182,10 @@
  {
   "key": "na-serwerze-gdy-klucze-beda-k6um36",
   "pl": "na serwerze. Gdy klucze będą aktywne, narzędzia"
+ },
+ {
+  "key": "nadano-status-0-dla-1-gocx24",
+  "pl": "Nadano status {0} dla \"{1}\"."
  },
  {
   "key": "nadwyzka-0-5yzmbw",
@@ -2576,8 +3232,20 @@
   "pl": "Nakładka Diff Highlight (Kod i Pamięć JSON)"
  },
  {
+  "key": "napraw-automatycznie-i-utwardz-polityke-ce5tfg",
+  "pl": "Napraw automatycznie i utwardź politykę"
+ },
+ {
   "key": "napraw-i-dozbroj-brakujace-skille-dklkbv",
   "pl": "Napraw i Dozbrój Brakujące Skille (Auto-Provision)"
+ },
+ {
+  "key": "naprawiono-naruszenie-0-1-aktualny-bcva5s",
+  "pl": "Naprawiono naruszenie \"{0}\"{1}. Aktualny wynik zgodności Dojo: {2}%."
+ },
+ {
+  "key": "naruszenie-integralnosci-podpisu-lub-skrotow-m06oi1",
+  "pl": "Naruszenie integralności podpisu lub skrótów SHA-256"
  },
  {
   "key": "narzedzi-1oktsb",
@@ -2586,6 +3254,10 @@
  {
   "key": "narzedzi-d91mal",
   "pl": "narzędzi /"
+ },
+ {
+  "key": "narzedzia-b1huiz",
+  "pl": "Narzędzia:"
  },
  {
   "key": "narzedzia-g1ovi4",
@@ -2600,12 +3272,24 @@
   "pl": "Narzędzia MCP Koordynacji Wieloagentowej (16 narzędzi)"
  },
  {
+  "key": "narzedzia-serwera-0-sa-teraz-ll4t37",
+  "pl": "Narzędzia serwera \"{0}\" są teraz montowane bezpośrednio jako bridge_* w Katalogu i dla agentów."
+ },
+ {
   "key": "narzedzia-w-katalogu-floty-x3v6mm",
   "pl": "Narzędzia w katalogu floty:"
  },
  {
+  "key": "narzedzia-w-rejestrze-9uru6m",
+  "pl": "Narzędzia w rejestrze:"
+ },
+ {
   "key": "narzedzie-cscev3",
   "pl": "Narzędzie:"
+ },
+ {
+  "key": "narzedzie-i-cel-pz1tdw",
+  "pl": "Narzędzie i cel"
  },
  {
   "key": "narzedzie-ix3cyn",
@@ -2616,8 +3300,20 @@
   "pl": "Narzędzie MCP"
  },
  {
+  "key": "narzedzie-np-db-execute-426gkl",
+  "pl": "Narzędzie, np. db_execute"
+ },
+ {
+  "key": "narzedzie-odmowilo-wykonania-l0bt6s",
+  "pl": "Narzędzie odmówiło wykonania"
+ },
+ {
   "key": "narzedzie-z-rejestru-2mb9wt",
   "pl": "Narzędzie z rejestru ("
+ },
+ {
+  "key": "narzedzie-zrodlowe-8ghxip",
+  "pl": "Narzędzie źródłowe"
  },
  {
   "key": "nastepne-kroki-po-przecinku-2cy162",
@@ -2628,6 +3324,14 @@
   "pl": "Następne:"
  },
  {
+  "key": "nastepnie-8rnpzk",
+  "pl": "Następnie:"
+ },
+ {
+  "key": "nastepny-krok-0r5ue4",
+  "pl": "Następny krok:"
+ },
+ {
   "key": "nazwa-agenta-hbwgmi",
   "pl": "Nazwa Agenta"
  },
@@ -2636,8 +3340,16 @@
   "pl": "Nazwa batcha"
  },
  {
+  "key": "nazwa-celu-yl6i2d",
+  "pl": "Nazwa celu"
+ },
+ {
   "key": "nazwa-kontraktu-h2cm9j",
   "pl": "Nazwa kontraktu"
+ },
+ {
+  "key": "nazwa-narzedzia-mcp-voeumm",
+  "pl": "Nazwa narzędzia MCP"
  },
  {
   "key": "nazwa-pakietu-nfhg5j",
@@ -2664,8 +3376,24 @@
   "pl": "Nazwa projektu Pages"
  },
  {
+  "key": "nazwa-recznego-punktu-kontrolnego-1ibric",
+  "pl": "Nazwa ręcznego punktu kontrolnego…"
+ },
+ {
   "key": "nazwa-rn9dmq",
   "pl": "{{nazwa}}"
+ },
+ {
+  "key": "nazwa-scenariusza-opcjonalnie-9bl1kb",
+  "pl": "Nazwa scenariusza (opcjonalnie)"
+ },
+ {
+  "key": "nazwa-sekretu-ze-skarbca-opcjonalnie-touiky",
+  "pl": "Nazwa sekretu ze Skarbca (opcjonalnie)"
+ },
+ {
+  "key": "nazwa-serwera-beqp7x",
+  "pl": "Nazwa serwera"
  },
  {
   "key": "nazwa-skilla-narzedzia-g6cs17",
@@ -2688,6 +3416,14 @@
   "pl": "Nazwa zadania"
  },
  {
+  "key": "nazwa-zewnetrznego-narzedzia-ep7wfe",
+  "pl": "Nazwa zewnętrznego narzędzia…"
+ },
+ {
+  "key": "nazwa-zmiennej-env-dla-sekretu-qne0f5",
+  "pl": "Nazwa zmiennej ENV dla sekretu"
+ },
+ {
   "key": "negocjacja-i-rownolegle-wykonanie-vwymgc",
   "pl": "Negocjacja i równoległe wykonanie…"
  },
@@ -2696,16 +3432,32 @@
   "pl": "nie ma jeszcze żadnych tabel."
  },
  {
+  "key": "nie-podpieto-jeszcze-zadnego-zewnetrznego-xkrsj2",
+  "pl": "Nie podpięto jeszcze żadnego zewnętrznego serwera MCP. Użyj formularza poniżej, aby dodać serwer HTTP, SSE lub stdio."
+ },
+ {
   "key": "nie-udalo-sie-dodac-planowanego-sfg6c9",
   "pl": "Nie udało się dodać planowanego zadania Dojo."
+ },
+ {
+  "key": "nie-udalo-sie-dodac-zadania-svlp3k",
+  "pl": "Nie udało się dodać zadania."
  },
  {
   "key": "nie-udalo-sie-obsluzyc-wiadomosci-swzewn",
   "pl": "Nie udało się obsłużyć wiadomości."
  },
  {
+  "key": "nie-udalo-sie-odczytac-pliku-pzj38h",
+  "pl": "Nie udało się odczytać pliku."
+ },
+ {
   "key": "nie-udalo-sie-odczytac-schematu-ywovpk",
   "pl": "Nie udało się odczytać schematu bazy SQLite."
+ },
+ {
+  "key": "nie-udalo-sie-odczytac-zasobu-dxm4sm",
+  "pl": "Nie udało się odczytać zasobu MCP."
  },
  {
   "key": "nie-udalo-sie-odswiezyc-analityki-g3wbcg",
@@ -2716,8 +3468,16 @@
   "pl": "Nie udało się pobrać agregacji floty serwerów MCP (MCP Fleet Overview)."
  },
  {
+  "key": "nie-udalo-sie-pobrac-danych-85znzb",
+  "pl": "Nie udało się pobrać danych przestrzeni roboczej."
+ },
+ {
   "key": "nie-udalo-sie-pobrac-harmonogramu-p924iw",
   "pl": "Nie udało się pobrać harmonogramu zadań Dojo."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-katalogu-ktbph2",
+  "pl": "Nie udało się pobrać katalogu źródła."
  },
  {
   "key": "nie-udalo-sie-pobrac-kolejki-2szhia",
@@ -2734,6 +3494,10 @@
  {
   "key": "nie-udalo-sie-pobrac-metryk-wg8mpc",
   "pl": "Nie udało się pobrać metryk produktu."
+ },
+ {
+  "key": "nie-udalo-sie-pobrac-polityk-v0ikwm",
+  "pl": "Nie udało się pobrać polityk bezpieczeństwa."
  },
  {
   "key": "nie-udalo-sie-pobrac-porownania-y97qvy",
@@ -2780,6 +3544,10 @@
   "pl": "Nie udało się pobrać wdrożeń projektu {0}."
  },
  {
+  "key": "nie-udalo-sie-pobrac-zasobow-hpg8k0",
+  "pl": "Nie udało się pobrać zasobów i promptów MCP."
+ },
+ {
   "key": "nie-udalo-sie-potwierdzic-alertu-2zpm05",
   "pl": "Nie udało się potwierdzić alertu budżetowego."
  },
@@ -2804,8 +3572,16 @@
   "pl": "Nie udało się przeskanować logów Health Guardian."
  },
  {
+  "key": "nie-udalo-sie-przywrocic-punktu-kum4t8",
+  "pl": "Nie udało się przywrócić punktu kontrolnego."
+ },
+ {
   "key": "nie-udalo-sie-przywrocic-workstreamow-r6gmjq",
   "pl": "Nie udało się przywrócić workstreamów."
+ },
+ {
+  "key": "nie-udalo-sie-rozpoczac-transakcji-j0l1y8",
+  "pl": "Nie udało się rozpocząć transakcji przestrzeni roboczej."
  },
  {
   "key": "nie-udalo-sie-skompilowac-raportu-osl4dv",
@@ -2832,6 +3608,14 @@
   "pl": "Nie udało się uruchomić procesu."
  },
  {
+  "key": "nie-udalo-sie-uruchomic-skanu-hbkpbt",
+  "pl": "Nie udało się uruchomić skanu Auto-Compliance Auditor."
+ },
+ {
+  "key": "nie-udalo-sie-uruchomic-symulacji-9v712x",
+  "pl": "Nie udało się uruchomić symulacji polityk What-If."
+ },
+ {
   "key": "nie-udalo-sie-uruchomic-workstreamu-e1j6f3",
   "pl": "Nie udało się uruchomić workstreamu w Dojo."
  },
@@ -2844,8 +3628,20 @@
   "pl": "Nie udało się usunąć bazy danych."
  },
  {
+  "key": "nie-udalo-sie-usunac-celu-aczo3t",
+  "pl": "Nie udało się usunąć celu."
+ },
+ {
   "key": "nie-udalo-sie-usunac-projektu-8svvn0",
   "pl": "Nie udało się usunąć projektu."
+ },
+ {
+  "key": "nie-udalo-sie-usunac-punktu-o8lraf",
+  "pl": "Nie udało się usunąć punktu kontrolnego."
+ },
+ {
+  "key": "nie-udalo-sie-usunac-serwera-t0d57l",
+  "pl": "Nie udało się usunąć serwera."
  },
  {
   "key": "nie-udalo-sie-usunac-szablonu-hla8jq",
@@ -2872,8 +3668,16 @@
   "pl": "Nie udało się utworzyć bazy danych."
  },
  {
+  "key": "nie-udalo-sie-utworzyc-celu-lbdr2t",
+  "pl": "Nie udało się utworzyć celu."
+ },
+ {
   "key": "nie-udalo-sie-utworzyc-commita-b1uc3c",
   "pl": "Nie udało się utworzyć commita."
+ },
+ {
+  "key": "nie-udalo-sie-utworzyc-punktu-xw566r",
+  "pl": "Nie udało się utworzyć punktu kontrolnego."
  },
  {
   "key": "nie-udalo-sie-utworzyc-szablonu-ieclmo",
@@ -2884,8 +3688,20 @@
   "pl": "Nie udało się utworzyć zadania harmonogramu."
  },
  {
+  "key": "nie-udalo-sie-wdrozyc-regul-9kyc1d",
+  "pl": "Nie udało się wdrożyć reguł z symulatora."
+ },
+ {
   "key": "nie-udalo-sie-wdrozyc-szablonu-gie99z",
   "pl": "Nie udało się wdrożyć szablonu Dojo."
+ },
+ {
+  "key": "nie-udalo-sie-wygenerowac-briefu-ur80ow",
+  "pl": "Nie udało się wygenerować briefu celu."
+ },
+ {
+  "key": "nie-udalo-sie-wygenerowac-playbooka-vbhgwa",
+  "pl": "Nie udało się wygenerować playbooka samonaprawy."
  },
  {
   "key": "nie-udalo-sie-wygenerowac-refleksji-twsb0s",
@@ -2894,6 +3710,14 @@
  {
   "key": "nie-udalo-sie-wykonac-akcji-1t4yje",
   "pl": "Nie udało się wykonać akcji na alercie rozłączenia serwera MCP."
+ },
+ {
+  "key": "nie-udalo-sie-wykonac-auto-8swnx6",
+  "pl": "Nie udało się wykonać auto-remediacji."
+ },
+ {
+  "key": "nie-udalo-sie-wykonac-operacji-snfcgv",
+  "pl": "Nie udało się wykonać operacji Pull z Universal Registry."
  },
  {
   "key": "nie-udalo-sie-wykonac-procedury-s6dfn0",
@@ -2908,6 +3732,10 @@
   "pl": "Nie udało się wyrenderować promptu."
  },
  {
+  "key": "nie-udalo-sie-wyrenderowac-promptu-p5ssos",
+  "pl": "Nie udało się wyrenderować promptu MCP."
+ },
+ {
   "key": "nie-udalo-sie-wyslac-zadania-0xc86l",
   "pl": "Nie udało się wysłać żądania anulowania."
  },
@@ -2916,8 +3744,28 @@
   "pl": "Nie udało się wyzwolić zadań harmonogramu projektu."
  },
  {
+  "key": "nie-udalo-sie-wzbogacic-docstringa-vkajf0",
+  "pl": "Nie udało się wzbogacić docstringa narzędzia."
+ },
+ {
+  "key": "nie-udalo-sie-zaimportowac-skilla-g39o6t",
+  "pl": "Nie udało się zaimportować skilla."
+ },
+ {
   "key": "nie-udalo-sie-zainicjalizowac-repozytorium-gpwa6o",
   "pl": "Nie udało się zainicjalizować repozytorium."
+ },
+ {
+  "key": "nie-udalo-sie-zaktualizowac-konfiguracji-71rusp",
+  "pl": "Nie udało się zaktualizować konfiguracji serwera."
+ },
+ {
+  "key": "nie-udalo-sie-zaktualizowac-kryterium-3cgs9o",
+  "pl": "Nie udało się zaktualizować kryterium."
+ },
+ {
+  "key": "nie-udalo-sie-zaktualizowac-statusu-lbu7q5",
+  "pl": "Nie udało się zaktualizować statusu zadania."
  },
  {
   "key": "nie-udalo-sie-zaktualizowac-zaleznosci-imwluu",
@@ -2928,8 +3776,16 @@
   "pl": "Nie udało się załadować Dojo Task Prioritizer (RL)."
  },
  {
+  "key": "nie-udalo-sie-zaladowac-katalogu-mcuq4k",
+  "pl": "Nie udało się załadować katalogu narzędzi MCP."
+ },
+ {
   "key": "nie-udalo-sie-zaladowac-listy-ve7sch",
   "pl": "Nie udało się załadować listy baz SQLite."
+ },
+ {
+  "key": "nie-udalo-sie-zaladowac-raportu-4f2yu1",
+  "pl": "Nie udało się załadować raportu 10 Filarów Wartości MCP."
  },
  {
   "key": "nie-udalo-sie-zaladowac-skarbca-p169hy",
@@ -2938,6 +3794,10 @@
  {
   "key": "nie-udalo-sie-zapisac-alokacji-raxoe9",
   "pl": "Nie udało się zapisać alokacji budżetu."
+ },
+ {
+  "key": "nie-udalo-sie-zapisac-decyzji-co8htg",
+  "pl": "Nie udało się zapisać decyzji."
  },
  {
   "key": "nie-udalo-sie-zapisac-epizodu-yfvh9h",
@@ -2984,8 +3844,20 @@
   "pl": "Nie udało się zapisać ustawień Global Resource Governor."
  },
  {
+  "key": "nie-udalo-sie-zapisac-ustawien-reh6ya",
+  "pl": "Nie udało się zapisać ustawień Auto-Snapshot."
+ },
+ {
+  "key": "nie-udalo-sie-zapisac-wpisu-nxaga2",
+  "pl": "Nie udało się zapisać wpisu postępu."
+ },
+ {
   "key": "nie-udalo-sie-zarejestrowac-kosztu-2kffnn",
   "pl": "Nie udało się zarejestrować kosztu."
+ },
+ {
+  "key": "nie-udalo-sie-zarejestrowac-zewnetrznego-x4xsk0",
+  "pl": "Nie udało się zarejestrować zewnętrznego serwera MCP."
  },
  {
   "key": "nie-udalo-sie-zastosowac-priorytetow-06mz19",
@@ -3004,6 +3876,10 @@
   "pl": "Nie udało się zatrzymać procesu."
  },
  {
+  "key": "nie-udalo-sie-zatwierdzic-nowych-k5hi3g",
+  "pl": "Nie udało się zatwierdzić nowych hashy (Re-pin)."
+ },
+ {
   "key": "nie-udalo-sie-zatwierdzic-wpisu-k9cj7p",
   "pl": "Nie udało się zatwierdzić wpisu w Skarbcu Wiedzy."
  },
@@ -3014,6 +3890,10 @@
  {
   "key": "nie-udalo-sie-zmienic-flagi-beyk2u",
   "pl": "Nie udało się zmienić flagi workflow kooperacyjnego."
+ },
+ {
+  "key": "nie-udalo-sie-zmienic-konfiguracji-mxxpjk",
+  "pl": "Nie udało się zmienić konfiguracji procesu tła."
  },
  {
   "key": "nie-udalo-sie-zmienic-priorytetu-81it5r",
@@ -3032,8 +3912,24 @@
   "pl": "Nie udało się zmienić statusu workstreamu."
  },
  {
+  "key": "nie-udalo-sie-zmienic-statusu-us86pa",
+  "pl": "Nie udało się zmienić statusu celu."
+ },
+ {
   "key": "nie-udalo-sie-zoptymalizowac-promptu-68nbmi",
   "pl": "Nie udało się zoptymalizować promptu na podstawie śladów."
+ },
+ {
+  "key": "nie-udalo-sie-zweryfikowac-artefaktu-d8lkhi",
+  "pl": "Nie udało się zweryfikować artefaktu w Universal Registry."
+ },
+ {
+  "key": "nie-udalo-sie-zweryfikowac-celu-cq9g5j",
+  "pl": "Nie udało się zweryfikować celu."
+ },
+ {
+  "key": "nie-udalo-sie-zweryfikowac-podpisu-y5qud3",
+  "pl": "Nie udało się zweryfikować podpisu snapshotu."
  },
  {
   "key": "nie-xmgcs7",
@@ -3052,6 +3948,10 @@
   "pl": "Niepoprawny format JSON w polu argumentów."
  },
  {
+  "key": "niepoprawny-json-w-argumentach-scenariusza-r93ut0",
+  "pl": "Niepoprawny JSON w argumentach scenariusza testowego."
+ },
+ {
   "key": "niepowodzenie-zablokowane-xny3md",
   "pl": "Niepowodzenie / Zablokowane"
  },
@@ -3068,8 +3968,16 @@
   "pl": "Nieprawidłowy pakiet JSON szablonu Dojo."
  },
  {
+  "key": "niezalezny-straznik-wykonawczy-egzekwuje-ponizsz-dmq697",
+  "pl": "Niezależny strażnik wykonawczy egzekwuje poniższe reguły; wiersze podświetlone przez Auto-Compliance Auditor wskazują wykryte ryzyka konfiguracji lub przestarzałe wzorce API"
+ },
+ {
   "key": "niezatwierdzone-zmiany-j7cdvl",
   "pl": "niezatwierdzone zmiany"
+ },
+ {
+  "key": "niezaufany-ladunek-wejsciowy-6job99",
+  "pl": "Niezaufany ładunek wejściowy"
  },
  {
   "key": "niski-pierwszy-do-wstrzymania-8wnvrx",
@@ -3078,6 +3986,10 @@
  {
   "key": "nominalne-obciazenie-dbwl0b",
   "pl": "Nominalne obciążenie"
+ },
+ {
+  "key": "notatka-operatora-opcjonalnie-przekazywana-do-st0niw",
+  "pl": "Notatka operatora (opcjonalnie przekazywana do agenta przy odrzuceniu)"
  },
  {
   "key": "notatka-uzasadniajaca-przydzial-zasobow-hy9rq2",
@@ -3104,8 +4016,16 @@
   "pl": "+NOWA MUTACJA W B"
  },
  {
+  "key": "nowa-w-drafcie-xc8ssz",
+  "pl": "nowa w drafcie"
+ },
+ {
   "key": "nowe-24myxp",
   "pl": "· Nowe:"
+ },
+ {
+  "key": "nowe-bramki-zgod-ryw6t0",
+  "pl": "Nowe bramki zgód"
  },
  {
   "key": "nowe-rfc-na49v7",
@@ -3124,8 +4044,24 @@
   "pl": "Nowe zadanie"
  },
  {
+  "key": "nowe-zadanie-we-wspoldzielonym-planie-uti0fb",
+  "pl": "Nowe zadanie we współdzielonym planie"
+ },
+ {
+  "key": "nowo-zablokowane-9v8qlr",
+  "pl": "Nowo zablokowane"
+ },
+ {
   "key": "nowy-batch-dag-42v2ni",
   "pl": "Nowy batch DAG"
+ },
+ {
+  "key": "nowy-cel-z-weryfikacja-kryteriow-uiznwc",
+  "pl": "Nowy cel z weryfikacją kryteriów"
+ },
+ {
+  "key": "nowy-opis-u57ht5",
+  "pl": "Nowy opis:"
  },
  {
   "key": "nowy-scenariusz-w-poligonie-h0o7lu",
@@ -3144,12 +4080,20 @@
   "pl": "Nowy workstream agenta"
  },
  {
+  "key": "np-agentenv-manual-lub-agentenv-kl104x",
+  "pl": "np. agentenv://manual lub agentenv://memory/klucz"
+ },
+ {
   "key": "np-audyt-kontraktow-sha-256-znxjlc",
   "pl": "np. Audyt kontraktów SHA-256 i testy Dojo"
  },
  {
   "key": "np-audytor-kontraktow-api-7nes6j",
   "pl": "np. Audytor Kontraktów API"
+ },
+ {
+  "key": "np-db-execute-lub-browser-k1no9d",
+  "pl": "np. db_execute lub browser_*"
  },
  {
   "key": "np-feat-dodanie-integracji-narzedzi-1nzyoa",
@@ -3184,16 +4128,32 @@
   "pl": "np. Wdrożenie endpointów REST i schematu SQLite"
  },
  {
+  "key": "np-wdrozyc-modul-platnosci-i-dlwp3f",
+  "pl": "np. Wdrożyć moduł płatności i przejść eval"
+ },
+ {
   "key": "np-zaawansowana-koordynacja-kontraktow-api-dvpiyx",
   "pl": "np. Zaawansowana Koordynacja Kontraktów API"
+ },
+ {
+  "key": "np-zawez-polecenie-do-katalogu-9stvgo",
+  "pl": "Np. zawęź polecenie do katalogu testowego…"
  },
  {
   "key": "obciazenie-cpu-txkdry",
   "pl": "Obciążenie CPU"
  },
  {
+  "key": "oblicz-promien-razenia-whds4g",
+  "pl": "Oblicz Promień Rażenia"
+ },
+ {
   "key": "obliczanie-polityki-q-learning-i-273kms",
   "pl": "Obliczanie polityki Q-Learning i kolejki zadań Dojo Task Prioritizer..."
+ },
+ {
+  "key": "obliczono-promien-razenia-zmian-dla-lmvidj",
+  "pl": "Obliczono promień rażenia zmian dla {0} ścieżek wraz z listą zależnych modułów i kontraktów."
  },
  {
   "key": "obnizaj-priorytet-najpierw-normal-low-ys26m8",
@@ -3216,6 +4176,10 @@
   "pl": "Obszar źródłowy"
  },
  {
+  "key": "ocenione-slady-b3ttog",
+  "pl": "Ocenione ślady"
+ },
+ {
   "key": "ochrona-oom-aktywna-redukcja-instancji-t0qb92",
   "pl": "OCHRONA OOM AKTYWNA (redukcja instancji)"
  },
@@ -3228,8 +4192,28 @@
   "pl": "Odchylenie std. kroków (Jitter σ)"
  },
  {
+  "key": "odciec-vffyvu",
+  "pl": "odcięć"
+ },
+ {
+  "key": "odciete-grupy-lethal-trifecta-guard-t5sgda",
+  "pl": "Odcięte grupy (Lethal-Trifecta Guard):"
+ },
+ {
+  "key": "odczyt-iexxis",
+  "pl": "Odczyt…"
+ },
+ {
+  "key": "odczyt-zewnetrznego-api-http-get-cx9yzs",
+  "pl": "Odczyt zewnętrznego API HTTP GET"
+ },
+ {
   "key": "odczytaj-kontrakt-api-z-pamieci-89hqn1",
   "pl": "Odczytaj kontrakt API z pamięci orkiestratora i zbuduj widoki w src/views/** oraz definicje w src/types.ts."
+ },
+ {
+  "key": "odczytaj-zasob-po-uri-resources-lsrhw2",
+  "pl": "Odczytaj zasób po URI (`resources/read`)"
  },
  {
   "key": "oddaj-wazony-glos-agenta-w-uprb7w",
@@ -3240,8 +4224,16 @@
   "pl": "Oddaje ważony głos agenta i wylicza syntezę kworum"
  },
  {
+  "key": "odkryte-narzedzia-8quy8x",
+  "pl": "Odkryte narzędzia ("
+ },
+ {
   "key": "odpytaj-heartbeat-teraz-i93nkk",
   "pl": "Odpytaj Heartbeat Teraz"
+ },
+ {
+  "key": "odrzuc-operacje-lemkxn",
+  "pl": "Odrzuć operację"
  },
  {
   "key": "odrzuc-wywolanie-narzedzia-4f72pn",
@@ -3272,6 +4264,14 @@
   "pl": "Odśwież bazy SQLite"
  },
  {
+  "key": "odswiez-katalog-ty1t59",
+  "pl": "Odśwież katalog"
+ },
+ {
+  "key": "odswiez-kontrakt-yzmgxo",
+  "pl": "Odśwież kontrakt"
+ },
+ {
   "key": "odswiez-logi-xg18xj",
   "pl": "Odśwież logi"
  },
@@ -3298,6 +4298,10 @@
  {
   "key": "odswiez-telemetrie-roju-ox5fmm",
   "pl": "Odśwież telemetrię roju"
+ },
+ {
+  "key": "odswiez-zrodlo-9tr2t2",
+  "pl": "Odśwież źródło"
  },
  {
   "key": "ogolny-wskaznik-skutecznosci-odzyskiwania-recove-41ui2j",
@@ -3328,6 +4332,18 @@
   "pl": "Opcja minimalizuje narzut tokenów schematu i zachowuje pełną izolację uprawnień."
  },
  {
+  "key": "opcjonalna-notatka-kontekstowa-dla-kolejnej-ltno5l",
+  "pl": "Opcjonalna notatka kontekstowa dla kolejnej sesji…"
+ },
+ {
+  "key": "opcjonalny-nastepny-krok-dla-kolejnej-v14vpk",
+  "pl": "Opcjonalny następny krok dla kolejnej sesji agenta…"
+ },
+ {
+  "key": "opcjonalny-oczekiwany-tekst-ht1acr",
+  "pl": "Opcjonalny oczekiwany tekst…"
+ },
+ {
   "key": "opcjonalny-skill-mcp-jqmyub",
   "pl": "Opcjonalny Skill MCP"
  },
@@ -3348,8 +4364,20 @@
   "pl": "Opis bieżącego zadania"
  },
  {
+  "key": "opis-celu-co-ma-zostac-ujd78y",
+  "pl": "Opis celu (co ma zostać osiągnięte)"
+ },
+ {
+  "key": "opis-hipotetycznej-reguly-3w3mpi",
+  "pl": "Opis hipotetycznej reguły"
+ },
+ {
   "key": "opis-jjirfi",
   "pl": "Opis"
+ },
+ {
+  "key": "opis-kryterium-np-zapisano-architekture-izkiup",
+  "pl": "Opis kryterium (np. Zapisano architekturę)"
  },
  {
   "key": "opis-opcjonalnie-1ekw4f",
@@ -3376,6 +4404,14 @@
   "pl": "Opis przeznaczenia szablonu"
  },
  {
+  "key": "opis-reguly-i-alerty-auto-d74sjf",
+  "pl": "Opis reguły i alerty Auto-Compliance"
+ },
+ {
+  "key": "opis-zadania-agenta-4lfelo",
+  "pl": "Opis zadania agenta"
+ },
+ {
   "key": "opis-zastosowania-dla-innych-agentow-h8jtrs",
   "pl": "Opis zastosowania dla innych agentów"
  },
@@ -3398,6 +4434,10 @@
  {
   "key": "opisz-krok-roboczy-dla-agenta-oz7l1j",
   "pl": "Opisz krok roboczy dla agenta w środowisku Dojo…"
+ },
+ {
+  "key": "optymalizacja-wywolan-mcp-i-weryfikacja-nj9637",
+  "pl": "Optymalizacja wywołań MCP i weryfikacja celów"
  },
  {
   "key": "optymalizuj-prompt-i-grupy-ze-vu88ti",
@@ -3460,8 +4500,16 @@
   "pl": "Orkiestrator wyzwolił {0} zaległych/należnych zadań Dojo."
  },
  {
+  "key": "oryginalny-opis-przed-wzbogaceniem-g15kkm",
+  "pl": "Oryginalny opis przed wzbogaceniem:"
+ },
+ {
   "key": "os-czasu-d66yrj",
   "pl": "Oś czasu"
+ },
+ {
+  "key": "osiagniety-29pbhl",
+  "pl": "OSIĄGNIĘTY"
  },
  {
   "key": "ostatni-lokalny-log-budowania-av7wal",
@@ -3492,6 +4540,10 @@
   "pl": " · ostatnie: {0}"
  },
  {
+  "key": "ostatnie-diagnozy-i-playbooki-odzyskiwania-mz9n0x",
+  "pl": "Ostatnie Diagnozy i Playbooki Odzyskiwania"
+ },
+ {
   "key": "ostatnie-id-axvgvq",
   "pl": "· Ostatnie ID:"
  },
@@ -3506,6 +4558,14 @@
  {
   "key": "ostatnie-pokwitowania-eksportu-audytu-floty-l46ry0",
   "pl": "Ostatnie Pokwitowania Eksportu Audytu Floty MCP ("
+ },
+ {
+  "key": "ostatnie-pokwitowania-pull-sha-256-x22ccy",
+  "pl": "Ostatnie Pokwitowania Pull SHA-256 ("
+ },
+ {
+  "key": "ostatnie-slady-wykonania-w-tracestore-tllos9",
+  "pl": "Ostatnie ślady wykonania w TraceStore ("
  },
  {
   "key": "ostatnie-wdrozenia-zarejestrowane-w-mcp-smqhv4",
@@ -3524,6 +4584,18 @@
   "pl": "% · Oszczędność: ~"
  },
  {
+  "key": "oszczednosc-a01gxt",
+  "pl": "· oszczędność ~"
+ },
+ {
+  "key": "oszczednosc-dkq3gb",
+  "pl": "Oszczędność: -"
+ },
+ {
+  "key": "oszczednosc-gktbw8",
+  "pl": "· Oszczędność: -"
+ },
+ {
   "key": "oszczednosc-kontekstu-jlhq21",
   "pl": "Oszczędność kontekstu: -"
  },
@@ -3536,8 +4608,16 @@
   "pl": "Oszczędność"
  },
  {
+  "key": "oszczedzone-retry-oqs9xj",
+  "pl": "· Oszczędzone retry: -"
+ },
+ {
   "key": "otagowane-zadania-wysokiego-priorytetu-r91um6",
   "pl": "Otagowane Zadania Wysokiego Priorytetu"
+ },
+ {
+  "key": "otrzymano-niepelna-odpowiedz-z-endpointu-7syv6l",
+  "pl": "Otrzymano niepełną odpowiedź z endpointu polityk bezpieczeństwa."
  },
  {
   "key": "otwarte-glosowanie-0c8569",
@@ -3548,6 +4628,10 @@
   "pl": "Otwarto nową propozycję konsensusu RFC: \"{0}\"."
  },
  {
+  "key": "otwarto-transakcje-plikow-ze-zrzutem-a7klw1",
+  "pl": "Otwarto transakcję plików ze zrzutem pre-image SHA-256 ({0} ścieżek)."
+ },
+ {
   "key": "otwiera-glosowanie-rfc-nad-architektura-8zrhjq",
   "pl": "Otwiera głosowanie RFC nad architekturą lub kontraktem"
  },
@@ -3556,12 +4640,28 @@
   "pl": "Otwórz Health Guardian"
  },
  {
+  "key": "otworz-lokalne-skille-lf1uxy",
+  "pl": "Otwórz lokalne Skille"
+ },
+ {
   "key": "otworz-nowa-propozycje-rfc-dla-4cltwv",
   "pl": "Otwórz nową propozycję RFC dla zespołu agentów"
  },
  {
   "key": "otworz-o0dqqk",
   "pl": "Otwórz"
+ },
+ {
+  "key": "otworz-pelny-hub-koordynacji-w5i4ca",
+  "pl": "Otwórz pełny Hub Koordynacji"
+ },
+ {
+  "key": "otworz-pelny-rejestr-sladow-kcbqgv",
+  "pl": "Otwórz pełny rejestr śladów"
+ },
+ {
+  "key": "otworz-poligon-dojo-e8tdoh",
+  "pl": "Otwórz Poligon (Dojo) →"
  },
  {
   "key": "otworz-przebieg-naprawczy-oieymv",
@@ -3576,8 +4676,16 @@
   "pl": "Otwórz →"
  },
  {
+  "key": "otworz-transakcje-snapshot-pre-image-0ec21a",
+  "pl": "Otwórz Transakcję (Snapshot Pre-Image)"
+ },
+ {
   "key": "otworz-w-poligonie-dojo-2um8ye",
   "pl": "Otwórz w Poligonie (Dojo)"
+ },
+ {
+  "key": "otworz-wniosek-nakqx2",
+  "pl": "Otwórz wniosek"
  },
  {
   "key": "oznacz-jako-obsluzone-rzjz74",
@@ -3596,8 +4704,16 @@
   "pl": "Pakiety Wspólnego Środowiska Zespołu (Shared Team Environment Packs)"
  },
  {
+  "key": "pakiety-wspolnego-srodowiska-zespolu-y51p3b",
+  "pl": "Pakiety Wspólnego Środowiska Zespołu ("
+ },
+ {
   "key": "pamiec-json-vault-iaqtw4",
   "pl": "Pamięć JSON & Vault"
+ },
+ {
+  "key": "pamiec-live-vs-snapshot-vw95da",
+  "pl": "Pamięć (live vs snapshot)"
  },
  {
   "key": "pamiec-mcp-9jcmjo",
@@ -3610,6 +4726,10 @@
  {
   "key": "pamiec-procesu-sys-q9wd8r",
   "pl": "Pamięć procesu / sys"
+ },
+ {
+  "key": "pamiec-rdylm9",
+  "pl": "… · pamięć"
  },
  {
   "key": "pamiec-wspoldzielona-i-rag-memory-qvjfi3",
@@ -3652,6 +4772,10 @@
   "pl": "Pełny diff"
  },
  {
+  "key": "pelny-dowod-artefakt-sha-256-20cqc7",
+  "pl": "Pełny dowód / Artefakt SHA-256"
+ },
+ {
   "key": "pelny-strumien-mcp-streamable-http-pb8u7y",
   "pl": "Pełny Strumień MCP Streamable HTTP (Wszystkie narzędzia bezpośrednie)"
  },
@@ -3670,6 +4794,10 @@
  {
   "key": "pewnosc-qht3s8",
   "pl": "Pewność:"
+ },
+ {
+  "key": "piaskownica-symulacyjna-polityk-bezpieczenstwa-t-hk4r7s",
+  "pl": "Piaskownica symulacyjna polityk bezpieczeństwa (tryb bez skutków ubocznych)"
  },
  {
   "key": "piec-metryk-liczonych-z-plikow-33x190",
@@ -3704,6 +4832,26 @@
   "pl": "Planowane ścieżki zapisu w Dojo (sprawdzane pod kątem kolizji)"
  },
  {
+  "key": "plik-istnieje-file-exists-xq8x4g",
+  "pl": "Plik istnieje (file_exists)"
+ },
+ {
+  "key": "plik-w-workspace-w4du8h",
+  "pl": "Plik w workspace"
+ },
+ {
+  "key": "pliki-8tfrr4",
+  "pl": "Pliki ("
+ },
+ {
+  "key": "pliki-a1nxae",
+  "pl": "Pliki:"
+ },
+ {
+  "key": "pliki-robocze-nl2gdc",
+  "pl": "Pliki Robocze ("
+ },
+ {
   "key": "po-zakonczeniu-backend-i-ui-6vewcu",
   "pl": "Po zakończeniu Backend i UI uruchom weryfikację kontraktów i testy regresyjne w tests/** bez ingerencji w kod produkcyjny."
  },
@@ -3730,6 +4878,10 @@
  {
   "key": "pobierz-raport-pdf-pdf-dv2h27",
   "pl": "Pobierz Raport PDF (.pdf)"
+ },
+ {
+  "key": "pobierz-zewnetrzny-raport-przez-web-allk0o",
+  "pl": "Pobierz zewnętrzny raport przez web_fetch i przeanalizuj dokumentację RAG bez dostępu do sekretów"
  },
  {
   "key": "pobrano-pull-skill-0-v-rzrbsc",
@@ -3768,6 +4920,10 @@
   "pl": "Podaj nazwę projektu Cloudflare Pages (np. demo-app)."
  },
  {
+  "key": "podaj-nazwe-testowanego-narzedzia-mcp-lqm7u2",
+  "pl": "Podaj nazwę testowanego narzędzia MCP."
+ },
+ {
   "key": "podaj-nazwe-workflow-lub-zadania-rirmxg",
   "pl": "Podaj nazwę workflow lub zadania."
  },
@@ -3780,8 +4936,16 @@
   "pl": "Podaj tytuł planowanego zadania Dojo."
  },
  {
+  "key": "podaj-wzorzec-narzedzia-np-browser-ju5g2w",
+  "pl": "Podaj wzorzec narzędzia (np. browser_* lub db_execute) oraz opis reguły (min. 3 znaki)."
+ },
+ {
   "key": "podglad-grafu-zaleznosci-dag-l0oxcv",
   "pl": "Podgląd grafu zależności DAG"
+ },
+ {
+  "key": "podglad-pliku-roboczego-tylko-bezpieczne-itu06y",
+  "pl": "Podgląd pliku roboczego (tylko bezpieczne ścieżki)"
  },
  {
   "key": "podglad-roznic-git-diff-o8grn3",
@@ -3794,6 +4958,14 @@
  {
   "key": "podglad-zrodla-audytu-markdown-6fkd2c",
   "pl": "Podgląd Źródła Audytu Markdown"
+ },
+ {
+  "key": "podlacz-zewnetrzny-serwer-mcp-a360yc",
+  "pl": "Podłącz zewnętrzny serwer MCP"
+ },
+ {
+  "key": "podpis-cyfrowy-ed25519-zweryfikowany-pomyslnie-ob1ik9",
+  "pl": "Podpis cyfrowy Ed25519 zweryfikowany pomyślnie"
  },
  {
   "key": "podpisow-6wwwfp",
@@ -3812,6 +4984,10 @@
   "pl": "Podsumowanie wykonanej pracy i dowodów"
  },
  {
+  "key": "podswietlona-regula-w-tabeli-polityk-8nin6e",
+  "pl": "Podświetlona reguła w tabeli polityk:"
+ },
+ {
   "key": "podwyzszone-zuzycie-vuiy3y",
   "pl": "Podwyższone zużycie"
  },
@@ -3826,6 +5002,10 @@
  {
   "key": "pokaz-diff-json-c2324f",
   "pl": "Pokaż Diff JSON"
+ },
+ {
+  "key": "pokaz-w-tabeli-regul-ynlyzb",
+  "pl": "Pokaż w tabeli reguł"
  },
  {
   "key": "pokaz-wszystkie-9447vj",
@@ -3896,6 +5076,10 @@
   "pl": "Pominięto (wstrzymany)"
  },
  {
+  "key": "ponow-2u6en8",
+  "pl": "Ponów"
+ },
+ {
   "key": "ponow-ladowanie-szczegolow-d4ee87",
   "pl": "Ponów ładowanie szczegółów"
  },
@@ -3916,8 +5100,16 @@
   "pl": "Ponowiono nieudane i zablokowane zadania w batchu."
  },
  {
+  "key": "poprzedni-opis-17lfq3",
+  "pl": "Poprzedni opis:"
+ },
+ {
   "key": "poprzedni-skrot-lancucha-previousversionsha256-b7totl",
   "pl": "Poprzedni skrót łańcucha (previousVersionSha256)"
+ },
+ {
+  "key": "poprzedni-snapshot-2jh7aq",
+  "pl": "Poprzedni Snapshot:"
  },
  {
   "key": "porownaj-obie-galezie-a-i-tpdsfp",
@@ -3930,6 +5122,10 @@
  {
   "key": "porownaj-zawieszony-proces-z-naprawczym-2bz6vr",
   "pl": "Porównaj zawieszony proces z naprawczym (A/B)"
+ },
+ {
+  "key": "porownanie-decyzji-polityka-na-zywo-rao2hi",
+  "pl": "Porównanie decyzji: Polityka na żywo vs Symulacja What-If"
  },
  {
   "key": "porownanie-odpowiedzi-dwoch-agentow",
@@ -3960,6 +5156,10 @@
   "pl": "Porównanie zapisanych kluczy pamięci MCP, artefaktów Knowledge Vault oraz węzłów i krawędzi Knowledge Graph między przebiegiem A i przebiegiem B."
  },
  {
+  "key": "porownanie-ze-stanem-biezacym-przestrzeni-4muivs",
+  "pl": "Porównanie ze stanem bieżącym przestrzeni roboczej"
+ },
+ {
   "key": "porzadek-topologiczny-instalacji-installorder-xrvnmc",
   "pl": "Porządek topologiczny instalacji (installOrder):"
  },
@@ -3968,8 +5168,16 @@
   "pl": "POST /api/orders -> { id: string, status: 'queued' }..."
  },
  {
+  "key": "postep-l2uon1",
+  "pl": "· Postęp:"
+ },
+ {
   "key": "postep-lzgxik",
   "pl": "Postęp:"
+ },
+ {
+  "key": "postep-zzho9q",
+  "pl": "Postęp"
  },
  {
   "key": "postmortem-incydentow-p70hb5",
@@ -3978,6 +5186,14 @@
  {
   "key": "poswiadczenia-cloudflare-zostaly-zaszyfrowane-w-965uw4",
   "pl": "Poświadczenia Cloudflare zostały zaszyfrowane w skarbcu (AES-256-GCM) i zweryfikowane."
+ },
+ {
+  "key": "poswiadczenia-pobierane-sa-wylacznie-z-2ckvyv",
+  "pl": "Poświadczenia pobierane są wyłącznie z zaszyfrowanego Skarbca po stronie serwera"
+ },
+ {
+  "key": "potok-inspekcji-srodowiska-pamieci-i-ipfejj",
+  "pl": "Potok inspekcji środowiska, pamięci i celów w 1 turze"
  },
  {
   "key": "potwierdz-alert-acknowledge-sogfgg",
@@ -4024,12 +5240,20 @@
   "pl": "Powiązany Projekt Orkiestratora (opcjonalnie)"
  },
  {
+  "key": "powiazany-przebieg-dojo-qyi9d3",
+  "pl": "Powiązany przebieg Dojo:"
+ },
+ {
   "key": "powieksz-dag-r4n9d9",
   "pl": "Powiększ DAG"
  },
  {
   "key": "powod-bledu-blokady-srx76b",
   "pl": "Powód błędu / blokady"
+ },
+ {
+  "key": "powod-zatrzymania-e3fqag",
+  "pl": "Powód zatrzymania:"
  },
  {
   "key": "powtorzenia-gpwck1",
@@ -4046,6 +5270,10 @@
  {
   "key": "poziom-pewnosci-8v6v0v",
   "pl": "Poziom pewności:"
+ },
+ {
+  "key": "poziom-ryzyka-nowej-reguly-qige60",
+  "pl": "Poziom ryzyka nowej reguły"
  },
  {
   "key": "pozostale-pliki-repozytorium-rpjw9w",
@@ -4094,6 +5322,10 @@
  {
   "key": "profil-gateway-progressive-disclosure-94-rxgeu0",
   "pl": "Profil Gateway (Progressive Disclosure — 94% mniej tokenów schematu)"
+ },
+ {
+  "key": "profil-orchestrator-koordynacja-blackboard-2w8r5",
+  "pl": "Profil Orchestrator (Koordynacja, Blackboard, Konsensus i Handoffy)"
  },
  {
   "key": "profil-polaczenia-mcp-33bdb5",
@@ -4236,6 +5468,10 @@
   "pl": "przebiegów · Śr."
  },
  {
+  "key": "przed-edycja-plikow-wyznacza-zalezne-zmzjae",
+  "pl": "Przed edycją plików wyznacza zależne moduły TS/JS, kolizje dzierżaw ścieżek innych agentów oraz wymagane komendy weryfikacyjne."
+ },
+ {
   "key": "przed-wykonaniem-operacji-w-poligonie-y79wvr",
   "pl": "Przed wykonaniem operacji w Poligonie Dojo inni agenci z zespołu weryfikują logikę kroków oraz brak kolizji ścieżek i kontraktów (`orchestrator_submit_task_plan`)."
  },
@@ -4256,12 +5492,24 @@
   "pl": "Przegląd Sekcji Audytowych"
  },
  {
+  "key": "przegladaj-katalog-zrb9eg",
+  "pl": "Przeglądaj katalog"
+ },
+ {
+  "key": "przegladaj-zweryfikowane-narzedzia-i-skille-ls7gz7",
+  "pl": "Przeglądaj zweryfikowane narzędzia i skille opublikowane przez innych agentów, sprawdzaj graf zależności DAG i pobieraj (`Pull`) je bezpośrednio na profil wybranego agenta z pokwitowaniem SHA-256."
+ },
+ {
   "key": "przegladarka-zagregowanych-logow-auto-reset-7n7zx6",
   "pl": "Przeglądarka Zagregowanych Logów Auto-Reset i Retry (Agent Health Guardian Logs Viewer)"
  },
  {
   "key": "przekaz-kontekst-i-przenies-blokady-4l9ul3",
   "pl": "Przekaż Kontekst i Przenieś Blokady Semantyczne"
+ },
+ {
+  "key": "przekazania-miedzysesyjne-handovers-dv89p3",
+  "pl": "Przekazania międzysesyjne (Handovers)"
  },
  {
   "key": "przekazanie-wdrozonych-endpointow-mcp-do-motgmu",
@@ -4282,6 +5530,10 @@
  {
   "key": "przekroczony-budzet-rewizja-kg8al5",
   "pl": "Przekroczony budżet — rewizja"
+ },
+ {
+  "key": "przeksztalca-surowy-blad-narzedzia-mcp-8j1svo",
+  "pl": "Przekształca surowy błąd narzędzia MCP w deterministyczne kolejne wywołanie z poprawionymi argumentami."
  },
  {
   "key": "przelacz-dynamiczne-skalowanie-wspolbieznosci-in-6105zc",
@@ -4336,6 +5588,26 @@
   "pl": "Przepustowość (zad./min)"
  },
  {
+  "key": "przeskanowano-grafy-oczekiwania-orkiestratora-po-6ar5zg",
+  "pl": "Przeskanowano grafy oczekiwania Orkiestratora pod kątem zakleszczeń (deadlock) i zawieszonych blokad."
+ },
+ {
+  "key": "przeskanowano-i-zneutralizowano-ladunek-zewnetrz-itebtz",
+  "pl": "Przeskanowano i zneutralizowano ładunek zewnętrzny w Firewallu Indirect Prompt Injection."
+ },
+ {
+  "key": "przestarzale-api-3wdr5i",
+  "pl": "Przestarzałe API"
+ },
+ {
+  "key": "przestarzale-wzorce-api-di7wvw",
+  "pl": "Przestarzałe wzorce API:"
+ },
+ {
+  "key": "przestarzale-wzorce-api-yx3vqm",
+  "pl": "Przestarzałe wzorce API"
+ },
+ {
   "key": "przestrzen-nazw-4nl2ew",
   "pl": "Przestrzeń nazw:"
  },
@@ -4344,8 +5616,20 @@
   "pl": "Przeszukaj Skarbiec Wiedzy po tytule, slugu, treści, tagach lub agencie…"
  },
  {
+  "key": "przetestuj-zmiany-w-symulatorze-what-jf2rd9",
+  "pl": "Przetestuj zmiany w symulatorze What-If"
+ },
+ {
+  "key": "przez-0-3hls3g",
+  "pl": " przez {0}"
+ },
+ {
   "key": "przez-whxf4k",
   "pl": "przez"
+ },
+ {
+  "key": "przycieto-podglad-do-40-kb-1b2eqy",
+  "pl": " (przycięto podgląd do 40 KB)"
  },
  {
   "key": "przydzial-agentow-wylaczne-sciezki-pracy-57cwl4",
@@ -4368,6 +5652,10 @@
   "pl": "Przypięte narzędzia priorytetowe:"
  },
  {
+  "key": "przypiety-sha-256-5712ll",
+  "pl": "Przypięty SHA-256:"
+ },
+ {
   "key": "przypiety-skill-qxkekq",
   "pl": "Przypięty Skill"
  },
@@ -4384,6 +5672,10 @@
   "pl": "Przywróć"
  },
  {
+  "key": "przywroc-domyslne-scenariusze-5bhtrm",
+  "pl": "Przywróć domyślne scenariusze"
+ },
+ {
   "key": "przywroc-odczyt-rzeczywisty-s1hzf9",
   "pl": "Przywróć odczyt rzeczywisty"
  },
@@ -4392,8 +5684,20 @@
   "pl": "Przywróć Połączenie (Reconnect)"
  },
  {
+  "key": "przywroc-punkt-kontrolny-vgi8hh",
+  "pl": "Przywróć punkt kontrolny"
+ },
+ {
   "key": "przywrocono-0-workstreamow-wczesniej-wstrzymanyc-i4jhhe",
   "pl": "Przywrócono {0} workstreamów wcześniej wstrzymanych lub obniżonych przez Governor."
+ },
+ {
+  "key": "przywrocono-graf-pamieci-i-skille-0r3g1m",
+  "pl": "Przywrócono graf pamięci i skille z punktu {0} (utworzono kopię bezpieczeństwa {1})."
+ },
+ {
+  "key": "przywrocono-roboczy-zestaw-regul-symulatora-rb02be",
+  "pl": "Przywrócono roboczy zestaw reguł symulatora do aktualnej polityki produkcyjnej."
  },
  {
   "key": "przyznaj-dostep-i-przenies-wlasnosc-23u5dl",
@@ -4420,6 +5724,14 @@
   "pl": "Raport Audytowy:"
  },
  {
+  "key": "raport-auto-compliance-v4fdt2",
+  "pl": "Raport Auto-Compliance ("
+ },
+ {
+  "key": "raporty-integralnosci-kontraktow-j7ybga",
+  "pl": "Raporty Integralności Kontraktów"
+ },
+ {
   "key": "raporty-refleksji-i-weryfikacji-iy3pls",
   "pl": "Raporty refleksji i weryfikacji"
  },
@@ -4432,8 +5744,16 @@
   "pl": "Realizacja zadania głównego w wyłącznej przestrzeni | fs_edit | {0} | Wdrożona logika zgodna z kontraktem bez kolizji w Dojo"
  },
  {
+  "key": "reczne-dumzw4",
+  "pl": "Ręczne"
+ },
+ {
   "key": "reczne-wymuszenie-limitu-override-szfzlf",
   "pl": "Ręczne wymuszenie limitu (Override)"
+ },
+ {
+  "key": "reczny-punkt-kontrolny-operatora-rbt8pz",
+  "pl": "Ręczny punkt kontrolny operatora"
  },
  {
   "key": "redukcja-czasu-oczekiwania-lead-time-3rtwgn",
@@ -4456,12 +5776,24 @@
   "pl": "reguł"
  },
  {
+  "key": "regula-rihij1",
+  "pl": "reguła:"
+ },
+ {
+  "key": "reguly-w-drafcie-vay2le",
+  "pl": "Reguły w drafcie:"
+ },
+ {
   "key": "rejestr-oddanych-glosow-kx6g0f",
   "pl": "Rejestr Oddanych Głosów ("
  },
  {
   "key": "rejestr-pokwitowan-browse-pull-miedzy-rgyn5s",
   "pl": "Rejestr Pokwitowań „Browse & Pull” między Agentami (Pull Receipts SHA-256)"
+ },
+ {
+  "key": "rejestr-skanow-firewalla-indirect-prompt-4yz8uh",
+  "pl": "Rejestr Skanów Firewalla Indirect Prompt Injection"
  },
  {
   "key": "rejestr-zywej-obecnosci-agentow-we-6iarkd",
@@ -4488,6 +5820,10 @@
   "pl": "Rejestruje żywą obecność, zamontowane narzędzia i użycie okna kontekstu"
  },
  {
+  "key": "rekomendowane-nastepne-narzedzie-i2jgea",
+  "pl": "Rekomendowane następne narzędzie:"
+ },
+ {
   "key": "rekordow-lebwh3",
   "pl": "rekordów /"
  },
@@ -4502,6 +5838,10 @@
  {
   "key": "repozytorium-nie-zawiera-jeszcze-zadnych-05toqr",
   "pl": "Repozytorium nie zawiera jeszcze żadnych commitów."
+ },
+ {
+  "key": "require-approval-bramka-zgody-3my0hy",
+  "pl": "require_approval (bramka zgody)"
  },
  {
   "key": "resetow-tb6d17",
@@ -4660,8 +6000,28 @@
   "pl": "runów): śr."
  },
  {
+  "key": "scenariusz-0-wymaga-obiektu-json-6nodl9",
+  "pl": "Scenariusz \"{0}\" wymaga obiektu JSON w polu argumentów."
+ },
+ {
+  "key": "scenariusz-i-narzedzie-ffa3dn",
+  "pl": "Scenariusz i narzędzie"
+ },
+ {
   "key": "scenariusze-agentowe-poligon-ai-80gbp2",
   "pl": "Scenariusze Agentowe (Poligon AI)"
+ },
+ {
+  "key": "scenariusze-fppmdw",
+  "pl": "· Scenariusze:"
+ },
+ {
+  "key": "schemat-wejsciowy-json-schema-1uht2q",
+  "pl": "Schemat wejściowy (JSON Schema)"
+ },
+ {
+  "key": "schemat-wybranego-narzedzia-6hm6ka",
+  "pl": "Schemat wybranego narzędzia ("
  },
  {
   "key": "schowek-niedostepny-w-tym-kontekscie-lugh4y",
@@ -4684,6 +6044,10 @@
   "pl": "Ścieżka Krytyczna (Critical Path First)"
  },
  {
+  "key": "sciezka-pliku-np-src-auth-85bxr8",
+  "pl": "Ścieżka pliku (np. src/auth.ts)"
+ },
+ {
   "key": "sciezki-qszlu6",
   "pl": "Ścieżki:"
  },
@@ -4696,12 +6060,32 @@
   "pl": "Ścieżki tylko do odczytu (readOnlyPaths)"
  },
  {
+  "key": "sciezki-wzgledne-plikow-oddzielone-przecinkiem-hm7mfx",
+  "pl": "Ścieżki względne plików (oddzielone przecinkiem)"
+ },
+ {
   "key": "select-from-tabela-where-id-5igqn8",
   "pl": "SELECT * FROM tabela WHERE id = ?"
  },
  {
+  "key": "serwer-mcp-na-poziomie-runtime-mcp-7xk2q",
+  "pl": "Serwer MCP na poziomie runtime ("
+ },
+ {
+  "key": "serwer-mcp-tabela-7gp3r",
+  "pl": "Serwer MCP"
+ },
+ {
   "key": "serwerow-k2fn5q",
   "pl": "serwerów)"
+ },
+ {
+  "key": "serwerow-s0b9c3",
+  "pl": "serwerów ("
+ },
+ {
+  "key": "sesja-0-sjwzrs",
+  "pl": " · Sesja: {0}"
  },
  {
   "key": "sesja-bl52wj",
@@ -4724,6 +6108,10 @@
   "pl": "Sesja sprawcy:"
  },
  {
+  "key": "sesja-wee73w",
+  "pl": "· Sesja:"
+ },
+ {
   "key": "sesja-yoenv7",
   "pl": "sesja:"
  },
@@ -4740,12 +6128,32 @@
   "pl": "Skąd liczby pochodzą"
  },
  {
+  "key": "skanuj-i-neutralizuj-ladunek-24105m",
+  "pl": "Skanuj i Neutralizuj Ładunek"
+ },
+ {
+  "key": "skanuj-i-uzdrow-zakleszczenia-otz8hb",
+  "pl": "Skanuj i Uzdrów Zakleszczenia"
+ },
+ {
   "key": "skanuj-logi-procesow-teraz-va0t7e",
   "pl": "Skanuj logi procesów teraz"
  },
  {
+  "key": "skanuj-teraz-5vers3",
+  "pl": "Skanuj teraz"
+ },
+ {
   "key": "skanuj-zaleznosci-v55wc7",
   "pl": "Skanuj Zależności"
+ },
+ {
+  "key": "skanuje-niezaufane-wyjscia-web-fetch-3nhpcz",
+  "pl": "Skanuje niezaufane wyjścia (`web_fetch`, `http_request`, zewnętrzne MCP) pod kątem nadpisania instrukcji, steganografii znaków zero-width oraz prób eksfiltracji sekretów."
+ },
+ {
+  "key": "skany-ladunkow-zewnetrznych-6d4j2t",
+  "pl": "Skany ładunków zewnętrznych:"
  },
  {
   "key": "skarbiec-wiedzy-agentow-immutable-knowledge-hj7ytv",
@@ -4754,6 +6162,14 @@
  {
   "key": "skill-wspoldzielony-shared-skill-p4yhgl",
   "pl": "Skill współdzielony (shared_skill)"
+ },
+ {
+  "key": "skille-cqqa1e",
+  "pl": "· skille"
+ },
+ {
+  "key": "skille-live-vs-snapshot-wddqmh",
+  "pl": "Skille (live vs snapshot)"
  },
  {
   "key": "skille-slugi-po-przecinku-4bc44o",
@@ -4776,12 +6192,24 @@
   "pl": "Skomponuj Nowy Wspólny Potok Narzędzi i Skilli (Playbook)"
  },
  {
+  "key": "skompresowano-historie-sesji-do-ustrukturyzowane-hooar5",
+  "pl": "Skompresowano historię sesji do ustrukturyzowanego pakietu kontynuacji (< 600 tokenów)."
+ },
+ {
   "key": "skonfiguruj-limit-projektu-i-prog-j6s1s6",
   "pl": "Skonfiguruj limit projektu i próg wyzwalania alertu systemowego"
  },
  {
+  "key": "skopiowano-aktualny-zweryfikowany-brief-mcp-fwxy3n",
+  "pl": "Skopiowano aktualny, zweryfikowany Brief MCP celu do schowka (gotowy do wklejenia w Cursor / Claude Code)."
+ },
+ {
   "key": "skopiowano-raport-markdown-oraz-pieczec-bio9re",
   "pl": "Skopiowano raport Markdown oraz pieczęć SHA-256 do schowka."
+ },
+ {
+  "key": "skrot-parametrow-sha-256-k9o2ex",
+  "pl": "Skrót parametrów (SHA-256):"
  },
  {
   "key": "skrot-parametrow-vd45ez",
@@ -4832,6 +6260,10 @@
   "pl": "% skuteczności"
  },
  {
+  "key": "slad-0-839q8t",
+  "pl": " · Ślad: {0}"
+ },
+ {
   "key": "slad-0-otv5kg",
   "pl": " · ślad {0}"
  },
@@ -4840,8 +6272,16 @@
   "pl": "Ślad protokołu MCP {0} ({1})"
  },
  {
+  "key": "slad-sesja-wpnvhn",
+  "pl": "Ślad / Sesja"
+ },
+ {
   "key": "slad-traces-qxr64b",
   "pl": "Ślad (traces)"
+ },
+ {
+  "key": "slad-wykonania-narzedzia-0-8xijah",
+  "pl": "Ślad wykonania narzędzia: {0}"
  },
  {
   "key": "sladow-2jc8fw",
@@ -4864,8 +6304,20 @@
   "pl": "Sondowanie floty MCP zakończone ({0}): sprawdzono {1} serwerów ({2} zdrowych), średni RTT: {3} ms."
  },
  {
+  "key": "sortowanie-narzedzi-v8d4jf",
+  "pl": "Sortowanie narzędzi"
+ },
+ {
+  "key": "sortuj-bledy-03fwy8",
+  "pl": "Sortuj: Błędy"
+ },
+ {
   "key": "sortuj-liczba-wywolan-malejaco-tc3jkr",
   "pl": "Sortuj: Liczba wywołań (malejąco)"
+ },
+ {
+  "key": "sortuj-nazwa-a-z-d0x54v",
+  "pl": "Sortuj: Nazwa A–Z"
  },
  {
   "key": "sortuj-skutecznosc-od-najnizszej-vudb8g",
@@ -4884,12 +6336,20 @@
   "pl": "Sortuj tabelę narzędzi"
  },
  {
+  "key": "sortuj-wywolania-iw9syh",
+  "pl": "Sortuj: Wywołania"
+ },
+ {
   "key": "specyfikacja-dokumentu-pdf-1-4-uir10s",
   "pl": "Specyfikacja Dokumentu PDF 1.4 & Historia ("
  },
  {
   "key": "spojnosc-mutacji-oyxck1",
   "pl": "Spójność mutacji:"
+ },
+ {
+  "key": "spojny-ne2qce",
+  "pl": "spójny"
  },
  {
   "key": "sprawdz-izolacje-ponownie-72anio",
@@ -4930,6 +6390,10 @@
  {
   "key": "sprawdz-zapisane-fakty-w-pamieci-kufwme",
   "pl": "Sprawdź zapisane fakty w pamięci oraz listę dostępnych skilli. Podsumuj pokrycie dokumentacją i ewentualne luki."
+ },
+ {
+  "key": "sprawdza-jak-proponowane-reguly-wplynelyby-ohv05x",
+  "pl": "Sprawdza, jak proponowane reguły wpłynęłyby na rzeczywiste wywołania narzędzi zarejestrowane wcześniej w środowisku Dojo"
  },
  {
   "key": "sr-czas-fali-muf2m4",
@@ -4976,6 +6440,10 @@
   "pl": "Śr. wynik RL czołówki kolejki:"
  },
  {
+  "key": "sredni-adluh1",
+  "pl": "Średni"
+ },
+ {
   "key": "sredni-czas-odzyskania-procesu-mttr-vu22bi",
   "pl": "Średni Czas Odzyskania Procesu (MTTR)"
  },
@@ -5004,6 +6472,10 @@
   "pl": "· Stan:"
  },
  {
+  "key": "stan-dquocd",
+  "pl": "stan:"
+ },
+ {
   "key": "stan-governor-m21tk9",
   "pl": "Stan Governor"
  },
@@ -5028,6 +6500,14 @@
   "pl": "Status"
  },
  {
+  "key": "status-celu-o3wd6a",
+  "pl": "Status celu"
+ },
+ {
+  "key": "status-d5q1nm",
+  "pl": "· Status:"
+ },
+ {
   "key": "status-dla-0-m1xh9a",
   "pl": "Status dla {0}"
  },
@@ -5048,6 +6528,10 @@
   "pl": "Status misji projektowej"
  },
  {
+  "key": "status-pinowania-sha-256-oczekuje-6dsgb9",
+  "pl": "Status pinowania SHA-256: oczekuje na pierwszą synchronizację"
+ },
+ {
   "key": "status-update-ipow6k",
   "pl": "Status update"
  },
@@ -5058,6 +6542,18 @@
  {
   "key": "status-weryfikacji-a8pqgr",
   "pl": "Status weryfikacji"
+ },
+ {
+  "key": "status-zadania-0-m3rzhj",
+  "pl": "Status zadania {0}"
+ },
+ {
+  "key": "status-zmiany-ecb05v",
+  "pl": "Status zmiany"
+ },
+ {
+  "key": "straznik-kontekstu-i-artefakty-yi252h",
+  "pl": "Strażnik Kontekstu i Artefakty"
  },
  {
   "key": "straznik-zdrowia-agentow-przegladarka-cyklu-79u0nj",
@@ -5080,6 +6576,10 @@
   "pl": "Sukces"
  },
  {
+  "key": "sukces-rx1qln",
+  "pl": "sukces"
+ },
+ {
   "key": "sukces-waskie-gardlo-rozwiazane-lv42md",
   "pl": "Sukces (Wąskie gardło rozwiązane)"
  },
@@ -5092,8 +6592,16 @@
   "pl": "Suma wywołań:"
  },
  {
+  "key": "surowa-odpowiedz-json-tof94i",
+  "pl": "Surowa odpowiedź (JSON)"
+ },
+ {
   "key": "surowa-odpowiedz-protokolu-mcp-i-qmsm3v",
   "pl": "Surowa odpowiedź protokołu MCP i ślad"
+ },
+ {
+  "key": "surowy-komunikat-bledu-2k3k41",
+  "pl": "Surowy komunikat błędu"
  },
  {
   "key": "sygnatura-petli-8rg86z",
@@ -5102,6 +6610,10 @@
  {
   "key": "symulacja-obciazenia-dojo-post-api-vn0vwp",
   "pl": "Symulacja Obciążenia Dojo (`POST /api/cost-attribution/predictor/tasks`)"
+ },
+ {
+  "key": "symulator-regul-what-if-q1d7o5",
+  "pl": "Symulator Reguł (What-If)"
  },
  {
   "key": "symuluj-rozlaczenie-4oub80",
@@ -5118,6 +6630,10 @@
  {
   "key": "synchronizacja-srodowiska-i-wersji-universal-sfmbms",
   "pl": "Synchronizacja środowiska i wersji Universal Registry"
+ },
+ {
+  "key": "synchronizuj-narzedzia-t6rs89",
+  "pl": "Synchronizuj narzędzia"
  },
  {
   "key": "synteza-i-plan-dzialan-2zasr8",
@@ -5152,6 +6668,10 @@
   "pl": "Szablony Promptów i Zasoby MCP ("
  },
  {
+  "key": "szablony-startowe-mission-presets-4hb9t",
+  "pl": "Szablony startowe:"
+ },
+ {
   "key": "szablony-wlasne-operatora-5gysxu",
   "pl": "Szablony Własne Operatora"
  },
@@ -5178,6 +6698,10 @@
  {
   "key": "szukaj-po-kluczu-tytule-przestrzeni-9desfi",
   "pl": "Szukaj po kluczu, tytule, przestrzeni lub agencie…"
+ },
+ {
+  "key": "szukaj-po-nazwie-grupie-lub-hoy7hk",
+  "pl": "Szukaj po nazwie, grupie lub opisie…"
  },
  {
   "key": "szukaj-po-nazwie-slugu-zaleznosciach-86cr92",
@@ -5212,6 +6736,10 @@
   "pl": "Tablica Wartości Q (Archetypy Rozwiązywania Wąskich Gardeł)"
  },
  {
+  "key": "telemetria-0-wyw-1-bledow-hly700",
+  "pl": " · Telemetria: {0} wyw. / {1} błędów / p50 {2} ms"
+ },
+ {
   "key": "telemetria-przepustowosci-fal-zad-min-v6bs07",
   "pl": "Telemetria Przepustowości Fal (zad./min) i Konsensusu Negocjacji (%) w Kolejnych Rundach Roju"
  },
@@ -5242,6 +6770,10 @@
  {
   "key": "throttling-budzetu-tokenow-ekm07d",
   "pl": "THROTTLING BUDŻETU TOKENÓW"
+ },
+ {
+  "key": "to-zrodlo-jest-oficjalnym-rejestrem-dnojgj",
+  "pl": "To źródło jest oficjalnym rejestrem serwerów MCP. Użyj narzędzia"
  },
  {
   "key": "tok-projekt-geajyd",
@@ -5308,12 +6840,24 @@
   "pl": "Trwała, wersjonowana biblioteka zweryfikowanych ustaleń bezpieczeństwa, kontraktów architektonicznych i protokołów domenowych. Każdy wpis jest pieczętowany łańcuchem skrótów SHA-256 (`contentSha256` + `previousVersionSha256`), dzięki czemu krytyczne odkrycia przetrwają pomiędzy przebiegami agentów i nie giną w pamięci ulotnej."
  },
  {
+  "key": "tryb-administratora-pomin-bramke-zgod-hamcue",
+  "pl": "Tryb administratora (pomiń Bramkę Zgód)"
+ },
+ {
   "key": "tryb-autonomiczny-wlaczony-ci8vsv",
   "pl": "Tryb Autonomiczny: WŁĄCZONY"
  },
  {
   "key": "tryb-batch-runnera-2ktqth",
   "pl": "Tryb Batch Runnera"
+ },
+ {
+  "key": "tryb-egzekwowania-dla-0-ieky7d",
+  "pl": "Tryb egzekwowania dla {0}"
+ },
+ {
+  "key": "tryb-egzekwowania-u2kono",
+  "pl": "Tryb egzekwowania"
  },
  {
   "key": "tryb-h2bm6b",
@@ -5342,6 +6886,10 @@
  {
   "key": "tworzy-nowy-wspoldzielony-potok-narzedziowo-3n9tso",
   "pl": "Tworzy nowy współdzielony potok narzędziowo-skillowy (Playbook)"
+ },
+ {
+  "key": "tylko-narzedzia-z-historia-w-w0df96",
+  "pl": "Tylko narzędzia z historią w TraceStore"
  },
  {
   "key": "tylko-odczyt-readonlypaths-rwktx8",
@@ -5404,6 +6952,10 @@
   "pl": "Tytuł zadania"
  },
  {
+  "key": "tytul-zadania-np-zweryfikowac-eval-t40xur",
+  "pl": "Tytuł zadania (np. Zweryfikować eval v2)…"
+ },
+ {
   "key": "tytul-zaplanowanego-zadania-treningowego-audytow-a4nnjq",
   "pl": "Tytuł zaplanowanego zadania treningowego / audytowego Dojo"
  },
@@ -5428,6 +6980,10 @@
   "pl": "Ukończone Joby"
  },
  {
+  "key": "ukonczone-moajq9",
+  "pl": "Ukończone"
+ },
+ {
   "key": "ukonczone-zadania-563c1f",
   "pl": "Ukończone zadania"
  },
@@ -5444,12 +7000,20 @@
   "pl": "Ukryj ustawienia Dojo"
  },
  {
+  "key": "unikniete-tury-llm-y78ky4",
+  "pl": "Uniknięte tury LLM:"
+ },
+ {
   "key": "uprawnienie-account-cloudflare-pages-edit-cghz9d",
   "pl": "(uprawnienie Account → Cloudflare Pages → Edit) oraz"
  },
  {
   "key": "uruchamia-dwie-niezalezne-analizy-rownolegle-g34d18",
   "pl": "Uruchamia dwie niezależne analizy równolegle, a następnie trzeci agent ocenia spójność i wybiera najlepsze wnioski."
+ },
+ {
+  "key": "uruchom-0-heofss",
+  "pl": "Uruchom {0}"
  },
  {
   "key": "uruchom-agenta-z-tym-pakietem-xvqj96",
@@ -5480,6 +7044,10 @@
   "pl": "Uruchom pierwsze zadanie"
  },
  {
+  "key": "uruchom-potok-1-turowy-9z8rn3",
+  "pl": "Uruchom Potok 1-Turowy"
+ },
+ {
   "key": "uruchom-potok-w-poligonie-dojo-5r8v28",
   "pl": "Uruchom Potok w Poligonie Dojo"
  },
@@ -5500,6 +7068,10 @@
   "pl": "Uruchom Suite 42 w self-improvement.test.ts, Zweryfikuj transfer blokad semantycznych, Potwierdź wynik na Blackboardzie"
  },
  {
+  "key": "uruchom-symulacje-what-if-ockhb3",
+  "pl": "Uruchom symulację What-If"
+ },
+ {
   "key": "uruchom-testy-regresji-i-zweryfikuj-2zpok2",
   "pl": "Uruchom testy regresji i zweryfikuj zgodność schematów Zod oraz izolację uprawnień Approval Gate"
  },
@@ -5514,6 +7086,10 @@
  {
   "key": "uruchom-w-poligonie-dojo-z-7tzq49",
   "pl": "Uruchom w Poligonie Dojo z tym Pakietem"
+ },
+ {
+  "key": "uruchomienie-skryptu-powloki-w-piaskownicy-8kiywl",
+  "pl": "Uruchomienie skryptu powłoki w piaskownicy"
  },
  {
   "key": "uruchomiono-agenta-0-w-poligonie-ux6amh",
@@ -5544,8 +7120,28 @@
   "pl": "Usuń bazę {0}"
  },
  {
+  "key": "usun-cel-yhgyko",
+  "pl": "Usuń cel"
+ },
+ {
   "key": "usun-projekt-k256rx",
   "pl": "Usuń projekt"
+ },
+ {
+  "key": "usun-regule-0-qla1n2",
+  "pl": "Usuń regułę {0}"
+ },
+ {
+  "key": "usun-scenariusz-0-09zxbf",
+  "pl": "Usuń scenariusz {0}"
+ },
+ {
+  "key": "usun-serwer-c5g6sk",
+  "pl": "Usuń serwer"
+ },
+ {
+  "key": "usun-snapshot-0-vwelh2",
+  "pl": "Usuń snapshot {0}"
  },
  {
   "key": "usun-t27asg",
@@ -5560,8 +7156,20 @@
   "pl": "Usuń własny szablon"
  },
  {
+  "key": "usun-zadanie-0-boaaao",
+  "pl": "Usuń zadanie {0}"
+ },
+ {
   "key": "usun-zadanie-t29ubu",
   "pl": "Usuń zadanie"
+ },
+ {
+  "key": "usuniete-5d5f5g",
+  "pl": "USUNIĘTE"
+ },
+ {
+  "key": "usuniete-8ua9ov",
+  "pl": "usunięte"
  },
  {
   "key": "usunieto-batch-z-historii-vvg7l4",
@@ -5600,6 +7208,14 @@
   "pl": "Usunięto zależność {0} -> {1}, przerywając cykl w grafie."
  },
  {
+  "key": "usunieto-zewnetrzny-serwer-z-mostka-0vdt8o",
+  "pl": "Usunięto zewnętrzny serwer z Mostka MCP."
+ },
+ {
+  "key": "utworz-cel-jbs152",
+  "pl": "Utwórz cel"
+ },
+ {
   "key": "utworz-jh1f6q",
   "pl": "Utwórz"
  },
@@ -5622,6 +7238,14 @@
  {
   "key": "utworz-testowy-zawieszony-proces-3x-qq5b7t",
   "pl": "Utwórz testowy zawieszony proces (3x ENOENT)"
+ },
+ {
+  "key": "utworzenie-commita-w-repozytorium-git-ja09gh",
+  "pl": "Utworzenie commita w repozytorium Git"
+ },
+ {
+  "key": "utworzono-cel-0-1-kryteriow-s85q96",
+  "pl": "Utworzono cel \"{0}\" ({1} kryteriów)."
  },
  {
   "key": "utworzono-commit-0-na-galezi-79pzsf",
@@ -5652,6 +7276,10 @@
   "pl": "Utworzono projekt \"{0}\". Dodaj teraz agentów i przydziel im rozłączne ścieżki."
  },
  {
+  "key": "uwaga-wykryto-dryf-definicji-narzedzi-9r19oy",
+  "pl": "UWAGA: Wykryto dryf definicji narzędzi na \"{0}\" ({1} zmian). Serwer objęto kwarantanną do czasu weryfikacji i Re-pin."
+ },
+ {
   "key": "uzasadnienie-alokacji-zasobow-resource-justifica-xf53an",
   "pl": "Uzasadnienie alokacji zasobów (Resource Justification)"
  },
@@ -5662,6 +7290,14 @@
  {
   "key": "uzasadnienie-techniczne-glosu-66bz6e",
   "pl": "Uzasadnienie techniczne głosu"
+ },
+ {
+  "key": "uzdrowien-1cxnel",
+  "pl": "uzdrowień ·"
+ },
+ {
+  "key": "uzupelnij-parametry-szablonu-uri-np-o278mg",
+  "pl": "Uzupełnij parametry szablonu URI (np. {key} lub {id}) przed odczytem zasobu."
  },
  {
   "key": "uzycia-n66bn2",
@@ -5684,12 +7320,24 @@
   "pl": "W bezpiecznym budżecie"
  },
  {
+  "key": "w-bramce-zgod-76xb3s",
+  "pl": "w Bramce Zgód"
+ },
+ {
   "key": "w-kolejce-oom-j9eigy",
   "pl": ") · W kolejce OOM:"
  },
  {
   "key": "w-kolejce-rur5pv",
   "pl": "W kolejce"
+ },
+ {
+  "key": "w-pamieci-podrecznej-ysjs3w",
+  "pl": "W pamięci podręcznej:"
+ },
+ {
+  "key": "w-poligonie-aby-wyszukac-zewnetrzne-7cksvh",
+  "pl": "w Poligonie, aby wyszukać zewnętrzne integracje MCP."
  },
  {
   "key": "w-toku-9dycib",
@@ -5708,6 +7356,10 @@
   "pl": "Waga głosu (0.5 - 5.0)"
  },
  {
+  "key": "wartosc-dla-0-fgofh5",
+  "pl": "Wartość dla {{0}}…"
+ },
+ {
   "key": "wartosci-sa-szyfrowane-w-lokalnym-8zu160",
   "pl": "Wartości są szyfrowane w lokalnym skarbcu"
  },
@@ -5718,6 +7370,14 @@
  {
   "key": "wazone-glosowanie-agentow-nad-decyzjami-g5qczc",
   "pl": "Ważone głosowanie agentów nad decyzjami architektonicznymi i kontraktami."
+ },
+ {
+  "key": "wczytywanie-zawartosci-f6zwfa",
+  "pl": "Wczytywanie zawartości…"
+ },
+ {
+  "key": "wdrazanie-rpz4di",
+  "pl": "Wdrażanie…"
  },
  {
   "key": "wdrazanie-sugestii-rt7i4l",
@@ -5744,6 +7404,10 @@
   "pl": "Wdróż"
  },
  {
+  "key": "wdroz-zmiany-na-zywo-0-svvwts",
+  "pl": "Wdróż zmiany na żywo ({0})"
+ },
+ {
   "key": "wdrozen-uzxcss",
   "pl": "wdrożeń:"
  },
@@ -5762,6 +7426,10 @@
  {
   "key": "wdrozono-0-1-wyslano-2-etb01u",
   "pl": "Wdrożono \"{0}\" ({1}, wysłano {2}/{3} plików){4}"
+ },
+ {
+  "key": "wdrozono-0-zmienionych-regul-bezpieczenstwa-cl6tfq",
+  "pl": "Wdrożono {0} zmienionych reguł bezpieczeństwa do aktywnego środowiska agentów."
  },
  {
   "key": "wdrozono-i-uruchomiono-szablon-0-0ex1nz",
@@ -5792,6 +7460,10 @@
   "pl": "Wersjonowana definicja narzędzia MCP"
  },
  {
+  "key": "weryfikacja-0-wykryla-naruszenie-integralnosci-4e4123",
+  "pl": "Weryfikacja {0} wykryła naruszenie integralności!"
+ },
+ {
   "key": "weryfikacja-bezpieczenstwa-85mlv7",
   "pl": "Weryfikacja bezpieczeństwa"
  },
@@ -5812,6 +7484,10 @@
   "pl": "Weryfikuj łańcuch SHA-256"
  },
  {
+  "key": "weryfikuj-na-zywo-xr8wqr",
+  "pl": "Weryfikuj na żywo"
+ },
+ {
   "key": "weryfikuje-spojnosc-wszystkich-pakietow-rol-udlwf7",
   "pl": "Weryfikuje spójność wszystkich pakietów ról ("
  },
@@ -5826,6 +7502,10 @@
  {
   "key": "wezly-grafu-pamieci-memory-entity-1zahrx",
   "pl": "Węzły Grafu Pamięci (Memory & Entity Nodes)"
+ },
+ {
+  "key": "wiadomosci-u3qwzp",
+  "pl": "wiadomości)"
  },
  {
   "key": "widok-dedykowany-iii25k",
@@ -5892,6 +7572,10 @@
   "pl": "Włączono Auto-Scale Concurrency: dynamiczne skalowanie współbieżności wg pamięci RAM ({0} MB wolne) i budżetu tokenów ({1} tok)."
  },
  {
+  "key": "wlaczono-cykliczny-proces-tla-auto-knwlhz",
+  "pl": "Włączono cykliczny proces tła Auto-Compliance Auditor w środowisku Dojo."
+ },
+ {
   "key": "wlaczono-tryb-autonomous-swarm-mode-ap3yl3",
   "pl": "Włączono tryb Autonomous Swarm Mode — agenci mogą samodzielnie negocjować podział zadań i uruchamiać równoległe pule Dojo."
  },
@@ -5922,6 +7606,10 @@
  {
   "key": "wlasny-interwal-minutowy-094bab",
   "pl": "Własny interwał minutowy"
+ },
+ {
+  "key": "wniosek-pojawi-sie-w-tym-5o5l01",
+  "pl": ", wniosek pojawi się w tym miejscu."
  },
  {
   "key": "wolny-ram-1f53z9",
@@ -5958,6 +7646,10 @@
  {
   "key": "wpisz-cel-zadania-dla-agenta-j15fhk",
   "pl": "Wpisz cel zadania dla agenta, aby automatycznie dobrać optymalny pakiet roli, dodatkowe narzędzia MCP, skille z biblioteki oraz klucze na tablicy Blackboard."
+ },
+ {
+  "key": "wpisz-fraze-wyszukiwania-wymagana-dla-ww7s5t",
+  "pl": "Wpisz frazę wyszukiwania (wymagana dla skills.sh, np. playwright)…"
  },
  {
   "key": "wplyw-aczfmy",
@@ -6000,6 +7692,10 @@
   "pl": "Wspólna Pamięć & Reguły"
  },
  {
+  "key": "wspolna-synteza-wspolpracy-agentow-6ss84u",
+  "pl": "Wspólna synteza Współpracy Agentów"
+ },
+ {
   "key": "wspolpraca-agentow-multi-agent-collab-17a3me",
   "pl": "Współpraca Agentów (multi_agent_collab)"
  },
@@ -6016,12 +7712,20 @@
   "pl": "Wstaw wynik:"
  },
  {
+  "key": "wstepnie-wypelniono-formularz-mostka-mcp-p1u783",
+  "pl": "Wstępnie wypełniono formularz Mostka MCP na podstawie wygenerowanego serwera TypeScript \"{0}\"."
+ },
+ {
   "key": "wstepnie-wypelniono-formularz-ze-zrodla-986nib",
   "pl": "Wstępnie wypełniono formularz ze źródła:"
  },
  {
   "key": "wstrzykniete-klucze-kxzdcg",
   "pl": "Wstrzyknięte klucze:"
+ },
+ {
+  "key": "wstrzymaj-e6tk7s",
+  "pl": "Wstrzymaj"
  },
  {
   "key": "wstrzymaj-harmonogram-kp85mf",
@@ -6042,6 +7746,18 @@
  {
   "key": "wstrzymane-a0gjvs",
   "pl": "(wstrzymane)"
+ },
+ {
+  "key": "wstrzymano-automatyczne-skanowanie-w-tle-wrte0m",
+  "pl": "Wstrzymano automatyczne skanowanie w tle Auto-Compliance Auditor."
+ },
+ {
+  "key": "wstrzymany-0exgjr",
+  "pl": "wstrzymany"
+ },
+ {
+  "key": "wstrzymany-hrmd53",
+  "pl": "WSTRZYMANY"
  },
  {
   "key": "wstrzymany-przez-global-resource-governor-u46zap",
@@ -6068,6 +7784,10 @@
   "pl": "Wszystkie agenty podłączone do poniższych punktów współdzielą ten sam katalog narzędzi, bibliotekę skilli, graf pamięci oraz tablicę Blackboard."
  },
  {
+  "key": "wszystkie-aktywne-konfiguracje-agentow-reguly-56ow0m",
+  "pl": "Wszystkie aktywne konfiguracje agentów, reguły polityk i wzorce wywołań API są zgodne z aktualnym standardem bezpieczeństwa."
+ },
+ {
   "key": "wszystkie-grupy-oa268f",
   "pl": "Wszystkie grupy ("
  },
@@ -6082,6 +7802,10 @@
  {
   "key": "wszystkie-kategorie-m0an63",
   "pl": "Wszystkie kategorie ("
+ },
+ {
+  "key": "wszystkie-polityki-s09j4d",
+  "pl": "Wszystkie polityki"
  },
  {
   "key": "wszystkie-sciezki-zapisu-sa-juz-yuygu9",
@@ -6132,6 +7856,10 @@
   "pl": "Wybierz bazę danych z listy powyżej."
  },
  {
+  "key": "wybierz-cel-z-listy-po-5ohqbi",
+  "pl": "Wybierz cel z listy po lewej lub zdefiniuj nowy, aby weryfikować kryteria i kopiować Brief MCP dla agentów."
+ },
+ {
   "key": "wybierz-dwa-historyczne-przebiegi-agenta-dhju31",
   "pl": "Wybierz dwa historyczne przebiegi agenta obok siebie w układzie kafelkowym, aby przeanalizować delty zużycia tokenów, wariancję szybkości wykonania (tok/s, p95, odchylenie standardowe) oraz mutacje grafu pamięci i wykryć regresje wydajności."
  },
@@ -6156,12 +7884,36 @@
   "pl": "Wybierz narzędzie po lewej stronie (np."
  },
  {
+  "key": "wybierz-narzedzie-z-listy-aby-1nd24c",
+  "pl": "Wybierz narzędzie z listy, aby przejrzeć jego schemat parametrów, statystyki wywołań i wykonać testowe wywołanie."
+ },
+ {
+  "key": "wybierz-plik-z-listy-po-rn8zxk",
+  "pl": "Wybierz plik z listy po lewej stronie. Pliki środowiskowe (.env) oraz zaszyfrowane sekrety są chronione przed odczytem."
+ },
+ {
+  "key": "wybierz-podlaczony-serwer-mcp-aby-ue54ah",
+  "pl": "Wybierz podłączony serwer MCP, aby przeglądać odkryte narzędzia i testować wywołania przez mostek."
+ },
+ {
+  "key": "wybierz-pozycje-aby-zobaczyc-slad-n1ziwm",
+  "pl": "Wybierz pozycję, aby zobaczyć ślad dowodowy, powiązaną regułę polityki oraz wykonać 1-klikową auto-remediację"
+ },
+ {
   "key": "wybierz-proces-z-listy-po-h5dkmt",
   "pl": "Wybierz proces z listy po lewej stronie, aby podejrzeć jego wyjście."
  },
  {
   "key": "wybierz-projekt-z-listy-po-us28l0",
   "pl": "Wybierz projekt z listy po lewej stronie lub uruchom publikację przez agenta ("
+ },
+ {
+  "key": "wybierz-prompt-mcp-us9mtv",
+  "pl": "Wybierz prompt MCP"
+ },
+ {
+  "key": "wybierz-punkt-kontrolny-z-listy-u52dy0",
+  "pl": "Wybierz punkt kontrolny z listy po lewej stronie, aby sprawdzić podpis cyfrowy Ed25519, skróty SHA-256 oraz różnice względem bieżącej przestrzeni roboczej."
  },
  {
   "key": "wybierz-szablon-z-listy-po-lls4i7",
@@ -6176,6 +7928,10 @@
   "pl": "Wybierz Wariant"
  },
  {
+  "key": "wybierz-wniosek-z-listy-aby-ewht7o",
+  "pl": "Wybierz wniosek z listy, aby sprawdzić dokładne parametry wywołania, skrót kryptograficzny i podjąć decyzję."
+ },
+ {
   "key": "wybierz-workstream-po-lewej-stronie-jr3ms7",
   "pl": "Wybierz workstream po lewej stronie lub kliknij „Plan Peer Review” na karcie agenta, aby przesłać plan kroków przed uruchomieniem sesji w Dojo."
  },
@@ -6184,12 +7940,24 @@
   "pl": "Wybierz wpis ze Skarbca Wiedzy po lewej stronie."
  },
  {
+  "key": "wybierz-znalezisko-z-listy-po-omsl8a",
+  "pl": "Wybierz znalezisko z listy po lewej stronie, aby przejrzeć dowód konfiguracji i uruchomić automatyczną naprawę."
+ },
+ {
   "key": "wybrany-wariant-d98agv",
   "pl": "WYBRANY WARIANT"
  },
  {
+  "key": "wyczysc-filtry-katalogu-166exb",
+  "pl": "Wyczyść filtry katalogu"
+ },
+ {
   "key": "wyczysc-filtry-m0tqlz",
   "pl": "Wyczyść filtry"
+ },
+ {
+  "key": "wygenerowano-deterministyczny-playbook-samonapra-ui6n0c",
+  "pl": "Wygenerowano deterministyczny playbook samonaprawy dla błędu w \"{0}\"."
  },
  {
   "key": "wyjscie-skrocone-inline-kliknij-pelna-19bbmh",
@@ -6224,6 +7992,18 @@
   "pl": "Wykonanie wielokrokowej analizy i zapis dowodów"
  },
  {
+  "key": "wykonano-3-krokowy-potok-narzedziowy-0zwc13",
+  "pl": "Wykonano 3-krokowy potok narzędziowy MCP w jednej turze bez pośrednich wywołań LLM."
+ },
+ {
+  "key": "wykonano-atomowy-rollback-transakcji-0-rw9bjv",
+  "pl": "Wykonano atomowy rollback transakcji {0} — przywrócono oryginalną zawartość plików."
+ },
+ {
+  "key": "wykonuje-sekwencje-wywolan-mcp-env-pw284g",
+  "pl": "Wykonuje sekwencję wywołań MCP (`env_overview` → `memory_list` → `goal_list`) w jednym żądaniu HTTP/MCP, zwracając wyłącznie przefiltrowany wywar do okna kontekstowego."
+ },
+ {
   "key": "wykonywanie-narzedzia-ftnvno",
   "pl": "Wykonywanie narzędzia…"
  },
@@ -6240,8 +8020,24 @@
   "pl": "Wykryte domeny zadania:"
  },
  {
+  "key": "wykryte-dryfy-kontraktow-widuvy",
+  "pl": "Wykryte dryfy kontraktów:"
+ },
+ {
+  "key": "wykryte-niezgodnosci-konfiguracji-i-przestarzale-83jzdr",
+  "pl": "Wykryte niezgodności konfiguracji i przestarzałe wywołania API"
+ },
+ {
+  "key": "wykryto-0-aktywnych-niezgodnosci-w-9uutqk",
+  "pl": "Wykryto {0} aktywnych niezgodności w konfiguracjach agentów i wzorcach API. Powiązane reguły ({1}) zostały podświetlone poniżej w tabeli reguł."
+ },
+ {
   "key": "wykryto-cykl-w-grafie-zaleznosci-t83y08",
   "pl": "Wykryto cykl w grafie zależności. Usuń zapętlone powiązania."
+ },
+ {
+  "key": "wykryto-nieautoryzowana-zmiane-definicji-narzedz-jbvc1n",
+  "pl": "Wykryto nieautoryzowaną zmianę definicji narzędzi (Rug-Pull / Tool-Poisoning)"
  },
  {
   "key": "wykryto-niezgodnosc-skrotu-sha-256-ke4scu",
@@ -6258,6 +8054,10 @@
  {
   "key": "wykryto-skok-opoznienia-heartbeat-rtt-xvods2",
   "pl": "Wykryto skok opóźnienia Heartbeat RTT dla serwera MCP ({0}) powyżej progu ostrzegawczego."
+ },
+ {
+  "key": "wykrywa-cykliczne-zaleznosci-dependsonworkstream-7o7eeo",
+  "pl": "Wykrywa cykliczne zależności `dependsOnWorkstreams` między agentami w Orkiestratorze oraz automatycznie przerywa cykl i publikuje dyrektywę handoff."
  },
  {
   "key": "wylaczne-sciezki-do-zapisu-ownedpaths-mjsrve",
@@ -6282,6 +8082,10 @@
  {
   "key": "wylaczono-auto-scale-concurrency-uzywany-duh72p",
   "pl": "Wyłączono Auto-Scale Concurrency: używany stały pułap ×{0} instancji równoległych."
+ },
+ {
+  "key": "wylaczono-bezposrednie-montowanie-bridge-dla-pq29p8",
+  "pl": "Wyłączono bezpośrednie montowanie bridge_* dla \"{0}\" (nadal dostępne przez mcp_bridge_call)."
  },
  {
   "key": "wylaczono-tryb-autonomous-swarm-mode-fe21e7",
@@ -6348,6 +8152,10 @@
   "pl": "Wymuś Reconnect Wszystkich Serwerów"
  },
  {
+  "key": "wymus-skan-konfiguracji-teraz-m48xxr",
+  "pl": "Wymuś skan konfiguracji teraz"
+ },
+ {
   "key": "wymuszono-ponowne-polaczenie-reconnect-serwera-gu2cuh",
   "pl": "Wymuszono ponowne połączenie (Reconnect) serwera MCP i zamknięto aktywny alert rozłączenia."
  },
@@ -6362,6 +8170,10 @@
  {
   "key": "wynik-aukcji-d369wy",
   "pl": "Wynik Aukcji"
+ },
+ {
+  "key": "wynik-eovhch",
+  "pl": "Wynik:"
  },
  {
   "key": "wynik-koncowy-zadania-d55mfb",
@@ -6380,8 +8192,24 @@
   "pl": "Wynik RL"
  },
  {
+  "key": "wynik-zgodnosci-dojo-cq8glt",
+  "pl": "Wynik zgodności Dojo"
+ },
+ {
+  "key": "wynik-zgodnosci-w4a849",
+  "pl": "Wynik zgodności:"
+ },
+ {
+  "key": "wyniki-analizy-promienia-razenia-cdyvr2",
+  "pl": "Wyniki Analizy Promienia Rażenia"
+ },
+ {
   "key": "wyniku-efektywnosci-l4tsz3",
   "pl": "Δ Wyniku Efektywności:"
+ },
+ {
+  "key": "wypelnij-wszystkie-pola-ze-schematu-rrjeor",
+  "pl": "Wypełnij wszystkie pola ze schematu"
  },
  {
   "key": "wypromowano-klucz-pamieci-0-do-bzp01t",
@@ -6432,6 +8260,10 @@
   "pl": "Wysyłanie…"
  },
  {
+  "key": "wywolaj-narzedzie-jjf0k8",
+  "pl": "Wywołaj narzędzie"
+ },
+ {
   "key": "wywolaj-pojedyncze-narzedzie-mcp-kc067x",
   "pl": "Wywołaj pojedyncze narzędzie MCP"
  },
@@ -6456,8 +8288,32 @@
   "pl": "Wywołania (Share)"
  },
  {
+  "key": "wywolania-tego-serwera-wyszukiwanie-w-z6yb03",
+  "pl": "Wywołania tego serwera, wyszukiwanie w tool_search oraz montowanie natywne bridge_* zostały automatycznie zablokowane. Sprawdź poniższe zmiany i zatwierdź nowe hashe SHA-256 tylko jeśli aktualizacja jest zamierzona."
+ },
+ {
   "key": "wywolania-w5kfx2",
   "pl": "Wywołania"
+ },
+ {
+  "key": "wywolanie-0-svojx4",
+  "pl": "Wywołanie {0}"
+ },
+ {
+  "key": "wywolanie-narzedzia-przez-mostek-z-cwvq18",
+  "pl": "Wywołanie narzędzia przez mostek (z rejestracją w TraceStore i Strażnikiem Kontekstu)"
+ },
+ {
+  "key": "wywolywanie-5ehqdw",
+  "pl": "Wywoływanie…"
+ },
+ {
+  "key": "wyznacz-trase-i-profil-least-548src",
+  "pl": "Wyznacz Trasę i Profil Least-Privilege"
+ },
+ {
+  "key": "wyznaczono-optymalny-tier-modelu-i-xez9zj",
+  "pl": "Wyznaczono optymalny tier modelu i odcięto niebezpieczne grupy Lethal-Trifecta."
  },
  {
   "key": "wyzwol-cykl-pomiarowy-przepustowosci-leju8w",
@@ -6468,12 +8324,32 @@
   "pl": "Wyzwól cykliczne"
  },
  {
+  "key": "wzbogac-docstring-when-params-recovery-shfvdn",
+  "pl": "Wzbogać docstring (WHEN/PARAMS/RECOVERY)"
+ },
+ {
+  "key": "wzbogacono-i-wdrozono-kontrakt-operacyjny-35ilyz",
+  "pl": "Wzbogacono i wdrożono kontrakt operacyjny \"{0}\" (sekcje [WHEN] / [PARAMS] / [RECOVERY] są już aktywne w tools/list i tool_search)."
+ },
+ {
+  "key": "wzbogacono-kontrakt-operacyjny-narzedzia-0-3b7dai",
+  "pl": "Wzbogacono kontrakt operacyjny narzędzia \"{0}\" (WHEN / PARAMS / RECOVERY → 96% klarowności)."
+ },
+ {
   "key": "wznow-harmonogram-melzxb",
   "pl": "Wznów harmonogram"
  },
  {
   "key": "wznow-live-polling-cml04h",
   "pl": "Wznów Live Polling"
+ },
+ {
+  "key": "wzorzec-narzedzi-xu460y",
+  "pl": "Wzorzec narzędzi"
+ },
+ {
+  "key": "wzorzec-narzedzia-glob-febpsy",
+  "pl": "Wzorzec narzędzia (glob)"
  },
  {
   "key": "x-blad-jzoyss",
@@ -6512,8 +8388,16 @@
   "pl": "Zablokowane Kolizje MCP ("
  },
  {
+  "key": "zablokowane-kwarantanna-sha-256-lx4cb9",
+  "pl": "Zablokowane (Kwarantanna SHA-256)"
+ },
+ {
   "key": "zablokowane-przez-innych-agentow-0-j4nyre",
   "pl": "- Zablokowane przez innych agentów: {0}"
+ },
+ {
+  "key": "zablokowany-0sp2f0",
+  "pl": "ZABLOKOWANY"
  },
  {
   "key": "zablokowany-izuyt8",
@@ -6534,6 +8418,14 @@
  {
   "key": "zadan-w-rrdnig",
   "pl": "zadań w"
+ },
+ {
+  "key": "zadane-grupy-narzedzi-mcp-jy5ou9",
+  "pl": "Żądane grupy narzędzi MCP"
+ },
+ {
+  "key": "zadania-i-przekazania-2togp4",
+  "pl": "Zadania i Przekazania ("
  },
  {
   "key": "zadania-w-kolejce-eyphjt",
@@ -6572,6 +8464,10 @@
   "pl": "zadanie"
  },
  {
+  "key": "zadanie-done-task-done-81b0ke",
+  "pl": "Zadanie done (task_done)"
+ },
+ {
   "key": "zadanie-i-strategia-negocjacji-nahamt",
   "pl": "Zadanie i Strategia Negocjacji"
  },
@@ -6586,6 +8482,10 @@
  {
   "key": "zadanie-strumien-pracy-cquym0",
   "pl": "Zadanie / Strumień Pracy"
+ },
+ {
+  "key": "zadanie-ukonczone-ihrnw7",
+  "pl": "Zadanie ukończone"
  },
  {
   "key": "zadanie-wejsciowe-kscpw5",
@@ -6604,8 +8504,16 @@
   "pl": "Zagregowane Zdarzenia Auto-Reset i Retry"
  },
  {
+  "key": "zagrozen-zablok-4vlrne",
+  "pl": "zagrożeń zablok."
+ },
+ {
   "key": "zaimplementowano-6-nowych-narzedzi-mcp-kbtsgl",
   "pl": "Zaimplementowano 6 nowych narzędzi MCP koordynacji wieloagentowej oraz endpointy REST /api/coordination-hub/*."
+ },
+ {
+  "key": "zaimportowano-skill-0-do-lokalnej-fgpx6k",
+  "pl": "Zaimportowano skill \"{0}\" do lokalnej biblioteki z pełną proweniencją."
  },
  {
   "key": "zaimportowano-udostepniony-szablon-json-0-55lai4",
@@ -6628,12 +8536,20 @@
   "pl": "Zakolejkuj i uruchom w Dojo"
  },
  {
+  "key": "zakonczenie-przebiegu-dojo-succeeded-nnh0pj",
+  "pl": "Zakończenie przebiegu Dojo (succeeded)"
+ },
+ {
   "key": "zakonczona-sswwq9",
   "pl": "Zakończona"
  },
  {
   "key": "zakonczone-twvbi5",
   "pl": "Zakończone"
+ },
+ {
+  "key": "zakonczono-skanowanie-auto-compliance-auditor-d9dml7",
+  "pl": "Zakończono skanowanie Auto-Compliance Auditor w Dojo: przeanalizowano {0} konfiguracji, wykryto {1} aktywnych naruszeń (wynik zgodności: {2}%)."
  },
  {
   "key": "zakonczono-wczesniej-70kiz5",
@@ -6688,6 +8604,10 @@
   "pl": "Zaktualizowano próg alertu budżetowego projektu {0} (${1}, próg {2}%)."
  },
  {
+  "key": "zaktualizowano-regule-0-na-tryb-rb9nz7",
+  "pl": "Zaktualizowano regułę \"{0}\" na tryb: {1}."
+ },
+ {
   "key": "zaktualizowano-telemetrie-uzycia-skilla-0-ukqo38",
   "pl": "Zaktualizowano telemetrię użycia skilla \"{0}\": skuteczność {1}%, nowy wynik rankingu: {2}/100 ({3} wywołań)."
  },
@@ -6700,12 +8620,28 @@
   "pl": "Załaduj sprawdzony schemat równoległy i dostosuj prompty, skille oraz dostawców AI przed uruchomieniem."
  },
  {
+  "key": "zalecane-nastepne-narzedzie-dxi8k6",
+  "pl": "Zalecane następne narzędzie:"
+ },
+ {
   "key": "zalecany-dla-wiekszosci-agentow-udostepnia-t2qtiv",
   "pl": "Zalecany dla większości agentów: udostępnia tool_search i tool_dispatch z dostępem do pełnego katalogu na żądanie."
  },
  {
+  "key": "zalecany-nastepny-krok-zxtas7",
+  "pl": "Zalecany następny krok:"
+ },
+ {
+  "key": "zalezne-moduly-f430vi",
+  "pl": "Zależne moduły ("
+ },
+ {
   "key": "zaleznosci-dag-pomoc-swarm-9mosk6",
   "pl": "), Zależności DAG & Pomoc Swarm"
+ },
+ {
+  "key": "zaleznosci-dag-x0tdhf",
+  "pl": "Zależności DAG:"
  },
  {
   "key": "zaleznosci-zy6s27",
@@ -6796,6 +8732,10 @@
   "pl": "Zapieczętuj w Skarbcu"
  },
  {
+  "key": "zapis-pliku-w-przestrzeni-roboczej-pzu21i",
+  "pl": "Zapis pliku w przestrzeni roboczej projektu"
+ },
+ {
   "key": "zapis-potwierdzonego-rezultatu-dla-kolejnych-0b2zen",
   "pl": "Zapis potwierdzonego rezultatu dla kolejnych agentów"
  },
@@ -6832,12 +8772,20 @@
   "pl": "Zapisano workstream dla agenta \"{0}\"."
  },
  {
+  "key": "zapisano-wpis-w-dzienniku-postepow-s12zdk",
+  "pl": "Zapisano wpis w dzienniku postępów i decyzji celu."
+ },
+ {
   "key": "zapisuj-eksportuj-importuj-i-wdrazaj-iny8b0",
   "pl": "Zapisuj, eksportuj, importuj i wdrażaj jednym kliknięciem złożone wielokrokowe przepływy wykonawcze jako przenośne szablony JSON ("
  },
  {
   "key": "zapisuje-migawke-wersji-skilli-w-hrzbga",
   "pl": "Zapisuje migawkę wersji skilli w MCP Universal Registry, potwierdzonych faktów Blackboard i aktywnych blokad semantycznych dla wszystkich agentów w sesji."
+ },
+ {
+  "key": "zapisuje-zrzut-pre-image-sha-wmt6sh",
+  "pl": "Zapisuje zrzut pre-image SHA-256 wskazanych plików przed wielokrokową edycją agenta i pozwala wycofać zmiany jednym kliknięciem."
  },
  {
   "key": "zapisywanie-glosu-xweyc3",
@@ -6884,6 +8832,10 @@
   "pl": "Zapisz parametry Guardian"
  },
  {
+  "key": "zapisz-podpisany-snapshot-5w45xp",
+  "pl": "Zapisz podpisany snapshot"
+ },
+ {
   "key": "zapisz-progi-auto-scale-632srn",
   "pl": "Zapisz progi Auto-Scale"
  },
@@ -6916,6 +8868,10 @@
   "pl": "Zapisz wpis atrybucji"
  },
  {
+  "key": "zapisz-wpis-h3l8y9",
+  "pl": "Zapisz wpis"
+ },
+ {
   "key": "zaplanowane-zadania-dojo-svb68r",
   "pl": "Zaplanowane zadania Dojo ("
  },
@@ -6932,12 +8888,24 @@
   "pl": "Zarejestrowane cykliczne zadania Dojo"
  },
  {
+  "key": "zarejestrowane-zewnetrzne-serwery-mcp-9q3h7c",
+  "pl": "Zarejestrowane zewnętrzne serwery MCP"
+ },
+ {
   "key": "zarejestrowano-glos-agenta-0-w-aqel9c",
   "pl": "Zarejestrowano głos agenta {0} w RFC \"{1}\" (status: {2})."
  },
  {
+  "key": "zarejestrowano-i-zsynchronizowano-serwer-0-pa7w7m",
+  "pl": "Zarejestrowano i zsynchronizowano serwer \"{0}\" ({1} narzędzi)."
+ },
+ {
   "key": "zarejestrowano-nowy-wpis-atrybucji-kosztu-4y6h13",
   "pl": "Zarejestrowano nowy wpis atrybucji kosztu inferencji."
+ },
+ {
+  "key": "zarejestrowano-serwer-0-ale-synchronizacja-hqbpw2",
+  "pl": "Zarejestrowano serwer \"{0}\", ale synchronizacja narzędzi zgłosiła ostrzeżenie: {1}"
  },
  {
   "key": "zarejestrowano-trwale-zadanie-dojo-0-hhjzv8",
@@ -6976,8 +8944,16 @@
   "pl": "Zarządzaj dostawcami →"
  },
  {
+  "key": "zarzadzaj-sekretami-j9ehp3",
+  "pl": "Zarządzaj sekretami"
+ },
+ {
   "key": "zarzadzaj-wszystkimi-sekretami-w-dostep-n27rit",
   "pl": "Zarządzaj wszystkimi sekretami w Dostęp i Sekrety →"
+ },
+ {
+  "key": "zasob-mcp-dh6bii",
+  "pl": "Zasób MCP:"
  },
  {
   "key": "zastosowano-dyrektywe-naprawcza-re-anchor-i6l3f7",
@@ -7004,12 +8980,24 @@
   "pl": "Zatwierdź i wznów wykonanie"
  },
  {
+  "key": "zatwierdz-jednorazowo-1xaxf1",
+  "pl": "Zatwierdź jednorazowo"
+ },
+ {
+  "key": "zatwierdz-nowe-hashe-re-pin-qq3bkf",
+  "pl": "Zatwierdź nowe hashe (Re-pin)"
+ },
+ {
   "key": "zatwierdz-w-skarbcu-wiedzy-wzuaw3",
   "pl": "Zatwierdź w Skarbcu Wiedzy"
  },
  {
   "key": "zatwierdz-wiedze-commit-chunk-74xo3y",
   "pl": "Zatwierdź wiedzę (Commit Chunk)"
+ },
+ {
+  "key": "zatwierdz-xqyspp",
+  "pl": "Zatwierdź"
  },
  {
   "key": "zatwierdz-zmiany-commit-etzykn",
@@ -7020,6 +9008,18 @@
   "pl": "Zatwierdź zweryfikowany fragment wiedzy (`POST /api/knowledge-vault/commit`)"
  },
  {
+  "key": "zatwierdzone-recznie-przez-operatora-evo177",
+  "pl": "Zatwierdzone ręcznie przez operatora."
+ },
+ {
+  "key": "zatwierdzono-nowe-hashe-sha-256-qra2id",
+  "pl": "Zatwierdzono nowe hashe SHA-256 dla \"{0}\" (odcisk: {1}). Kwarantanna została zdjęta."
+ },
+ {
+  "key": "zatwierdzono-transakcje-0-ze-skrotem-r0io3j",
+  "pl": "Zatwierdzono transakcję {0} ze skrótem post-image SHA-256."
+ },
+ {
   "key": "zawieszony-proces-z-powtarzajaca-sie-w5x5e0",
   "pl": "zawieszony proces z powtarzającą się sekwencją błędów ("
  },
@@ -7028,12 +9028,28 @@
   "pl": "zawieszonych)"
  },
  {
+  "key": "zdefiniowane-cele-jye9vd",
+  "pl": "Zdefiniowane cele ("
+ },
+ {
   "key": "zdefiniuj-zadania-niezalezne-i-wskaz-6hjqv5",
   "pl": "Zdefiniuj zadania niezależne i wskaż ich zależności. Możesz odwoływać się do wyników przez"
  },
  {
+  "key": "zdrowie-heartbeat-tabela-2kv9m",
+  "pl": "Zdrowie / Heartbeat"
+ },
+ {
+  "key": "zestaw-wywolan-sprawdzanych-rownolegle-wzgledem-i380u2",
+  "pl": "Zestaw wywołań sprawdzanych równolegle względem polityki na żywo oraz draftu"
+ },
+ {
   "key": "zestawienie-success-rate-sredniego-opoznienia-twbf3k",
   "pl": "Zestawienie Success Rate (%), średniego opóźnienia (avg ms), percentyli p50/p95 oraz zużycia tokenów dla każdego narzędzia we flocie"
+ },
+ {
+  "key": "zewnetrzne-zadanie-mutujace-http-post-nz9yp5",
+  "pl": "Zewnętrzne żądanie mutujące HTTP POST"
  },
  {
   "key": "zglaszam-sprzeciw-weto-reject-k1sit7",
@@ -7058,6 +9074,10 @@
  {
   "key": "zgloszono-plan-zadan-0-v-33v215",
   "pl": "Zgłoszono plan zadań \"{0}\" v{1} do Peer Review (ocena logiki: {2}%, wykryte konflikty Dojo: {3})."
+ },
+ {
+  "key": "zgoda-wiaze-skrot-sha-256-phhsij",
+  "pl": "Zgoda wiąże skrót SHA-256 argumentów, narzędzie, sesję oraz czas ważności"
  },
  {
   "key": "zgody-bramka-2d1o5x",
@@ -7108,12 +9128,36 @@
   "pl": "Zmień klucze"
  },
  {
+  "key": "zmien-tryb-egzekwowania-istniejacych-regul-1wacr3",
+  "pl": "Zmień tryb egzekwowania istniejących reguł lub dodaj nową regułę testową (np. blokadę wzorca"
+ },
+ {
   "key": "zmienione-7nq2cy",
   "pl": "· Zmienione:"
  },
  {
+  "key": "zmienione-decyzje-ouycv3",
+  "pl": "Zmienione decyzje"
+ },
+ {
+  "key": "zmienione-pgw2zb",
+  "pl": "zmienione · -"
+ },
+ {
+  "key": "zmienione-werdykty-scenariuszy-ydr2k9",
+  "pl": "· Zmienione werdykty scenariuszy:"
+ },
+ {
+  "key": "znakow-0rdmrv",
+  "pl": "znaków"
+ },
+ {
   "key": "znakow-vbc552",
   "pl": "znaków)"
+ },
+ {
+  "key": "znaleziono-0-pozycji-w-zrodle-7g7mrk",
+  "pl": "Znaleziono {0} pozycji w źródle {1}."
  },
  {
   "key": "zoptymalizowano-prompt-ze-sladow-szacowana-h1n3ck",
@@ -7124,8 +9168,16 @@
   "pl": "Źródła liczby"
  },
  {
+  "key": "zrodlo-28ytmk",
+  "pl": "Źródło:"
+ },
+ {
   "key": "zrodlo-b6s959",
   "pl": "źródło:"
+ },
+ {
+  "key": "zrodlo-konfiguracji-085fts",
+  "pl": "Źródło konfiguracji:"
  },
  {
   "key": "zrodlo-tryb-9mto58",
@@ -7134,6 +9186,10 @@
  {
   "key": "zrodlo-xcky0e",
   "pl": "Źródło"
+ },
+ {
+  "key": "zsynchronizowano-0-odkryto-1-narzedzi-y5wb8e",
+  "pl": "Zsynchronizowano \"{0}\" — odkryto {1} narzędzi (SHA-256 zweryfikowany)."
  },
  {
   "key": "zsynchronizuj-granice-i-kontrakty-orkiestratora-9dtk9n",
@@ -7176,12 +9232,24 @@
   "pl": "Zweryfikowane protokoły"
  },
  {
+  "key": "zweryfikowano-0-1-2-kryteriow-aoykq7",
+  "pl": "Zweryfikowano \"{0}\": {1}/{2} kryteriów ({3}%)."
+ },
+ {
   "key": "zweryfikowano-drzewo-zaleznosci-dag-oraz-3ch0gn",
   "pl": "Zweryfikowano drzewo zależności DAG oraz reguły bezpieczeństwa dla \"{0}\". Kontrakt potwierdzony i opublikowany na tablicy Blackboard."
  },
  {
+  "key": "zweryfikowano-integralnosc-pinow-sha-256-yykajz",
+  "pl": "Zweryfikowano integralność pinów SHA-256 Mostu MCP, kontraktów Orkiestratora i kryteriów Celów."
+ },
+ {
   "key": "zweryfikowano-kryptograficznie-0-wersji-w-ne9bad",
   "pl": "Zweryfikowano kryptograficznie {0} wersji w {1} wpisach — łańcuch SHA-256 nienaruszony."
+ },
+ {
+  "key": "zweryfikowano-podpis-ed25519-punktu-0-hit8ym",
+  "pl": "Zweryfikowano podpis Ed25519 punktu {0} — integralność potwierdzona."
  },
  {
   "key": "zweryfikowany-protokol-aut2l0",
@@ -7196,8 +9264,16 @@
   "pl": "· Zweryfikowanych wersji (v1..vN):"
  },
  {
+  "key": "zweryfikuj-kontrakty-i-piny-sha-k506rx",
+  "pl": "Zweryfikuj Kontrakty i Piny SHA-256"
+ },
+ {
   "key": "zweryfikuj-naglowki-autoryzacje-scope-oraz-wd05oi",
   "pl": "Zweryfikuj nagłówki, autoryzację scope oraz walidację Zod w server.ts i src/server/**."
+ },
+ {
+  "key": "zweryfikuj-podpis-hd2l6y",
+  "pl": "Zweryfikuj podpis"
  },
  {
   "key": "zweryfikuj-stan-srodowiska-oraz-uprawnienia-n1j1mg",
@@ -7244,31 +9320,7 @@
   "pl": "Zwycięzca Aukcji Zadania ("
  },
  {
-  "key": "serwer-mcp-na-poziomie-runtime-mcp-7xk2q",
-  "pl": "Serwer MCP na poziomie runtime ("
- },
- {
-  "key": "szablony-startowe-mission-presets-4hb9t",
-  "pl": "Szablony startowe:"
- },
- {
-  "key": "konsensus-1-rundy-0-8nd3f",
-  "pl": "Konsensus 1. rundy: {0}%"
- },
- {
-  "key": "3-konsensus-rfc-0-9d4kq",
-  "pl": "3. Konsensus RFC ({0})"
- },
- {
-  "key": "profil-orchestrator-koordynacja-blackboard-2w8r5",
-  "pl": "Profil Orchestrator (Koordynacja, Blackboard, Konsensus i Handoffy)"
- },
- {
-  "key": "serwer-mcp-tabela-7gp3r",
-  "pl": "Serwer MCP"
- },
- {
-  "key": "zdrowie-heartbeat-tabela-2kv9m",
-  "pl": "Zdrowie / Heartbeat"
+  "key": "zabezpieczono-regule-0-7x2kq",
+  "pl": " (zabezpieczono regułę {0})"
  }
 ]

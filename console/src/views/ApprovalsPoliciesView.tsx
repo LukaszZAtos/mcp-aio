@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -42,31 +43,31 @@ interface DraftScenarioItem {
 const DEFAULT_SCENARIOS: DraftScenarioItem[] = [
   {
     id: 'sc_sandbox',
-    label: 'Uruchomienie skryptu powłoki w piaskownicy',
+    label: __t('uruchomienie-skryptu-powloki-w-piaskownicy-8kiywl'),
     tool: 'sandbox_exec',
-    argsJson: '{"command":"npm test","workdir":"sandbox"}',
+    argsJson: __t('command-npm-test-workdir-sandbox-fsv8li'),
   },
   {
     id: 'sc_http_post',
-    label: 'Zewnętrzne żądanie mutujące HTTP POST',
+    label: __t('zewnetrzne-zadanie-mutujace-http-post-nz9yp5'),
     tool: 'http_request',
     argsJson: '{"method":"POST","url":"https://api.example.com/v1/webhooks"}',
   },
   {
     id: 'sc_http_get',
-    label: 'Odczyt zewnętrznego API HTTP GET',
+    label: __t('odczyt-zewnetrznego-api-http-get-cx9yzs'),
     tool: 'http_request',
     argsJson: '{"method":"GET","url":"https://api.example.com/v1/status"}',
   },
   {
     id: 'sc_fs_write',
-    label: 'Zapis pliku w przestrzeni roboczej projektu',
+    label: __t('zapis-pliku-w-przestrzeni-roboczej-pzu21i'),
     tool: 'workspace_write',
     argsJson: '{"path":"src/config.ts","content":"export const ENABLED = true\\n"}',
   },
   {
     id: 'sc_git_commit',
-    label: 'Utworzenie commita w repozytorium Git',
+    label: __t('utworzenie-commita-w-repozytorium-git-ja09gh'),
     tool: 'git_commit',
     argsJson: '{"message":"feat: update safety rules","stageAll":true}',
   },
@@ -116,7 +117,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
         apiRequest<ComplianceAuditorReport | null>('/api/dojo/compliance-auditor').catch(() => null),
       ])
       if (!res || typeof res !== 'object' || !Array.isArray(res.rules) || !Array.isArray(res.approvals)) {
-        throw new Error('Otrzymano niepełną odpowiedź z endpointu polityk bezpieczeństwa.')
+        throw new Error(__t('otrzymano-niepelna-odpowiedz-z-endpointu-7syv6l'))
       }
       setRules(res.rules)
       setApprovals(res.approvals)
@@ -128,7 +129,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       setError(null)
       setSelectedId((prev) => prev ?? res.approvals?.[0]?.id ?? null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać polityk bezpieczeństwa.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-polityk-v0ikwm'))
     } finally {
       setLoading(false)
     }
@@ -169,7 +170,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       await loadData()
       setFeedback(decision === 'approved' ? `Zatwierdzono wniosek ${id}.` : `Odrzucono wniosek ${id}.`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać decyzji.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-decyzji-co8htg'))
     } finally {
       setBusyId(null)
     }
@@ -191,9 +192,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
         },
       })
       await loadData()
-      setFeedback(`Zaktualizowano regułę "${rule.id}" na tryb: ${nextAction}.`)
+      setFeedback(__t('zaktualizowano-regule-0-na-tryb-rb9nz7', { 0: rule.id, 1: nextAction }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd zapisu reguły polityki.')
+      setError(err instanceof Error ? err.message : __t('blad-zapisu-reguly-polityki-7sj1rf'))
     } finally {
       setBusyId(null)
     }
@@ -210,7 +211,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
     const pattern = newRulePattern.trim()
     const desc = newRuleDescription.trim()
     if (!pattern || desc.length < 3) {
-      setError('Podaj wzorzec narzędzia (np. browser_* lub db_execute) oraz opis reguły (min. 3 znaki).')
+      setError(__t('podaj-wzorzec-narzedzia-np-browser-ju5g2w'))
       return
     }
     const id = `sim_${pattern.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 32)}_${Date.now().toString(36).slice(-4)}`
@@ -240,7 +241,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
     setDraftRules(rules)
     setDraftDirty(false)
     setSimResult(null)
-    setFeedback('Przywrócono roboczy zestaw reguł symulatora do aktualnej polityki produkcyjnej.')
+    setFeedback(__t('przywrocono-roboczy-zestaw-regul-symulatora-rb02be'))
   }
 
   function handleAddScenario(e: FormEvent) {
@@ -248,24 +249,24 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
     setError(null)
     const tool = newScenarioTool.trim()
     if (!tool) {
-      setError('Podaj nazwę testowanego narzędzia MCP.')
+      setError(__t('podaj-nazwe-testowanego-narzedzia-mcp-lqm7u2'))
       return
     }
     try {
       const parsed = JSON.parse(newScenarioArgs || '{}') as unknown
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        setError('Argumenty scenariusza muszą być poprawnym obiektem JSON.')
+        setError(__t('argumenty-scenariusza-musza-byc-poprawnym-4u9806'))
         return
       }
     } catch {
-      setError('Niepoprawny JSON w argumentach scenariusza testowego.')
+      setError(__t('niepoprawny-json-w-argumentach-scenariusza-r93ut0'))
       return
     }
     setScenarios((prev) => [
       ...prev,
       {
         id: `sc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-        label: newScenarioLabel.trim() || `Wywołanie ${tool}`,
+        label: newScenarioLabel.trim() || __t('wywolanie-0-svojx4', { 0: tool }),
         tool,
         argsJson: newScenarioArgs.trim() || '{}',
       },
@@ -277,7 +278,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
     setError(null)
     setFeedback(null)
     if (scenarios.length === 0) {
-      setError('Dodaj co najmniej jeden scenariusz wywołania narzędzia do symulacji.')
+      setError(__t('dodaj-co-najmniej-jeden-scenariusz-3rp39h'))
       return
     }
 
@@ -286,7 +287,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       try {
         const raw = JSON.parse(sc.argsJson || '{}') as unknown
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-          setError(`Scenariusz "${sc.label}" wymaga obiektu JSON w polu argumentów.`)
+          setError(__t('scenariusz-0-wymaga-obiektu-json-6nodl9', { 0: sc.label }))
           return
         }
         parsedScenarios.push({
@@ -295,7 +296,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
           args: raw as Record<string, unknown>,
         })
       } catch {
-        setError(`Błąd składni JSON w scenariuszu "${sc.label}".`)
+        setError(__t('blad-skladni-json-w-scenariuszu-5nlcax', { 0: sc.label }))
         return
       }
     }
@@ -318,7 +319,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       })
       setSimResult(res)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić symulacji polityk What-If.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-symulacji-9v712x'))
     } finally {
       setSimRunning(false)
     }
@@ -344,9 +345,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       }
       setDraftDirty(false)
       await loadData()
-      setFeedback(`Wdrożono ${modifiedDraftRules.length} zmienionych reguł bezpieczeństwa do aktywnego środowiska agentów.`)
+      setFeedback(__t('wdrozono-0-zmienionych-regul-bezpieczenstwa-cl6tfq', { 0: modifiedDraftRules.length }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wdrożyć reguł z symulatora.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wdrozyc-regul-9kyc1d'))
     } finally {
       setPromotingDraft(false)
     }
@@ -364,10 +365,10 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       setComplianceReport(report)
       await loadData()
       setFeedback(
-        `Zakończono skanowanie Auto-Compliance Auditor w Dojo: przeanalizowano ${report.scannedConfigsCount} konfiguracji, wykryto ${report.totalOpenCount} aktywnych naruszeń (wynik zgodności: ${report.complianceScorePct}%).`,
+        __t('zakonczono-skanowanie-auto-compliance-auditor-d9dml7', { 0: report.scannedConfigsCount, 1: report.totalOpenCount, 2: report.complianceScorePct }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić skanu Auto-Compliance Auditor.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-skanu-hbkpbt'))
     } finally {
       setScanningCompliance(false)
     }
@@ -389,12 +390,10 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       setComplianceReport(res.report)
       await loadData()
       setFeedback(
-        `Naprawiono naruszenie "${finding.title}"${
-          res.updatedPolicyRuleId ? ` (zabezpieczono regułę ${res.updatedPolicyRuleId})` : ''
-        }. Aktualny wynik zgodności Dojo: ${res.report.complianceScorePct}%.`,
+        __t('naprawiono-naruszenie-0-1-aktualny-bcva5s', { 0: finding.title, 1: res.updatedPolicyRuleId ? __t('zabezpieczono-regule-0-7x2kq', { 0: res.updatedPolicyRuleId }) : '', 2: res.report.complianceScorePct }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wykonać auto-remediacji.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wykonac-auto-8swnx6'))
     } finally {
       setRemediatingId(null)
     }
@@ -409,11 +408,11 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       setComplianceReport(report)
       setFeedback(
         enabled
-          ? 'Włączono cykliczny proces tła Auto-Compliance Auditor w środowisku Dojo.'
-          : 'Wstrzymano automatyczne skanowanie w tle Auto-Compliance Auditor.',
+          ? __t('wlaczono-cykliczny-proces-tla-auto-knwlhz')
+          : __t('wstrzymano-automatyczne-skanowanie-w-tle-wrte0m'),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić konfiguracji procesu tła.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zmienic-konfiguracji-mxxpjk'))
     }
   }
 
@@ -468,7 +467,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
-            Kolejka Zgód i Reguły Aktywne ({pendingCount})
+            {__t('kolejka-zgod-i-reguly-aktywne-aehu16')}{pendingCount})
           </button>
           <button
             type="button"
@@ -492,8 +491,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             }`}
           >
             <FlaskConical className="w-3.5 h-3.5" />
-            Symulator Reguł (What-If)
-          </button>
+            {__t('symulator-regul-what-if-q1d7o5')}{' '}</button>
           <button
             type="button"
             onClick={() => setViewMode('behavior_audit')}
@@ -526,7 +524,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
-              {simRunning ? 'Symulacja…' : 'Uruchom symulację What-If'}
+              {simRunning ? 'Symulacja…' : __t('uruchom-symulacje-what-if-ockhb3')}
             </button>
             {modifiedDraftRules.length > 0 && (
               <button
@@ -536,7 +534,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <UploadCloud className="w-3.5 h-3.5" />
-                {promotingDraft ? 'Wdrażanie…' : `Wdróż zmiany na żywo (${modifiedDraftRules.length})`}
+                {promotingDraft ? __t('wdrazanie-rpz4di') : __t('wdroz-zmiany-na-zywo-0-svvwts', { 0: modifiedDraftRules.length })}
               </button>
             )}
           </div>
@@ -555,8 +553,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             }}
             className="px-2.5 py-1 rounded border border-danger hover:bg-danger-soft whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Ponów
-          </button>
+            {__t('ponow-2u6en8')}</button>
         </div>
       )}
 
@@ -580,14 +577,12 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
           <div className="bg-surface border border-line rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="space-y-0.5">
               <p className="font-semibold text-ink">
-                Piaskownica symulacyjna polityk bezpieczeństwa (tryb bez skutków ubocznych)
-              </p>
+                {__t('piaskownica-symulacyjna-polityk-bezpieczenstwa-t-hk4r7s')}</p>
               <p className="text-ink">
-                Edytuj hipotetyczne reguły poniżej, przetestuj wywołania narzędzi oraz wykonaj backtest na historycznych śladach MCP przed publikacją dla aktywnych agentów.
-              </p>
+                {__t('edytuj-hipotetyczne-reguly-ponizej-przetestuj-13j498')}</p>
             </div>
             <span className="font-mono tabular-nums text-muted-ink">
-              Reguły w drafcie: {draftRules.length} · Zmodyfikowane: {modifiedDraftRules.length} · Scenariusze: {scenarios.length}
+              {__t('reguly-w-drafcie-vay2le')}{' '}{draftRules.length} · Zmodyfikowane: {modifiedDraftRules.length} {__t('scenariusze-fppmdw')}{' '}{scenarios.length}
             </span>
           </div>
 
@@ -596,9 +591,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             {/* Hypothetical Rules Editor */}
             <section className="lg:col-span-7 bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-5 py-4 border-b border-line">
-                <h2 className="text-sm font-semibold">1. Hipotetyczny zestaw reguł (Draft What-If)</h2>
+                <h2 className="text-sm font-semibold">{__t('1-hipotetyczny-zestaw-regul-draft-n10h6b')}</h2>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  Zmień tryb egzekwowania istniejących reguł lub dodaj nową regułę testową (np. blokadę wzorca <code className="font-mono">db_*</code>)
+                  {__t('zmien-tryb-egzekwowania-istniejacych-regul-1wacr3')}{' '}<code className="font-mono">db_*</code>)
                 </p>
               </div>
 
@@ -606,14 +601,13 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label htmlFor="sim-pattern" className="block text-[11px] font-medium text-ink mb-1">
-                      Wzorzec narzędzia (glob)
-                    </label>
+                      {__t('wzorzec-narzedzia-glob-febpsy')}</label>
                     <input
                       id="sim-pattern"
                       type="text"
                       value={newRulePattern}
                       onChange={(e) => setNewRulePattern(e.target.value)}
-                      placeholder="np. db_execute lub browser_*"
+                      placeholder={__t('np-db-execute-lub-browser-k1no9d')}
                       className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                     />
                   </div>
@@ -649,7 +643,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         <option value="deny">deny</option>
                       </select>
                       <select
-                        aria-label="Poziom ryzyka nowej reguły"
+                        aria-label={__t('poziom-ryzyka-nowej-reguly-qige60')}
                         value={newRuleRisk}
                         onChange={(e) => setNewRuleRisk(e.target.value as RiskLevel)}
                         className="w-24 px-2 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
@@ -664,18 +658,17 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
-                    aria-label="Opis hipotetycznej reguły"
+                    aria-label={__t('opis-hipotetycznej-reguly-3w3mpi')}
                     value={newRuleDescription}
                     onChange={(e) => setNewRuleDescription(e.target.value)}
-                    placeholder="Krótki opis uzasadnienia reguły bezpieczeństwa…"
+                    placeholder={__t('krotki-opis-uzasadnienia-reguly-bezpieczenstwa-qgxbrw')}
                     className="flex-1 min-w-[200px] px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                   />
                   <button
                     type="submit"
                     className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line bg-surface hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Dodaj regułę do draftu
-                  </button>
+                    <Plus className="w-3.5 h-3.5" /> {__t('dodaj-regule-do-draftu-r3ex1g')}{' '}</button>
                 </div>
               </form>
 
@@ -701,7 +694,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           {isNew && (
                             <>
                               <span className="text-muted-ink">·</span>
-                              <span className="font-medium text-accent">nowa w drafcie</span>
+                              <span className="font-medium text-accent">{__t('nowa-w-drafcie-xc8ssz')}</span>
                             </>
                           )}
                           {isChanged && (
@@ -741,7 +734,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           <button
                             type="button"
                             onClick={() => handleRemoveDraftRule(dr.id)}
-                            aria-label={`Usuń regułę ${dr.id}`}
+                            aria-label={__t('usun-regule-0-qla1n2', { 0: dr.id })}
                             className="p-1 text-muted-ink hover:text-danger cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -757,28 +750,27 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             {/* Test Scenarios List & Builder */}
             <section className="lg:col-span-5 bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-5 py-4 border-b border-line">
-                <h2 className="text-sm font-semibold">2. Scenariusze wywołań narzędzi ({scenarios.length})</h2>
+                <h2 className="text-sm font-semibold">{__t('2-scenariusze-wywolan-narzedzi-mse86p')}{scenarios.length})</h2>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  Zestaw wywołań sprawdzanych równolegle względem polityki na żywo oraz draftu
-                </p>
+                  {__t('zestaw-wywolan-sprawdzanych-rownolegle-wzgledem-i380u2')}</p>
               </div>
 
               <form onSubmit={handleAddScenario} className="p-4 border-b border-line bg-raised/70 space-y-2.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <input
                     type="text"
-                    aria-label="Etykieta scenariusza"
+                    aria-label={__t('etykieta-scenariusza-u50ugp')}
                     value={newScenarioLabel}
                     onChange={(e) => setNewScenarioLabel(e.target.value)}
-                    placeholder="Nazwa scenariusza (opcjonalnie)"
+                    placeholder={__t('nazwa-scenariusza-opcjonalnie-9bl1kb')}
                     className="px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                   />
                   <input
                     type="text"
-                    aria-label="Nazwa narzędzia MCP"
+                    aria-label={__t('nazwa-narzedzia-mcp-voeumm')}
                     value={newScenarioTool}
                     onChange={(e) => setNewScenarioTool(e.target.value)}
-                    placeholder="Narzędzie, np. db_execute"
+                    placeholder={__t('narzedzie-np-db-execute-426gkl')}
                     className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                   />
                 </div>
@@ -795,14 +787,12 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     onClick={() => setScenarios(DEFAULT_SCENARIOS)}
                     className="text-xs text-muted-ink hover:text-ink underline cursor-pointer"
                   >
-                    Przywróć domyślne scenariusze
-                  </button>
+                    {__t('przywroc-domyslne-scenariusze-5bhtrm')}</button>
                   <button
                     type="submit"
                     className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line bg-surface hover:bg-raised cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Dodaj scenariusz
-                  </button>
+                    <Plus className="w-3.5 h-3.5" /> {__t('dodaj-scenariusz-zet604')}{' '}</button>
                 </div>
               </form>
 
@@ -818,7 +808,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     <button
                       type="button"
                       onClick={() => setScenarios((prev) => prev.filter((x) => x.id !== sc.id))}
-                      aria-label={`Usuń scenariusz ${sc.label}`}
+                      aria-label={__t('usun-scenariusz-0-09zxbf', { 0: sc.label })}
                       className="p-1 text-muted-ink hover:text-danger shrink-0 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -835,9 +825,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
               <section className="bg-surface border border-line rounded-lg overflow-hidden">
                 <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold">Porównanie decyzji: Polityka na żywo vs Symulacja What-If</h3>
+                    <h3 className="text-sm font-semibold">{__t('porownanie-decyzji-polityka-na-zywo-rao2hi')}</h3>
                     <p className="text-xs text-muted-ink font-mono tabular-nums mt-0.5">
-                      Wykonano: {formatTimestamp(simResult.simulatedAt)} · Zmienione werdykty scenariuszy:{' '}
+                      Wykonano: {formatTimestamp(simResult.simulatedAt)} {__t('zmienione-werdykty-scenariuszy-ydr2k9')}{' '}
                       {simResult.scenarioOutcomes.filter((o) => o.changed).length}/{simResult.scenarioOutcomes.length}
                     </p>
                   </div>
@@ -847,11 +837,11 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-line text-muted-ink">
-                        <th className="py-3 px-5 font-medium">Scenariusz i narzędzie</th>
-                        <th className="py-3 px-4 font-medium">Cel i skrót parametrów</th>
+                        <th className="py-3 px-5 font-medium">{__t('scenariusz-i-narzedzie-ffa3dn')}</th>
+                        <th className="py-3 px-4 font-medium">{__t('cel-i-skrot-parametrow-pcu3zd')}</th>
                         <th className="py-3 px-4 font-medium">Aktualnie (Live)</th>
                         <th className="py-3 px-4 font-medium">Po zmianie (What-If)</th>
-                        <th className="py-3 px-5 font-medium text-right">Status zmiany</th>
+                        <th className="py-3 px-5 font-medium text-right">{__t('status-zmiany-ecb05v')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -913,32 +903,31 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
               <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold">Backtest na historycznych śladach wykonania MCP</h3>
+                    <h3 className="text-sm font-semibold">{__t('backtest-na-historycznych-sladach-wykonania-m9xu6b')}</h3>
                     <p className="text-xs text-muted-ink">
-                      Sprawdza, jak proponowane reguły wpłynęłyby na rzeczywiste wywołania narzędzi zarejestrowane wcześniej w środowisku Dojo
-                    </p>
+                      {__t('sprawdza-jak-proponowane-reguly-wplynelyby-ohv05x')}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono tabular-nums">
                   <div className="p-3 rounded-md bg-raised border border-line">
-                    <p className="text-muted-ink">Ocenione ślady</p>
+                    <p className="text-muted-ink">{__t('ocenione-slady-b3ttog')}</p>
                     <p className="text-lg font-semibold mt-1">{simResult.historicalBacktest.evaluatedCalls}</p>
                   </div>
                   <div className="p-3 rounded-md bg-raised border border-line">
-                    <p className="text-muted-ink">Zmienione decyzje</p>
+                    <p className="text-muted-ink">{__t('zmienione-decyzje-ouycv3')}</p>
                     <p className="text-lg font-semibold mt-1 text-warn">
                       {simResult.historicalBacktest.changedCallsCount}
                     </p>
                   </div>
                   <div className="p-3 rounded-md bg-raised border border-line">
-                    <p className="text-muted-ink">Nowo zablokowane</p>
+                    <p className="text-muted-ink">{__t('nowo-zablokowane-9v8qlr')}</p>
                     <p className="text-lg font-semibold mt-1 text-danger">
                       {simResult.historicalBacktest.newlyBlockedCount}
                     </p>
                   </div>
                   <div className="p-3 rounded-md bg-raised border border-line">
-                    <p className="text-muted-ink">Nowe bramki zgód</p>
+                    <p className="text-muted-ink">{__t('nowe-bramki-zgod-ryw6t0')}</p>
                     <p className="text-lg font-semibold mt-1 text-accent">
                       {simResult.historicalBacktest.newlyRequiringApprovalCount}
                     </p>
@@ -956,10 +945,10 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
                       <thead>
                         <tr className="border-b border-line text-muted-ink">
-                          <th className="py-2 pr-4">Ślad / Sesja</th>
-                          <th className="py-2 px-4">Narzędzie i cel</th>
+                          <th className="py-2 pr-4">{__t('slad-sesja-wpnvhn')}</th>
+                          <th className="py-2 px-4">{__t('narzedzie-i-cel-pz1tdw')}</th>
                           <th className="py-2 px-4">Zmiana werdyktu</th>
-                          <th className="py-2 pl-4 text-right">Dopasowana reguła</th>
+                          <th className="py-2 pl-4 text-right">{__t('dopasowana-regula-oqs5x4')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
@@ -996,11 +985,10 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 text-warn" />
                   <h2 className="text-sm font-semibold text-ink">
-                    Dojo Auto-Compliance Auditor — Proces Tła Audytu Konfiguracji Agentów i API
-                  </h2>
+                    {__t('dojo-auto-compliance-auditor-proces-hximkj')}</h2>
                 </div>
                 <p className="text-xs text-muted-ink">
-                  Ciągłe skanowanie aktywnych profili agentów, reguł polityk, strumieni Orkiestratora oraz szablonów Dojo pod kątem błędów bezpieczeństwa (np. Lethal Trifecta, brak blokad ścieżek) i przestarzałych wzorców API (np. <code className="font-mono">GoogleGenerativeAI</code> / <code className="font-mono">gemini-pro</code>).
+                  {__t('ciagle-skanowanie-aktywnych-profili-agentow-pv8914')}{' '}<code className="font-mono">GoogleGenerativeAI</code> / <code className="font-mono">gemini-pro</code>).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1009,7 +997,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   onClick={() => void handleToggleComplianceDaemon(!(complianceReport?.config.enabled ?? true))}
                   className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                 >
-                  Daemon tła: {complianceReport?.config.enabled ? `AKTYWNY (co ${complianceReport.config.intervalSeconds}s)` : 'WSTRZYMANY'}
+                  {__t('daemon-tla-me08ja')}{' '}{complianceReport?.config.enabled ? __t('aktywny-co-0-s-b88m2y', { 0: complianceReport.config.intervalSeconds }) : __t('wstrzymany-hrmd53')}
                 </button>
                 <button
                   type="button"
@@ -1018,7 +1006,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${scanningCompliance ? 'animate-spin' : ''}`} />
-                  {scanningCompliance ? 'Skanowanie Dojo…' : 'Wymuś skan konfiguracji teraz'}
+                  {scanningCompliance ? 'Skanowanie Dojo…' : __t('wymus-skan-konfiguracji-teraz-m48xxr')}
                 </button>
               </div>
             </div>
@@ -1026,7 +1014,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             {complianceReport && (
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono tabular-nums">
                 <div className="p-3 rounded-md bg-raised border border-line">
-                  <p className="text-muted-ink">Wynik zgodności Dojo</p>
+                  <p className="text-muted-ink">{__t('wynik-zgodnosci-dojo-cq8glt')}</p>
                   <p
                     className={`text-lg font-semibold mt-1 ${
                       complianceReport.complianceScorePct >= 85
@@ -1040,13 +1028,13 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   </p>
                 </div>
                 <div className="p-3 rounded-md bg-raised border border-line">
-                  <p className="text-muted-ink">Błędy bezpieczeństwa</p>
+                  <p className="text-muted-ink">{__t('bledy-bezpieczenstwa-t9ougz')}</p>
                   <p className="text-lg font-semibold mt-1 text-danger">
                     {complianceReport.securityMisconfigCount}
                   </p>
                 </div>
                 <div className="p-3 rounded-md bg-raised border border-line">
-                  <p className="text-muted-ink">Przestarzałe wzorce API</p>
+                  <p className="text-muted-ink">{__t('przestarzale-wzorce-api-yx3vqm')}</p>
                   <p className="text-lg font-semibold mt-1 text-warn">
                     {complianceReport.outdatedApiCount}
                   </p>
@@ -1072,17 +1060,16 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             <section className="lg:col-span-7 bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-semibold">Wykryte niezgodności konfiguracji i przestarzałe wywołania API</h3>
+                  <h3 className="text-sm font-semibold">{__t('wykryte-niezgodnosci-konfiguracji-i-przestarzale-83jzdr')}</h3>
                   <p className="text-xs text-muted-ink">
-                    Wybierz pozycję, aby zobaczyć ślad dowodowy, powiązaną regułę polityki oraz wykonać 1-klikową auto-remediację
-                  </p>
+                    {__t('wybierz-pozycje-aby-zobaczyc-slad-n1ziwm')}</p>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {(
                     [
-                      ['all', 'Wszystkie'],
-                      ['security_misconfiguration', 'Bezpieczeństwo'],
-                      ['outdated_api_pattern', 'Przestarzałe API'],
+                      ['all', __t('wszystkie-h9h1as')],
+                      ['security_misconfiguration', __t('bezpieczenstwo-kxxumh')],
+                      ['outdated_api_pattern', __t('przestarzale-api-3wdr5i')],
                       ['remediated', 'Naprawione'],
                     ] as const
                   ).map(([key, label]) => (
@@ -1104,7 +1091,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
 
               {filteredComplianceFindings.length === 0 ? (
                 <div className="p-6 text-xs text-muted-ink">
-                  Brak wpisów audytu zgodności dla wybranego filtra ({complianceCategoryFilter}).
+                  {__t('brak-wpisow-audytu-zgodnosci-dla-hhzfbd')}{complianceCategoryFilter}).
                 </div>
               ) : (
                 <div className="divide-y divide-line max-h-[480px] overflow-y-auto">
@@ -1139,13 +1126,13 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         </div>
                         {finding.relatedPolicyRuleId && (
                           <span className="text-[11px] font-mono text-accent">
-                            reguła: {finding.relatedPolicyRuleId}
+                            {__t('regula-rihij1')}{' '}{finding.relatedPolicyRuleId}
                           </span>
                         )}
                       </div>
                       <p className="text-xs font-medium text-ink mt-1">{finding.title}</p>
                       <p className="text-[11px] text-muted-ink truncate mt-0.5">
-                        Źródło: {finding.sourceLabel}
+                        {__t('zrodlo-28ytmk')}{' '}{finding.sourceLabel}
                         {finding.agentId ? ` · agent: ${finding.agentId}` : ''}
                       </p>
                     </button>
@@ -1158,15 +1145,14 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
               {!selectedFinding ? (
                 <p className="text-xs text-muted-ink">
-                  Wybierz znalezisko z listy po lewej stronie, aby przejrzeć dowód konfiguracji i uruchomić automatyczną naprawę.
-                </p>
+                  {__t('wybierz-znalezisko-z-listy-po-omsl8a')}</p>
               ) : (
                 <>
                   <div className="pb-3 border-b border-line space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs font-mono">
                       <span className="font-semibold text-warn">{selectedFinding.code}</span>
                       <span className="text-muted-ink">
-                        stan: <strong>{selectedFinding.status}</strong> · waga: <strong>{selectedFinding.severity}</strong>
+                        {__t('stan-dquocd')}{' '}<strong>{selectedFinding.status}</strong> · waga: <strong>{selectedFinding.severity}</strong>
                       </span>
                     </div>
                     <h3 className="text-sm font-semibold text-ink">{selectedFinding.title}</h3>
@@ -1175,11 +1161,11 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   <div className="space-y-2 text-xs">
                     <p className="text-ink leading-relaxed">{selectedFinding.summary}</p>
                     <p className="text-muted-ink">
-                      Źródło konfiguracji: <strong className="text-ink">{selectedFinding.sourceLabel}</strong>
+                      {__t('zrodlo-konfiguracji-085fts')}{' '}<strong className="text-ink">{selectedFinding.sourceLabel}</strong>
                     </p>
                     {selectedFinding.relatedPolicyRuleId && (
                       <p className="text-muted-ink">
-                        Podświetlona reguła w tabeli polityk:{' '}
+                        {__t('podswietlona-regula-w-tabeli-polityk-8nin6e')}{' '}
                         <code className="font-mono text-accent">{selectedFinding.relatedPolicyRuleId}</code>
                       </p>
                     )}
@@ -1187,8 +1173,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
 
                   <div>
                     <p className="text-xs font-medium text-ink mb-1">
-                      Dowód z konfiguracji / wzorzec kodu (Evidence Snippet):
-                    </p>
+                      {__t('dowod-z-konfiguracji-wzorzec-kodu-5wd6f3')}</p>
                     <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all">
                       {selectedFinding.evidenceSnippet}
                     </pre>
@@ -1217,7 +1202,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         <Wrench className="w-3.5 h-3.5" />
                         {remediatingId === selectedFinding.id
                           ? 'Stosowanie remediacji…'
-                          : 'Napraw automatycznie i utwardź politykę'}
+                          : __t('napraw-automatycznie-i-utwardz-polityke-ce5tfg')}
                       </button>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ok">
@@ -1232,8 +1217,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         onClick={() => setViewMode('live')}
                         className="px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                       >
-                        Pokaż w tabeli reguł
-                      </button>
+                        {__t('pokaz-w-tabeli-regul-ynlyzb')}</button>
                     )}
                   </div>
                 </>
@@ -1263,25 +1247,25 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">
-                      Dojo Auto-Compliance Auditor (Proces Tła: {complianceReport.config.enabled ? 'AKTYWNY' : 'WSTRZYMANY'})
+                      {__t('dojo-auto-compliance-auditor-proces-knfznl')}{' '}{complianceReport.config.enabled ? __t('aktywny-0j96de') : __t('wstrzymany-hrmd53')})
                     </span>
                     <span className="text-muted-ink">·</span>
                     <span className="font-mono tabular-nums text-ink">
-                      Wynik zgodności: <strong>{complianceReport.complianceScorePct}%</strong>
+                      {__t('wynik-zgodnosci-w4a849')}{' '}<strong>{complianceReport.complianceScorePct}%</strong>
                     </span>
                     <span className="text-muted-ink">·</span>
                     <span className="font-mono tabular-nums text-danger">
-                      Błędy bezpieczeństwa: {complianceReport.securityMisconfigCount}
+                      {__t('bledy-bezpieczenstwa-1x3c6z')}{' '}{complianceReport.securityMisconfigCount}
                     </span>
                     <span className="text-muted-ink">·</span>
                     <span className="font-mono tabular-nums text-warn">
-                      Przestarzałe wzorce API: {complianceReport.outdatedApiCount}
+                      {__t('przestarzale-wzorce-api-di7wvw')}{' '}{complianceReport.outdatedApiCount}
                     </span>
                   </div>
                   <p className="text-ink">
                     {complianceReport.totalOpenCount > 0
-                      ? `Wykryto ${complianceReport.totalOpenCount} aktywnych niezgodności w konfiguracjach agentów i wzorcach API. Powiązane reguły (${complianceReport.highlightedRuleIds.join(', ') || 'polityki'}) zostały podświetlone poniżej w tabeli reguł.`
-                      : 'Wszystkie aktywne konfiguracje agentów, reguły polityk i wzorce wywołań API są zgodne z aktualnym standardem bezpieczeństwa.'}
+                      ? __t('wykryto-0-aktywnych-niezgodnosci-w-9uutqk', { 0: complianceReport.totalOpenCount, 1: complianceReport.highlightedRuleIds.join(', ') || 'polityki' })
+                      : __t('wszystkie-aktywne-konfiguracje-agentow-reguly-56ow0m')}
                   </p>
                 </div>
               </div>
@@ -1294,15 +1278,14 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line bg-surface hover:bg-raised cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${scanningCompliance ? 'animate-spin' : ''}`} />
-                  Skanuj teraz
-                </button>
+                  {__t('skanuj-teraz-5vers3')}{' '}</button>
                 <button
                   type="button"
                   onClick={() => setViewMode('compliance')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-warn hover:bg-warn text-on-accent cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  Inspektor Zgodności ({complianceReport.totalOpenCount})
+                  {__t('inspektor-zgodnosci-u83aum')}{complianceReport.totalOpenCount})
                 </button>
               </div>
             </section>
@@ -1313,10 +1296,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             <section className="lg:col-span-6 bg-surface border border-line rounded-lg overflow-hidden">
               <div className="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-semibold">Kolejka wniosków o zatwierdzenie</h2>
+                  <h2 className="text-sm font-semibold">{__t('kolejka-wnioskow-o-zatwierdzenie-tiqkq9')}</h2>
                   <p className="text-xs text-muted-ink">
-                    Zgoda wiąże skrót SHA-256 argumentów, narzędzie, sesję oraz czas ważności
-                  </p>
+                    {__t('zgoda-wiaze-skrot-sha-256-phhsij')}</p>
                 </div>
                 <div className="flex gap-1">
                   {(['all', 'pending', 'approved', 'rejected', 'expired'] as const).map((st) => (
@@ -1344,8 +1326,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 </div>
               ) : filteredApprovals.length === 0 ? (
                 <div className="p-6 text-xs text-muted-ink">
-                  Brak wniosków o zatwierdzenie dla wybranego filtra ({statusFilter}). Gdy agent spróbuje wywołać operację objętą regułą <code className="font-mono">require_approval</code>, wniosek pojawi się w tym miejscu.
-                </div>
+                  {__t('brak-wnioskow-o-zatwierdzenie-dla-mie5zt')}{statusFilter}{__t('gdy-agent-sprobuje-wywolac-operacje-lhrqwt')}{' '}<code className="font-mono">require_approval</code>{__t('wniosek-pojawi-sie-w-tym-5o5l01')}{' '}</div>
               ) : (
                 <div className="divide-y divide-line max-h-[420px] overflow-y-auto">
                   {filteredApprovals.map((item) => (
@@ -1360,10 +1341,10 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold font-mono">{item.tool}</span>
                         <span className="text-xs font-mono tabular-nums text-muted-ink">
-                          stan: {item.status} · ryzyko: {item.riskLevel}
+                          {__t('stan-dquocd')}{' '}{item.status} · ryzyko: {item.riskLevel}
                         </span>
                       </div>
-                      <p className="text-xs text-ink truncate mt-1">Cel: {item.target}</p>
+                      <p className="text-xs text-ink truncate mt-1">{__t('cel-4sqann')}{' '}{item.target}</p>
                       <p className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
                         {item.id} · hash: {item.paramsHash.slice(0, 12)} · agent: {item.agent}
                       </p>
@@ -1377,24 +1358,23 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             <section className="lg:col-span-6 bg-surface border border-line rounded-lg p-5">
               {!selectedApproval ? (
                 <p className="text-sm text-muted-ink">
-                  Wybierz wniosek z listy, aby sprawdzić dokładne parametry wywołania, skrót kryptograficzny i podjąć decyzję.
-                </p>
+                  {__t('wybierz-wniosek-z-listy-aby-ewht7o')}</p>
               ) : (
                 <div className="space-y-4">
                   <div className="pb-3 border-b border-line">
                     <h3 className="text-sm font-semibold font-mono">{selectedApproval.tool}</h3>
                     <p className="text-xs text-muted-ink mt-1">
-                      ID: <span className="font-mono">{selectedApproval.id}</span> · Sesja: <span className="font-mono">{selectedApproval.sessionId}</span> · Stan: <strong>{selectedApproval.status}</strong>
+                      ID: <span className="font-mono">{selectedApproval.id}</span> {__t('sesja-wee73w')}{' '}<span className="font-mono">{selectedApproval.sessionId}</span> {__t('stan-2um64k')}{' '}<strong>{selectedApproval.status}</strong>
                     </p>
                   </div>
 
                   <div className="space-y-2 text-xs">
                     <p>
-                      <span className="text-muted-ink">Powód zatrzymania: </span>
+                      <span className="text-muted-ink">{__t('powod-zatrzymania-e3fqag')}</span>
                       <span>{selectedApproval.reason}</span>
                     </p>
                     <p>
-                      <span className="text-muted-ink">Skrót parametrów (SHA-256): </span>
+                      <span className="text-muted-ink">{__t('skrot-parametrow-sha-256-k9o2ex')}</span>
                       <span className="font-mono break-all">{selectedApproval.paramsHash}</span>
                     </p>
                     <p className="font-mono tabular-nums text-muted-ink">
@@ -1404,8 +1384,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
 
                   <div>
                     <p className="text-xs font-medium text-ink mb-1">
-                      Dokładne argumenty wywołania (zmiana któregokolwiek unieważnia zgodę):
-                    </p>
+                      {__t('dokladne-argumenty-wywolania-zmiana-ktoregokolwi-cc1ox4')}</p>
                     <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all">
                       {selectedApproval.argsSummary}
                     </pre>
@@ -1415,14 +1394,13 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     <div className="space-y-3 pt-2 border-t border-line">
                       <div>
                         <label htmlFor="approval-note" className="block text-xs font-medium text-ink mb-1">
-                          Notatka operatora (opcjonalnie przekazywana do agenta przy odrzuceniu)
-                        </label>
+                          {__t('notatka-operatora-opcjonalnie-przekazywana-do-st0niw')}</label>
                         <input
                           id="approval-note"
                           type="text"
                           value={decisionNote}
                           onChange={(e) => setDecisionNote(e.target.value)}
-                          placeholder="Np. zawęź polecenie do katalogu testowego…"
+                          placeholder={__t('np-zawez-polecenie-do-katalogu-9stvgo')}
                           className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
                         />
                       </div>
@@ -1433,22 +1411,20 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           onClick={() => handleDecide(selectedApproval.id, 'approved')}
                           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                         >
-                          <CheckCircle2 className="w-4 h-4" /> Zatwierdź jednorazowo
-                        </button>
+                          <CheckCircle2 className="w-4 h-4" /> {__t('zatwierdz-jednorazowo-1xaxf1')}{' '}</button>
                         <button
                           type="button"
                           disabled={busyId === selectedApproval.id}
                           onClick={() => handleDecide(selectedApproval.id, 'rejected')}
                           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:opacity-50 cursor-pointer"
                         >
-                          <XCircle className="w-4 h-4" /> Odrzuć operację
-                        </button>
+                          <XCircle className="w-4 h-4" /> {__t('odrzuc-operacje-lemkxn')}{' '}</button>
                       </div>
                     </div>
                   ) : (
                     <div className="pt-2 border-t border-line text-xs text-muted-ink">
                       Decyzja: <strong>{selectedApproval.status}</strong>
-                      {selectedApproval.decidedBy ? ` przez ${selectedApproval.decidedBy}` : ''}
+                      {selectedApproval.decidedBy ? __t('przez-0-3hls3g', { 0: selectedApproval.decidedBy }) : ''}
                       {selectedApproval.decidedAt ? ` (${formatTimestamp(selectedApproval.decidedAt)})` : ''}
                       {selectedApproval.consumedAt ? ` · Skonsumowano: ${formatTimestamp(selectedApproval.consumedAt)}` : ''}
                       {selectedApproval.decisionNote ? ` · Notatka: ${selectedApproval.decisionNote}` : ''}
@@ -1465,10 +1441,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
               <div className="flex items-center gap-2">
                 <Shield className="w-4 h-4 text-accent" />
                 <div>
-                  <h2 className="text-sm font-semibold">Aktywne reguły polityki wykonywania narzędzi</h2>
+                  <h2 className="text-sm font-semibold">{__t('aktywne-reguly-polityki-wykonywania-narzedzi-auip1f')}</h2>
                   <p className="text-xs text-muted-ink">
-                    Niezależny strażnik wykonawczy egzekwuje poniższe reguły; wiersze podświetlone przez Auto-Compliance Auditor wskazują wykryte ryzyka konfiguracji lub przestarzałe wzorce API
-                  </p>
+                    {__t('niezalezny-straznik-wykonawczy-egzekwuje-ponizsz-dmq697')}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -1478,7 +1453,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-warn text-warn hover:bg-warn-soft whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <ShieldAlert className="w-3.5 h-3.5" />
-                  Raport Auto-Compliance ({openComplianceCount})
+                  {__t('raport-auto-compliance-v4fdt2')}{openComplianceCount})
                 </button>
                 <button
                   type="button"
@@ -1486,8 +1461,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <FlaskConical className="w-3.5 h-3.5 text-accent" />
-                  Przetestuj zmiany w symulatorze What-If
-                </button>
+                  {__t('przetestuj-zmiany-w-symulatorze-what-jf2rd9')}{' '}</button>
               </div>
             </div>
 
@@ -1495,10 +1469,10 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-line text-muted-ink">
-                    <th className="py-3 px-5 font-medium">Wzorzec narzędzi</th>
+                    <th className="py-3 px-5 font-medium">{__t('wzorzec-narzedzi-xu460y')}</th>
                     <th className="py-3 px-4 font-medium">Poziom ryzyka</th>
-                    <th className="py-3 px-4 font-medium">Opis reguły i alerty Auto-Compliance</th>
-                    <th className="py-3 px-5 font-medium text-right">Tryb egzekwowania</th>
+                    <th className="py-3 px-4 font-medium">{__t('opis-reguly-i-alerty-auto-d74sjf')}</th>
+                    <th className="py-3 px-5 font-medium text-right">{__t('tryb-egzekwowania-u2kono')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -1552,14 +1526,14 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         </td>
                         <td className="py-3 px-5 text-right align-top">
                           <select
-                            aria-label={`Tryb egzekwowania dla ${rule.id}`}
+                            aria-label={__t('tryb-egzekwowania-dla-0-ieky7d', { 0: rule.id })}
                             value={rule.action}
                             disabled={busyId === rule.id}
                             onChange={(e) => handleRuleActionChange(rule, e.target.value as PolicyAction)}
                             className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                           >
-                            <option value="allow">allow (bezpośrednio)</option>
-                            <option value="require_approval">require_approval (bramka zgody)</option>
+                            <option value="allow">{__t('allow-bezposrednio-uvdmuf')}</option>
+                            <option value="require_approval">{__t('require-approval-bramka-zgody-3my0hy')}</option>
                             <option value="deny">deny (zablokuj)</option>
                           </select>
                         </td>

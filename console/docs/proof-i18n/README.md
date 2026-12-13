@@ -255,3 +255,41 @@ Defensive change instead: `src/index.css` now sets `overflow-wrap: break-word` o
 the body, and every wide table on these routes already sits in an
 `overflow-x-auto` container, so a long English label wraps or scrolls sideways
 inside its own box rather than pushing the page wider.
+
+## Batch 5 - approvals, value booster, catalogue bridge, workspace tasks, 0.1.39
+
+Same harness, same rules: `npx tsx scripts/i18n-render.mts` with the console on
+`127.0.0.1:3004`, language English. Measured in this build:
+
+```
+I18N keys pl=2577 en=2577 missing 0
+I18N dead keys=0
+I18N polish_words_in_english=0
+I18N backlog=5616 letters in 48 of 88 files
+```
+
+| Dump | Route | Width | Nodes | Polish letters | Polish lines | Polish words |
+| --- | --- | --- | --- | --- | --- | --- |
+| `render-approvals-en-1440.txt` | Approvals and policies | 1440 | 324 | 0 | 1 | 2 |
+| `render-approvals-en-375.txt` | Approvals and policies | 375 | 324 | 0 | 1 | 2 |
+| `render-value-booster-en-1440.txt` | MCP value booster | 1440 | 184 | 0 | 0 | 0 |
+| `render-value-booster-en-375.txt` | MCP value booster | 375 | 184 | 0 | 0 | 0 |
+| `render-catalog-bridge-en-1440.txt` | Catalogue and bridge | 1440 | 61 | 0 | 0 | 0 |
+| `render-catalog-bridge-en-375.txt` | Catalogue and bridge | 375 | 61 | 0 | 0 | 0 |
+| `render-workspace-tasks-en-1440.txt` | Workspace tasks | 1440 | 102 | 0 | 0 | 0 |
+| `render-workspace-tasks-en-375.txt` | Workspace tasks | 375 | 102 | 0 | 0 | 0 |
+| `render-fleet-modal-en-1440.txt` | MCP fleet, export dialog open | 1440 | 823 | 0 | 0 | 0 |
+
+The approvals dump is the one that does not read zero. Its own view is fully
+translated, but the two compliance findings on the screen are seeded demo records
+from `agent-env-mcp-server/src/store/compliance-brainstorming.ts` and
+`agent-env-mcp-server/src/store/policies.ts`, and that seed text is still Polish:
+"Nadmierne uprawnienia \"Lethal Trifecta\" w strumieniu roboczym agenta backend-core"
+and the note about re-pinning a changed MCP server. This is server data, not view
+text, and it is the open item listed in the changelog.
+
+The layout-capable check still cannot run here: the Playwright chromium binary is
+present but needs `libglib-2.0.so.0`, which is not installed and needs root. No new
+attempt was made this batch. The defensive `overflow-wrap: break-word` rule on the
+body from 0.1.38 is still in place, so 375px overflow remains unverified rather than
+checked.
