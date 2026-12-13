@@ -1,7 +1,10 @@
 {
   "ci": {
     "collect": {
-      "url": ["https://mcp-aio.freebuff.site/"],
+      "url": [
+        "https://mcp-aio.freebuff.site/",
+        "https://mcp-aio.freebuff.site/no-such-page"
+      ],
       "numberOfRuns": 1,
       "settings": {
         "preset": "desktop",

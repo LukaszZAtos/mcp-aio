@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "node scripts/copy-images.mjs && node scripts/responsive-images.mjs && node scripts/product-version.mjs && vite build && node scripts/postbuild.mjs && node scripts/check-images.mjs",
+    "build": "node scripts/copy-images.mjs && node scripts/responsive-images.mjs && node scripts/og-image.mjs && node scripts/site-files.mjs && node scripts/product-version.mjs && vite build && node scripts/postbuild.mjs && node scripts/check-images.mjs && node scripts/check-budget.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check:facts": "node scripts/check-facts.mjs",
     "check:repo": "node scripts/check-facts.mjs --against-repo",
-    "check:images": "node scripts/check-images.mjs"
+    "check:images": "node scripts/check-images.mjs",
+    "check:budget": "node scripts/check-budget.mjs"
   },
   "dependencies": {
     "hono": "^4.13.0",
