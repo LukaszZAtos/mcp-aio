@@ -1,6 +1,8 @@
 import { Logo } from '../components/Logo'
 import { FOOTER, REPO } from '../content'
+import { FACTS } from '../facts'
 import { Link } from '../lib/router'
+import { PRODUCT } from '../product'
 import { WHATS_NEW_LINK } from '../whats-new'
 
 /* The header and the footer both point at the release notes. */
@@ -37,7 +39,13 @@ export function Footer() {
           ))}
         </div>
       </div>
-      <div className="mx-auto max-w-[1200px] border-t border-white/6 px-4 py-6 text-[13.5px] text-faint sm:px-6 lg:px-8">{FOOTER.legal}</div>
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-white/6 px-4 py-6 text-[13.5px] text-faint sm:px-6 lg:px-8">
+        <p>{FOOTER.legal}</p>
+        {/* Both numbers, so a reader sees when the page is behind the product. */}
+        <p className="font-mono text-[12.5px] text-[#8a9a97]">
+          this page describes version {FACTS.version} · product: {PRODUCT.version}
+        </p>
+      </div>
     </footer>
   )
 }
