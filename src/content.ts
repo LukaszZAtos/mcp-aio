@@ -247,7 +247,7 @@ export const FAQ = {
     },
     {
       q: 'How is it tested?',
-      a: `${FACTS.suites} test suites run the server and the console against a temporary home, so real data is never touched. Separate jobs use real Docker and a real Chromium. The last CI run on main, commit ${MEASURED.ref}, passed.`,
+      a: `${FACTS.suites} test suites run the server and the console against a temporary home, so real data is never touched. Separate jobs use real Docker and a real Chromium. CI runs the same suites on every push to main.`,
     },
     {
       q: 'How do I keep the context small?',

@@ -4,7 +4,6 @@ import { SectionMark } from '../components/Art'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
 import { FAQ, ISSUES } from '../content'
-import { FAQ_ITEMS } from '../faq'
 
 /** Short answers to the questions an install raises, each one answered above. */
 export function Faq() {
@@ -15,7 +14,7 @@ export function Faq() {
         <SectionHeading as="h2" id="faq-title" eyebrow={FAQ.eyebrow} title={FAQ.title} sub={FAQ.sub} />
 
         <div className="mx-auto mt-12 max-w-[860px] divide-y divide-white/8 rounded-card bg-surface px-5 sm:px-7">
-          {FAQ_ITEMS.map((item, i) => (
+          {FAQ.items.map((item, i) => (
             <details key={item.q} open={i === 0} className="group">
               <summary className="flex list-none items-center justify-between gap-4 py-5 text-[16px] font-medium text-fg transition-colors hover:text-white [&::-webkit-details-marker]:hidden">
                 <span className="text-pretty">{item.q}</span>
