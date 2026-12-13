@@ -314,7 +314,7 @@ export const CONSOLE_SHOTS: ConsoleShot[] = [
   {
     file: 'console-sandbox.png',
     alt: 'Safe sandboxes: an isolated execution cell with a 256 MB and 15 second limit, 19 allowed binaries and an argv run form.',
-    caption: 'Safe sandboxes: an isolated cell with limits, allowed binaries and an argv run form.',
+    caption: 'Safe sandboxes: an isolated cell with limits, allowed binaries and an argv-only run form.',
   },
   {
     file: 'console-consent.png',
