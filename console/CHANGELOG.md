@@ -3,6 +3,30 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.38 - 2026-12-13
+
+### English batch 4: the four biggest remaining routes
+
+- **Project orchestrator in English.** `ProjectOrchestratorView` reads 234 strings
+  from the catalog: the mission presets, the workstream editor, the write-lock
+  matrix, the handoff bus, the peer review gate and every toast and error.
+- **Cost attribution and the knowledge vault.** `CostAttributionVaultView` (both of
+  its screens) reads 173 strings: per-agent and per-project cost, the forecast
+  with its budget alerts, the SHA-256 chain and the vault commit form.
+- **Batch runner.** `BatchRunnerView` reads 148 strings: the DAG queue, the wave
+  matrix, the governor limits, the error policy and every template.
+- **MCP fleet overview.** `McpFleetOverviewView` reads 110 strings: live
+  connections, heartbeat RTT, the per-tool analytics table and the alerts.
+- **The parts those routes pull in.** `AutonomousSwarmAnalyticsDashboard`,
+  `AutonomousSwarmPanel`, `D3BatchDag`, `DojoTaskPrioritizerPanel` and
+  `McpFleetAuditExportModal` are migrated too, because the four routes render them
+  and an English screen has to read as English end to end.
+- **Render proof.** `docs/proof-i18n/` now holds text dumps at 1440 and 375 for the
+  four routes plus the fleet export dialog. Every header reads 0 Polish letters,
+  0 Polish lines and 0 Polish words.
+- **Guard.** Suite 83 sees 2 064 keys, 0 gaps, 0 dead keys, 0 Polish words in
+  English. The backlog fell from 8 340 to 6 670 Polish letters across 52 files.
+
 ## 0.1.37 - 2026-12-13
 
 ### English batch 3: the Dojo run arena, and a way to see the screen

@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   ArrowUpRight,
   Copy,
@@ -63,17 +64,17 @@ const DEFAULT_TOOL_GROUPS = ['environment', 'files', 'memory', 'skills', 'graph'
 const BATCH_TEMPLATES: BatchTemplate[] = [
   {
     id: 'parallel-audit-synthesis',
-    label: 'Audyt równoległy + Synteza',
-    summary: '2 równoległe zadania inspekcji -> 1 zadanie syntezy',
-    name: 'Audyt równoległy środowiska i synteza',
-    description: 'Równoległa inspekcja struktury projektu oraz pamięci/skilli, a następnie połączenie wyników w końcowy raport.',
+    label: __t('audyt-rownolegly-synteza-mq2vc1'),
+    summary: __t('2-rownolegle-zadania-inspekcji-1-ztt3v5'),
+    name: __t('audyt-rownolegly-srodowiska-i-synteza'),
+    description: __t('rownolegla-inspekcja-struktury-projektu-oraz-5oeny4'),
     concurrency: 2,
     failurePolicy: 'skip_dependents',
     tasks: [
       {
         key: 'env_scan',
-        title: 'Inspekcja środowiska i plików',
-        prompt: 'Użyj narzędzi środowiskowych i plikowych, aby sprawdzić najważniejsze pliki konfiguracyjne projektu i wypisać 5 kluczowych obserwacji.',
+        title: __t('inspekcja-srodowiska-i-plikow-l4gjhs'),
+        prompt: __t('uzyj-narzedzi-srodowiskowych-i-plikowych-xu1e3a'),
         priority: 'critical',
         dependsOn: [],
         skillSlug: '',
@@ -85,8 +86,8 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
       },
       {
         key: 'memory_audit',
-        title: 'Przegląd pamięci i skilli',
-        prompt: 'Sprawdź zapisane fakty w pamięci oraz listę dostępnych skilli. Podsumuj pokrycie dokumentacją i ewentualne luki.',
+        title: __t('przeglad-pamieci-i-skilli-x0shul'),
+        prompt: __t('sprawdz-zapisane-fakty-w-pamieci-kufwme'),
         priority: 'high',
         dependsOn: [],
         skillSlug: '',
@@ -98,9 +99,9 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
       },
       {
         key: 'final_synthesis',
-        title: 'Synteza i plan działań',
+        title: __t('synteza-i-plan-dzialan-2zasr8'),
         prompt:
-          'Połącz wnioski z równoległego audytu w zwięzły plan priorytetowy (Top 5 rekomendacji) i zapisz podsumowanie pod kluczem memory "batch/audit-latest".\n\nSkan środowiska:\n{{task.env_scan.output}}\n\nAudyt pamięci:\n{{task.memory_audit.output}}',
+          __t('polacz-wnioski-z-rownoleglego-audytu-v1sjfq'),
         priority: 'critical',
         dependsOn: ['env_scan', 'memory_audit'],
         skillSlug: '',
@@ -114,17 +115,17 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
   },
   {
     id: 'diamond-pipeline',
-    label: 'Diament: Analiza → 2 ścieżki → Weryfikacja',
-    summary: '3 fale: 1 wejście -> 2 równoległe -> 1 weryfikacja',
+    label: __t('diament-analiza-2-sciezki-weryfikacja-t52cz3'),
+    summary: __t('3-fale-1-wejscie-2-45b5g8'),
     name: 'Potok diamentowy: analiza i weryfikacja',
-    description: 'Wieloetapowy DAG dzielący pracę na dwa równoległe wątki robocze po fazie rozpoznania.',
+    description: __t('wieloetapowy-dag-dzielacy-prace-na-4i3k3e'),
     concurrency: 3,
     failurePolicy: 'skip_dependents',
     tasks: [
       {
         key: 'scope',
-        title: 'Rozpoznanie zakresu projektu',
-        prompt: 'Sprawdź listę zadań (tasks) oraz ogólny stan repozytorium. Zidentyfikuj 2 obszary wymagające analizy.',
+        title: __t('rozpoznanie-zakresu-projektu-izig7x'),
+        prompt: __t('sprawdz-liste-zadan-tasks-oraz-mj9qje'),
         priority: 'critical',
         dependsOn: [],
         skillSlug: '',
@@ -136,8 +137,8 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
       },
       {
         key: 'branch_quality',
-        title: 'Ścieżka A: Jakość i testy',
-        prompt: 'Na podstawie rozpoznania oceń ryzyka jakościowe i luki w testach. Wypisz konkretne propozycje asercji.',
+        title: __t('sciezka-a-jakosc-i-testy-bur7bw'),
+        prompt: __t('na-podstawie-rozpoznania-ocen-ryzyka-sej4on'),
         priority: 'normal',
         dependsOn: ['scope'],
         skillSlug: '',
@@ -149,8 +150,8 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
       },
       {
         key: 'branch_ops',
-        title: 'Ścieżka B: Bezpieczeństwo i narzędzia',
-        prompt: 'Na podstawie rozpoznania sprawdź konfigurację polityk narzędzi i rekomendacje operacyjne.',
+        title: __t('sciezka-b-bezpieczenstwo-i-narzedzia-340e4r'),
+        prompt: __t('na-podstawie-rozpoznania-sprawdz-konfiguracje-xgd8qa'),
         priority: 'high',
         dependsOn: ['scope'],
         skillSlug: '',
@@ -162,8 +163,8 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
       },
       {
         key: 'verify_merge',
-        title: 'Konsolidacja i końcowa weryfikacja',
-        prompt: 'Porównaj obie gałęzie (A i B), usuń duplikaty i przygotuj jedną końcową listę kontrolną wdrożenia.',
+        title: __t('konsolidacja-i-koncowa-weryfikacja-etjrzk'),
+        prompt: __t('porownaj-obie-galezie-a-i-tpdsfp'),
         priority: 'critical',
         dependsOn: ['branch_quality', 'branch_ops'],
         skillSlug: '',
@@ -177,17 +178,17 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
   },
   {
     id: 'multi-provider-compare',
-    label: 'Porównanie wielomodelowe',
-    summary: '2 niezależne gałęzie równolegle -> 1 ocena',
-    name: 'Porównanie odpowiedzi dwóch agentów',
-    description: 'Uruchamia dwie niezależne analizy równolegle, a następnie trzeci agent ocenia spójność i wybiera najlepsze wnioski.',
+    label: __t('porownanie-wielomodelowe-pg9ejb'),
+    summary: __t('2-niezalezne-galezie-rownolegle-1-gmubv1'),
+    name: __t('porownanie-odpowiedzi-dwoch-agentow'),
+    description: __t('uruchamia-dwie-niezalezne-analizy-rownolegle-g34d18'),
     concurrency: 2,
     failurePolicy: 'skip_dependents',
     tasks: [
       {
         key: 'agent_a',
         title: 'Analiza architektoniczna (Wariant A)',
-        prompt: 'Przeanalizuj aktualny stan projektu z perspektywy skalowalności i podaj 3 konkretne ulepszenia.',
+        prompt: __t('przeanalizuj-aktualny-stan-projektu-z-hfb0fj'),
         priority: 'high',
         dependsOn: [],
         skillSlug: '',
@@ -200,7 +201,7 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
       {
         key: 'agent_b',
         title: 'Analiza operacyjna (Wariant B)',
-        prompt: 'Przeanalizuj aktualny stan projektu z perspektywy ergonomii operatora i niezawodności. Podaj 3 ulepszenia.',
+        prompt: __t('przeanalizuj-aktualny-stan-projektu-z-2vgp33'),
         priority: 'normal',
         dependsOn: [],
         skillSlug: '',
@@ -213,7 +214,7 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
       {
         key: 'judge',
         title: 'Ocena i synteza rekomendacji',
-        prompt: 'Porównaj rekomendacje z Wariantu A i Wariantu B. Zbuduj finalną tabelę priorytetów (wpływ vs nakład pracy).',
+        prompt: __t('porownaj-rekomendacje-z-wariantu-a-xk9ysq'),
         priority: 'critical',
         dependsOn: ['agent_a', 'agent_b'],
         skillSlug: '',
@@ -230,36 +231,36 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
 function batchStatusMeta(status: BatchStatus): { label: string; textClass: string } {
   switch (status) {
     case 'succeeded':
-      return { label: 'Zakończony', textClass: 'text-ok' }
+      return { label: __t('zakonczony-v0tqa1'), textClass: 'text-ok' }
     case 'running':
-      return { label: 'W toku', textClass: 'text-accent' }
+      return { label: __t('w-toku-9dycib'), textClass: 'text-accent' }
     case 'partial':
-      return { label: 'Częściowy', textClass: 'text-warn' }
+      return { label: __t('czesciowy-bq4d0t'), textClass: 'text-warn' }
     case 'failed':
-      return { label: 'Błąd', textClass: 'text-danger' }
+      return { label: __t('blad-nm8izw'), textClass: 'text-danger' }
     case 'cancelled':
       return { label: 'Anulowany', textClass: 'text-muted-ink' }
     default:
-      return { label: 'W kolejce', textClass: 'text-ink' }
+      return { label: __t('w-kolejce-rur5pv'), textClass: 'text-ink' }
   }
 }
 
 function taskStatusMeta(status: BatchTaskStatus): { label: string; textClass: string } {
   switch (status) {
     case 'succeeded':
-      return { label: 'Sukces', textClass: 'text-ok' }
+      return { label: __t('sukces-c1rt3f'), textClass: 'text-ok' }
     case 'running':
-      return { label: 'W toku', textClass: 'text-accent' }
+      return { label: __t('w-toku-9dycib'), textClass: 'text-accent' }
     case 'awaiting_approval':
-      return { label: 'Czeka na zgodę', textClass: 'text-warn' }
+      return { label: __t('czeka-na-zgode-h2b9nv'), textClass: 'text-warn' }
     case 'failed':
-      return { label: 'Błąd', textClass: 'text-danger' }
+      return { label: __t('blad-nm8izw'), textClass: 'text-danger' }
     case 'blocked':
-      return { label: 'Zablokowane', textClass: 'text-warn' }
+      return { label: __t('zablokowane-fnzqhk'), textClass: 'text-warn' }
     case 'cancelled':
-      return { label: 'Anulowane', textClass: 'text-muted-ink' }
+      return { label: __t('anulowane-mn4s6x'), textClass: 'text-muted-ink' }
     default:
-      return { label: 'W kolejce', textClass: 'text-ink' }
+      return { label: __t('w-kolejce-rur5pv'), textClass: 'text-ink' }
   }
 }
 
@@ -286,7 +287,7 @@ function planClientDag(tasks: DraftTask[]): {
   const wavesByKey = new Map<string, number>()
 
   if (tasks.length === 0) {
-    return { valid: false, error: 'Dodaj co najmniej jedno zadanie.', wavesByKey, totalWaves: 0 }
+    return { valid: false, error: __t('dodaj-co-najmniej-jedno-zadanie-afg9vx'), wavesByKey, totalWaves: 0 }
   }
 
   for (const t of tasks) {
@@ -294,13 +295,13 @@ function planClientDag(tasks: DraftTask[]): {
     if (!keyRegex.test(k)) {
       return {
         valid: false,
-        error: `Nieprawidłowy klucz zadania "${t.key}" (dozwolone: a-z, 0-9, -, _).`,
+        error: __t('nieprawidlowy-klucz-zadania-0-dozwolone-6zz4vo', { 0: t.key }),
         wavesByKey,
         totalWaves: 0,
       }
     }
     if (keySet.has(k)) {
-      return { valid: false, error: `Duplikat klucza zadania "${k}".`, wavesByKey, totalWaves: 0 }
+      return { valid: false, error: __t('duplikat-klucza-zadania-0-5sakbz', { 0: k }), wavesByKey, totalWaves: 0 }
     }
     keySet.add(k)
   }
@@ -317,12 +318,12 @@ function planClientDag(tasks: DraftTask[]): {
     const deps = Array.from(new Set(t.dependsOn.map((d) => d.trim()).filter(Boolean)))
     for (const dep of deps) {
       if (dep === k) {
-        return { valid: false, error: `Zadanie "${k}" nie może zależeć od siebie.`, wavesByKey, totalWaves: 0 }
+        return { valid: false, error: __t('zadanie-0-nie-moze-zalezec-4rzk4m', { 0: k }), wavesByKey, totalWaves: 0 }
       }
       if (!keySet.has(dep)) {
         return {
           valid: false,
-          error: `Zadanie "${k}" wskazuje nieistniejącą zależność "${dep}".`,
+          error: __t('zadanie-0-wskazuje-nieistniejaca-zaleznosc-4xx8em', { 0: k, 1: dep }),
           wavesByKey,
           totalWaves: 0,
         }
@@ -356,7 +357,7 @@ function planClientDag(tasks: DraftTask[]): {
   if (visited !== keySet.size) {
     return {
       valid: false,
-      error: 'Wykryto cykl w grafie zależności. Usuń zapętlone powiązania.',
+      error: __t('wykryto-cykl-w-grafie-zaleznosci-t83y08'),
       wavesByKey,
       totalWaves: 0,
     }
@@ -423,7 +424,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
       })
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać kolejki Batch Runnera.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-kolejki-2szhia'))
     } finally {
       setLoading(false)
     }
@@ -450,10 +451,10 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
       )
       setGovernor(res.governor)
       setActionSuccess(
-        `Zaktualizowano Global Resource Governor — aktywny limit współbieżności: ×${res.governor.effectiveConcurrencyLimit}.`,
+        __t('zaktualizowano-global-resource-governor-aktywny-4ghzr5', { 0: res.governor.effectiveConcurrencyLimit }),
       )
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Nie udało się zapisać konfiguracji Resource Governor.')
+      setActionError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-konfiguracji-57inus'))
     } finally {
       setSavingGovernor(false)
     }
@@ -527,7 +528,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
   const previewNodes = useMemo<BatchDagNodeInput[]>(() => {
     return draftTasks.map((t) => ({
       key: t.key.trim() || 'task',
-      title: t.title.trim() || t.key.trim() || 'Nowe zadanie',
+      title: t.title.trim() || t.key.trim() || __t('nowe-zadanie-gxrp8g'),
       dependsOn: t.dependsOn,
       wave: draftPlan.wavesByKey.get(t.key.trim()) ?? 0,
       status: 'pending',
@@ -618,8 +619,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
     }
     const next: DraftTask = {
       key,
-      title: `Zadanie agenta #${idx}`,
-      prompt: 'Opisz krok roboczy dla agenta w środowisku Dojo…',
+      title: __t('zadanie-agenta-0-g2kq2s', { 0: idx }),
+      prompt: __t('opisz-krok-roboczy-dla-agenta-oz7l1j'),
       priority: 'normal',
       dependsOn: [],
       skillSlug: '',
@@ -692,11 +693,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
     setActionSuccess(null)
 
     if (!draftName.trim()) {
-      setActionError('Podaj nazwę batcha.')
+      setActionError(__t('podaj-nazwe-batcha-bdr7pl'))
       return
     }
     if (!draftPlan.valid) {
-      setActionError(draftPlan.error ?? 'Nieprawidłowy graf zależności DAG.')
+      setActionError(draftPlan.error ?? __t('nieprawidlowy-graf-zaleznosci-dag-bafy47'))
       return
     }
 
@@ -731,13 +732,13 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
       setMode('monitor')
       setActionSuccess(
         draftAutoStart
-          ? `Uruchomiono batch "${res.batch.name}" (${res.batch.tasks.length} zadań, ${res.batch.totalWaves} fale).`
-          : `Zapisano batch "${res.batch.name}" w kolejce.`,
+          ? __t('uruchomiono-batch-0-1-zadan-lwe4z5', { 0: res.batch.name, 1: res.batch.tasks.length, 2: res.batch.totalWaves })
+          : __t('zapisano-batch-0-w-kolejce-k96eow', { 0: res.batch.name }),
       )
       await loadAll()
       await loadBatchDetail(res.batch.id)
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Nie udało się utworzyć batcha.')
+      setActionError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-batcha-gzggd1'))
     } finally {
       setBusyAction(false)
     }
@@ -752,22 +753,22 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
         await apiRequest(`/api/batches/${encodeURIComponent(batchId)}`, { method: 'DELETE' })
         setSelectedBatchId(null)
         setDetail(null)
-        setActionSuccess('Usunięto batch z historii.')
+        setActionSuccess(__t('usunieto-batch-z-historii-vvg7l4'))
       } else {
         await apiRequest<{ batch: BatchRecord }>(`/api/batches/${encodeURIComponent(batchId)}/${action}`, {
           method: 'POST',
         })
         const labels = {
           start: 'Uruchomiono kolejkowany batch.',
-          cancel: 'Wysłano żądanie anulowania batcha i aktywnych uruchomień Dojo.',
-          retry: 'Ponowiono nieudane i zablokowane zadania w batchu.',
+          cancel: __t('wyslano-zadanie-anulowania-batcha-i-j1dota'),
+          retry: __t('ponowiono-nieudane-i-zablokowane-zadania-9bu2qg'),
         }
         setActionSuccess(labels[action])
         await loadBatchDetail(batchId)
       }
       await loadAll()
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Operacja na batchu nie powiodła się.')
+      setActionError(err instanceof Error ? err.message : __t('operacja-na-batchu-nie-powiodla-wrwf7u'))
     } finally {
       setBusyAction(false)
     }
@@ -790,18 +791,16 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-ink">
-            Batch Runner (Równoległe kolejki DAG)
-          </h2>
+            {__t('batch-runner-rownolegle-kolejki-dag-ly3r9d')}</h2>
           <p className="mt-1 text-xs text-muted-ink">
-            Kolejkuj niezależne zadania agentów AI z grafem zależności, automatycznym przekazywaniem wyników i monitoringiem na żywo w Dojo.
-          </p>
+            {__t('kolejkuj-niezalezne-zadania-agentow-ai-r4zj6p')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
             className="inline-flex rounded-md border border-line bg-surface p-0.5"
             role="tablist"
-            aria-label="Tryb Batch Runnera"
+            aria-label={__t('tryb-batch-runnera-2ktqth')}
           >
             <button
               type="button"
@@ -828,8 +827,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               }`}
             >
               <Plus className="h-3.5 w-3.5" />
-              Nowy batch DAG
-            </button>
+              {__t('nowy-batch-dag-42v2ni')}{' '}</button>
           </div>
 
           <button
@@ -841,8 +839,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Odśwież
-          </button>
+            {__t('odswiez-rx68qi')}{' '}</button>
         </div>
       </div>
 
@@ -881,11 +878,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         : 'text-danger'
                   }`}
                 >
-                  Ciśnienie zasobów: {governor.pressureLevel.toUpperCase()}
+                  {__t('cisnienie-zasobow-avcwzr')}{' '}{governor.pressureLevel.toUpperCase()}
                 </span>
                 <span className="text-muted-ink">·</span>
                 <span className="font-mono tabular-nums font-semibold text-accent">
-                  Aktywny limit: ×{governor.effectiveConcurrencyLimit} (rekomendacja: ×{governor.recommendedConcurrency})
+                  {__t('aktywny-limit-93tsxs')}{governor.effectiveConcurrencyLimit} (rekomendacja: ×{governor.recommendedConcurrency})
                 </span>
               </div>
               <p className="mt-1 text-xs text-ink">{governor.adaptationReason}</p>
@@ -906,7 +903,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     : 'border-line text-ink'
                 }`}
               >
-                Priorytet zadań: {(governor.config.priorityBalancingEnabled ?? true) ? 'CHRONIONY' : 'RÓWNY'}
+                {__t('priorytet-zadan-ubzbwp')}{' '}{(governor.config.priorityBalancingEnabled ?? true) ? 'CHRONIONY' : __t('rowny-tzb6su')}
               </button>
               <button
                 type="button"
@@ -922,7 +919,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     : 'border-line text-ink'
                 }`}
               >
-                Auto-Throttling: {governor.config.autoThrottleEnabled ? 'WŁĄCZONY' : 'WYŁĄCZONY'}
+                Auto-Throttling: {governor.config.autoThrottleEnabled ? __t('wlaczony-fp2t0a') : __t('wylaczony-dh6u5z')}
               </button>
               <button
                 type="button"
@@ -936,31 +933,31 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-line text-xs font-mono tabular-nums">
             <div>
-              <span className="text-[11px] font-sans text-muted-ink block">Obciążenie CPU</span>
+              <span className="text-[11px] font-sans text-muted-ink block">{__t('obciazenie-cpu-txkdry')}</span>
               <span className="font-semibold text-ink">
                 {governor.metrics.cpuLoadPct}% ({governor.metrics.cpuCores} rdzeni)
               </span>
             </div>
             <div>
-              <span className="text-[11px] font-sans text-muted-ink block">Pamięć procesu / sys</span>
+              <span className="text-[11px] font-sans text-muted-ink block">{__t('pamiec-procesu-sys-q9wd8r')}</span>
               <span className="font-semibold text-ink">
                 {governor.metrics.memoryUsedMb} MB ({governor.metrics.memoryUtilizationPct}%)
               </span>
             </div>
             <div>
-              <span className="text-[11px] font-sans text-muted-ink block">Historyczne opóźnienie p95</span>
+              <span className="text-[11px] font-sans text-muted-ink block">{__t('historyczne-opoznienie-p95-v6ossp')}</span>
               <span className="font-semibold text-ink">
-                {governor.metrics.historicalP95LatencyMs} ms (cel ≤ {governor.config.targetP95LatencyMs} ms)
+                {governor.metrics.historicalP95LatencyMs} {__t('ms-cel-dirsiz')}{' '}{governor.config.targetP95LatencyMs} ms)
               </span>
             </div>
             <div>
-              <span className="text-[11px] font-sans text-muted-ink block">Skuteczność historyczna</span>
+              <span className="text-[11px] font-sans text-muted-ink block">{__t('skutecznosc-historyczna-tlgh0x')}</span>
               <span className="font-semibold text-ink">
-                {governor.metrics.historicalSuccessRatePct}% (cel ≥ {governor.config.minTargetSuccessRatePct ?? 85}%)
+                {governor.metrics.historicalSuccessRatePct}{__t('cel-2axxsv')}{' '}{governor.config.minTargetSuccessRatePct ?? 85}%)
               </span>
             </div>
             <div>
-              <span className="text-[11px] font-sans text-muted-ink block">Aktywne procesy / batche</span>
+              <span className="text-[11px] font-sans text-muted-ink block">{__t('aktywne-procesy-batche-gv12uf')}</span>
               <span className="font-semibold text-ink">
                 {governor.metrics.activeRunsCount} run · {governor.metrics.activeBatchesCount} batch
               </span>
@@ -972,10 +969,9 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             <div className="pt-2.5 border-t border-line">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
                 <span className="font-semibold text-ink">
-                  Macierz przydziału slotów wg priorytetu zadań (System Load Balancer)
-                </span>
+                  {__t('macierz-przydzialu-slotow-wg-priorytetu-o2ixtp')}</span>
                 <span className="font-mono tabular-nums text-[11px] text-muted-ink">
-                  Zarezerwowane sloty Critical: ×{governor.loadBalancer.criticalReservedSlots} · Próg skuteczności: {governor.loadBalancer.minTargetSuccessRatePct}%
+                  Zarezerwowane sloty Critical: ×{governor.loadBalancer.criticalReservedSlots} {__t('prog-skutecznosci-02pff7')}{' '}{governor.loadBalancer.minTargetSuccessRatePct}%
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
@@ -1013,8 +1009,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             <div className="pt-3 border-t border-line grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
               <div>
                 <label className="block font-medium text-ink mb-1">
-                  Maksymalny pułap współbieżności (Ceiling)
-                </label>
+                  {__t('maksymalny-pulap-wspolbieznosci-ceiling-65m984')}</label>
                 <div className="flex items-center gap-1.5">
                   {[2, 3, 4, 5, 6].map((n) => (
                     <button
@@ -1036,8 +1031,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
               <div>
                 <label className="block font-medium text-ink mb-1">
-                  Ręczne wymuszenie limitu (Override)
-                </label>
+                  {__t('reczne-wymuszenie-limitu-override-szfzlf')}</label>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -1071,8 +1065,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
               <div>
                 <label className="block font-medium text-ink mb-1">
-                  Docelowe opóźnienie p95 narzędzi (ms)
-                </label>
+                  {__t('docelowe-opoznienie-p95-narzedzi-ms-otrtwr')}</label>
                 <div className="flex items-center gap-1.5">
                   {[1200, 2200, 3500].map((ms) => (
                     <button
@@ -1094,8 +1087,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
               <div>
                 <label className="block font-medium text-ink mb-1">
-                  Min. próg skuteczności historycznej (%)
-                </label>
+                  {__t('min-prog-skutecznosci-historycznej-3zi17a')}</label>
                 <div className="flex items-center gap-1.5">
                   {[75, 85, 92].map((pct) => (
                     <button
@@ -1127,11 +1119,9 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-ink">
-                  Gotowe szablony DAG
-                </h3>
+                  {__t('gotowe-szablony-dag-6hjg6s')}</h3>
                 <p className="text-xs text-muted-ink">
-                  Załaduj sprawdzony schemat równoległy i dostosuj prompty, skille oraz dostawców AI przed uruchomieniem.
-                </p>
+                  {__t('zaladuj-sprawdzony-schemat-rownolegly-i-t8m2v7')}</p>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -1152,12 +1142,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
           {/* Batch Metadata + Live DAG Preview Split */}
           <section className="grid grid-cols-1 gap-4 xl:grid-cols-12 items-stretch">
             <div className="rounded-lg border border-line bg-surface p-5 space-y-4 xl:col-span-5">
-              <h3 className="text-sm font-semibold text-ink">Konfiguracja kolejki</h3>
+              <h3 className="text-sm font-semibold text-ink">{__t('konfiguracja-kolejki-g5p6rs')}</h3>
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-ink">
-                  Nazwa batcha
-                </label>
+                  {__t('nazwa-batcha-03xyyt')}</label>
                 <input
                   type="text"
                   value={draftName}
@@ -1170,8 +1159,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-ink">
-                  Opis (opcjonalnie)
-                </label>
+                  {__t('opis-opcjonalnie-1ekw4f')}</label>
                 <textarea
                   rows={2}
                   value={draftDescription}
@@ -1184,8 +1172,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
-                    Maks. równoległość (1–6)
-                  </label>
+                    {__t('maks-rownoleglosc-1-6-qvoloa')}</label>
                   <input
                     type="number"
                     min={1}
@@ -1197,15 +1184,14 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-ink">
-                    Polityka błędów
-                  </label>
+                    {__t('polityka-bledow-f5o28j')}</label>
                   <select
                     value={draftFailurePolicy}
                     onChange={(e) => setDraftFailurePolicy(e.target.value as BatchFailurePolicy)}
                     className="w-full rounded-md border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                   >
-                    <option value="skip_dependents">Pomiń zależne (kontynuuj gałęzie)</option>
-                    <option value="fail_fast">Fail-fast (zatrzymaj cały batch)</option>
+                    <option value="skip_dependents">{__t('pomin-zalezne-kontynuuj-galezie-2yrtvw')}</option>
+                    <option value="fail_fast">{__t('fail-fast-zatrzymaj-caly-batch-z5iof4')}</option>
                   </select>
                 </div>
               </div>
@@ -1218,7 +1204,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     onChange={(e) => setDraftPassContext(e.target.checked)}
                     className="rounded border-line"
                   />
-                  <span>Automatycznie wstrzykuj wyniki ukończonych zależności do podrzędnych promptów</span>
+                  <span>{__t('automatycznie-wstrzykuj-wyniki-ukonczonych-zalez-y5wxx2')}</span>
                 </label>
                 <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
                   <input
@@ -1227,7 +1213,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     onChange={(e) => setDraftAutoStart(e.target.checked)}
                     className="rounded border-line"
                   />
-                  <span>Uruchom natychmiast po utworzeniu kolejki</span>
+                  <span>{__t('uruchom-natychmiast-po-utworzeniu-kolejki-cwudk3')}</span>
                 </label>
               </div>
             </div>
@@ -1236,13 +1222,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-ink">
-                    Podgląd grafu zależności DAG
-                  </h3>
+                    {__t('podglad-grafu-zaleznosci-dag-l0oxcv')}</h3>
                   <p className="text-xs text-muted-ink">
                     {draftPlan.valid ? (
                       <span className="text-ok">
-                        Graf acykliczny poprawny · {draftTasks.length} zadań · {draftPlan.totalWaves} fal równoległych
-                      </span>
+                        {__t('graf-acykliczny-poprawny-kknbuh')}{' '}{draftTasks.length} {__t('zadan-a03348')}{' '}{draftPlan.totalWaves} {__t('fal-rownoleglych-7wy9kn')}{' '}</span>
                     ) : (
                       <span className="text-danger">{draftPlan.error}</span>
                     )}
@@ -1265,10 +1249,10 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
               <div>
                 <h3 className="text-sm font-semibold text-ink">
-                  Zadania w kolejce ({draftTasks.length}/24)
+                  {__t('zadania-w-kolejce-eyphjt')}{draftTasks.length}/24)
                 </h3>
                 <p className="text-[11px] text-muted-ink">
-                  Zdefiniuj zadania niezależne i wskaż ich zależności. Możesz odwoływać się do wyników przez{' '}
+                  {__t('zdefiniuj-zadania-niezalezne-i-wskaz-6hjqv5')}{' '}
                   <code className="font-mono text-ink">{'{{task.<klucz>.output}}'}</code>.
                 </p>
               </div>
@@ -1279,8 +1263,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-50 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Dodaj zadanie
-              </button>
+                {__t('dodaj-zadanie-1ybhll')}{' '}</button>
             </div>
 
             <div className="divide-y divide-line">
@@ -1298,7 +1281,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         </span>
                         <span className="text-muted-ink">·</span>
                         <span className="font-mono text-muted-ink">
-                          {wave !== undefined ? `Fala ${wave + 1}` : 'Brak fali (sprawdź cykl)'}
+                          {wave !== undefined ? `Fala ${wave + 1}` : __t('brak-fali-sprawdz-cykl-y9zbmk')}
                         </span>
                       </div>
                       {draftTasks.length > 1 && (
@@ -1308,16 +1291,14 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           className="inline-flex items-center gap-1 text-xs text-muted-ink hover:text-danger cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          Usuń
-                        </button>
+                          {__t('usun-t27asg')}{' '}</button>
                       )}
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                       <div className="md:col-span-2">
                         <label className="mb-1 block text-[11px] font-medium text-ink">
-                          Klucz zadania (ID)
-                        </label>
+                          {__t('klucz-zadania-id-sp5wha')}</label>
                         <input
                           type="text"
                           value={task.key}
@@ -1329,8 +1310,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       </div>
                       <div className="md:col-span-4">
                         <label className="mb-1 block text-[11px] font-medium text-ink">
-                          Tytuł zadania
-                        </label>
+                          {__t('tytul-zadania-2fowe3')}</label>
                         <input
                           type="text"
                           value={task.title}
@@ -1352,7 +1332,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           <option value="critical">CRITICAL (Chroniony)</option>
                           <option value="high">HIGH (Wysoki)</option>
                           <option value="normal">NORMAL (Standard)</option>
-                          <option value="low">LOW (Tło)</option>
+                          <option value="low">{__t('low-tlo-vbc2qb')}</option>
                         </select>
                       </div>
                       <div className="md:col-span-2">
@@ -1364,7 +1344,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           onChange={(e) => updateDraftTask(idx, { skillSlug: e.target.value })}
                           className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
                         >
-                          <option value="">Brak</option>
+                          <option value="">{__t('brak-o0e5qt')}</option>
                           {skills.map((s) => (
                             <option key={s.slug} value={s.slug}>
                               {s.slug}
@@ -1381,7 +1361,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           onChange={(e) => updateDraftTask(idx, { providerId: e.target.value })}
                           className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
                         >
-                          <option value="">Domyślny</option>
+                          <option value="">{__t('domyslny-atred8')}</option>
                           {providers.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.name}
@@ -1394,11 +1374,10 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     <div>
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                         <label className="text-[11px] font-medium text-ink">
-                          Instrukcja / Prompt dla agenta
-                        </label>
+                          {__t('instrukcja-prompt-dla-agenta-vas579')}</label>
                         {task.dependsOn.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="text-muted-ink">Wstaw wynik:</span>
+                            <span className="text-muted-ink">{__t('wstaw-wynik-v6i1fv')}</span>
                             {task.dependsOn.map((dep) => (
                               <button
                                 key={dep}
@@ -1429,10 +1408,9 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       {/* Dependencies Selector */}
                       <div className="lg:col-span-5">
                         <div className="mb-1.5 text-[11px] font-medium text-ink">
-                          Zależy od ukończenia zadań (DAG)
-                        </div>
+                          {__t('zalezy-od-ukonczenia-zadan-dag-bnh4u3')}</div>
                         {otherKeys.length === 0 ? (
-                          <p className="text-[11px] text-muted-ink">Dodaj kolejne zadania, aby tworzyć zależności.</p>
+                          <p className="text-[11px] text-muted-ink">{__t('dodaj-kolejne-zadania-aby-tworzyc-oflwrz')}</p>
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
                             {otherKeys.map((k) => {
@@ -1460,8 +1438,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       {/* Tool Groups & Limits */}
                       <div className="lg:col-span-5">
                         <div className="mb-1.5 text-[11px] font-medium text-ink">
-                          Dozwolone grupy narzędzi MCP
-                        </div>
+                          {__t('dozwolone-grupy-narzedzi-mcp-jz3914')}</div>
                         <div className="flex flex-wrap gap-1.5">
                           {(toolGroups.length > 0
                             ? toolGroups.map((g) => g.group)
@@ -1489,8 +1466,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       <div className="lg:col-span-2 grid grid-cols-2 gap-2">
                         <div>
                           <label className="mb-1 block text-[11px] font-medium text-ink">
-                            Max kroków
-                          </label>
+                            {__t('max-krokow-jr33wa')}</label>
                           <input
                             type="number"
                             min={1}
@@ -1504,8 +1480,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] font-medium text-ink">
-                            Budżet tok.
-                          </label>
+                            {__t('budzet-tok-x1zj7n')}</label>
                           <input
                             type="number"
                             min={500}
@@ -1531,10 +1506,9 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               <div className="text-xs text-muted-ink">
                 {draftPlan.valid ? (
                   <span>
-                    Gotowe do kolejkowania · <strong className="font-mono tabular-nums">{draftTasks.length}</strong> zadań w{' '}
+                    {__t('gotowe-do-kolejkowania-nbkbp5')}{' '}<strong className="font-mono tabular-nums">{draftTasks.length}</strong> {__t('zadan-w-rrdnig')}{' '}
                     <strong className="font-mono tabular-nums">{draftPlan.totalWaves}</strong> falach (max{' '}
-                    <strong className="font-mono tabular-nums">{draftConcurrency}</strong> równolegle).
-                  </span>
+                    <strong className="font-mono tabular-nums">{draftConcurrency}</strong> {__t('rownolegle-rj0wao')}{' '}</span>
                 ) : (
                   <span className="text-danger">{draftPlan.error}</span>
                 )}
@@ -1545,8 +1519,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   onClick={() => setMode('monitor')}
                   className="rounded-md border border-line px-3.5 py-2 text-xs font-medium text-ink hover:bg-raised cursor-pointer"
                 >
-                  Anuluj
-                </button>
+                  {__t('anuluj-kr93jw')}</button>
                 <button
                   type="submit"
                   disabled={busyAction || !draftPlan.valid}
@@ -1556,8 +1529,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   {busyAction
                     ? 'Zapisywanie…'
                     : draftAutoStart
-                      ? 'Zakolejkuj i uruchom w Dojo'
-                      : 'Zapisz batch w kolejce'}
+                      ? __t('zakolejkuj-i-uruchom-w-dojo-73splo')
+                      : __t('zapisz-batch-w-kolejce-xb2eda')}
                 </button>
               </div>
             </div>
@@ -1575,7 +1548,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Szukaj batcha lub zadania…"
+                  placeholder={__t('szukaj-batcha-lub-zadania-8iw7jf')}
                   className="w-full rounded-md border border-line bg-raised/70 py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-muted-ink focus:border-accent focus:bg-surface focus:outline-none"
                 />
               </div>
@@ -1583,10 +1556,10 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               <div className="flex flex-wrap gap-1">
                 {(
                   [
-                    { id: 'all', label: 'Wszystkie' },
-                    { id: 'running', label: 'Aktywne' },
-                    { id: 'succeeded', label: 'Sukces' },
-                    { id: 'issues', label: 'Błędy' },
+                    { id: 'all', label: __t('wszystkie-h9h1as') },
+                    { id: 'running', label: __t('aktywne-4za3vi') },
+                    { id: 'succeeded', label: __t('sukces-c1rt3f') },
+                    { id: 'issues', label: __t('bledy-etc18r') },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -1616,8 +1589,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 <Layers className="mx-auto h-6 w-6 text-muted-ink" />
                 <p className="text-xs text-muted-ink">
                   {batches.length === 0
-                    ? 'Brak jeszcze zakolejkowanych batchy DAG.'
-                    : 'Brak batchy pasujących do bieżących filtrów.'}
+                    ? __t('brak-jeszcze-zakolejkowanych-batchy-dag-3jw430')
+                    : __t('brak-batchy-pasujacych-do-biezacych-0whodt')}
                 </p>
                 {batches.length === 0 && (
                   <button
@@ -1626,8 +1599,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-medium text-on-accent hover:bg-accent cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Utwórz pierwszy batch DAG
-                  </button>
+                    {__t('utworz-pierwszy-batch-dag-1nxcc5')}{' '}</button>
                 )}
               </div>
             ) : (
@@ -1656,8 +1628,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-muted-ink">
                         <span>
-                          {doneCount}/{b.tasks.length} zadań
-                        </span>
+                          {doneCount}/{b.tasks.length} {__t('zadan-brswwl')}{' '}</span>
                         <span>·</span>
                         <span>{b.totalWaves} fal</span>
                         <span>·</span>
@@ -1692,19 +1663,16 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             {!activeBatch ? (
               <div className="rounded-lg border border-line bg-surface px-6 py-16 text-center">
                 <p className="text-sm font-medium text-ink">
-                  Wybierz batch z kolejki po lewej lub zbuduj nowy graf zadań
-                </p>
+                  {__t('wybierz-batch-z-kolejki-po-bk103g')}</p>
                 <p className="mt-1 text-xs text-muted-ink">
-                  Każde zadanie uruchamia pełny proces agenta w środowisku Dojo z politykami bezpieczeństwa, śladami i bramką zgód.
-                </p>
+                  {__t('kazde-zadanie-uruchamia-pelny-proces-ykc15j')}</p>
                 <button
                   type="button"
                   onClick={() => setMode('compose')}
                   className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-medium text-on-accent hover:bg-accent cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Nowy batch DAG
-                </button>
+                  {__t('nowy-batch-dag-42v2ni')}{' '}</button>
               </div>
             ) : (
               <>
@@ -1726,11 +1694,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] tabular-nums text-muted-ink">
                         <span>{activeBatch.id}</span>
                         <span>·</span>
-                        <span>równoległość max {activeBatch.concurrency}</span>
+                        <span>{__t('rownoleglosc-max-g1ffon')}{' '}{activeBatch.concurrency}</span>
                         <span>·</span>
                         <span>
                           polityka:{' '}
-                          {activeBatch.failurePolicy === 'fail_fast' ? 'fail-fast' : 'pomiń zależne'}
+                          {activeBatch.failurePolicy === 'fail_fast' ? 'fail-fast' : __t('pomin-zalezne-0a0wl9')}
                         </span>
                         <span>·</span>
                         <span>autor: {activeBatch.createdBy}</span>
@@ -1746,8 +1714,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-on-accent hover:bg-accent disabled:opacity-50 cursor-pointer"
                         >
                           <Play className="h-3.5 w-3.5" />
-                          Uruchom
-                        </button>
+                          {__t('uruchom-uzlkvi')}{' '}</button>
                       )}
                       {activeBatch.status === 'running' && (
                         <button
@@ -1757,8 +1724,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           className="inline-flex items-center gap-1.5 rounded-md border border-danger px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft disabled:opacity-50 cursor-pointer"
                         >
                           <Square className="h-3.5 w-3.5" />
-                          Anuluj batch
-                        </button>
+                          {__t('anuluj-batch-rfh3x8')}{' '}</button>
                       )}
                       {activeBatch.status !== 'running' && batchStats?.retryable && (
                         <button
@@ -1768,8 +1734,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           className="inline-flex items-center gap-1.5 rounded-md border border-accent px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent-soft disabled:opacity-50 cursor-pointer"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
-                          Ponów nieudane
-                        </button>
+                          {__t('ponow-nieudane-1dsdv9')}{' '}</button>
                       )}
                       <button
                         type="button"
@@ -1784,8 +1749,8 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           type="button"
                           disabled={busyAction}
                           onClick={() => void handleBatchControl('delete', activeBatch.id)}
-                          title="Usuń batch"
-                          aria-label="Usuń batch"
+                          title={__t('usun-batch-fwj1lk')}
+                          aria-label={__t('usun-batch-fwj1lk')}
                           className="rounded-md border border-line p-1.5 text-muted-ink hover:text-danger cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1798,13 +1763,13 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   {batchStats && (
                     <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 sm:grid-cols-4">
                       <div>
-                        <div className="text-[11px] text-muted-ink">Ukończone zadania</div>
+                        <div className="text-[11px] text-muted-ink">{__t('ukonczone-zadania-563c1f')}</div>
                         <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
                           {batchStats.succeeded}/{batchStats.total}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-muted-ink">Równoległość / Governor</div>
+                        <div className="text-[11px] text-muted-ink">{__t('rownoleglosc-governor-apx8ky')}</div>
                         <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
                           {batchStats.running}/{activeBatch.governorAppliedLimit ?? activeBatch.concurrency}
                           <span className="ml-1.5 text-xs font-normal text-muted-ink">
@@ -1813,13 +1778,13 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-muted-ink">Zużyte tokeny</div>
+                        <div className="text-[11px] text-muted-ink">{__t('zuzyte-tokeny-sxzpq0')}</div>
                         <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
                           {new Intl.NumberFormat('pl-PL').format(activeBatch.totalTokensUsed)}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-muted-ink">Czas wykonania</div>
+                        <div className="text-[11px] text-muted-ink">{__t('czas-wykonania-vo0f69')}</div>
                         <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
                           {formatDuration(activeBatch.startedAt, activeBatch.finishedAt)}
                         </div>
@@ -1836,8 +1801,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         Graf wykonania DAG (D3.js)
                       </h4>
                       <p className="text-xs text-muted-ink">
-                        Kliknij dowolny węzeł, aby podejrzeć jego kroki, wynik oraz przejść do szczegółów uruchomienia w Dojo.
-                      </p>
+                        {__t('kliknij-dowolny-wezel-aby-podejrzec-fx4owo')}</p>
                     </div>
                   </div>
                   <D3BatchDag
@@ -1852,17 +1816,16 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 <section className="rounded-lg border border-line bg-surface">
                   <div className="border-b border-line px-5 py-3">
                     <h4 className="text-sm font-semibold text-ink">
-                      Harmonogram i status zadań
-                    </h4>
+                      {__t('harmonogram-i-status-zadan-cqlys9')}</h4>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-line text-[11px] font-medium text-muted-ink">
-                          <th className="px-5 py-2.5">Zadanie</th>
+                          <th className="px-5 py-2.5">{__t('zadanie-j2q0f1')}</th>
                           <th className="px-3 py-2.5">Fala</th>
-                          <th className="px-3 py-2.5">Zależności</th>
-                          <th className="px-3 py-2.5">Status</th>
+                          <th className="px-3 py-2.5">{__t('zaleznosci-zy6s27')}</th>
+                          <th className="px-3 py-2.5">{__t('status-03pd73')}</th>
                           <th className="px-3 py-2.5 text-right">Kroki</th>
                           <th className="px-3 py-2.5 text-right">Tokeny</th>
                           <th className="px-5 py-2.5 text-right">Dojo</th>
@@ -1968,7 +1931,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                             </>
                           )}
                           <span>·</span>
-                          <span>czas: {formatDuration(selectedTask.startedAt, selectedTask.finishedAt)}</span>
+                          <span>{__t('czas-grr3l2')}{' '}{formatDuration(selectedTask.startedAt, selectedTask.finishedAt)}</span>
                         </div>
                       </div>
 
@@ -1978,7 +1941,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           onClick={() => onNavigate('dojo', selectedTask.runId!)}
                           className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-on-accent hover:bg-accent cursor-pointer"
                         >
-                          <span>Otwórz w Poligonie (Dojo)</span>
+                          <span>{__t('otworz-w-poligonie-dojo-2um8ye')}</span>
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         </button>
                       )}
@@ -1995,8 +1958,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       {selectedTask.error && (
                         <div>
                           <div className="mb-1 text-[11px] font-medium text-danger">
-                            Powód błędu / blokady
-                          </div>
+                            {__t('powod-bledu-blokady-srx76b')}</div>
                           <div className="rounded-md border border-danger-soft bg-danger-soft/70 p-3 font-mono text-xs text-danger">
                             {selectedTask.error}
                           </div>
@@ -2006,8 +1968,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       {selectedTask.outputExcerpt && (
                         <div>
                           <div className="mb-1 text-[11px] font-medium text-ok">
-                            Wynik końcowy zadania
-                          </div>
+                            {__t('wynik-koncowy-zadania-d55mfb')}</div>
                           <pre tabIndex={0} className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-md border border-line bg-raised p-3 font-mono text-[11px] text-ink">
                             {selectedTask.outputExcerpt}
                           </pre>
@@ -2017,7 +1978,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       {selectedTaskRun && selectedTaskRun.steps.length > 0 && (
                         <div>
                           <div className="mb-1.5 text-[11px] font-medium text-muted-ink">
-                            Ostatnie kroki wykonania w Dojo ({selectedTaskRun.steps.length})
+                            {__t('ostatnie-kroki-wykonania-w-dojo-ek824c')}{selectedTaskRun.steps.length})
                           </div>
                           <div className="divide-y divide-line rounded-md border border-line">
                             {selectedTaskRun.steps.slice(-6).map((step) => (

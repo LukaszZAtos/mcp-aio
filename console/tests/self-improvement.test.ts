@@ -19039,7 +19039,11 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
       readFile('src/components/McpFleetAuditExportModal.tsx', 'utf8'),
     ])
     assert.ok(fleetViewSrc.includes('McpFleetAuditExportModal'))
-    assert.ok(fleetViewSrc.includes('Tool Invocation Frequency & Error Rates per Server'))
+    // The analytics subtitle moved into the catalog when the view was translated,
+    // so the English wording is checked where it now lives.
+    assert.ok(fleetViewSrc.includes("__t('analityka-serwerow-mcp-w-czasie-ejfdzj')"))
+    const fleetEnglish = JSON.parse(await readFile('scripts/i18n-en.json', 'utf8')) as Record<string, string>
+    assert.ok(fleetEnglish['analityka-serwerow-mcp-w-czasie-ejfdzj']?.includes('tool invocation frequency and error rate per server'))
     assert.ok(!fleetViewSrc.includes('style={{'))
     assert.ok(!exportModalSrc.includes('style={{'))
   }

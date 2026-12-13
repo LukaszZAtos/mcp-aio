@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import * as d3 from 'd3'
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -40,19 +41,19 @@ function statusStyle(status: BatchTaskStatus): {
 } {
   switch (status) {
     case 'succeeded':
-      return { stroke: 'var(--chart-3)', badgeText: 'var(--chart-3)', accent: 'var(--chart-3)', label: 'Sukces' }
+      return { stroke: 'var(--chart-3)', badgeText: 'var(--chart-3)', accent: 'var(--chart-3)', label: __t('sukces-c1rt3f') }
     case 'running':
-      return { stroke: 'var(--chart-1)', badgeText: 'var(--chart-1)', accent: 'var(--chart-1)', label: 'W toku' }
+      return { stroke: 'var(--chart-1)', badgeText: 'var(--chart-1)', accent: 'var(--chart-1)', label: __t('w-toku-9dycib') }
     case 'awaiting_approval':
-      return { stroke: 'var(--chart-4)', badgeText: 'var(--chart-4)', accent: 'var(--chart-4)', label: 'Czeka na zgodę' }
+      return { stroke: 'var(--chart-4)', badgeText: 'var(--chart-4)', accent: 'var(--chart-4)', label: __t('czeka-na-zgode-h2b9nv') }
     case 'failed':
-      return { stroke: 'var(--chart-5)', badgeText: 'var(--chart-5)', accent: 'var(--chart-5)', label: 'Błąd' }
+      return { stroke: 'var(--chart-5)', badgeText: 'var(--chart-5)', accent: 'var(--chart-5)', label: __t('blad-nm8izw') }
     case 'blocked':
-      return { stroke: 'var(--chart-4)', badgeText: 'var(--chart-4)', accent: 'var(--chart-4)', label: 'Zablokowane' }
+      return { stroke: 'var(--chart-4)', badgeText: 'var(--chart-4)', accent: 'var(--chart-4)', label: __t('zablokowane-fnzqhk') }
     case 'cancelled':
-      return { stroke: 'var(--muted)', badgeText: 'var(--muted)', accent: 'var(--muted)', label: 'Anulowane' }
+      return { stroke: 'var(--muted)', badgeText: 'var(--muted)', accent: 'var(--muted)', label: __t('anulowane-mn4s6x') }
     default:
-      return { stroke: 'var(--muted)', badgeText: 'var(--muted)', accent: 'var(--muted)', label: 'W kolejce' }
+      return { stroke: 'var(--muted)', badgeText: 'var(--muted)', accent: 'var(--muted)', label: __t('w-kolejce-rur5pv') }
   }
 }
 
@@ -191,8 +192,8 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
         <button
           type="button"
           onClick={() => handleZoomBy(1.2)}
-          title="Powiększ DAG"
-          aria-label="Powiększ DAG"
+          title={__t('powieksz-dag-r4n9d9')}
+          aria-label={__t('powieksz-dag-r4n9d9')}
           className="rounded p-1 text-ink hover:bg-raised cursor-pointer"
         >
           <ZoomIn className="h-3.5 w-3.5" />
@@ -209,8 +210,8 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
         <button
           type="button"
           onClick={handleResetZoom}
-          title="Dopasuj widok"
-          aria-label="Dopasuj widok"
+          title={__t('dopasuj-widok-esbfc9')}
+          aria-label={__t('dopasuj-widok-esbfc9')}
           className="rounded p-1 text-ink hover:bg-raised cursor-pointer"
         >
           <Maximize2 className="h-3.5 w-3.5" />
@@ -219,15 +220,14 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
 
       {tasks.length === 0 ? (
         <div className="flex h-full items-center justify-center text-xs text-muted-ink">
-          Dodaj zadania, aby wyświetlić graf zależności DAG.
-        </div>
+          {__t('dodaj-zadania-aby-wyswietlic-graf-li76rz')}</div>
       ) : (
         <svg
           ref={svgRef}
           width={viewportWidth}
           height={height}
           role="img"
-          aria-label="Graf zależności zadań batcha (DAG)"
+          aria-label={__t('graf-zaleznosci-zadan-batcha-dag-ivv3iv')}
           className="block h-full w-full cursor-grab active:cursor-grabbing select-none"
         >
           <defs>
@@ -276,7 +276,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                   className="fill-muted-ink"
                   style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '10px', fontWeight: 600 }}
                 >
-                  Fala {col.wave + 1} · {col.count} {col.count === 1 ? 'zadanie' : 'równoległe'}
+                  Fala {col.wave + 1} · {col.count} {col.count === 1 ? __t('zadanie-cldwql') : __t('rownolegle-0l4um1')}
                 </text>
               </g>
             ))}
@@ -396,7 +396,7 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
                     className="fill-muted-ink"
                     style={{ fontFamily: 'var(--font-mono, ui-monospace, monospace)', fontSize: '10px' }}
                   >
-                    {metaLine || (node.dependsOn.length > 0 ? `zależy od: ${node.dependsOn.length}` : 'zadanie startowe')}
+                    {metaLine || (node.dependsOn.length > 0 ? __t('zalezy-od-0-vcmch1', { 0: node.dependsOn.length }) : __t('zadanie-startowe-7horea'))}
                   </text>
                 </g>
               )

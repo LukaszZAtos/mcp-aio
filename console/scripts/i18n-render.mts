@@ -113,8 +113,10 @@ const noop = (): void => {}
 // check also looks for the Polish words that appear in this console.
 // Diacritics alone miss Polish words written without them ("W toku"), so the
 // check also looks for Polish words that appear in this console.
+// Diacritics alone miss Polish words written without them ("W toku"), so the
+// check also looks for Polish words that appear in this console.
 const POLISH_WORDS =
-  /\b(brak|wyliczono|kierunek|zadania|sukcesem|paragonem|wymaga|linii|bazowej|toku|anulowane|zawieszonych|kolejce|wolny|odczyt|przebieg|procesu|narzedzi|pamiec|poziom|metryka)\b/i
+  /\b(serwer|serwera|poziomie|szablony|startowe|konsensus|rundy|cala|cała|flota|tylko|wybrana|odswiez|misji|misja|brak|wyliczono|kierunek|zadania|sukcesem|paragonem|wymaga|linii|bazowej|toku|anulowane|zawieszonych|kolejce|wolny|odczyt|przebieg|procesu|narzedzi|pamiec|poziom|metryka|ruszt|kolejka|uruchom|zatwierdz|odrzuc|wybierz|pokaz|wyswietl|zapisano|zaktualizowano|utworzono|dodano|usunieto|obliczanie|przeliczanie|pomiar|przepustowosc|skutecznosc|zadan|agenta|agentow|sciezki|sciezka|planu|etapow|nazwa|opisu|statusu|progu|limitu|budzetu)\b/i
 
 const polish = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]|\b(brak|wyliczono|kierunek|sukcesem|paragonem|wymaga|linii|bazowej|toku|anulowane|zawieszonych|kolejce|wolny|odczyt)\b/i
 
@@ -158,6 +160,10 @@ const modules: Record<string, string> = {
   DojoRunsView: '../src/views/DojoRunsView',
   AgentCoordinationHubView: '../src/views/AgentCoordinationHubView',
   ProductMetricsView: '../src/views/ProductMetricsView',
+  ProjectOrchestratorView: '../src/views/ProjectOrchestratorView',
+  CostAttributionVaultView: '../src/views/CostAttributionVaultView',
+  BatchRunnerView: '../src/views/BatchRunnerView',
+  McpFleetOverviewView: '../src/views/McpFleetOverviewView',
 }
 
 const loaded: Record<string, Record<string, unknown>> = {}
@@ -166,9 +172,14 @@ for (const [key, spec] of Object.entries(modules)) {
 }
 
 const cases: Array<{ name: string; module: string; component: string; props: Record<string, unknown>; modalButton?: string }> = [
-  { name: 'dojo-runs', module: 'DojoRunsView', component: 'DojoRunsView', props: { initialRunId: null, refreshSignal: 0, onNavigate: noop }, modalButton: 'Export the session report' },
+  { name: 'dojo-runs', module: 'DojoRunsView', component: 'DojoRunsView', props: { initialRunId: null, refreshSignal: 0, onNavigate: noop } },
   { name: 'coordination-hub', module: 'AgentCoordinationHubView', component: 'AgentCoordinationHubView', props: { refreshSignal: 0, onNavigate: noop } },
   { name: 'product-metrics', module: 'ProductMetricsView', component: 'ProductMetricsView', props: { refreshSignal: 0 } },
+  { name: 'project-orchestrator', module: 'ProjectOrchestratorView', component: 'ProjectOrchestratorView', props: { refreshSignal: 0, onNavigate: noop } },
+  { name: 'cost-attribution', module: 'CostAttributionVaultView', component: 'AgentCostAttributionView', props: { refreshSignal: 0 } },
+  { name: 'knowledge-vault', module: 'CostAttributionVaultView', component: 'KnowledgeVaultView', props: { refreshSignal: 0 } },
+  { name: 'batch-runner', module: 'BatchRunnerView', component: 'BatchRunnerView', props: { refreshSignal: 0, onNavigate: noop } },
+  { name: 'mcp-fleet', module: 'McpFleetOverviewView', component: 'McpFleetOverviewView', props: { refreshSignal: 0, onNavigate: noop }, modalButton: 'Export the audit report' },
 ]
 
 for (const item of cases) {

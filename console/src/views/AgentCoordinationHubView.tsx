@@ -1466,7 +1466,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             }`}
           >
             <Scale className="w-3.5 h-3.5" />
-            <span>3. Konsensus RFC ({data.consensusProposals.length})</span>
+            <span>{__t('3-konsensus-rfc-0-9d4kq', { 0: data.consensusProposals.length })}</span>
           </button>
 
           <button
@@ -1666,7 +1666,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   },
                   {
                     key: 'orchestrator',
-                    label: 'Profil Orchestrator (Koordynacja, Blackboard, Konsensus i Handoffy)',
+                    label: __t('profil-orchestrator-koordynacja-blackboard-2w8r5'),
                     desc: __t('dla-agentow-prowadzacych-i-koordynatorow-rwh1w8'),
                     value: manifest.mcpEndpoints.orchestratorProfileUrl,
                   },

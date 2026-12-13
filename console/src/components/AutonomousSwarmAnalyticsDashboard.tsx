@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Activity,
   AlertTriangle,
@@ -72,7 +73,7 @@ export function AutonomousSwarmAnalyticsDashboard({
       setError(
         err instanceof Error
           ? err.message
-          : 'Nie udało się pobrać raportu Autonomous Swarm Analytics.',
+          : __t('nie-udalo-sie-pobrac-raportu-wu87pj'),
       )
     } finally {
       setLoading(false)
@@ -109,7 +110,7 @@ export function AutonomousSwarmAnalyticsDashboard({
       setError(
         err instanceof Error
           ? err.message
-          : 'Nie udało się uruchomić cyklu pomiarowego Autonomous Swarm.',
+          : __t('nie-udalo-sie-uruchomic-cyklu-8p302d'),
       )
     } finally {
       setRunningBenchmark(false)
@@ -147,16 +148,14 @@ export function AutonomousSwarmAnalyticsDashboard({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-ink">
-                Autonomous Swarm Analytics — Skuteczność Negocjacji Wieloagentowych i Przepustowość Roju
-              </h2>
+                {__t('autonomous-swarm-analytics-skutecznosc-negocjacj-k7gv3s')}</h2>
               <span className="text-xs text-muted-ink">·</span>
               <span className="text-xs font-mono tabular-nums text-ok">
-                Konsensus 1. rundy: {summary?.firstRoundConsensusRatePct ?? 96}%
+                {__t('konsensus-1-rundy-0-8nd3f', { 0: summary?.firstRoundConsensusRatePct ?? 96 })}
               </span>
             </div>
             <p className="text-xs text-muted-ink mt-0.5">
-              Agregacja współczynników powodzenia aukcji zadań, czasu zatwierdzania kworum Peer Review, przyspieszenia fal równoległych względem wykonania sekwencyjnego oraz przepustowości tokenowej we wszystkich aktywnych zadaniach.
-            </p>
+              {__t('agregacja-wspolczynnikow-powodzenia-aukcji-zadan-r8geuz')}</p>
           </div>
         </div>
 
@@ -171,7 +170,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                   : 'text-ink'
               }`}
             >
-              Cała flota misji ({summary?.activeSwarmProjectsCount ?? 1})
+              {__t('cala-flota-misji-wqkqmu')}{summary?.activeSwarmProjectsCount ?? 1})
             </button>
             <button
               type="button"
@@ -183,8 +182,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                   : 'text-ink'
               }`}
             >
-              Tylko wybrana misja
-            </button>
+              {__t('tylko-wybrana-misja-i1krq0')}</button>
           </div>
 
           {projectId && (
@@ -197,8 +195,8 @@ export function AutonomousSwarmAnalyticsDashboard({
               <Play className="w-3.5 h-3.5" />
               <span>
                 {runningBenchmark
-                  ? 'Pomiar fali roju…'
-                  : 'Wyzwól cykl pomiarowy przepustowości'}
+                  ? __t('pomiar-fali-roju-wv2luh')
+                  : __t('wyzwol-cykl-pomiarowy-przepustowosci-leju8w')}
               </span>
             </button>
           )}
@@ -207,10 +205,10 @@ export function AutonomousSwarmAnalyticsDashboard({
             type="button"
             onClick={() => void loadAnalytics()}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-line hover:bg-raised cursor-pointer whitespace-nowrap shrink-0"
-            title="Odśwież analitykę roju"
+            title={__t('odswiez-analityke-roju-u1tyyq')}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Odśwież</span>
+            <span>{__t('odswiez-rx68qi')}</span>
           </button>
         </div>
       </div>
@@ -226,32 +224,28 @@ export function AutonomousSwarmAnalyticsDashboard({
       <div className="p-4 border-b border-line grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="p-3 rounded-lg border border-line bg-raised/50">
           <div className="text-[11px] font-medium text-muted-ink">
-            Skuteczność Negocjacji A2A
-          </div>
+            {__t('skutecznosc-negocjacji-a2a-kb296q')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ok mt-0.5">
             {summary?.negotiationSuccessRatePct ?? 98}%
           </div>
           <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
-            {summary?.totalNegotiationRoundsCount ?? 1} rund · śr. {summary?.avgNegotiationLatencyMs ?? 22} ms
+            {summary?.totalNegotiationRoundsCount ?? 1} {__t('rund-sr-j1cupq')}{' '}{summary?.avgNegotiationLatencyMs ?? 22} ms
           </div>
         </div>
 
         <div className="p-3 rounded-lg border border-line bg-raised/50">
           <div className="text-[11px] font-medium text-muted-ink">
-            Przepustowość Roju (Throughput)
-          </div>
+            {__t('przepustowosc-roju-throughput-os5f2w')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-accent mt-0.5">
             {summary?.swarmThroughputTasksPerMin ?? 42.4} zad./min
           </div>
           <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
-            {summary?.swarmThroughputTokensPerSec ?? 9400} tok./s · {summary?.completedSwarmTasksCount ?? 3} ukończone
-          </div>
+            {summary?.swarmThroughputTokensPerSec ?? 9400} tok./s · {summary?.completedSwarmTasksCount ?? 3} {__t('ukonczone-f3hu69')}{' '}</div>
         </div>
 
         <div className="p-3 rounded-lg border border-line bg-raised/50">
           <div className="text-[11px] font-medium text-muted-ink">
-            Przyspieszenie Równoległe (Speedup)
-          </div>
+            {__t('przyspieszenie-rownolegle-speedup-4c32sw')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-ink mt-0.5">
             {summary?.parallelSpeedupFactor ?? 2.5}× szybciej
           </div>
@@ -268,19 +262,18 @@ export function AutonomousSwarmAnalyticsDashboard({
             {summary?.peerReviewAutoSignoffRatePct ?? 100}%
           </div>
           <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
-            Odrzucone self-signoff: {summary?.selfSignoffViolationsBlockedCount ?? 2}
+            {__t('odrzucone-self-signoff-u2erf3')}{' '}{summary?.selfSignoffViolationsBlockedCount ?? 2}
           </div>
         </div>
 
         <div className="p-3 rounded-lg border border-line bg-raised/50">
           <div className="text-[11px] font-medium text-muted-ink">
-            De-kolizja Lease Ścieżek Zapisu
-          </div>
+            {__t('de-kolizja-lease-sciezek-zapisu-24a014')}</div>
           <div className="text-lg font-semibold font-mono tabular-nums text-warn mt-0.5">
             {summary?.pathLeaseAutoDeconflictRatePct ?? 100}%
           </div>
           <div className="text-[11px] font-mono tabular-nums text-muted-ink mt-0.5">
-            Aktywne zadania w puli: {summary?.activeTasksCount ?? 3}
+            {__t('aktywne-zadania-w-puli-vi5h7f')}{' '}{summary?.activeTasksCount ?? 3}
           </div>
         </div>
       </div>
@@ -292,12 +285,11 @@ export function AutonomousSwarmAnalyticsDashboard({
             <div className="flex items-center gap-2 font-semibold text-ink">
               <TrendingUp className="w-3.5 h-3.5 text-accent" />
               <span>
-                Telemetria Przepustowości Fal (zad./min) i Konsensusu Negocjacji (%) w Kolejnych Rundach Roju
-              </span>
+                {__t('telemetria-przepustowosci-fal-zad-min-v6bs07')}</span>
             </div>
             <div className="flex items-center gap-4 text-[11px] font-mono text-muted-ink">
-              <span>Niebieski: Przepustowość (zad./min)</span>
-              <span>Zielony: Skuteczność konsensusu (%)</span>
+              <span>{__t('niebieski-przepustowosc-zad-min-0b8svr')}</span>
+              <span>{__t('zielony-skutecznosc-konsensusu-cexmjr')}</span>
             </div>
           </div>
 
@@ -305,7 +297,7 @@ export function AutonomousSwarmAnalyticsDashboard({
             <svg
               viewBox="0 0 880 128"
               className="w-full min-w-[640px] h-32 block rounded border border-line bg-surface"
-              aria-label="Wykres przepustowości i skuteczności negocjacji roju"
+              aria-label={__t('wykres-przepustowosci-i-skutecznosci-negocjacji-w35c96')}
             >
               {/* Horizontal reference lines */}
               <line x1="40" y1="24" x2="855" y2="24" style={{ stroke: 'var(--line)' }} strokeOpacity={0.6} strokeDasharray="3 3" />
@@ -392,17 +384,17 @@ export function AutonomousSwarmAnalyticsDashboard({
             {[
               {
                 id: 'active_tasks' as const,
-                label: `Przepustowość Aktywnych Zadań (${filteredTasks.length})`,
+                label: __t('przepustowosc-aktywnych-zadan-0-gk67du', { 0: filteredTasks.length }),
                 icon: Layers,
               },
               {
                 id: 'strategies' as const,
-                label: `Porównanie Strategii Negocjacji (${analytics?.strategyBreakdown.length ?? 3})`,
+                label: __t('porownanie-strategii-negocjacji-0-4389kr', { 0: analytics?.strategyBreakdown.length ?? 3 }),
                 icon: GitMerge,
               },
               {
                 id: 'agents' as const,
-                label: `Macierz Wydajności Agentów w Roju (${analytics?.agentPerformanceMatrix.length ?? 0})`,
+                label: __t('macierz-wydajnosci-agentow-w-roju-0r36os', { 0: analytics?.agentPerformanceMatrix.length ?? 0 }),
                 icon: Users,
               },
             ].map((tab) => {
@@ -434,13 +426,13 @@ export function AutonomousSwarmAnalyticsDashboard({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filtruj zadanie, agenta lub misję…"
+                  placeholder={__t('filtruj-zadanie-agenta-lub-misje-wr8p78')}
                   className="pl-8 pr-2.5 py-1 rounded-md bg-raised border border-line text-xs w-56"
                 />
               </div>
 
               <select
-                aria-label="Filtruj po strategii negocjacji"
+                aria-label={__t('filtruj-po-strategii-negocjacji-g2l37x')}
                 value={strategyFilter}
                 onChange={(e) =>
                   setStrategyFilter(
@@ -449,7 +441,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                 }
                 className="px-2.5 py-1 rounded-md bg-raised border border-line text-xs font-mono"
               >
-                <option value="all">Wszystkie strategie negocjacji</option>
+                <option value="all">{__t('wszystkie-strategie-negocjacji-qcv5i7')}</option>
                 <option value="capability_auction_bid">capability_auction_bid</option>
                 <option value="work_stealing_load_balance">work_stealing_load_balance</option>
                 <option value="critical_path_first">critical_path_first</option>
@@ -463,17 +455,16 @@ export function AutonomousSwarmAnalyticsDashboard({
           <div className="overflow-x-auto">
             {filteredTasks.length === 0 ? (
               <div className="p-6 text-center text-xs text-muted-ink">
-                Brak zadań pasujących do wybranego filtra strategii lub wyszukiwania.
-              </div>
+                {__t('brak-zadan-pasujacych-do-wybranego-ljkzxy')}</div>
             ) : (
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
                     <th className="px-3 py-2.5">Fala / Misja</th>
-                    <th className="px-3 py-2.5">Zadanie i Strategia Negocjacji</th>
+                    <th className="px-3 py-2.5">{__t('zadanie-i-strategia-negocjacji-nahamt')}</th>
                     <th className="px-3 py-2.5">Wykonawca → Recenzent Peer</th>
                     <th className="px-3 py-2.5 text-right">Konsensus Oferty</th>
-                    <th className="px-3 py-2.5 text-right">Czas / Tokeny</th>
+                    <th className="px-3 py-2.5 text-right">{__t('czas-tokeny-ncc1br')}</th>
                     <th className="px-3 py-2.5 text-right">Przyspieszenie</th>
                     <th className="px-3 py-2.5 text-right">Przebieg Dojo</th>
                   </tr>
@@ -554,11 +545,11 @@ export function AutonomousSwarmAnalyticsDashboard({
                 <tr>
                   <th className="px-3 py-2.5">Strategia Negocjacji Wieloagentowej</th>
                   <th className="px-3 py-2.5 text-right">Rundy</th>
-                  <th className="px-3 py-2.5 text-right">Skuteczność Negocjacji</th>
-                  <th className="px-3 py-2.5 text-right">Śr. Konsensus Ofert</th>
-                  <th className="px-3 py-2.5 text-right">Równoległe Joby / Rundę</th>
-                  <th className="px-3 py-2.5 text-right">Śr. Czas Fali</th>
-                  <th className="px-3 py-2.5 text-right">Przepustowość (zad./min)</th>
+                  <th className="px-3 py-2.5 text-right">{__t('skutecznosc-negocjacji-tlct64')}</th>
+                  <th className="px-3 py-2.5 text-right">{__t('sr-konsensus-ofert-v2ck6o')}</th>
+                  <th className="px-3 py-2.5 text-right">{__t('rownolegle-joby-runde-2gmyh6')}</th>
+                  <th className="px-3 py-2.5 text-right">{__t('sr-czas-fali-muf2m4')}</th>
+                  <th className="px-3 py-2.5 text-right">{__t('przepustowosc-zad-min-qfll5q')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -609,11 +600,11 @@ export function AutonomousSwarmAnalyticsDashboard({
                   <th className="px-3 py-2.5">Agent w Roju i Specjalizacja</th>
                   <th className="px-3 py-2.5 text-right">Wygrane Aukcje / Oferty</th>
                   <th className="px-3 py-2.5 text-right">Win-Rate Aukcji</th>
-                  <th className="px-3 py-2.5 text-right">Śr. Wynik Oferty</th>
+                  <th className="px-3 py-2.5 text-right">{__t('sr-wynik-oferty-fg8i2w')}</th>
                   <th className="px-3 py-2.5 text-right">Podpisane Peer Reviews</th>
-                  <th className="px-3 py-2.5 text-right">Ukończone Joby</th>
-                  <th className="px-3 py-2.5 text-right">Śr. Czas / Tokeny</th>
-                  <th className="px-3 py-2.5 text-right">Indeks Przepustowości</th>
+                  <th className="px-3 py-2.5 text-right">{__t('ukonczone-joby-pvw72x')}</th>
+                  <th className="px-3 py-2.5 text-right">{__t('sr-czas-tokeny-obn9p9')}</th>
+                  <th className="px-3 py-2.5 text-right">{__t('indeks-przepustowosci-tz4wjy')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">

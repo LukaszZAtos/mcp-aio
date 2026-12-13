@@ -1,0 +1,11 @@
+route: project-orchestrator
+language: en
+viewport: 375px
+nodes: 128
+dialogs open: 0
+polish letters: 0
+polish lines: 0
+polish words: 0
+
+--- rendered text ---
+Project orchestrator and MCP write-lock control (multi-agent control plane)Split the project into isolated workstreams with exclusive write grants (ownedPaths). The MCP server enforces it at runtime (fs_write / fs_edit / fs_delete) blocks attempts to overwrite another agent's files and pushes the team to work through interface contracts and handoffs. Refresh New project mission Starter templates:Fullstack Feature Squad (Backend + UI + QA)Security audit and hardeningComputing the Q-learning policy and the Dojo task prioritizer queue…Autonomous swarm analytics — multi-agent negotiation success and swarm throughput·First-round consensus: 96%Aggregates the task auction success rates, the peer review quorum approval time, the speed-up of parallel waves against sequential runs, and the token throughput across all active tasks.The whole mission fleet (1)Only the selected missionRefreshA2A negotiation success rate98%1 rounds · mean 22 msSwarm throughput42.4 zad./min9400 tok./s · 3 finished Parallel speed-up2.5× szybciejvs wykonanie sekwencyjne · fala 68 msKworum Peer Review Zero-Touch100%Rejected self-sign-offs: 2Write path lease de-collision100%Active tasks in the pool: 3Throughput of the active tasks (0)Negotiation strategy comparison (3)Agent performance matrix in the swarm (0)All negotiation strategiescapability_auction_bidwork_stealing_load_balancecritical_path_firstNo task matches the chosen strategy filter or search.No active orchestration projectsPick one of the starter templates above (for example Fullstack Feature Squad) to split the repository between specialised MCP agents with file collision protection.

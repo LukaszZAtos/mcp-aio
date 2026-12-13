@@ -1311,3 +1311,8 @@ summary,
 
 
 
+/* English labels are longer than the Polish ones they replaced. Let a long word
+   break inside a card or a table cell instead of forcing the page wider at 375px. */
+body {
+  overflow-wrap: break-word;
+}

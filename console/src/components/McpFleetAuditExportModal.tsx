@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   CheckCircle2,
   Copy,
@@ -102,7 +103,7 @@ export function McpFleetAuditExportModal({
         setReport(res.report)
         setHistory(res.history ?? [])
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Nie udało się skompilować raportu audytowego floty MCP.')
+        setError(err instanceof Error ? err.message : __t('nie-udalo-sie-skompilowac-raportu-osl4dv'))
       } finally {
         setCompiling(false)
       }
@@ -122,10 +123,10 @@ export function McpFleetAuditExportModal({
     if (!report) return
     try {
       await navigator.clipboard.writeText(report.markdownContent)
-      setCopiedBanner('Skopiowano raport Markdown oraz pieczęć SHA-256 do schowka.')
+      setCopiedBanner(__t('skopiowano-raport-markdown-oraz-pieczec-bio9re'))
       setTimeout(() => setCopiedBanner(null), 3000)
     } catch {
-      setCopiedBanner('Nie udało się skopiować do schowka.')
+      setCopiedBanner(__t('nie-udalo-sie-skopiowac-do-c7ucmo'))
     }
   }
 
@@ -150,14 +151,13 @@ export function McpFleetAuditExportModal({
               </span>
             </div>
             <p className="text-xs text-muted-ink">
-              Kompiluje surowe ramki JSON-RPC 2.0 (żądania <code className="font-mono">tools/call</code> i odpowiedzi), metryki zdrowia i RTT Heartbeat oraz częstotliwość wywołań i błędy per serwer MCP do podpisanego raportu PDF.
-            </p>
+              {__t('kompiluje-surowe-ramki-json-rpc-36ccky')}{' '}<code className="font-mono">tools/call</code> {__t('i-odpowiedzi-metryki-zdrowia-i-gvajsk')}{' '}</p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij okno eksportu raportu floty MCP"
+            aria-label={__t('zamknij-okno-eksportu-raportu-floty-m3k6va')}
             className="p-1.5 rounded-md text-muted-ink hover:text-ink hover:bg-raised/60 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -169,7 +169,7 @@ export function McpFleetAuditExportModal({
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-xs text-ink">
               <Server className="w-3.5 h-3.5 text-accent" />
-              <span className="font-medium">Zakres serwerów MCP:</span>
+              <span className="font-medium">{__t('zakres-serwerow-mcp-georip')}</span>
               <select
                 value={selectedServerId}
                 onChange={(e) => {
@@ -179,7 +179,7 @@ export function McpFleetAuditExportModal({
                 }}
                 className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line font-mono"
               >
-                <option value="all">Cała flota MCP ({availableServers.length} serwerów)</option>
+                <option value="all">{__t('cala-flota-mcp-7tnfjw')}{availableServers.length} {__t('serwerow-k2fn5q')}</option>
                 {availableServers.map((srv) => (
                   <option key={srv.serverId} value={srv.serverId}>
                     {srv.serverName} ({srv.transport})
@@ -195,7 +195,7 @@ export function McpFleetAuditExportModal({
                 onChange={(e) => setIncludeRawJsonRpcTraces(e.target.checked)}
                 className="rounded border-line"
               />
-              <span>Dołącz surowe ramki JSON-RPC 2.0</span>
+              <span>{__t('dolacz-surowe-ramki-json-rpc-8af8a1')}</span>
             </label>
 
             <label className="flex items-center gap-1.5 text-xs text-ink">
@@ -218,7 +218,7 @@ export function McpFleetAuditExportModal({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-raised hover:bg-raised text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${compiling ? 'animate-spin' : ''}`} />
-              {compiling ? 'Kompilacja raportu…' : 'Przelicz Raport'}
+              {compiling ? 'Kompilacja raportu…' : __t('przelicz-raport-hmheny')}
             </button>
           </div>
 
@@ -230,7 +230,7 @@ export function McpFleetAuditExportModal({
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Pobierz PDF ({Math.max(1, Math.round(report.pdfByteSize / 1024))} KB · {report.pdfPageCount} str.)
+                {__t('pobierz-pdf-q4qfaq')}{Math.max(1, Math.round(report.pdfByteSize / 1024))} KB · {report.pdfPageCount} str.)
               </button>
 
               <button
@@ -239,8 +239,7 @@ export function McpFleetAuditExportModal({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-line hover:bg-raised text-ink cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5 text-ok" />
-                Pobierz Markdown (.md)
-              </button>
+                {__t('pobierz-markdown-md-1ms0v7')}{' '}</button>
 
               <button
                 type="button"
@@ -248,8 +247,7 @@ export function McpFleetAuditExportModal({
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised text-ink cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
-                Kopiuj
-              </button>
+                {__t('kopiuj-wvoq9f')}{' '}</button>
             </div>
           )}
         </div>
@@ -273,8 +271,7 @@ export function McpFleetAuditExportModal({
             <div className="py-12 text-center space-y-2">
               <RefreshCw className="w-6 h-6 animate-spin mx-auto text-accent" />
               <p className="text-xs text-muted-ink">
-                Kompilowanie surowych śladów JSON-RPC 2.0 i metryk zdrowia serwerów MCP do dokumentu PDF 1.4…
-              </p>
+                {__t('kompilowanie-surowych-sladow-json-rpc-ox3105')}</p>
             </div>
           ) : report ? (
             <>
@@ -283,7 +280,7 @@ export function McpFleetAuditExportModal({
                 <div className="flex flex-wrap items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-ok" />
                   <span className="font-semibold text-ink">
-                    Raport Audytowy: {report.reportId}
+                    {__t('raport-audytowy-matev9')}{' '}{report.reportId}
                   </span>
                   <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-ok/15 text-ok border border-ok/30">
                     SHA-256: {report.reportSha256.slice(0, 24)}…
@@ -309,7 +306,7 @@ export function McpFleetAuditExportModal({
                   }`}
                 >
                   <Server className="w-3.5 h-3.5" />
-                  Metryki Zdrowia i Analityka Serwerów ({report.serverHealthMetrics.length})
+                  {__t('metryki-zdrowia-i-analityka-serwerow-hhwsod')}{report.serverHealthMetrics.length})
                 </button>
                 <button
                   type="button"
@@ -321,7 +318,7 @@ export function McpFleetAuditExportModal({
                   }`}
                 >
                   <Terminal className="w-3.5 h-3.5" />
-                  Skompilowane Ślady JSON-RPC 2.0 ({report.rawJsonRpcTraces.totalFramesCompiled})
+                  {__t('skompilowane-slady-json-rpc-2-2c4hye')}{report.rawJsonRpcTraces.totalFramesCompiled})
                 </button>
                 <button
                   type="button"
@@ -333,8 +330,7 @@ export function McpFleetAuditExportModal({
                   }`}
                 >
                   <FileCode2 className="w-3.5 h-3.5" />
-                  Podgląd Źródła Audytu Markdown
-                </button>
+                  {__t('podglad-zrodla-audytu-markdown-6fkd2c')}{' '}</button>
               </div>
 
               {activePreviewTab === 'summary' && (
@@ -343,13 +339,13 @@ export function McpFleetAuditExportModal({
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-line bg-raised text-[11px] text-muted-ink">
-                          <th className="py-2 px-3">Serwer MCP</th>
+                          <th className="py-2 px-3">{__t('serwer-mcp-tabela-7gp3r')}</th>
                           <th className="py-2 px-3 font-mono">Transport</th>
-                          <th className="py-2 px-3 font-mono">Zdrowie / Heartbeat</th>
-                          <th className="py-2 px-3 font-mono text-right">Wywołania</th>
-                          <th className="py-2 px-3 font-mono text-right">Częstotliwość</th>
-                          <th className="py-2 px-3 font-mono text-right">Błędy (Error Rate)</th>
-                          <th className="py-2 px-3 font-mono text-right">Śr. / p95 Latencja</th>
+                          <th className="py-2 px-3 font-mono">{__t('zdrowie-heartbeat-tabela-2kv9m')}</th>
+                          <th className="py-2 px-3 font-mono text-right">{__t('wywolania-w5kfx2')}</th>
+                          <th className="py-2 px-3 font-mono text-right">{__t('czestotliwosc-6uk9r4')}</th>
+                          <th className="py-2 px-3 font-mono text-right">{__t('bledy-error-rate-k6thba')}</th>
+                          <th className="py-2 px-3 font-mono text-right">{__t('sr-p95-latencja-2xwjbk')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
@@ -409,7 +405,7 @@ export function McpFleetAuditExportModal({
                   {history.length > 0 && (
                     <div className="p-3 rounded-lg bg-raised border border-line space-y-2">
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-ink">
-                        Ostatnie Pokwitowania Eksportu Audytu Floty MCP ({history.length})
+                        {__t('ostatnie-pokwitowania-eksportu-audytu-floty-l46ry0')}{history.length})
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                         {history.slice(0, 4).map((item) => (

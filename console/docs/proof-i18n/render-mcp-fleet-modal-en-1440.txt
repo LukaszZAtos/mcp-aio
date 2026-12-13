@@ -1,0 +1,9 @@
+route: mcp-fleet
+modal opened by: Export the audit report
+button found: yes
+dialogs open: 1
+polish letters: 0
+polish words: 0
+
+--- modal text ---
+Eksport Raportu Audytowego Floty MCP (PDF 1.4 & Markdown)JSON-RPC 2.0 Traces + Server Health & AnalyticsCompiles the raw JSON-RPC 2.0 frames (requests tools/call and responses), the health metrics and the heartbeat RTT, and the invocation frequency and errors per MCP server, in a signed PDF report. MCP server scope:The whole MCP fleet (2 servers)Unified Primary MCP Server (Stdio) (stdio)Streamable HTTP Gateway (/mcp) (streamable-http)Include the raw JSON-RPC 2.0 framesLimit ramek RPC:8 ramek16 ramek28 ramekRecompute the reportDownload the PDF (11 KB · 3 str.)Download Markdown (.md) Copy Audit report: fleet_audit_3790781aSHA-256: 52255ce278dd282a1e307317…Serwery: 2Ramki JSON-RPC: 8Rozmiar PDF: 11571 B (3 str.)Wygenerowano: 13/12/2026, 13:00:32Server health metrics and analytics (2)Compiled JSON-RPC 2.0 traces (8)Markdown audit source preview MCP serverTransportHealth / heartbeatInvocationsFrequencyErrors (error rate)Mean / p95 latencyUnified Primary MCP Server (Stdio)srv_primary_local_stdiostdiohealthy (14 ms RTT · 100% up)161.07/min0 (0%)29 / 35 msStreamable HTTP Gateway (/mcp)srv_streamable_http_gatewaystreamable-httphealthy (23 ms RTT · 100% up)120.8/min0 (0%)29 / 35 msRecent MCP fleet audit export receipts (2)fleet_audit_3790781a · All Registered MCP Fleet Servers8 RPC · 52255ce278…fleet_audit_80e77710 · All Registered MCP Fleet Servers8 RPC · 1e06896174…

@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Activity,
   AlertTriangle,
@@ -37,17 +38,17 @@ const STRATEGY_LABELS: Record<
   capability_auction_bid: {
     label: 'Aukcja Kompetencji (Capability Auction Bid)',
     description:
-      'Agenci licytują strumienie robocze na podstawie dopasowania ról, specjalizacji ścieżek i gotowości zależności.',
+      __t('agenci-licytuja-strumienie-robocze-na-6u7ghr'),
   },
   work_stealing_load_balance: {
-    label: 'Równoważenie Obciążenia (Work-Stealing Load Balance)',
+    label: __t('rownowazenie-obciazenia-work-stealing-load-ejhq9s'),
     description:
-      'Nieobciążeni agenci przejmują oczekujące zadania z kolejki, minimalizując czas bezczynności roju.',
+      __t('nieobciazeni-agenci-przejmuja-oczekujace-zadania-14uc76'),
   },
   critical_path_first: {
-    label: 'Ścieżka Krytyczna (Critical Path First)',
+    label: __t('sciezka-krytyczna-critical-path-first-n8522q'),
     description:
-      'Priorytetyzuje strumienie odblokowujące najwięcej zależnych jednostek i kontraktów API.',
+      __t('priorytetyzuje-strumienie-odblokowujace-najwiece-61mi9e'),
   },
 }
 
@@ -87,7 +88,7 @@ export function AutonomousSwarmPanel({
       setAutoPeerReview(res.swarm.config.autoPeerReviewQuorum)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać stanu Autonomous Swarm Mode.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-stanu-igtwyi'))
     } finally {
       setLoading(false)
     }
@@ -122,12 +123,12 @@ export function AutonomousSwarmPanel({
       setReport(res.swarm)
       setNotice(
         nextEnabled
-          ? 'Włączono tryb Autonomous Swarm Mode — agenci mogą samodzielnie negocjować podział zadań i uruchamiać równoległe pule Dojo.'
-          : 'Wyłączono tryb Autonomous Swarm Mode — wymagane ręczne zatwierdzanie przydziałów.',
+          ? __t('wlaczono-tryb-autonomous-swarm-mode-ap3yl3')
+          : __t('wylaczono-tryb-autonomous-swarm-mode-fe21e7'),
       )
       onSwarmCycleCompleted()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przełączyć trybu Autonomous Swarm.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-przelaczyc-trybu-wclgzk'))
     } finally {
       setToggling(false)
     }
@@ -157,12 +158,12 @@ export function AutonomousSwarmPanel({
       const round = res.swarm.latestNegotiationRound
       if (round) {
         setNotice(
-          `Runda roju ${round.roundId} ukończona w ${round.totalSwarmDurationMs} ms: wynegocjowano ${round.assignments.length} przydziałów, automatycznie zatwierdzono ${round.autoApprovedPeerReviewsCount} planów Peer Review i wykonano ${round.parallelJobsSucceededCount}/${round.parallelJobsLaunchedCount} równoległych zadań Dojo bez udziału człowieka.`,
+          __t('runda-roju-0-ukonczona-w-aw9ct1', { 0: round.roundId, 1: round.totalSwarmDurationMs, 2: round.assignments.length, 3: round.autoApprovedPeerReviewsCount, 4: round.parallelJobsSucceededCount, 5: round.parallelJobsLaunchedCount }),
         )
       }
       onSwarmCycleCompleted()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wykonywania cyklu Autonomous Swarm Mode.')
+      setError(err instanceof Error ? err.message : __t('blad-wykonywania-cyklu-autonomous-swarm-fwwhpa'))
     } finally {
       setRunningCycle(false)
     }
@@ -188,8 +189,7 @@ export function AutonomousSwarmPanel({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-ink">
-                Autonomous Swarm Mode — Dynamiczna Negocjacja Zadań i Równoległe Wykonanie Zero-Touch
-              </h2>
+                {__t('autonomous-swarm-mode-dynamiczna-negocjacja-df8vox')}</h2>
               <span
                 className={`px-2 py-0.5 text-[10px] font-mono rounded border ${
                   isEnabled
@@ -201,8 +201,7 @@ export function AutonomousSwarmPanel({
               </span>
             </div>
             <p className="text-xs text-muted-ink mt-0.5">
-              Agenci samodzielnie licytują strumienie robocze, rozstrzygają kolizje blokad zapisu, przeprowadzają krzyżowy Peer Review (<code className="font-mono">SELF_SIGNOFF_FORBIDDEN</code>) i uruchamiają równoległe pule zadań Dojo bez ingerencji operatora.
-            </p>
+              {__t('agenci-samodzielnie-licytuja-strumienie-robocze-7778jq')}<code className="font-mono">SELF_SIGNOFF_FORBIDDEN</code>{__t('i-uruchamiaja-rownolegle-pule-zadan-zwjda3')}{' '}</p>
           </div>
         </div>
 
@@ -218,7 +217,7 @@ export function AutonomousSwarmPanel({
             }`}
           >
             <Bot className="w-3.5 h-3.5" />
-            <span>{isEnabled ? 'Tryb Autonomiczny: WŁĄCZONY' : 'Włącz Tryb Autonomiczny'}</span>
+            <span>{isEnabled ? __t('tryb-autonomiczny-wlaczony-ci8vsv') : __t('wlacz-tryb-autonomiczny-dnl3rj')}</span>
           </button>
 
           <button
@@ -228,7 +227,7 @@ export function AutonomousSwarmPanel({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 disabled:opacity-50 cursor-pointer"
           >
             <GitMerge className="w-3.5 h-3.5" />
-            <span>Renegocjuj podział</span>
+            <span>{__t('renegocjuj-podzial-i5l65o')}</span>
           </button>
 
           <button
@@ -240,8 +239,8 @@ export function AutonomousSwarmPanel({
             <Play className="w-3.5 h-3.5" />
             <span>
               {runningCycle
-                ? 'Negocjacja i równoległe wykonanie…'
-                : 'Uruchom autonomiczny cykl roju (Zero-Touch)'}
+                ? __t('negocjacja-i-rownolegle-wykonanie-vwymgc')
+                : __t('uruchom-autonomiczny-cykl-roju-zero-xh3dze')}
             </span>
           </button>
         </div>
@@ -255,8 +254,7 @@ export function AutonomousSwarmPanel({
               htmlFor="swarm-strategy-select"
               className="block text-[11px] font-medium text-ink"
             >
-              Protocół negocjacji i alokacji zadań między agentami
-            </label>
+              {__t('protocol-negocjacji-i-alokacji-zadan-8p228n')}</label>
             <select
               id="swarm-strategy-select"
               value={strategy}
@@ -279,8 +277,7 @@ export function AutonomousSwarmPanel({
               htmlFor="swarm-max-jobs"
               className="block text-[11px] font-medium text-ink"
             >
-              Limit równoległych zadań (Wave Pool)
-            </label>
+              {__t('limit-rownoleglych-zadan-wave-pool-rk39l5')}</label>
             <select
               id="swarm-max-jobs"
               value={maxParallelJobs}
@@ -289,8 +286,7 @@ export function AutonomousSwarmPanel({
             >
               {[2, 3, 4, 6, 8].map((n) => (
                 <option key={n} value={n}>
-                  {n} równoległe procesy Dojo / falę
-                </option>
+                  {n} {__t('rownolegle-procesy-dojo-fale-235od1')}{' '}</option>
               ))}
             </select>
             <div className="flex flex-col gap-1 pt-0.5 text-[11px] text-ink">
@@ -300,7 +296,7 @@ export function AutonomousSwarmPanel({
                   checked={autoResolveLeases}
                   onChange={(e) => setAutoResolveLeases(e.target.checked)}
                 />
-                <span>Auto-partycjonowanie kolizji ścieżek</span>
+                <span>{__t('auto-partycjonowanie-kolizji-sciezek-kdho88')}</span>
               </label>
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -327,12 +323,12 @@ export function AutonomousSwarmPanel({
           </div>
 
           <div className="p-2.5 rounded-lg border border-line bg-raised/50">
-            <div className="text-[10px] uppercase tracking-wider text-muted-ink">Równoległe Joby</div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-ink">{__t('rownolegle-joby-oxj3f5')}</div>
             <div className="text-base font-semibold font-mono tabular-nums text-accent mt-0.5">
               {report?.swarmMetrics.totalParallelJobsCompleted ?? 0}
             </div>
             <div className="text-[10px] text-muted-ink font-mono">
-              {latestRound ? `${latestRound.parallelWavesCount} fal(e) wykonania` : 'Gotowość'}
+              {latestRound ? `${latestRound.parallelWavesCount} fal(e) wykonania` : __t('gotowosc-bkhtzy')}
             </div>
           </div>
 
@@ -341,7 +337,7 @@ export function AutonomousSwarmPanel({
             <div className="text-base font-semibold font-mono tabular-nums text-ok mt-0.5">
               {report?.swarmMetrics.avgNegotiationConsensusPct ?? 94}%
             </div>
-            <div className="text-[10px] text-muted-ink font-mono">Dopasowanie ról</div>
+            <div className="text-[10px] text-muted-ink font-mono">{__t('dopasowanie-rol-hwt5py')}</div>
           </div>
 
           <div className="p-2.5 rounded-lg border border-line bg-raised/50">
@@ -372,11 +368,9 @@ export function AutonomousSwarmPanel({
         <div className="p-6 text-center space-y-2">
           <Sparkles className="w-6 h-6 text-accent mx-auto" />
           <h3 className="text-xs font-semibold text-ink">
-            Brak wykonanych rund autonomicznej negocjacji dla tej misji
-          </h3>
+            {__t('brak-wykonanych-rund-autonomicznej-negocjacji-rz6x2i')}</h3>
           <p className="text-xs text-muted-ink max-w-xl mx-auto">
-            Kliknij <strong>„Uruchom autonomiczny cykl roju (Zero-Touch)”</strong> powyżej, aby agenci automatycznie przeprowadzili licytację strumieni roboczych, podpisali plany Peer Review i wykonali równoległe zadania Dojo.
-          </p>
+            Kliknij <strong>{__t('uruchom-autonomiczny-cykl-roju-zero-uqid0p')}</strong> {__t('powyzej-aby-agenci-automatycznie-przeprowadzili-p089l0')}{' '}</p>
         </div>
       ) : (
         <div className="p-4 space-y-4">
@@ -386,12 +380,12 @@ export function AutonomousSwarmPanel({
               {[
                 {
                   id: 'assignments' as const,
-                  label: `Wynegocjowany Podział Zadań (${latestRound.assignments.length})`,
+                  label: __t('wynegocjowany-podzial-zadan-0-1i41en', { 0: latestRound.assignments.length }),
                   icon: Layers,
                 },
                 {
                   id: 'parallel_jobs' as const,
-                  label: `Równoległe Zadania Dojo (${latestRound.parallelJobs.length})`,
+                  label: __t('rownolegle-zadania-dojo-0-nui7ia', { 0: latestRound.parallelJobs.length }),
                   icon: Cpu,
                 },
                 {
@@ -433,7 +427,7 @@ export function AutonomousSwarmPanel({
                 type="button"
                 onClick={() => void loadSwarmReport()}
                 className="p-1 rounded hover:bg-raised cursor-pointer"
-                title="Odśwież telemetrię roju"
+                title={__t('odswiez-telemetrie-roju-ox5fmm')}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               </button>
@@ -447,10 +441,10 @@ export function AutonomousSwarmPanel({
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
                     <th className="px-3 py-2">Fala</th>
-                    <th className="px-3 py-2">Zwycięski Agent i Rola</th>
-                    <th className="px-3 py-2">Cel Strumienia Roboczego</th>
-                    <th className="px-3 py-2">Wynik Aukcji</th>
-                    <th className="px-3 py-2">Wynegocjowane Ścieżki Zapisu</th>
+                    <th className="px-3 py-2">{__t('zwycieski-agent-i-rola-ug5z2l')}</th>
+                    <th className="px-3 py-2">{__t('cel-strumienia-roboczego-jazvqy')}</th>
+                    <th className="px-3 py-2">{__t('wynik-aukcji-d369wy')}</th>
+                    <th className="px-3 py-2">{__t('wynegocjowane-sciezki-zapisu-7jn0sw')}</th>
                     <th className="px-3 py-2">Autonomiczny Peer Review</th>
                   </tr>
                 </thead>
@@ -569,12 +563,12 @@ export function AutonomousSwarmPanel({
               <table className="w-full text-left text-xs">
                 <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                   <tr>
-                    <th className="px-3 py-2">Agent Licytujący</th>
-                    <th className="px-3 py-2">Docelowy Strumień</th>
+                    <th className="px-3 py-2">{__t('agent-licytujacy-0tmunj')}</th>
+                    <th className="px-3 py-2">{__t('docelowy-strumien-0zya7e')}</th>
                     <th className="px-3 py-2 text-right">Dopasowanie Roli</th>
-                    <th className="px-3 py-2 text-right">Własność Ścieżek</th>
-                    <th className="px-3 py-2 text-right">Gotowość DAG</th>
-                    <th className="px-3 py-2 text-right">Wynik Oferty</th>
+                    <th className="px-3 py-2 text-right">{__t('wlasnosc-sciezek-ov1ioe')}</th>
+                    <th className="px-3 py-2 text-right">{__t('gotowosc-dag-kd88r6')}</th>
+                    <th className="px-3 py-2 text-right">{__t('wynik-oferty-ubz1iq')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">

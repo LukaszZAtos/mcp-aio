@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
@@ -30,9 +31,9 @@ import type {
 } from '../types'
 
 const VAULT_CATEGORY_LABELS: Record<KnowledgeVaultCategory, string> = {
-  security_finding: 'Ustalenie bezpieczeństwa',
+  security_finding: __t('ustalenie-bezpieczenstwa-bnn8jj'),
   architecture_decision: 'Decyzja architektoniczna',
-  verified_protocol: 'Zweryfikowany protokół',
+  verified_protocol: __t('zweryfikowany-protokol-aut2l0'),
   domain_invariant: 'Niezmiennik domenowy',
   incident_postmortem: 'Postmortem incydentu',
 }
@@ -97,7 +98,7 @@ export const AgentCostAttributionView: React.FC<{
         setSelectedAgentId(data.agentAttributions[0]!.agentId)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać raportu atrybucji kosztów.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-raportu-0yfxjd'))
     } finally {
       setLoading(false)
     }
@@ -143,7 +144,7 @@ export const AgentCostAttributionView: React.FC<{
     e.preventDefault()
     const amount = Number.parseFloat(budgetAmountUsd)
     if (!Number.isFinite(amount) || amount <= 0) {
-      setError('Podaj dodatnią kwotę budżetu USD.')
+      setError(__t('podaj-dodatnia-kwote-budzetu-usd-hp62za'))
       return
     }
     setSavingBudget(true)
@@ -160,10 +161,10 @@ export const AgentCostAttributionView: React.FC<{
         }),
       })
       setReport(res.report)
-      setFeedbackMsg(`Zaktualizowano budżet dla ${budgetTargetType === 'agent' ? 'agenta' : 'projektu'} ${budgetTargetId} ($${amount.toFixed(2)}).`)
+      setFeedbackMsg(__t('zaktualizowano-budzet-dla-0-1-pbgs3r', { 0: budgetTargetType === 'agent' ? 'agenta' : 'projektu', 1: budgetTargetId, 2: amount.toFixed(2) }))
       onChanged?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać alokacji budżetu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-alokacji-raxoe9'))
     } finally {
       setSavingBudget(false)
     }
@@ -172,7 +173,7 @@ export const AgentCostAttributionView: React.FC<{
   const handleRecordAttribution = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!recWorkflowName.trim()) {
-      setError('Podaj nazwę workflow lub zadania.')
+      setError(__t('podaj-nazwe-workflow-lub-zadania-rirmxg'))
       return
     }
     setRecordingCost(true)
@@ -197,10 +198,10 @@ export const AgentCostAttributionView: React.FC<{
       setRecWorkflowName('')
       setRecNote('')
       setShowRecordForm(false)
-      setFeedbackMsg('Zarejestrowano nowy wpis atrybucji kosztu inferencji.')
+      setFeedbackMsg(__t('zarejestrowano-nowy-wpis-atrybucji-kosztu-4y6h13'))
       onChanged?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zarejestrować kosztu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zarejestrowac-kosztu-2kffnn'))
     } finally {
       setRecordingCost(false)
     }
@@ -209,7 +210,7 @@ export const AgentCostAttributionView: React.FC<{
   const handleAddPlannedDojoTask = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!planTaskTitle.trim()) {
-      setError('Podaj tytuł planowanego zadania Dojo.')
+      setError(__t('podaj-tytul-planowanego-zadania-dojo-ivq2a0'))
       return
     }
     setAddingPlannedTask(true)
@@ -237,12 +238,12 @@ export const AgentCostAttributionView: React.FC<{
       setPlanTaskTitle('')
       setFeedbackMsg(
         res.triggeredAlert
-          ? `Dodano planowane zadanie Dojo — wyzwolono powiadomienie systemowe: ${res.triggeredAlert.message}`
-          : `Dodano planowane zadanie Dojo dla projektu ${planProjectId.trim()} i przeliczono prognozę kosztów.`,
+          ? __t('dodano-planowane-zadanie-dojo-wyzwolono-w3x5gv', { 0: res.triggeredAlert.message })
+          : __t('dodano-planowane-zadanie-dojo-dla-3j4kn1', { 0: planProjectId.trim() }),
       )
       onChanged?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się dodać planowanego zadania Dojo.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-dodac-planowanego-sfg6c9'))
     } finally {
       setAddingPlannedTask(false)
     }
@@ -254,7 +255,7 @@ export const AgentCostAttributionView: React.FC<{
     const thresholdPct = Number.parseFloat(alertThresholdPct)
     const horizonDays = Number.parseInt(alertHorizonDays, 10) || 14
     if (!Number.isFinite(limitUsd) || limitUsd <= 0) {
-      setError('Podaj dodatni limit budżetowy projektu (USD).')
+      setError(__t('podaj-dodatni-limit-budzetowy-projektu-cpu77x'))
       return
     }
     setSavingAlertConfig(true)
@@ -277,12 +278,12 @@ export const AgentCostAttributionView: React.FC<{
       setSelectedPredictorProjectId(alertConfigProjectId.trim())
       setFeedbackMsg(
         res.triggeredAlert
-          ? `Zaktualizowano limit projektu ${alertConfigProjectId} ($${limitUsd.toFixed(2)}, próg ${thresholdPct}%) — aktywowano alert budżetowy!`
-          : `Zaktualizowano próg alertu budżetowego projektu ${alertConfigProjectId} ($${limitUsd.toFixed(2)}, próg ${thresholdPct}%).`,
+          ? __t('zaktualizowano-limit-projektu-0-1-wgl330', { 0: alertConfigProjectId, 1: limitUsd.toFixed(2), 2: thresholdPct })
+          : __t('zaktualizowano-prog-alertu-budzetowego-projektu-9p3fab', { 0: alertConfigProjectId, 1: limitUsd.toFixed(2), 2: thresholdPct }),
       )
       onChanged?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać progu alertu budżetowego.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-progu-5o1zu7'))
     } finally {
       setSavingAlertConfig(false)
     }
@@ -297,10 +298,10 @@ export const AgentCostAttributionView: React.FC<{
         { method: 'POST' },
       )
       setReport(res.report)
-      setFeedbackMsg(`Powiadomienie alertu budżetowego (${alertId}) zostało oznaczone jako potwierdzone przez operatora.`)
+      setFeedbackMsg(__t('powiadomienie-alertu-budzetowego-0-zostalo-wfrdou', { 0: alertId }))
       onChanged?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się potwierdzić alertu budżetowego.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-potwierdzic-alertu-2zpm05'))
     } finally {
       setAcknowledgingAlertId(null)
     }
@@ -313,14 +314,12 @@ export const AgentCostAttributionView: React.FC<{
         <div>
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-accent">
             <Coins className="w-3.5 h-3.5" />
-            <span>FinOps & Atrybucja Zasobów AI · Future Cost Predictor</span>
+            <span>{__t('finops-atrybucja-zasobow-ai-future-ufsx3l')}</span>
           </div>
           <h1 className="text-xl font-semibold text-ink mt-1">
-            Atrybucja Kosztów Agentów i Predyktor Przyszłych Kosztów (Cost Attribution & Predictor)
-          </h1>
+            {__t('atrybucja-kosztow-agentow-i-predyktor-ia7bsj')}</h1>
           <p className="text-sm text-ink mt-1 max-w-3xl">
-            Mapowanie rzeczywistego zużycia tokenów (Prompt · Completion · Tool Result) do agentów i projektów oraz prognozowanie przyszłych kosztów inferencji na podstawie historycznych wzorców wykonań i zaplanowanych zadań Dojo z automatycznym progiem alertów budżetowych.
-          </p>
+            {__t('mapowanie-rzeczywistego-zuzycia-tokenow-prompt-8gi8vr')}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -329,7 +328,7 @@ export const AgentCostAttributionView: React.FC<{
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 text-xs font-medium transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{showRecordForm ? 'Ukryj formularz wpisu' : 'Zarejestruj atrybucję kosztu'}</span>
+            <span>{showRecordForm ? 'Ukryj formularz wpisu' : __t('zarejestruj-atrybucje-kosztu-dq9ubh')}</span>
           </button>
           <button
             type="button"
@@ -338,7 +337,7 @@ export const AgentCostAttributionView: React.FC<{
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-line bg-surface text-ink hover:bg-raised text-xs font-medium transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Odśwież</span>
+            <span>{__t('odswiez-rx68qi')}</span>
           </button>
         </div>
       </div>
@@ -347,18 +346,17 @@ export const AgentCostAttributionView: React.FC<{
       {report && report.futureCostPredictor?.activeAlerts?.length > 0 && (
         <div
           role="region"
-          aria-label="Systemowe Powiadomienia Alertów Budżetowych"
+          aria-label={__t('systemowe-powiadomienia-alertow-budzetowych-a8u2ml')}
           className="border border-warn/50 bg-warn/10 rounded p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warn/30 pb-2">
             <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-warn font-semibold">
               <AlertTriangle className="w-4 h-4 shrink-0 text-warn" />
               <span>
-                Systemowe Powiadomienia Budżetowe ({report.futureCostPredictor.activeAlerts.length} aktywne alerty prognozy kosztów)
-              </span>
+                {__t('systemowe-powiadomienia-budzetowe-fdpzvq')}{report.futureCostPredictor.activeAlerts.length} {__t('aktywne-alerty-prognozy-kosztow-rsy73r')}{' '}</span>
             </div>
             <span className="text-xs font-mono tabular-nums text-warn/80">
-              Horyzont predykcji: {report.futureCostPredictor.projectionHorizonDays} dni · Przekroczenia limitów: {report.futureCostPredictor.summary.projectsExceedingLimitCount}
+              Horyzont predykcji: {report.futureCostPredictor.projectionHorizonDays} {__t('dni-przekroczenia-limitow-lwmhbh')}{' '}{report.futureCostPredictor.summary.projectsExceedingLimitCount}
             </span>
           </div>
           <div className="space-y-2.5">
@@ -389,13 +387,13 @@ export const AgentCostAttributionView: React.FC<{
                     </span>
                     {alert.overageUsd > 0 && (
                       <span className="text-danger font-semibold tabular-nums">
-                        · Nadwyżka: +${alert.overageUsd.toFixed(4)}
+                        {__t('nadwyzka-p5cypu')}{alert.overageUsd.toFixed(4)}
                       </span>
                     )}
                   </div>
                   <p className="text-xs leading-relaxed">{alert.message}</p>
                   <div className="text-[11px] text-ink font-mono">
-                    Zadania wyzwalające: {alert.triggeringTasks.join(' · ') || 'Bieżące obciążenie Dojo'} · Rekomendacja: {alert.recommendedMitigation}
+                    {__t('zadania-wyzwalajace-v2l6vx')}{' '}{alert.triggeringTasks.join(' · ') || __t('biezace-obciazenie-dojo-tvwxhh')} · Rekomendacja: {alert.recommendedMitigation}
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -413,7 +411,7 @@ export const AgentCostAttributionView: React.FC<{
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>
-                        {acknowledgingAlertId === alert.id ? 'Potwierdzanie…' : 'Potwierdź alert (Acknowledge)'}
+                        {acknowledgingAlertId === alert.id ? 'Potwierdzanie…' : __t('potwierdz-alert-acknowledge-sogfgg')}
                       </span>
                     </button>
                   )}
@@ -431,8 +429,7 @@ export const AgentCostAttributionView: React.FC<{
             <span>{error}</span>
           </div>
           <button type="button" onClick={() => setError(null)} className="underline">
-            Zamknij
-          </button>
+            {__t('zamknij-0pdbt5')}</button>
         </div>
       )}
 
@@ -456,9 +453,8 @@ export const AgentCostAttributionView: React.FC<{
         >
           <div className="flex items-center justify-between border-b border-line pb-2">
             <h2 className="text-sm font-semibold text-ink">
-              Rejestracja wpisu księgi atrybucji kosztów (`POST /api/cost-attribution/record`)
-            </h2>
-            <span className="text-xs font-mono text-muted-ink">Automatyczna wycena wg tabeli modeli</span>
+              {__t('rejestracja-wpisu-ksiegi-atrybucji-kosztow-ia9tz7')}</h2>
+            <span className="text-xs font-mono text-muted-ink">{__t('automatyczna-wycena-wg-tabeli-modeli-yfb02t')}</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
@@ -487,8 +483,7 @@ export const AgentCostAttributionView: React.FC<{
             </div>
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
-                Model inferencji
-              </label>
+                {__t('model-inferencji-92uc2r')}</label>
               <select
                 value={recModel}
                 onChange={(e) => setRecModel(e.target.value)}
@@ -503,13 +498,12 @@ export const AgentCostAttributionView: React.FC<{
             </div>
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
-                Nazwa workflow / zadania
-              </label>
+                {__t('nazwa-workflow-zadania-mcm4a8')}</label>
               <input
                 type="text"
                 value={recWorkflowName}
                 onChange={(e) => setRecWorkflowName(e.target.value)}
-                placeholder="np. Audyt kontraktów SHA-256 i testy Dojo"
+                placeholder={__t('np-audyt-kontraktow-sha-256-znxjlc')}
                 className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs"
                 required
               />
@@ -542,8 +536,7 @@ export const AgentCostAttributionView: React.FC<{
             </div>
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
-                Tokeny Wyników Narzędzi MCP
-              </label>
+                {__t('tokeny-wynikow-narzedzi-mcp-400uva')}</label>
               <input
                 type="number"
                 min={0}
@@ -571,14 +564,13 @@ export const AgentCostAttributionView: React.FC<{
               onClick={() => setShowRecordForm(false)}
               className="px-3 py-1.5 rounded border border-line text-xs"
             >
-              Anuluj
-            </button>
+              {__t('anuluj-kr93jw')}</button>
             <button
               type="submit"
               disabled={recordingCost}
               className="px-3 py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium disabled:opacity-50"
             >
-              {recordingCost ? 'Zapisywanie…' : 'Zapisz wpis atrybucji'}
+              {recordingCost ? 'Zapisywanie…' : __t('zapisz-wpis-atrybucji-9z3mky')}
             </button>
           </div>
         </form>
@@ -586,24 +578,23 @@ export const AgentCostAttributionView: React.FC<{
 
       {loading && !report ? (
         <div className="border border-line bg-surface rounded p-8 text-center text-sm text-muted-ink">
-          Agregacja telemetrii kosztów inferencji z RunStore, TraceStore i OrchestratorStore…
-        </div>
+          {__t('agregacja-telemetrii-kosztow-inferencji-z-uyej8w')}</div>
       ) : report ? (
         <>
           {/* Summary KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="border border-line bg-surface rounded p-3.5">
-              <div className="text-xs text-muted-ink">Łączny koszt inferencji (USD)</div>
+              <div className="text-xs text-muted-ink">{__t('laczny-koszt-inferencji-usd-f9wl5s')}</div>
               <div className="text-2xl font-semibold font-mono tabular-nums text-ink mt-1">
                 ${report.summary.totalInferenceCostUsd.toFixed(4)}
               </div>
               <div className="text-xs text-muted-ink mt-1 font-mono tabular-nums">
-                Budżet: ${report.summary.totalAllocatedBudgetUsd.toFixed(2)} · Wykorzystanie: {report.summary.budgetUtilizationPct}%
+                {__t('budzet-wi0x1h')}{report.summary.totalAllocatedBudgetUsd.toFixed(2)} · Wykorzystanie: {report.summary.budgetUtilizationPct}%
               </div>
             </div>
 
             <div className="border border-line bg-surface rounded p-3.5">
-              <div className="text-xs text-muted-ink">Łączne zużycie tokenów</div>
+              <div className="text-xs text-muted-ink">{__t('laczne-zuzycie-tokenow-ob5or5')}</div>
               <div className="text-2xl font-semibold font-mono tabular-nums text-ink mt-1">
                 {report.summary.totalTokensConsumed.toLocaleString()}
               </div>
@@ -613,22 +604,21 @@ export const AgentCostAttributionView: React.FC<{
             </div>
 
             <div className="border border-line bg-surface rounded p-3.5">
-              <div className="text-xs text-muted-ink">Śr. koszt za zweryfikowany wynik</div>
+              <div className="text-xs text-muted-ink">{__t('sr-koszt-za-zweryfikowany-wynik-5gt35u')}</div>
               <div className="text-2xl font-semibold font-mono tabular-nums text-ok mt-1">
                 ${report.summary.avgCostPerVerifiedOutcomeUsd.toFixed(4)}
               </div>
               <div className="text-xs text-muted-ink mt-1 font-mono tabular-nums">
-                {report.summary.workflowsAnalyzedCount} przeanalizowanych workflow · {report.summary.activeAgentsCount} agentów
-              </div>
+                {report.summary.workflowsAnalyzedCount} przeanalizowanych workflow · {report.summary.activeAgentsCount} {__t('agentow-f9z548')}{' '}</div>
             </div>
 
             <div className="border border-line bg-surface rounded p-3.5">
-              <div className="text-xs text-muted-ink">Główny konsument tokenów</div>
+              <div className="text-xs text-muted-ink">{__t('glowny-konsument-tokenow-p5wtas')}</div>
               <div className="text-base font-semibold font-mono text-ink mt-1 truncate">
                 {report.summary.topConsumingAgent?.agentId ?? '—'}
               </div>
               <div className="text-xs text-muted-ink mt-1 font-mono tabular-nums truncate">
-                ${report.summary.topConsumingAgent?.costUsd.toFixed(4) ?? '0.0000'} · {report.summary.topConsumingAgent?.tokens.toLocaleString() ?? 0} tok · Projekt: {report.summary.topConsumingProject?.projectId ?? '—'}
+                ${report.summary.topConsumingAgent?.costUsd.toFixed(4) ?? '0.0000'} · {report.summary.topConsumingAgent?.tokens.toLocaleString() ?? 0} {__t('tok-projekt-geajyd')}{' '}{report.summary.topConsumingProject?.projectId ?? '—'}
               </div>
             </div>
           </div>
@@ -640,21 +630,19 @@ export const AgentCostAttributionView: React.FC<{
                 <div>
                   <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-accent">
                     <TrendingUp className="w-3.5 h-3.5" />
-                    <span>Future Cost Predictor · Horyzont {report.futureCostPredictor.projectionHorizonDays} dni</span>
+                    <span>Future Cost Predictor · Horyzont {report.futureCostPredictor.projectionHorizonDays} {__t('dni-mxs1fu')}</span>
                   </div>
                   <h2 className="text-sm font-semibold text-ink mt-0.5">
-                    Predyktor Przyszłych Kosztów i Alerty Budżetowe (Historical Patterns + Planned Dojo Tasks)
-                  </h2>
+                    {__t('predyktor-przyszlych-kosztow-i-alerty-jgib7y')}</h2>
                   <p className="text-xs text-muted-ink">
-                    Prognoza kosztów inferencji na podstawie historycznych wzorców wykonań (śr. tokeny/run, P95, narzut retry) oraz zaplanowanych zadań Dojo wraz z progiem powiadomień Budget Alert.
-                  </p>
+                    {__t('prognoza-kosztow-inferencji-na-podstawie-r80r6y')}</p>
                 </div>
                 <div className="text-right font-mono tabular-nums text-xs">
                   <div className="text-ink font-semibold">
-                    Prognoza łączna: ${report.futureCostPredictor.summary.totalProjectedCostUsd.toFixed(4)} / Limity: ${report.futureCostPredictor.summary.totalDefinedLimitsUsd.toFixed(2)} ({report.futureCostPredictor.summary.overallProjectedUtilizationPct}%)
+                    {__t('prognoza-laczna-ob6jbm')}{report.futureCostPredictor.summary.totalProjectedCostUsd.toFixed(4)} / Limity: ${report.futureCostPredictor.summary.totalDefinedLimitsUsd.toFixed(2)} ({report.futureCostPredictor.summary.overallProjectedUtilizationPct}%)
                   </div>
                   <div className="text-muted-ink">
-                    Bieżące: ${report.futureCostPredictor.summary.totalCurrentSpendUsd.toFixed(4)} · Planowane Dojo: +${report.futureCostPredictor.summary.totalProjectedAdditionalCostUsd.toFixed(4)} · Aktywne alerty: {report.futureCostPredictor.summary.activeBudgetAlertsCount}
+                    {__t('biezace-en0oae')}{report.futureCostPredictor.summary.totalCurrentSpendUsd.toFixed(4)} · Planowane Dojo: +${report.futureCostPredictor.summary.totalProjectedAdditionalCostUsd.toFixed(4)} {__t('aktywne-alerty-baf652')}{' '}{report.futureCostPredictor.summary.activeBudgetAlertsCount}
                   </div>
                 </div>
               </div>
@@ -662,10 +650,10 @@ export const AgentCostAttributionView: React.FC<{
               {/* Historical Calibration Strip */}
               <div className="px-4 py-2.5 border-b border-line bg-raised/70 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-ink">
                 <span>
-                  Kalibracja historyczna: {report.futureCostPredictor.historicalCalibration.totalHistoricalRunsSampled} przebiegów · Śr. {report.futureCostPredictor.historicalCalibration.historicalAvgTokensPerRun.toLocaleString()} tok/run · P95 {report.futureCostPredictor.historicalCalibration.historicalP95TokensPerRun.toLocaleString()} tok/run · Narzut retry ×{report.futureCostPredictor.historicalCalibration.historicalRetryMultiplier.toFixed(2)}
+                  Kalibracja historyczna: {report.futureCostPredictor.historicalCalibration.totalHistoricalRunsSampled} {__t('przebiegow-sr-a0kzvy')}{' '}{report.futureCostPredictor.historicalCalibration.historicalAvgTokensPerRun.toLocaleString()} tok/run · P95 {report.futureCostPredictor.historicalCalibration.historicalP95TokensPerRun.toLocaleString()} tok/run · Narzut retry ×{report.futureCostPredictor.historicalCalibration.historicalRetryMultiplier.toFixed(2)}
                 </span>
                 <span>
-                  Struktura tokenów: Prompt {report.futureCostPredictor.historicalCalibration.promptTokenSharePct}% · Completion {report.futureCostPredictor.historicalCalibration.completionTokenSharePct}% · Tool Result {report.futureCostPredictor.historicalCalibration.toolResultTokenSharePct}%
+                  {__t('struktura-tokenow-prompt-cjnilx')}{' '}{report.futureCostPredictor.historicalCalibration.promptTokenSharePct}% · Completion {report.futureCostPredictor.historicalCalibration.completionTokenSharePct}% · Tool Result {report.futureCostPredictor.historicalCalibration.toolResultTokenSharePct}%
                 </span>
               </div>
 
@@ -717,12 +705,12 @@ export const AgentCostAttributionView: React.FC<{
                                 {proj.status === 'budget_alert_triggered'
                                   ? 'Przekroczony limit — Budget Alert'
                                   : proj.status === 'approaching_threshold'
-                                    ? `Przekroczono próg alertu (${proj.alertThresholdPct}%)`
-                                    : 'W bezpiecznym budżecie'}
+                                    ? __t('przekroczono-prog-alertu-0-y9c20s', { 0: proj.alertThresholdPct })
+                                    : __t('w-bezpiecznym-budzecie-t0aovt')}
                               </span>
                             </div>
                             <div className="text-xs font-mono tabular-nums text-muted-ink mt-1">
-                              Wzorzec historyczny ({proj.historicalExecutionPattern.sampleRunsCount} runów): śr. {proj.historicalExecutionPattern.avgTokensPerRun.toLocaleString()} tok/run (${proj.historicalExecutionPattern.avgCostPerRunUsd.toFixed(4)}) · Retry ×{proj.historicalExecutionPattern.retryOverheadMultiplier.toFixed(2)} · Model: {proj.historicalExecutionPattern.dominantModel}
+                              Wzorzec historyczny ({proj.historicalExecutionPattern.sampleRunsCount} {__t('runow-sr-kuvqz6')}{' '}{proj.historicalExecutionPattern.avgTokensPerRun.toLocaleString()} tok/run (${proj.historicalExecutionPattern.avgCostPerRunUsd.toFixed(4)}) · Retry ×{proj.historicalExecutionPattern.retryOverheadMultiplier.toFixed(2)} {__t('model-1lq4ov')}{' '}{proj.historicalExecutionPattern.dominantModel}
                             </div>
                           </div>
                           <div className="text-right font-mono tabular-nums text-xs">
@@ -730,7 +718,7 @@ export const AgentCostAttributionView: React.FC<{
                               Prognoza: ${proj.projectedTotalCostUsd.toFixed(4)} / Limit: ${proj.definedProjectLimitUsd.toFixed(2)} ({proj.projectedUtilizationPct}%)
                             </div>
                             <div className="text-muted-ink">
-                              Bieżące: ${proj.currentSpendUsd.toFixed(4)} + Dojo ({proj.plannedRunsTotal} runów): +${proj.projectedAdditionalCostUsd.toFixed(4)} · P90: ${proj.p90ProjectedTotalCostUsd.toFixed(4)}
+                              {__t('biezace-en0oae')}{proj.currentSpendUsd.toFixed(4)} + Dojo ({proj.plannedRunsTotal} {__t('runow-bufy9m')}{proj.projectedAdditionalCostUsd.toFixed(4)} · P90: ${proj.p90ProjectedTotalCostUsd.toFixed(4)}
                             </div>
                           </div>
                         </div>
@@ -741,7 +729,7 @@ export const AgentCostAttributionView: React.FC<{
                             <div
                               className="absolute left-0 top-0 bottom-0 bg-accent"
                               style={{ width: `${currentPct}%` }}
-                              title={`Bieżące wydatki: $${proj.currentSpendUsd.toFixed(4)}`}
+                              title={__t('biezace-wydatki-0-xqrrw5', { 0: proj.currentSpendUsd.toFixed(4) })}
                             />
                             <div
                               className={`absolute top-0 bottom-0 ${
@@ -755,22 +743,22 @@ export const AgentCostAttributionView: React.FC<{
                                 left: `${currentPct}%`,
                                 width: `${Math.max(0, barPct - currentPct)}%`,
                               }}
-                              title={`Prognozowany koszt zaplanowanych zadań Dojo: +$${proj.projectedAdditionalCostUsd.toFixed(4)}`}
+                              title={__t('prognozowany-koszt-zaplanowanych-zadan-dojo-95pp9h', { 0: proj.projectedAdditionalCostUsd.toFixed(4) })}
                             />
                             <div
                               className="absolute top-0 bottom-0 w-0.5 bg-warn"
                               style={{ left: `${Math.min(100, proj.alertThresholdPct)}%` }}
-                              title={`Próg alertu budżetowego: ${proj.alertThresholdPct}% ($${proj.alertTriggerUsd.toFixed(4)})`}
+                              title={__t('prog-alertu-budzetowego-0-1-2hnvqs', { 0: proj.alertThresholdPct, 1: proj.alertTriggerUsd.toFixed(4) })}
                             />
                           </div>
                           <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-muted-ink">
-                            <span>Bieżące: ${proj.currentSpendUsd.toFixed(4)}</span>
+                            <span>{__t('biezace-en0oae')}{proj.currentSpendUsd.toFixed(4)}</span>
                             <span>
-                              Próg alertu ({proj.alertThresholdPct}%): ${proj.alertTriggerUsd.toFixed(4)}
+                              {__t('prog-alertu-f1yg7i')}{proj.alertThresholdPct}%): ${proj.alertTriggerUsd.toFixed(4)}
                             </span>
                             <span>
                               Limit projektu: ${proj.definedProjectLimitUsd.toFixed(2)}
-                              {proj.projectedOverageUsd > 0 ? ` (Nadwyżka: +$${proj.projectedOverageUsd.toFixed(4)})` : ''}
+                              {proj.projectedOverageUsd > 0 ? __t('nadwyzka-0-5yzmbw', { 0: proj.projectedOverageUsd.toFixed(4) }) : ''}
                             </span>
                           </div>
                         </div>
@@ -778,8 +766,7 @@ export const AgentCostAttributionView: React.FC<{
                         {/* Planned Dojo Tasks for this Project */}
                         <div className="space-y-1.5 pt-1">
                           <div className="text-[11px] font-mono uppercase tracking-wider text-muted-ink">
-                            Zaplanowane zadania Dojo ({proj.plannedDojoTasksCount} zadań · {proj.plannedRunsTotal} przebiegów):
-                          </div>
+                            {__t('zaplanowane-zadania-dojo-svb68r')}{proj.plannedDojoTasksCount} {__t('zadan-a03348')}{' '}{proj.plannedRunsTotal} {__t('przebiegow-0isxaa')}{' '}</div>
                           <div className="space-y-1">
                             {proj.plannedTasks.map((task) => (
                               <div
@@ -811,11 +798,9 @@ export const AgentCostAttributionView: React.FC<{
                   <form onSubmit={handleAddPlannedDojoTask} className="space-y-3">
                     <div className="border-b border-line pb-2">
                       <div className="text-xs font-mono uppercase tracking-wider text-accent">
-                        Symulacja Obciążenia Dojo (`POST /api/cost-attribution/predictor/tasks`)
-                      </div>
+                        {__t('symulacja-obciazenia-dojo-post-api-vn0vwp')}</div>
                       <h3 className="text-sm font-semibold text-ink mt-0.5">
-                        Dodaj planowane zadanie Dojo do prognozy projektu
-                      </h3>
+                        {__t('dodaj-planowane-zadanie-dojo-do-pu2xgl')}</h3>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
@@ -843,13 +828,12 @@ export const AgentCostAttributionView: React.FC<{
 
                     <div>
                       <label className="block text-[11px] text-muted-ink mb-0.5">
-                        Tytuł zaplanowanego zadania treningowego / audytowego Dojo
-                      </label>
+                        {__t('tytul-zaplanowanego-zadania-treningowego-audytow-a4nnjq')}</label>
                       <input
                         type="text"
                         value={planTaskTitle}
                         onChange={(e) => setPlanTaskTitle(e.target.value)}
-                        placeholder="np. Pełny audyt regresji kontraktów MCP i testy obciążeniowe Dojo"
+                        placeholder={__t('np-pelny-audyt-regresji-kontraktow-4oj4tm')}
                         className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs"
                         required
                       />
@@ -857,7 +841,7 @@ export const AgentCostAttributionView: React.FC<{
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">Model</label>
+                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('model-07rbay')}</label>
                         <select
                           value={planModel}
                           onChange={(e) => setPlanModel(e.target.value)}
@@ -870,7 +854,7 @@ export const AgentCostAttributionView: React.FC<{
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">Liczba runów</label>
+                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('liczba-runow-d3kz4p')}</label>
                         <input
                           type="number"
                           min={1}
@@ -892,7 +876,7 @@ export const AgentCostAttributionView: React.FC<{
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">Złożoność</label>
+                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('zlozonosc-obknre')}</label>
                         <select
                           value={planComplexity}
                           onChange={(e) =>
@@ -913,8 +897,8 @@ export const AgentCostAttributionView: React.FC<{
                       className="w-full py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium transition-colors disabled:opacity-50"
                     >
                       {addingPlannedTask
-                        ? 'Przeliczanie prognozy kosztów…'
-                        : 'Dodaj planowane zadanie Dojo i przelicz prognozę'}
+                        ? __t('przeliczanie-prognozy-kosztow-oc4z5g')
+                        : __t('dodaj-planowane-zadanie-dojo-i-yxhn48')}
                     </button>
                   </form>
 
@@ -924,11 +908,9 @@ export const AgentCostAttributionView: React.FC<{
                   >
                     <div>
                       <div className="text-xs font-mono uppercase tracking-wider text-warn">
-                        Próg Powiadomień Budget Alert (`PATCH /api/cost-attribution/predictor/thresholds`)
-                      </div>
+                        {__t('prog-powiadomien-budget-alert-patch-pvejp4')}</div>
                       <h3 className="text-sm font-semibold text-ink mt-0.5">
-                        Skonfiguruj limit projektu i próg wyzwalania alertu systemowego
-                      </h3>
+                        {__t('skonfiguruj-limit-projektu-i-prog-j6s1s6')}</h3>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
@@ -955,7 +937,7 @@ export const AgentCostAttributionView: React.FC<{
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">Próg alertu (%)</label>
+                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('prog-alertu-l15mtk')}</label>
                         <input
                           type="number"
                           min="50"
@@ -974,8 +956,8 @@ export const AgentCostAttributionView: React.FC<{
                       className="w-full py-1.5 rounded border border-warn/50 bg-warn/15 hover:bg-warn/25 text-warn text-xs font-medium transition-colors disabled:opacity-50"
                     >
                       {savingAlertConfig
-                        ? 'Zapisywanie progu alertu…'
-                        : 'Zapisz limit projektu i próg Budget Alert'}
+                        ? __t('zapisywanie-progu-alertu-qrsqw7')
+                        : __t('zapisz-limit-projektu-i-prog-kdfk1z')}
                     </button>
                   </form>
                 </div>
@@ -989,15 +971,12 @@ export const AgentCostAttributionView: React.FC<{
               <div className="px-4 py-3 border-b border-line flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-semibold text-ink">
-                    Atrybucja Kosztów per Agent (Indywidualne Zużycie i ROI)
-                  </h2>
+                    {__t('atrybucja-kosztow-per-agent-indywidualne-byr4el')}</h2>
                   <p className="text-xs text-muted-ink">
-                    Kliknij wiersz agenta, aby zbadać rozkład tokenów i zmodyfikować przydzielony budżet.
-                  </p>
+                    {__t('kliknij-wiersz-agenta-aby-zbadac-sd8az9')}</p>
                 </div>
                 <span className="text-xs font-mono tabular-nums text-muted-ink">
-                  {report.agentAttributions.length} agentów
-                </span>
+                  {report.agentAttributions.length} {__t('agentow-f9z548')}{' '}</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
@@ -1006,9 +985,9 @@ export const AgentCostAttributionView: React.FC<{
                       <th className="py-2.5 px-3">Agent / Rola</th>
                       <th className="py-2.5 px-3 text-right">Tokeny</th>
                       <th className="py-2.5 px-3 text-right">Koszt USD</th>
-                      <th className="py-2.5 px-3 text-right">Budżet</th>
-                      <th className="py-2.5 px-3 text-right">Koszt / Sukces</th>
-                      <th className="py-2.5 px-3">Status Uzasadnienia</th>
+                      <th className="py-2.5 px-3 text-right">{__t('budzet-k2fuwh')}</th>
+                      <th className="py-2.5 px-3 text-right">{__t('koszt-sukces-hiv54v')}</th>
+                      <th className="py-2.5 px-3">{__t('status-uzasadnienia-mkf2vj')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -1052,12 +1031,10 @@ export const AgentCostAttributionView: React.FC<{
                           <td className="py-2.5 px-3 font-mono text-[11px]">
                             {agent.roiJustificationStatus === 'over_budget_review' ? (
                               <span className="text-warn">
-                                Przekroczony budżet — rewizja
-                              </span>
+                                {__t('przekroczony-budzet-rewizja-kg8al5')}</span>
                             ) : agent.roiJustificationStatus === 'high_consumption_justified' ? (
                               <span className="text-accent">
-                                Wysoki pobór — uzasadniony
-                              </span>
+                                {__t('wysoki-pobor-uzasadniony-t0x5x2')}</span>
                             ) : (
                               <span className="text-ok">
                                 Optymalne ROI
@@ -1082,14 +1059,13 @@ export const AgentCostAttributionView: React.FC<{
                         Profil Kosztowy Agenta
                       </span>
                       <span className="text-xs font-mono tabular-nums text-muted-ink">
-                        {selectedAgent.succeededRunsCount}/{selectedAgent.runsCount} zweryfikowanych przebiegów
-                      </span>
+                        {selectedAgent.succeededRunsCount}/{selectedAgent.runsCount} {__t('zweryfikowanych-przebiegow-kpmhbb')}{' '}</span>
                     </div>
                     <h3 className="text-base font-semibold font-mono text-ink mt-1">
                       {selectedAgent.agentName} ({selectedAgent.agentId})
                     </h3>
                     <p className="text-xs text-muted-ink mt-0.5">
-                      {selectedAgent.role} · Model dominujący: <span className="font-mono">{selectedAgent.dominantModel}</span>
+                      {selectedAgent.role} {__t('model-dominujacy-gouyhc')}{' '}<span className="font-mono">{selectedAgent.dominantModel}</span>
                     </p>
                   </div>
 
@@ -1116,8 +1092,7 @@ export const AgentCostAttributionView: React.FC<{
 
                   <div>
                     <div className="text-xs font-medium text-ink mb-1.5">
-                      Uzasadnienie alokacji zasobów (Resource Justification)
-                    </div>
+                      {__t('uzasadnienie-alokacji-zasobow-resource-justifica-xf53an')}</div>
                     <div className="p-2.5 rounded border border-line bg-raised text-xs text-ink">
                       {selectedAgent.allocationJustification}
                     </div>
@@ -1125,8 +1100,7 @@ export const AgentCostAttributionView: React.FC<{
 
                   <div>
                     <div className="text-xs font-medium text-ink mb-1.5">
-                      Najbardziej zasobożerne workflow agenta
-                    </div>
+                      {__t('najbardziej-zasobozerne-workflow-agenta-ei995q')}</div>
                     <div className="space-y-1.5">
                       {selectedAgent.topWorkflows.map((wf, idx) => (
                         <div
@@ -1149,22 +1123,21 @@ export const AgentCostAttributionView: React.FC<{
                     className="pt-3 border-t border-line space-y-2.5"
                   >
                     <div className="text-xs font-semibold text-ink">
-                      Zarządzaj alokacją budżetu USD (`PATCH /api/cost-attribution/budgets`)
-                    </div>
+                      {__t('zarzadzaj-alokacja-budzetu-usd-patch-3lirka')}</div>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">Typ celu</label>
+                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('typ-celu-vyn4n5')}</label>
                         <select
                           value={budgetTargetType}
                           onChange={(e) => setBudgetTargetType(e.target.value as 'agent' | 'project')}
                           className="w-full px-2 py-1 rounded border border-line bg-raised text-xs"
                         >
                           <option value="agent">Agent</option>
-                          <option value="project">Projekt</option>
+                          <option value="project">{__t('projekt-trrpme')}</option>
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">ID celu</label>
+                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('id-celu-lfct6v')}</label>
                         <input
                           type="text"
                           value={budgetTargetId}
@@ -1173,7 +1146,7 @@ export const AgentCostAttributionView: React.FC<{
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-muted-ink mb-0.5">Budżet (USD)</label>
+                        <label className="block text-[11px] text-muted-ink mb-0.5">{__t('budzet-usd-hp9oxy')}</label>
                         <input
                           type="number"
                           step="0.05"
@@ -1186,13 +1159,12 @@ export const AgentCostAttributionView: React.FC<{
                     </div>
                     <div>
                       <label className="block text-[11px] text-muted-ink mb-0.5">
-                        Notatka uzasadniająca przydział zasobów
-                      </label>
+                        {__t('notatka-uzasadniajaca-przydzial-zasobow-hy9rq2')}</label>
                       <input
                         type="text"
                         value={budgetJustification}
                         onChange={(e) => setBudgetJustification(e.target.value)}
-                        placeholder="Uzasadnienie biznesowe przydziału budżetu..."
+                        placeholder={__t('uzasadnienie-biznesowe-przydzialu-budzetu-t81rqs')}
                         className="w-full px-2.5 py-1 rounded border border-line bg-raised text-xs"
                       />
                     </div>
@@ -1201,12 +1173,12 @@ export const AgentCostAttributionView: React.FC<{
                       disabled={savingBudget}
                       className="w-full py-1.5 rounded bg-accent hover:bg-accent text-on-accent text-xs font-medium transition-colors disabled:opacity-50"
                     >
-                      {savingBudget ? 'Aktualizowanie budżetu…' : 'Zatwierdź budżet i uzasadnienie'}
+                      {savingBudget ? __t('aktualizowanie-budzetu-q3cxny') : __t('zatwierdz-budzet-i-uzasadnienie-0n05ga')}
                     </button>
                   </form>
                 </>
               ) : (
-                <div className="text-xs text-muted-ink">Wybierz agenta z tabeli po lewej stronie.</div>
+                <div className="text-xs text-muted-ink">{__t('wybierz-agenta-z-tabeli-po-zv3um0')}</div>
               )}
             </div>
           </div>
@@ -1216,15 +1188,12 @@ export const AgentCostAttributionView: React.FC<{
             <div className="px-4 py-3 border-b border-line flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-semibold text-ink">
-                  Atrybucja Kosztów per Projekt i Strumień Roboczy Orkiestratora
-                </h2>
+                  {__t('atrybucja-kosztow-per-projekt-i-0aa8mh')}</h2>
                 <p className="text-xs text-muted-ink">
-                  Rozkład zużycia tokenów i kosztów USD pomiędzy projektami oraz udział poszczególnych agentów.
-                </p>
+                  {__t('rozklad-zuzycia-tokenow-i-kosztow-8cvwin')}</p>
               </div>
               <span className="text-xs font-mono tabular-nums text-muted-ink">
-                {report.projectAttributions.length} projektów
-              </span>
+                {report.projectAttributions.length} {__t('projektow-2aiwrc')}{' '}</span>
             </div>
             <div className="divide-y divide-line">
               {report.projectAttributions.map((proj) => (
@@ -1248,12 +1217,12 @@ export const AgentCostAttributionView: React.FC<{
                         ${proj.inferenceCostUsd.toFixed(4)} / ${proj.allocatedBudgetUsd.toFixed(2)} ({proj.budgetUtilizationPct}%)
                       </div>
                       <div className="text-muted-ink">
-                        {proj.totalTokens.toLocaleString()} tokenów · {proj.verifiedOutcomesCount}/{proj.workflowsCount} zweryfikowanych workflow
+                        {proj.totalTokens.toLocaleString()} {__t('tokenow-apt6zt')}{' '}{proj.verifiedOutcomesCount}/{proj.workflowsCount} zweryfikowanych workflow
                       </div>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-ink pt-1">
-                    <span className="text-muted-ink">Udział agentów:</span>
+                    <span className="text-muted-ink">{__t('udzial-agentow-4chtn5')}</span>
                     {proj.contributingAgents.map((ca) => (
                       <span
                         key={ca.agentId}
@@ -1273,11 +1242,9 @@ export const AgentCostAttributionView: React.FC<{
             <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-ink">
-                  Ranking Zużycia Tokenów przez Workflow i Przebiegi Dojo
-                </h2>
+                  {__t('ranking-zuzycia-tokenow-przez-workflow-9mzqw3')}</h2>
                 <p className="text-xs text-muted-ink">
-                  Identyfikacja najbardziej tokenochłonnych przepływów wraz z rekomendacją optymalizacji FinOps.
-                </p>
+                  {__t('identyfikacja-najbardziej-tokenochlonnych-przepl-7l2udp')}</p>
               </div>
               <div className="flex items-center gap-2">
                 <div className="relative">
@@ -1286,7 +1253,7 @@ export const AgentCostAttributionView: React.FC<{
                     type="text"
                     value={workflowFilter}
                     onChange={(e) => setWorkflowFilter(e.target.value)}
-                    placeholder="Filtruj workflow, agenta, model…"
+                    placeholder={__t('filtruj-workflow-agenta-model-z935qj')}
                     className="pl-8 pr-3 py-1 rounded border border-line bg-raised text-xs"
                   />
                 </div>
@@ -1295,11 +1262,11 @@ export const AgentCostAttributionView: React.FC<{
                   onChange={(e) => setWorkflowKindFilter(e.target.value)}
                   className="px-2.5 py-1 rounded border border-line bg-raised text-xs"
                 >
-                  <option value="all">Wszystkie typy</option>
+                  <option value="all">{__t('wszystkie-typy-w2jtsw')}</option>
                   <option value="dojo_run">Przebiegi Dojo (dojo_run)</option>
                   <option value="workflow_pipeline">Potoki Workflow (workflow_pipeline)</option>
-                  <option value="multi_agent_collab">Współpraca Agentów (multi_agent_collab)</option>
-                  <option value="mcp_tool_session">Sesje Narzędziowe MCP (mcp_tool_session)</option>
+                  <option value="multi_agent_collab">{__t('wspolpraca-agentow-multi-agent-collab-17a3me')}</option>
+                  <option value="mcp_tool_session">{__t('sesje-narzedziowe-mcp-mcp-tool-fgxcqo')}</option>
                 </select>
               </div>
             </div>
@@ -1307,10 +1274,10 @@ export const AgentCostAttributionView: React.FC<{
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-line text-muted-ink font-mono uppercase">
-                    <th className="py-2.5 px-3">Workflow / Przepływ</th>
-                    <th className="py-2.5 px-3">Agent · Projekt</th>
-                    <th className="py-2.5 px-3">Model</th>
-                    <th className="py-2.5 px-3 text-right">Tokeny (Udział %)</th>
+                    <th className="py-2.5 px-3">{__t('workflow-przeplyw-4p5lu6')}</th>
+                    <th className="py-2.5 px-3">{__t('agent-projekt-c5sbtq')}</th>
+                    <th className="py-2.5 px-3">{__t('model-07rbay')}</th>
+                    <th className="py-2.5 px-3 text-right">{__t('tokeny-udzial-w9v25s')}</th>
                     <th className="py-2.5 px-3 text-right">Koszt USD</th>
                     <th className="py-2.5 px-3">Rekomendacja Optymalizacji</th>
                   </tr>
@@ -1337,7 +1304,7 @@ export const AgentCostAttributionView: React.FC<{
                         <div className="text-ink font-medium">
                           {wf.tokensConsumed.toLocaleString()}
                         </div>
-                        <div className="text-[11px] text-muted-ink">{wf.shareOfTotalPct}% całości</div>
+                        <div className="text-[11px] text-muted-ink">{wf.shareOfTotalPct}{__t('calosci-chzmzs')}</div>
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-ink">
                         ${wf.costUsd.toFixed(4)}
@@ -1420,7 +1387,7 @@ export const KnowledgeVaultView: React.FC<{
         setSelectedVersionNum(res.entries[0]!.latestVersion)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się załadować Skarbca Wiedzy.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaladowac-skarbca-p169hy'))
     } finally {
       setLoading(false)
     }
@@ -1453,7 +1420,7 @@ export const KnowledgeVaultView: React.FC<{
     setCommitSlug(entry.slug)
     setCommitTitle(entry.title)
     setCommitCategory(entry.category)
-    setCommitSummary(`Aktualizacja wersji v${entry.latestVersion + 1}: `)
+    setCommitSummary(__t('aktualizacja-wersji-v-0-bxe6wx', { 0: entry.latestVersion + 1 }))
     setCommitContent(latest.content)
     setCommitTags(entry.tags.join(', '))
     setCommitProjectId(entry.projectId ?? 'proj_mcp_platform_core')
@@ -1465,7 +1432,7 @@ export const KnowledgeVaultView: React.FC<{
   const handleCommitChunk = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!commitTitle.trim() || !commitContent.trim()) {
-      setError('Podaj tytuł oraz treść zweryfikowanego fragmentu wiedzy.')
+      setError(__t('podaj-tytul-oraz-tresc-zweryfikowanego-obff9k'))
       return
     }
     setCommitting(true)
@@ -1508,12 +1475,12 @@ export const KnowledgeVaultView: React.FC<{
       setFeedbackMsg(
         res.createdNewEntry
           ? `Utworzono niezmienny wpis '${res.entry.slug}' (${res.committedVersion.versionId} · SHA-256: ${res.committedVersion.contentSha256.slice(0, 12)}…).`
-          : `Dołączono nową wersję ${res.committedVersion.versionId} do '${res.entry.slug}' (łańcuch SHA-256 zachowany).`,
+          : __t('dolaczono-nowa-wersje-0-do-f1vrcw', { 0: res.committedVersion.versionId, 1: res.entry.slug }),
       )
       await loadVault()
       onChanged?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zatwierdzić wpisu w Skarbcu Wiedzy.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zatwierdzic-wpisu-k9cj7p'))
     } finally {
       setCommitting(false)
     }
@@ -1529,11 +1496,11 @@ export const KnowledgeVaultView: React.FC<{
       setIntegrity(res)
       setFeedbackMsg(
         res.intact
-          ? `Zweryfikowano kryptograficznie ${res.totalVersionsChecked} wersji w ${res.totalEntries} wpisach — łańcuch SHA-256 nienaruszony.`
-          : 'Wykryto niezgodność skrótu SHA-256 w Skarbcu Wiedzy!',
+          ? __t('zweryfikowano-kryptograficznie-0-wersji-w-ne9bad', { 0: res.totalVersionsChecked, 1: res.totalEntries })
+          : __t('wykryto-niezgodnosc-skrotu-sha-256-ke4scu'),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd weryfikacji SHA-256.')
+      setError(err instanceof Error ? err.message : __t('blad-weryfikacji-sha-256-qtxim4'))
     } finally {
       setVerifying(false)
     }
@@ -1561,12 +1528,12 @@ export const KnowledgeVaultView: React.FC<{
       setSelectedSlug(res.entry.slug)
       setSelectedVersionNum(res.entry.latestVersion)
       setFeedbackMsg(
-        `Wypromowano klucz pamięci '${res.promotedMemoryKey}' do niezmiennego Skarbca Wiedzy jako '${res.entry.slug}' (${res.committedVersion.versionId}).`,
+        __t('wypromowano-klucz-pamieci-0-do-bzp01t', { 0: res.promotedMemoryKey, 1: res.entry.slug, 2: res.committedVersion.versionId }),
       )
       await loadVault()
       onChanged?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wypromować klucza pamięci.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wypromowac-klucza-1q45yx'))
     } finally {
       setPromotingKey(null)
     }
@@ -1582,11 +1549,9 @@ export const KnowledgeVaultView: React.FC<{
             <span>Niezmienna Biblioteka Wiedzy SHA-256 (Append-Only Versioned Library)</span>
           </div>
           <h1 className="text-xl font-semibold text-ink mt-1">
-            Skarbiec Wiedzy Agentów (Immutable Knowledge Vault)
-          </h1>
+            {__t('skarbiec-wiedzy-agentow-immutable-knowledge-hj7ytv')}</h1>
           <p className="text-sm text-ink mt-1 max-w-3xl">
-            Trwała, wersjonowana biblioteka zweryfikowanych ustaleń bezpieczeństwa, kontraktów architektonicznych i protokołów domenowych. Każdy wpis jest pieczętowany łańcuchem skrótów SHA-256 (`contentSha256` + `previousVersionSha256`), dzięki czemu krytyczne odkrycia przetrwają pomiędzy przebiegami agentów i nie giną w pamięci ulotnej.
-          </p>
+            {__t('trwala-wersjonowana-biblioteka-zweryfikowanych-u-dqmeyz')}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -1601,7 +1566,7 @@ export const KnowledgeVaultView: React.FC<{
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-ok/40 bg-ok/10 text-ok hover:bg-ok/20 text-xs font-medium transition-colors"
           >
             <GitCommit className="w-3.5 h-3.5" />
-            <span>{showCommitForm ? 'Ukryj formularz Commit' : 'Zatwierdź wiedzę (Commit Chunk)'}</span>
+            <span>{showCommitForm ? 'Ukryj formularz Commit' : __t('zatwierdz-wiedze-commit-chunk-74xo3y')}</span>
           </button>
           <button
             type="button"
@@ -1610,7 +1575,7 @@ export const KnowledgeVaultView: React.FC<{
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-line bg-surface text-ink hover:bg-raised text-xs font-medium transition-colors"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-ok" />
-            <span>{verifying ? 'Weryfikacja…' : 'Weryfikuj łańcuch SHA-256'}</span>
+            <span>{verifying ? 'Weryfikacja…' : __t('weryfikuj-lancuch-sha-256-ykp893')}</span>
           </button>
         </div>
       </div>
@@ -1627,13 +1592,13 @@ export const KnowledgeVaultView: React.FC<{
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>
-              Status łańcucha SHA-256:{' '}
+              {__t('status-lancucha-sha-256-gd9i3m')}{' '}
               <strong>{integrity.intact ? 'ZWERYFIKOWANY (IMMUTABLE & INTACT)' : 'NARUSZONY'}</strong>
             </span>
           </div>
           <div>
-            Wpisów w skarbcu: {integrity.totalEntries} · Zweryfikowanych wersji (v1..vN):{' '}
-            {integrity.totalVersionsChecked} · Ostatnia kontrola:{' '}
+            {__t('wpisow-w-skarbcu-vdrk5e')}{' '}{integrity.totalEntries} {__t('zweryfikowanych-wersji-v1-vn-go76ho')}{' '}
+            {integrity.totalVersionsChecked} {__t('ostatnia-kontrola-js64zl')}{' '}
             {new Date(integrity.verifiedAt).toLocaleTimeString()}
           </div>
         </div>
@@ -1646,8 +1611,7 @@ export const KnowledgeVaultView: React.FC<{
             <span>{error}</span>
           </div>
           <button type="button" onClick={() => setError(null)} className="underline">
-            Zamknij
-          </button>
+            {__t('zamknij-0pdbt5')}</button>
         </div>
       )}
 
@@ -1671,17 +1635,14 @@ export const KnowledgeVaultView: React.FC<{
         >
           <div className="flex items-center justify-between border-b border-line pb-2">
             <h2 className="text-sm font-semibold text-ink">
-              Zatwierdź zweryfikowany fragment wiedzy (`POST /api/knowledge-vault/commit`)
-            </h2>
+              {__t('zatwierdz-zweryfikowany-fragment-wiedzy-post-v0tdfq')}</h2>
             <span className="text-xs font-mono text-muted-ink">
-              Istniejący slug utworzy kolejną niezmienną wersję vN+1 powiązaną z poprzednim skrótem SHA-256
-            </span>
+              {__t('istniejacy-slug-utworzy-kolejna-niezmienna-b943hy')}</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
-                Slug (opcjonalny identyfikator)
-              </label>
+                {__t('slug-opcjonalny-identyfikator-fybalz')}</label>
               <input
                 type="text"
                 value={commitSlug}
@@ -1692,13 +1653,12 @@ export const KnowledgeVaultView: React.FC<{
             </div>
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
-                Tytuł ustalenia / protokołu
-              </label>
+                {__t('tytul-ustalenia-protokolu-asuzox')}</label>
               <input
                 type="text"
                 value={commitTitle}
                 onChange={(e) => setCommitTitle(e.target.value)}
-                placeholder="np. Reguła klamrowania uprawnień tokenu MCP"
+                placeholder={__t('np-regula-klamrowania-uprawnien-tokenu-8g256u')}
                 className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs"
                 required
               />
@@ -1712,8 +1672,8 @@ export const KnowledgeVaultView: React.FC<{
                 onChange={(e) => setCommitCategory(e.target.value as KnowledgeVaultCategory)}
                 className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs"
               >
-                <option value="verified_protocol">Zweryfikowany protokół</option>
-                <option value="security_finding">Ustalenie bezpieczeństwa</option>
+                <option value="verified_protocol">{__t('zweryfikowany-protokol-aut2l0')}</option>
+                <option value="security_finding">{__t('ustalenie-bezpieczenstwa-bnn8jj')}</option>
                 <option value="architecture_decision">Decyzja architektoniczna</option>
                 <option value="domain_invariant">Niezmiennik domenowy</option>
                 <option value="incident_postmortem">Postmortem incydentu</option>
@@ -1721,8 +1681,7 @@ export const KnowledgeVaultView: React.FC<{
             </div>
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
-                Agent weryfikujący
-              </label>
+                {__t('agent-weryfikujacy-iuv7f7')}</label>
               <input
                 type="text"
                 value={commitAgent}
@@ -1735,13 +1694,12 @@ export const KnowledgeVaultView: React.FC<{
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
-                Krótkie podsumowanie (Summary)
-              </label>
+                {__t('krotkie-podsumowanie-summary-83ai1k')}</label>
               <input
                 type="text"
                 value={commitSummary}
                 onChange={(e) => setCommitSummary(e.target.value)}
-                placeholder="1-zdaniowa synteza dla szybkiego przeglądu…"
+                placeholder={__t('1-zdaniowa-synteza-dla-szybkiego-x6gngs')}
                 className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs"
               />
             </div>
@@ -1772,8 +1730,7 @@ export const KnowledgeVaultView: React.FC<{
 
           <div>
             <label className="block text-xs font-medium text-ink mb-1">
-              Treść kanoniczna (Markdown — zostanie zapieczętowana skrótem SHA-256)
-            </label>
+              {__t('tresc-kanoniczna-markdown-zostanie-zapieczetowan-1mw9gb')}</label>
             <textarea
               rows={5}
               value={commitContent}
@@ -1790,14 +1747,13 @@ export const KnowledgeVaultView: React.FC<{
               onClick={() => setShowCommitForm(false)}
               className="px-3 py-1.5 rounded border border-line text-xs"
             >
-              Anuluj
-            </button>
+              {__t('anuluj-kr93jw')}</button>
             <button
               type="submit"
               disabled={committing}
               className="px-3 py-1.5 rounded bg-ok hover:bg-ok text-on-accent text-xs font-medium disabled:opacity-50"
             >
-              {committing ? 'Pieczętowanie SHA-256…' : 'Zatwierdź w Skarbcu Wiedzy'}
+              {committing ? __t('pieczetowanie-sha-256-dnhw7q') : __t('zatwierdz-w-skarbcu-wiedzy-wzuaw3')}
             </button>
           </div>
         </form>
@@ -1811,7 +1767,7 @@ export const KnowledgeVaultView: React.FC<{
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Przeszukaj Skarbiec Wiedzy po tytule, slugu, treści, tagach lub agencie…"
+            placeholder={__t('przeszukaj-skarbiec-wiedzy-po-tytule-m9oumx')}
             className="w-full pl-9 pr-3 py-1.5 rounded border border-line bg-surface text-xs"
           />
         </div>
@@ -1822,12 +1778,12 @@ export const KnowledgeVaultView: React.FC<{
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded border border-line bg-surface text-xs"
           >
-            <option value="all">Wszystkie kategorie ({entries.length})</option>
-            <option value="security_finding">Ustalenia bezpieczeństwa</option>
+            <option value="all">{__t('wszystkie-kategorie-m0an63')}{entries.length})</option>
+            <option value="security_finding">{__t('ustalenia-bezpieczenstwa-ug9pgr')}</option>
             <option value="architecture_decision">Decyzje architektoniczne</option>
-            <option value="verified_protocol">Zweryfikowane protokoły</option>
+            <option value="verified_protocol">{__t('zweryfikowane-protokoly-7heqtb')}</option>
             <option value="domain_invariant">Niezmienniki domenowe</option>
-            <option value="incident_postmortem">Postmortem incydentów</option>
+            <option value="incident_postmortem">{__t('postmortem-incydentow-p70hb5')}</option>
           </select>
         </div>
       </div>
@@ -1843,11 +1799,10 @@ export const KnowledgeVaultView: React.FC<{
             <span className="text-xs font-mono text-muted-ink">Append-Only · SHA-256</span>
           </div>
           {loading && entries.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-ink">Ładowanie Skarbca Wiedzy…</div>
+            <div className="p-6 text-center text-xs text-muted-ink">{__t('ladowanie-skarbca-wiedzy-4wtaqx')}</div>
           ) : entries.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-ink">
-              Brak wpisów spełniających kryteria filtra.
-            </div>
+              {__t('brak-wpisow-spelniajacych-kryteria-filtra-cglixf')}</div>
           ) : (
             <div className="divide-y divide-line">
               {entries.map((entry) => {
@@ -1869,7 +1824,7 @@ export const KnowledgeVaultView: React.FC<{
                         {entry.latestVersionId} · {VAULT_CATEGORY_LABELS[entry.category]}
                       </span>
                       <span className="text-muted-ink tabular-nums">
-                        {entry.versions.length} {entry.versions.length === 1 ? 'wersja' : 'wersje'}
+                        {entry.versions.length} {entry.versions.length === 1 ? __t('wersja-j0i31r') : 'wersje'}
                       </span>
                     </div>
                     <div className="text-sm font-semibold text-ink mt-1">
@@ -1915,7 +1870,7 @@ export const KnowledgeVaultView: React.FC<{
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ok hover:bg-ok/20 text-xs font-mono"
                 >
                   <GitCommit className="w-3.5 h-3.5" />
-                  <span>Dołącz wersję v{selectedEntry.latestVersion + 1}</span>
+                  <span>{__t('dolacz-wersje-v-ijp32g')}{selectedEntry.latestVersion + 1}</span>
                 </button>
               </div>
 
@@ -1923,7 +1878,7 @@ export const KnowledgeVaultView: React.FC<{
               <div className="flex flex-wrap items-center justify-between gap-2 bg-raised p-2.5 rounded border border-line">
                 <div className="flex items-center gap-1.5 text-xs font-mono">
                   <History className="w-3.5 h-3.5 text-muted-ink" />
-                  <span className="text-muted-ink">Historia niezmiennych wersji:</span>
+                  <span className="text-muted-ink">{__t('historia-niezmiennych-wersji-y4z1br')}</span>
                   {selectedEntry.versions.map((v) => (
                     <button
                       key={v.versionId}
@@ -1940,7 +1895,7 @@ export const KnowledgeVaultView: React.FC<{
                   ))}
                 </div>
                 <span className="text-[11px] font-mono text-muted-ink tabular-nums">
-                  Zatwierdzono: {new Date(activeVersionRecord.committedAt).toLocaleString()} przez{' '}
+                  Zatwierdzono: {new Date(activeVersionRecord.committedAt).toLocaleString()} {__t('przez-whxf4k')}{' '}
                   <strong className="text-ink">
                     {activeVersionRecord.verifiedByAgent}
                   </strong>
@@ -1950,15 +1905,15 @@ export const KnowledgeVaultView: React.FC<{
               {/* Cryptographic Provenance Metadata */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono">
                 <div className="p-2.5 rounded border border-line bg-raised">
-                  <div className="text-[11px] text-muted-ink">Pieczęć SHA-256 wersji ({activeVersionRecord.versionId})</div>
+                  <div className="text-[11px] text-muted-ink">{__t('pieczec-sha-256-wersji-wr02yo')}{activeVersionRecord.versionId})</div>
                   <div className="text-ink break-all mt-0.5 tabular-nums">
                     {activeVersionRecord.contentSha256}
                   </div>
                 </div>
                 <div className="p-2.5 rounded border border-line bg-raised">
-                  <div className="text-[11px] text-muted-ink">Poprzedni skrót łańcucha (previousVersionSha256)</div>
+                  <div className="text-[11px] text-muted-ink">{__t('poprzedni-skrot-lancucha-previousversionsha256-b7totl')}</div>
                   <div className="text-ink break-all mt-0.5 tabular-nums">
-                    {activeVersionRecord.previousVersionSha256 ?? 'GENESIS (v1 — pierwszy wpis w łańcuchu)'}
+                    {activeVersionRecord.previousVersionSha256 ?? __t('genesis-v1-pierwszy-wpis-w-tyj2i1')}
                   </div>
                 </div>
               </div>
@@ -1967,11 +1922,11 @@ export const KnowledgeVaultView: React.FC<{
               <div className="text-xs font-mono text-ink flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>Run: {activeVersionRecord.sourceRunId ?? '—'}</span>
                 <span>·</span>
-                <span>Sesja: {activeVersionRecord.sourceSessionId ?? '—'}</span>
+                <span>{__t('sesja-bl52wj')}{' '}{activeVersionRecord.sourceSessionId ?? '—'}</span>
                 {activeVersionRecord.sourceMemoryKey && (
                   <>
                     <span>·</span>
-                    <span>Promowano z pamięci: {activeVersionRecord.sourceMemoryKey}</span>
+                    <span>{__t('promowano-z-pamieci-yahrph')}{' '}{activeVersionRecord.sourceMemoryKey}</span>
                   </>
                 )}
                 {activeVersionRecord.evidenceRefs.length > 0 && (
@@ -1985,7 +1940,7 @@ export const KnowledgeVaultView: React.FC<{
               {/* Canonical Content View */}
               <div>
                 <div className="text-xs font-medium text-ink mb-1">
-                  Treść kanoniczna wersji {activeVersionRecord.versionId}
+                  {__t('tresc-kanoniczna-wersji-kysg0o')}{' '}{activeVersionRecord.versionId}
                 </div>
                 <pre tabIndex={0} className="p-3.5 rounded border border-line bg-raised text-ink text-xs font-mono whitespace-pre-wrap overflow-x-auto max-h-[360px]">
                   {activeVersionRecord.content}
@@ -1993,7 +1948,7 @@ export const KnowledgeVaultView: React.FC<{
               </div>
             </>
           ) : (
-            <div className="text-xs text-muted-ink">Wybierz wpis ze Skarbca Wiedzy po lewej stronie.</div>
+            <div className="text-xs text-muted-ink">{__t('wybierz-wpis-ze-skarbca-wiedzy-0th5aq')}</div>
           )}
         </div>
       </div>
@@ -2003,20 +1958,16 @@ export const KnowledgeVaultView: React.FC<{
         <div className="px-4 py-3 border-b border-line flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-ink">
-              Promocja z Pamięci Ulotnej do Niezmiennego Skarbca (`POST /api/knowledge-vault/promote-memory`)
-            </h2>
+              {__t('promocja-z-pamieci-ulotnej-do-bhoz5y')}</h2>
             <p className="text-xs text-muted-ink">
-              Wybierz klucz z roboczej pamięci `MemoryStore`, aby zapieczętować go w wersjonowanym Skarbcu Wiedzy i uchronić przed nadpisaniem w kolejnych sesjach.
-            </p>
+              {__t('wybierz-klucz-z-roboczej-pamieci-knwu21')}</p>
           </div>
           <span className="text-xs font-mono text-muted-ink">
-            {memoryCandidates.length} kluczy w pamięci roboczej
-          </span>
+            {memoryCandidates.length} {__t('kluczy-w-pamieci-roboczej-th0e0c')}{' '}</span>
         </div>
         {memoryCandidates.length === 0 ? (
           <div className="p-4 text-xs text-muted-ink">
-            Brak kluczy w pamięci roboczej `MemoryStore`.
-          </div>
+            {__t('brak-kluczy-w-pamieci-roboczej-6cgh3g')}</div>
         ) : (
           <div className="divide-y divide-line">
             {memoryCandidates.slice(0, 8).map((cand) => (
@@ -2040,7 +1991,7 @@ export const KnowledgeVaultView: React.FC<{
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
                   <span>
-                    {promotingKey === cand.key ? 'Promowanie…' : 'Zapieczętuj w Skarbcu'}
+                    {promotingKey === cand.key ? 'Promowanie…' : __t('zapieczetuj-w-skarbcu-63k925')}
                   </span>
                 </button>
               </div>

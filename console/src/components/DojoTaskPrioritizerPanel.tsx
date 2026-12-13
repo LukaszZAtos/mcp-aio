@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import React, { useCallback, useEffect, useState } from 'react'
 import {
   Flame,
@@ -50,7 +51,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
         setSelectedArchetypeId(data.qTable[0]!.archetypeId)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się załadować Dojo Task Prioritizer (RL).')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaladowac-dojo-hve8x2'))
     } finally {
       setLoading(false)
     }
@@ -73,13 +74,13 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
       })
       setOverview(updated)
       setToast(
-        `Zastosowano priorytety RL i przypisano ${updated.summaryStats.highPriorityTaggedTasksCount} tagów wysokiej ważności (rl:high-priority-bottleneck-resolver) do zadań odblokowujących wąskie gardła.`,
+        __t('zastosowano-priorytety-rl-i-przypisano-f7wyx8', { 0: updated.summaryStats.highPriorityTaggedTasksCount }),
       )
       if (onPrioritiesApplied) {
         onPrioritiesApplied()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zastosować priorytetów RL.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zastosowac-priorytetow-06mz19'))
     } finally {
       setApplying(false)
     }
@@ -116,7 +117,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
         onPrioritiesApplied()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać epizodu Reinforcement Learning.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-epizodu-yfvh9h'))
     } finally {
       setSubmittingRl(false)
     }
@@ -125,15 +126,14 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
   if (loading && !overview) {
     return (
       <div className="rounded border border-line-strong bg-raised/50 p-5 text-xs text-muted-ink">
-        Obliczanie polityki Q-Learning i kolejki zadań Dojo Task Prioritizer...
-      </div>
+        {__t('obliczanie-polityki-q-learning-i-273kms')}</div>
     )
   }
 
   if (!overview) {
     return (
       <div className="rounded border border-danger/60 bg-danger/40 p-4 text-xs text-danger">
-        {error ?? 'Brak danych Dojo Task Prioritizer.'}
+        {error ?? __t('brak-danych-dojo-task-prioritizer-bymgvm')}
       </div>
     )
   }
@@ -153,10 +153,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             </span>
           </div>
           <p className="max-w-3xl text-xs text-muted-ink">
-            Wykorzystuje sygnały nagrody z przeszłych udanych przebiegów Dojo do automatycznego nadawania tagów
-            wysokiego priorytetu (<span className="font-mono text-warn">rl:high-priority-bottleneck-resolver</span>)
-            zadaniom, które historycznie rozwiązują wąskie gardła i odblokowują zależne strumienie prac.
-          </p>
+            {__t('wykorzystuje-sygnaly-nagrody-z-przeszlych-s9d52b')}<span className="font-mono text-warn">rl:high-priority-bottleneck-resolver</span>{__t('zadaniom-ktore-historycznie-rozwiazuja-waskie-tjwfwu')}{' '}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -167,13 +164,13 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             className="inline-flex items-center gap-1.5 rounded border border-warn/60 bg-warn px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-warn disabled:opacity-50"
           >
             <Zap className="h-3.5 w-3.5" />
-            {applying ? 'Przypisywanie tagów RL...' : 'Zastosuj Priorytety i Tagi RL w Orchestratorze'}
+            {applying ? __t('przypisywanie-tagow-rl-i5x709') : 'Zastosuj Priorytety i Tagi RL w Orchestratorze'}
           </button>
           <button
             type="button"
             onClick={() => void loadPrioritizer()}
             className="inline-flex items-center gap-1 rounded border border-line-strong bg-raised px-2.5 py-1.5 text-xs text-ink hover:bg-raised"
-            title="Odśwież ranking RL"
+            title={__t('odswiez-ranking-rl-wvexta')}
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>
@@ -193,8 +190,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             onClick={() => setToast(null)}
             className="text-[11px] text-ok underline hover:text-ok"
           >
-            Zamknij
-          </button>
+            {__t('zamknij-0pdbt5')}</button>
         </div>
       )}
 
@@ -202,13 +198,11 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded border border-line-strong bg-raised/70 p-3">
           <div className="text-[11px] uppercase tracking-wider text-muted-ink">
-            Otagowane Zadania Wysokiego Priorytetu
-          </div>
+            {__t('otagowane-zadania-wysokiego-priorytetu-r91um6')}</div>
           <div className="mt-1 flex items-baseline gap-1.5 font-mono text-lg font-semibold text-warn">
             {overview.summaryStats.highPriorityTaggedTasksCount}
             <span className="text-xs font-normal text-muted-ink">
-              / {overview.prioritizedQueue.length} zadań w kolejce
-            </span>
+              / {overview.prioritizedQueue.length} {__t('zadan-w-kolejce-g7xtmd')}{' '}</span>
           </div>
           <div className="mt-1 text-[11px] text-muted-ink">
             Podniesione strumienie: {overview.summaryStats.elevatedWorkstreamsCount}
@@ -223,19 +217,18 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
             {overview.summaryStats.totalRlEpisodesProcessed}
           </div>
           <div className="mt-1 text-[11px] text-muted-ink">
-            Rozwiązane wąskie gardła: {overview.summaryStats.totalBottlenecksResolvedHistorically}
+            {__t('rozwiazane-waskie-gardla-jsjc92')}{' '}{overview.summaryStats.totalBottlenecksResolvedHistorically}
           </div>
         </div>
 
         <div className="rounded border border-line-strong bg-raised/70 p-3">
           <div className="text-[11px] uppercase tracking-wider text-muted-ink">
-            Redukcja Czasu Oczekiwania (Lead Time)
-          </div>
+            {__t('redukcja-czasu-oczekiwania-lead-time-3rtwgn')}</div>
           <div className="mt-1 font-mono text-lg font-semibold text-ok">
             -{overview.summaryStats.estimatedLeadTimeReductionPct}%
           </div>
           <div className="mt-1 text-[11px] text-muted-ink">
-            Śr. wynik RL czołówki kolejki: {overview.summaryStats.averageTopQueueQValue} pkt
+            {__t('sr-wynik-rl-czolowki-kolejki-7crwu8')}{' '}{overview.summaryStats.averageTopQueueQValue} pkt
           </div>
         </div>
 
@@ -258,11 +251,10 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
         <div className="space-y-2 lg:col-span-7">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-ink">
-              Kolejka Wykonawcza Uszeregowana wg RL Priority Score ({overview.prioritizedQueue.length})
+              {__t('kolejka-wykonawcza-uszeregowana-wg-rl-s071cx')}{overview.prioritizedQueue.length})
             </h4>
             <span className="text-[11px] text-muted-ink">
-              Kolejność wykonania: #1 = najwyższy wpływ na odblokowanie wąskich gardeł
-            </span>
+              {__t('kolejnosc-wykonania-1-najwyzszy-wplyw-g8mkqx')}</span>
           </div>
 
           <div className="overflow-hidden rounded border border-line-strong bg-raised/60">
@@ -271,9 +263,9 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                 <thead>
                   <tr className="border-b border-line-strong bg-raised text-[11px] uppercase tracking-wider text-muted-ink">
                     <th className="px-2.5 py-2">#</th>
-                    <th className="px-2.5 py-2">Zadanie / Strumień Pracy</th>
+                    <th className="px-2.5 py-2">{__t('zadanie-strumien-pracy-cquym0')}</th>
                     <th className="px-2.5 py-2">Odblokowania</th>
-                    <th className="px-2.5 py-2 text-right">Wynik RL</th>
+                    <th className="px-2.5 py-2 text-right">{__t('wynik-rl-6ujyzh')}</th>
                     <th className="px-2.5 py-2">Priorytet & Tagi RL</th>
                   </tr>
                 </thead>
@@ -359,8 +351,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
           {/* Bellman Q-Table */}
           <div className="rounded border border-line-strong bg-raised/70 p-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-ink">
-              Tablica Wartości Q (Archetypy Rozwiązywania Wąskich Gardeł)
-            </h4>
+              {__t('tablica-wartosci-q-archetypy-rozwiazywania-jcj36u')}</h4>
             <div className="mt-2 space-y-2">
               {overview.qTable.map((entry) => (
                 <div
@@ -375,8 +366,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                   </div>
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted-ink">
                     <span>
-                      Skuteczność: <strong className="text-ink">{entry.historicalSuccessRatePct}%</strong> ({entry.bottlenecksResolvedCount} odblokowań / {entry.historicalRunsCount} runów)
-                    </span>
+                      {__t('skutecznosc-r8lve9')}{' '}<strong className="text-ink">{entry.historicalSuccessRatePct}%</strong> ({entry.bottlenecksResolvedCount} {__t('odblokowan-s21ie0')}{' '}{entry.historicalRunsCount} {__t('runow-7cezcn')}{' '}</span>
                     <span className="font-mono text-warn">{entry.assignedHighPriorityTag}</span>
                   </div>
                 </div>
@@ -391,14 +381,13 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
           >
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-accent">
-                Zarejestruj Sygnał Nagrody RL z Przebiegu Dojo
-              </h4>
+                {__t('zarejestruj-sygnal-nagrody-rl-z-l6fyst')}</h4>
               <span className="font-mono text-[10px] text-muted-ink">TD Update</span>
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">Zadanie z kolejki:</span>
+                <span className="text-[11px] text-muted-ink">{__t('zadanie-z-kolejki-lbwz0c')}</span>
                 <select
                   value={selectedWorkstreamId}
                   onChange={(e) => setSelectedWorkstreamId(e.target.value)}
@@ -413,7 +402,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
               </label>
 
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">Archetyp Zadania:</span>
+                <span className="text-[11px] text-muted-ink">{__t('archetyp-zadania-6mjdwr')}</span>
                 <select
                   value={selectedArchetypeId}
                   onChange={(e) => setSelectedArchetypeId(e.target.value)}
@@ -440,8 +429,8 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                   }}
                   className="w-full rounded border border-line-strong bg-raised px-2 py-1 text-xs text-ink"
                 >
-                  <option value="succeeded">Sukces (Wąskie gardło rozwiązane)</option>
-                  <option value="failed">Niepowodzenie / Zablokowane</option>
+                  <option value="succeeded">{__t('sukces-waskie-gardlo-rozwiazane-lv42md')}</option>
+                  <option value="failed">{__t('niepowodzenie-zablokowane-xny3md')}</option>
                 </select>
               </label>
 
@@ -458,7 +447,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
               </label>
 
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-ink">Zużyte tokeny:</span>
+                <span className="text-[11px] text-muted-ink">{__t('zuzyte-tokeny-fy1gme')}</span>
                 <input
                   type="number"
                   min={10}
@@ -478,7 +467,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
               <TrendingUp className="h-3.5 w-3.5" />
               {submittingRl
                 ? 'Aktualizowanie Q-Table...'
-                : 'Zapisz Epizod RL i Przelicz Tagowanie Priorytetów'}
+                : __t('zapisz-epizod-rl-i-przelicz-navpe0')}
             </button>
           </form>
         </div>

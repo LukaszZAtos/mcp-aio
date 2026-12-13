@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 import {
   Activity,
   AlertTriangle,
@@ -82,14 +83,14 @@ const MISSION_PRESETS: PresetTemplate[] = [
   {
     id: 'fullstack-squad',
     label: 'Fullstack Feature Squad (Backend + UI + QA)',
-    name: 'Wdrożenie nowej funkcji Fullstack',
-    goal: 'Równoległa implementacja nowego modułu API, interfejsu React oraz testów E2E/regresyjnych bez kolizji plików.',
+    name: __t('wdrozenie-nowej-funkcji-fullstack'),
+    goal: __t('rownolegla-implementacja-nowego-modulu-api-ghmfsj'),
     workstreams: [
       {
         agentId: 'agent-backend',
         agentName: 'Architekt Backend & API',
         role: 'Backend / Express / Store',
-        goal: 'Zaprojektuj model danych, warstwę persystencji i endpointy REST w server.ts oraz opublikuj kontrakt api_schema.',
+        goal: __t('zaprojektuj-model-danych-warstwe-persystencji-j879of'),
         priority: 'high',
         isCollaborativeWorkflow: true,
         ownedPaths: ['src/server/**', 'server.ts', 'agent-env-mcp-server/src/store/**'],
@@ -98,9 +99,9 @@ const MISSION_PRESETS: PresetTemplate[] = [
       },
       {
         agentId: 'agent-frontend',
-        agentName: 'Inżynier Interfejsu React',
+        agentName: __t('inzynier-interfejsu-react-wp3oxx'),
         role: 'Frontend / D3 / Tailwind',
-        goal: 'Odczytaj kontrakt API z pamięci orkiestratora i zbuduj widoki w src/views/** oraz definicje w src/types.ts.',
+        goal: __t('odczytaj-kontrakt-api-z-pamieci-89hqn1'),
         priority: 'high',
         isCollaborativeWorkflow: true,
         dependsOnWorkstreams: ['agent-backend'],
@@ -110,9 +111,9 @@ const MISSION_PRESETS: PresetTemplate[] = [
       },
       {
         agentId: 'agent-qa',
-        agentName: 'Inżynier QA & Testów',
+        agentName: __t('inzynier-qa-testow-p0av15'),
         role: 'Testy / Weryfikacja',
-        goal: 'Po zakończeniu Backend i UI uruchom weryfikację kontraktów i testy regresyjne w tests/** bez ingerencji w kod produkcyjny.',
+        goal: __t('po-zakonczeniu-backend-i-ui-6vewcu'),
         priority: 'normal',
         isCollaborativeWorkflow: false,
         dependsOnWorkstreams: ['agent-backend', 'agent-frontend'],
@@ -124,15 +125,15 @@ const MISSION_PRESETS: PresetTemplate[] = [
   },
   {
     id: 'security-hardening',
-    label: 'Audyt Bezpieczeństwa & Hardening',
+    label: __t('audyt-bezpieczenstwa-hardening-w4lefq'),
     name: 'Audyt i uszczelnienie granic MCP',
-    goal: 'Podział audytu na analizę auth/API, walidację sandboxów i przegląd komponentów UI bez wzajemnego nadpisywania poprawek.',
+    goal: __t('podzial-audytu-na-analize-auth-ssvrgd'),
     workstreams: [
       {
         agentId: 'sec-api',
         agentName: 'Audytor API & Auth',
         role: 'Security / Backend',
-        goal: 'Zweryfikuj nagłówki, autoryzację scope oraz walidację Zod w server.ts i src/server/**.',
+        goal: __t('zweryfikuj-naglowki-autoryzacje-scope-oraz-wd05oi'),
         priority: 'critical',
         isCollaborativeWorkflow: true,
         ownedPaths: ['server.ts', 'src/server/**'],
@@ -143,7 +144,7 @@ const MISSION_PRESETS: PresetTemplate[] = [
         agentId: 'sec-runtime',
         agentName: 'Audytor Sandbox & MCP',
         role: 'Runtime Isolation',
-        goal: 'Sprawdź izolację procesów i reguły polityk w agent-env-mcp-server/src/**.',
+        goal: __t('sprawdz-izolacje-procesow-i-reguly-qjxigr'),
         priority: 'high',
         isCollaborativeWorkflow: true,
         ownedPaths: ['agent-env-mcp-server/src/**'],
@@ -152,7 +153,7 @@ const MISSION_PRESETS: PresetTemplate[] = [
       },
       {
         agentId: 'sec-tests',
-        agentName: 'Autor Testów Penetracyjnych',
+        agentName: __t('autor-testow-penetracyjnych-jkjhwf'),
         role: 'Security QA',
         goal: 'Napisz testy regresyjne dla wykrytych luk w tests/** po otrzymaniu handoffu.',
         priority: 'normal',
@@ -170,9 +171,9 @@ const STATUS_LABEL: Record<WorkstreamStatus, string> = {
   idle: 'Oczekuje',
   running: 'W pracy',
   awaiting_handoff: 'Czeka na handoff',
-  paused: 'Wstrzymany',
-  blocked: 'Zablokowany',
-  done: 'Ukończony',
+  paused: __t('wstrzymany-tijkfb'),
+  blocked: __t('zablokowany-izuyt8'),
+  done: __t('ukonczony-h4ihut'),
 }
 
 const STATUS_CLASS: Record<WorkstreamStatus, string> = {
@@ -193,24 +194,24 @@ const PRIORITY_LABEL: Record<WorkstreamPriority, string> = {
 
 const PRESSURE_BADGE: Record<ResourcePressureLevel, { label: string; className: string }> = {
   nominal: {
-    label: 'Nominalne obciążenie',
+    label: __t('nominalne-obciazenie-dbwl0b'),
     className: 'text-ok border-ok bg-ok-soft',
   },
   elevated: {
-    label: 'Podwyższone zużycie',
+    label: __t('podwyzszone-zuzycie-vuiy3y'),
     className: 'text-warn border-warn bg-warn-soft',
   },
   constrained: {
-    label: 'Przekroczono rezerwę — throttling',
+    label: __t('przekroczono-rezerwe-throttling-omef9y'),
     className: 'text-danger border-danger bg-danger-soft',
   },
 }
 
 const MISSION_STATUS_LABEL: Record<ProjectMissionStatus, string> = {
   planning: 'Planowanie',
-  active: 'Aktywna',
-  paused: 'Wstrzymana',
-  completed: 'Zakończona',
+  active: __t('aktywna-638ine'),
+  paused: __t('wstrzymana-mut3rz'),
+  completed: __t('zakonczona-sswwq9'),
 }
 
 function parsePathCsv(raw: string): string[] {
@@ -239,7 +240,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
   const [prPlanSummary, setPrPlanSummary] = useState('')
   const [prTargetPathsRaw, setPrTargetPathsRaw] = useState('')
   const [prStepsRaw, setPrStepsRaw] = useState(
-    'Zsynchronizuj granice i kontrakty orkiestratora | orchestrator_sync | - | Pobranie aktualnych blokad zapisu\nZaimplementuj zmianę w wyłącznej ścieżce | fs_edit | src/views/NewFeature.tsx | Kod przechodzi walidację typów\nZwolnij blokady i zgłoś punkt kontrolny | orchestrator_checkpoint_workstream | - | Workstream oznaczony jako done',
+    __t('zsynchronizuj-granice-i-kontrakty-orkiestratora-9dtk9n'),
   )
   const [prRequiredApprovals, setPrRequiredApprovals] = useState(1)
   const [prReviewerByReviewId, setPrReviewerByReviewId] = useState<Record<string, string>>({})
@@ -301,7 +302,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       )
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się pobrać projektów Orkiestratora.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-projektow-9dcap9'))
     } finally {
       setLoading(false)
     }
@@ -356,10 +357,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         },
       })
       setSelectedProjectId(res.project.id)
-      setNotice(`Utworzono misję "${res.project.name}" z ${res.project.workstreams.length} izolowanymi workstreamami.`)
+      setNotice(__t('utworzono-misje-0-z-1-68vfux', { 0: res.project.name, 1: res.project.workstreams.length }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć szablonu misji.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-szablonu-ieclmo'))
     } finally {
       setBusyKey(null)
     }
@@ -384,10 +385,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       setNewProjGoal('')
       setShowNewProject(false)
       setSelectedProjectId(res.project.id)
-      setNotice(`Utworzono projekt "${res.project.name}". Dodaj teraz agentów i przydziel im rozłączne ścieżki.`)
+      setNotice(__t('utworzono-projekt-0-dodaj-teraz-mznja4', { 0: res.project.name }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd tworzenia projektu.')
+      setError(err instanceof Error ? err.message : __t('blad-tworzenia-projektu-fx6ngp'))
     } finally {
       setBusyKey(null)
     }
@@ -408,7 +409,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       })
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd aktualizacji projektu.')
+      setError(err instanceof Error ? err.message : __t('blad-aktualizacji-projektu-nsfyne'))
     } finally {
       setBusyKey(null)
     }
@@ -422,9 +423,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     const firstPath = ws.ownedPaths[0] ?? 'src/index.ts'
     setPrStepsRaw(
       [
-        `Synchronizacja granic i kontraktów projektu | orchestrator_sync | - | Potwierdzone wyłączne ścieżki zapisu dla ${ws.agentId}`,
-        `Realizacja zadania głównego w wyłącznej przestrzeni | fs_edit | ${firstPath} | Wdrożona logika zgodna z kontraktem bez kolizji w Dojo`,
-        `Weryfikacja i zwolnienie blokad zapisu | orchestrator_checkpoint_workstream | - | Przekazanie artefaktów i status done`,
+        __t('synchronizacja-granic-i-kontraktow-projektu-fdir2x', { 0: ws.agentId }),
+        __t('realizacja-zadania-glownego-w-wylacznej-oj55p7', { 0: firstPath }),
+        __t('weryfikacja-i-zwolnienie-blokad-zapisu-gslptc'),
       ].join('\n'),
     )
     setCollabTab('peer_reviews')
@@ -436,7 +437,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     const targetWs =
       selectedProject.workstreams.find((w) => w.id === prWorkstreamId) ?? selectedProject.workstreams[0]
     if (!targetWs) {
-      setError('Dodaj najpierw workstream agenta w projekcie.')
+      setError(__t('dodaj-najpierw-workstream-agenta-w-ljgd0v'))
       return
     }
     const parsedSteps = prStepsRaw
@@ -445,7 +446,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       .filter(Boolean)
       .map((line, idx) => {
         const parts = line.split('|').map((p) => p.trim())
-        const action = parts[0] || `Krok ${idx + 1}`
+        const action = parts[0] || __t('krok-0-y37vcw', { 0: idx + 1 })
         const toolName = parts[1] || 'fs_edit'
         const rawPath = parts[2] && parts[2] !== '-' ? parts[2] : null
         const expectedOutcome = parts[3] || 'Zweryfikowany rezultat w Poligonie Dojo'
@@ -459,7 +460,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       })
 
     if (parsedSteps.length === 0) {
-      setError('Podaj co najmniej jeden krok planu zadań.')
+      setError(__t('podaj-co-najmniej-jeden-krok-fknebw'))
       return
     }
 
@@ -476,7 +477,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
             authorAgentId: targetWs.agentId,
             authorAgentName: targetWs.agentName,
             authorRole: targetWs.role,
-            planTitle: prPlanTitle.trim() || `Plan zadań: ${targetWs.agentName}`,
+            planTitle: prPlanTitle.trim() || __t('plan-zadan-0-r9rk7s', { 0: targetWs.agentName }),
             planSummary: prPlanSummary.trim() || targetWs.goal,
             proposedSteps: parsedSteps,
             targetPaths: parsePathCsv(prTargetPathsRaw || targetWs.ownedPaths.join(', ')),
@@ -487,11 +488,11 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         },
       )
       setNotice(
-        `Zgłoszono plan zadań "${res.review.planTitle}" v${res.review.version} do Peer Review (ocena logiki: ${res.review.logicQualityScorePct}%, wykryte konflikty Dojo: ${res.review.detectedConflicts.length}).`,
+        __t('zgloszono-plan-zadan-0-v-33v215', { 0: res.review.planTitle, 1: res.review.version, 2: res.review.logicQualityScorePct, 3: res.review.detectedConflicts.length }),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zgłosić planu zadań do Peer Review.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zglosic-planu-6r23vz'))
     } finally {
       setBusyKey(null)
     }
@@ -510,10 +511,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     const comments =
       (prCommentByReviewId[review.id] ?? '').trim() ||
       (decision === 'approved'
-        ? 'Logika planu zweryfikowana, brak konfliktu granic zapisu w Poligonie Dojo — zatwierdzono.'
+        ? __t('logika-planu-zweryfikowana-brak-konfliktu-q6w0tl')
         : decision === 'changes_requested'
-          ? 'Wymagana korekta ścieżek docelowych przed uruchomieniem w Dojo.'
-          : 'Plan odrzucony z powodu kolizji z aktywnym workstreamem.')
+          ? __t('wymagana-korekta-sciezek-docelowych-przed-pgtolc')
+          : __t('plan-odrzucony-z-powodu-kolizji-5x1e1o'))
     const resolveBlockingPathConflicts = prAutoResolveByReviewId[review.id] ?? true
 
     setBusyKey(`signoff:${review.id}`)
@@ -535,12 +536,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       )
       setNotice(
         res.review.status === 'approved'
-          ? `Plan "${res.review.planTitle}" uzyskał pełny Sign-Off (${ reviewerAgentId })! Pokwitowanie SHA-256: ${res.review.approvalReceiptSha256?.slice(0, 14)}… — odblokowano uruchomienie w Dojo.`
-          : `Zapisano decyzję Peer Review (${reviewerAgentId} → ${decision}) dla planu "${res.review.planTitle}".`,
+          ? __t('plan-0-uzyskal-pelny-sign-szvn8j', { 0: res.review.planTitle, 1: reviewerAgentId, 2: res.review.approvalReceiptSha256?.slice(0, 14) })
+          : __t('zapisano-decyzje-peer-review-0-clfknd', { 0: reviewerAgentId, 1: decision, 2: res.review.planTitle }),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać podpisu Peer Review.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-podpisu-mbawz6'))
     } finally {
       setBusyKey(null)
     }
@@ -555,10 +556,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         method: 'DELETE',
       })
       setSelectedProjectId('')
-      setNotice(`Usunięto projekt "${selectedProject.name}".`)
+      setNotice(__t('usunieto-projekt-0-5b3das', { 0: selectedProject.name }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd usuwania projektu.')
+      setError(err instanceof Error ? err.message : __t('blad-usuwania-projektu-le6gk3'))
     } finally {
       setBusyKey(null)
     }
@@ -575,12 +576,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       )
       setNotice(
         res.removedCount > 0
-          ? `Auto-izolacja przeniosła ${res.removedCount} nakładających się uprawnień zapisu do ścieżek read-only.`
-          : 'Wszystkie ścieżki zapisu są już rozłączne — brak kolizji.',
+          ? __t('auto-izolacja-przeniosla-0-nakladajacych-iktzzx', { 0: res.removedCount })
+          : __t('wszystkie-sciezki-zapisu-sa-juz-yuygu9'),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd auto-izolacji ścieżek.')
+      setError(err instanceof Error ? err.message : __t('blad-auto-izolacji-sciezek-q59gab'))
     } finally {
       setBusyKey(null)
     }
@@ -639,10 +640,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         },
       })
       setShowWsForm(false)
-      setNotice(`Zapisano workstream dla agenta "${wsAgentId.trim()}".`)
+      setNotice(__t('zapisano-workstream-dla-agenta-0-pkk5gu', { 0: wsAgentId.trim() }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd zapisywania workstreamu.')
+      setError(err instanceof Error ? err.message : __t('blad-zapisywania-workstreamu-xhu15g'))
     } finally {
       setBusyKey(null)
     }
@@ -662,7 +663,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       })
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić statusu workstreamu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zmienic-statusu-nyr0ct'))
     } finally {
       setBusyKey(null)
     }
@@ -685,7 +686,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       })
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić priorytetu workstreamu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zmienic-priorytetu-81it5r'))
     } finally {
       setBusyKey(null)
     }
@@ -706,7 +707,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       })
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić flagi workflow kooperacyjnego.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zmienic-flagi-beyk2u'))
     } finally {
       setBusyKey(null)
     }
@@ -724,12 +725,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       )
       setNotice(
         res.actionsTaken.length > 0
-          ? `Zapisano reguły Global Resource Governor i wykonano ${res.actionsTaken.length} akcji ochrony przepustowości.`
-          : 'Zaktualizowano budżet zasobów oraz reguły Global Resource Governor.',
+          ? __t('zapisano-reguly-global-resource-governor-oa2gjf', { 0: res.actionsTaken.length })
+          : __t('zaktualizowano-budzet-zasobow-oraz-reguly-mk5u9s'),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać ustawień Global Resource Governor.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-ustawien-agdc2v'))
     } finally {
       setBusyKey(null)
     }
@@ -741,15 +742,15 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     const maxMemoryKb = Number.parseInt(govMaxMemKb, 10)
     const reservePctForCollaborative = Number.parseInt(govReservePct, 10)
     if (!Number.isFinite(maxTokenBudget) || maxTokenBudget < 1000) {
-      setError('Budżet tokenów musi wynosić co najmniej 1000.')
+      setError(__t('budzet-tokenow-musi-wynosic-co-q91ap5'))
       return
     }
     if (!Number.isFinite(maxMemoryKb) || maxMemoryKb < 1) {
-      setError('Limit pamięci musi wynosić co najmniej 1 KB.')
+      setError(__t('limit-pamieci-musi-wynosic-co-wj3ym4'))
       return
     }
     if (!Number.isFinite(reservePctForCollaborative) || reservePctForCollaborative < 5 || reservePctForCollaborative > 80) {
-      setError('Rezerwa Collaborative musi mieścić się w przedziale 5%–80%.')
+      setError(__t('rezerwa-collaborative-musi-miescic-sie-utzna5'))
       return
     }
     await handleUpdateGovernor({
@@ -771,12 +772,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       )
       setNotice(
         res.actionsTaken.length > 0
-          ? `Global Resource Governor zastosował ${res.actionsTaken.length} akcji ochronnych (obniżenie priorytetu / pauza).`
-          : 'Wszystkie workstreamy mieszczą się w budżecie lub są chronione jako workflow krytyczny/kooperacyjny.',
+          ? __t('global-resource-governor-zastosowal-0-94535v', { 0: res.actionsTaken.length })
+          : __t('wszystkie-workstreamy-mieszcza-sie-w-yujs0r'),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić egzekucji Governor.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-egzekucji-4mesz1'))
     } finally {
       setBusyKey(null)
     }
@@ -794,12 +795,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       )
       setNotice(
         res.restoredCount > 0
-          ? `Przywrócono ${res.restoredCount} workstreamów wcześniej wstrzymanych lub obniżonych przez Governor.`
-          : 'Brak workstreamów z aktywną blokadą lub obniżeniem przez Governor.',
+          ? __t('przywrocono-0-workstreamow-wczesniej-wstrzymanyc-i4jhhe', { 0: res.restoredCount })
+          : __t('brak-workstreamow-z-aktywna-blokada-fwjlbj'),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przywrócić workstreamów.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-przywrocic-workstreamow-r6gmjq'))
     } finally {
       setBusyKey(null)
     }
@@ -823,7 +824,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       })
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zaktualizować zależności workstreamu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaktualizowac-zaleznosci-imwluu'))
     } finally {
       setBusyKey(null)
     }
@@ -844,7 +845,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       )
       if (filteredDeps.length === toWs.dependsOnWorkstreams.length) {
         setNotice(
-          `Krawędź ${fromWs?.agentId ?? fromWorkstreamId} -> ${toWs.agentId} wynika z kontraktu lub otwartego blokera — oznacz wiadomość na magistrali jako obsłużoną.`,
+          __t('krawedz-0-1-wynika-z-cnav7l', { 0: fromWs?.agentId ?? fromWorkstreamId, 1: toWs.agentId }),
         )
         return
       }
@@ -856,10 +857,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
           dependsOnWorkstreams: filteredDeps,
         },
       })
-      setNotice(`Usunięto zależność ${fromWs?.agentId ?? fromWorkstreamId} -> ${toWs.agentId}, przerywając cykl w grafie.`)
+      setNotice(__t('usunieto-zaleznosc-0-1-przerywajac-j1hgdo', { 0: fromWs?.agentId ?? fromWorkstreamId, 1: toWs.agentId }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przerwać zależności cyklicznej.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-przerwac-zaleznosci-dlvctr'))
     } finally {
       setBusyKey(null)
     }
@@ -875,7 +876,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się usunąć workstreamu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-usunac-workstreamu-r1ggg8'))
     } finally {
       setBusyKey(null)
     }
@@ -891,10 +892,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         `/api/orchestrator/projects/${encodeURIComponent(selectedProject.id)}/workstreams/${encodeURIComponent(ws.id)}/launch-dojo`,
         { method: 'POST', body: { maxSteps: 8, maxTokenBudget: 32_000 } },
       )
-      setNotice(`Uruchomiono agenta "${ws.agentName}" w Poligonie Dojo (Run: ${res.run.id}, powiązano sesję ${res.run.sessionId}).`)
+      setNotice(__t('uruchomiono-agenta-0-w-poligonie-ux6amh', { 0: ws.agentName, 1: res.run.id, 2: res.run.sessionId }))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić workstreamu w Dojo.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-workstreamu-e1j6f3'))
     } finally {
       setBusyKey(null)
     }
@@ -916,12 +917,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       const started = res.triggered.filter((t) => !t.skipped).length
       setNotice(
         res.triggered.length === 0
-          ? `Projekt "${selectedProject.name}" nie ma jeszcze przypisanych cyklicznych zadań w Harmonogramie Dojo.`
-          : `Orkiestrator przetworzył ${res.triggered.length} zadań harmonogramu (uruchomiono: ${started}).`,
+          ? __t('projekt-0-nie-ma-jeszcze-qim2bf', { 0: selectedProject.name })
+          : __t('orkiestrator-przetworzyl-0-zadan-harmonogramu-naoo48', { 0: res.triggered.length, 1: started }),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wyzwolić zadań harmonogramu projektu.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wyzwolic-zadan-rwtrh1'))
     } finally {
       setBusyKey(null)
     }
@@ -935,10 +936,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
     const prompt = [
       `[ORKIESTRATOR: ${selectedProject.name} (${selectedProject.id})]`,
       `Agent: ${ws.agentId} (${ws.role})`,
-      `Zadanie: ${ws.goal}`,
-      `Wyłączne ścieżki zapisu (ownedPaths): ${ws.ownedPaths.join(', ') || '(brak)'}`,
-      `ZAKAZ EDYCJI (zajęte przez innych): ${peerDoNotEdit.join(', ') || '(brak)'}`,
-      `Najpierw wywołaj orchestrator_sync(projectId="${selectedProject.id}", agentId="${ws.agentId}").`,
+      __t('zadanie-0-vep7nv', { 0: ws.goal }),
+      __t('wylaczne-sciezki-zapisu-ownedpaths-0-l2jvm4', { 0: ws.ownedPaths.join(', ') || __t('brak-mh2k52') }),
+      __t('zakaz-edycji-zajete-przez-innych-queoa6', { 0: peerDoNotEdit.join(', ') || __t('brak-mh2k52') }),
+      __t('najpierw-wywolaj-orchestrator-sync-projectid-xpide0', { 0: selectedProject.id, 1: ws.agentId }),
     ].join('\n')
 
     onNavigate('dojo', undefined, {
@@ -960,21 +961,21 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
     const brief = [
       `# Instrukcja Agent MCP (${ws.agentName} / ${ws.agentId})`,
-      `Projekt: ${selectedProject.name} (ID: ${selectedProject.id})`,
-      `Rola: ${ws.role}`,
-      `Cel główny: ${selectedProject.goal}`,
-      `Twoje zadanie: ${ws.goal}`,
+      __t('projekt-0-id-1-hixayz', { 0: selectedProject.name, 1: selectedProject.id }),
+      __t('rola-0-689idv', { 0: ws.role }),
+      __t('cel-glowny-0-gpx1oh', { 0: selectedProject.goal }),
+      __t('twoje-zadanie-0-kakqva', { 0: ws.goal }),
       ``,
-      `## Granice plików (wymuszane przez blokadę MCP Write Lease)`,
-      `- Wyłączne ścieżki do zapisu (ownedPaths): ${ws.ownedPaths.join(', ') || '(brak — użyj orchestrator_claim_paths)'}`,
-      `- Ścieżki tylko do odczytu: ${ws.readOnlyPaths.join(', ') || 'pozostałe pliki repozytorium'}`,
-      `- Zablokowane przez innych agentów: ${peerDoNotEdit.join(', ') || 'brak'}`,
+      __t('granice-plikow-wymuszane-przez-blokade-mcp-write-lease'),
+      __t('wylaczne-sciezki-do-zapisu-ownedpaths-mjsrve', { 0: ws.ownedPaths.join(', ') || __t('brak-uzyj-orchestrator-claim-paths-sfb4zw') }),
+      __t('sciezki-tylko-do-odczytu-0-b4nsqp', { 0: ws.readOnlyPaths.join(', ') || __t('pozostale-pliki-repozytorium-rpjw9w') }),
+      __t('zablokowane-przez-innych-agentow-0-j4nyre', { 0: peerDoNotEdit.join(', ') || __t('brak-vgti7p') }),
       ``,
-      `## Obowiązkowe wywołania narzędzi MCP`,
+      __t('obowiazkowe-wywolania-narzedzi-mcp'),
       `1. Start: orchestrator_sync(projectId="${selectedProject.id}", agentId="${ws.agentId}")`,
-      `2. Kontrakty API/typów: orchestrator_publish_contract(projectId="${selectedProject.id}", name="...", kind="api_schema", summary="...")`,
-      `3. Potrzebujesz pliku innego agenta? orchestrator_handoff(projectId="${selectedProject.id}", toAgent="...", kind="request_access", relatedPaths=["..."], content="...")`,
-      `4. Koniec etapu: orchestrator_checkpoint_workstream(projectId="${selectedProject.id}", agentId="${ws.agentId}", status="done", releaseLocks=true)`,
+      __t('2-kontrakty-api-typow-orchestrator-icyei3', { 0: selectedProject.id }),
+      __t('3-potrzebujesz-pliku-innego-agenta-09w74m', { 0: selectedProject.id }),
+      __t('4-koniec-etapu-orchestrator-checkpoint-z8doa9', { 0: selectedProject.id, 1: ws.agentId }),
     ].join('\n')
 
     if (await copyTextSafe(brief)) {
@@ -1002,10 +1003,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       })
       setCtrName('')
       setCtrSummary('')
-      setNotice('Opublikowano kontrakt współpracy i zapisano kotwicę w MCP Memory.')
+      setNotice(__t('opublikowano-kontrakt-wspolpracy-i-zapisano-w9hfyr'))
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd publikacji kontraktu.')
+      setError(err instanceof Error ? err.message : __t('blad-publikacji-kontraktu-5lo7p1'))
     } finally {
       setBusyKey(null)
     }
@@ -1031,7 +1032,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       setMsgPathsRaw('')
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd wysyłania komunikatu.')
+      setError(err instanceof Error ? err.message : __t('blad-wysylania-komunikatu-l0lp1r'))
     } finally {
       setBusyKey(null)
     }
@@ -1051,19 +1052,19 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       )
       setNotice(
         grantAccess
-          ? 'Przekazano wyłączne prawo zapisu ścieżki do agenta zgłaszającego i przeniesiono poprzedniego właściciela do odczytu.'
-          : 'Oznaczono handoff jako obsłużony.',
+          ? __t('przekazano-wylaczne-prawo-zapisu-sciezki-zc7rrq')
+          : __t('oznaczono-handoff-jako-obsluzony-mn4yja'),
       )
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się obsłużyć wiadomości.')
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-obsluzyc-wiadomosci-swzewn'))
     } finally {
       setBusyKey(null)
     }
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-ink">Ładowanie Orkiestratora Projektów MCP…</p>
+    return <p className="text-sm text-muted-ink">{__t('ladowanie-orkiestratora-projektow-mcp-b3x0l3')}</p>
   }
 
   const unresolvedCount = selectedProject ? selectedProject.messages.filter((m) => !m.resolved).length : 0
@@ -1077,12 +1078,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
             <div className="flex items-center gap-2">
               <Compass className="w-4 h-4 text-accent" />
               <h2 className="text-sm font-semibold">
-                Orkiestrator Projektów &amp; Kontrola Blokad Zapisu MCP (Multi-Agent Control Plane)
-              </h2>
+                {__t('orkiestrator-projektow-kontrola-blokad-zapisu-blwewh')}</h2>
             </div>
             <p className="text-xs text-ink leading-relaxed">
-              Podziel projekt na odizolowane strumienie pracy (Workstreamy) z wyłącznymi prawami zapisu (<code className="font-mono">ownedPaths</code>). Serwer MCP na poziomie runtime (<code className="font-mono">fs_write / fs_edit / fs_delete</code>) blokuje próby nadpisania cudzych plików i wymusza współpracę przez kontrakty interfejsów oraz handoffy.
-            </p>
+              {__t('podziel-projekt-na-odizolowane-strumienie-u0kqla')}<code className="font-mono">ownedPaths</code>). {__t('serwer-mcp-na-poziomie-runtime-mcp-7xk2q')}<code className="font-mono">fs_write / fs_edit / fs_delete</code>{__t('blokuje-proby-nadpisania-cudzych-plikow-6nidja')}{' '}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1092,22 +1091,20 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              Odśwież
-            </button>
+              {__t('odswiez-rx68qi')}{' '}</button>
             <button
               type="button"
               onClick={() => setShowNewProject((v) => !v)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              Nowa misja projektowa
-            </button>
+              {__t('nowa-misja-projektowa-8w369i')}{' '}</button>
           </div>
         </div>
 
         {/* Mission Presets Strip */}
         <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-line">
-          <span className="text-[11px] font-medium text-muted-ink">Szablony startowe:</span>
+          <span className="text-[11px] font-medium text-muted-ink">{__t('szablony-startowe-mission-presets-4hb9t')}</span>
           {MISSION_PRESETS.map((preset) => (
             <button
               key={preset.id}
@@ -1129,29 +1126,27 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
           >
             <div className="md:col-span-4 space-y-1">
               <label htmlFor="orch-proj-name" className="block text-[11px] font-medium text-ink">
-                Nazwa projektu / misji
-              </label>
+                {__t('nazwa-projektu-misji-pexp75')}</label>
               <input
                 id="orch-proj-name"
                 type="text"
                 required
                 value={newProjName}
                 onChange={(e) => setNewProjName(e.target.value)}
-                placeholder="np. Refaktoryzacja modułu płatności"
+                placeholder={__t('np-refaktoryzacja-modulu-platnosci-crbfes')}
                 className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
               />
             </div>
             <div className="md:col-span-6 space-y-1">
               <label htmlFor="orch-proj-goal" className="block text-[11px] font-medium text-ink">
-                Główny cel projektu
-              </label>
+                {__t('glowny-cel-projektu-ru2fr5')}</label>
               <input
                 id="orch-proj-goal"
                 type="text"
                 required
                 value={newProjGoal}
                 onChange={(e) => setNewProjGoal(e.target.value)}
-                placeholder="Co zespół agentów ma wspólnie dostarczyć"
+                placeholder={__t('co-zespol-agentow-ma-wspolnie-fd7w00')}
                 className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
               />
             </div>
@@ -1169,8 +1164,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 disabled={busyKey === 'create-project'}
                 className="px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
               >
-                Utwórz projekt
-              </button>
+                {__t('utworz-projekt-jpnvvj')}</button>
             </div>
           </form>
         )}
@@ -1214,10 +1208,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
       {projects.length === 0 ? (
         <section className="bg-surface border border-line rounded-lg p-8 text-center space-y-3">
           <Users className="w-8 h-8 text-muted-ink mx-auto" />
-          <h3 className="text-sm font-semibold">Brak aktywnych projektów orkiestracji</h3>
+          <h3 className="text-sm font-semibold">{__t('brak-aktywnych-projektow-orkiestracji-vht36a')}</h3>
           <p className="text-xs text-muted-ink max-w-md mx-auto">
-            Wybierz jeden z szablonów startowych powyżej (np. Fullstack Feature Squad), aby automatycznie podzielić repozytorium między wyspecjalizowanych agentów MCP z ochroną przed kolizją plików.
-          </p>
+            {__t('wybierz-jeden-z-szablonow-startowych-eoq055')}</p>
         </section>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1246,13 +1239,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     </div>
                     <p className="text-[11px] text-muted-ink line-clamp-2">{p.goal}</p>
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-mono text-muted-ink tabular-nums">
-                      <span>{p.workstreams.length} agentów</span>
-                      <span>· {p.contracts.length} kontraktów</span>
+                      <span>{p.workstreams.length} {__t('agentow-f9z548')}</span>
+                      <span>· {p.contracts.length} {__t('kontraktow-ylf139')}</span>
                       {p.dependencyAnalysis?.hasCycles && (
-                        <span className="text-danger">· cykl zależności</span>
+                        <span className="text-danger">{__t('cykl-zaleznosci-4hpbkx')}</span>
                       )}
                       {p.overlaps.length > 0 && (
-                        <span className="text-warn">· {p.overlaps.length} kolizji ścieżek</span>
+                        <span className="text-warn">· {p.overlaps.length} {__t('kolizji-sciezek-mmxqdj')}</span>
                       )}
                       {p.leaseViolations.length > 0 && (
                         <span className="text-danger">· {p.leaseViolations.length} blokad</span>
@@ -1280,15 +1273,15 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                   <div className="flex flex-wrap items-center gap-2">
                     <select
-                      aria-label="Status misji projektowej"
+                      aria-label={__t('status-misji-projektowej-ubjb7p')}
                       value={selectedProject.status}
                       onChange={(e) => void handlePatchProject({ status: e.target.value as ProjectMissionStatus })}
                       className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                     >
                       <option value="planning">Planowanie</option>
-                      <option value="active">Aktywna (Blokady aktywne)</option>
-                      <option value="paused">Wstrzymana</option>
-                      <option value="completed">Zakończona</option>
+                      <option value="active">{__t('aktywna-blokady-aktywne-eiykj6')}</option>
+                      <option value="paused">{__t('wstrzymana-mut3rz')}</option>
+                      <option value="completed">{__t('zakonczona-sswwq9')}</option>
                     </select>
 
                     <button
@@ -1301,7 +1294,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       }`}
                     >
                       {selectedProject.autoEnforceLeases ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-                      {selectedProject.autoEnforceLeases ? 'MCP Write Leases: WYMUSZANE' : 'MCP Write Leases: LUŹNE'}
+                      {selectedProject.autoEnforceLeases ? __t('mcp-write-leases-wymuszane-e5rpt4') : __t('mcp-write-leases-luzne-ietryo')}
                     </button>
 
                     <button
@@ -1319,8 +1312,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
                       {selectedProject.requirePeerReviewSignOff
-                        ? 'Bramka Peer Review Dojo: WYMUSZANA'
-                        : 'Bramka Peer Review Dojo: OPCJONALNA'}
+                        ? __t('bramka-peer-review-dojo-wymuszana-99sta4')
+                        : __t('bramka-peer-review-dojo-opcjonalna-21nk62')}
                     </button>
 
                     <button
@@ -1329,8 +1322,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                     >
                       <CalendarClock className="w-3.5 h-3.5 text-accent" />
-                      Harmonogram Dojo
-                    </button>
+                      {__t('harmonogram-dojo-yu4a5m')}{' '}</button>
 
                     <button
                       type="button"
@@ -1339,13 +1331,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
                     >
                       <Zap className="w-3.5 h-3.5 text-warn" />
-                      Wyzwól cykliczne
-                    </button>
+                      {__t('wyzwol-cykliczne-6od1fv')}{' '}</button>
 
                     <button
                       type="button"
                       onClick={() => void handleDeleteProject()}
-                      title="Usuń projekt"
+                      title={__t('usun-projekt-k256rx')}
                       className="p-1.5 rounded-md border border-line text-muted-ink hover:text-danger cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1359,8 +1350,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs font-semibold text-warn">
                         <ShieldAlert className="w-4 h-4" />
-                        Wykryto {selectedProject.overlaps.length} nakładających się wzorców ścieżek między agentami!
-                      </div>
+                        Wykryto {selectedProject.overlaps.length} {__t('nakladajacych-sie-wzorcow-sciezek-miedzy-ov0c18')}{' '}</div>
                       <button
                         type="button"
                         disabled={busyKey === 'auto-partition'}
@@ -1368,8 +1358,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded bg-warn hover:bg-warn text-on-accent disabled:opacity-50 cursor-pointer"
                       >
                         <ArrowRightLeft className="w-3.5 h-3.5" />
-                        Auto-izoluj ścieżki
-                      </button>
+                        {__t('auto-izoluj-sciezki-8xwf6u')}{' '}</button>
                     </div>
                     <ul className="space-y-1 text-[11px] font-mono text-warn">
                       {selectedProject.overlaps.map((ov, i) => (
@@ -1383,15 +1372,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   <div className="p-3 rounded-md border border-ok-soft bg-ok-soft/50 flex flex-wrap items-center justify-between gap-2 text-xs text-ok">
                     <span className="inline-flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4" />
-                      Matryca ścieżek jest rozłączna — agenci nie wchodzą sobie w drogę podczas zapisu.
-                    </span>
+                      {__t('matryca-sciezek-jest-rozlaczna-agenci-q5hxw5')}{' '}</span>
                     <button
                       type="button"
                       onClick={() => void handleAutoPartition()}
                       className="text-[11px] underline cursor-pointer"
                     >
-                      Sprawdź izolację ponownie
-                    </button>
+                      {__t('sprawdz-izolacje-ponownie-72anio')}</button>
                   </div>
                 )}
               </section>
@@ -1403,8 +1390,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <div className="flex flex-wrap items-center gap-2">
                       <Gauge className="w-4 h-4 text-accent" />
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                        Global Resource Governor — Pamięć Agentów &amp; Budżet Tokenów
-                      </h3>
+                        {__t('global-resource-governor-pamiec-agentow-o65va3')}</h3>
                       {selectedGovernorSnapshot && (
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded border ${PRESSURE_BADGE[selectedGovernorSnapshot.pressureLevel].className}`}
@@ -1415,8 +1401,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       )}
                     </div>
                     <p className="text-xs text-ink">
-                      Monitoruje zużycie tokenów i pamięci MCP w czasie rzeczywistym. Gdy obciążenie przekroczy próg rezerwy, automatycznie obniża priorytet lub wstrzymuje zadania niskiego priorytetu, chroniąc krytyczne sesje kooperacyjne.
-                    </p>
+                      {__t('monitoruje-zuzycie-tokenow-i-pamieci-vgzzq7')}</p>
                   </div>
 
                   <button
@@ -1437,8 +1422,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   >
                     <Zap className="w-3.5 h-3.5" />
                     {selectedProject.resourceBudget.autoThrottleNonCritical
-                      ? 'Auto-Governor: AKTYWNY'
-                      : 'Auto-Governor: RĘCZNY'}
+                      ? __t('auto-governor-aktywny-878cuq')
+                      : __t('auto-governor-reczny-2elxd3')}
                   </button>
                 </div>
 
@@ -1446,7 +1431,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                     <div className="p-3 rounded-md border border-line bg-raised/70 space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] text-muted-ink">
-                        <span>Zużycie tokenów projektu</span>
+                        <span>{__t('zuzycie-tokenow-projektu-2n62uv')}</span>
                         <span className="font-mono tabular-nums font-semibold text-ink">
                           {selectedGovernorSnapshot.tokenUtilizationPct}%
                         </span>
@@ -1471,19 +1456,17 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                     <div className="p-3 rounded-md border border-line bg-raised/70 space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] text-muted-ink">
-                        <span>Pamięć MCP (UTF-8 / wpisy)</span>
+                        <span>{__t('pamiec-mcp-utf-8-wpisy-i91ruy')}</span>
                         <span className="font-mono tabular-nums font-semibold text-ink">
                           {selectedGovernorSnapshot.memoryBytesUtilizationPct}%
                         </span>
                       </div>
                       <div className="text-sm font-mono tabular-nums font-semibold">
                         {(selectedGovernorSnapshot.totalMemoryBytes / 1024).toFixed(1)} KB ·{' '}
-                        {selectedGovernorSnapshot.totalMemoryEntries} wpisów
-                      </div>
+                        {selectedGovernorSnapshot.totalMemoryEntries} {__t('wpisow-o7qdrs')}{' '}</div>
                       <p className="text-[11px] font-mono tabular-nums text-muted-ink">
                         Limit: {Math.round(selectedGovernorSnapshot.budget.maxMemoryBytes / 1024)} KB /{' '}
-                        {selectedGovernorSnapshot.budget.maxMemoryEntries} wpisów
-                      </p>
+                        {selectedGovernorSnapshot.budget.maxMemoryEntries} {__t('wpisow-o7qdrs')}{' '}</p>
                     </div>
 
                     <div className="p-3 rounded-md border border-line bg-raised/70 space-y-1.5">
@@ -1497,14 +1480,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         {selectedGovernorSnapshot.reservedCollaborativeTokens.toLocaleString('pl-PL')} tok
                       </div>
                       <p className="text-[11px] font-mono tabular-nums text-muted-ink">
-                        Chronione: {selectedGovernorSnapshot.activeCollaborativeCount} · Próg:{' '}
+                        Chronione: {selectedGovernorSnapshot.activeCollaborativeCount} {__t('prog-jiz39o')}{' '}
                         {selectedGovernorSnapshot.triggerThresholdPct}%
                       </p>
                     </div>
 
                     <div className="p-3 rounded-md border border-line bg-raised/70 space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] text-muted-ink">
-                        <span>Aktywne zadania / Dojo</span>
+                        <span>{__t('aktywne-zadania-dojo-9matrl')}</span>
                         <span className="font-mono tabular-nums font-semibold text-ink">
                           {selectedGovernorSnapshot.activeDojoRunsCount} aktywnych
                         </span>
@@ -1513,7 +1496,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         {selectedGovernorSnapshot.remainingCapacityTokens.toLocaleString('pl-PL')} tok wolnych
                       </div>
                       <p className="text-[11px] font-mono tabular-nums text-muted-ink">
-                        Globalnie wstrzymane: {governorReport?.totals.pausedByGovernorCount ?? 0} · Obniżone:{' '}
+                        {__t('globalnie-wstrzymane-fmb8pi')}{' '}{governorReport?.totals.pausedByGovernorCount ?? 0} {__t('obnizone-6njyz0')}{' '}
                         {governorReport?.totals.throttledWorkstreamsCount ?? 0}
                       </p>
                     </div>
@@ -1527,8 +1510,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 >
                   <div className="md:col-span-3 space-y-1">
                     <label htmlFor="gov-throttle-mode" className="block text-[11px] font-medium">
-                      Tryb ochrony pojemności
-                    </label>
+                      {__t('tryb-ochrony-pojemnosci-ancrn5')}</label>
                     <select
                       id="gov-throttle-mode"
                       value={selectedProject.resourceBudget.throttleMode}
@@ -1538,14 +1520,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       }
                       className="w-full px-2.5 py-1.5 text-xs rounded bg-raised border border-line"
                     >
-                      <option value="lower_priority_first">Obniżaj priorytet najpierw (normal → low → pause)</option>
+                      <option value="lower_priority_first">{__t('obnizaj-priorytet-najpierw-normal-low-ys26m8')}</option>
                       <option value="pause_immediately">Wstrzymuj natychmiast (pause_immediately)</option>
                     </select>
                   </div>
                   <div className="md:col-span-2 space-y-1">
                     <label htmlFor="gov-max-tokens" className="block text-[11px] font-medium">
-                      Budżet tokenów
-                    </label>
+                      {__t('budzet-tokenow-yvnj6i')}</label>
                     <input
                       id="gov-max-tokens"
                       type="number"
@@ -1558,8 +1539,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   </div>
                   <div className="md:col-span-2 space-y-1">
                     <label htmlFor="gov-max-mem" className="block text-[11px] font-medium">
-                      Limit pamięci (KB)
-                    </label>
+                      {__t('limit-pamieci-kb-y7xmgc')}</label>
                     <input
                       id="gov-max-mem"
                       type="number"
@@ -1589,8 +1569,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       disabled={busyKey === 'gov-update'}
                       className="px-2.5 py-1.5 text-xs font-medium rounded border border-line hover:bg-raised disabled:opacity-50 cursor-pointer"
                     >
-                      Zapisz limity
-                    </button>
+                      {__t('zapisz-limity-fd6unw')}</button>
                     <button
                       type="button"
                       disabled={busyKey === 'gov-enforce'}
@@ -1598,8 +1577,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded bg-warn hover:bg-warn text-on-accent disabled:opacity-50 cursor-pointer"
                     >
                       <PauseCircle className="w-3.5 h-3.5" />
-                      Egzekwuj teraz
-                    </button>
+                      {__t('egzekwuj-teraz-m46of5')}{' '}</button>
                     {selectedProject.workstreams.some((w) => w.governorAction !== 'none') && (
                       <button
                         type="button"
@@ -1608,8 +1586,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        Przywróć
-                      </button>
+                        {__t('przywroc-895aqh')}{' '}</button>
                     )}
                   </div>
                 </form>
@@ -1622,10 +1599,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <tr>
                           <th className="py-2 px-3 font-medium">Agent / Workstream</th>
                           <th className="py-2 px-3 font-medium">Priorytet</th>
-                          <th className="py-2 px-3 font-medium">Typ przepływu</th>
+                          <th className="py-2 px-3 font-medium">{__t('typ-przeplywu-qztq4y')}</th>
                           <th className="py-2 px-3 font-medium text-right">Tokeny</th>
-                          <th className="py-2 px-3 font-medium text-right">Pamięć MCP</th>
-                          <th className="py-2 px-3 font-medium">Stan Governor</th>
+                          <th className="py-2 px-3 font-medium text-right">{__t('pamiec-mcp-9jcmjo')}</th>
+                          <th className="py-2 px-3 font-medium">{__t('stan-governor-m21tk9')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
@@ -1692,14 +1669,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               <td className="py-2 px-3 text-[11px]">
                                 {item.governorAction === 'paused_by_governor' ? (
                                   <span className="text-danger font-medium">
-                                    Wstrzymany przez Governor
-                                  </span>
+                                    {__t('wstrzymany-przez-governor-9x13ou')}</span>
                                 ) : item.governorAction === 'throttled_low_priority' ? (
                                   <span className="text-warn font-medium">
-                                    Obniżony priorytet (low)
-                                  </span>
+                                    {__t('obnizony-priorytet-low-is0sg0')}</span>
                                 ) : (
-                                  <span className="text-muted-ink">Pełna pojemność</span>
+                                  <span className="text-muted-ink">{__t('pelna-pojemnosc-1xsqtn')}</span>
                                 )}
                               </td>
                             </tr>
@@ -1713,8 +1688,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                 {selectedGovernorSnapshot && selectedGovernorSnapshot.recentEvents.length > 0 && (
                   <div className="pt-2 border-t border-line space-y-1.5">
                     <span className="text-[11px] font-medium text-muted-ink block">
-                      Ostatnie zdarzenia Global Resource Governor:
-                    </span>
+                      {__t('ostatnie-zdarzenia-global-resource-governor-86pk8x')}</span>
                     <div className="space-y-1 max-h-28 overflow-y-auto">
                       {selectedGovernorSnapshot.recentEvents.slice(0, 5).map((ev) => (
                         <div
@@ -1740,16 +1714,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <div className="flex items-center gap-2">
                       <GitBranch className="w-4 h-4 text-accent" />
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                        Agent Dependency Graph — Zależności, Cykle i Wąskie Gardła
-                      </h3>
+                        {__t('agent-dependency-graph-zaleznosci-cykle-9s2c73')}</h3>
                     </div>
                     <p className="text-xs text-ink">
-                      Wizualizuje jawne zależności pomiędzy workstreamami, przepływy kontraktów interfejsów oraz aktywne blokery. Automatycznie wykrywa cykle grożące zakleszczeniem oraz wąskie gardła wstrzymujące inne zadania.
-                    </p>
+                      {__t('wizualizuje-jawne-zaleznosci-pomiedzy-workstream-j1rs63')}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-muted-ink">
-                    <span>Ścieżka krytyczna: {selectedProject.dependencyAnalysis.criticalPathIds.length} etapów</span>
-                    <span>· Wąskie gardła: {selectedProject.dependencyAnalysis.bottlenecks.length}</span>
+                    <span>{__t('sciezka-krytyczna-8ywhun')}{' '}{selectedProject.dependencyAnalysis.criticalPathIds.length} {__t('etapow-d0hazj')}</span>
+                    <span>{__t('waskie-gardla-s66syx')}{' '}{selectedProject.dependencyAnalysis.bottlenecks.length}</span>
                     <span
                       className={
                         selectedProject.dependencyAnalysis.hasCycles
@@ -1778,7 +1750,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   <div className="flex items-center gap-2">
                     <FolderLock className="w-4 h-4 text-accent" />
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                      Przydział Agentów &amp; Wyłączne Ścieżki Pracy ({selectedProject.workstreams.length})
+                      {__t('przydzial-agentow-wylaczne-sciezki-pracy-57cwl4')}{selectedProject.workstreams.length})
                     </h3>
                   </div>
                   <button
@@ -1787,8 +1759,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Dodaj agenta / workstream
-                  </button>
+                    {__t('dodaj-agenta-workstream-jol2xt')}{' '}</button>
                 </div>
 
                 {showWsForm && (
@@ -1798,15 +1769,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   >
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-semibold">
-                        {editingWsId ? `Edycja workstreamu (${wsAgentId})` : 'Nowy workstream agenta'}
+                        {editingWsId ? `Edycja workstreamu (${wsAgentId})` : __t('nowy-workstream-agenta-mp1o5t')}
                       </h4>
                       <button
                         type="button"
                         onClick={() => setShowWsForm(false)}
                         className="text-xs text-muted-ink hover:underline cursor-pointer"
                       >
-                        Anuluj
-                      </button>
+                        {__t('anuluj-kr93jw')}</button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1">
@@ -1824,8 +1794,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       </div>
                       <div className="space-y-1">
                         <label htmlFor="ws-agent-name" className="block text-[11px] font-medium">
-                          Nazwa wyświetlana
-                        </label>
+                          {__t('nazwa-wyswietlana-toehsw')}</label>
                         <input
                           id="ws-agent-name"
                           type="text"
@@ -1836,8 +1805,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       </div>
                       <div className="space-y-1">
                         <label htmlFor="ws-role" className="block text-[11px] font-medium">
-                          Rola
-                        </label>
+                          {__t('rola-54118l')}</label>
                         <input
                           id="ws-role"
                           type="text"
@@ -1852,8 +1820,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <label htmlFor="ws-owned" className="block text-[11px] font-medium">
-                          Wyłączne ścieżki zapisu (ownedPaths, oddzielone przecinkiem)
-                        </label>
+                          {__t('wylaczne-sciezki-zapisu-ownedpaths-oddzielone-t731vy')}</label>
                         <input
                           id="ws-owned"
                           type="text"
@@ -1865,8 +1832,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       </div>
                       <div className="space-y-1">
                         <label htmlFor="ws-readonly" className="block text-[11px] font-medium">
-                          Ścieżki tylko do odczytu (readOnlyPaths)
-                        </label>
+                          {__t('sciezki-tylko-do-odczytu-readonlypaths-jfpnab')}</label>
                         <input
                           id="ws-readonly"
                           type="text"
@@ -1881,8 +1847,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="sm:col-span-2 space-y-1">
                         <label htmlFor="ws-goal" className="block text-[11px] font-medium">
-                          Zadanie agenta
-                        </label>
+                          {__t('zadanie-agenta-86svx3')}</label>
                         <input
                           id="ws-goal"
                           type="text"
@@ -1893,15 +1858,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       </div>
                       <div className="space-y-1">
                         <label htmlFor="ws-skill" className="block text-[11px] font-medium">
-                          Opcjonalny Skill MCP
-                        </label>
+                          {__t('opcjonalny-skill-mcp-jqmyub')}</label>
                         <select
                           id="ws-skill"
                           value={wsSkillSlug}
                           onChange={(e) => setWsSkillSlug(e.target.value)}
                           className="w-full px-2.5 py-1.5 text-xs rounded bg-surface border border-line"
                         >
-                          <option value="">(brak — ogólny agent)</option>
+                          <option value="">{__t('brak-ogolny-agent-rli39j')}</option>
                           {skills.map((sk) => (
                             <option key={sk.slug} value={sk.slug}>
                               {sk.name} ({sk.slug})
@@ -1922,10 +1886,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           onChange={(e) => setWsPriority(e.target.value as WorkstreamPriority)}
                           className="w-full px-2.5 py-1.5 text-xs rounded bg-surface border border-line"
                         >
-                          <option value="critical">Krytyczny (nie wstrzymywany)</option>
+                          <option value="critical">{__t('krytyczny-nie-wstrzymywany-5g02mp')}</option>
                           <option value="high">Wysoki</option>
                           <option value="normal">Normalny</option>
-                          <option value="low">Niski (pierwszy do wstrzymania)</option>
+                          <option value="low">{__t('niski-pierwszy-do-wstrzymania-8wnvrx')}</option>
                         </select>
                       </div>
                       <div className="space-y-1 pt-5">
@@ -1939,9 +1903,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </label>
                       </div>
                       <div className="space-y-1">
-                        <span className="block text-[11px] font-medium">Zależy od workstreamów (upstream)</span>
+                        <span className="block text-[11px] font-medium">{__t('zalezy-od-workstreamow-upstream-p2p4ha')}</span>
                         {selectedProject.workstreams.filter((w) => w.id !== editingWsId).length === 0 ? (
-                          <p className="text-[11px] text-muted-ink">Brak innych workstreamów w projekcie.</p>
+                          <p className="text-[11px] text-muted-ink">{__t('brak-innych-workstreamow-w-projekcie-5i0zkg')}</p>
                         ) : (
                           <div className="flex flex-wrap gap-2">
                             {selectedProject.workstreams
@@ -1978,8 +1942,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       disabled={busyKey === 'save-ws'}
                       className="px-3.5 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                     >
-                      Zapisz workstream
-                    </button>
+                      {__t('zapisz-workstream-u7bsob')}</button>
                   </form>
                 )}
 
@@ -2021,7 +1984,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           </div>
 
                           <select
-                            aria-label={`Status dla ${ws.agentId}`}
+                            aria-label={__t('status-dla-0-m1xh9a', { 0: ws.agentId })}
                             value={ws.status}
                             disabled={busyKey === `ws-status:${ws.id}`}
                             onChange={(e) => void handleWorkstreamStatusChange(ws, e.target.value as WorkstreamStatus)}
@@ -2041,8 +2004,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             <span>
                               {ws.governorNote ??
                                 (ws.governorAction === 'paused_by_governor'
-                                  ? 'Wstrzymany przez Global Resource Governor.'
-                                  : 'Priorytet obniżony przez Global Resource Governor.')}
+                                  ? __t('wstrzymany-przez-global-resource-governor-u46zap')
+                                  : __t('priorytet-obnizony-przez-global-resource-9duhlj'))}
                             </span>
                           </div>
                         )}
@@ -2050,8 +2013,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         {usage && (
                           <div className="text-[11px] font-mono tabular-nums text-muted-ink">
                             Zasoby: {usage.tokensUsed.toLocaleString('pl-PL')} tok ·{' '}
-                            {(usage.memoryBytes / 1024).toFixed(1)} KB ({usage.memoryEntries} wpisów pamięci)
-                          </div>
+                            {(usage.memoryBytes / 1024).toFixed(1)} KB ({usage.memoryEntries} {__t('wpisow-pamieci-jsh5o3')}{' '}</div>
                         )}
 
                         <p className="text-xs text-ink leading-relaxed">{ws.goal}</p>
@@ -2059,8 +2021,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="space-y-1.5 text-[11px]">
                           <div>
                             <span className="font-medium text-ok block mb-1">
-                              Wyłączny zapis (ownedPaths):
-                            </span>
+                              {__t('wylaczny-zapis-ownedpaths-9ptaof')}</span>
                             {ws.ownedPaths.length > 0 ? (
                               <div className="flex flex-wrap gap-1.5">
                                 {ws.ownedPaths.map((p) => (
@@ -2073,13 +2034,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 ))}
                               </div>
                             ) : (
-                              <span className="text-muted-ink">Brak zastrzeżonych wzorców</span>
+                              <span className="text-muted-ink">{__t('brak-zastrzezonych-wzorcow-v7ue1k')}</span>
                             )}
                           </div>
 
                           {ws.readOnlyPaths.length > 0 && (
                             <div>
-                              <span className="font-medium text-muted-ink block mb-1">Tylko odczyt (readOnlyPaths):</span>
+                              <span className="font-medium text-muted-ink block mb-1">{__t('tylko-odczyt-readonlypaths-rwktx8')}</span>
                               <div className="flex flex-wrap gap-1.5">
                                 {ws.readOnlyPaths.map((p) => (
                                   <code
@@ -2097,7 +2058,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         {(ws.progressNote || ws.boundSessionId || ws.lastRunId) && (
                           <div className="pt-2 border-t border-line text-[11px] space-y-1">
                             {ws.progressNote && (
-                              <p className="text-ink">Postęp: {ws.progressNote}</p>
+                              <p className="text-ink">{__t('postep-lzgxik')}{' '}{ws.progressNote}</p>
                             )}
                             <div className="flex flex-wrap items-center gap-3 font-mono text-muted-ink">
                               {ws.boundSessionId && (
@@ -2107,7 +2068,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                   className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer"
                                 >
                                   <History className="w-3 h-3" />
-                                  Sesja: {ws.boundSessionId.slice(0, 16)}…
+                                  {__t('sesja-bl52wj')}{' '}{ws.boundSessionId.slice(0, 16)}…
                                 </button>
                               )}
                               {ws.lastRunId && (
@@ -2117,7 +2078,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                   className="inline-flex items-center gap-1 text-ok hover:underline cursor-pointer"
                                 >
                                   <Play className="w-3 h-3" />
-                                  Otwórz Run ({ws.lastRunId.slice(0, 12)})
+                                  {__t('otworz-run-zko7m9')}{ws.lastRunId.slice(0, 12)})
                                 </button>
                               )}
                             </div>
@@ -2134,7 +2095,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                           >
                             <Play className="w-3 h-3" />
-                            {busyKey === `launch:${ws.id}` ? 'Uruchamianie…' : 'Uruchom w Dojo'}
+                            {busyKey === `launch:${ws.id}` ? 'Uruchamianie…' : __t('uruchom-w-dojo-kh0n3j')}
                           </button>
                           <button
                             type="button"
@@ -2167,15 +2128,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             onClick={() => openEditWorkstreamForm(ws)}
                             className="text-ink hover:underline cursor-pointer"
                           >
-                            Edytuj
-                          </button>
+                            {__t('edytuj-3g3i3m')}</button>
                           <button
                             type="button"
                             onClick={() => void handleRemoveWorkstream(ws)}
                             className="text-danger hover:underline cursor-pointer"
                           >
-                            Usuń
-                          </button>
+                            {__t('usun-t27asg')}</button>
                         </div>
                       </div>
                     </article>
@@ -2197,7 +2156,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     }`}
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    Peer Review Planów Zadań &amp; Konflikty Dojo ({(selectedProject.peerReviews ?? []).length})
+                    {__t('peer-review-planow-zadan-konflikty-a34p65')}{(selectedProject.peerReviews ?? []).length})
                   </button>
                   <button
                     type="button"
@@ -2209,7 +2168,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     }`}
                   >
                     <FileCode2 className="w-3.5 h-3.5" />
-                    Kontrakty Interfejsów ({selectedProject.contracts.length})
+                    {__t('kontrakty-interfejsow-94kht8')}{selectedProject.contracts.length})
                   </button>
                   <button
                     type="button"
@@ -2221,7 +2180,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     }`}
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
-                    Magistrala Handoffów ({selectedProject.messages.length}
+                    {__t('magistrala-handoffow-n2ygny')}{selectedProject.messages.length}
                     {unresolvedCount > 0 ? ` · ${unresolvedCount} otwartych` : ''})
                   </button>
                   <button
@@ -2234,7 +2193,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     }`}
                   >
                     <ShieldAlert className="w-3.5 h-3.5" />
-                    Zablokowane Kolizje MCP ({selectedProject.leaseViolations.length})
+                    {__t('zablokowane-kolizje-mcp-n3vn5k')}{selectedProject.leaseViolations.length})
                   </button>
                 </div>
 
@@ -2248,17 +2207,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="space-y-1">
                           <h4 className="text-xs font-semibold flex items-center gap-1.5">
                             <ShieldCheck className="w-3.5 h-3.5 text-accent" />
-                            Zgłoś Plan Zadań Workstreamu do Peer Review
-                          </h4>
+                            {__t('zglos-plan-zadan-workstreamu-do-j96lns')}{' '}</h4>
                           <p className="text-[11px] text-muted-ink">
-                            Przed wykonaniem operacji w Poligonie Dojo inni agenci z zespołu weryfikują logikę kroków oraz brak kolizji ścieżek i kontraktów (`orchestrator_submit_task_plan`).
-                          </p>
+                            {__t('przed-wykonaniem-operacji-w-poligonie-y79wvr')}</p>
                         </div>
 
                         <div className="space-y-1">
                           <label htmlFor="pr-ws-select" className="block text-[11px] font-medium">
-                            Workstream / Agent zgłaszający plan
-                          </label>
+                            {__t('workstream-agent-zglaszajacy-plan-kjfba6')}</label>
                           <select
                             id="pr-ws-select"
                             value={prWorkstreamId || selectedProject.workstreams[0]?.id || ''}
@@ -2284,21 +2240,19 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <div className="sm:col-span-2 space-y-1">
                             <label htmlFor="pr-plan-title" className="block text-[11px] font-medium">
-                              Tytuł planu zadań
-                            </label>
+                              {__t('tytul-planu-zadan-izcsxd')}</label>
                             <input
                               id="pr-plan-title"
                               type="text"
                               value={prPlanTitle}
                               onChange={(e) => setPrPlanTitle(e.target.value)}
-                              placeholder="np. Wdrożenie endpointów REST i schematu SQLite"
+                              placeholder={__t('np-wdrozenie-endpointow-rest-i-gkim8e')}
                               className="w-full px-2.5 py-1.5 text-xs rounded bg-surface border border-line"
                             />
                           </div>
                           <div className="space-y-1">
                             <label htmlFor="pr-req-approvals" className="block text-[11px] font-medium">
-                              Wymagane podpisy
-                            </label>
+                              {__t('wymagane-podpisy-afpyuy')}</label>
                             <input
                               id="pr-req-approvals"
                               type="number"
@@ -2313,22 +2267,20 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                         <div className="space-y-1">
                           <label htmlFor="pr-plan-summary" className="block text-[11px] font-medium">
-                            Podsumowanie i założenia architektoniczne
-                          </label>
+                            {__t('podsumowanie-i-zalozenia-architektoniczne-d1lhyh')}</label>
                           <textarea
                             id="pr-plan-summary"
                             rows={2}
                             value={prPlanSummary}
                             onChange={(e) => setPrPlanSummary(e.target.value)}
-                            placeholder="Cel wykonania w Dojo oraz sposób weryfikacji rezultatu..."
+                            placeholder={__t('cel-wykonania-w-dojo-oraz-vhe6gh')}
                             className="w-full px-2.5 py-1.5 text-xs rounded bg-surface border border-line"
                           />
                         </div>
 
                         <div className="space-y-1">
                           <label htmlFor="pr-target-paths" className="block text-[11px] font-medium">
-                            Planowane ścieżki zapisu w Dojo (sprawdzane pod kątem kolizji)
-                          </label>
+                            {__t('planowane-sciezki-zapisu-w-dojo-2av7l0')}</label>
                           <input
                             id="pr-target-paths"
                             type="text"
@@ -2341,7 +2293,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
 
                         <div className="space-y-1">
                           <label htmlFor="pr-steps-raw" className="block text-[11px] font-medium">
-                            Kroki wykonawcze (1 w linii: <code className="font-mono">Akcja | Narzędzie MCP | Ścieżka | Oczekiwany wynik</code>)
+                            {__t('kroki-wykonawcze-1-w-linii-r3giws')}{' '}<code className="font-mono">{__t('akcja-narzedzie-mcp-sciezka-oczekiwany-f0q2lw')}</code>)
                           </label>
                           <textarea
                             id="pr-steps-raw"
@@ -2358,8 +2310,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           className="w-full px-3.5 py-2 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                         >
                           {busyKey === 'submit-peer-review'
-                            ? 'Analiza konfliktów Dojo i rejestracja…'
-                            : 'Zgłoś plan do Peer Review i uruchom detektor konfliktów Dojo'}
+                            ? __t('analiza-konfliktow-dojo-i-rejestracja-ftuo8q')
+                            : __t('zglos-plan-do-peer-review-akzp88')}
                         </button>
                       </form>
 
@@ -2368,11 +2320,9 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           <div className="p-6 rounded-lg border border-dashed border-line text-center space-y-2">
                             <ShieldCheck className="w-6 h-6 text-muted-ink mx-auto" />
                             <p className="text-xs font-medium text-ink">
-                              Brak zgłoszonych planów zadań do Peer Review w tym projekcie
-                            </p>
+                              {__t('brak-zgloszonych-planow-zadan-do-jsqhd0')}</p>
                             <p className="text-[11px] text-muted-ink max-w-md mx-auto">
-                              Wybierz workstream po lewej stronie lub kliknij „Plan Peer Review” na karcie agenta, aby przesłać plan kroków przed uruchomieniem sesji w Dojo.
-                            </p>
+                              {__t('wybierz-workstream-po-lewej-stronie-jr3ms7')}</p>
                           </div>
                         ) : (
                           (selectedProject.peerReviews ?? []).map((rev) => {
@@ -2411,15 +2361,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                                 : 'border-accent/40 bg-accent/15 text-accent'
                                         }`}
                                       >
-                                        {rev.status.toUpperCase()} ({approvedCount}/{rev.requiredApprovalsCount} podpisów)
-                                      </span>
+                                        {rev.status.toUpperCase()} ({approvedCount}/{rev.requiredApprovalsCount} {__t('podpisow-6wwwfp')}{' '}</span>
                                     </div>
                                     <p className="text-ink mt-1">{rev.planSummary}</p>
                                   </div>
 
                                   <div className="text-right font-mono text-[11px]">
                                     <div className="font-semibold text-accent">
-                                      Jakość logiki: {rev.logicQualityScorePct}%
+                                      {__t('jakosc-logiki-mbkrd9')}{' '}{rev.logicQualityScorePct}%
                                     </div>
                                     <div className="text-[10px] text-muted-ink">
                                       Plan SHA-256: {rev.planSha256.slice(0, 12)}…
@@ -2442,7 +2391,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                   <div className="p-3 rounded border border-warn bg-warn-soft/70 space-y-1.5">
                                     <div className="font-semibold text-[11px] text-warn flex items-center gap-1.5">
                                       <ShieldAlert className="w-3.5 h-3.5" />
-                                      Detektor Konfliktów Dojo przed wykonaniem ({rev.detectedConflicts.length}):
+                                      {__t('detektor-konfliktow-dojo-przed-wykonaniem-ag7qxk')}{rev.detectedConflicts.length}):
                                     </div>
                                     {rev.detectedConflicts.map((c) => (
                                       <div key={c.id} className="text-[11px] space-y-0.5 pl-2 border-l-2 border-warn">
@@ -2458,8 +2407,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                   </div>
                                 ) : (
                                   <div className="p-2 rounded border border-ok-soft bg-ok-soft/40 text-[11px] text-ok">
-                                    ✓ Brak kolizji ścieżek zapisu ani konfliktów równoległych planów w Poligonie Dojo.
-                                  </div>
+                                    {__t('brak-kolizji-sciezek-zapisu-ani-ro3tnb')}</div>
                                 )}
 
                                 {/* Proposed Steps */}
@@ -2481,7 +2429,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                           <span>{st.action}</span>
                                         </div>
                                         <span className="text-[10px] font-mono text-muted-ink">
-                                          cel: {st.expectedOutcome}
+                                          {__t('cel-4qyytv')}{' '}{st.expectedOutcome}
                                         </span>
                                       </div>
                                     ))}
@@ -2559,7 +2507,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                             [rev.id]: e.target.value,
                                           }))
                                         }
-                                        placeholder="Komentarz weryfikacyjny recenzenta (np. brak kolizji ścieżek, zatwierdzam logikę)…"
+                                        placeholder={__t('komentarz-weryfikacyjny-recenzenta-np-brak-xfh700')}
                                         className="w-full px-2.5 py-1 text-[11px] rounded bg-surface border border-line"
                                       />
                                     </div>
@@ -2577,8 +2525,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                           }))
                                         }
                                       />
-                                      Auto-rozwiąż kolizje ścieżek przy zatwierdzeniu (przenieś kolidujące do readOnly)
-                                    </label>
+                                      {__t('auto-rozwiaz-kolizje-sciezek-przy-oqnjgk')}{' '}</label>
 
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <button
@@ -2587,8 +2534,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'approved')}
                                         className="px-2.5 py-1 text-[11px] font-medium rounded bg-ok hover:bg-ok text-on-accent disabled:opacity-50 cursor-pointer"
                                       >
-                                        Podpisz i Zatwierdź (Approve SHA-256)
-                                      </button>
+                                        {__t('podpisz-i-zatwierdz-approve-sha-b3kkwt')}</button>
                                       <button
                                         type="button"
                                         disabled={busyKey === `signoff:${rev.id}`}
@@ -2603,8 +2549,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                         onClick={() => void handleSignOffTaskPlanReview(rev, 'rejected')}
                                         className="px-2.5 py-1 text-[11px] rounded border border-danger text-danger hover:bg-danger/10 disabled:opacity-50 cursor-pointer"
                                       >
-                                        Odrzuć
-                                      </button>
+                                        {__t('odrzuc-ygdgqm')}</button>
                                     </div>
                                   </div>
                                 </div>
@@ -2619,11 +2564,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   {collabTab === 'contracts' && (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                       <form onSubmit={(e) => void handlePublishContract(e)} className="lg:col-span-5 space-y-3">
-                        <h4 className="text-xs font-semibold">Opublikuj kontrakt / specyfikację dla zespołu</h4>
+                        <h4 className="text-xs font-semibold">{__t('opublikuj-kontrakt-specyfikacje-dla-zespolu-sbgmbd')}</h4>
                         <div className="space-y-1">
                           <label htmlFor="ctr-name" className="block text-[11px] font-medium">
-                            Nazwa kontraktu
-                          </label>
+                            {__t('nazwa-kontraktu-h2cm9j')}</label>
                           <input
                             id="ctr-name"
                             type="text"
@@ -2648,14 +2592,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               <option value="api_schema">API Schema</option>
                               <option value="types_interface">Types Interface</option>
                               <option value="file_ready">File Ready</option>
-                              <option value="test_gate">Test Gate</option>
+                              <option value="test_gate">{__t('test-gate-rs8lo8')}</option>
                               <option value="constraint">Constraint</option>
                             </select>
                           </div>
                           <div className="space-y-1">
                             <label htmlFor="ctr-status" className="block text-[11px] font-medium">
-                              Status
-                            </label>
+                              {__t('status-03pd73')}</label>
                             <select
                               id="ctr-status"
                               value={ctrStatus}
@@ -2672,8 +2615,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
                             <label htmlFor="ctr-owner" className="block text-[11px] font-medium">
-                              Właściciel (Agent ID)
-                            </label>
+                              {__t('wlasciciel-agent-id-gc34m2')}</label>
                             <input
                               id="ctr-owner"
                               type="text"
@@ -2697,15 +2639,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
                         <div className="space-y-1">
                           <label htmlFor="ctr-summary" className="block text-[11px] font-medium">
-                            Treść kontraktu (zapisywana też do MCP Memory)
-                          </label>
+                            {__t('tresc-kontraktu-zapisywana-tez-do-4v0qt6')}</label>
                           <textarea
                             id="ctr-summary"
                             rows={3}
                             required
                             value={ctrSummary}
                             onChange={(e) => setCtrSummary(e.target.value)}
-                            placeholder="POST /api/orders -> { id: string, status: 'queued' }..."
+                            placeholder={__t('post-api-orders-id-string-ohesma')}
                             className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-raised border border-line"
                           />
                         </div>
@@ -2721,9 +2662,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       <div className="lg:col-span-7 space-y-2.5">
                         {selectedProject.contracts.length === 0 ? (
                           <p className="text-xs text-muted-ink">
-                            Brak opublikowanych kontraktów. Agenci mogą publikować je sami narzędziem{' '}
-                            <code className="font-mono">orchestrator_publish_contract</code> lub możesz je dodać obok.
-                          </p>
+                            {__t('brak-opublikowanych-kontraktow-agenci-moga-8q3sau')}{' '}
+                            <code className="font-mono">orchestrator_publish_contract</code> {__t('lub-mozesz-je-dodac-obok-g3ibdz')}{' '}</p>
                         ) : (
                           selectedProject.contracts.map((c) => (
                             <div
@@ -2757,7 +2697,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                   {collabTab === 'messages' && (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                       <form onSubmit={(e) => void handlePostMessage(e)} className="lg:col-span-5 space-y-3">
-                        <h4 className="text-xs font-semibold">Wyślij dyrektywę lub handoff do agentów</h4>
+                        <h4 className="text-xs font-semibold">{__t('wyslij-dyrektywe-lub-handoff-do-7kt6r2')}</h4>
                         <div className="grid grid-cols-3 gap-2">
                           <div className="space-y-1">
                             <label htmlFor="msg-from" className="block text-[11px] font-medium">
@@ -2797,14 +2737,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               <option value="handoff">Handoff</option>
                               <option value="request_access">Request access</option>
                               <option value="blocker">Blocker</option>
-                              <option value="status_update">Status update</option>
+                              <option value="status_update">{__t('status-update-ipow6k')}</option>
                             </select>
                           </div>
                         </div>
                         <div className="space-y-1">
                           <label htmlFor="msg-paths" className="block text-[11px] font-medium">
-                            Powiązane ścieżki (opcjonalnie)
-                          </label>
+                            {__t('powiazane-sciezki-opcjonalnie-bp7cqe')}</label>
                           <input
                             id="msg-paths"
                             type="text"
@@ -2816,8 +2755,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         </div>
                         <div className="space-y-1">
                           <label htmlFor="msg-content" className="block text-[11px] font-medium">
-                            Treść wiadomości
-                          </label>
+                            {__t('tresc-wiadomosci-l2qcbf')}</label>
                           <textarea
                             id="msg-content"
                             rows={3}
@@ -2832,8 +2770,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           disabled={busyKey === 'post-message'}
                           className="px-3.5 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:opacity-50 cursor-pointer"
                         >
-                          Wyślij na magistralę
-                        </button>
+                          {__t('wyslij-na-magistrale-nr8nlp')}</button>
                       </form>
 
                       <div className="lg:col-span-7 space-y-2.5 max-h-[420px] overflow-y-auto">
@@ -2855,7 +2792,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             <p className="text-ink">{m.content}</p>
                             {m.relatedPaths.length > 0 && (
                               <p className="text-[11px] font-mono text-muted-ink">
-                                Ścieżki: {m.relatedPaths.join(', ')}
+                                {__t('sciezki-qszlu6')}{' '}{m.relatedPaths.join(', ')}
                               </p>
                             )}
                             {!m.resolved && (
@@ -2866,8 +2803,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                   onClick={() => void handleResolveMessage(m.id, false)}
                                   className="px-2.5 py-1 text-[11px] rounded border border-line hover:bg-raised cursor-pointer"
                                 >
-                                  Oznacz jako obsłużone
-                                </button>
+                                  {__t('oznacz-jako-obsluzone-rzjz74')}</button>
                                 {m.kind === 'request_access' && m.relatedPaths.length > 0 && (
                                   <button
                                     type="button"
@@ -2875,8 +2811,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                     onClick={() => void handleResolveMessage(m.id, true)}
                                     className="px-2.5 py-1 text-[11px] font-medium rounded bg-ok hover:bg-ok text-on-accent cursor-pointer"
                                   >
-                                    Przyznaj dostęp i przenieś własność ścieżek
-                                  </button>
+                                    {__t('przyznaj-dostep-i-przenies-wlasnosc-23u5dl')}</button>
                                 )}
                               </div>
                             )}
@@ -2895,7 +2830,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <div className="space-y-2.5">
                       {selectedProject.leaseViolations.length === 0 ? (
                         <p className="text-xs text-muted-ink">
-                          Brak zablokowanych prób naruszenia własności ścieżek. Gdy inny agent spróbuje zmodyfikować plik należący do cudzego workstreamu (<code className="font-mono">fs_write / fs_edit / fs_delete</code>), operacja zostanie tu zatrzymana i zalogowana.
+                          {__t('brak-zablokowanych-prob-naruszenia-wlasnosci-jmxdwc')}<code className="font-mono">fs_write / fs_edit / fs_delete</code>), operacja zostanie tu zatrzymana i zalogowana.
                         </p>
                       ) : (
                         selectedProject.leaseViolations.map((col) => (
@@ -2911,7 +2846,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             </div>
                             <p className="text-ink">{col.resolutionHint}</p>
                             <p className="text-[10px] font-mono text-muted-ink">
-                              Sesja sprawcy: {col.actorSessionId} · Właściciel blokady: {col.ownerAgentId}
+                              {__t('sesja-sprawcy-prd5cy')}{' '}{col.actorSessionId} {__t('wlasciciel-blokady-7c5e3k')}{' '}{col.ownerAgentId}
                             </p>
                           </div>
                         ))

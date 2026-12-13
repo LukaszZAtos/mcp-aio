@@ -214,3 +214,44 @@ What this proof does not cover: jsdom has no layout engine, so these dumps show
 text and node counts, not pixel width. Horizontal overflow at 375 px is still
 unverified for every batch; it needs a real browser. No screenshot exists for
 batch 2 or 3 for the same reason.
+
+## Batch 4 - the four biggest routes, 0.1.38
+
+Same harness, same rules: `npx tsx scripts/i18n-render.mts` with the console on
+`127.0.0.1:3003`, language English. Measured in this build:
+
+```
+I18N keys pl=2064 en=2064 missing 0
+I18N dead keys=0
+I18N polish_words_in_english=0
+I18N backlog=6670 letters in 52 of 88 files
+```
+
+| Dump | Route | Width | Nodes | Polish letters | Polish lines | Polish words |
+| --- | --- | --- | --- | --- | --- | --- |
+| `render-project-orchestrator-en-1440.txt` | Project orchestrator | 1440 | 128 | 0 | 0 | 0 |
+| `render-project-orchestrator-en-375.txt` | Project orchestrator | 375 | 128 | 0 | 0 | 0 |
+| `render-cost-attribution-en-1440.txt` | Cost attribution | 1440 | 447 | 0 | 0 | 0 |
+| `render-cost-attribution-en-375.txt` | Cost attribution | 375 | 447 | 0 | 0 | 0 |
+| `render-knowledge-vault-en-1440.txt` | Knowledge vault | 1440 | 122 | 0 | 0 | 0 |
+| `render-knowledge-vault-en-375.txt` | Knowledge vault | 375 | 122 | 0 | 0 | 0 |
+| `render-batch-runner-en-1440.txt` | Batch runner | 1440 | 104 | 0 | 0 | 0 |
+| `render-batch-runner-en-375.txt` | Batch runner | 375 | 104 | 0 | 0 | 0 |
+| `render-mcp-fleet-en-1440.txt` | MCP fleet overview | 1440 | 823 | 0 | 0 | 0 |
+| `render-mcp-fleet-en-375.txt` | MCP fleet overview | 375 | 823 | 0 | 0 | 0 |
+| `render-mcp-fleet-modal-en-1440.txt` | MCP fleet, audit export dialog | 1440 | 1 dialog | 0 | - | 0 |
+
+The Polish-word counter matters as much as the letter counter: several leftovers in
+this batch had no diacritics ("Serwer MCP", "Szablony startowe", "Konsensus 1.
+rundy"), so the letter count alone reported zero while Polish text was still on
+screen.
+
+Attempt at a layout-capable check, this turn: the Playwright chromium download
+succeeded (`chromium_headless_shell-1148`), but the binary cannot start here —
+`error while loading shared libraries: libglib-2.0.so.0`. Installing the system
+packages needs root and is outside this session, so overflow is still not measured.
+
+Defensive change instead: `src/index.css` now sets `overflow-wrap: break-word` on
+the body, and every wide table on these routes already sits in an
+`overflow-x-auto` container, so a long English label wraps or scrolls sideways
+inside its own box rather than pushing the page wider.
