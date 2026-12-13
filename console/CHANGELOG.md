@@ -21,7 +21,7 @@ Notable changes to the operator console in `console/`. The format follows
   fails on any overflow, on Polish that comes back to a route that read clean,
   and on a Polish total above `docs/proof-i18n/widths-budget.json`.
 - **Polish without diacritics is counted by word, not by letter.** The run reports
-  5836 Polish letters on 31 English routes; seven routes read clean. The Polish
+  5840 Polish letters on 31 English routes; seven routes read clean. The Polish
   that is left is the batch 7 work list plus the filter labels of `DojoRunsView` and
   the blackboard line of `AgentCoordinationHubView`.
 - **Fixes the measurement forced.** `overflow-wrap: anywhere` on the body (the old

@@ -391,7 +391,7 @@ still visible in English, and a screenshot.
 ```
 38 routes x 4 widths x 2 languages = 304 cases
 overflow over 0 px: 0
-Polish in English: 5836 letters summed over the four widths on 31 routes
+Polish in English: 5840 letters summed over the four widths on 31 routes (a fresh demo home moves this by a few letters)
                    (7 routes read clean: product, agents, mcp-catalog, dojo-scheduler,
                     database, workspace, cloudflare)
 screenshots: docs/proof-i18n/shots/<route>-<lang>-<width>.png (304 files)

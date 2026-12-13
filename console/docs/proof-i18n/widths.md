@@ -13,10 +13,10 @@ npx tsx scripts/i18n-widths.mts
 `winowajca` (the culprit) is the widest element that crosses the right edge and
 that no scroll container clips.
 
-Run of 2026-12-13T15:33:40.139Z: 38 routes x 375/768/1440/2560 px x en/pl in Chromium 141.0.7390.37.
+Run of 2026-12-13T15:48:24.480Z: 38 routes x 375/768/1440/2560 px x en/pl in Chromium 141.0.7390.37.
 
 Overflow: **0** of 304 measurements read over 0 px.
-Polish in English: **5836** letters on 31 routes (7 routes read clean).
+Polish in English: **5840** letters on 31 routes (7 routes read clean).
 
 | Trasa | Szerokość | Język | Overflow px | Winowajca |
 | --- | ---: | --- | ---: | --- |
@@ -344,7 +344,7 @@ Polish in English: **5836** letters on 31 routes (7 routes read clean).
 | `database` | 0 | 0 |
 | `dojo` | 4 | 2 |
 | `dojo-scheduler` | 0 | 0 |
-| `git` | 2 | 0 |
+| `git` | 3 | 2 |
 | `graph` | 19 | 2 |
 | `health` | 83 | 2 |
 | `heatmap` | 143 | 2 |
