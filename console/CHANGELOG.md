@@ -38,13 +38,20 @@ Notable changes to the operator console in `console/`. The format follows
 - **`docs/i18n-backlog.json` shrank from 4 449 letters in 41 files to 14 letters in
   one file** — Polish words the prompt optimiser matches inside an operator's own
   prompt, which are analysis data and not product text.
-- **Delivered green on `2eeeae7`.** CI run 49151431066: 11 of 11 jobs success,
-  `Console widths` and `Real Chromium` included. Lighthouse run 49151430929:
-  success with the budget unchanged, home page 96/100/100/100 and 404 page
-  98/100/100/100 on https://mcp-aio.freebuff.site/. The width gate on that commit:
-  304 cases, 0 overflow, 0 Polish words and 0 letters on 38 of 38 routes in
-  English. The built console measured 100 on all four categories locally (FCP
-  0.7 s, TBT 0 ms, 466 KiB).
+- **Delivered green on `ca5d57d`.** CI run 49153557688: 11 of 11 jobs success,
+  `Console widths` and `Real Chromium` included, and the width job logged
+  `Width proof passed: no overflow, no new Polish in English.` with 304
+  screenshots. Lighthouse run 49153557610: success with the budget unchanged,
+  home page 97/100/100/100 and 404 page 99/100/100/100 on
+  https://mcp-aio.freebuff.site/ (FCP 1.0 s, LCP 1.0 s, TBT 0 ms, 499 KiB). The
+  gate on the product tree: 304 cases, 0 overflow, 0 Polish words and 0 letters
+  on 38 of 38 routes in English. The built console measured 100 on all four
+  categories locally (FCP 0.7 s, TBT 0 ms, 466 KiB).
+- **The browser jobs survive a broken apt source.** On 2026-12-13
+  `packages.microsoft.com` answered 403 on the `Console widths` runner, and one
+  unreachable source stops the apt run that `playwright install --with-deps`
+  needs. Both browser jobs now drop that source and retry the install three
+  times. The gate and the budget are untouched.
 
 ## 0.1.43 - 2026-12-13
 

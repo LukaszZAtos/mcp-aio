@@ -1658,10 +1658,11 @@ assets. Lighthouse on the production build (desktop preset) reads performance
 100, accessibility 100, best practices 100, SEO 100, first contentful paint 0.7 s
 and total blocking time 0 ms.
 
-Delivery state, measured on `2eeeae7`: CI run 49151431066 has 11 of 11 jobs
-green (`Console widths` and `Real Chromium` included), Lighthouse run
-49151430929 passes with the budget unchanged (home page 96/100/100/100, 404 page
-98/100/100/100), and the width gate on that commit reads 304 cases with 0
+Delivery state, measured on `ca5d57d`: CI run 49153557688 has 11 of 11 jobs
+green (`Console widths` and `Real Chromium` included, the width job logs
+`Width proof passed: no overflow, no new Polish in English.`), Lighthouse run
+49153557610 passes with the budget unchanged (home page 97/100/100/100, 404 page
+99/100/100/100), and the gate on the product tree reads 304 cases with 0
 overflow and 0 Polish words and 0 letters on 38 of 38 routes in English.
 
 Full guide: `docs/i18n.md`.

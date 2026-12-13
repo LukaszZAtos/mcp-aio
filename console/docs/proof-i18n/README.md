@@ -2,20 +2,22 @@
 
 What was measured, with which numbers, and what is still open.
 
-## Delivery state, measured on `2eeeae7`
+## Delivery state, measured on `ca5d57d`
 
 | Check | Result |
 | --- | --- |
-| `main` | `2eeeae7463dd3b2d986a34f930d50bfa13cf5516` |
-| CI run [49151431066](https://github.com/LukaszZAtos/mcp-aio/actions/runs/49151431066) | 11 of 11 jobs success: `Console widths`, `Real Chromium`, Node 18/20/22/24, `Documentation claims`, `Operator console`, `Real Docker`, `Root site`, `Packed tarball`, `MCP Registry entry` |
-| Lighthouse run [49151430929](https://github.com/LukaszZAtos/mcp-aio/actions/runs/49151430929) | success with the budget unchanged (performance 0.95, accessibility 1, best practices 1, SEO 1): home page 96/100/100/100, 404 page 98/100/100/100 |
-| Home page, Lighthouse | FCP 1.0 s, LCP 1.1 s, TBT 0 ms, CLS 0.006, 498 KiB over the wire |
-| Width gate on that commit | 304 cases, 0 overflow over 0 px, 0 Polish words and 0 letters on 38 of 38 routes in English |
+| Commit measured | `ca5d57d737c4278e9829ad843d3b4b1db0903b84` |
+| CI run [49153557688](https://github.com/LukaszZAtos/mcp-aio/actions/runs/49153557688) | 11 of 11 jobs success: `Console widths`, `Real Chromium`, Node 20/22/24, `Documentation claims`, `Operator console`, `Real Docker`, `Root site`, `Packed tarball`, `MCP Registry entry` |
+| `Console widths` on that run | `Width proof passed: no overflow, no new Polish in English.` 304 screenshots uploaded |
+| Lighthouse run [49153557610](https://github.com/LukaszZAtos/mcp-aio/actions/runs/49153557610) | success with the budget unchanged (performance 0.95, accessibility 1, best practices 1, SEO 1): home page 97/100/100/100, 404 page 99/100/100/100 |
+| Home page, Lighthouse | FCP 1.0 s, LCP 1.0 s, TBT 0 ms, CLS 0.006, 499 KiB over the wire |
+| Width gate, run again on the product tree | 304 cases, 0 overflow over 0 px, 0 Polish words and 0 letters on 38 of 38 routes in English |
 | Built console, local Lighthouse | performance 100, accessibility 100, best practices 100, SEO 100 (FCP 0.7 s, TBT 0 ms, 466 KiB) |
 
-The gate command was `npx tsx scripts/i18n-widths.mts` on the built console from
-that commit. The `Console widths` job runs the same command, so its number and
-this number are the same number.
+The gate command is `npx tsx scripts/i18n-widths.mts` on the built console. The
+`Console widths` job runs the same command on every push, so the row above and
+the job log are the same check. Commits after `ca5d57d` change this
+documentation only, never the console bundle, so the numbers still hold.
 
 ## 1. Catalogs and the guard
 
