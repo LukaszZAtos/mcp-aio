@@ -1,0 +1,42 @@
+name: Site images
+
+# The page shows real captures from console/docs. A clone that lacks one of them
+# would build a page whose figure hides itself, so the built page would differ
+# from the deployed one. This job builds the site and fails when the build refers
+# to an image that is not in dist/client.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/**'
+      - 'index.html'
+      - 'package.json'
+      - 'bun.lock'
+      - 'vite.config.ts'
+      - '.github/workflows/site-images.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: site-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    name: Every image in the build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install exactly what the lockfile records
+        run: bun install --frozen-lockfile
+      - name: Build
+        run: bun run build
+      - name: Every referenced image exists in dist
+        run: bun run check:images
