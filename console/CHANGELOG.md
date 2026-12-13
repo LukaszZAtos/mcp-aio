@@ -7,22 +7,22 @@ Notable changes to the operator console in `console/`. The format follows
 
 ### axe reads zero on every route, in all eight palettes
 
-The accessibility engine found 45 failing nodes on 38 routes in the default
-palette, and 97 more once the other seven palettes were measured. Every one is
-now fixed at its source, and `AXE_THEME=all npx tsx scripts/axe-scan.mts` reports
-**0 violations** on 38 routes in each of the eight palettes, with no rule
-filtered and no route skipped.
+The same script measured at `1e5ff81` and on this release: **667 failing nodes**
+on 38 routes across the eight palettes (53 in the default phosphor palette), and
+**0** after the change. `AXE_THEME=all npx tsx scripts/axe-scan.mts` scans every
+route in every palette, with no rule filtered and no route skipped. Per rule, per
+palette and per route: `docs/proof-ui/axe-per-route.md`.
 
 | Rule | Before | After | Fix at the source |
 | --- | ---: | ---: | --- |
-| `color-contrast` | 109 | 0 | a hue is no longer written on its own tint, tinted plates are opaque and drawn from the deep surface, and a disabled control greys its hue instead of fading below 4.5:1 |
-| `label` | 18 | 0 | every input and textarea names itself with the label beside it |
-| `select-name` | 9 | 0 | every select has an `aria-label`; 7 new catalog keys name the rest |
-| `landmark-unique` | 8 | 0 | a layout column was an unnamed second `<aside>`; the panels are plain `<div>` and the rail is the one complementary landmark |
-| `scrollable-region-focusable` | 5 | 0 | every table scroller takes focus, so the keyboard can scroll it sideways |
-| `label-content-name-mismatch` | 3 | 0 | a chart node and a physics button carried a sentence that differed from the text they painted; the name now comes from that text |
-| `nested-interactive` | 1 | 0 | the memory graph and the routing chart are groups, not images |
-| `heading-order` | 1 | 0 | a section heading is an `h2`, not an `h3` |
+| `color-contrast` | 249 | 0 | a hue is no longer written on its own tint, tinted plates are opaque and drawn from the deep surface, and a disabled control greys its hue instead of fading below 4.5:1 |
+| `label` | 140 | 0 | every input and textarea names itself with the label beside it |
+| `select-name` | 78 | 0 | every select has an `aria-label`; 7 new catalog keys name the rest |
+| `landmark-unique` | 64 | 0 | a layout column was an unnamed second `<aside>`; the panels are plain `<div>` and the rail is the one complementary landmark |
+| `scrollable-region-focusable` | 40 | 0 | every table scroller takes focus, so the keyboard can scroll it sideways |
+| `label-content-name-mismatch` | 73 | 0 | a chart node and a physics button carried a sentence that differed from the text they painted; the name now comes from that text |
+| `nested-interactive` | 15 | 0 | the memory graph and the routing chart are groups, not images |
+| `heading-order` | 8 | 0 | a section heading is an `h2`, not an `h3` |
 
 Two structural rules in `src/index.css` carry the colour work: a tinted plate is
 opaque and mixed from the deep surface, so nested plates stop compounding into

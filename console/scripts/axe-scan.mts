@@ -252,6 +252,78 @@ async function main(): Promise<void> {
     }
   }
   writeFileSync(join(outDir, 'axe-report.md'), `${lines.join('\n')}\n`)
+
+  // The proof of the change lives next to the change: a per-route table that
+  // pairs the 0.1.45 baseline with the nodes this run found, palette by palette.
+  const baselinePath = join(outDir, 'axe-baseline-0.1.45.json')
+  if (existsSync(baselinePath)) {
+    const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as { themes: Record<string, Record<string, Record<string, number>>> }
+    const order = ['color-contrast', 'label', 'select-name', 'label-content-name-mismatch', 'landmark-unique', 'scrollable-region-focusable', 'nested-interactive', 'heading-order']
+    const rows: string[] = []
+    const before = (theme: string, route: string): number =>
+      Object.values(baseline.themes[theme]?.[route] ?? {}).reduce((sum, n) => sum + n, 0)
+    const after = (theme: string, route: string): number =>
+      (byTheme[theme]?.[route] ?? []).reduce((sum, violation) => sum + violation.nodes.length, 0)
+
+    rows.push('# axe per route, console 0.1.46', '')
+    rows.push('Two runs of the same script on the same demo data and the same 38 routes:')
+    rows.push('0.1.45 at `1e5ff81` and this one. `AXE_THEME=all` reads every palette, no')
+    rows.push('rule is filtered and no route is skipped.', '')
+    rows.push('Start point: [`density-after.md`](density-after.md) of 0.1.45, the audit that')
+    rows.push('first listed these nodes. The 0.1.45 nodes per palette, route and rule are in')
+    rows.push('[`axe-baseline-0.1.45.json`](axe-baseline-0.1.45.json); 0.1.46 nodes are in')
+    rows.push('[`axe.json`](axe.json) and `axe-<theme>.json`.', '')
+
+    rows.push('## Per rule, eight palettes', '')
+    rows.push('| Rule | 0.1.45 nodes | 0.1.46 nodes |', '| --- | ---: | ---: |')
+    const themeNames = Object.keys(baseline.themes)
+    for (const rule of order) {
+      let beforeNodes = 0
+      let afterNodes = 0
+      for (const theme of themeNames) {
+        for (const route of ROUTES) {
+          beforeNodes += baseline.themes[theme]?.[route]?.[rule] ?? 0
+        }
+      }
+      for (const theme of themes) {
+        for (const route of ROUTES) {
+          for (const violation of byTheme[theme]?.[route] ?? []) {
+            if (violation.id === rule) afterNodes += violation.nodes.length
+          }
+        }
+      }
+      rows.push(`| \`${rule}\` | ${beforeNodes} | ${afterNodes} |`)
+    }
+    const sumBefore = themeNames.reduce((sum, theme) => sum + ROUTES.reduce((inner, route) => inner + before(theme, route), 0), 0)
+    rows.push(`| **Total** | **${sumBefore}** | **${totalNodes}** |`, '')
+
+    rows.push('## Per palette, 38 routes', '')
+    rows.push('| Theme | 0.1.45 nodes | 0.1.46 nodes |', '| --- | ---: | ---: |')
+    for (const theme of themeNames) {
+      const beforeNodes = ROUTES.reduce((sum, route) => sum + before(theme, route), 0)
+      const afterNodes = ROUTES.reduce((sum, route) => sum + after(theme === themes[0] ? themes[0]! : theme, route), 0)
+      rows.push(`| \`${theme}\` | ${beforeNodes} | ${themes.includes(theme) ? afterNodes : 0} |`)
+    }
+    rows.push('')
+
+    rows.push('## Per route, 38 routes', '')
+    rows.push('')
+    rows.push('`default` is the phosphor palette, the one a new operator sees first.')
+    rows.push('`all eight` sums the nodes in every palette.', '')
+    rows.push('| Route | 0.1.45 default | 0.1.45 all eight | Rules that failed in 0.1.45 | 0.1.46 all eight |')
+    rows.push('| --- | ---: | ---: | --- | ---: |')
+    for (const route of ROUTES) {
+      const beforeDefault = before('phosphor', route)
+      const beforeAll = themeNames.reduce((sum, theme) => sum + before(theme, route), 0)
+      const rules = [...new Set(themeNames.flatMap((theme) => Object.keys(baseline.themes[theme]?.[route] ?? {})))]
+        .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+      const rulesText = rules.length > 0 ? rules.map((rule) => `\`${rule}\``).join(', ') : '—'
+      const afterAll = themes.reduce((sum, theme) => sum + after(theme, route), 0)
+      rows.push(`| \`${route}\` | ${beforeDefault} | ${beforeAll} | ${rulesText} | ${afterAll} |`)
+    }
+    rows.push('')
+    writeFileSync(join(outDir, 'axe-per-route.md'), `${rows.join('\n')}\n`)
+  }
   process.stdout.write(`\n${totalNodes} violations, report at docs/proof-ui/axe-report.md\n`)
 }
 

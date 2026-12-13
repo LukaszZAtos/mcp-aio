@@ -1,0 +1,832 @@
+{
+ "note": "Measured on 1e5ff81 (console 0.1.45) with scripts/axe-scan.mts, AXE_THEME=all, same demo data. Route -> rule -> failing nodes.",
+ "themes": {
+  "contrast": {
+   "overview": {},
+   "product": {},
+   "agent-efficiency": {
+    "color-contrast": 2,
+    "label": 4
+   },
+   "agent-setup": {
+    "color-contrast": 3,
+    "label": 4,
+    "select-name": 2
+   },
+   "agents": {},
+   "inference": {},
+   "workflows": {
+    "label-content-name-mismatch": 6,
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "prompts": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "mcp-catalog": {},
+   "mcp-fleet": {
+    "scrollable-region-focusable": 1
+   },
+   "dojo": {
+    "color-contrast": 1
+   },
+   "brainstorming": {
+    "color-contrast": 1
+   },
+   "coordination-hub": {},
+   "orchestrator": {
+    "color-contrast": 6
+   },
+   "collaboration": {
+    "color-contrast": 1
+   },
+   "interaction-log": {},
+   "dojo-scheduler": {},
+   "timeline": {},
+   "batches": {
+    "color-contrast": 1,
+    "landmark-unique": 1
+   },
+   "approvals": {
+    "color-contrast": 1
+   },
+   "sandboxes": {
+    "label": 1,
+    "select-name": 1
+   },
+   "git": {},
+   "database": {},
+   "automations": {},
+   "skills": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "skill-matrix": {
+    "scrollable-region-focusable": 1
+   },
+   "training": {},
+   "heatmap": {
+    "label-content-name-mismatch": 2,
+    "landmark-unique": 1
+   },
+   "health": {},
+   "reflections": {
+    "landmark-unique": 1
+   },
+   "graph": {
+    "label-content-name-mismatch": 2
+   },
+   "memory-fusion": {
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "workspace": {
+    "heading-order": 1,
+    "select-name": 1
+   },
+   "cloudflare": {
+    "landmark-unique": 1
+   },
+   "access": {
+    "select-name": 1
+   },
+   "optimization-journal": {},
+   "cost-attribution": {
+    "label": 9,
+    "scrollable-region-focusable": 1,
+    "select-name": 4
+   },
+   "knowledge-vault": {
+    "select-name": 1
+   }
+  },
+  "graphite": {
+   "overview": {},
+   "product": {},
+   "agent-efficiency": {
+    "color-contrast": 2,
+    "label": 4
+   },
+   "agent-setup": {
+    "color-contrast": 3,
+    "label": 4,
+    "select-name": 2
+   },
+   "agents": {},
+   "inference": {},
+   "workflows": {
+    "label-content-name-mismatch": 6,
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "prompts": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "mcp-catalog": {},
+   "mcp-fleet": {
+    "scrollable-region-focusable": 1
+   },
+   "dojo": {
+    "color-contrast": 1
+   },
+   "brainstorming": {
+    "color-contrast": 1
+   },
+   "coordination-hub": {},
+   "orchestrator": {
+    "color-contrast": 6
+   },
+   "collaboration": {
+    "color-contrast": 1
+   },
+   "interaction-log": {},
+   "dojo-scheduler": {},
+   "timeline": {},
+   "batches": {
+    "color-contrast": 1,
+    "landmark-unique": 1
+   },
+   "approvals": {
+    "color-contrast": 1
+   },
+   "sandboxes": {
+    "label": 1,
+    "select-name": 1
+   },
+   "git": {},
+   "database": {},
+   "automations": {},
+   "skills": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "skill-matrix": {
+    "scrollable-region-focusable": 1
+   },
+   "training": {},
+   "heatmap": {
+    "label-content-name-mismatch": 2,
+    "landmark-unique": 1
+   },
+   "health": {},
+   "reflections": {
+    "landmark-unique": 1
+   },
+   "graph": {
+    "label-content-name-mismatch": 2
+   },
+   "memory-fusion": {
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "workspace": {
+    "heading-order": 1,
+    "select-name": 1
+   },
+   "cloudflare": {
+    "landmark-unique": 1
+   },
+   "access": {
+    "select-name": 1
+   },
+   "optimization-journal": {},
+   "cost-attribution": {
+    "label": 9,
+    "scrollable-region-focusable": 1,
+    "select-name": 4
+   },
+   "knowledge-vault": {
+    "select-name": 1
+   }
+  },
+  "nord": {
+   "overview": {},
+   "product": {},
+   "agent-efficiency": {
+    "color-contrast": 2,
+    "label": 4
+   },
+   "agent-setup": {
+    "color-contrast": 3,
+    "label": 4,
+    "select-name": 2
+   },
+   "agents": {},
+   "inference": {},
+   "workflows": {
+    "color-contrast": 11,
+    "label-content-name-mismatch": 6,
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "prompts": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "mcp-catalog": {},
+   "mcp-fleet": {
+    "color-contrast": 24,
+    "scrollable-region-focusable": 1
+   },
+   "dojo": {
+    "color-contrast": 7
+   },
+   "brainstorming": {
+    "color-contrast": 3
+   },
+   "coordination-hub": {
+    "color-contrast": 9
+   },
+   "orchestrator": {
+    "color-contrast": 6
+   },
+   "collaboration": {
+    "color-contrast": 1
+   },
+   "interaction-log": {},
+   "dojo-scheduler": {},
+   "timeline": {},
+   "batches": {
+    "color-contrast": 1,
+    "landmark-unique": 1
+   },
+   "approvals": {
+    "color-contrast": 1
+   },
+   "sandboxes": {
+    "label": 1,
+    "select-name": 1
+   },
+   "git": {
+    "color-contrast": 2
+   },
+   "database": {},
+   "automations": {},
+   "skills": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "skill-matrix": {
+    "scrollable-region-focusable": 1
+   },
+   "training": {
+    "color-contrast": 4
+   },
+   "heatmap": {
+    "label-content-name-mismatch": 2,
+    "landmark-unique": 1
+   },
+   "health": {},
+   "reflections": {
+    "landmark-unique": 1
+   },
+   "graph": {
+    "label-content-name-mismatch": 2
+   },
+   "memory-fusion": {
+    "color-contrast": 1,
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "workspace": {
+    "heading-order": 1,
+    "select-name": 1
+   },
+   "cloudflare": {
+    "landmark-unique": 1
+   },
+   "access": {
+    "color-contrast": 4,
+    "select-name": 1
+   },
+   "optimization-journal": {},
+   "cost-attribution": {
+    "color-contrast": 1,
+    "label": 9,
+    "scrollable-region-focusable": 1,
+    "select-name": 4
+   },
+   "knowledge-vault": {
+    "select-name": 1
+   }
+  },
+  "paper": {
+   "overview": {},
+   "product": {
+    "color-contrast": 1
+   },
+   "agent-efficiency": {
+    "color-contrast": 2,
+    "label": 4
+   },
+   "agent-setup": {
+    "color-contrast": 3,
+    "label": 4,
+    "select-name": 2
+   },
+   "agents": {},
+   "inference": {},
+   "workflows": {
+    "label-content-name-mismatch": 6,
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "prompts": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "mcp-catalog": {},
+   "mcp-fleet": {
+    "scrollable-region-focusable": 1
+   },
+   "dojo": {
+    "color-contrast": 2
+   },
+   "brainstorming": {
+    "color-contrast": 1
+   },
+   "coordination-hub": {},
+   "orchestrator": {
+    "color-contrast": 6
+   },
+   "collaboration": {
+    "color-contrast": 1
+   },
+   "interaction-log": {},
+   "dojo-scheduler": {},
+   "timeline": {},
+   "batches": {
+    "color-contrast": 1,
+    "landmark-unique": 1
+   },
+   "approvals": {
+    "color-contrast": 1
+   },
+   "sandboxes": {
+    "label": 1,
+    "select-name": 1
+   },
+   "git": {},
+   "database": {},
+   "automations": {},
+   "skills": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "skill-matrix": {
+    "scrollable-region-focusable": 1
+   },
+   "training": {},
+   "heatmap": {
+    "label-content-name-mismatch": 2,
+    "landmark-unique": 1
+   },
+   "health": {},
+   "reflections": {
+    "landmark-unique": 1
+   },
+   "graph": {
+    "label-content-name-mismatch": 2
+   },
+   "memory-fusion": {
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "workspace": {
+    "heading-order": 1,
+    "select-name": 1
+   },
+   "cloudflare": {
+    "landmark-unique": 1
+   },
+   "access": {
+    "select-name": 1
+   },
+   "optimization-journal": {},
+   "cost-attribution": {
+    "color-contrast": 3,
+    "label": 9,
+    "scrollable-region-focusable": 1,
+    "select-name": 4
+   },
+   "knowledge-vault": {
+    "select-name": 1
+   }
+  },
+  "pastel": {
+   "overview": {},
+   "product": {},
+   "agent-efficiency": {
+    "color-contrast": 2,
+    "label": 4
+   },
+   "agent-setup": {
+    "color-contrast": 3,
+    "label": 4,
+    "select-name": 2
+   },
+   "agents": {},
+   "inference": {},
+   "workflows": {
+    "label-content-name-mismatch": 6,
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "prompts": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "mcp-catalog": {},
+   "mcp-fleet": {
+    "scrollable-region-focusable": 1
+   },
+   "dojo": {
+    "color-contrast": 1
+   },
+   "brainstorming": {
+    "color-contrast": 1
+   },
+   "coordination-hub": {},
+   "orchestrator": {
+    "color-contrast": 6
+   },
+   "collaboration": {
+    "color-contrast": 1
+   },
+   "interaction-log": {},
+   "dojo-scheduler": {},
+   "timeline": {},
+   "batches": {
+    "color-contrast": 1,
+    "landmark-unique": 1
+   },
+   "approvals": {
+    "color-contrast": 1
+   },
+   "sandboxes": {
+    "label": 1,
+    "select-name": 1
+   },
+   "git": {
+    "color-contrast": 2
+   },
+   "database": {},
+   "automations": {},
+   "skills": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "skill-matrix": {
+    "scrollable-region-focusable": 1
+   },
+   "training": {},
+   "heatmap": {
+    "label-content-name-mismatch": 2,
+    "landmark-unique": 1
+   },
+   "health": {},
+   "reflections": {
+    "landmark-unique": 1
+   },
+   "graph": {
+    "label-content-name-mismatch": 2
+   },
+   "memory-fusion": {
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "workspace": {
+    "heading-order": 1,
+    "select-name": 1
+   },
+   "cloudflare": {
+    "landmark-unique": 1
+   },
+   "access": {
+    "select-name": 1
+   },
+   "optimization-journal": {},
+   "cost-attribution": {
+    "color-contrast": 8,
+    "label": 9,
+    "scrollable-region-focusable": 1,
+    "select-name": 4
+   },
+   "knowledge-vault": {
+    "select-name": 1
+   }
+  },
+  "phosphor": {
+   "overview": {},
+   "product": {},
+   "agent-efficiency": {
+    "color-contrast": 2,
+    "label": 4
+   },
+   "agent-setup": {},
+   "agents": {},
+   "inference": {},
+   "workflows": {
+    "landmark-unique": 1
+   },
+   "prompts": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "mcp-catalog": {},
+   "mcp-fleet": {
+    "scrollable-region-focusable": 1
+   },
+   "dojo": {
+    "color-contrast": 1
+   },
+   "brainstorming": {
+    "color-contrast": 1
+   },
+   "coordination-hub": {},
+   "orchestrator": {
+    "color-contrast": 6
+   },
+   "collaboration": {
+    "color-contrast": 1
+   },
+   "interaction-log": {},
+   "dojo-scheduler": {},
+   "timeline": {},
+   "batches": {
+    "color-contrast": 1,
+    "landmark-unique": 1
+   },
+   "approvals": {
+    "color-contrast": 1
+   },
+   "sandboxes": {
+    "label": 1,
+    "select-name": 1
+   },
+   "git": {},
+   "database": {},
+   "automations": {},
+   "skills": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "skill-matrix": {
+    "scrollable-region-focusable": 1
+   },
+   "training": {},
+   "heatmap": {
+    "label-content-name-mismatch": 2,
+    "landmark-unique": 1
+   },
+   "health": {},
+   "reflections": {
+    "landmark-unique": 1
+   },
+   "graph": {
+    "label-content-name-mismatch": 1
+   },
+   "memory-fusion": {
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "workspace": {
+    "heading-order": 1,
+    "select-name": 1
+   },
+   "cloudflare": {
+    "landmark-unique": 1
+   },
+   "access": {
+    "select-name": 1
+   },
+   "optimization-journal": {},
+   "cost-attribution": {
+    "label": 9,
+    "scrollable-region-focusable": 1,
+    "select-name": 4
+   },
+   "knowledge-vault": {
+    "select-name": 1
+   }
+  },
+  "sand": {
+   "overview": {},
+   "product": {
+    "color-contrast": 3
+   },
+   "agent-efficiency": {
+    "color-contrast": 2,
+    "label": 4
+   },
+   "agent-setup": {
+    "color-contrast": 3,
+    "label": 4,
+    "select-name": 2
+   },
+   "agents": {},
+   "inference": {},
+   "workflows": {
+    "label-content-name-mismatch": 6,
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "prompts": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "mcp-catalog": {},
+   "mcp-fleet": {
+    "scrollable-region-focusable": 1
+   },
+   "dojo": {
+    "color-contrast": 2
+   },
+   "brainstorming": {
+    "color-contrast": 1
+   },
+   "coordination-hub": {},
+   "orchestrator": {
+    "color-contrast": 6
+   },
+   "collaboration": {
+    "color-contrast": 1
+   },
+   "interaction-log": {},
+   "dojo-scheduler": {},
+   "timeline": {},
+   "batches": {
+    "color-contrast": 1,
+    "landmark-unique": 1
+   },
+   "approvals": {
+    "color-contrast": 1
+   },
+   "sandboxes": {
+    "label": 1,
+    "select-name": 1
+   },
+   "git": {
+    "color-contrast": 2
+   },
+   "database": {},
+   "automations": {},
+   "skills": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "skill-matrix": {
+    "scrollable-region-focusable": 1
+   },
+   "training": {},
+   "heatmap": {
+    "label-content-name-mismatch": 2,
+    "landmark-unique": 1
+   },
+   "health": {},
+   "reflections": {
+    "landmark-unique": 1
+   },
+   "graph": {
+    "label-content-name-mismatch": 2
+   },
+   "memory-fusion": {
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "workspace": {
+    "heading-order": 1,
+    "select-name": 1
+   },
+   "cloudflare": {
+    "landmark-unique": 1
+   },
+   "access": {
+    "select-name": 1
+   },
+   "optimization-journal": {},
+   "cost-attribution": {
+    "color-contrast": 10,
+    "label": 9,
+    "scrollable-region-focusable": 1,
+    "select-name": 4
+   },
+   "knowledge-vault": {
+    "select-name": 1
+   }
+  },
+  "solarized": {
+   "overview": {},
+   "product": {
+    "color-contrast": 1
+   },
+   "agent-efficiency": {
+    "color-contrast": 2,
+    "label": 4
+   },
+   "agent-setup": {
+    "color-contrast": 3,
+    "label": 4,
+    "select-name": 2
+   },
+   "agents": {},
+   "inference": {},
+   "workflows": {
+    "color-contrast": 1,
+    "label-content-name-mismatch": 6,
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "prompts": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "mcp-catalog": {},
+   "mcp-fleet": {
+    "color-contrast": 2,
+    "scrollable-region-focusable": 1
+   },
+   "dojo": {
+    "color-contrast": 7
+   },
+   "brainstorming": {
+    "color-contrast": 1
+   },
+   "coordination-hub": {
+    "color-contrast": 9
+   },
+   "orchestrator": {
+    "color-contrast": 6
+   },
+   "collaboration": {
+    "color-contrast": 1
+   },
+   "interaction-log": {},
+   "dojo-scheduler": {},
+   "timeline": {},
+   "batches": {
+    "color-contrast": 1,
+    "landmark-unique": 1
+   },
+   "approvals": {
+    "color-contrast": 1
+   },
+   "sandboxes": {
+    "label": 1,
+    "select-name": 1
+   },
+   "git": {
+    "color-contrast": 2
+   },
+   "database": {},
+   "automations": {},
+   "skills": {
+    "landmark-unique": 1,
+    "scrollable-region-focusable": 1
+   },
+   "skill-matrix": {
+    "scrollable-region-focusable": 1
+   },
+   "training": {
+    "color-contrast": 1
+   },
+   "heatmap": {
+    "label-content-name-mismatch": 2,
+    "landmark-unique": 1
+   },
+   "health": {},
+   "reflections": {
+    "landmark-unique": 1
+   },
+   "graph": {
+    "label-content-name-mismatch": 2
+   },
+   "memory-fusion": {
+    "landmark-unique": 1,
+    "nested-interactive": 1
+   },
+   "workspace": {
+    "heading-order": 1,
+    "select-name": 1
+   },
+   "cloudflare": {
+    "landmark-unique": 1
+   },
+   "access": {
+    "select-name": 1
+   },
+   "optimization-journal": {},
+   "cost-attribution": {
+    "color-contrast": 7,
+    "label": 9,
+    "scrollable-region-focusable": 1,
+    "select-name": 4
+   },
+   "knowledge-vault": {
+    "select-name": 1
+   }
+  }
+ }
+}

@@ -55,7 +55,7 @@ reads as a headline.
 | Gate | Before | After |
 | --- | ---: | ---: |
 | Tab stops with a visible focus ring | 406 of 406 | **421 of 421** |
-| axe violations on 38 routes | 48 | **0** |
+| axe violations on 38 routes, eight palettes | 667 | **0** |
 | axe `color-contrast` nodes on Overview, all 8 themes | 0 | **0** |
 
 The 8 theme rows run `axe.run` with `color-contrast` on the Overview page in
@@ -66,35 +66,37 @@ read zero, and so does the full scan on all 38 routes.
 
 `npx tsx scripts/axe-scan.mts` boots the built console, signs in and scans every
 route with the full axe rule set. `AXE_THEME=all` reads all eight palettes in one
-run. No rule is filtered and no route is skipped. Output:
-[`axe-report.md`](axe-report.md), raw nodes in [`axe.json`](axe.json) and one
-`axe-<theme>.json` per palette.
+run. No rule is filtered and no route is skipped.
 
-The 0.1.45 audit read the default palette and listed 45 nodes in eight rules.
-Reading the other seven palettes with the same code found 97 more failing nodes,
-all of them `color-contrast`. Both counts are now zero:
+Outputs: [`axe-report.md`](axe-report.md) (the run), [`axe-per-route.md`](axe-per-route.md)
+(before and after, per rule, per palette and per route), [`axe.json`](axe.json) and
+one `axe-<theme>.json` per palette (the 0.1.46 nodes), and
+[`axe-baseline-0.1.45.json`](axe-baseline-0.1.45.json) (the 0.1.45 nodes, measured
+at `1e5ff81` with the same script and data). Start point:
+[`density-after.md`](density-after.md).
 
-| Rule | 0.1.45 (default palette) | 0.1.46 (eight palettes) | Fix at the source |
+| Rule | 0.1.45 nodes | 0.1.46 nodes | Fix at the source |
 | --- | ---: | ---: | --- |
-| `label` | 18 | 0 | each field names itself with the label beside it |
-| `color-contrast` | 12 | 0 | a hue on its own tint no longer sets the words; tinted plates are opaque and drawn from the deep surface; two hues moved one step |
-| `select-name` | 9 | 0 | every select has an `aria-label`; 7 new catalog keys name the rest |
-| `landmark-unique` | 8 | 0 | a layout column is no longer a second `<aside>`; the rail is the one landmark |
-| `scrollable-region-focusable` | 5 | 0 | table scrollers take focus so the keyboard can scroll them |
-| `label-content-name-mismatch` | 3 | 0 | the name of a chart node or a physics button is the text it paints |
-| `nested-interactive` | 1 | 0 | the memory graph and the routing chart are groups, not images |
-| `heading-order` | 1 | 0 | a section heading is an `h2` |
+| `color-contrast` | 249 | 0 | a hue is no longer written on its own tint, tinted plates are opaque and drawn from the deep surface, and a disabled control greys its hue instead of fading below 4.5:1 |
+| `label` | 140 | 0 | each field names itself with the label beside it |
+| `select-name` | 78 | 0 | every select has an `aria-label`; 7 new catalog keys name the rest |
+| `label-content-name-mismatch` | 73 | 0 | the name of a chart node or a physics button is the text it paints |
+| `landmark-unique` | 64 | 0 | a layout column is no longer a second `<aside>`; the rail is the one landmark |
+| `scrollable-region-focusable` | 40 | 0 | table scrollers take focus so the keyboard can scroll them |
+| `nested-interactive` | 15 | 0 | the memory graph and the routing chart are groups, not images |
+| `heading-order` | 8 | 0 | a section heading is an `h2` |
+| **Total** | **667** | **0** | |
 
-| Theme | Contrast nodes before the colour pass | After |
+| Theme | 0.1.45 nodes | 0.1.46 nodes |
 | --- | ---: | ---: |
-| phosphor | 0 | 0 |
-| paper | 7 | 0 |
-| graphite | 0 | 0 |
-| sand | 14 | 0 |
-| nord | 48 | 0 |
-| contrast | 0 | 0 |
-| solarized | 19 | 0 |
-| pastel | 9 | 0 |
+| phosphor | 53 | 0 |
+| paper | 75 | 0 |
+| graphite | 70 | 0 |
+| sand | 86 | 0 |
+| nord | 134 | 0 |
+| contrast | 70 | 0 |
+| solarized | 99 | 0 |
+| pastel | 80 | 0 |
 
 Two rules in `src/index.css` carry the palette work, and both are structural, not
 exceptions:

@@ -1672,3 +1672,85 @@ type tokens on the same build) and `npx tsx scripts/axe-scan.mts` for the full
 accessibility scan. Since 0.1.46 axe reports zero violations on all 38 routes.
 
 Full guide: `docs/i18n.md`.
+
+## 27. Accessibility scan and release deploy (0.1.46)
+
+### Skan axe na 38 trasach i 8 motywach
+
+```sh
+cd console
+npm run build
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+```
+
+Jedno polecenie przechodzi 38 tras w każdej z 8 palet. Bez `AXE_THEME` skan
+czyta tylko `phosphor`, a `AXE_THEME=nord` (dowolna nazwa motywu) tylko tę jedną
+paletę. Reguły nie są filtrowane, trasy nie są pomijane.
+
+Co zostaje w `docs/proof-ui/`:
+
+| Plik | Co zawiera |
+| --- | --- |
+| `axe-report.md` | przebieg: liczba tras, węzłów i reguł oraz tabela motywów |
+| `axe-per-route.md` | przed/po per reguła, per paleta i per trasa (38 wierszy) |
+| `axe.json`, `axe-<motyw>.json` | surowe węzły 0.1.46 (0 przy zdanym skanie) |
+| `axe-baseline-0.1.45.json` | węzły 0.1.45 zmierzone tym samym skryptem |
+
+Bramka jest zdana, gdy ostatnia linia brzmi `0 violations`, a `axe-per-route.md`
+ma w kolumnie `0.1.46` same zera. Skan nie daje zielonego/fałszywego wyniku:
+każdy węzeł jest wypisany z selektorem i powodem.
+
+Skan nie wymaga sieci ani sekretów. Wymaga buildu (`npm run build`) i przeglądarki
+Chromium w `node_modules`.
+
+### Deploy strony na żywej instancji
+
+Deploy jest **ręczny**. Workflow `CI` buduje i testuje, `Distribution` publikuje
+tarball, obraz i akcję, ale strony nie wdraża — `main` nie jest połączony z
+Cloudflare Workers Builds, więc nowy commit nie zmienia `https://mcp.zielu.uk/`
+sam z siebie.
+
+Sekrety (Settings → Project settings → Secrets, nigdy do pliku czy commita):
+
+| Sekret | Uprawnienie |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Workers Scripts: Edit |
+| `CLOUDFLARE_ACCOUNT_ID` | identyfikator konta, bez uprawnień |
+
+Przebieg:
+
+```sh
+cd console
+npm run build                     # dist/client + dist/retro_terminal
+export CLOUDFLARE_API_TOKEN=...   # z sekretów, nie z pliku
+export CLOUDFLARE_ACCOUNT_ID=...
+npx wrangler whoami               # musi wypisać konto, nie "not authenticated"
+npx wrangler deploy --config ../wrangler.jsonc
+```
+
+### Jak sprawdzić, że poprawki są na żywo
+
+1. Odczytaj hash arkusza stylów z serwera i porównaj z lokalnym buildem:
+
+   ```sh
+   curl -s https://mcp.zielu.uk/ | grep -o 'assets/index-[^"]*\.css'
+   ls console/dist/assets/index-*.css
+   ```
+
+   Hash musi być ten sam. Stara wersja to inny plik, np. `index-ISlxakmj.css`.
+
+2. Sprawdź, że w arkuszu jest nowa reguła płytki (0.1.46):
+
+   ```sh
+   curl -s https://mcp.zielu.uk/assets/<hash>.css \
+     | grep -c 'color-mix(in srgb, var(--success) 10%, var(--bg-deep))'
+   ```
+
+   Wynik `1` znaczy, że bundle zawiera poprawki kolorów.
+
+3. Otwórz konsolę, przełącz motyw (`THEME`) i sprawdź, że etykiety pól i chipy
+   statusów są czytelne. Pełny dowód to ten sam skan na wdrożonym buildzie:
+   `AXE_THEME=all npx tsx scripts/axe-scan.mts` na `dist/` z tej wersji.
+
+Bez `CLOUDFLARE_API_TOKEN` deploy się nie wykona: `npx wrangler whoami` odpowiada
+`You are not authenticated`. To jedyny znany bloker wydania.
