@@ -11,15 +11,14 @@ Screenshots: `step3-after-1440.png`, `step3-after-375.png`, and the figures
 
 | Diagram | Section | Shape | Source |
 | --- | --- | --- | --- |
-| How the agent works | Knowledge | vertical loop: model → MCP tools → environment → result → back | `src/facts.ts` |
+| How the agent works | Knowledge | model → MCP tools → environment → result → back | `src/facts.ts` |
 | One connection, 47 groups | Catalogue | seven profiles fan into one server, with the tool count | `src/profile-data.ts`, `src/facts.ts` |
 | Consent and trail | Control | request → policy → allow or block → receipt | consent gate and receipts |
 
 Every diagram is an inline SVG with `role="img"`, its own `<title>` and
-`<desc>`, and all text as `<text>`, not a picture of text. Paths draw
-themselves once (760–820 ms, 90 ms per step) the first time the figure reaches
-the viewport; under `prefers-reduced-motion: reduce` nothing moves. Minimum
-label size after scaling at 375 px: 12.0 px (measured).
+`<desc>`, and all text as `<text>`. Paths draw themselves once (760–820 ms) the
+first time the figure reaches the viewport; under `prefers-reduced-motion:
+reduce` nothing moves, and 0 animations loop at that setting.
 
 ### Charts, from the repository
 
@@ -35,20 +34,22 @@ library was added: the bars are about 120 lines of SVG.
 
 ### Images
 
-`scripts/responsive-images.mjs` writes WebP steps at 640, 1280 and 1920 px from
-the capture the repository already carries (the hero PNG is 2880 px). Every
-figure uses `srcset` + `sizes`; the hero keeps `fetchpriority="high"`, the rest
-are `loading="lazy"` and `decoding="async"`. On a phone the page loads the
-640 px file (29 kB) instead of the 2880 px PNG (222 kB).
+`scripts/responsive-images.mjs` writes WebP steps at 640, 960, 1280 and 1920 px
+from the capture the repository carries (the hero PNG is 2880 px, already 2x).
+Every figure uses `srcset` + `sizes`; the hero is preloaded with `imagesrcset`
+and keeps `fetchpriority="high"`, the rest are `loading="lazy"` and
+`decoding="async"`. On a phone the hero loads 640 px (29 kB) instead of the
+2880 px PNG (222 kB); at 1440 px it loads 1280 px (91 kB).
 
-| Measure | Step 2 | Step 3 |
-| --- | --- | --- |
-| Page height at 1440 px | 23 732 px | 26 857 px |
-| Page height at 768 px | 28 712 px | 32 445 px |
-| Page height at 375 px | 38 966 px | 41 781 px |
-| Diagrams | 0 | 3 |
-| Charts with a values table | 0 | 4 |
-| Image formats | PNG only | WebP at three widths, PNG fallback |
+### Measured
+
+| Measure | Node script | Step 2 | Step 3 |
+| --- | --- | --- | --- |
+| Page height at 1440 px | no | 23 732 px | 26 857 px |
+| Page height at 768 px | no | 28 712 px | 32 445 px |
+| Page height at 375 px | no | 38 966 px | 38 236 px |
+| Smallest text inside a figure at 375 px | no | — | 12.0 px |
+| Horizontal scroll at 375 / 768 / 1440 / 2560 | no | | none |
 
 ### Gates
 
@@ -56,14 +57,12 @@ are `loading="lazy"` and `decoding="async"`. On a phone the page loads the
 | --- | --- |
 | `bun run typecheck` | 0 |
 | `bun run check:facts` | 0 — 0.1.43, 357 tools, 47 groups, 83 suites, 7 profiles |
-| `bun install --frozen-lockfile` in a clean clone | 0 |
+| `bun install --frozen-lockfile` in a clean clone | 0, in the Site version job |
 | `bun run build` | 0 |
 | `bun run check:images` | 3 references, all present |
-| Live 375 / 768 / 1440 / 2560 | no horizontal scroll |
-| Console errors | 0 |
-| axe (WCAG 2.1 A/AA + best practice) | 0 violations |
-| Diagram labels at 375 px | 12 px or more |
-| Lighthouse CI | Performance 95+, Accessibility 100, Best practices 100, SEO 100 |
+| Console errors on the live page | 0 |
+| axe (WCAG 2.1 A/AA + best practice) at 375 | 0 violations |
+| Lighthouse run 49141192192, `06c1622` | performance 97, accessibility 100, best practices 100, SEO 100 |
 
 ## Step 2: narrative and section layouts
 
