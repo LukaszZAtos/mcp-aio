@@ -22,6 +22,21 @@ export function App() {
     document.title = title ? `${title} | ${BRAND.name}` : `${BRAND.name}: ${BRAND.tagline}`
   }, [title])
 
+  /*
+    The canonical link and og:url follow the route. A 404 that claims to be `/`
+    is a lie to a crawler, and Lighthouse says so.
+  */
+  useEffect(() => {
+    const url = `${window.location.origin}${path === '/' ? '/' : path}`
+    for (const [selector, attr, value] of [
+      ['link[rel="canonical"]', 'href', url],
+      ['meta[property="og:url"]', 'content', url],
+    ] as const) {
+      const el = document.querySelector(selector)
+      if (el) el.setAttribute(attr, value)
+    }
+  }, [path])
+
   useEffect(() => {
     const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
     scrollToHash(hash, !!target)
