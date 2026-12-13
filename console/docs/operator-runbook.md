@@ -1506,3 +1506,49 @@ A fresh instance on a temporary home answered `/api/health`, `env_overview`,
 `memory_set` and `memory_list` through a real MCP client, and `verify:docs`
 exited 0 on the same tree. The run is in `console/docs/proof-docs-contract/`:
 `mcp-proof.json` (five checks) and `verify-docs.txt` (the checker output).
+
+## 24. Distribution: tarball, image, action (0.1.29)
+
+The product ships in three shapes, and each shape is checked by a machine:
+
+- **npm tarball** from `agent-env-mcp-server/`: `npm ci && npm run build && npm pack`.
+  `prepack` rebuilds `dist/` (JavaScript, maps and `.d.ts` types), `files` limits
+  the archive to `dist/`, `docs/`, README, CHANGELOG, LICENSE and
+  `mcp.example.json`. The upload is 263 files and 534 kB packed, 2.2 MB
+  unpacked; no `node_modules`, `proof/`, `.agent-env` or `.env` is inside.
+  `npm publish --dry-run` passes without a token. A global install from the
+  archive answers `--version` (agent-env 0.2.0) and a real MCP `initialize` +
+  `tools/list` probe (88 tools), run with
+  `node scripts/probe-mcp.mjs agent-env-mcp`.
+- **Container image** from the root `Dockerfile`: build stage on `node:22-alpine`,
+  runtime stage with production dependencies only, `node` user, `/data` volume
+  for `AGENT_ENV_HOME`, dashboard on `0.0.0.0:4319`, healthcheck on
+  `GET /api/health`. `hadolint Dockerfile` is clean. This workspace has no Docker
+  daemon and no root, so nothing was built here: the build, the run, the health
+  call and the MCP probe run in the `Container image` job on GitHub's Ubuntu
+  runner, and the first push to `main` pushes `ghcr.io/lukaszzatos/mcp-aio`
+  tagged with the commit SHA and `latest` using `GITHUB_TOKEN`.
+- **Composite action** at `.github/actions/agent-env/action.yml`: installs the
+  server (npm version or local tarball), starts the dashboard with `token`,
+  waits for `/api/health`, exports `AGENT_ENV_HOME`, `AGENT_ENV_UI_TOKEN`,
+  `AGENT_ENV_UI_HOST` and `AGENT_ENV_UI_PORT`, and runs the MCP handshake.
+  The `Composite action` job uses it from the packed tarball, so the example and
+  the proof are the same path.
+
+The workflow is `.github/workflows/distribution.yml`, with three jobs:
+`npm tarball`, `Composite action` and `Container image`. The first two run on
+every push and pull request; the image job runs only on `main`, because it
+pushes to a registry and should never publish from a pull request.
+
+Full description: `docs/distribution.md`. What only the owner can do is listed
+there too: the npm release, the official MCP registry entry, ghcr visibility and
+the macOS/Windows runners.
+
+### Live proof (0.1.29)
+
+A fresh console on a temporary `AGENT_ENV_HOME` answered `/api/health`, then
+`env_overview`, `memory_set` and `memory_list` through a real MCP client after a
+restart. The files are in `console/docs/proof-distribution/`: `live.json` (the
+five checks and the restart), `npm-package.txt` (pack, install and probe output),
+`docker-lint.txt` (hadolint on the Dockerfile) and `verify-docs.txt` (the
+documentation contract on the same tree).

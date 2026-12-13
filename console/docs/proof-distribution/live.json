@@ -1,0 +1,36 @@
+{
+  "at": "2026-12-13T01:07:58.497Z",
+  "base": "http://127.0.0.1:3000",
+  "home": "/tmp/b5-live",
+  "restarted": true,
+  "health_before_restart": 200,
+  "health_after_restart": 200,
+  "run_after_restart": true,
+  "checks": [
+    {
+      "name": "health is green",
+      "ok": true,
+      "detail": "{\"ok\":true,\"name\":\"mcp-aio\",\"version\":\"0.6.0\",\"geminiConfigured\":false,\"aiConfigured\":false,\"defaultProviderId\":\"gemini\"}"
+    },
+    {
+      "name": "env_overview answers",
+      "ok": true,
+      "detail": "0.6.0"
+    },
+    {
+      "name": "tool groups are exposed",
+      "ok": true,
+      "detail": "47"
+    },
+    {
+      "name": "memory write works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "memory read-back finds the note",
+      "ok": true,
+      "detail": "count=1"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+name: agent-env MCP server
+description: Install the agent-env MCP server, start its dashboard with an operator token, and prove it answers a real MCP client.
+author: mcp-aio
+
+branding:
+  icon: terminal
+  color: green
+
+inputs:
+  version:
+    description: npm version of agent-env-mcp-server to install. Ignored when `tarball` is set.
+    required: false
+    default: '0.2.0'
+  tarball:
+    description: Path to a local .tgz package, used instead of the npm registry.
+    required: false
+    default: ''
+  home:
+    description: Directory for AGENT_ENV_HOME. Defaults to $RUNNER_TEMP/agent-env-home.
+    required: false
+    default: ''
+  token:
+    description: Dashboard admin token (AGENT_ENV_UI_TOKEN). Pass a repository secret.
+    required: true
+  port:
+    description: Dashboard port on 127.0.0.1.
+    required: false
+    default: '4319'
+
+outputs:
+  version:
+    description: Version the installed binary reports.
+    value: ${{ steps.start.outputs.version }}
+  url:
+    description: Dashboard URL that answered /api/health.
+    value: ${{ steps.start.outputs.url }}
+  home:
+    description: Absolute AGENT_ENV_HOME used by the server.
+    value: ${{ steps.start.outputs.home }}
+
+runs:
+  using: composite
+  steps:
+    - name: Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: '22'
+
+    - name: Install the server
+      shell: bash
+      env:
+        INPUT_TARBALL: ${{ inputs.tarball }}
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [ -n "$INPUT_TARBALL" ]; then
+          npm install --global "$INPUT_TARBALL"
+        else
+          npm install --global "agent-env-mcp-server@$INPUT_VERSION"
+        fi
+
+    - name: Start the server
+      id: start
+      shell: bash
+      env:
+        INPUT_HOME: ${{ inputs.home }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_PORT: ${{ inputs.port }}
+      run: |
+        set -euo pipefail
+        home="${INPUT_HOME:-$RUNNER_TEMP/agent-env-home}"
+        mkdir -p "$home"
+        echo "AGENT_ENV_HOME=$home" >> "$GITHUB_ENV"
+        echo "AGENT_ENV_UI_TOKEN=$INPUT_TOKEN" >> "$GITHUB_ENV"
+        echo "AGENT_ENV_UI_HOST=127.0.0.1" >> "$GITHUB_ENV"
+        echo "AGENT_ENV_UI_PORT=$INPUT_PORT" >> "$GITHUB_ENV"
+        nohup agent-env-mcp --ui --host 127.0.0.1 --port "$INPUT_PORT" \
+          > "$home/server.log" 2>&1 &
+        echo "$!" > "$home/server.pid"
+        url="http://127.0.0.1:$INPUT_PORT"
+        ready=0
+        for _ in $(seq 1 30); do
+          if curl -fsS "$url/api/health" > /dev/null; then ready=1; break; fi
+          sleep 1
+        done
+        if [ "$ready" -ne 1 ]; then
+          echo "The dashboard did not answer $url/api/health" >&2
+          tail -n 50 "$home/server.log" >&2 || true
+          exit 1
+        fi
+        version="$(agent-env-mcp --version)"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "url=$url" >> "$GITHUB_OUTPUT"
+        echo "home=$home" >> "$GITHUB_OUTPUT"
+        echo "agent-env is running at $url ($version)"
+
+    - name: MCP handshake
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/probe-mcp.mjs" agent-env-mcp

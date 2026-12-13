@@ -13,21 +13,20 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and the 2026
 **Not on npm yet.** `agent-env-mcp-server` 0.2.0 is packed and tested, but the registry has no such release, so every `npx agent-env-mcp-server …` line answers `E404` today. The block below runs the same server from this repository and marks which half works now; after the release is published the `npx` lines work as written, nothing is installed globally, and `npx` fetches the package into its cache and runs the command you asked for.
 
 ```sh
-# today, from this repository: the checkout route
-cd agent-env-mcp-server
-npm ci
-npm run build
-node dist/index.js --version          # agent-env 0.2.0
-node dist/index.js --check            # what this machine can actually run
-node dist/index.js --ui               # dashboard on http://127.0.0.1:4319
-
-# after the npm release is published (0.2.0 is packed and tested, not on npm)
-npx agent-env-mcp-server --version    # agent-env 0.2.0
-npx agent-env-mcp-server --check      # what this machine can actually run
-npx agent-env-mcp-server --ui         # dashboard on http://127.0.0.1:4319
+npm install --global agent-env-mcp-server   # after the npm release is published
+agent-env-mcp --version                     # agent-env 0.2.0
+agent-env-mcp --check                       # what this machine can actually run
 ```
 
-The package declares a single executable, `agent-env-mcp`, so `npx agent-env-mcp-server` runs it once published. A host starts the same server without a path, with an npm release:
+`agent-env-mcp --ui` starts the dashboard on http://127.0.0.1:4319.
+
+**Not on npm yet.** `agent-env-mcp-server` 0.2.0 is built, packed and tested,
+but the registry has no release, so `npm view agent-env-mcp-server version`
+answers `E404` today. Until then the same three commands work from a checkout:
+`cd agent-env-mcp-server && npm ci && npm run build`, then
+`node dist/index.js --version`, `--check` and `--ui`. A global install from the
+packed archive is proven in CI, and the owner's publish path is in
+[releasing](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/releasing.md).
 
 ```json
 {

@@ -15,6 +15,7 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "sourceMap": true,
+    "declaration": true,
     "types": ["node"]
   },
   "include": ["src/**/*"]

@@ -3,6 +3,42 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.29 - 2026-12-13
+
+### Distribution: a tarball, an image and an action
+
+- **The npm archive is release-shaped.** `tsc` now emits `.d.ts` declarations,
+  so `dist/` carries JavaScript, source maps and types. `npm pack` from
+  `agent-env-mcp-server/` produces 263 files (534 kB packed, 2.2 MB unpacked)
+  with `dist/`, README, CHANGELOG, LICENSE, `mcp.example.json` and `docs/`, and
+  no `node_modules`, `proof/` screenshots, `.agent-env` state or `.env` file.
+  `npm publish --dry-run` passes. A global install from that archive answers
+  `--version` (agent-env 0.2.0), `--help`, and a real MCP `initialize` +
+  `tools/list` handshake with 88 tools. The package is not on npm: the publish
+  needs the owner's npm identity.
+- **One production image.** The repository root has a multi-stage `Dockerfile`
+  for the MCP server: build stage on `node:22-alpine`, runtime stage with
+  production dependencies only, the unprivileged `node` user, `/data` as
+  `AGENT_ENV_HOME` volume, dashboard on `0.0.0.0:4319`, and a healthcheck that
+  calls `GET /api/health`. `hadolint` reports nothing. This workspace has no
+  Docker daemon, so the build, run, health call and MCP probe happen in CI on a
+  real Docker runner, not here.
+- **The image publishes itself.** `Distribution` workflow builds the image and,
+  on `main` only and after the package job passes, pushes
+  `ghcr.io/lukaszzatos/mcp-aio` tagged with the commit SHA and `latest` using
+  `GITHUB_TOKEN` and `packages: write`. No new secret.
+- **A composite action.** `.github/actions/agent-env/action.yml` installs the
+  server (from a version or a local tarball), starts the dashboard with the
+  passed token, waits for `/api/health`, exports `AGENT_ENV_HOME`,
+  `AGENT_ENV_UI_TOKEN`, `AGENT_ENV_UI_HOST` and `AGENT_ENV_UI_PORT`, and runs an
+  MCP handshake. It has `version`, `tarball`, `home`, `token`, `port` inputs and
+  `version`, `url`, `home` outputs. The `Composite action` job uses it exactly
+  as a user would.
+- **Documents.** `docs/distribution.md` covers the package, image and action,
+  what CI proves about each and the four items only the owner can do: the npm
+  release, the MCP registry entry, ghcr visibility and the macOS/Windows
+  runners. The package README leads with three install lines and one command.
+
 ## 0.1.28 - 2026-12-13
 
 ### A documentation contract for the whole repository

@@ -1,0 +1,139 @@
+name: Distribution
+
+# Build what a user installs: the npm tarball, the composite action and the
+# container image. The registry publish is not here: it needs the owner's npm
+# identity (see docs/releasing.md) and stays a tag-driven, owner-run step.
+#
+# The image is pushed to ghcr.io with the token Actions already holds, on main
+# only, and only after the package job is green.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: distribution-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: npm tarball
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent-env-mcp-server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: agent-env-mcp-server/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Build and pack
+        run: npm pack
+      - name: The archive holds what a user needs and no state
+        run: |
+          set -euo pipefail
+          tgz="$(ls -t *.tgz | head -1)"
+          listing="$(tar tzf "$tgz")"
+          for required in package/dist/index.js package/dist/index.d.ts package/README.md package/LICENSE package/package.json; do
+            echo "$listing" | grep -qx "$required" || { echo "missing $required in $tgz" >&2; exit 1; }
+          done
+          if echo "$listing" | grep -Eq 'node_modules|/proof/|\.agent-env|\.env$'; then
+            echo "the archive contains build state, a proof image or an env file" >&2
+            exit 1
+          fi
+          echo "$(echo "$listing" | wc -l) files, $(du -h "$tgz" | cut -f1)"
+      - name: Publish dry run
+        run: npm publish --dry-run
+      - name: Install from the archive and answer a real MCP client
+        run: |
+          set -euo pipefail
+          tgz="$(ls -t *.tgz | head -1)"
+          npm install --global "./$tgz"
+          agent-env-mcp --version
+          agent-env-mcp --help > /dev/null
+          AGENT_ENV_HOME="$RUNNER_TEMP/npm-home" node scripts/probe-mcp.mjs agent-env-mcp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarball
+          path: agent-env-mcp-server/*.tgz
+          if-no-files-found: error
+
+  action:
+    name: Composite action
+    runs-on: ubuntu-latest
+    needs: package
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-tarball
+          path: dist
+      - name: Name the archive
+        id: tarball
+        run: echo "path=$(ls dist/*.tgz | head -1)" >> "$GITHUB_OUTPUT"
+      - name: Use the action like a user would
+        id: agent-env
+        uses: ./.github/actions/agent-env
+        with:
+          tarball: ${{ steps.tarball.outputs.path }}
+          token: action-test-token-not-a-secret
+      - name: The action started a server and reported it
+        run: |
+          set -euo pipefail
+          test -n "${{ steps.agent-env.outputs.version }}"
+          curl -fsS "${{ steps.agent-env.outputs.url }}/api/health"
+          echo "action ${{ steps.agent-env.outputs.version }} at ${{ steps.agent-env.outputs.url }}"
+
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    needs: package
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build -t agent-env:ci .
+      - name: Run, read the health endpoint and call a tool through MCP
+        run: |
+          set -euo pipefail
+          docker run -d --name agent-env-ci \
+            -e AGENT_ENV_UI_TOKEN=container-test-token-not-a-secret \
+            -p 4319:4319 agent-env:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4319/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4319/api/health
+          docker cp agent-env-mcp-server/scripts/probe-mcp.mjs agent-env-ci:/tmp/probe-mcp.mjs
+          docker exec agent-env-ci node /tmp/probe-mcp.mjs agent-env-mcp
+          docker exec agent-env-ci agent-env-mcp --version
+          echo "image bytes: $(docker image inspect agent-env:ci --format '{{.Size}}')"
+      - name: Container log
+        if: always()
+        run: docker logs agent-env-ci || true
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag and push
+        run: |
+          set -euo pipefail
+          image="ghcr.io/lukaszzatos/mcp-aio"
+          docker tag agent-env:ci "$image:${GITHUB_SHA}"
+          docker tag agent-env:ci "$image:latest"
+          docker push "$image:${GITHUB_SHA}"
+          docker push "$image:latest"

@@ -1,0 +1,305 @@
+$ npm pack
+npm notice filename: agent-env-mcp-server-0.2.0.tgz
+npm notice package size: 534.4 kB
+npm notice unpacked size: 2.2 MB
+npm notice total files: 263
+agent-env-mcp-server-0.2.0.tgz
+
+$ npm publish --dry-run
+
+> agent-env-mcp-server@0.2.0 prepack
+> npm run build
+
+
+> agent-env-mcp-server@0.2.0 build
+> tsc -p tsconfig.json
+
+npm notice
+npm notice 📦  agent-env-mcp-server@0.2.0
+npm notice Tarball Contents
+npm notice 20.2kB CHANGELOG.md
+npm notice 1.1kB LICENSE
+npm notice 33.2kB README.md
+npm notice 3.2kB dist/ai/assist-runner.d.ts
+npm notice 35.2kB dist/ai/assist-runner.js
+npm notice 32.1kB dist/ai/assist-runner.js.map
+npm notice 5.4kB dist/ai/assist.d.ts
+npm notice 16.5kB dist/ai/assist.js
+npm notice 14.0kB dist/ai/assist.js.map
+npm notice 2.0kB dist/ai/changelog.d.ts
+npm notice 5.6kB dist/ai/changelog.js
+npm notice 5.7kB dist/ai/changelog.js.map
+npm notice 1.7kB dist/ai/diagnose.d.ts
+npm notice 12.1kB dist/ai/diagnose.js
+npm notice 8.0kB dist/ai/diagnose.js.map
+npm notice 4.8kB dist/ai/providers.d.ts
+npm notice 33.7kB dist/ai/providers.js
+npm notice 33.9kB dist/ai/providers.js.map
+npm notice 3.6kB dist/apps/manager.d.ts
+npm notice 28.2kB dist/apps/manager.js
+npm notice 27.5kB dist/apps/manager.js.map
+npm notice 2.4kB dist/browser/engine.d.ts
+npm notice 12.8kB dist/browser/engine.js
+npm notice 10.8kB dist/browser/engine.js.map
+npm notice 5.7kB dist/config.d.ts
+npm notice 9.5kB dist/config.js
+npm notice 6.9kB dist/config.js.map
+npm notice 5.6kB dist/dns/cloudflare.d.ts
+npm notice 22.9kB dist/dns/cloudflare.js
+npm notice 19.2kB dist/dns/cloudflare.js.map
+npm notice 1.5kB dist/env/toolchain.d.ts
+npm notice 5.9kB dist/env/toolchain.js
+npm notice 6.1kB dist/env/toolchain.js.map
+npm notice 391B dist/hostconfig.d.ts
+npm notice 2.2kB dist/hostconfig.js
+npm notice 1.4kB dist/hostconfig.js.map
+npm notice 31B dist/index.d.ts
+npm notice 29.9kB dist/index.js
+npm notice 20.5kB dist/index.js.map
+npm notice 1.5kB dist/lib/cmdline.d.ts
+npm notice 5.4kB dist/lib/cmdline.js
+npm notice 5.2kB dist/lib/cmdline.js.map
+npm notice 159B dist/lib/context.d.ts
+npm notice 46B dist/lib/context.js
+npm notice 113B dist/lib/context.js.map
+npm notice 1.3kB dist/lib/docker.d.ts
+npm notice 2.4kB dist/lib/docker.js
+npm notice 2.3kB dist/lib/docker.js.map
+npm notice 715B dist/lib/exec.d.ts
+npm notice 3.7kB dist/lib/exec.js
+npm notice 3.6kB dist/lib/exec.js.map
+npm notice 1.5kB dist/lib/fsx.d.ts
+npm notice 4.1kB dist/lib/fsx.js
+npm notice 4.4kB dist/lib/fsx.js.map
+npm notice 70B dist/lib/guard.d.ts
+npm notice 1.3kB dist/lib/guard.js
+npm notice 893B dist/lib/guard.js.map
+npm notice 995B dist/lib/http.d.ts
+npm notice 3.2kB dist/lib/http.js
+npm notice 2.9kB dist/lib/http.js.map
+npm notice 632B dist/lib/lock.d.ts
+npm notice 1.9kB dist/lib/lock.js
+npm notice 1.7kB dist/lib/lock.js.map
+npm notice 154B dist/lib/outbound.d.ts
+npm notice 742B dist/lib/outbound.js
+npm notice 638B dist/lib/outbound.js.map
+npm notice 2.6kB dist/lib/redact.d.ts
+npm notice 5.4kB dist/lib/redact.js
+npm notice 3.8kB dist/lib/redact.js.map
+npm notice 2.0kB dist/lib/request.d.ts
+npm notice 1.9kB dist/lib/request.js
+npm notice 1.3kB dist/lib/request.js.map
+npm notice 848B dist/lib/result.d.ts
+npm notice 1.2kB dist/lib/result.js
+npm notice 1.3kB dist/lib/result.js.map
+npm notice 675B dist/lib/tar.d.ts
+npm notice 4.4kB dist/lib/tar.js
+npm notice 5.0kB dist/lib/tar.js.map
+npm notice 1.0kB dist/lib/tokens.d.ts
+npm notice 1.7kB dist/lib/tokens.js
+npm notice 1.3kB dist/lib/tokens.js.map
+npm notice 493B dist/lib/tool-filter.d.ts
+npm notice 805B dist/lib/tool-filter.js
+npm notice 670B dist/lib/tool-filter.js.map
+npm notice 697B dist/lib/tracing.d.ts
+npm notice 5.3kB dist/lib/tracing.js
+npm notice 4.1kB dist/lib/tracing.js.map
+npm notice 2.2kB dist/lib/web.d.ts
+npm notice 10.7kB dist/lib/web.js
+npm notice 10.3kB dist/lib/web.js.map
+npm notice 23.7kB dist/manual.d.ts
+npm notice 24.0kB dist/manual.js
+npm notice 376B dist/manual.js.map
+npm notice 8.5kB dist/pages/cloudflare.d.ts
+npm notice 37.1kB dist/pages/cloudflare.js
+npm notice 30.2kB dist/pages/cloudflare.js.map
+npm notice 2.8kB dist/proc/manager.d.ts
+npm notice 13.6kB dist/proc/manager.js
+npm notice 13.9kB dist/proc/manager.js.map
+npm notice 725B dist/prompts.d.ts
+npm notice 5.4kB dist/prompts.js
+npm notice 4.5kB dist/prompts.js.map
+npm notice 438B dist/resources.d.ts
+npm notice 4.0kB dist/resources.js
+npm notice 3.9kB dist/resources.js.map
+npm notice 888B dist/sources/catalog.d.ts
+npm notice 3.4kB dist/sources/catalog.js
+npm notice 3.5kB dist/sources/catalog.js.map
+npm notice 840B dist/sources/git.d.ts
+npm notice 5.8kB dist/sources/git.js
+npm notice 6.4kB dist/sources/git.js.map
+npm notice 2.2kB dist/sources/github.d.ts
+npm notice 9.4kB dist/sources/github.js
+npm notice 10.7kB dist/sources/github.js.map
+npm notice 1.4kB dist/sources/import.d.ts
+npm notice 2.4kB dist/sources/import.js
+npm notice 2.2kB dist/sources/import.js.map
+npm notice 1.3kB dist/sources/index-catalog.d.ts
+npm notice 5.5kB dist/sources/index-catalog.js
+npm notice 5.5kB dist/sources/index-catalog.js.map
+npm notice 854B dist/sources/mcp.d.ts
+npm notice 4.4kB dist/sources/mcp.js
+npm notice 4.7kB dist/sources/mcp.js.map
+npm notice 2.7kB dist/sources/types.d.ts
+npm notice 600B dist/sources/types.js
+npm notice 361B dist/sources/types.js.map
+npm notice 1.7kB dist/store/apps.d.ts
+npm notice 2.0kB dist/store/apps.js
+npm notice 2.6kB dist/store/apps.js.map
+npm notice 1.3kB dist/store/handovers.d.ts
+npm notice 5.6kB dist/store/handovers.js
+npm notice 6.4kB dist/store/handovers.js.map
+npm notice 1.8kB dist/store/inbox.d.ts
+npm notice 5.4kB dist/store/inbox.js
+npm notice 5.6kB dist/store/inbox.js.map
+npm notice 2.3kB dist/store/memory.d.ts
+npm notice 11.4kB dist/store/memory.js
+npm notice 12.0kB dist/store/memory.js.map
+npm notice 1.1kB dist/store/pages.d.ts
+npm notice 1.7kB dist/store/pages.js
+npm notice 2.2kB dist/store/pages.js.map
+npm notice 2.9kB dist/store/secrets.d.ts
+npm notice 12.8kB dist/store/secrets.js
+npm notice 11.8kB dist/store/secrets.js.map
+npm notice 1.8kB dist/store/skills.d.ts
+npm notice 6.8kB dist/store/skills.js
+npm notice 7.8kB dist/store/skills.js.map
+npm notice 1.7kB dist/store/sources.d.ts
+npm notice 9.0kB dist/store/sources.js
+npm notice 9.6kB dist/store/sources.js.map
+npm notice 3.3kB dist/store/tasks.d.ts
+npm notice 10.6kB dist/store/tasks.js
+npm notice 11.3kB dist/store/tasks.js.map
+npm notice 2.2kB dist/store/tokens.d.ts
+npm notice 6.7kB dist/store/tokens.js
+npm notice 6.8kB dist/store/tokens.js.map
+npm notice 4.4kB dist/store/traces.d.ts
+npm notice 17.3kB dist/store/traces.js
+npm notice 19.6kB dist/store/traces.js.map
+npm notice 267B dist/tools/ai.d.ts
+npm notice 14.0kB dist/tools/ai.js
+npm notice 8.3kB dist/tools/ai.js.map
+npm notice 204B dist/tools/apps.d.ts
+npm notice 11.8kB dist/tools/apps.js
+npm notice 8.7kB dist/tools/apps.js.map
+npm notice 684B dist/tools/assist.d.ts
+npm notice 15.5kB dist/tools/assist.js
+npm notice 8.4kB dist/tools/assist.js.map
+npm notice 194B dist/tools/browser.d.ts
+npm notice 9.4kB dist/tools/browser.js
+npm notice 7.5kB dist/tools/browser.js.map
+npm notice 209B dist/tools/dns.d.ts
+npm notice 15.0kB dist/tools/dns.js
+npm notice 8.0kB dist/tools/dns.js.map
+npm notice 881B dist/tools/env.d.ts
+npm notice 13.0kB dist/tools/env.js
+npm notice 10.5kB dist/tools/env.js.map
+npm notice 898B dist/tools/git.d.ts
+npm notice 20.5kB dist/tools/git.js
+npm notice 16.1kB dist/tools/git.js.map
+npm notice 370B dist/tools/handovers.d.ts
+npm notice 6.7kB dist/tools/handovers.js
+npm notice 5.6kB dist/tools/handovers.js.map
+npm notice 807B dist/tools/http.d.ts
+npm notice 7.8kB dist/tools/http.js
+npm notice 6.3kB dist/tools/http.js.map
+npm notice 353B dist/tools/inbox.d.ts
+npm notice 5.8kB dist/tools/inbox.js
+npm notice 4.3kB dist/tools/inbox.js.map
+npm notice 346B dist/tools/memory.d.ts
+npm notice 19.0kB dist/tools/memory.js
+npm notice 14.3kB dist/tools/memory.js.map
+npm notice 219B dist/tools/pages.d.ts
+npm notice 17.3kB dist/tools/pages.js
+npm notice 7.8kB dist/tools/pages.js.map
+npm notice 279B dist/tools/processes.d.ts
+npm notice 9.5kB dist/tools/processes.js
+npm notice 6.0kB dist/tools/processes.js.map
+npm notice 194B dist/tools/sandbox.d.ts
+npm notice 8.8kB dist/tools/sandbox.js
+npm notice 6.8kB dist/tools/sandbox.js.map
+npm notice 355B dist/tools/secrets.d.ts
+npm notice 7.0kB dist/tools/secrets.js
+npm notice 4.8kB dist/tools/secrets.js.map
+npm notice 940B dist/tools/selection.d.ts
+npm notice 916B dist/tools/selection.js
+npm notice 1.2kB dist/tools/selection.js.map
+npm notice 343B dist/tools/skills.d.ts
+npm notice 6.8kB dist/tools/skills.js
+npm notice 4.7kB dist/tools/skills.js.map
+npm notice 423B dist/tools/sources.d.ts
+npm notice 26.1kB dist/tools/sources.js
+npm notice 19.3kB dist/tools/sources.js.map
+npm notice 350B dist/tools/tasks.d.ts
+npm notice 13.8kB dist/tools/tasks.js
+npm notice 11.4kB dist/tools/tasks.js.map
+npm notice 439B dist/tools/telemetry.d.ts
+npm notice 14.7kB dist/tools/telemetry.js
+npm notice 11.5kB dist/tools/telemetry.js.map
+npm notice 266B dist/tools/tokens.d.ts
+npm notice 4.5kB dist/tools/tokens.js
+npm notice 3.4kB dist/tools/tokens.js.map
+npm notice 190B dist/tools/web.d.ts
+npm notice 3.3kB dist/tools/web.js
+npm notice 2.3kB dist/tools/web.js.map
+npm notice 196B dist/tools/workspace.d.ts
+npm notice 14.7kB dist/tools/workspace.js
+npm notice 12.9kB dist/tools/workspace.js.map
+npm notice 206B dist/ui/page.d.ts
+npm notice 107.5kB dist/ui/page.js
+npm notice 2.0kB dist/ui/page.js.map
+npm notice 1.3kB dist/ui/server.d.ts
+npm notice 51.4kB dist/ui/server.js
+npm notice 48.6kB dist/ui/server.js.map
+npm notice 13.8kB docs/ai.md
+npm notice 11.1kB docs/apps.md
+npm notice 13.9kB docs/architecture.md
+npm notice 19.8kB docs/assist.md
+npm notice 13.2kB docs/browser.md
+npm notice 18.4kB docs/configuration.md
+npm notice 10.4kB docs/context-budget.md
+npm notice 7.6kB docs/coordination.md
+npm notice 18.6kB docs/dashboard.md
+npm notice 16.1kB docs/dns.md
+npm notice 8.7kB docs/first-session.md
+npm notice 15.7kB docs/getting-started.md
+npm notice 4.5kB docs/git.md
+npm notice 10.7kB docs/hosting.md
+npm notice 8.5kB docs/integrations.md
+npm notice 6.5kB docs/memory.md
+npm notice 21.8kB docs/pages.md
+npm notice 7.3kB docs/processes.md
+npm notice 5.4kB docs/README.md
+npm notice 11.2kB docs/releasing.md
+npm notice 2.9kB docs/resources-and-prompts.md
+npm notice 35.6kB docs/roadmap.md
+npm notice 21.3kB docs/security.md
+npm notice 5.2kB docs/sharing.md
+npm notice 12.5kB docs/sources.md
+npm notice 89.0kB docs/tools.md
+npm notice 15.5kB docs/troubleshooting.md
+npm notice 393B mcp.example.json
+npm notice 2.2kB package.json
+npm notice Tarball Details
+npm notice name: agent-env-mcp-server
+npm notice version: 0.2.0
+npm notice package size: 534.4 kB
+npm notice unpacked size: 2.2 MB
+npm notice shasum: 00cac2e16ecfe5117503341df802d5bf3ede4e35
+npm notice integrity: sha512-Az/AdEcyYysUm[...]fSEAHAJoyAl7g==
+npm notice total files: 263
+npm notice
+npm warn publish This command requires you to be logged in to https://registry.npmjs.org/ (dry-run)
++ agent-env-mcp-server@0.2.0
+
+$ npm install --global ./agent-env-mcp-server-0.2.0.tgz
+added 6 packages in 2s
+$ agent-env-mcp --version
+agent-env 0.2.0
+$ agent-env-mcp --help | head -4
+agent-env 0.2.0 - an MCP environment for an AI agent
+
+Usage:
+  agent-env-mcp                     start the MCP server on stdio (how hosts run it)
+$ node scripts/probe-mcp.mjs agent-env-mcp
+MCP PROBE OK agent-env 0.2.0 tools=88 first=memory_set

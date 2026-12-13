@@ -271,6 +271,17 @@ Cel wersji: **escape rate ≤ 5%**; instalacja w ≤ 10 minut na Windows, macOS,
 - **Co budujemy.** Publikacja npm z `mcpName`; wpis w oficjalnym MCP Registry (namespace `io.github.LukaszZAtos`); obraz OCI z `AGENT_ENV_HOME` jako wolumenem i dashboardem na loopbacku; reużywalny GitHub Action (uruchamia serwer na jeden job, wgrywa handover i ślad jako artefakty); matryca CI `ubuntu`/`macos`/`windows`.
 - **Problem.** Instalacja to dziś `npx` z checkoutu albo tarball; CI dowodzi tylko Ubuntu.
 - **Akceptacja.** `npm view agent-env-mcp-server version` zwraca wersję; wpis w rejestrze jest widoczny i instalowalny; obraz odpowiada na `--version`; Action wgrywa artefakty w przykładzie; job Windows przechodzi ten sam `npm test` co Linux.
+- **Stan (0.1.29).** Zrobione bez kont właściciela: tarball 186 plików z typami
+  (`npm publish --dry-run` przechodzi, instalacja z archiwum odpowiada na
+  `--version` i na `tools/list` z 88 narzędziami), wieloetapowy `Dockerfile`
+  z wolumenem `/data`, użytkownikiem `node` i healthcheckiem `/api/health`
+  (lokalnie `hadolint` czysty; brak demona Dockera, więc build, `curl` i próba
+  MCP są w CI na prawdziwym Dockerze), push obrazu do `ghcr.io` na `main`
+  z `GITHUB_TOKEN`, akcja kompozytowa z wejściami `token`/`home`/`port`
+  i workflow, który jej używa. Brakuje rzeczy właściciela: publikacji npm
+  (`npm view` wciąż `E404`), wpisu w oficjalnym rejestrze MCP dla
+  `io.github.LukaszZAtos/agent-env-mcp-server`, publicznego widoku pakietu
+  ghcr i jobów macOS/Windows. Szczegóły: `docs/distribution.md`.
 - **Rozmiar.** L. **Zależności.** A11, sekret `NPM_TOKEN` (procedura w `agent-env-mcp-server/docs/releasing.md`).
 
 #### B6. Hartowanie mostka MCP
