@@ -335,7 +335,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => void handleScanPatterns()}
@@ -384,7 +384,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
         <button
           type="button"
           onClick={() => setSubTab('patterns')}
-          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer text-left ${
             subTab === 'patterns'
               ? 'bg-accent text-on-accent'
               : 'text-ink hover:bg-raised'
@@ -395,7 +395,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
         <button
           type="button"
           onClick={() => setSubTab('journal')}
-          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer text-left ${
             subTab === 'journal'
               ? 'bg-accent text-on-accent'
               : 'text-ink hover:bg-raised'
@@ -406,7 +406,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
         <button
           type="button"
           onClick={() => setSubTab('insights')}
-          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer text-left ${
             subTab === 'insights'
               ? 'bg-accent text-on-accent'
               : 'text-ink hover:bg-raised'
@@ -417,7 +417,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
         <button
           type="button"
           onClick={() => setSubTab('roi')}
-          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer text-left ${
             subTab === 'roi'
               ? 'bg-accent text-on-accent'
               : 'text-ink hover:bg-raised'
@@ -1182,7 +1182,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   Dostosuj wielkość zespołu, stawkę godzinową inżyniera i koszt licencji, aby wygenerować audytowalny Business Case dla CTO / działu zakupów.
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => void handleSaveRoiConfig()}

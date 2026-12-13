@@ -3,6 +3,29 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.33 - 2026-12-13
+
+### Every route fits 375, 414, 600 and 730 px
+
+- **Measured, not assumed.** All 38 routes were opened on the live console at
+  375, 414, 600 and 730 px. Each one now has `document.documentElement.scrollWidth`
+  at or below the window width and zero inner horizontal scrollers (tables,
+  code blocks, chart frames, action bars).
+- **Heat map stays readable.** Below 560 px the D3 matrix becomes a one-column
+  list per skill (11 px labels, colour swatch, value and call count); between
+  560 and 1023 px it uses smaller cells (84 px) and a 112 px label gutter, so
+  the type stays 11 px and the whole matrix fits without scrolling. At 1440 px
+  the matrix keeps its 884 px viewBox and the existing 701 px card slot.
+- **Root causes fixed.** Wide toolbars wrap (`flex-wrap`, `min-w-0`, no
+  `shrink-0`), long words break on narrow screens, tables drop their fixed
+  minimums and cell padding, selects and inputs cannot exceed the column, and
+  the workflow flowchart and brainstorming canvas scale to their card instead
+  of scrolling. No `overflow-x-hidden` mask was added.
+- **Suite 80 guard.** It now asserts the matrix breakpoints, the narrow-screen
+  media query and the word-break rule.
+- **New proofs.** `heatmap-375-paper/graphite.png`, `heatmap-414-paper.png`,
+  `heatmap-600-paper.png`, plus refreshed 730/1440 shots in `docs/proof-themes/`.
+
 ## 0.1.32 - 2026-12-13
 
 ### No sideways scroll on a narrow window

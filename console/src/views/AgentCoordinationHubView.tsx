@@ -1320,7 +1320,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void loadHub()}
@@ -1606,7 +1606,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={doctorRunning}
@@ -2689,7 +2689,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         <span className="text-muted-ink">{v.agentRole}</span>
                         <p className="text-ink mt-0.5">{v.rationale}</p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[11px]">
                         <span className="px-2 py-0.5 rounded bg-raised">
                           Opcja: {v.selectedOptionId}
                         </span>

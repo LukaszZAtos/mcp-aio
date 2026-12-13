@@ -891,7 +891,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
               <p className="mt-1 text-xs text-ink">{governor.adaptationReason}</p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={savingGovernor}
@@ -1737,7 +1737,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       {activeBatch.status === 'queued' && (
                         <button
                           type="button"

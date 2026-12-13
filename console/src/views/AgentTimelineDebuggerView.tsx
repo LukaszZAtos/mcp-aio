@@ -331,7 +331,7 @@ export function AgentTimelineDebuggerView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {detail && currentFrame && (
               <button
                 type="button"

@@ -330,7 +330,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                     Zakres: {diffPath ?? 'całe repozytorium'} · tryb: {diffStaged ? 'staged (--cached)' : 'worktree'}
                   </p>
                 </div>
-                <div className="flex items-center gap-1 p-1 rounded-md bg-raised">
+                <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised">
                   <button
                     type="button"
                     onClick={() => setDiffStaged(false)}

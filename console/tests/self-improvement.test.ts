@@ -21326,6 +21326,12 @@ async function runConsoleLayoutSuite(): Promise<void> {
   assert.ok(heatmap.includes('h-auto max-w-full'), 'the heat matrix must scale down to the card')
   assert.ok(!heatmap.includes('overflow-x-auto pb-1'), 'the heat matrix must not scroll sideways')
 
+  assert.ok(heatmap.includes('const compactMatrix = viewportWidth < 1024'), 'the matrix must shrink at 1024 px')
+  assert.ok(heatmap.includes('const listMode = viewportWidth < 560'), 'the matrix must switch to a list below 560 px')
+  const themeCss = await readFile(new URL('../src/index.css', import.meta.url), 'utf8')
+  assert.ok(themeCss.includes('@media (max-width: 1023px)'), 'narrow layouts need one media query')
+  assert.ok(themeCss.includes('overflow-wrap: anywhere'), 'long words must break on a narrow screen')
+
   const toolbarFiles: Array<[string, string]> = [
     ['../src/views/McpCatalogBridgeView.tsx', 'flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised'],
     ['../src/views/McpFleetOverviewView.tsx', 'flex min-w-0 flex-wrap items-center gap-2'],

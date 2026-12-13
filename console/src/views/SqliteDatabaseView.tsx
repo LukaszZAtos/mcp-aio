@@ -335,7 +335,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                     Używaj symboli <code className="font-mono">?</code> dla bezpiecznego wiązania parametrów
                   </p>
                 </div>
-                <div className="flex items-center gap-1 p-1 rounded-md bg-raised">
+                <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised">
                   <button
                     type="button"
                     onClick={() => setMode('query')}

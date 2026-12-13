@@ -398,7 +398,7 @@ export const AgentCostAttributionView: React.FC<{
                     Zadania wyzwalające: {alert.triggeringTasks.join(' · ') || 'Bieżące obciążenie Dojo'} · Rekomendacja: {alert.recommendedMitigation}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {alert.acknowledged ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-ok/40 bg-ok/10 text-ok font-mono text-[11px]">
                       <CheckCircle2 className="w-3.5 h-3.5" />

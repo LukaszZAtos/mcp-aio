@@ -514,10 +514,10 @@ export function WorkflowRoutingFlowchartPanel({
       )}
 
       {/* Interactive Multi-Lane SVG Flowchart Canvas */}
-      <div className="p-4 bg-[var(--bg-deep)] overflow-x-auto border-b border-line-strong">
+      <div className="p-4 bg-[var(--bg-deep)] overflow-hidden border-b border-line-strong">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-          className="w-full min-w-[860px] h-auto select-none"
+          className="w-full max-w-full h-auto select-none"
           role="img"
           aria-label={`Graf przepływu routingu dla workflow ${report.workflowName}`}
         >

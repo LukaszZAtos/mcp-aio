@@ -4804,7 +4804,7 @@ export function DojoRunsView({
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setShowExportSessionReportModal(true)}
@@ -5101,7 +5101,7 @@ export function DojoRunsView({
                                   #{step.index} · {step.kind} · <strong className="text-ink">{step.title}</strong>
                                   {step.traceId ? ` · ślad ${step.traceId}` : ''}
                                 </span>
-                                <div className="flex items-center gap-2 shrink-0">
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
                                   <span className="tabular-nums">
                                     {step.durationMs !== undefined ? `${step.durationMs} ms · ` : ''}
                                     {step.tokens !== undefined ? `${step.tokens} tok · ` : ''}
@@ -5239,7 +5239,7 @@ export function DojoRunsView({
                                 </p>
                               )}
                             </div>
-                            <div className="flex items-center gap-2.5 shrink-0">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                               <span className="tabular-nums text-muted-ink">
                                 {tr.durationMs ?? 0} ms · {tr.tokens ?? 0} tok
                               </span>

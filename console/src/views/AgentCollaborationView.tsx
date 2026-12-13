@@ -303,7 +303,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => void loadListAndMeta()}
@@ -700,7 +700,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onNavigate('interaction-log', activeSession.id)}

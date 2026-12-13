@@ -285,7 +285,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {onOpenTimeline && subject.sessionId && (
               <button
                 type="button"

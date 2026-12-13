@@ -500,7 +500,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => onNavigate('timeline', selectedReport.sessionId)}
@@ -672,7 +672,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                               </p>
                             </div>
                             {prop.status === 'pending' ? (
-                              <div className="flex items-center gap-2 shrink-0">
+                              <div className="flex min-w-0 flex-wrap items-center gap-2">
                                 <button
                                   type="button"
                                   disabled={busy}

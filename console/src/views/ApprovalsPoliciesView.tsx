@@ -716,7 +716,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         <p className="text-ink truncate">{dr.description}</p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <select
                           aria-label={`Poziom ryzyka w drafcie dla ${dr.id}`}
                           value={dr.riskLevel}
@@ -1286,7 +1286,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={scanningCompliance}

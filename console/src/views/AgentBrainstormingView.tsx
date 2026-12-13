@@ -955,14 +955,14 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
           )}
 
           {/* Free-Form Interactive SVG Canvas (Zero inline style={{}} — uses SVG viewBox + pattern + foreignObject) */}
-          <div className="overflow-auto bg-raised">
+          <div className="overflow-hidden bg-raised">
             <svg
               ref={svgCanvasRef}
               viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
               onMouseMove={handleCanvasMouseMove}
               onMouseUp={() => void handleCanvasMouseUp()}
               onMouseLeave={() => void handleCanvasMouseUp()}
-              className="w-full min-w-[1120px] h-[580px] select-none block"
+              className="w-full max-w-full h-auto select-none block"
               aria-label="Kanwa Agent Brainstorming z animowanym routingiem komunikatów między agentami"
             >
               <defs>

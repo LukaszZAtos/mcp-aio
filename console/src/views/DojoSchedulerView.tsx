@@ -230,7 +230,7 @@ export function DojoSchedulerView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void handleRunDueTick()}

@@ -1257,7 +1257,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <select
                           aria-label={`Status zadania ${t.title}`}
                           value={t.status}
@@ -1695,7 +1695,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={verifyingSnapshot}

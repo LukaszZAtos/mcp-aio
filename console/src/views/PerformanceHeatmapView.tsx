@@ -144,6 +144,18 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
     setSelectedCellKey(sorted[0]?.cellKey ?? null)
   }, [activeCells, cellByKey, metricMode, selectedCellKey])
 
+  const [viewportWidth, setViewportWidth] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth))
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  // Below 560 px a five-column matrix cannot stay legible, so the same data
+  // renders as a one-column list. Between 560 and 1023 px the matrix uses
+  // smaller cells and a shorter label gutter, keeping the 11 px type.
+  const compactMatrix = viewportWidth < 1024
+  const listMode = viewportWidth < 560
+
   const selectedCell = selectedCellKey ? cellByKey.get(selectedCellKey) ?? null : null
   const activeInspectCell = hoveredCellKey ? cellByKey.get(hoveredCellKey) ?? selectedCell : selectedCell
 
@@ -151,8 +163,8 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
   const d3Matrix = useMemo(() => {
     const rowCount = Math.max(1, filteredSkills.length)
     const colCount = Math.max(1, columns.length)
-    const margin = { top: 54, right: 20, bottom: 20, left: 224 }
-    const cellWidth = dimensionMode === 'stage' ? 128 : 108
+    const margin = { top: 54, right: compactMatrix ? 12 : 20, bottom: 20, left: compactMatrix ? 112 : 224 }
+    const cellWidth = dimensionMode === 'stage' ? (compactMatrix ? 84 : 128) : (compactMatrix ? 76 : 108)
     const cellHeight = 46
     const innerWidth = colCount * cellWidth
     const innerHeight = rowCount * cellHeight
@@ -209,7 +221,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
       legendTicks,
       legendStops,
     }
-  }, [filteredSkills, columns, activeCells, metricMode, dimensionMode])
+  }, [filteredSkills, columns, activeCells, metricMode, dimensionMode, compactMatrix])
 
   // D3 stage-level aggregate bottleneck bar scale
   const stageBottlenecks = useMemo(() => {
@@ -255,7 +267,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Time window segmented control */}
-            <div className="inline-flex p-0.5 rounded-md bg-raised border border-line">
+            <div className="inline-flex flex-wrap p-0.5 rounded-md bg-raised border border-line">
               {WINDOW_OPTIONS.map((w) => (
                 <button
                   key={w.days}
@@ -331,7 +343,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line">
           <div className="flex flex-wrap items-center gap-2">
             {/* Dimension Mode: Logic Stages vs Top MCP Tools */}
-            <div className="inline-flex p-0.5 rounded-md bg-raised border border-line">
+            <div className="inline-flex flex-wrap p-0.5 rounded-md bg-raised border border-line">
               <button
                 type="button"
                 onClick={() => setDimensionMode('stage')}
@@ -357,7 +369,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
             </div>
 
             {/* Metric Mode */}
-            <div className="inline-flex p-0.5 rounded-md bg-raised border border-line">
+            <div className="inline-flex flex-wrap p-0.5 rounded-md bg-raised border border-line">
               {METRIC_OPTIONS.map((m) => (
                 <button
                   key={m.id}
@@ -481,6 +493,49 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     Wyczyść filtr
                   </button>
                 </div>
+              ) : listMode ? (
+                <ul className="space-y-3">
+                  {filteredSkills.map((skill) => (
+                    <li key={skill.skillSlug} className="rounded-md border border-line bg-raised/40 p-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <p className="text-xs font-semibold text-ink">{skill.skillName}</p>
+                        <p className="text-[11px] font-mono tabular-nums text-muted-ink">
+                          {skill.totalCalls} wywołań · p95 {skill.p95LatencyMs} ms · błędy {skill.errorRate}%
+                        </p>
+                      </div>
+                      <div className="mt-2 grid grid-cols-1 gap-1">
+                        {columns.map((col) => {
+                          const cKey = `${skill.skillSlug}::${col.id}`
+                          const cell = cellByKey.get(cKey)
+                          const val = metricValueOf(cell, metricMode)
+                          const hasCalls = Boolean(cell && cell.callCount > 0)
+                          return (
+                            <button
+                              key={col.id}
+                              type="button"
+                              disabled={!hasCalls}
+                              onClick={() => hasCalls && setSelectedCellKey(cKey)}
+                              aria-label={`${skill.skillName} w kolumnie ${col.label}: ${formatMetricCellLabel(cell, metricMode)}, wywołania ${cell?.callCount ?? 0}, błędy ${cell?.errorRate ?? 0}%`}
+                              className={`flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left text-[11px] ${
+                                hasCalls ? 'cursor-pointer hover:bg-surface' : 'opacity-70'
+                              } ${selectedCellKey === cKey ? 'ring-1 ring-accent' : ''}`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="h-3 w-3 shrink-0 rounded-sm border border-line"
+                                style={{ background: hasCalls ? d3Matrix.colorScale(val) : 'transparent' }}
+                              />
+                              <span className="min-w-0 flex-1 truncate text-muted-ink">{col.label}</span>
+                              <span className="shrink-0 font-mono tabular-nums text-ink">
+                                {hasCalls && cell ? `${formatMetricCellLabel(cell, metricMode)} · ${cell.callCount}x` : '—'}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <div className="min-w-0 pb-1">
                   <svg
@@ -502,7 +557,9 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                               textAnchor="middle"
                               className="fill-ink text-[11px] font-semibold font-mono"
                             >
-                              {col.label.length > 16 ? `${col.label.slice(0, 15)}…` : col.label}
+                              {col.label.length > (compactMatrix ? 12 : 16)
+                                ? `${col.label.slice(0, compactMatrix ? 11 : 15)}…`
+                                : col.label}
                             </text>
                             <title>{`${col.subLabel}\n${col.description}`}</title>
                           </g>
@@ -514,7 +571,9 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                         const y = d3Matrix.yScale(skill.skillSlug) ?? 0
                         const bh = d3Matrix.yScale.bandwidth()
                         const labelText =
-                          skill.skillName.length > 27 ? `${skill.skillName.slice(0, 26)}…` : skill.skillName
+                          skill.skillName.length > (compactMatrix ? 16 : 27)
+                            ? `${skill.skillName.slice(0, compactMatrix ? 15 : 26)}…`
+                            : skill.skillName
 
                         return (
                           <g key={skill.skillSlug} transform={`translate(0, ${y})`} role="row">
