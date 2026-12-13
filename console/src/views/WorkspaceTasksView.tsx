@@ -358,7 +358,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       await loadAll()
       setSelectedSnapshotId(res.snapshot.id)
       await loadSnapshotDetail(res.snapshot.id)
-      setFeedback(`Utworzono i podpisano Ed25519 punkt kontrolny ${res.snapshot.id}.`)
+      setFeedback(__t('utworzono-i-podpisano-ed25519-punkt-kontrolny-0-t6n4ps', { 0: res.snapshot.id }))
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-utworzyc-punktu-xw566r'))
     } finally {

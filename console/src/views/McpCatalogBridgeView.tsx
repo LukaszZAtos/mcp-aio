@@ -270,7 +270,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
           slug,
           verifierAgentId: 'auditor-gamma',
           status,
-          verificationNote: 'Zweryfikowano z poziomu Katalogu i Mostka MCP.',
+          verificationNote: __t('zweryfikowano-z-katalogu-i-mostka-mcp-q1b7tu'),
         },
       })
       setFeedback(__t('nadano-status-0-dla-1-gocx24', { 0: status === 'gold_standard' ? 'GOLD STANDARD' : 'PEER VERIFIED', 1: slug }))
@@ -739,9 +739,14 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
         <div>
           <h2 className="text-sm font-semibold">{__t('centralny-katalog-mostek-i-eksplorator-lf5ars')}</h2>
           <p className="text-xs text-muted-ink font-mono tabular-nums mt-0.5">
-            {__t('narzedzia-w-rejestrze-9uru6m')}{' '}{tools.length} · Grupy: {groups.length} · Wzbogacone docstringi (WHEN/PARAMS/RECOVERY):{' '}
-            {healedCount} · Mostek: {bridgeServers.length} {__t('serwerow-s0b9c3')}{totalBridgedTools} odkrytych, {bridgeNativeToolsCount}{' '}
-            natywnych bridge_*)
+            {__t('narzedzia-w-rejestrze-9uru6m')}{' '}{tools.length}
+            {__t('mostek-statystyka-grupy-docstringi-4r2k9d', {
+              0: groups.length,
+              1: healedCount,
+              2: bridgeServers.length,
+              3: totalBridgedTools,
+              4: bridgeNativeToolsCount,
+            })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -777,7 +782,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   : 'text-ink hover:text-ink'
               }`}
             >
-              Mostek MCP ({bridgeServers.length})
+              {__t('mostek-mcp-0-m8x2vw', { 0: bridgeServers.length })}
             </button>
             <button
               type="button"
@@ -800,7 +805,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   : 'text-ink hover:text-ink'
               }`}
             >
-              Zasoby i Prompty MCP
+              {__t('zasoby-i-prompty-mcp-r4t8wk')}
             </button>
             <button
               type="button"

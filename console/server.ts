@@ -22,6 +22,8 @@ import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
 import { redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
+import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
+import { resolveServerLang } from './src/server/i18n-server.js'
 import { buildMcpServerInstance, createUnifiedStores, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
 import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
@@ -1008,7 +1010,10 @@ export async function createMcpAioApp(
     }
     try {
       const { replayForkId, ...runPayload } = parsed.data
-      const result = await runner.startRun(runPayload)
+      const result = await runner.startRun({
+        ...runPayload,
+        lang: resolveServerLang(req.query.lang, req.header('accept-language')),
+      })
       if (replayForkId && result.run?.id) {
         await dojoReplayStore.attachLiveRun(replayForkId, result.run.id)
         hub.publish('replay_updated', { forkId: replayForkId, liveDojoRunId: result.run.id })
@@ -2035,7 +2040,8 @@ export async function createMcpAioApp(
       stores.policies.listRules(),
       stores.policies.listApprovals(status ? { status } : undefined),
     ])
-    sendRedactedJson(res, 200, { rules, approvals })
+    const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+    sendRedactedJson(res, 200, localizeSeed({ rules, approvals }, lang))
   })
 
   app.put('/api/policies/:id', requireScope('admin'), async (req, res) => {
@@ -2948,8 +2954,10 @@ export async function createMcpAioApp(
       return
     }
     try {
+      const evalLang = resolveServerLang(req.query.lang, req.header('accept-language'))
       const started = await runner.startRun({
         idempotencyKey: parsed.success ? parsed.data.idempotencyKey : undefined,
+        lang: evalLang,
         title: `Benchmark: ${suite.name} (${parsed.success && parsed.data.skillVersion ? parsed.data.skillVersion : 'latest'})`,
         prompt: suite.prompt,
         skillSlug: suite.targetSkillSlug,
@@ -2964,7 +2972,7 @@ export async function createMcpAioApp(
       void runner
         .waitForCompletion(started.run.id, suite.timeoutMs + 15_000)
         .then(async (completedRun) => {
-          const evalRecord = await evaluateRunAgainstSuite(stores, suite, completedRun)
+          const evalRecord = await evaluateRunAgainstSuite(stores, suite, completedRun, evalLang)
           hub.publish('eval_completed', { evalId: evalRecord.id, suiteId: suite.id, passed: evalRecord.passed })
         })
         .catch(() => undefined)
@@ -3202,6 +3210,7 @@ export async function createMcpAioApp(
         providerId: parsed.data.providerId,
         model: parsed.data.model,
         mode: parsed.data.mode,
+        lang: resolveServerLang(req.query.lang, req.header('accept-language')),
       })
       hub.publish('reflection_created', { reportId: report.id, sessionId: report.sessionId })
       sendRedactedJson(res, 201, { report })
@@ -9266,10 +9275,12 @@ export async function createMcpAioApp(
   })
 
   // --- Dojo Auto-Compliance Auditor (Background Daemon & Approvals/Policies Highlighter) ---
-  app.get('/api/dojo/compliance-auditor', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/dojo/compliance-auditor', requireScope('traces:read'), async (req, res) => {
+    // ?lang=en or an English Accept-Language turns the seeded demo text English.
+    const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
     try {
       const report = await stores.complianceBrainstorming.getComplianceReport()
-      sendRedactedJson(res, 200, report)
+      sendRedactedJson(res, 200, localizeSeed(report, lang))
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
@@ -9291,13 +9302,14 @@ export async function createMcpAioApp(
         },
         parsed.success && parsed.data.trigger ? parsed.data.trigger : 'manual_scan',
       )
+      const seeded = localizeSeed(report, resolveServerLang(req.query.lang, req.header('accept-language')))
       hub.publish('compliance_auditor_updated', {
         action: 'manual_scan_completed',
         complianceScorePct: report.complianceScorePct,
         totalOpenCount: report.totalOpenCount,
         highlightedRuleIds: report.highlightedRuleIds,
       })
-      sendRedactedJson(res, 200, report)
+      sendRedactedJson(res, 200, seeded)
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }

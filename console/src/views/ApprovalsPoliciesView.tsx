@@ -168,7 +168,11 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       })
       setDecisionNote('')
       await loadData()
-      setFeedback(decision === 'approved' ? `Zatwierdzono wniosek ${id}.` : `Odrzucono wniosek ${id}.`)
+      setFeedback(
+        decision === 'approved'
+          ? __t('zatwierdzono-wniosek-0-nc8y3r', { 0: id })
+          : __t('odrzucono-wniosek-0-p4wq7m', { 0: id }),
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-decyzji-co8htg'))
     } finally {
@@ -503,7 +507,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-accent" />
-            Agent Behavior Audit (Prompty i Uprawnienia)
+            {__t('agent-behavior-audit-prompty-i-uprawnienia-2jz9ck')}
           </button>
         </div>
 
@@ -711,7 +715,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
 
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <select
-                          aria-label={`Poziom ryzyka w drafcie dla ${dr.id}`}
+                          aria-label={__t('poziom-ryzyka-w-drafcie-dla-0-b5hv8s', { 0: dr.id })}
                           value={dr.riskLevel}
                           onChange={(e) => updateDraftRule(dr.id, { riskLevel: e.target.value as RiskLevel })}
                           className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line"

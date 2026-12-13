@@ -868,7 +868,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                     </span>
                   </div>
                   <p className="font-mono text-[11px] text-warn">
-                    Wykryte wektory: {scan.detectedThreats.length > 0 ? scan.detectedThreats.join(', ') : __t('brak-czysty-fxuxya')}
+                    {__t('wykryte-wektory-7dq3fn')}{scan.detectedThreats.length > 0 ? scan.detectedThreats.join(', ') : __t('brak-czysty-fxuxya')}
                     {scan.lethalTrifectaDetected ? ' · [LETHAL-TRIFECTA EXFILTRATION]' : ''}
                   </p>
                   <pre tabIndex={0} className="p-2.5 rounded bg-raised border border-line font-mono text-[11px] whitespace-pre-wrap">
@@ -926,14 +926,14 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         {__t('pliki-a1nxae')}{' '}{b.targetPaths.join(', ')}
                       </span>
                       <span className="font-mono tabular-nums text-warn">
-                        Poziom ryzyka: {b.riskTier.toUpperCase()} ({b.blastScore}/100)
+                        {__t('poziom-ryzyka-k7l2xp')}{b.riskTier.toUpperCase()} ({b.blastScore}/100)
                       </span>
                     </div>
                     <p className="text-ink font-mono text-[11px]">
                       {__t('zalezne-moduly-f430vi')}{b.dependentModules.length}): {b.dependentModules.slice(0, 6).join(', ') || __t('brak-vgti7p')}
                     </p>
                     <p className="text-muted-ink font-mono text-[11px]">
-                      Rekomendowane testy: {b.recommendedVerificationCommands.join(' · ')}
+                      {__t('rekomendowane-testy-h9m4tb')}{b.recommendedVerificationCommands.join(' · ')}
                     </p>
                   </div>
                 ))}

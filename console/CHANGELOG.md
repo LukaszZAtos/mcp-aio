@@ -3,6 +3,31 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.40 - 2026-12-13
+
+### The server answers in the language of the request
+
+- **`src/server/ai-engine.ts` holds no Polish text.** 2 69 letters of Polish moved:
+  the runner errors, the persona and approval steps, the tool titles, the Dojo
+  snapshot label, the eval evidence and the whole deterministic and Gemini
+  reflection report are catalog keys now. `startRun` takes the request language and
+  the run keeps it, so `?lang=en` gives English and no language gives Polish.
+- **`src/server/i18n-server.ts` is the language resolver** the server side shared:
+  `?lang` first, then `Accept-Language`, then Polish, reading the same two catalogs
+  as the console.
+- **Seeded demo text follows the same rule.** The compliance findings and the
+  policy rules keep their Polish seeds, and `agent-env-mcp-server/src/lib/seed-lang.ts`
+  gives an English request real English: "Excessive "Lethal Trifecta" permissions
+  in the backend-core agent workstream" instead of "Nadmierne uprawnienia ...".
+- **The approvals proof now reads zero.** All ten batch-5 dumps at 1440 and 375,
+  and the MCP fleet export dialog, say 0 polish letters, 0 polish lines and 0
+  polish words.
+- **Stray Polish removed from two panels** the dialog and the catalogue render:
+  the export dialog title, the RPC frame limit, the PDF summary and the resources
+  and prompts tab.
+- **Guard.** 2 694 keys, 0 gaps, 0 dead keys, 0 Polish words in English. The
+  backlog fell from 6 670 to 5 347 Polish letters across 47 files.
+
 ## 0.1.39 - 2026-12-13
 
 ### English batch 5: approvals, value booster, catalogue bridge, workspace tasks

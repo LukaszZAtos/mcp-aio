@@ -134,7 +134,7 @@ export function McpFleetAuditExportModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Eksport Raportu Audytowego Floty MCP (PDF & Markdown)"
+      aria-label={__t('fleet-audit-export-aria-q3v7wd')}
       className="fixed inset-0 z-50 flex items-center justify-center bg-raised/70 p-4 overflow-y-auto"
     >
       <div className="w-full max-w-5xl rounded-lg bg-surface border border-line shadow-2xl overflow-hidden my-6">
@@ -144,7 +144,7 @@ export function McpFleetAuditExportModal({
             <div className="flex items-center gap-2">
               <FileDown className="w-4 h-4 text-accent" />
               <h2 className="text-sm font-semibold text-ink">
-                Eksport Raportu Audytowego Floty MCP (PDF 1.4 & Markdown)
+                {__t('fleet-audit-export-title-x8k2mv')}
               </h2>
               <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-accent/15 text-accent border border-accent/30">
                 JSON-RPC 2.0 Traces + Server Health & Analytics
@@ -199,15 +199,15 @@ export function McpFleetAuditExportModal({
             </label>
 
             <label className="flex items-center gap-1.5 text-xs text-ink">
-              <span>Limit ramek RPC:</span>
+              <span>{__t('fleet-rpc-frame-limit-b6t1rn')}</span>
               <select
                 value={maxJsonRpcFrames}
                 onChange={(e) => setMaxJsonRpcFrames(Number.parseInt(e.target.value, 10) || 16)}
                 className="px-2 py-1 text-xs rounded bg-raised border border-line font-mono"
               >
-                <option value={8}>8 ramek</option>
-                <option value={16}>16 ramek</option>
-                <option value={28}>28 ramek</option>
+                <option value={8}>{__t('fleet-rpc-frames-0-j5p9cs', { 0: 8 })}</option>
+                <option value={16}>{__t('fleet-rpc-frames-0-j5p9cs', { 0: 16 })}</option>
+                <option value={28}>{__t('fleet-rpc-frames-0-j5p9cs', { 0: 28 })}</option>
               </select>
             </label>
 
@@ -218,7 +218,7 @@ export function McpFleetAuditExportModal({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-raised hover:bg-raised text-on-accent disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${compiling ? 'animate-spin' : ''}`} />
-              {compiling ? 'Kompilacja raportu…' : __t('przelicz-raport-hmheny')}
+              {compiling ? __t('fleet-compiling-report-h2w4zy') : __t('przelicz-raport-hmheny')}
             </button>
           </div>
 
@@ -230,7 +230,10 @@ export function McpFleetAuditExportModal({
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                {__t('pobierz-pdf-q4qfaq')}{Math.max(1, Math.round(report.pdfByteSize / 1024))} KB · {report.pdfPageCount} str.)
+                {__t('pobierz-pdf-0-kb-1-str-v7c2mx', {
+                  0: Math.max(1, Math.round(report.pdfByteSize / 1024)),
+                  1: report.pdfPageCount,
+                })}
               </button>
 
               <button
@@ -287,10 +290,10 @@ export function McpFleetAuditExportModal({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-muted-ink">
-                  <span>Serwery: {report.serverHealthMetrics.length}</span>
-                  <span>Ramki JSON-RPC: {report.rawJsonRpcTraces.totalFramesCompiled}</span>
-                  <span>Rozmiar PDF: {report.pdfByteSize} B ({report.pdfPageCount} str.)</span>
-                  <span>Wygenerowano: {formatTimestamp(report.generatedAt)}</span>
+                  <span>{__t('fleet-servers-count-0-m7q3ld', { 0: report.serverHealthMetrics.length })}</span>
+                  <span>{__t('fleet-json-rpc-frames-0-c4n8vx', { 0: report.rawJsonRpcTraces.totalFramesCompiled })}</span>
+                  <span>{__t('fleet-pdf-size-0-b-1-str-s9r2pt', { 0: report.pdfByteSize, 1: report.pdfPageCount })}</span>
+                  <span>{__t('fleet-generated-at-0-l3x6hb', { 0: formatTimestamp(report.generatedAt) })}</span>
                 </div>
               </div>
 

@@ -256,22 +256,26 @@ the body, and every wide table on these routes already sits in an
 `overflow-x-auto` container, so a long English label wraps or scrolls sideways
 inside its own box rather than pushing the page wider.
 
-## Batch 5 - approvals, value booster, catalogue bridge, workspace tasks, 0.1.39
+## Batch 5 - approvals, value booster, catalogue bridge, workspace tasks, 0.1.40
 
 Same harness, same rules: `npx tsx scripts/i18n-render.mts` with the console on
-`127.0.0.1:3004`, language English. Measured in this build:
+`127.0.0.1:3007`, language English. Measured in this build:
 
 ```
-I18N keys pl=2577 en=2577 missing 0
+I18N keys pl=2694 en=2694 missing 0
 I18N dead keys=0
 I18N polish_words_in_english=0
-I18N backlog=5616 letters in 48 of 88 files
+I18N backlog=5347 letters in 47 of 89 files
 ```
+
+Every dump below reads 0 / 0 / 0, the approvals pair included. The server half
+made that possible: the compliance report and the policy rules now answer in the
+language of the request.
 
 | Dump | Route | Width | Nodes | Polish letters | Polish lines | Polish words |
 | --- | --- | --- | --- | --- | --- | --- |
-| `render-approvals-en-1440.txt` | Approvals and policies | 1440 | 324 | 0 | 1 | 2 |
-| `render-approvals-en-375.txt` | Approvals and policies | 375 | 324 | 0 | 1 | 2 |
+| `render-approvals-en-1440.txt` | Approvals and policies | 1440 | 324 | 0 | 0 | 0 |
+| `render-approvals-en-375.txt` | Approvals and policies | 375 | 324 | 0 | 0 | 0 |
 | `render-value-booster-en-1440.txt` | MCP value booster | 1440 | 184 | 0 | 0 | 0 |
 | `render-value-booster-en-375.txt` | MCP value booster | 375 | 184 | 0 | 0 | 0 |
 | `render-catalog-bridge-en-1440.txt` | Catalogue and bridge | 1440 | 61 | 0 | 0 | 0 |
@@ -280,13 +284,28 @@ I18N backlog=5616 letters in 48 of 88 files
 | `render-workspace-tasks-en-375.txt` | Workspace tasks | 375 | 102 | 0 | 0 | 0 |
 | `render-fleet-modal-en-1440.txt` | MCP fleet, export dialog open | 1440 | 823 | 0 | 0 | 0 |
 
-The approvals dump is the one that does not read zero. Its own view is fully
-translated, but the two compliance findings on the screen are seeded demo records
-from `agent-env-mcp-server/src/store/compliance-brainstorming.ts` and
-`agent-env-mcp-server/src/store/policies.ts`, and that seed text is still Polish:
-"Nadmierne uprawnienia \"Lethal Trifecta\" w strumieniu roboczym agenta backend-core"
-and the note about re-pinning a changed MCP server. This is server data, not view
-text, and it is the open item listed in the changelog.
+### Server text under `lang=en`
+
+The two compliance findings on the approvals screen are seeded demo records from
+`agent-env-mcp-server/src/store/compliance-brainstorming.ts` and
+`agent-env-mcp-server/src/store/policies.ts`. The seeds keep their Polish text for
+the Polish product. The console API asks for the language of the request and
+`agent-env-mcp-server/src/lib/seed-lang.ts` swaps the seeded human text for
+English. Measured with `curl` against the running console:
+
+```
+GET /api/dojo/compliance-auditor?lang=en  -> "Excessive \"Lethal Trifecta\" permissions in the backend-core agent workstream"
+GET /api/dojo/compliance-auditor          -> "Nadmierne uprawnienia \"Lethal Trifecta\" w strumieniu roboczym agenta backend-core"
+GET /api/policies (Accept-Language: en-GB) -> "... (a re-pin) needs the operator to agree."
+```
+
+`src/server/ai-engine.ts` follows the same pattern with
+`src/server/i18n-server.ts`: every message is a catalog key, `startRun` takes the
+request language, and the run keeps it for the steps, the tool titles, the
+snapshot label, the eval evidence and the reflection report. `?lang=en` gives
+English and no language gives Polish. This part is proved by the catalog parity
+and the typecheck, not by a live run: a real Dojo run needs a model provider key,
+and this environment has none.
 
 The layout-capable check still cannot run here: the Playwright chromium binary is
 present but needs `libglib-2.0.so.0`, which is not installed and needs root. No new
