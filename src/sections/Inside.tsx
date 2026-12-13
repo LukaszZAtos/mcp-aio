@@ -1,3 +1,4 @@
+import { Bars } from '../components/charts/Bars'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
 import { LANGUAGES, THEMES } from '../content'
@@ -5,7 +6,7 @@ import { LANGUAGES, THEMES } from '../content'
 /*
   Layout: duo. The eight themes on the left with their real accent and the four
   contrast pairs suite 81 computes; the two languages on the right with the
-  counts, the migrated routes and the links to both catalogues.
+  counts in a chart and a table, the migrated routes and both catalogues.
 */
 export function Inside() {
   return (
@@ -75,17 +76,50 @@ export function Inside() {
             </ul>
 
             <div className="mt-5 border-t border-line pt-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="t-body-sm text-fg">Screens read from the catalog</p>
-                <p className="t-mono text-brand-text">20 of 38 routes</p>
-              </div>
-              <div
-                role="img"
-                aria-label="Twenty of the thirty-eight console routes read their words from the catalog; eighteen still carry Polish literals."
-                className="mt-2 h-[7px] overflow-hidden rounded-full bg-page"
-              >
-                <span className="block h-full rounded-full bg-brand" style={{ width: '52.6%' }} />
-              </div>
+              <h4 className="t-body-sm font-semibold text-fg">Keys in each catalogue</h4>
+              <Bars
+                className="mt-3"
+                titleId="keys-chart"
+                title="Translation keys in each catalogue"
+                unit="keys"
+                max={3022}
+                bars={[
+                  { label: 'pl', value: 3022, display: '3 022', tone: 'brand' as const },
+                  { label: 'en', value: 3022, display: '3 022', tone: 'proof' as const },
+                ]}
+              />
+              <table className="mt-3 w-full border-collapse text-left">
+                <caption className="sr-only">Keys per catalogue and the routes that read them</caption>
+                <thead>
+                  <tr className="t-mono text-faint">
+                    <th scope="col" className="pb-1.5 pr-2 font-normal">
+                      Measure
+                    </th>
+                    <th scope="col" className="pb-1.5 text-right font-normal">
+                      Value
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    { label: 'keys in pl.ts', value: '3 022' },
+                    { label: 'keys in en.ts', value: '3 022' },
+                    { label: 'console routes', value: '38' },
+                    { label: 'routes on the catalog', value: '20' },
+                    { label: 'Polish letters left in code', value: '4 449' },
+                  ].map((r) => (
+                    <tr key={r.label} className="border-t border-line">
+                      <th scope="row" className="py-1.5 pr-2 text-left font-normal t-body-sm text-muted">
+                        {r.label}
+                      </th>
+                      <td className="py-1.5 text-right t-mono tabular-nums text-fg">{r.value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 t-mono leading-[1.4] text-faint">
+                source · console/src/i18n/pl.ts · en.ts · docs/i18n-backlog.json · 0.1.43
+              </p>
             </div>
 
             <ul className="mt-5 grid border-t border-line">
