@@ -29,6 +29,11 @@ ten top-level links still fit at 1024 px.
 
 ## Where things live
 
+- The design system: `src/styles.css` holds the type scale, the three section
+  heights, the palette, the 12-column frame and the motion, as variables and as
+  the classes a section uses. `docs/design.md` explains the face pairing, the
+  rhythm assigned to each section, the closed palette and the timing. A section
+  adds no size, colour or spacing of its own.
 - The numbers the page quotes: `src/facts.ts`. `scripts/check-facts.mjs` compares
   the version with `console/package.json`, the counts with
   `console/agent-env-mcp-server/src/tools/env.ts` (tools and groups) and the
@@ -66,8 +71,13 @@ ten top-level links still fit at 1024 px.
   `scripts/product-version.mjs` writes `src/product.ts` from
   `console/package.json` at build time when the repository is next to the site,
   and the footer shows both numbers.
+- Lighthouse: `lighthouserc.json` sets the budget (Performance 95,
+  Accessibility 100, Best practices 100, SEO 100) and
+  `.github/workflows/lighthouse.yml` runs it against the live URL on every push
+  to main and by hand. The site is deployed outside GitHub Actions, so the run
+  after a push measures the deployment that is live at that moment.
 - Sections: `src/sections/`. Page: `src/pages/Home.tsx`.
-- Design tokens: `src/styles.css`. Shared components: `src/components/`.
+- Shared components: `src/components/`.
 
 ## Worker
 
