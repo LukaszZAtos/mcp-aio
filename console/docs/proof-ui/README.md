@@ -1,4 +1,4 @@
-# UI density and accessibility proof — 0.1.46
+# UI density and accessibility proof — 0.1.47
 
 What changed in the console look, what the numbers were before and after, and
 what is still open. The run is repeatable:
@@ -37,18 +37,56 @@ classes across 58 files were replaced with `text-micro` and `text-xs`.
 | Measure | Before | After |
 | --- | ---: | ---: |
 | Document font | 20 px | **13 px** |
-| Body paragraph | 16 px | **12 px** |
+| Body paragraph | 16 px | **13 px** |
 | Card title | 20 px | **13 px** |
 | Navigation label | 13 px | 13 px |
 | Navigation labels clipped | 0 of 38 | **0 of 38** |
-| Overview page height | 3 196 px | **2 858 px** (−10.6 %) |
-| Cards on the first screen | 5 | 5 |
-| Table rows on the first screen | 10 | 10 |
+| Overview page height | 3 196 px | **2 052 px** |
+| Cards on the Overview first screen | 5 | **8** |
+| Table rows on the first screen | 10 | **20** (32 px rows) |
 
-The card and row numbers are unchanged on purpose: the first screen of Overview is
-a KPI strip plus a wide executive summary, so the same blocks fill it. The gain is
-pages per screen — the whole route is 338 px shorter — and text that no longer
-reads as a headline.
+## First screen: 8 cards and 20 table rows (0.1.47)
+
+[`density-first-screen.md`](density-first-screen.md) is the run for this release:
+Overview cards, table rows per route with the row height, page height, Tab walk,
+axe and the eight palettes, plus a before/after table that points back to
+[`density-after.md`](density-after.md). At 1440×900 in Nord:
+
+| Measure | 0.1.46 | 0.1.47 |
+| --- | ---: | ---: |
+| Cards on the Overview first screen | 5 | **8** |
+| Table rows fully visible on the first screen | 10 | **20** |
+| Table row height | 32 px | 32 px |
+| Overview page height | 2 858 px | **2 052 px** (−28.2 %) |
+| Tab stops with a visible ring | 421 of 421 | **386 of 386** |
+| axe violations, 38 routes | 0 | **0** |
+
+What changed: the KPI strip and the team summary are one band, the summary detail
+is a closed `<details>`, the three notices share one row after the data, and the
+Overview carries a 22-row `MCP tools by group` table with 32 px rows and no cap.
+The type scale did not move (body 13 px, micro 11 px, table 12 px).
+
+## View state in the URL (0.1.47)
+
+Three parameters carry the view: `view` (the route), `q` (the search) and `tab`
+(the open tab). An empty search, the default route and the default tab are absent
+from the URL; any other parameter (`lang`) stays where it was.
+
+```text
+/?view=coordination-hub&q=lock&tab=blackboard_locks
+```
+
+- the search writes after a 250 ms debounce with `replaceState`, and `Esc`
+  clears it;
+- a tab click replaces, so Back does not walk through tabs;
+- a route change pushes and clears `q` and `tab`, so Back returns to the previous
+  route with its search;
+- unknown values fall back to the defaults instead of breaking a view.
+
+The parser and the composer (`src/lib/view-url.ts`) are pure and covered by suite
+80 of `npm test`: empty values, special characters, Polish letters, unknown
+parameters, foreign parameters. The runbook section 28 describes the same three
+parameters for an operator.
 
 ## Keyboard, axe and colour
 
@@ -108,10 +146,12 @@ exceptions:
 
 ## Still open
 
-- The 8-card and 20-row targets are not reached on Overview and on no route in the
-  console. Ten rows is the most any table shows at 1440×900 today.
-- Filters and tabs are not yet in the URL beyond `?view=`. The command palette
-  (`Cmd/Ctrl+K`), `?` and `g` + a letter are in.
+- The 8-card and 20-row targets are reached on the Overview. Other routes are
+  unchanged: `product` shows 10 rows, the rest fewer.
+- The search filters the Overview lists and the tool-group table. Other views
+  keep their own local filters and do not read `?q=` yet.
+- The live instance still serves the 0.1.46 bundle until `npx wrangler deploy`
+  runs with `CLOUDFLARE_API_TOKEN` (runbook section 27).
 
 ## What changed in the interface
 

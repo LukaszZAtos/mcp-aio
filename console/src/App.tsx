@@ -31,6 +31,7 @@ import {
   Palette,
   Play,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
   Users,
@@ -43,6 +44,8 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { SettingsModal } from './components/SettingsModal'
 import { applyLang, readLang, saveLang, setLang, t, type CatalogKey, type Lang } from './lib/i18n'
 import { applyTheme, readTheme, saveTheme, type ThemeId, themeName } from './lib/theme'
+import { ViewSearchProvider } from './lib/view-state'
+import { composeViewUrl, parseViewUrl } from './lib/view-url'
 
 import { AuthGate } from './components/AuthGate'
 import {
@@ -217,16 +220,6 @@ interface NavItem {
   primaryActionTarget?: NavSection
 }
 
-function readSectionFromUrl(): NavSection {
-  try {
-    const asked = new URLSearchParams(window.location.search).get('view')
-    if (asked && NAV_ITEMS.some((item) => item.id === asked)) return asked as NavSection
-  } catch {
-    // No window means no query string.
-  }
-  return 'overview'
-}
-
 const NAV_ITEMS: NavItem[] = [
   { id: 'overview', labelKey: 'nav.overview', icon: LayoutDashboard, actionKey: 'nav.action.efficiency-audit', primaryActionTarget: 'agent-efficiency' },
   { id: 'product', labelKey: 'nav.product', icon: Gauge, actionKey: 'nav.action.efficiency-audit', primaryActionTarget: 'agent-efficiency' },
@@ -268,6 +261,22 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'knowledge-vault', labelKey: 'nav.knowledge-vault', icon: BookMarked, actionKey: 'nav.agent-setup', primaryActionTarget: 'agent-setup' },
 ]
 
+const NAV_IDS = NAV_ITEMS.map((item) => item.id)
+const URL_OPTIONS = { views: NAV_IDS } as const
+
+/**
+ * The route, the search and the open tab come from the URL, so a link opens the
+ * same screen and a reload keeps the state. `parseViewUrl` drops a value it does
+ * not know, which is what keeps a hand-edited link from breaking a view.
+ */
+function readViewState() {
+  try {
+    return parseViewUrl(window.location.search, URL_OPTIONS)
+  } catch {
+    return { view: 'overview', q: '', tab: null }
+  }
+}
+
 const PHOSPHORS = ['orange', 'amber', 'green'] as const
 
 type Phosphor = (typeof PHOSPHORS)[number]
@@ -288,7 +297,11 @@ export default function App() {
 
   // `?view=dojo` opens that section on load. The width proof walks the whole
   // navigation this way; without it every run would start on Overview.
-  const [section, setSection] = useState<NavSection>(() => readSectionFromUrl())
+  const [section, setSection] = useState<NavSection>(() => readViewState().view as NavSection)
+  // `?q=` is the one search box for every list and table; it debounces into the
+  // URL so typing does not write a history entry per key.
+  const [query, setQuery] = useState<string>(() => readViewState().q)
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null)
   const [dojoPrefillDraft, setDojoPrefillDraft] = useState<DojoRunPrefillDraft | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -334,6 +347,49 @@ export default function App() {
     const description = document.querySelector('meta[name="description"]')
     if (description) description.setAttribute('content', t('app.description'))
   }, [lang])
+
+  /**
+   * One writer for the three parameters. It reads the live query string first,
+   * because the open tab is written by the mounted view, not by this component.
+   * A route change pushes, so Back returns to the previous route and search.
+   */
+  function writeUrl(next: { view?: string; q?: string; tab?: string | null }, mode: 'push' | 'replace') {
+    const base = window.location.search
+    const merged = { ...readViewState(), ...next }
+    const search = composeViewUrl(base, merged, URL_OPTIONS)
+    try {
+      const url = `${window.location.pathname}${search}${window.location.hash}`
+      if (mode === 'push') window.history.pushState(null, '', url)
+      else window.history.replaceState(null, '', url)
+    } catch {
+      // No history object means the state stays in memory.
+    }
+  }
+
+  function changeSearch(text: string, immediate = false) {
+    setQuery(text)
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+    if (immediate) {
+      writeUrl({ q: text }, 'replace')
+      return
+    }
+    searchTimerRef.current = setTimeout(() => writeUrl({ q: text }, 'replace'), 250)
+  }
+
+  // Back and Forward bring the previous route and its search back.
+  useEffect(() => {
+    const onPop = () => {
+      const next = readViewState()
+      setSection(next.view as NavSection)
+      setQuery(next.q)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  useEffect(() => () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+  }, [])
 
   function cyclePhosphor() {
     setPhosphor((current) => PHOSPHORS[(PHOSPHORS.indexOf(current) + 1) % PHOSPHORS.length]!)
@@ -485,14 +541,10 @@ export default function App() {
   }
 
   function handleNavigate(nextSection: NavSection, entityId?: string, draft?: DojoRunPrefillDraft) {
-    // The route lives in the URL, so a link opens the same screen.
-    try {
-      const url = new URL(window.location.href)
-      url.searchParams.set('view', nextSection)
-      window.history.replaceState(null, '', url)
-    } catch {
-      // No history object means the route stays in memory.
-    }
+    // The route lives in the URL, so a link opens the same screen. A new route
+    // starts without the old search and without the old tab.
+    writeUrl({ view: nextSection, q: '', tab: null }, 'push')
+    setQuery('')
     setSection(nextSection)
     setSelectedEntityId(entityId ?? null)
     if (draft) {
@@ -733,10 +785,39 @@ export default function App() {
               <Menu className="h-4 w-4" />
             </button>
             <div className="flex min-w-0 items-center gap-2 text-body">
-              <span className="hidden text-ph-dim sm:inline">MCP-AIO</span>
-              <span className="hidden text-ph-faint sm:inline" aria-hidden="true">/</span>
-              <h1 className="truncate text-h1 uppercase tracking-wide">{t(currentNav.labelKey)}</h1>
+              <span className="hidden shrink-0 text-ph-dim sm:inline">MCP-AIO</span>
+              <span className="hidden shrink-0 text-ph-faint sm:inline" aria-hidden="true">/</span>
+              <h1 className="shrink-0 whitespace-nowrap text-h1 uppercase tracking-wide">{t(currentNav.labelKey)}</h1>
               <span className="leader hidden sm:block" aria-hidden="true" />
+              {/* One search for the lists and tables of the current route. Esc
+                  clears it, and a cleared box leaves no `q=` in the URL. */}
+              <div className="relative hidden shrink-0 items-center md:flex">
+                <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-ph-dim" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => changeSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault()
+                      changeSearch('', true)
+                    }
+                  }}
+                  placeholder={t('search.lists.label')}
+                  aria-label={t('search.lists.label')}
+                  className="h-8 w-32 border-2 border-ph-faint bg-bg pl-7 pr-2 text-body text-ph placeholder:text-ph-dim focus:border-ph xl:w-44"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => changeSearch('', true)}
+                    aria-label={t('search.lists.clear')}
+                    className="absolute right-1 cursor-pointer p-1 text-ph-dim hover:text-ph"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -750,7 +831,7 @@ export default function App() {
               onNavigate={(nextSec) => handleNavigate(nextSec)}
               bannerSlot={syncBannerSlot}
             />
-            <span className="hidden font-mono text-micro text-ph-dim md:inline">
+            <span className="hidden font-mono text-micro text-ph-dim 2xl:inline">
               {session.label} ({session.role})
             </span>
             {currentNav.primaryActionTarget && (
@@ -769,7 +850,8 @@ export default function App() {
             a card, a table or an alert. */}
         <div ref={setSyncBannerSlot} />
 
-        <main id="main" key={`${theme}:${lang}`} className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
+        <main id="main" key={`${theme}:${lang}`} className="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
+          <ViewSearchProvider query={query}>
           <Suspense
             fallback={
               <p className="p-4 text-ph-dim" role="status">
@@ -928,6 +1010,7 @@ export default function App() {
             />
           )}
           </Suspense>
+          </ViewSearchProvider>
         </main>
 
         <CommandPalette

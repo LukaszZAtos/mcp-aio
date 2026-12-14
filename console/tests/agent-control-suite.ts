@@ -618,10 +618,70 @@ export async function runAgentControlViewSuite(tempRoot: string): Promise<void> 
   assert.ok(appSource.includes("section === 'agents'"))
   assert.ok(typesSource.includes("'agents'"))
 
+  // 80f. The URL carries the route, the search and the open tab. The parser and
+  // the composer are pure, so the cases below need no browser: an empty value,
+  // a special character, a Polish letter and an unknown parameter each have one
+  // expected answer.
+  const { parseViewUrl, composeViewUrl, matchesSearch, cleanSearch } = await import('../src/lib/view-url.js')
+  const viewOptions = {
+    views: ['overview', 'coordination-hub', 'database'] as const,
+    tabs: ['environment', 'blackboard_locks'] as const,
+    defaultTab: 'environment',
+  }
+  assert.deepEqual(parseViewUrl('', viewOptions), { view: 'overview', q: '', tab: null }, 'an empty URL is the default screen')
+  assert.deepEqual(
+    parseViewUrl('?view=coordination-hub&q=lock&tab=blackboard_locks', viewOptions),
+    { view: 'coordination-hub', q: 'lock', tab: 'blackboard_locks' },
+    'the three parameters are read together',
+  )
+  assert.deepEqual(
+    parseViewUrl('?view=nope&tab=nope&q=%20%20', viewOptions),
+    { view: 'overview', q: '', tab: null },
+    'an unknown route, an unknown tab and a blank search fall back to the defaults',
+  )
+  assert.deepEqual(
+    parseViewUrl('?tab=environment', viewOptions),
+    { view: 'overview', q: '', tab: null },
+    'the default tab is not a state of its own',
+  )
+
+  // A search with spaces, quotes, an ampersand, a percent sign and Polish
+  // letters goes into the URL and comes back unchanged.
+  const typed = 'analiza ryzyka: "lock" & 100% / zażółć gęślą jaźń'
+  const written = composeViewUrl(
+    '',
+    { view: 'coordination-hub', q: typed, tab: 'blackboard_locks' },
+    viewOptions,
+  )
+  assert.equal(
+    written,
+    `?view=coordination-hub&${new URLSearchParams({ q: typed }).toString()}&tab=blackboard_locks`,
+    'the composer encodes every character the search can hold',
+  )
+  assert.equal(parseViewUrl(written, viewOptions).q, typed, 'the search survives the round trip')
+
+  // A parameter that carries no information leaves the URL, and a parameter the
+  // console does not own stays where it was.
+  assert.equal(
+    composeViewUrl('?lang=en&view=database&q=abc&tab=blackboard_locks', { view: 'overview', q: '', tab: null }, viewOptions),
+    '?lang=en',
+    'a default route, an empty search and a missing tab are all absent from the URL',
+  )
+  assert.equal(
+    composeViewUrl('?lang=en&view=overview', { view: 'overview', q: '  zażółć  ', tab: 'environment' }, viewOptions),
+    '?lang=en&q=za%C5%BC%C3%B3%C5%82%C4%87',
+    'the search is trimmed, encoded and kept next to a parameter the console does not own',
+  )
+  assert.equal(cleanSearch('  a\u0000b  '), 'a b', 'a control character becomes a space')
+  assert.equal(cleanSearch('x'.repeat(400)).length, 120, 'a very long search is capped')
+  assert.ok(matchesSearch('Zażółć gęślą jaźń', 'zażół'), 'a search ignores case and Polish letters')
+  assert.ok(matchesSearch('anything', ''), 'an empty search matches every row')
+  assert.ok(!matchesSearch('Recent runs', 'reflections'), 'a search that misses returns nothing')
+
   const pkg = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
-  assert.equal(pkg.version, '0.1.46')
+  assert.equal(pkg.version, '0.1.47')
   const changelog = await readFile(join(process.cwd(), 'CHANGELOG.md'), 'utf8')
-  assert.ok(changelog.includes('0.1.46'))
+  assert.ok(changelog.includes('0.1.47'))
   const runbook = await readFile(join(process.cwd(), 'docs', 'operator-runbook.md'), 'utf8')
   assert.ok(runbook.includes('Agent Control Center'))
   const plan = await readFile(join(process.cwd(), '..', 'docs', 'all-in-one-plan.md'), 'utf8')

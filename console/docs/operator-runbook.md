@@ -1754,3 +1754,72 @@ npx wrangler deploy --config ../wrangler.jsonc
 
 Bez `CLOUDFLARE_API_TOKEN` deploy się nie wykona: `npx wrangler whoami` odpowiada
 `You are not authenticated`. To jedyny znany bloker wydania.
+
+## 28. Stan widoku w URL i gęstość pierwszego ekranu (0.1.47)
+
+### Trzy parametry, jeden stan
+
+Adres niesie cały stan widoku. Nie ma stanu, który ginie po przeładowaniu.
+
+| Parametr | Znaczenie | Kiedy znika z URL |
+| --- | --- | --- |
+| `view` | trasa (38 wartości, np. `dojo`) | gdy trasa to `overview` (domyślna) |
+| `q` | tekst wyszukiwarki list i tabel | gdy jest pusty po przycięciu |
+| `tab` | otwarta zakładka trasy (np. `blackboard_locks`) | gdy to zakładka domyślna albo nieznana |
+
+Przykład:
+
+```text
+/?view=coordination-hub&q=lock&tab=blackboard_locks
+```
+
+Zasady, których pilnuje `src/lib/view-url.ts`:
+
+- `parseViewUrl` czyta wszystkie trzy naraz; nieznana trasa wraca do `overview`,
+  nieznana zakładka do domyślnej, a puste `q` do braku wyszukiwania.
+- `composeViewUrl` zapisuje je w tej samej kolejności (`view`, `q`, `tab`) i
+  usuwa parametr, który nic nie wnosi. Innych parametrów (np. `lang`) nie rusza.
+- Wyszukiwarka pisze do URL po 250 ms debounce przez `replaceState`, więc jedno
+  wpisane słowo nie tworzy wpisu w historii. `Esc` czyści pole od razu.
+- Zmiana zakładki to `replaceState`: wstecz/dalej nie chodzi po zakładkach.
+- Zmiana trasy to `pushState` i czyści `q` oraz `tab`. Wstecz i dalej wracają do
+  poprzedniej trasy razem z jej wyszukiwaniem.
+- Znaki specjalne i polskie litery są kodowane przez `URLSearchParams`, więc
+  `?q=zażółć` wraca z URL jako `za%C5%BC%C3%B3%C5%82%C4%87` i czyta się tak samo.
+
+Test jednostkowy (bez przeglądarki) siedzi w `tests/agent-control-suite.ts`,
+w suicie 80: puste wartości, znaki specjalne, polskie litery, nieznane
+parametry i parametry, których konsola nie posiada.
+
+### Gęstość pierwszego ekranu 1440x900
+
+```sh
+cd console
+npm run build
+npx tsx scripts/ui-density.mts     # karty, wiersze tabel, wysokość strony
+```
+
+Skrypt mierzy `[data-card]` na pierwszym ekranie, wiersze `tbody tr` w pełni
+widoczne na każdej z 38 tras (z wysokością wiersza) i wysokość strony. Wynik
+idzie do `docs/proof-ui/density-first-screen.md`; poprzedni pomiar (0.1.45/0.1.46)
+to `docs/proof-ui/density-after.md`.
+
+- KPI i podsumowanie zespołu to jeden pas: cztery karty KPI i karta
+  podsumowania w jednym rzędzie. Szczegóły (zwycięstwa i szanse) są zwinięte
+  w `<details>`, więc kosztują jedną linię, a nie pół ekranu.
+- Trzy komunikaty (dane demo, brak dostawcy AI, oczekujące wnioski) stoją w
+  jednym rzędzie i mają po jednej linii tekstu.
+- Tabela „Narzędzia MCP po grupach” na Przeglądzie ma 32 px wiersza i pokazuje
+  tyle grup, ile wynika z wysokości ekranu; żadna grupa nie jest ucinana.
+- Czcionka się nie zmieniła: body 13 px, micro 11 px, tabela 12 px.
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test                            # 83/83
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts     # 0 overflow, 0 polskich słów w EN
+AXE_THEME=all npx tsx scripts/axe-scan.mts   # 0 naruszeń na 38 trasach
+npx tsx scripts/ui-density.mts      # Tab z widocznym pierścieniem na każdej trasie
+```

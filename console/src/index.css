@@ -684,7 +684,7 @@
     top: 0;
     z-index: 2;
     background: var(--surface);
-    height: 32px;
+    height: 28px;
     padding-block: 6px;
     text-align: left;
     white-space: nowrap;

@@ -1608,5 +1608,55 @@
     "key": "ui.criterionKind",
     "pl": "Typ kryterium",
     "en": "Criterion kind"
+  },
+  {
+    "key": "search.lists.label",
+    "pl": "Szukaj w listach i tabelach",
+    "en": "Search lists and tables"
+  },
+  {
+    "key": "search.lists.clear",
+    "pl": "Wyczyść wyszukiwanie",
+    "en": "Clear search"
+  },
+  {
+    "key": "search.lists.empty",
+    "pl": "Żaden wiersz nie pasuje do wyszukiwania.",
+    "en": "No row matches the search."
+  },
+  {
+    "key": "summary.details",
+    "pl": "Pokaż zwycięstwa i szanse",
+    "en": "Show wins and opportunities"
+  },
+  {
+    "key": "tools.groups.title",
+    "pl": "Narzędzia MCP po grupach",
+    "en": "MCP tools by group"
+  },
+  {
+    "key": "tools.groups.caption",
+    "pl": "Narzędzia MCP pogrupowane, z liczbą narzędzi w każdej grupie.",
+    "en": "MCP tools grouped, with the number of tools in each group."
+  },
+  {
+    "key": "tools.groups.column.group",
+    "pl": "Grupa",
+    "en": "Group"
+  },
+  {
+    "key": "tools.groups.column.count",
+    "pl": "Liczba",
+    "en": "Count"
+  },
+  {
+    "key": "tools.groups.column.tools",
+    "pl": "Narzędzia w grupie",
+    "en": "Tools in the group"
+  },
+  {
+    "key": "tools.groups.open",
+    "pl": "Katalog MCP",
+    "en": "MCP catalog"
   }
 ]

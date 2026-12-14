@@ -155,13 +155,17 @@ const DENSITY_SOURCE = `(() => {
     const rect = element.getBoundingClientRect()
     return rect.top >= 0 && rect.bottom <= view + 1 && rect.height > 0
   }
+  // A card inside a closed <details> still has a layout box, so count only what
+  // the browser paints.
+  const hidden = (element) => element.closest('details:not([open])') !== null
   const cards = Array.from(document.querySelectorAll('[data-card]')).filter((element) => {
     const rect = element.getBoundingClientRect()
-    return rect.height > 0 && rect.top < view && rect.bottom > 0
+    return rect.height > 0 && rect.top < view && rect.bottom > 0 && !hidden(element)
   })
+  const cardsFully = cards.filter(fully).length
   const rows = Array.from(document.querySelectorAll('tbody tr')).filter((element) => {
     const rect = element.getBoundingClientRect()
-    return rect.height > 0 && rect.top >= 0 && rect.bottom <= view
+    return rect.height > 0 && rect.top >= 0 && rect.bottom <= view && !hidden(element)
   })
   const size = (selector) => {
     const element = document.querySelector(selector)
@@ -169,15 +173,26 @@ const DENSITY_SOURCE = `(() => {
     const style = window.getComputedStyle(element)
     return style.fontSize + '/' + style.lineHeight
   }
-  const bodyParagraph = Array.from(document.querySelectorAll('main p')).find((p) => (p.textContent || '').trim().length > 40)
+  // The most common paragraph size is the body step; one captioned line of
+  // micro text must not be reported as the body font.
+  const paragraphs = Array.from(document.querySelectorAll('main p')).filter((p) => (p.textContent || '').trim().length > 20)
+  const counts = {}
+  for (const paragraph of paragraphs) {
+    const size = window.getComputedStyle(paragraph).fontSize
+    counts[size] = (counts[size] || 0) + 1
+  }
+  const bodyParagraph = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || null
   const navLabels = Array.from(document.querySelectorAll('[data-nav-id] span span'))
   const clipped = navLabels.filter((span) => span.scrollWidth > span.clientWidth + 1).length
+  const firstRow = document.querySelector('tbody tr')
   return {
     cards: cards.length,
+    cardsFully,
     cardKinds: [...new Set(cards.map((c) => c.getAttribute('data-card')))],
     rows: rows.length,
+    rowHeight: firstRow ? Math.round(firstRow.getBoundingClientRect().height) : null,
     docFont: window.getComputedStyle(document.body).fontSize,
-    paragraphFont: bodyParagraph ? window.getComputedStyle(bodyParagraph).fontSize : null,
+    paragraphFont: bodyParagraph,
     cardTitleFont: size('main h2'),
     navFont: navLabels.length ? window.getComputedStyle(navLabels[0]).fontSize : null,
     tableFont: size('tbody td'),
@@ -201,8 +216,10 @@ const FOCUS_SOURCE = `(() => {
 
 interface Density {
   cards: number
+  cardsFully: number
   cardKinds: string[]
   rows: number
+  rowHeight: number | null
   docFont: string
   paragraphFont: string | null
   cardTitleFont: string | null
@@ -275,23 +292,12 @@ async function main(): Promise<void> {
     }
 
     const density = (await page.evaluate(DENSITY_SOURCE)) as Density
-    await page.evaluate(() => {
-      const button = document.querySelector('[data-nav-id="database"]')
-      if (button instanceof HTMLElement) button.click()
-    })
-    await page.waitForTimeout(400)
-    const tableDensity = (await page.evaluate(DENSITY_SOURCE)) as Density
-    await page.evaluate(() => {
-      const button = document.querySelector('[data-nav-id="overview"]')
-      if (button instanceof HTMLElement) button.click()
-    })
-    await page.waitForTimeout(300)
     report.push(`## Density${before ? ' (before)' : ' (after)'} at 1440x900, Nord`)
     report.push('')
     report.push('| Measure | Value |')
     report.push('| --- | --- |')
-    report.push(`| Cards fully visible on Overview | ${density.cards} (${density.cardKinds.join(', ') || 'none'}) |`)
-    report.push(`| Table rows fully visible, SQLite database | ${tableDensity.rows} |`)
+    report.push(`| Cards on the Overview first screen | ${density.cards} (${density.cardKinds.join(', ') || 'none'}) |`)
+    report.push(`| Cards fully inside the first screen | ${density.cardsFully} |`)
     report.push(`| Document font | ${density.docFont} |`)
     report.push(`| Body paragraph | ${density.paragraphFont} |`)
     report.push(`| Card title | ${density.cardTitleFont} |`)
@@ -346,6 +352,9 @@ async function main(): Promise<void> {
     const axeReport: string[] = []
     let axeTotal = 0
     let maxRows = 0
+    let maxRowsRoute = 'none'
+    let maxRowsHeight: number | null = null
+    const rowTable: string[] = []
     for (const route of ROUTES) {
       await page.evaluate((id) => {
         const button = document.querySelector(`[data-nav-id="${id}"]`)
@@ -355,6 +364,12 @@ async function main(): Promise<void> {
       const rowCount = (await page.evaluate(
         "(() => { const v = window.innerHeight; return Array.from(document.querySelectorAll('tbody tr')).filter((r) => { const x = r.getBoundingClientRect(); return x.height > 0 && x.top >= 0 && x.bottom <= v }).length })()",
       )) as number
+      const measured = (await page.evaluate(
+        "(() => { const r = document.querySelector('tbody tr'); return r ? Math.round(r.getBoundingClientRect().height) : null })()",
+      )) as number | null
+      if (rowCount > 0) rowTable.push(`| \`${route}\` | ${rowCount} | ${measured ?? '—'} |`)
+      if (rowCount > maxRows) maxRowsRoute = route
+      if (rowCount === maxRows && measured && maxRowsHeight === null) maxRowsHeight = measured
       maxRows = Math.max(maxRows, rowCount)
       const violations = await runAxe(page)
       axeTotal += violations.length
@@ -367,8 +382,14 @@ async function main(): Promise<void> {
     report.push('## axe, all 38 routes')
     report.push('')
     report.push(`- ${axeTotal} violation${axeTotal === 1 ? '' : 's'} across 38 routes.`)
-    report.push(`- Most table rows on one screen anywhere: ${maxRows} (ArbitraryObject route, 1440x900).`)
+    report.push(`- Most table rows fully visible on one screen: ${maxRows} (route \`${maxRowsRoute}\`, row height ${maxRowsHeight ?? '—'} px, 1440x900).`)
     report.push(...(axeReport.length ? axeReport : ['- No rule fired on any route.']))
+    report.push('')
+    report.push('### Table rows fully visible on the first screen, per route')
+    report.push('')
+    report.push('| Route | Rows | Row height |')
+    report.push('| --- | ---: | ---: |')
+    report.push(...(rowTable.length ? rowTable : ['| none | 0 | — |']))
     report.push('')
 
     // Colour contrast is the painted question, so axe answers it in every theme.
@@ -408,7 +429,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const out = join(consoleRoot, `docs/proof-ui/${before ? 'density-before.md' : 'density-after.md'}`)
+  const out = join(consoleRoot, `docs/proof-ui/${before ? 'density-before.md' : 'density-first-screen.md'}`)
   writeFileSync(out, `${report.join('\n')}\n`)
   process.stdout.write(`${report.join('\n')}\n\nWrote ${out}\n`)
 }

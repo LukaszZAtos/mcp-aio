@@ -3,6 +3,58 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.47 - 2026-12-14
+
+### The view state lives in the URL, and the first screen carries the data
+
+`?view=` is no longer alone. `?q=` holds the search of the lists and tables and
+`?tab=` the open tab, and the three parameters move together:
+
+```text
+/?view=coordination-hub&q=lock&tab=blackboard_locks
+```
+
+- **`?q=`** is one search box in the route header. The text reaches the URL 250 ms
+after the last key (`replaceState`, so typing adds no history entry), comes back
+from a link and after a reload, and `Esc` clears it. A blank box leaves no `q=`
+in the URL. Polish letters and symbols are encoded and read back unchanged
+(`?q=zażółć` becomes `za%C5%BC%C3%B3%C5%82%C4%87`). The Overview filters its tool
+group table and its runs and reflections on it.
+- **`?tab=`** keeps the open tab of the coordination hub. A tab click replaces
+the URL, so Back does not walk through tabs; the default tab is the absence of
+the parameter, and a route change clears it.
+- **Back and Forward** return to the previous route *with* its search, because a
+route change pushes and a search or tab change replaces.
+- **Unknown values** fall back instead of breaking a view: an unknown route reads
+as `overview`, an unknown tab as the default, a blank search as no search. Every
+parameter the console does not own (like `lang`) survives untouched.
+
+`src/lib/view-url.ts` is pure and carries the parse, the compose and the match;
+`src/lib/view-state.tsx` binds it to React. Suite 80 of the tests covers empty
+values, special characters, Polish letters, unknown parameters and foreign
+parameters without a browser.
+
+Measured at 1440x900 in Nord, same script, 0.1.46 against 0.1.47: **5 to 8 cards**
+on the Overview first screen, **10 to 20 table rows** at 32 px, page height
+**2 858 px to 2 052 px** (−28.2 %), and the type doesn't move (body 13 px, micro
+11 px, table 12 px). Evidence and the per-route table:
+`docs/proof-ui/density-first-screen.md`.
+
+- **One band**: the four KPI cards and the team summary share one row. The
+  summary detail (top three wins, three opportunities) is a closed `<details>`,
+  so it costs one line instead of half a screen.
+- **The first screen is data**: the three notices (demo data, no AI provider,
+  pending approvals) share one row and render after the data.
+- **`MCP tools by group`** is a new 22-row table on the Overview: 32 px rows, a
+  28 px sticky header and every group the server exposes, with no slice and no
+  row cap. The list rows above it are 32 px too.
+
+Gates on this release: `npx tsc --noEmit` clean, `npm test` 83/83,
+`npm run verify:docs` clean, `i18n-widths` 0 overflow and 0 Polish words in
+English on 38 routes, `AXE_THEME=all npx tsx scripts/axe-scan.mts` 0 violations
+on 38 routes in 8 palettes, and `ui-density` 386 of 386 Tab stops with a visible
+focus ring.
+
 ## 0.1.46 - 2026-12-13
 
 ### axe reads zero on every route, in all eight palettes

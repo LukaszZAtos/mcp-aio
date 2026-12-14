@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useUrlTab } from '../lib/view-state'
 import {
   AlertTriangle,
   Boxes,
@@ -69,6 +70,17 @@ type HubTab =
   | 'playbooks'
   | 'universal_registry'
 
+/** The seven tabs of this route, in the order the tab list draws them. */
+const HUB_TABS: readonly HubTab[] = [
+  'environment',
+  'blackboard_locks',
+  'consensus',
+  'bundles',
+  'presence_handoff',
+  'playbooks',
+  'universal_registry',
+]
+
 const BLACKBOARD_STATUS_META: Record<
   BlackboardSlotStatus,
   { label: string; badgeClass: string }
@@ -94,7 +106,10 @@ const BLACKBOARD_STATUS_META: Record<
 }
 
 export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
-  const [activeTab, setActiveTab] = useState<HubTab>('environment')
+  // The open tab lives in `?tab=`, so a link opens the same tab. A tab click
+  // replaces the URL instead of pushing, so Back still steps between routes.
+  const [activeTab, selectTab] = useUrlTab(HUB_TABS, 'environment')
+  const setActiveTab = (tab: HubTab) => selectTab(tab)
   const [data, setData] = useState<AgentCoordinationHubOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
