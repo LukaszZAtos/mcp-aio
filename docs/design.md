@@ -62,7 +62,7 @@ two neighbours share a step, and no two neighbours share a layout.
 | 5 | AI | duo | short | providers and the keyless calls answer each other |
 | 6 | Hosting | list | mid | three wide rows on a rule, no cards |
 | 7 | Control (security + agents) | split-reverse | tall | the fleet on the left, the six rules on the right |
-| 8 | Console | gallery | mid | two real captures, the command above them |
+| 8 | Console | gallery | mid | four real captures in two rows, the command above them |
 | 9 | Inside (themes + languages) | duo | short | two equal columns of stored colour and stored words |
 | 10 | Proof | metrics | mid | three counted numbers over the claims and the limits |
 | 11 | Releases | list | short | five notes in full, eighteen behind one click |
@@ -139,7 +139,7 @@ shapes.
 
 `index.html` carries the canonical link, the Open Graph and Twitter tags, and
 the preload of the hero WebP with `imagesrcset`. The sharing card is
-`/og-image.png`, 1200 × 630 and 79 kB, written from the hero capture by
+`/og-image.png`, 1200 × 630 and 107.7 kB, written from the hero capture by
 `scripts/og-image.mjs` during the build. `scripts/site-files.mjs` writes
 `robots.txt` and `sitemap.xml` from the same URL.
 
@@ -166,12 +166,15 @@ under `prefers-reduced-motion: reduce`. The hook is
 Under each chart sits the same numbers as a table, with the file and commit they
 came from. There is no chart library; `Bars` is about 120 lines.
 
-Screenshots come from the console in the same repository, copied to
-`public/images/` by `scripts/copy-images.mjs`. `scripts/responsive-images.mjs`
-writes WebP steps at 640, 960, 1280 and 1920 px during `bun run build`, and
-`Shot` renders them as `srcset` + `sizes`. The capture PNGs are build inputs:
-`scripts/postbuild.mjs` drops them from `dist`, so the page and the upload carry
-WebP only. The hero capture is preloaded with `imagesrcset` and
+Five captures of console 0.1.49 live in `public/images/` as committed PNGs: the
+Overview, the catalogue, the MCP fleet, the coordination hub and the Dojo. Each
+one was taken from the built console on 14 December 2026, at 1440 × 900 with
+`deviceScaleFactor: 2`, so the file is 2880 × 1800, in the phosphor theme with
+demo data and the Polish interface. `scripts/responsive-images.mjs` writes WebP
+steps at 640, 960, 1280 and 1920 px for the hero, and 640 and 1280 for the other
+four, and `Shot` renders them as `srcset` + `sizes`. The capture PNGs are build
+inputs: `scripts/postbuild.mjs` drops them from `dist`, so the page and the
+upload carry WebP only. The hero capture is preloaded with `imagesrcset` and
 `fetchpriority="high"`; every other figure is `loading="lazy"` and
 `decoding="async"`.
 
@@ -183,14 +186,11 @@ as before, with no wrapper.
 
 `scripts/check-budget.mjs` runs at the end of `bun run build`, so a build that
 passes is a build that fits. HTML, CSS and JS together may take 180 kB gzip; one
-image may take 250 kB; all images together 1.2 MB. Today: 113.3 kB gzip and
-744.6 kB in 11 images. `lighthouserc.json` holds performance 95, accessibility
+image may take 250 kB; all images together 1.2 MB. Today: 113.7 kB gzip and
+1042 kB in 13 images. `lighthouserc.json` holds performance 95, accessibility
 100, best practices 100 and SEO 100 for `/` and for `/no-such-page`.
 
 ## What is next, if someone picks this up
 
-- There are no new 2x screenshots in the Retro terminal theme, because the
-  console sources are not in this workspace. The shots are the captures the
-  repository already carries.
 - The page is one route plus the 404. A second page needs a second URL in
   `lighthouserc.json` and in `scripts/site-files.mjs`.
