@@ -296,32 +296,47 @@ export const COORDINATION = {
 export type ConsoleShot = { file: string; alt: string; caption: string; w: number; h: number }
 
 /*
-  Real captures of the console. Files live in public/images/ and are copied there
-  from console/docs by scripts/copy-images.mjs before every build, so a fresh
-  clone shows the same figures as the deployed page. The console follows the
-  operator's language; these captures run its Polish interface.
+  Real captures of the console, committed in public/images/: the Overview, the
+  catalogue, the MCP fleet, the coordination hub and the Dojo. Each one is a
+  2880x1800 PNG taken from the built console at 1440x900 with deviceScaleFactor
+  2, in the phosphor theme. The console follows the operator's language, so
+  these run its Polish interface.
 */
 export const CONSOLE_SHOTS: ConsoleShot[] = [
   {
     file: 'console-overview.png',
-    alt: 'Console overview in the phosphor theme: 360 registered MCP tools in 47 groups, 6 session traces with 0 errors, the agent executive summary and the efficiency audit panel.',
-    caption: 'Overview in the phosphor theme: 360 catalogue entries in 47 groups, fresh traces with 0 errors and the agent executive summary.',
+    alt: 'Overview in the phosphor theme: 360 registered MCP tools in 47 groups, 5 session traces with 0 errors, the agent executive summary with a 47.6% reduction, the tools-by-group table and the MCP client configuration for the coding profile.',
+    caption: 'Overview: 360 catalogue entries in 47 groups, 5 traces with 0 errors, the agent executive summary and the coding profile that keeps 40 tools in context.',
     w: 2880,
     h: 1800,
   },
   {
     file: 'console-catalog.png',
-    alt: 'Catalogue and bridge in the console: 357 registered tools with group, policy and schema cost, a search field and group filters, next to the memory_set call form with its JSON input schema.',
-    caption: 'Catalogue and bridge: 357 registered tools with group, policy and schema cost, next to the memory_set call form and its input schema.',
-    w: 1280,
-    h: 844,
+    alt: 'Catalogue and bridge: 357 registered tools in 47 groups, a search field and group and policy filters, a tool list with each tool’s group and schema cost, and the memory_set call form with its JSON input schema.',
+    caption: 'Catalogue and bridge: 357 tools in 47 groups with group, policy and schema cost, next to the memory_set schema and call form.',
+    w: 2880,
+    h: 1800,
   },
   {
-    file: 'console-approval.png',
-    alt: 'Approval gate in the console: an empty approval queue, the auto-compliance auditor reporting 62% with 2 findings, and policy rows where sandbox_exec, fs_delete and env.write wait for approval.',
-    caption: 'Approval gate: the queue, the compliance auditor at 62% with 2 findings, and policy rows that hold sandbox_exec, deletes and environment writes until a human approves.',
-    w: 1280,
-    h: 844,
+    file: 'console-fleet.png',
+    alt: 'MCP fleet overview: 2 of 2 servers online, a 19 ms heartbeat, 100% tool success over 23 calls, 0% error rate, and a card per server with invocations, latency p50 and p95, and the error breakdown.',
+    caption: 'Fleet: two servers online, a 19 ms heartbeat, 100% success over 23 calls and one live analytics card per server.',
+    w: 2880,
+    h: 1800,
+  },
+  {
+    file: 'console-coordination.png',
+    alt: 'Coordination hub: 82% environment readiness, 2 of 3 board facts confirmed, 2 semantic locks, 4 agents online, 4 role packs and 7 shared memories, above the dependency doctor that lists four skills missing from the store.',
+    caption: 'Coordination hub: readiness at 82%, four agents online, seven shared memories, and the dependency doctor naming the skills that are missing.',
+    w: 2880,
+    h: 1800,
+  },
+  {
+    file: 'console-dojo.png',
+    alt: 'Dojo runner: auto-scale concurrency on with 4 slots, 3400 MB free RAM and 0 of 96 000 tokens spent, then the skill suggestion engine offering six MCP tools with a predicted +25%, +25% and +22% success gain.',
+    caption: 'Dojo: auto-scale concurrency with four slots and 3400 MB free, then six suggested tools with their predicted success gain.',
+    w: 2880,
+    h: 1800,
   },
 ]
 
