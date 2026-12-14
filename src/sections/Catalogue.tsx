@@ -240,7 +240,7 @@ export function Catalogue() {
                 </tr>
               </tbody>
             </table>
-            <p className="mt-2 t-mono leading-[1.4] text-faint">source · src/chart-data.ts ← agent-env-mcp-server/src/tools/env.ts · registry at 0.1.43</p>
+            <p className="mt-2 t-mono leading-[1.4] text-faint">source · src/chart-data.ts ← agent-env-mcp-server/src/tools/env.ts · registry at 0.1.49</p>
 
             <h3 className="mt-8 t-body font-semibold text-fg">Two limits that hold</h3>
             <ul className="mt-4 grid gap-4">
