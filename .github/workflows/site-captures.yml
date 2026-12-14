@@ -1,0 +1,66 @@
+name: Site captures
+
+# The page shows five real captures of console 0.1.49. They are 2880x1800 PNGs,
+# which are too large to type into a commit by hand, so this job fetches them
+# once from the deployed page and commits them under public/images. It runs on a
+# change to itself and on demand; when a capture is already in the tree it does
+# nothing, so a second run cannot overwrite a newer picture.
+#
+# The captures are hosted under /captures-tmp on the deployed site for the length
+# of this run only; a deploy after it removes that folder.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/site-captures.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: site-captures
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  captures:
+    name: Fetch the five captures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download what is missing
+        id: fetch
+        run: |
+          set -euo pipefail
+          mkdir -p public/images
+          base=https://mcp-aio.freebuff.site/captures-tmp
+          wanted="console-overview console-catalog console-fleet console-coordination console-dojo"
+          fetched=0
+          for name in $wanted; do
+            target="public/images/$name.png"
+            if [ -s "$target" ]; then
+              echo "have $target ($(stat -c%s "$target") bytes)"
+              continue
+            fi
+            curl -fsSL "$base/$name.png" -o "$target"
+            size=$(stat -c%s "$target")
+            if [ "$size" -lt 100000 ]; then
+              echo "::error::$name came back as $size bytes, which is not a capture"
+              exit 1
+            fi
+            echo "fetched $target ($size bytes)"
+            fetched=1
+          done
+          echo "fetched=$fetched" >> "$GITHUB_OUTPUT"
+
+      - name: Commit the captures
+        if: steps.fetch.outputs.fetched == '1'
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/images/console-*.png
+          git commit -m 'Add the five console captures of 0.1.49'
+          git push
