@@ -82,3 +82,23 @@ curl -s -X POST "$BASE/mcp" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: 
 `GET /api/mcp/profiles` zwraca `protocol`: `{ modern, legacy, discoverMethod }`, więc operator widzi
 obie listy bez zgadywania z nagłówków.
 
+## Kolejność list i cache (0.1.51)
+
+Cztery listy protokołu są sortowane po `name`, potem po identyfikatorze
+(`uri` / `uriTemplate`), porównywane po jednostkach UTF-16, więc kolejność
+rejestracji grup i `LANG` hosta nie zmieniają odpowiedzi. `nextCursor` to
+base64url z `[name, uri]` ostatniej pozycji strony — nazwa, nie indeks. Każda
+lista niesie `ttlMs` i `cacheScope: "private"`, bo zależy od profilu i grup
+tokenu; wartości i uzasadnienie: `docs/operator-runbook.md` §30.
+
+```sh
+# ta sama lista dwa razy: te same bajty, ta sama kolejność, te same wartości cache
+curl -s -X POST "$BASE/mcp?profile=full" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/list' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}' \
+  | jq '{ttlMs: .result.ttlMs, cacheScope: .result.cacheScope, first: .result.tools[0].name, count: (.result.tools | length)}'
+```
+
+Dowód determinizmu bez sieci: `npm test` (`runListOrderSuite`) buduje dwa serwery
+z tymi samymi grupami w odwrotnej kolejności i porównuje oba `tools/list` bajt w
+bajt.

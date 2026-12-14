@@ -1980,3 +1980,67 @@ AXE_THEME=all npx tsx scripts/axe-scan.mts
 AXE_LANG=de AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 30. Kolejność list, kursor i cache (0.1.51)
+
+Cztery listy protokołu — `tools/list`, `prompts/list`, `resources/list` i
+`resources/templates/list` — mają jedną kolejność, jeden kursor i jawnie
+powiedziane, kto może je trzymać w cache. Kod: `agent-env-mcp-server/src/lib/list-order.ts`,
+wywoływany raz, po ostatniej rejestracji, w `buildMcpServerInstance`.
+
+### Kolejność
+
+Sortowanie: najpierw `name`, potem identyfikator (`uri` dla zasobów,
+`uriTemplate` dla szablonów). Porównanie idzie po jednostkach UTF-16, nigdy przez
+`localeCompare`, bo tamten zależy od `LANG` — a ta sama lista ma się sortować
+tak samo w każdym procesie i na każdym hoście.
+
+Kolejność rejestracji grup nie dociera do klienta: `npm test` (suita
+`runListOrderSuite`) buduje dwa serwery z tymi samymi grupami w odwrotnej
+kolejności i porównuje oba wyniki `tools/list` bajt w bajt.
+
+### Kursor
+
+`nextCursor` to base64url z `[name, uri]` ostatniej pozycji strony. To nazwa, nie
+indeks: dopisanie notatki albo narzędzia wcześniej na liście nie przesuwa strony,
+na którą wskazuje kursor, a ta sama lista zawsze daje ten sam kursor. Strona ma
+500 pozycji — dziś to jedna odpowiedź (357 narzędzi), a dla profilu z narzędziami
+Mostka czytelna strona.
+
+```sh
+# Kursor odszyfrowany: nazwa ostatniej pozycji strony, nie liczba
+curl -s -X POST "$BASE/mcp?profile=full" -H "Authorization: Bearer $T" \
+  -H 'Content-Type: application/json' -H 'MCP-Protocol-Version: 2026-07-28' \
+  -H 'Mcp-Method: tools/list' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}' \
+  | jq -r '.result.nextCursor // "brak (jedna strona)"'
+```
+
+### Cache
+
+| Lista | `ttlMs` | `cacheScope` | Dlaczego |
+| --- | --- | --- | --- |
+| `tools/list` | 600 000 | `private` | Zestaw narzędzi jest stały od startu procesu. |
+| `prompts/list` | 300 000 | `private` | Lista stała, ale treść promptu czyta store przy wywołaniu. |
+| `resources/list` | 30 000 | `private` | Notatki i skille pojawiają się jako zasoby w trakcie życia procesu. |
+| `resources/templates/list` | 30 000 | `private` | Jak wyżej; szablony czyta ten sam store. |
+
+Każda lista jest już zawężona do profilu narzędzi, grup dozwolonych dla tokenu i
+tego workspace'u, więc wszystkie są `private`: współdzielony cache oddałby
+jednemu klientowi nazwy narzędzi, których jego profil nie wystawia. Wartości
+widać w `GET /api/mcp/profiles` w polach `listOrder` i `listCache`:
+
+```sh
+curl -s "$BASE/api/mcp/profiles" -H "Authorization: Bearer $S" | jq '{listOrder, listCache}'
+```
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test                                      # 83/83, w tym runListOrderSuite
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```

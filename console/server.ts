@@ -22,6 +22,7 @@ import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomi
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
 import { redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
+import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib/list-order.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveServerLang } from './src/server/i18n-server.js'
@@ -918,6 +919,19 @@ export async function createMcpAioApp(
           legacy: [...MCP_PROTOCOL_ERAS.legacy],
           discoverMethod: 'server/discover',
         },
+        // Roadmap P2: every list is sorted, pageable and cacheable. The operator
+        // sees the same values the server puts on the wire, so a cache question
+        // is answered from here instead of from a packet capture.
+        listOrder: {
+          sort: 'name, then uri (UTF-16 code units, never the locale)',
+          pageSize: LIST_PAGE_SIZE,
+          cursor: 'base64url of the last item [name, uri]: names the last item, never an index',
+        },
+        listCache: Object.entries(LIST_CACHE_HINTS).map(([method, hint]) => ({
+          method,
+          ttlMs: hint.ttlMs,
+          cacheScope: hint.cacheScope,
+        })),
         extraBridgeToolCount,
         cursorToolLimit: CURSOR_TOOL_LIMIT,
         estimatedTokensPerToolSchema: ESTIMATED_TOKENS_PER_TOOL_SCHEMA,

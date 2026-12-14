@@ -6409,13 +6409,71 @@ async function runTests(): Promise<void> {
           body: JSON.stringify(modernEnvelope('tools/list')),
         })
         assert.equal(modernListRes.status, 200)
-        const modernList = (await modernListRes.json()) as {
-          result: { tools?: Array<{ name: string }>; resultType?: string; _meta?: Record<string, unknown> }
+        const modernListText = await modernListRes.text()
+        const modernList = JSON.parse(modernListText) as {
+          result: {
+            tools?: Array<{ name: string }>
+            resultType?: string
+            _meta?: Record<string, unknown>
+            ttlMs?: number
+            cacheScope?: string
+          }
         }
         const modernTools = (modernList.result.tools ?? []).map((tool) => tool.name)
         assert.ok(modernTools.length > 0, 'modern tools/list must return tools')
         assert.equal(modernList.result.resultType, 'complete')
         assert.ok(modernList.result._meta?.['io.modelcontextprotocol/serverInfo'])
+
+        // 15f-ii-b. Roadmap P2: the modern list is sorted by name, says how long
+        // a client may keep it, and is private because it depends on this
+        // profile. Two calls answer with the same bytes.
+        assert.deepEqual(modernTools, [...modernTools].sort(), 'tools/list must be sorted by name')
+        assert.equal(modernList.result.ttlMs, 600_000, 'tools/list ttlMs comes from LIST_CACHE_HINTS')
+        assert.equal(modernList.result.cacheScope, 'private', 'a profile-scoped list is never shared')
+        const modernListAgainRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: modernHeaders('tools/list'),
+          body: JSON.stringify(modernEnvelope('tools/list')),
+        })
+        assert.equal(modernListAgainRes.status, 200)
+        const modernListAgain = await modernListAgainRes.text()
+        assert.equal(
+          modernListAgain.slice(modernListAgain.indexOf('"tools"')),
+          modernListText.slice(modernListText.indexOf('"tools"')),
+          'two tools/list calls must answer with the same bytes',
+        )
+
+        // 15f-ii-c. Prompts and resources carry their own, shorter lifetimes.
+        const modernPromptsRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: modernHeaders('prompts/list'),
+          body: JSON.stringify(modernEnvelope('prompts/list')),
+        })
+        const modernPrompts = (await modernPromptsRes.json()) as {
+          result: { prompts?: Array<{ name: string }>; ttlMs?: number; cacheScope?: string }
+        }
+        assert.equal(modernPrompts.result.ttlMs, 300_000)
+        assert.equal(modernPrompts.result.cacheScope, 'private')
+        const promptNames = (modernPrompts.result.prompts ?? []).map((prompt) => prompt.name)
+        assert.deepEqual(promptNames, [...promptNames].sort(), 'prompts/list must be sorted by name')
+
+        const modernResourcesRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: modernHeaders('resources/list'),
+          body: JSON.stringify(modernEnvelope('resources/list')),
+        })
+        assert.equal(modernResourcesRes.status, 200)
+        const modernResources = (await modernResourcesRes.json()) as {
+          result: { resources?: Array<{ name?: string; uri: string }>; ttlMs?: number; cacheScope?: string }
+        }
+        assert.equal(modernResources.result.ttlMs, 30_000)
+        assert.equal(modernResources.result.cacheScope, 'private')
+        const resourceKeys = (modernResources.result.resources ?? []).map((item) => [item.name ?? item.uri, item.uri])
+        const sortedResourceKeys = [...resourceKeys].sort((a, b) => {
+          if (a[0] !== b[0]) return a[0] < b[0] ? -1 : 1
+          return a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0
+        })
+        assert.deepEqual(resourceKeys, sortedResourceKeys, 'resources/list sorts by name, then uri')
 
         // 15f-iii. A modern tool call answers with `resultType: complete`.
         const modernCallRes = await fetch(`${base}/mcp?profile=full`, {
@@ -6511,17 +6569,37 @@ async function runTests(): Promise<void> {
           protocol?: { modern?: string; legacy?: string[]; discoverMethod?: string }
           toolGroups?: Array<{ group: string; count: number }>
           profiles?: Array<{ id: string; toolCount: number }>
+          listOrder?: { sort?: string; pageSize?: number; cursor?: string }
+          listCache?: Array<{ method: string; ttlMs: number; cacheScope: string }>
         }
         assert.equal(protocolBody.protocol?.modern, '2026-07-28')
         assert.ok(protocolBody.protocol?.legacy?.includes('2025-06-18'))
         assert.equal(protocolBody.protocol?.discoverMethod, 'server/discover')
         assert.ok((protocolBody.toolGroups ?? []).length > 0)
+
+        // 15f-viii. The profiles API shows the list order and cache values the
+        // server puts on the wire, so an operator never has to guess them.
+        assert.equal(protocolBody.listOrder?.pageSize, 500)
+        assert.match(String(protocolBody.listOrder?.sort), /name, then uri/)
+        assert.match(String(protocolBody.listOrder?.cursor), /last item/)
+        const cacheByMethod = new Map((protocolBody.listCache ?? []).map((entry) => [entry.method, entry]))
+        for (const method of ['tools/list', 'prompts/list', 'resources/list', 'resources/templates/list']) {
+          const entry = cacheByMethod.get(method)
+          assert.ok(entry, `${method} must appear in listCache`)
+          assert.equal(entry?.cacheScope, 'private', `${method} is scoped to the caller`)
+          assert.equal(typeof entry?.ttlMs, 'number')
+        }
+        assert.equal(cacheByMethod.get('tools/list')?.ttlMs, 600_000)
+        assert.equal(cacheByMethod.get('resources/list')?.ttlMs, 30_000)
       } finally {
         await stopBackground()
         s15Srv.closeAllConnections?.()
         await new Promise<void>((r) => s15Srv.close(() => r()))
       }
     }
+
+    // 15g. Roadmap P2: deterministic lists, cursor paging and cache hints.
+    await runListOrderSuite()
 
     // 16. Expanded MCP Resources (tasks, handovers, orchestrator, policies, profiles) & Prompts (orchestrator_briefing, post_mortem)
     {
@@ -19327,6 +19405,86 @@ runTests().catch((err) => {
   process.stderr.write(`TEST FAILURE: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`)
   process.exit(1)
 })
+async function runListOrderSuite(): Promise<void> {
+  // Roadmap P2: two registration orders, one list. Two servers that register the
+  // same groups in opposite orders must answer `tools/list` with byte-identical
+  // JSON, and a cursor must name an item, not a position.
+  const { McpServer, InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { installDeterministicListings, orderAndPage } = await import(
+    '../agent-env-mcp-server/src/lib/list-order.js'
+  )
+
+  const listFor = async (groups: Array<[string, string[]]>): Promise<string> => {
+    const server = new McpServer({ name: 'p2-order', version: '0.0.1' }, { instructions: 'p2 order harness' })
+    for (const [group, names] of groups) {
+      for (const name of names) {
+        server.registerTool(
+          name,
+          {
+            title: name,
+            description: `${name} lives in group ${group}`,
+            inputSchema: z.object({}),
+          },
+          async () => ({ content: [{ type: 'text' as const, text: 'ok' }] }),
+        )
+      }
+    }
+    installDeterministicListings(server)
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'p2-order-client', version: '0.0.1' })
+    await client.connect(clientTransport)
+    try {
+      const listed = await client.listTools()
+      return JSON.stringify(listed.tools)
+    } finally {
+      await client.close().catch(() => undefined)
+      await server.close().catch(() => undefined)
+    }
+  }
+
+  // Same two groups, registered in opposite orders, with the names inside each
+  // group also reversed.
+  const forward = await listFor([
+    ['zeta', ['zulu', 'yankee']],
+    ['alpha', ['alpha', 'bravo']],
+  ])
+  const reversed = await listFor([
+    ['alpha', ['bravo', 'alpha']],
+    ['zeta', ['yankee', 'zulu']],
+  ])
+  assert.equal(forward, reversed, 'registration order must not change a single byte of tools/list')
+  assert.deepEqual(
+    (JSON.parse(forward) as Array<{ name: string }>).map((tool) => tool.name),
+    ['alpha', 'bravo', 'yankee', 'zulu'],
+    'tools/list must come back sorted by name',
+  )
+
+  // The cursor names the last item of its page, and it survives an item that
+  // appears before it: a page boundary is a name, never an index.
+  const items = ['alpha', 'bravo', 'charlie', 'delta', 'echo'].map((name) => ({ name }))
+  const firstPage = orderAndPage(items, undefined, 2)
+  assert.deepEqual(firstPage.items.map((item) => item.name), ['alpha', 'bravo'])
+  assert.ok(firstPage.nextCursor, 'a list longer than one page must carry a cursor')
+  assert.equal(
+    JSON.parse(Buffer.from(firstPage.nextCursor ?? '', 'base64url').toString('utf8'))[0],
+    'bravo',
+    'the cursor is the last name of the page',
+  )
+  const again = orderAndPage(items, undefined, 2)
+  assert.equal(again.nextCursor, firstPage.nextCursor, 'the same list must give the same cursor')
+  const withInsertion = orderAndPage([{ name: 'aardvark' }, ...items], firstPage.nextCursor, 2)
+  assert.deepEqual(
+    withInsertion.items.map((item) => item.name),
+    ['charlie', 'delta'],
+    'an item added before the cursor must not shift the next page',
+  )
+  const lastPage = orderAndPage(items, withInsertion.nextCursor, 2)
+  assert.deepEqual(lastPage.items.map((item) => item.name), ['echo'])
+  assert.equal(lastPage.nextCursor, undefined, 'the last page carries no cursor')
+}
+
 async function runStoreQuarantineSuite(tempRoot: string): Promise<void> {
   // 76b. An unreadable record leaves the read path, not the disk: it moves to
   // quarantine on the first read, the tool says how many exist, and neither a

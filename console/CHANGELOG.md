@@ -3,6 +3,36 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.51 - 2026-12-14
+
+### Deterministic lists, a cursor that names an item, cache values that say who may keep a list
+
+The SDK built every list straight out of its registries: order followed the
+registration order, no answer carried a cursor, and a 2026-07-28 client was told
+`ttlMs: 0` for a list that cannot change until the process restarts.
+
+- **One order everywhere.** `tools/list`, `prompts/list`, `resources/list` and
+`resources/templates/list` are sorted by name and then by identifier (`uri` or
+`uriTemplate`), compared by UTF-16 code unit and never by `localeCompare`, so a
+different `LANG` cannot reorder a list. Registration order no longer reaches the
+client: `npm test` builds two servers with the same groups registered in opposite
+orders and compares the two `tools/list` answers byte for byte.
+- **`nextCursor` names the last item of the page**, base64url of `[name, uri]`,
+so it is not an index: a note or a tool that appears earlier in the list does not
+shift the page a cursor points at, and the same list always gives the same
+cursor. Five hundred items per page, which is one message today (357 tools) and a
+readable page for a profile with bridged tools.
+- **`ttlMs` and `cacheScope` reflect what the list depends on.** Every list is
+narrowed to the caller's profile, the token's groups and this workspace, so each
+one is `private`: a shared cache would hand one client the tool names of another
+profile. `tools/list` keeps for ten minutes (fixed at boot), `prompts/list` for
+five, `resources/list` and `resources/templates/list` for thirty seconds (notes
+and skills appear while the process runs).
+- **`GET /api/mcp/profiles` shows it**: `listOrder` (sort key, page size, cursor
+meaning) and `listCache` (one entry per list with `ttlMs` and `cacheScope`), so an
+operator answers a cache question without a packet capture. The product numbers
+are unchanged: 357 tools, 47 groups.
+
 ## 0.1.50 - 2026-12-14
 
 ### Two protocol eras on `/mcp`: 2026-07-28 and the 2025 handshake

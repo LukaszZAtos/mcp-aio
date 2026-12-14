@@ -8,6 +8,7 @@ import { CloudflarePagesService } from './cloudflare/pages.js'
 import { config, type Config } from './config.js'
 import { GitService } from './git/service.js'
 import { ensureDir } from './lib/fsx.js'
+import { installDeterministicListings, LIST_CACHE_HINTS } from './lib/list-order.js'
 import { MESSAGES } from './lib/messages.js'
 import { fail, failCode, type ToolTextResult } from './lib/result.js'
 import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
@@ -877,7 +878,13 @@ export function buildMcpServerInstance(
 
   const server = new McpServer(
     { name: stores.config.name, version: stores.config.version },
-    { instructions: MANUAL_SUMMARY },
+    {
+      instructions: MANUAL_SUMMARY,
+      // Every list is narrowed to this caller's profile and groups, so a shared
+      // cache must not answer another client from it; see lib/list-order.ts for
+      // the lifetimes and why each one is what it is.
+      cacheHints: LIST_CACHE_HINTS,
+    },
   )
 
   const handlerRegistry = new Map<string, (...callArgs: unknown[]) => unknown>()
@@ -1292,6 +1299,9 @@ export function buildMcpServerInstance(
       evals: stores.evals,
     },
   )
+
+  // Last, so it wraps the list handlers the registrations above installed.
+  installDeterministicListings(server)
 
   return {
     server,
