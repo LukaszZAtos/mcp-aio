@@ -28,6 +28,12 @@ const ROUTES = [
 ] as const
 
 const themeName = process.env.AXE_THEME ?? 'phosphor'
+// `AXE_LANG` scans the same 38 routes in another UI language. The rules, the
+// palettes and the routes stay exactly as they are; only the address carries a
+// different `lang`, so a German screen is held to the same bar as an English one.
+const lang = process.env.AXE_LANG ?? 'en'
+const langSuffix = lang === 'en' ? '' : `-${lang}`
+const langLabel = lang === 'de' ? 'German' : lang
 const axeSource = readFileSync(join(consoleRoot, 'node_modules/axe-core/axe.min.js'), 'utf8')
 
 interface AxeNode {
@@ -88,7 +94,7 @@ async function waitForServer(base: string, deadlineMs: number): Promise<void> {
 }
 
 async function signIn(page: Page, base: string, token: string) {
-  await page.goto(`${base}/?lang=en&view=overview`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${base}/?lang=${lang}&view=overview`, { waitUntil: 'domcontentloaded' })
   await page
     .locator('#auth-credential, [data-nav-id]')
     .first()
@@ -181,7 +187,7 @@ async function main(): Promise<void> {
     for (const theme of themes) {
       byTheme[theme] = await scanTheme(theme)
       if (themes.length > 1) {
-        writeFileSync(join(outDir, `axe-${theme}.json`), `${JSON.stringify(byTheme[theme], null, 2)}\n`)
+        writeFileSync(join(outDir, `axe-${theme}${langSuffix}.json`), `${JSON.stringify(byTheme[theme], null, 2)}\n`)
       }
     }
   } finally {
@@ -214,12 +220,12 @@ async function main(): Promise<void> {
     }
   }
 
-  writeFileSync(join(outDir, 'axe.json'), `${JSON.stringify(perRoute, null, 2)}\n`)
+  writeFileSync(join(outDir, `axe${langSuffix}.json`), `${JSON.stringify(perRoute, null, 2)}\n`)
   const lines: string[] = []
   lines.push('# axe on all 38 console routes', '')
   lines.push('Run with `npx tsx scripts/axe-scan.mts` on the built console, signed in,')
-  lines.push('at 1440x900, English, theme `' + themeName + '`. Every route is scanned, no rule is filtered and no')
-  lines.push('route is skipped. `axe.json` in this folder holds every failing node.', '')
+  lines.push('at 1440x900, ' + langLabel + ', theme `' + themeName + '`. Every route is scanned, no rule is filtered and no')
+  lines.push(`route is skipped. \`axe${langSuffix}.json\` in this folder holds every failing node.`, '')
   lines.push(`- Routes: ${Object.keys(perRoute).length}`)
   lines.push(`- Violations: **${totalNodes}** nodes across ${[...byRule.values()].reduce((sum, entry) => sum + entry.routes.length, 0)} route/rule pairs`)
   lines.push('')
@@ -251,12 +257,12 @@ async function main(): Promise<void> {
       lines.push('')
     }
   }
-  writeFileSync(join(outDir, 'axe-report.md'), `${lines.join('\n')}\n`)
+  writeFileSync(join(outDir, `axe-report${langSuffix}.md`), `${lines.join('\n')}\n`)
 
   // The proof of the change lives next to the change: a per-route table that
   // pairs the 0.1.45 baseline with the nodes this run found, palette by palette.
   const baselinePath = join(outDir, 'axe-baseline-0.1.45.json')
-  if (existsSync(baselinePath)) {
+  if (lang === 'en' && existsSync(baselinePath)) {
     const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as { themes: Record<string, Record<string, Record<string, number>>> }
     const order = ['color-contrast', 'label', 'select-name', 'label-content-name-mismatch', 'landmark-unique', 'scrollable-region-focusable', 'nested-interactive', 'heading-order']
     const rows: string[] = []
@@ -324,7 +330,7 @@ async function main(): Promise<void> {
     rows.push('')
     writeFileSync(join(outDir, 'axe-per-route.md'), `${rows.join('\n')}\n`)
   }
-  process.stdout.write(`\n${totalNodes} violations, report at docs/proof-ui/axe-report.md\n`)
+  process.stdout.write(`\n${totalNodes} violations, report at docs/proof-ui/axe-report${langSuffix}.md\n`)
 }
 
 await main()

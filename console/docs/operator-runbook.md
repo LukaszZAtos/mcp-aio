@@ -1599,16 +1599,18 @@ and Mapa Ciepła D3 at 1440 px (no horizontal scroll); pastel was also checked a
 375 px with no horizontal scroll. Screenshots for every theme and route are in
 `console/docs/proof-themes/`, and `theme-cycle.json` holds the measured result.
 
-## 26. Languages (0.1.44)
+## 26. Languages (0.1.44, niemiecki od 0.1.49)
 
-The console speaks Polish by default and English from `Settings → Language`
-(also one click under the theme button, and a PL/EN pair on the login screen).
+Konsola mówi po polsku domyślnie, po angielsku i — od 0.1.49 — po niemiecku z
+`Settings → Language` (także jednym kliknięciem pod przyciskiem motywu, a na
+ekranie logowania para PL/EN).
 The choice is saved under `console.lang` next to `theme.name`; `theme-boot.js`
 sets `<html lang>`, the tab title and the description before the first paint, and
 a switch reloads the page, because `__t()` reads the language while the modules
-load.
+load. `?lang=de` opens a link in German without changing the saved choice, and
+`view`, `q` and `tab` survive the switch.
 
-Every word comes from `src/lib/locales/pl.ts` and `src/lib/locales/en.ts` through
+Every word comes from `src/lib/locales/pl.ts`, `en.ts` and `de.ts` through
 `__t('key', { slots })`. Plurals use `Intl.PluralRules` (`plural('toasts.paused', n)`),
 and numbers, dates and relative times use `Intl` with `pl-PL` or `en-GB`. A
 sentence is never built by joining pieces.
@@ -1648,6 +1650,48 @@ which walks all 38 routes at 375, 768, 1440 and 2560 pixels in `en` and `pl`, wr
 single Polish letter or word on a route in English. There is no budget and no
 exception. Last measured run: 304 cases, 0 overflow, 0 Polish words and 0 Polish
 letters in English, 38 of 38 routes clean.
+
+### Jak dodać kolejny język — krok po kroku, na przykładzie `es`
+
+Niemiecki (0.1.49) powstał dokładnie tą drogą; hiszpański to ta sama lista.
+
+1. **Typ języka.** `src/lib/i18n.ts`: `export type Lang = 'pl' | 'en' | 'de' | 'es'`,
+dopisz `{ id: 'es', label: 'Español' }` do `LANGS`, `es: ES` do `CATALOGS`
+i `es: 'es-ES'` do mapy `localeId`. `t()` spada katalogiem: wybrany język → `en`
+→ `pl` → klucz, więc niepełny katalog nigdy nie pokaże pustego ekranu.
+2. **Wczesny język w `theme-boot.js`.** Dopisz `es` do rozpoznawania `?lang=`,
+`console.lang` i `navigator.language`, żeby `<html lang>`, tytuł i opis były
+hiszpańskie przed pierwszym malowaniem.
+3. **Serwer.** `src/server/i18n-server.ts`: `ServerLang 'es'`, rozpoznawanie
+`Accept-Language: es`, `'es-ES'` w `serverNumber`. `agent-env-mcp-server/src/lib/seed-lang.ts`:
+dopisz `'es'` do `SeedLang` i zdecyduj, czy demo-rekordy idą z angielskiego
+(tak jak `de`) czy dostają własne tłumaczenie.
+4. **Katalog.** `scripts/i18n-build.mts` czyta katalog `scripts/i18n-de/` i pisze
+`src/lib/locales/de.ts` jako `Record<keyof typeof pl, string>`; dla hiszpańskiego
+robisz to samo z nowym katalogiem `scripts/i18n-es/` i nowym plikiem obok. Skrypt odrzuca
+brak klucza, nadmiarowy klucz, przesunięty slot `{n}` i duplikat, a `.few`/`.many`
+(polskie) uzupełnia z `.other`, jeśli nowy język ma tylko `one`/`other`.
+5. **Tłumaczenie partiami.** `node -e` rozcina klucze na pliki po ~100, tak jak
+`scripts/i18n-de/part-00.json` i kolejne. Po każdej partii sprawdź
+pokrycie: `Object.keys(part)` musi równać się liczbie kluczy w źródle, a
+`npx tsx scripts/i18n-build.mts` musi dojść do końca.
+6. **Terminy, które zostają po angielsku.** Skrypt buduje listę stringów
+identycznych z angielskim i wymaga listy dozwolonych kluczy — dla niemieckiego to
+`scripts/i18n-de-allow-english.json`, dla nowego języka plik z jego kodem w nazwie.
+Każdy wpis musi mieć uzasadnienie w `docs/proof-i18n/de/english-terms.md` (dla
+nowego języka: ten sam dokument w jego katalogu); bez tego build pada.
+7. **Dowody i bramki.** `npx tsx scripts/i18n-de-audit.mts` (skopiuj na
+`i18n-es-audit.mts` i zmień język) otwiera 38 tras i pisze tabelę per trasa;
+`npx tsx scripts/i18n-widths.mts --langs=es` mierzy 0 overflow i 0 pozostałości
+polskich; `AXE_LANG=es AXE_THEME=all npx tsx scripts/axe-scan.mts` musi przejść w `es`;
+`npx tsc --noEmit`, `npm test`, `npm run verify:docs` w `agent-env-mcp-server/`.
+8. **Wersja i dokumentacja.** Podbij `package.json` i `package-lock.json`,
+dopisz `CHANGELOG.md`, zaktualizuj ten runbook i katalog dowodów
+(`docs/proof-i18n/de/` jest wzorem).
+
+Kolejność ma znaczenie: typ i `LANGS` przed katalogiem (inaczej `tsc` nie zna
+klucza), katalog przed audytem (inaczej trasa pokaże angielski fallback), a
+audyt przed commitem.
 
 The Git view works on `src/server/demo-git.ts`, a fixed English demo repository
 inside the agent home. It never renders a diff of the product checkout.
@@ -1857,6 +1901,8 @@ npx tsc --noEmit
 npm test                            # 83/83
 npm run verify:docs
 npx tsx scripts/i18n-widths.mts     # 0 overflow, 0 polskich słów w EN
+npx tsx scripts/i18n-de-audit.mts   # 38 tras w de: 0 EN, 0 PL, 0 overflow
 AXE_THEME=all npx tsx scripts/axe-scan.mts   # 0 naruszeń na 38 trasach
+AXE_LANG=de AXE_THEME=all npx tsx scripts/axe-scan.mts  # to samo dla de
 npx tsx scripts/ui-density.mts      # Tab z widocznym pierścieniem na każdej trasie
 ```

@@ -80,7 +80,7 @@ const ROUTES: Route[] = [
 ]
 
 const ALL_WIDTHS = [375, 768, 1440, 2560] as const
-const ALL_LANGS = ['en', 'pl'] as const
+const ALL_LANGS = ['en', 'pl', 'de'] as const
 
 const LETTERS = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g
 

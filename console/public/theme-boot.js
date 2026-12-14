@@ -14,18 +14,21 @@ try {
   document.documentElement.dataset.phosphor = c
   document.documentElement.dataset.fx = f ? 'on' : 'off'
 
-  // The language is a two-line table here, so the tab title and the document
+  // The language is a small table here, so the tab title and the document
   // language are right on the very first frame. The catalogs take over on mount.
-  var lang = localStorage.getItem('console.lang') === 'en' ? 'en' : 'pl'
+  var saved = localStorage.getItem('console.lang')
+  var lang = saved === 'en' || saved === 'de' ? saved : 'pl'
   document.documentElement.lang = lang
   document.documentElement.dataset.lang = lang
   var titles = {
     pl: 'MCP-AIO — Środowisko Pracy i Ewolucji Agentów AI',
-    en: 'MCP-AIO — AI Agent Workspace and Evolution'
+    en: 'MCP-AIO — AI Agent Workspace and Evolution',
+    de: 'MCP-AIO — Arbeitsumgebung und Evolution für KI-Agenten'
   }
   var descriptions = {
     pl: 'Zunifikowana platforma narzędzi MCP, przestrzeni roboczej, weryfikacji dowodowej oraz samodoskonalenia agentów AI.',
-    en: 'One platform for MCP tools, the workspace, evidence-based verification and AI agent self-improvement.'
+    en: 'One platform for MCP tools, the workspace, evidence-based verification and AI agent self-improvement.',
+    de: 'Eine Plattform für MCP-Werkzeuge, Arbeitsumgebung, überprüfte Nachweise und die Selbstoptimierung von KI-Agenten.'
   }
   document.title = titles[lang]
   var meta = document.querySelector('meta[name="description"]')

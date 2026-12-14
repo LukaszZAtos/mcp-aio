@@ -1,7 +1,7 @@
 import { Check, Languages, Palette, X } from 'lucide-react'
 import { useEffect } from 'react'
 
-import { LANGS, t, type Lang } from '../lib/i18n'
+import { LANGS, langLabel, t, type Lang } from '../lib/i18n'
 import { THEMES, type ThemeId, themeDescription, themeName } from '../lib/theme'
 
 interface SettingsModalProps {
@@ -79,9 +79,13 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
                   }`}
                 >
                   <span className="min-w-0">
-                    <span className="block text-body uppercase tracking-wide text-ph">{entry.label}</span>
+                    <span className="block text-body uppercase tracking-wide text-ph">{langLabel(entry.id)}</span>
                     <span className="block text-micro text-ph-dim">
-                      {entry.id === 'pl' ? t('settings.languagePlNote') : t('settings.languageEnNote')}
+                      {entry.id === 'pl'
+                        ? t('settings.languagePlNote')
+                        : entry.id === 'de'
+                          ? t('settings.languageDeNote')
+                          : t('settings.languageEnNote')}
                     </span>
                   </span>
                   {active && <Check className="h-4 w-4 shrink-0 text-ph" aria-hidden="true" />}
@@ -90,7 +94,7 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
             })}
           </div>
           <p className="text-micro text-ph-dim">
-            {t('settings.languageCurrent', { name: LANGS.find((entry) => entry.id === lang)?.label ?? lang })}
+            {t('settings.languageCurrent', { name: langLabel(lang) })}
           </p>
 
           <h3 className="flex items-center gap-2 border-t-2 border-ph-faint pt-3 text-body uppercase tracking-wide text-ph">

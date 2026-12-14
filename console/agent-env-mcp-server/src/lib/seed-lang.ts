@@ -10,7 +10,9 @@
 // The Polish side lives in `seed-content.ts` and in the store seeds
 // (`store/compliance-brainstorming.ts`, `store/policies.ts`).
 
-export type SeedLang = 'pl' | 'en'
+// `de` reads the English seeds: they are demo records (ids, tool names, run
+// titles) and German operators read them in English, like the tool names.
+export type SeedLang = 'pl' | 'en' | 'de'
 
 const block = (...lines: string[]): string => lines.join('\n')
 
@@ -192,7 +194,7 @@ const lookup = (text: string): string => {
  * matches change; objects, arrays and primitive fields are walked in place.
  */
 export function localizeSeed<T>(value: T, lang: SeedLang): T {
-  if (lang !== 'en') return value
+  if (lang === 'pl') return value
   if (typeof value === 'string') return lookup(value) as unknown as T
   if (Array.isArray(value)) return value.map((item) => localizeSeed(item, lang)) as unknown as T
   if (value && typeof value === 'object') {
@@ -207,5 +209,5 @@ export function localizeSeed<T>(value: T, lang: SeedLang): T {
 
 /** The English for one seeded string, for code that needs a single value. */
 export function seedText(text: string, lang: SeedLang): string {
-  return lang === 'en' ? lookup(text) : text
+  return lang === 'pl' ? text : lookup(text)
 }

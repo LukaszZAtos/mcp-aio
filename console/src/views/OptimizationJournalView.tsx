@@ -474,7 +474,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                   {patterns.length} {__t('wzorcow-kbv8wg')}{' '}</span>
               </div>
 
-              <div className="overflow-x-auto flex-1">
+              <div tabIndex={0} className="overflow-x-auto flex-1">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                     <tr>
@@ -659,7 +659,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                 {__t('brak-aktywnych-macro-tooli-kliknij-kb5rb4')}</div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-6 overflow-x-auto">
+                <div tabIndex={0} className="lg:col-span-6 overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                       <tr>

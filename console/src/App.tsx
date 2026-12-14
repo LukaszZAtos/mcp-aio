@@ -42,7 +42,7 @@ import {
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
 import { SettingsModal } from './components/SettingsModal'
-import { applyLang, readLang, saveLang, setLang, t, type CatalogKey, type Lang } from './lib/i18n'
+import { applyLang, langLabel, readLang, saveLang, setLang, t, type CatalogKey, type Lang } from './lib/i18n'
 import { applyTheme, readTheme, saveTheme, type ThemeId, themeName } from './lib/theme'
 import { ViewSearchProvider } from './lib/view-state'
 import { composeViewUrl, parseViewUrl } from './lib/view-url'
@@ -772,7 +772,7 @@ export default function App() {
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">
-                {t('settings.languageHeading')}: {lang === 'pl' ? t('language.pl') : t('language.en')}
+                {t('settings.languageHeading')}: {langLabel(lang)}
               </span>
             </span>
             <span aria-hidden="true">›</span>

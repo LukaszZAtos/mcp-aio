@@ -3,6 +3,43 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.49 - 2026-12-14
+
+### German, the third full language of the console
+
+Polish and English were the two languages of the console. German is now the
+third one, complete: 5 987 catalog keys, the same keys as Polish, and not one
+English fallback left in a German screen.
+
+- **`Lang = 'pl' | 'en' | 'de'`**, `LANGS` names `Deutsch`, `localeId` maps it to
+`de-DE`, and the number and date formatting follows it. The switch sits in
+Settings next to Polish and English, and `?lang=de` opens any route in German,
+the same way a link already carried `view`, `q` and `tab`.
+- **The whole catalog is German**, not the chrome only: the 38 routes, the
+navigation (`nav.*` and every `navShort.*`), the route titles and descriptions,
+the 48 tabs of the six tabbed routes, the table headers, the action buttons, the
+form labels and `aria-label`s, the tooltips, the empty, loading and error states,
+the confirmations, the command palette and the keyboard-shortcut texts.
+- **`Sie`, capitalised nouns, short labels.** A sidebar label that does not fit
+232 px keeps the short form, and the full name stays in the tooltip, exactly as
+`navShort.*` already worked for Polish and English.
+- **English stays only for MCP tool names, technical identifiers and the trade
+terms a German engineer really says in English** (`token`, `prompt`, `workflow`,
+`deployment`, `Skill`, `Budget`, `Status`). `scripts/i18n-de-allow-english.json`
+records each of the 74 allowed strings, and
+`docs/proof-i18n/de/english-terms.md` gives the reason for every group.
+- **The build refuses a half-translated tree**: `scripts/i18n-build.mts` fails on
+a missing key, an extra key, an English string outside the allowlist and a
+`{slot}` that moved, and German `one`/`other` plurals are filled for the Polish
+`few`/`many` keys.
+- **A German audit per route**: `npx tsx scripts/i18n-de-audit.mts` opens the 38
+routes in German in Chromium, counts the German catalog strings each route paints,
+flags every word that only the English catalog uses, measures the overflow and
+writes `docs/proof-i18n/de/audit.md` with three screenshots.
+- **axe on the German screen**: `AXE_LANG=de AXE_THEME=all` scans the same 38
+routes in the same eight palettes with no rule filtered, and writes
+`docs/proof-ui/axe-report-de.md` next to the English report.
+
 ## 0.1.48 - 2026-12-14
 
 ### The same search and the same tab on every route

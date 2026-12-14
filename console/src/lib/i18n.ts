@@ -1,10 +1,10 @@
 // One place for every word the console shows.
 //
-// The console ships two catalogs with the same key shape: `locales/pl.ts` is the
-// source of truth (Polish is the default) and `locales/en.ts` must cover every
-// key. Components call `t()` with a catalog key and never join sentences by hand; a sentence
-// with a value is one key with a `{name}` slot, so English keeps its own word
-// order.
+// The console ships three catalogs with the same key shape: `locales/pl.ts` is
+// the source of truth (Polish is the default), `locales/en.ts` and
+// `locales/de.ts` must cover every key. Components call `t()` with a catalog key
+// and never join sentences by hand; a sentence with a value is one key with a
+// `{name}` slot, so each language keeps its own word order.
 //
 // The language lives next to the theme: `console.lang` in this browser, applied
 // to <html> before the first paint by `public/theme-boot.js`, and switched
@@ -16,23 +16,23 @@
 // whole tree on a switch (App keys <main> by theme and language), so no view
 // has to subscribe on its own.
 
+import { de } from './locales/de'
 import { en } from './locales/en'
 import { pl } from './locales/pl'
 
-export type Lang = 'pl' | 'en'
+export type Lang = 'pl' | 'en' | 'de'
 
 export type CatalogKey = keyof typeof pl
 
-export const LANGS: ReadonlyArray<{ id: Lang; label: string }> = [
-  { id: 'pl', label: 'Polski' },
-  { id: 'en', label: 'English' },
-]
+// The name of a language is a catalog string (`language.pl`), so the switch reads
+// the same source as the rest of the interface, in every language.
+export const LANGS: ReadonlyArray<{ id: Lang }> = [{ id: 'pl' }, { id: 'en' }, { id: 'de' }]
 
 export const DEFAULT_LANG: Lang = 'pl'
 
 const STORAGE_KEY = 'console.lang'
 
-export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en }
+export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en, de }
 
 // Read once at load, not in a component: a module-level label table
 // (`const STATUSES = [{ label: __t('…') }]`) is built while the modules load,
@@ -41,11 +41,11 @@ export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en }
 let currentLang: Lang = readLang()
 
 function isLang(value: unknown): value is Lang {
-  return value === 'pl' || value === 'en'
+  return value === 'pl' || value === 'en' || value === 'de'
 }
 
 export function readLang(): Lang {
-  // `?lang=en` pins the language for one load, so a screenshot script or a
+  // `?lang=de` pins the language for one load, so a screenshot script or a
   // shared link shows the language it asked for. The switch still saves later.
   try {
     const asked = new URLSearchParams(window.location.search).get('lang')
@@ -85,9 +85,11 @@ export function setLang(lang: Lang): void {
   currentLang = lang
 }
 
-/** `pl-PL` or `en-GB`, for `Intl`. */
+/** `pl-PL`, `en-GB` or `de-DE`, for `Intl`. */
 export function localeId(lang: Lang = currentLang): string {
-  return lang === 'pl' ? 'pl-PL' : 'en-GB'
+  if (lang === 'pl') return 'pl-PL'
+  if (lang === 'de') return 'de-DE'
+  return 'en-GB'
 }
 
 // `unknown` on purpose: extracted calls pass numbers, ids and possibly null
@@ -102,13 +104,13 @@ function interpolate(template: string, params?: TParams): string {
 }
 
 /**
- * The words for `key`. A missing key returns the Polish source when there is
- * one and the key itself otherwise, so a gap is visible and the suite catches
- * it; nothing ever renders `undefined`.
+ * The words for `key`. A missing key falls back to English, then to the Polish
+ * source, and returns the key itself when both are gone, so a gap is visible and
+ * the suite catches it; nothing ever renders `undefined`.
  */
 export function t(key: CatalogKey, params?: TParams): string {
-  const catalog = CATALOGS[currentLang]
-  const text = catalog[key] ?? pl[key] ?? key
+  const catalog = CATALOGS[currentLang] as Record<string, string>
+  const text = catalog[key] ?? (en as Record<string, string>)[key] ?? (pl as Record<string, string>)[key] ?? key
   return interpolate(text, params)
 }
 
@@ -126,14 +128,18 @@ export const __t = tr
 
 /**
  * Plural by the rules of the language, not by `n === 1`. Polish needs `one`,
- * `few` and `many`; English needs `one` and `other`. The caller passes the base
- * key; the catalogs hold `${base}.one`, `.few`, `.many` and `.other`.
+ * `few` and `many`; English and German need `one` and `other`. The caller passes
+ * the base key; the catalogs hold `${base}.one`, `.few`, `.many` and `.other`.
  */
 export function plural(base: string, count: number, params?: TParams): string {
   const category = new Intl.PluralRules(localeId()).select(count)
   const catalog = CATALOGS[currentLang] as Record<string, string>
   const key = `${base}.${category}`
-  const text = catalog[key] ?? catalog[`${base}.other`] ?? pl[key as CatalogKey] ?? key
+  const text =
+    catalog[key] ??
+    catalog[`${base}.other`] ??
+    (pl as Record<string, string>)[key] ??
+    key
   return interpolate(text, { ...params, count })
 }
 
@@ -168,6 +174,11 @@ export function formatRelative(iso: string | null | undefined): string {
   if (abs < 3600) return formatter.format(-Math.round(diffSec / 60), 'minute')
   if (abs < 86400) return formatter.format(-Math.round(diffSec / 3600), 'hour')
   return formatter.format(-Math.round(diffSec / 86400), 'day')
+}
+
+/** The name of a language, in the language the console is showing. */
+export function langLabel(id: Lang): string {
+  return t(`language.${id}` as CatalogKey)
 }
 
 /** Every key of both catalogs, for the audit and the suite. */
