@@ -6,6 +6,12 @@ export interface ToolTextResult {
   [key: string]: unknown
   isError?: boolean
   content: Array<{ type: 'text'; text: string }>
+  /**
+   * The same object the text block serialises, for the 2026-07-28 revision.
+   * Only the tools with a declared `outputSchema` are validated against one; a
+   * tool without a schema may still carry it and a client reads it as data.
+   */
+  structuredContent?: Record<string, unknown>
 }
 
 /**
@@ -40,14 +46,15 @@ export function okJson(data: unknown, extraSecrets: string[] = []): ToolTextResu
   // only leave the server when the demo flag is on. When they do, the payload
   // says so with `demo: true`.
   const visible = demoMode() ? markDemo(safe) : stripSeedEntries(safe)
-  return {
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify(visible, null, 2),
-      },
-    ],
+  const text = JSON.stringify(visible, null, 2)
+  const result: ToolTextResult = { content: [{ type: 'text', text }] }
+  // Roadmap P3: the text block stays what it was and the object goes next to it,
+  // so a client reads the same answer twice instead of parsing JSON out of text.
+  // The protocol wants an object here, so an array or a scalar stays text only.
+  if (visible && typeof visible === 'object' && !Array.isArray(visible)) {
+    result.structuredContent = visible as Record<string, unknown>
   }
+  return result
 }
 
 /**

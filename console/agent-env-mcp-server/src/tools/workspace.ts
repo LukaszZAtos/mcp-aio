@@ -2,6 +2,8 @@ import { rm } from 'node:fs/promises'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { outputSchemaFor } from '../lib/output-schemas.js'
+
 import type { Config } from '../config.js'
 import { readTextFile, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
 import { capText, describeError, fail, okJson } from '../lib/result.js'
@@ -22,6 +24,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config): void 
         depth: z.number().int().min(1).max(8).optional().default(3),
         limit: z.number().int().min(1).max(1000).optional().default(200),
       }),
+      outputSchema: outputSchemaFor('fs_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -83,6 +86,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config): void 
         content: z.string().max(500_000),
         scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
       }),
+      outputSchema: outputSchemaFor('fs_write'),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {

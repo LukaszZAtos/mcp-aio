@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { outputSchemaFor } from '../lib/output-schemas.js'
+
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { ensureDir, removeTree, resolveInside, walk } from '../lib/fsx.js'
@@ -341,6 +343,7 @@ export function registerSandboxTools(
       title: 'Inspect sandbox directory and shell settings',
       description: 'Show sandbox path, shell binary, timeouts, isolated sandbox cell count, and top-level files.',
       inputSchema: z.object({}),
+      outputSchema: outputSchemaFor('sandbox_info'),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,

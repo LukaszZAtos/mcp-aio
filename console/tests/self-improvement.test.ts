@@ -6601,6 +6601,9 @@ async function runTests(): Promise<void> {
     // 15g. Roadmap P2: deterministic lists, cursor paging and cache hints.
     await runListOrderSuite()
 
+    // 15h. Roadmap P3: structured results for the twenty first-call tools.
+    await runStructuredOutputSuite(tempRoot)
+
     // 16. Expanded MCP Resources (tasks, handovers, orchestrator, policies, profiles) & Prompts (orchestrator_briefing, post_mortem)
     {
       const s16Home = join(tempRoot, 's16-home')
@@ -19405,6 +19408,163 @@ runTests().catch((err) => {
   process.stderr.write(`TEST FAILURE: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`)
   process.exit(1)
 })
+async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
+  // Roadmap P3: twenty tools declare an output schema, return the same object as
+  // structuredContent, and every structured answer is validated on a real call.
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const { OUTPUT_SHAPES, STRUCTURED_TOOLS, trimNotice } = await import('../agent-env-mcp-server/src/lib/output-schemas.js')
+
+  const home = join(tempRoot, 'p3-structured')
+  await mkdir(home, { recursive: true })
+  const stores = await createUnifiedStores(testConfig(home))
+  const { server } = buildMcpServerInstance(stores, {
+    sessionId: 'p3-structured-suite',
+    agent: 'p3-tester',
+    enforcePolicyGates: false,
+  })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'p3-structured-client', version: '0.1.52' })
+  await client.connect(clientTransport)
+
+  try {
+    // (1) Exactly the twenty tools declare a schema, and the field names match
+    // the one shared table the console reads.
+    const listed = await client.listTools()
+    const declared = listed.tools.filter((tool) => tool.outputSchema).map((tool) => tool.name)
+    assert.equal(declared.length, 20, `expected 20 tools with an outputSchema, got ${declared.length}`)
+    for (const tool of STRUCTURED_TOOLS) {
+      const definition = listed.tools.find((item) => item.name === tool)
+      assert.ok(definition, `${tool} must be listed`)
+      assert.ok(definition?.outputSchema, `${tool} must declare an outputSchema`)
+      // The schema is a union of the tool's own shape and the trim notice, so
+      // the fields live on the first branch that describes properties.
+      const schemaJson = definition?.outputSchema as
+        | { properties?: Record<string, unknown>; anyOf?: Array<{ properties?: Record<string, unknown> }> }
+        | undefined
+      const properties =
+        schemaJson?.properties ?? schemaJson?.anyOf?.find((branch) => branch.properties)?.properties ?? {}
+      for (const field of Object.keys(OUTPUT_SHAPES[tool])) {
+        assert.ok(field in properties, `${tool}.outputSchema must describe ${field}`)
+      }
+    }
+
+    const calls: Array<[string, Record<string, unknown>]> = [
+      ['memory_set', { key: 'p3/note', value: 'structured output', tags: ['p3'] }],
+      ['memory_get', { key: 'p3/note' }],
+      ['memory_search', { query: 'structured' }],
+      ['memory_list', { prefix: 'p3/' }],
+      ['memory_delete', { key: 'p3/note' }],
+      ['skill_create', { name: 'p3-skill', description: 'a skill for the suite', instructions: 'do the thing' }],
+      ['skill_read', { name: 'p3-skill' }],
+      ['skill_list', {}],
+      ['skill_delete', { name: 'p3-skill' }],
+      ['task_add', { title: 'p3 task' }],
+      ['task_update', { id: 'PLACEHOLDER', status: 'doing' }],
+      ['task_list', {}],
+      ['task_remove', { id: 'PLACEHOLDER' }],
+      ['handover_save', { title: 'p3 handover', summary: 'done and next' }],
+      ['handover_list', {}],
+      ['handover_read', { id: 'PLACEHOLDER' }],
+      ['fs_write', { path: 'p3/note.txt', content: 'hello' }],
+      ['fs_list', { path: 'p3' }],
+      ['process_list', {}],
+      ['sandbox_info', {}],
+    ]
+
+    const results = new Map<string, { text: string; structured: unknown; isError: boolean }>()
+    const call = async (tool: string, args: Record<string, unknown>) => {
+      const result = await client.callTool({ name: tool, arguments: args })
+      const textBlock = (result.content as Array<{ type: string; text?: string }>).find((item) => item.type === 'text')
+      results.set(tool, {
+        text: textBlock?.text ?? '',
+        structured: (result as { structuredContent?: unknown }).structuredContent,
+        isError: Boolean(result.isError),
+      })
+      return result
+    }
+
+    // Task and handover ids come from the store, so the two follow-up calls read
+    // the same records the first call wrote.
+    const taskAdd = await call('task_add', { title: 'p3 task' })
+    const taskId = String((taskAdd.structuredContent as { task: { id: string } }).task.id)
+    const handoverSave = await call('handover_save', { title: 'p3 handover', summary: 'done and next' })
+    const handoverId = String((handoverSave.structuredContent as { handover: { id: string } }).handover.id)
+
+    for (const [tool, args] of calls) {
+      if (tool === 'task_update') await call(tool, { id: taskId, status: 'doing' })
+      else if (tool === 'task_remove') await call(tool, { id: taskId })
+      else if (tool === 'handover_read') await call(tool, { id: handoverId })
+      else if (tool === 'task_add' || tool === 'handover_save') continue
+      else await call(tool, args)
+    }
+
+    // (2) Every one of the twenty answers carries structuredContent, the schema
+    // accepts it, and the text block is exactly that object serialised.
+    for (const tool of STRUCTURED_TOOLS) {
+      const entry = results.get(tool)
+      assert.ok(entry, `${tool} was not called`)
+      assert.equal(entry?.isError, false, `${tool} must not fail on a valid call: ${entry?.text.slice(0, 200)}`)
+      assert.ok(entry?.structured !== undefined, `${tool} must return structuredContent`)
+      const schema = z.object(OUTPUT_SHAPES[tool]).or(trimNotice)
+      const parsed = schema.safeParse(entry?.structured)
+      assert.ok(parsed.success, `${tool} structuredContent must match its outputSchema: ${
+        parsed.success ? '' : parsed.error.message
+      }`)
+      assert.equal(
+        entry?.text,
+        JSON.stringify(entry?.structured, null, 2),
+        `${tool} text block must be the same object, not JSON inside a string`,
+      )
+    }
+
+    // (3) An error answer is not dressed up as structured output.
+    const missing = await client.callTool({ name: 'memory_get', arguments: { key: 'p3/absent' } })
+    assert.equal(Boolean(missing.isError), true, 'a missing note is an error result')
+    assert.equal(
+      (missing as { structuredContent?: unknown }).structuredContent,
+      undefined,
+      'an isError result must not carry structuredContent',
+    )
+
+  } finally {
+    await client.close().catch(() => undefined)
+    await server.close().catch(() => undefined)
+  }
+
+  // (4) A structured answer that does not fit the inline budget arrives as a
+  // trim notice, not as a cut object: the second server runs with the smallest
+  // budget the guard accepts, so a 4 KB note spills on the first write.
+  const tight = buildMcpServerInstance(stores, {
+    sessionId: 'p3-trimmed-suite',
+    agent: 'p3-tester',
+    enforcePolicyGates: false,
+    maxInlineOutputChars: 1_000,
+  })
+  const [tightClientTransport, tightServerTransport] = InMemoryTransport.createLinkedPair()
+  await tight.server.connect(tightServerTransport)
+  const tightClient = new Client({ name: 'p3-trimmed-client', version: '0.1.52' })
+  await tightClient.connect(tightClientTransport)
+  try {
+    const big = 'x'.repeat(4_000)
+    const result = await tightClient.callTool({ name: 'memory_set', arguments: { key: 'p3/big', value: big } })
+    assert.equal(Boolean(result.isError), false, 'a spilled result is still a successful call')
+    const text = ((result.content as Array<{ text?: string }>)[0]?.text ?? '') as string
+    assert.match(text, /"spilledToArtifact": true/, 'the text must say the answer was spilled')
+    assert.match(text, /"structuredContentTrimmed": true/, 'the text must say the structure was trimmed')
+    const structured = (result as { structuredContent?: unknown }).structuredContent
+    const notice = trimNotice.safeParse(structured)
+    assert.ok(notice.success, 'a trimmed structured answer must be the trim notice')
+    assert.equal((structured as { trimmed?: boolean }).trimmed, true)
+    assert.ok(((structured as { artifactId?: string }).artifactId ?? '').startsWith('art_'))
+  } finally {
+    await tightClient.close().catch(() => undefined)
+    await tight.server.close().catch(() => undefined)
+  }
+}
+
 async function runListOrderSuite(): Promise<void> {
   // Roadmap P2: two registration orders, one list. Two servers that register the
   // same groups in opposite orders must answer `tools/list` with byte-identical

@@ -981,6 +981,14 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-mono font-semibold truncate">{tool.name}</span>
+                        {tool.outputSchema ? (
+                          <span
+                            title={tool.name}
+                            className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-accent/50 text-accent shrink-0"
+                          >
+                            structuredContent
+                          </span>
+                        ) : null}
                         <span
                           className={`text-xs font-mono shrink-0 ${
                             action === 'require_approval'
@@ -1084,6 +1092,17 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                   <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-48">
                     {JSON.stringify(selectedTool.inputSchema ?? {}, null, 2)}
                   </pre>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium text-ink mb-1.5">{__t('schemat-wyjsciowy-json-schema-p3out')}</p>
+                  {selectedTool.outputSchema ? (
+                    <pre tabIndex={0} className="p-3 rounded-md bg-raised text-ink text-xs font-mono overflow-x-auto max-h-48">
+                      {JSON.stringify(selectedTool.outputSchema, null, 2)}
+                    </pre>
+                  ) : (
+                    <p className="text-xs text-muted-ink">{__t('brak-schematu-wyjsciowego-p3none')}</p>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-line space-y-3">

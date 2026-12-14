@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { outputSchemaFor } from '../lib/output-schemas.js'
+
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { ProcessManager } from '../runtime/processes.js'
 
@@ -11,6 +13,7 @@ export function registerProcessTools(server: McpServer, processes: ProcessManage
       title: 'List managed background processes',
       description: 'Return all background processes started in this session (dev servers, watchers, workers) with PID, status, and log line counts.',
       inputSchema: z.object({}),
+      outputSchema: outputSchemaFor('process_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async () => {

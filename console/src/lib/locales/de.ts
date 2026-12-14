@@ -3989,6 +3989,8 @@ export const de: Record<keyof typeof pl, string> = {
   'schemat-sqlite-db-schema-m4ofil': 'SQLite-Schema (db_schema)',
   'schemat-tabel-8wapag': 'Schema der Tabelle (',
   'schemat-wejsciowy-json-schema-1uht2q': 'Eingabeschema (JSON Schema)',
+  'schemat-wyjsciowy-json-schema-p3out': 'Ausgabeschema (JSON Schema)',
+  'brak-schematu-wyjsciowego-p3none': 'Dieses Werkzeug deklariert kein Ausgabeschema — es antwortet nur mit Text.',
   'schemat-wybranego-narzedzia-6hm6ka': 'Schema des gewählten Tools (',
   'schematy-mcp-61u48a': '+ MCP-Schemas',
   'schowek-3ox0zo': '· Zwischenablage:',

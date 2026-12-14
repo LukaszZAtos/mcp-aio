@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { outputSchemaFor } from '../lib/output-schemas.js'
+
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
@@ -25,6 +27,7 @@ export function registerSkillTools(
         reason: z.string().max(300).optional(),
         files: z.record(z.string(), z.string()).optional(),
       }),
+      outputSchema: outputSchemaFor('skill_create'),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -51,6 +54,7 @@ export function registerSkillTools(
       title: 'List available skills',
       description: 'List all saved skills with version counts and descriptions.',
       inputSchema: z.object({}),
+      outputSchema: outputSchemaFor('skill_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async () => {
@@ -71,6 +75,7 @@ export function registerSkillTools(
       inputSchema: z.object({
         name: z.string().min(1).max(120),
       }),
+      outputSchema: outputSchemaFor('skill_read'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -92,6 +97,7 @@ export function registerSkillTools(
       inputSchema: z.object({
         name: z.string().min(1).max(120),
       }),
+      outputSchema: outputSchemaFor('skill_delete'),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {

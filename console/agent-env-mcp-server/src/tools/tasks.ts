@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { outputSchemaFor } from '../lib/output-schemas.js'
+
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { TASK_STATUSES, type TaskStore } from '../store/tasks.js'
@@ -22,6 +24,7 @@ export function registerTaskTools(
         note: z.string().max(2000).optional(),
         status: z.enum(TASK_STATUSES).optional().default('todo'),
       }),
+      outputSchema: outputSchemaFor('task_add'),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (args) => {
@@ -50,6 +53,7 @@ export function registerTaskTools(
         status: z.enum(TASK_STATUSES).optional(),
         note: z.string().max(2000).optional(),
       }),
+      outputSchema: outputSchemaFor('task_update'),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -77,6 +81,7 @@ export function registerTaskTools(
         status: z.enum(TASK_STATUSES).optional(),
         limit: z.number().int().min(1).max(500).default(100),
       }),
+      outputSchema: outputSchemaFor('task_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -97,6 +102,7 @@ export function registerTaskTools(
       inputSchema: z.object({
         id: z.string().min(1).max(80),
       }),
+      outputSchema: outputSchemaFor('task_remove'),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {

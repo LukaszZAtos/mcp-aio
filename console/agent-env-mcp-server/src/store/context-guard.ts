@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { trimNoticeFor } from '../lib/output-schemas.js'
 import { redactText } from '../lib/redact.js'
 import type { ArtifactSpillStore, ArtifactStoreStats } from './artifacts.js'
 
@@ -53,6 +54,8 @@ export interface ContextGuardStatus {
 export interface McpToolRawResult {
   isError?: boolean
   content?: Array<{ type: string; text?: string; [k: string]: unknown }>
+  /** The object form of the answer (2026-07-28); the text block mirrors it. */
+  structuredContent?: Record<string, unknown>
 }
 
 interface FailureStreak {
@@ -345,7 +348,16 @@ export class ContextGuardService {
         }
         return {
           action: 'cache_hit',
-          result: { isError: false, content: clonedContent },
+          // Roadmap P3: a structured answer keeps its object when it comes from
+          // the cache; without it a tool that declares an output schema would
+          // fail the protocol's own check on every cache hit.
+          result: {
+            isError: false,
+            content: clonedContent,
+            ...(cached.result.structuredContent !== undefined
+              ? { structuredContent: cached.result.structuredContent }
+              : {}),
+          },
           hitCount: cached.hitCount,
         }
       }
@@ -399,7 +411,7 @@ export class ContextGuardService {
       state.failures.delete(callKey)
     }
 
-    let finalResult = input.result
+    let finalResult: typeof input.result & { structuredContent?: Record<string, unknown> } = input.result
     let spilled = false
     let artifactId: string | null = null
 
@@ -504,6 +516,25 @@ export class ContextGuardService {
         isError: false,
         content: [{ type: 'text', text: JSON.stringify(envelope, null, 2) }],
       }
+      // Roadmap P3: a tool with an output schema must not answer with a cut
+      // object. The structured side becomes the trim notice, which is the second
+      // branch of every structured schema, and it names the artifact holding the
+      // full answer.
+      if (input.result?.structuredContent !== undefined) {
+        finalResult.structuredContent = trimNoticeFor({
+          tool: input.tool,
+          artifactId: artifact.id,
+          resourceUri: `agentenv://artifacts/${artifact.id}`,
+          totalChars: artifact.totalChars,
+          inlineBudgetChars: effectiveLimit,
+        })
+        finalResult.content = [
+          {
+            type: 'text',
+            text: JSON.stringify({ ...envelope, structuredContentTrimmed: true }, null, 2),
+          },
+        ]
+      }
       spilled = true
       artifactId = artifact.id
       this.spillsTriggered += 1
@@ -532,6 +563,11 @@ export class ContextGuardService {
         result: {
           isError: false,
           content: (finalResult.content ?? []).map((b) => ({ ...b })),
+          // Roadmap P3: keep the structured side too, so a cache hit answers
+          // with the same object the first read returned.
+          ...(finalResult.structuredContent !== undefined
+            ? { structuredContent: finalResult.structuredContent }
+            : {}),
         },
         expiresAt: Date.now() + this.config.readCacheTtlMs,
         hitCount: 0,

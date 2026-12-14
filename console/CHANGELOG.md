@@ -3,6 +3,39 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.52 - 2026-12-14
+
+### Structured results for the twenty tools an agent calls first
+
+A tool answer was one text block with JSON inside it: a client had to parse the
+string to get at the data, and nothing promised the shape would stay the same.
+
+- **Twenty tools declare `outputSchema` and return `structuredContent`**: the
+tools an agent reaches for first — memory, skills, the shared task list,
+handovers, `fs_list`/`fs_write`, `process_list` and `sandbox_info`. `content` is
+unchanged, and `okJson` serialises the one object it also returns, so the text
+block and the structured object can never disagree and nothing is JSON-encoded
+twice.
+- **The SDK validates every answer**: `@modelcontextprotocol/server` refuses a
+result whose `structuredContent` does not match the declared schema, and refuses
+a success result that has a schema but no structured content. An `isError`
+result never carries `structuredContent`, so a failure cannot look like data.
+- **The schemas are the store records, written once** in
+`agent-env-mcp-server/src/lib/output-schemas.ts`: a field that is always there is
+required (`author: string | null` is required and nullable), and only
+`versionCount` and `latestVersion` are optional, because the store only writes
+them once a snapshot exists.
+- **A trimmed answer says so.** When the context guard spills a structured
+result past the inline budget, `structuredContent` becomes the trim notice
+(`trimmed: true`, `artifactId`, `resourceUri`, `totalBytes`-free character
+counts and the two next actions) instead of a cut object, and the text names
+the artifact holding the rest. The trim notice is the second branch of every
+one of the twenty schemas.
+- **The console shows it**: `GET /api/tools/catalog` carries each tool's
+`outputSchema`, and the MCP catalogue view marks such a tool with
+`structuredContent` and prints the shape in the detail panel. No product number
+changed: 357 tools, 47 groups, 83 suites, 38 routes, 7 profiles.
+
 ## 0.1.51 - 2026-12-14
 
 ### Deterministic lists, a cursor that names an item, cache values that say who may keep a list

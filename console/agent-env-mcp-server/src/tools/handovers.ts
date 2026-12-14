@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { outputSchemaFor } from '../lib/output-schemas.js'
+
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { HandoverStore } from '../store/handovers.js'
@@ -25,6 +27,7 @@ export function registerHandoverTools(
         blockers: z.array(z.string().max(400)).optional().default([]),
         artifacts: z.array(z.string().max(400)).optional().default([]),
       }),
+      outputSchema: outputSchemaFor('handover_save'),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -60,6 +63,7 @@ export function registerHandoverTools(
       inputSchema: z.object({
         limit: z.number().int().min(1).max(100).optional().default(20),
       }),
+      outputSchema: outputSchemaFor('handover_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -80,6 +84,7 @@ export function registerHandoverTools(
       inputSchema: z.object({
         id: z.string().min(1).max(120),
       }),
+      outputSchema: outputSchemaFor('handover_read'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {

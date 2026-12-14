@@ -1002,6 +1002,8 @@ export interface CatalogToolItem {
   isMacroTool?: boolean
   estimatedSchemaTokens?: number
   inputSchema?: Record<string, unknown>
+  /** Present when the tool answers with structuredContent (roadmap P3). */
+  outputSchema?: Record<string, unknown> | null
   annotations?: Record<string, unknown> | null
   policy?: { action: PolicyAction; riskLevel: RiskLevel }
   isBridgedNative?: boolean

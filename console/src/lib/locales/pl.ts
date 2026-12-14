@@ -3986,6 +3986,8 @@ export const pl = {
   'schemat-sqlite-db-schema-m4ofil': 'Schemat SQLite (db_schema)',
   'schemat-tabel-8wapag': 'Schemat tabel (',
   'schemat-wejsciowy-json-schema-1uht2q': 'Schemat wejściowy (JSON Schema)',
+  'schemat-wyjsciowy-json-schema-p3out': 'Schemat wyjściowy (JSON Schema)',
+  'brak-schematu-wyjsciowego-p3none': 'To narzędzie nie deklaruje schematu wyjściowego — odpowiada samym tekstem.',
   'schemat-wybranego-narzedzia-6hm6ka': 'Schemat wybranego narzędzia (',
   'schematy-mcp-61u48a': '+ schematy MCP',
   'schowek-3ox0zo': '· Schowek:',

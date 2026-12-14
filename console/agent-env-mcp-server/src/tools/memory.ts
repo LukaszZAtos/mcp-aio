@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { outputSchemaFor } from '../lib/output-schemas.js'
+
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
@@ -23,6 +25,7 @@ export function registerMemoryTools(
         tags: z.array(z.string().min(1).max(40)).max(20).optional().default([]),
         mode: z.enum(['overwrite', 'append']).optional().default('overwrite'),
       }),
+      outputSchema: outputSchemaFor('memory_set'),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -46,6 +49,7 @@ export function registerMemoryTools(
       inputSchema: z.object({
         key: z.string().min(1).max(200),
       }),
+      outputSchema: outputSchemaFor('memory_get'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -78,6 +82,7 @@ export function registerMemoryTools(
         limit: z.number().int().min(1).max(100).default(20),
         offset: z.number().int().min(0).default(0),
       }),
+      outputSchema: outputSchemaFor('memory_search'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -99,6 +104,7 @@ export function registerMemoryTools(
         prefix: z.string().max(200).optional(),
         tag: z.string().max(60).optional(),
       }),
+      outputSchema: outputSchemaFor('memory_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
@@ -128,6 +134,7 @@ export function registerMemoryTools(
       inputSchema: z.object({
         key: z.string().min(1).max(200),
       }),
+      outputSchema: outputSchemaFor('memory_delete'),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {

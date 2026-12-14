@@ -1540,6 +1540,9 @@ export async function createMcpAioApp(
             isMacroTool: t.name.startsWith('macro_') && t.name !== 'macro_tool_execute',
             estimatedSchemaTokens,
             inputSchema: t.inputSchema,
+            // Roadmap P3: the catalog shows which tools answer with a structured
+            // object, and the detail panel prints the shape it promises.
+            outputSchema: t.outputSchema ?? null,
             annotations: t.annotations ?? null,
             policy: policyMap.get(t.name) ?? { action: 'allow', riskLevel: 'low' },
             isBridgedNative: t.name.startsWith('bridge_'),

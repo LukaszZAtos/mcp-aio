@@ -2044,3 +2044,66 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 31. Wyniki strukturalne dwudziestu narzędzi (0.1.52)
+
+Dwadzieścia narzędzi, po które agent sięga najpierw, deklaruje `outputSchema` i
+zwraca ten sam obiekt jako `structuredContent`. Blok `content` zostaje bez zmian
+— `okJson` serializuje ten sam obiekt, który oddaje jako strukturę, więc tekst i
+struktura nie mogą się rozjechać i nie ma podwójnego kodowania JSON.
+
+### Lista i uzasadnienie doboru
+
+| Grupa | Narzędzia | Dlaczego pierwsze |
+| --- | --- | --- |
+| Pamięć | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Pierwszy krok sesji: co już wiadomo. |
+| Skille | `skill_create`, `skill_read`, `skill_list`, `skill_delete` | Drugi krok: jaką procedurę zastosować. |
+| Plan | `task_add`, `task_update`, `task_list`, `task_remove` | Wspólny plan jest czytany i zapisywany w każdej sesji. |
+| Przekazanie | `handover_save`, `handover_read`, `handover_list` | Koniec i początek sesji; agent czyta to przed pracą. |
+| Pliki | `fs_list`, `fs_write` | Rozpoznanie drzewa i zapis wyniku; oba mają stały, mały raport. |
+| Procesy i sandbox | `process_list`, `sandbox_info` | Stan środowiska przed uruchomieniem czegokolwiek. |
+
+Poza listą zostają narzędzia o nieograniczonym wyniku (`fs_read`,
+`sandbox_exec`, `sandbox_run`, `process_logs`): ich odpowiedź zależy od pliku
+albo procesu, więc context guard zamienia ją na artifact i schema nie miałaby
+stałego kształtu.
+
+### Co sprawdza `npm test`
+
+Suita `runStructuredOutputSuite` buduje serwer, wywołuje wszystkie dwadzieścia
+narzędzi na prawdziwych store'ach i sprawdza: każdy wynik ma
+`structuredContent`, schema (`z.object(...).or(trimNotice)`) go przyjmuje, a
+blok tekstowy jest dokładnie tym samym obiektem (`JSON.stringify(obj, null, 2)`).
+Dodatkowo: `memory_get` na brakującym kluczu jest błędem i nie ma
+`structuredContent`, a `listTools` pokazuje schematy dokładnie dla tych
+dwudziestu narzędzi.
+
+### Przycinanie
+
+Gdy wynik przekroczy `maxInlineOutputChars`, guard zapisuje pełną treść do
+artefaktu, a `structuredContent` zamienia na notice:
+
+```json
+{ "trimmed": true, "reason": "...", "artifactId": "art_...", "resourceUri": "agentenv://artifacts/art_...",
+  "totalChars": 51234, "inlineBudgetChars": 24000, "nextActions": { "readLines": "...", "search": "..." } }
+```
+
+Klient odróżnia przycięcie od krótkiej odpowiedzi po `trimmed: true` i nie
+dostaje uciętego JSON-a.
+
+### Konsola
+
+`GET /api/tools/catalog` zwraca `outputSchema` dla każdego narzędzia. Widok
+katalogu MCP oznacza takie narzędzie plakietką `structuredContent` i pokazuje
+schemat wyjściowy w panelu szczegółów (sekcja „Schemat wyjściowy”).
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```
