@@ -101,7 +101,7 @@ export function AgentLoop({ className }: { className?: string }) {
       </div>
       <figcaption className="mt-2.5 t-body-sm text-faint">
         One turn, drawn from the server&apos;s own flow: the model asks, the server acts inside the environment, the
-        answer comes back capped. Tools and groups from <span className="t-mono">src/facts.ts</span> at 0.1.43.
+        answer comes back capped. Tools and groups from <span className="t-mono">src/facts.ts</span> at 0.1.49.
       </figcaption>
     </figure>
   )

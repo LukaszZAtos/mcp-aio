@@ -83,7 +83,7 @@ export function OneServer({ className }: { className?: string }) {
       </div>
       <figcaption className="mt-2.5 t-body-sm text-faint">
         Profile names and access from <span className="t-mono">src/profile-data.ts</span>; the counts from{' '}
-        <span className="t-mono">src/facts.ts</span>, checked against the registry at 0.1.43. A profile filters the
+        <span className="t-mono">src/facts.ts</span>, checked against the registry at 0.1.49. A profile filters the
         catalogue; it never starts a second server.
       </figcaption>
     </figure>
