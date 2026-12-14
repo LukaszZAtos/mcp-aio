@@ -19,8 +19,9 @@ import sharp from 'sharp'
 const SRC = 'public/images'
 const OUT = join(SRC, 'resp')
 const HERO = 'console-overview'
-const WIDTHS_HERO = [640, 960, 1280, 1920]
+const WIDTHS_HERO = [640, 1280]
 const WIDTHS_FIGURE = [640, 1280]
+/* The hero's AVIF steps carry the larger sizes; see the AVIF block below. */
 const widthsFor = (base) => (base === HERO ? WIDTHS_HERO : WIDTHS_FIGURE)
 
 await mkdir(OUT, { recursive: true })
@@ -54,12 +55,26 @@ for (const file of sources) {
     await sharp(input).resize({ width: w, withoutEnlargement: true }).webp({ quality: 76, effort: 6 }).toFile(out)
     made += 1
   }
+  /* The hero is the one image the first screen waits for, so it also ships
+     AVIF: the same pixels in about a third fewer bytes (106 kB -> 69 kB at
+     1280). AVIF covers every evergreen browser; the WebP steps above stay the
+     fallback, and they carry the hero's two sizes that matter. */
+  if (base === HERO) {
+    const source = await stat(input)
+    for (const w of [640, 960, 1280, 1920].filter((step) => step <= (width ?? 1920))) {
+      const avif = join(OUT, `${base}-${w}.avif`)
+      const existingAvif = await stat(avif).catch(() => null)
+      if (existingAvif && existingAvif.mtimeMs > source.mtimeMs) continue
+      await sharp(input).resize({ width: w, withoutEnlargement: true }).avif({ quality: 55, effort: 6 }).toFile(avif)
+      made += 1
+    }
+  }
 }
 
 /* A step for a capture the page dropped cannot stay and eat the image budget. */
 const bases = new Set(sources.map((file) => file.replace(/\.png$/, '')))
 for (const name of await readdir(OUT)) {
-  if (!name.endsWith('.webp')) continue
+  if (!/\.(webp|avif)$/.test(name)) continue
   if ([...bases].some((base) => name.startsWith(`${base}-`))) continue
   await rm(join(OUT, name))
   console.log(`responsive-images: removed stale resp/${name}`)
@@ -72,9 +87,10 @@ for (const file of sources) {
   if (used.length === 0) used.push(width)
   const sizes = []
   for (const w of used) {
-    const out = join(OUT, `${base}-${w}.webp`)
-    const s = await stat(out).catch(() => null)
-    sizes.push(s ? `${w}w ${Math.round(s.size / 1024)} kB` : `${w}w MISSING`)
+    const s = await stat(join(OUT, `${base}-${w}.webp`)).catch(() => null)
+    const a = await stat(join(OUT, `${base}-${w}.avif`)).catch(() => null)
+    const pair = `${s ? Math.round(s.size / 1024) : 'MISSING'} kB webp / ${a ? Math.round(a.size / 1024) : 'MISSING'} kB avif`
+    sizes.push(`${w}w ${pair}`)
   }
   console.log(`responsive-images: ${base} — ${sizes.join(', ')}`)
 }

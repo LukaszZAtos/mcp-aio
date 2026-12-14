@@ -79,7 +79,9 @@ export function Hero() {
             caption={overview.caption}
             w={overview.w}
             h={overview.h}
-            widths={[640, 960, 1280, 1920]}
+            widths={[640, 1280]}
+            /* AVIF carries the large steps the retina screens ask for. */
+            avifWidths={[640, 960, 1280, 1920]}
             sizes="(min-width: 1280px) 1216px, calc(100vw - 48px)"
             className="col-span-12 mt-16"
             eager

@@ -45,6 +45,14 @@ for (const name of shots) {
     if (!made.has(file)) missing.push(`images/resp/${file}`)
     refs.add(`resp/${file}`)
   }
+  /* The hero is the one capture the first screen waits for, and the only one
+     with AVIF steps: the picture element picks them when the browser can. */
+  if (base === 'console-overview') {
+    for (const width of [640, 960, 1280, 1920]) {
+      const file = `${base}-${width}.avif`
+      if (!made.has(file)) missing.push(`images/resp/${file}`)
+    }
+  }
 }
 
 for (const name of [...refs].sort()) {
@@ -62,4 +70,4 @@ if (missing.length) {
   process.exit(1)
 }
 
-console.log(`check-images: ${shots.length} captures, ${refs.size} references, all present as WebP in ${RESP}`)
+console.log(`check-images: ${shots.length} captures, ${refs.size} references, all present as AVIF and WebP in ${RESP}`)

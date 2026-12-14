@@ -18,6 +18,7 @@ export function Shot({
   widths = [640, 1280],
   sizes = '(min-width: 1024px) 45vw, calc(100vw - 48px)',
   eager,
+  avifWidths,
   className,
 }: {
   file: string
@@ -28,11 +29,18 @@ export function Shot({
   widths?: number[]
   sizes?: string
   eager?: boolean
+  /*
+    The hero also ships AVIF steps, written by scripts/responsive-images.mjs.
+    When this is set, `widths` is the WebP fallback list and this is the AVIF
+    list, so the two srcsets always name files that exist.
+  */
+  avifWidths?: number[]
   className?: string
 }) {
   const base = file.replace(/\.png$/, '')
   const largest = widths[widths.length - 1]
   const srcSet = widths.map((width) => `/images/resp/${base}-${width}.webp ${width}w`).join(', ')
+  const avifSet = (avifWidths ?? []).map((width) => `/images/resp/${base}-${width}.avif ${width}w`).join(', ')
   const [failed, setFailed] = useState(false)
 
   return (
@@ -51,19 +59,22 @@ export function Shot({
           </span>
         </div>
       ) : (
-        <img
-          src={`/images/resp/${base}-${largest}.webp`}
-          srcSet={srcSet}
-          sizes={sizes}
-          alt={alt}
-          width={w}
-          height={h}
-          loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
-          fetchPriority={eager ? 'high' : undefined}
-          onError={() => setFailed(true)}
-          className="block h-auto w-full rounded-card-sm ring-1 ring-inset ring-line-strong"
-        />
+        <picture>
+          {avifWidths ? <source type="image/avif" srcSet={avifSet} sizes={sizes} /> : null}
+          <img
+            src={`/images/resp/${base}-${largest}.webp`}
+            srcSet={srcSet}
+            sizes={sizes}
+            alt={alt}
+            width={w}
+            height={h}
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={eager ? 'high' : undefined}
+            onError={() => setFailed(true)}
+            className="block h-auto w-full rounded-card-sm ring-1 ring-inset ring-line-strong"
+          />
+        </picture>
       )}
       <figcaption className="mt-2.5 t-body-sm text-faint">{caption}</figcaption>
     </figure>
