@@ -265,6 +265,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
         <div className="inline-flex flex-wrap p-1 rounded-lg bg-raised/70 border border-line">
           <button
             type="button"
+            data-subtab="reflections"
             onClick={() => setSubTab('reflections')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'reflections'
@@ -276,6 +277,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
           </button>
           <button
             type="button"
+            data-subtab="traces"
             onClick={() => setSubTab('traces')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'traces'
@@ -287,6 +289,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
           </button>
           <button
             type="button"
+            data-subtab="optimizer"
             onClick={() => setSubTab('optimizer')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'optimizer'
@@ -777,6 +780,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               </select>
               <input
                 aria-label={__t('trace.filterPlaceholder')}
+                data-trace-filter
                 type="search"
                 value={traceFilter}
                 onChange={(e) => setTraceFilter(e.target.value)}
@@ -805,7 +809,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 bg-raised border-b border-line text-muted-ink">
                   <tr>
-                    <th className="py-2.5 px-4 font-medium">
+                    <th className="py-2.5 px-1 xl:px-2 font-medium">
                       <button
                         type="button"
                         onClick={() => toggleTraceSort('ts')}
@@ -815,10 +819,10 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
-                    <th className="py-2.5 px-3 font-medium">{__t('narzedzie-zdarzenie-h83vg2')}</th>
-                    <th className="py-2.5 px-3 font-medium">{__t('status-03pd73')}</th>
-                    <th className="py-2.5 px-3 font-medium">{__t('trace.column')}</th>
-                    <th className="py-2.5 px-3 font-medium text-right">
+                    <th className="py-2.5 px-1 xl:px-2 font-medium">{__t('narzedzie-zdarzenie-h83vg2')}</th>
+                    <th className="py-2.5 px-1 xl:px-2 font-medium">{__t('status-03pd73')}</th>
+                    <th className="py-2.5 px-1 xl:px-2 font-medium w-28 xl:w-44">{__t('trace.column')}</th>
+                    <th className="py-2.5 px-1 xl:px-2 font-medium text-right">
                       <button
                         type="button"
                         onClick={() => toggleTraceSort('durationMs')}
@@ -828,7 +832,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
-                    <th className="py-2.5 px-3 font-medium text-right">
+                    <th className="py-2.5 px-1 xl:px-2 font-medium text-right">
                       <button
                         type="button"
                         onClick={() => toggleTraceSort('tokens')}
@@ -838,8 +842,8 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
-                    <th className="py-2.5 px-4 font-medium">{__t('argumenty-blad-5ecgf9')}</th>
-                    <th className="py-2.5 px-4 font-medium text-right">{__t('dowod-zx5yum')}</th>
+                    <th className="py-2.5 px-1 xl:px-2 font-medium">{__t('argumenty-blad-5ecgf9')}</th>
+                    <th className="py-2.5 px-1 xl:px-2 font-medium text-right">{__t('dowod-zx5yum')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line font-mono">
@@ -865,41 +869,41 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   ) : (
                     filteredTraces.map((ev) => (
                       <tr key={ev.id} className="hover:bg-raised align-top">
-                        <td className="py-2.5 px-4 tabular-nums whitespace-nowrap text-muted-ink">
+                        <td className="py-2.5 px-1 xl:px-2 tabular-nums whitespace-nowrap text-muted-ink">
                           <span className="block">{ev.ts.slice(11, 19)}</span>
                           <span className="text-xs text-muted-ink">{ev.id}</span>
                         </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                        <td className="py-2.5 px-1 xl:px-2">
                           <span className="font-semibold text-ink">{ev.tool ?? ev.kind}</span>
-                          <span className="block text-xs text-muted-ink">{ev.sessionId} · {ev.agent}</span>
+                          <span className="block text-xs text-muted-ink break-all">{ev.sessionId} · {ev.agent}</span>
                         </td>
-                        <td className={`py-2.5 px-3 whitespace-nowrap ${ev.status === 'error' ? 'text-danger font-semibold' : 'text-ok'}`}>
+                        <td className={`py-2.5 px-1 xl:px-2 whitespace-nowrap ${ev.status === 'error' ? 'text-danger font-semibold' : 'text-ok'}`}>
                           {ev.status}
                         </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                        <td className="py-2.5 px-1 xl:px-2 align-top w-28 max-w-28 xl:w-44 xl:max-w-44">
                           {ev.traceId ? (
                             <button
                               type="button"
                               onClick={() => setTraceFilter(ev.traceId!)}
                               title={ev.traceId}
-                              className="font-mono text-xs text-accent hover:underline cursor-pointer"
+                              className="font-mono text-micro text-accent hover:underline cursor-pointer break-all text-left"
                             >
-                              {ev.traceId.slice(0, 16)}
+                              {ev.traceId}
                             </button>
                           ) : (
                             <span className="text-muted-ink">—</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{ev.durationMs ?? '—'}</td>
-                        <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{ev.tokens ?? '—'}</td>
-                        <td className="py-2.5 px-4 max-w-md break-all text-ink">
+                        <td className="py-2.5 px-1 xl:px-2 text-right tabular-nums whitespace-nowrap">{ev.durationMs ?? '—'}</td>
+                        <td className="py-2.5 px-1 xl:px-2 text-right tabular-nums whitespace-nowrap">{ev.tokens ?? '—'}</td>
+                        <td className="py-2.5 px-1 xl:px-2 max-w-[9rem] break-all text-ink">
                           {ev.error ? (
                             <span className="text-danger line-clamp-2">{ev.error}</span>
                           ) : (
                             <span className="line-clamp-2">{ev.args || '—'}</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 text-right whitespace-nowrap font-sans">
+                        <td className="py-2.5 px-1 xl:px-2 text-right whitespace-nowrap font-sans">
                           <button
                             type="button"
                             onClick={() =>

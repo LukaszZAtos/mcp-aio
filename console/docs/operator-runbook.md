@@ -2398,8 +2398,10 @@ w każdym requeście osobno. Stary klient zachowuje dzisiejsze zachowanie.
 
 ### Konsola
 
-Tabela aktywności w widoku „Refleksje i ślady” ma kolumnę `trace` i filtr po
-`traceId`; kliknięcie identyfikatora ustawia filtr. API:
+Tabela aktywności w widoku „Refleksje i ślady” ma kolumnę `trace` z pełnym
+32-hex identyfikatorem (zawija się w kolumnie, więc tabela nie przewija się w
+bok na 1024 px) i filtr po `traceId`; kliknięcie identyfikatora ustawia filtr,
+a wyczyszczenie pola przywraca pełną listę. API:
 `GET /api/traces?traceId=<32 hex>` zwraca tylko wpisy tego śladu (scope
 `traces:read`). Copy jest w PL/EN/DE.
 
@@ -2408,6 +2410,15 @@ Tabela aktywności w widoku „Refleksje i ślady” ma kolumnę `trace` i filtr
 Repozytorium nie zawiera SDK OpenTelemetry, więc nie dodano eksportera OTLP.
 Format linii stderr jest gotowym strumieniem dla kolektora: `traceId` w każdej
 linii wiąże log z resztą śladu.
+
+### Dowód w przeglądarce
+
+`npx tsx scripts/trace-ui-proof.mts` uruchamia zbudowaną konsolę na tymczasowym
+home, robi cztery wywołania (poprawny `traceparent` dwa razy, brak, błędny),
+potem czyta tabelę aktywności w Chromium na 1024, 1440 i 2560 px: sprawdza
+32-hex w kolumnie, zawężenie listy po kliknięciu id, przywrócenie po
+wyczyszczeniu, etykiety PL/EN/DE i brak poziomego przewijania tabeli. Zrzuty i
+`docs/proof-trace/report.md` opisują wynik.
 
 ### Bramki tej wersji
 

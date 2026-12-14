@@ -3,6 +3,34 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.56 - 2026-12-14
+
+### The trace column, proved in the browser
+
+The activity table now shows the full 32-hex trace id in its `trace` column, and
+a browser proof runs the real console to check it: four MCP calls (two with one
+caller `traceparent`, one without, one malformed) give nine entries, the column
+reads a uniform 32 hex per row, clicking an id narrows the list from 9 to 2
+rows, and clearing the field restores 9. PL, EN and DE labels were read from the
+page (`Trace` / `Trace-ID`, `Filtruj po traceId` / `Filter by traceId` / `Nach
+Trace-ID filtern`). The table does not scroll sideways at 1024, 1440 or 2560 px:
+the column wraps the id instead, and the other cells were tightened to keep the
+row inside the card.
+
+`npx tsx scripts/trace-ui-proof.mts` writes `docs/proof-trace/report.md` and the
+screenshots; the PNGs stay out of Git.
+
+### Gates of this release
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```
+
 ## 0.1.55 - 2026-12-14
 
 ### Observability: trace context and logs outside the protocol
