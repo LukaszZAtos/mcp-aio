@@ -1,51 +1,36 @@
 /*
-  Copies the console captures the page shows from the mcp-aio repository into
-  public/images/, so a fresh clone builds a page with its images and nothing
-  points outside the repository.
+  The console captures the page shows live in public/images/ and are committed
+  with the site: five views of 0.1.49, captured at 1440x900 in the phosphor
+  theme at 2x (2880x1800 PNG), Polish interface.
 
-  - hero      console/docs/proof-themes/phosphor-overview.png             (2880×1800)
-  - catalogue console/docs/proof-i18n/mcp-catalog-and-bridge-en-1440.png  (1280×844)
-  - approvals console/docs/proof-i18n/approval-gate-en-1440.png           (1280×844)
+  - hero          console-overview.png      Overview
+  - catalogue     console-catalog.png       Catalogue and bridge
+  - fleet         console-fleet.png         MCP fleet overview
+  - coordination  console-coordination.png  Coordination hub
+  - dojo          console-dojo.png          Dojo runner
 
   These PNGs are inputs for scripts/responsive-images.mjs; postbuild removes
-  them from the build, so the page ships the WebP steps only.
-
-  Outside the repository it leaves public/images alone and says so.
+  them from the build, so the page ships the WebP steps only. The script keeps
+  the list and deletes a capture the page no longer shows, so a figure cannot
+  hide behind a stale file.
 */
-import { copyFile, mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-const ROOT = process.env.MCP_AIO_DIR || '.'
 const OUT = 'public/images'
 
-const FILES = [
-  ['console/docs/proof-themes/phosphor-overview.png', 'console-overview.png'],
-  ['console/docs/proof-i18n/mcp-catalog-and-bridge-en-1440.png', 'console-catalog.png'],
-  ['console/docs/proof-i18n/approval-gate-en-1440.png', 'console-approval.png'],
-]
+const KEEP = new Set([
+  'console-overview.png',
+  'console-catalog.png',
+  'console-fleet.png',
+  'console-coordination.png',
+  'console-dojo.png',
+])
 
-await mkdir(OUT, { recursive: true })
-const wanted = new Set(FILES.map(([, to]) => to))
-
-let copied = 0
-for (const [from, to] of FILES) {
-  const source = join(ROOT, from)
-  try {
-    await stat(source)
-  } catch {
-    console.log(`copy-images: no ${source}, keeping ${OUT}/${to}`)
-    continue
-  }
-  await copyFile(source, join(OUT, to))
-  copied += 1
-  console.log(`copy-images: ${from} -> ${OUT}/${to}`)
-}
-
-/* A capture the page no longer shows cannot stay behind and hide a missing figure. */
-for (const name of await readdir(OUT)) {
-  if (!/^console-.*\.(png|webp)$/.test(name) || wanted.has(name)) continue
+for (const name of await readdir(OUT).catch(() => [])) {
+  if (!/^console-.*\.(png|webp)$/.test(name) || KEEP.has(name)) continue
   await rm(join(OUT, name))
   console.log(`copy-images: removed stale ${OUT}/${name}`)
 }
 
-if (copied === 0) console.log('copy-images: nothing to copy, public/images is unchanged')
+console.log(`copy-images: ${KEEP.size} captures in ${OUT}`)

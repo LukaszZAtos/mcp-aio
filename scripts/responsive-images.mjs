@@ -2,22 +2,26 @@
   Builds smaller WebP versions of every console capture, so a phone does not
   download the 2880 px file that a desktop screen uses.
 
-  Input:  public/images/console-*.png, copied from the repository by
-          scripts/copy-images.mjs (the hero capture is 2880 px wide, already 2x
-          for a 1440 px layout).
-  Output: public/images/resp/<name>-<width>.webp at 640, 960, 1280, 1920 and
-          2880, skipping any width larger than the source. The 960 step is for a
-          phone at DPR 2.6, which needs about 960 device pixels for a 364 px box.
+  Input:  public/images/console-*.png, committed with the site (each capture is
+          2880 px wide, already 2x for a 1440 px layout).
+  Output: public/images/resp/<name>-<width>.webp. The hero fills 1216 px on a
+          desktop and is preloaded with four steps, 640 to 1920; a figure in the
+          console section is 300 to 560 px wide and gets 640 and 1280 only. The
+          960 step is for a phone at DPR 2.6, which needs about 960 device pixels
+          for a 364 px box.
 
   Run by `bun run build`, before Vite copies public/ into dist/.
 */
-import { mkdir, readdir, stat } from 'node:fs/promises'
+import { mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
 
 const SRC = 'public/images'
 const OUT = join(SRC, 'resp')
-const WIDTHS = [640, 960, 1280, 1920]
+const HERO = 'console-overview'
+const WIDTHS_HERO = [640, 960, 1280, 1920]
+const WIDTHS_FIGURE = [640, 1280]
+const widthsFor = (base) => (base === HERO ? WIDTHS_HERO : WIDTHS_FIGURE)
 
 await mkdir(OUT, { recursive: true })
 
@@ -39,7 +43,7 @@ for (const file of sources) {
   const input = join(SRC, file)
   const { width } = await sharp(input).metadata()
   const base = file.replace(/\.png$/, '')
-  const used = WIDTHS.filter((w) => w <= (width ?? 0))
+  const used = widthsFor(base).filter((w) => w <= (width ?? 0))
   /* A source narrower than every step still gets one file at its own width. */
   if (used.length === 0) used.push(width)
   for (const w of used) {
@@ -52,10 +56,19 @@ for (const file of sources) {
   }
 }
 
+/* A step for a capture the page dropped cannot stay and eat the image budget. */
+const bases = new Set(sources.map((file) => file.replace(/\.png$/, '')))
+for (const name of await readdir(OUT)) {
+  if (!name.endsWith('.webp')) continue
+  if ([...bases].some((base) => name.startsWith(`${base}-`))) continue
+  await rm(join(OUT, name))
+  console.log(`responsive-images: removed stale resp/${name}`)
+}
+
 for (const file of sources) {
   const { width } = await sharp(join(SRC, file)).metadata()
   const base = file.replace(/\.png$/, '')
-  const used = WIDTHS.filter((w) => w <= (width ?? 0))
+  const used = widthsFor(base).filter((w) => w <= (width ?? 0))
   if (used.length === 0) used.push(width)
   const sizes = []
   for (const w of used) {
