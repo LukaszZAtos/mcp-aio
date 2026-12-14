@@ -21,3 +21,7 @@ console/docs/product-metrics-view.png
 # width-proof screenshots: 40+ MB per run, uploaded as a CI artifact instead
 console/docs/proof-i18n/shots/
 console/docs/proof-i18n/english-text/
+
+# build output of scripts/responsive-images.mjs and scripts/og-image.mjs
+public/images/resp/
+public/og-image.png
