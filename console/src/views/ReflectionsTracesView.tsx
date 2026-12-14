@@ -49,6 +49,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
   const [analysis, setAnalysis] = useState<TraceAnalysis | null>(null)
 
   const [sessionFilter, setSessionFilter] = useState('')
+  const [traceFilter, setTraceFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'ok' | 'error'>('all')
   const [traceSearch, setTraceSearch] = useViewSearchField()
   const [traceSortBy, setTraceSortBy] = useState<'ts' | 'durationMs' | 'tokens'>('ts')
@@ -141,14 +142,17 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
   const filteredTraces = useMemo(() => {
     const q = traceSearch.trim().toLowerCase()
+    const wantedTrace = traceFilter.trim().toLowerCase()
     const base = traces.filter((t) => {
       if (sessionFilter && t.sessionId !== sessionFilter) return false
       if (statusFilter !== 'all' && t.status !== statusFilter) return false
+      if (wantedTrace && (t.traceId ?? '').toLowerCase() !== wantedTrace) return false
       if (!q) return true
       return (
         t.id.toLowerCase().includes(q) ||
         (t.tool ?? '').toLowerCase().includes(q) ||
         t.sessionId.toLowerCase().includes(q) ||
+        (t.traceId ?? '').toLowerCase().includes(q) ||
         (t.error ?? '').toLowerCase().includes(q) ||
         (t.args ?? '').toLowerCase().includes(q)
       )
@@ -164,7 +168,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
       }
       return traceSortDir === 'desc' ? -cmp : cmp
     })
-  }, [traces, sessionFilter, statusFilter, traceSearch, traceSortBy, traceSortDir])
+  }, [traces, sessionFilter, statusFilter, traceFilter, traceSearch, traceSortBy, traceSortDir])
 
   function toggleTraceSort(field: 'ts' | 'durationMs' | 'tokens') {
     if (traceSortBy === field) {
@@ -771,6 +775,14 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   <option key={s.sessionId} value={s.sessionId}>{s.sessionId}</option>
                 ))}
               </select>
+              <input
+                aria-label={__t('trace.filterPlaceholder')}
+                type="search"
+                value={traceFilter}
+                onChange={(e) => setTraceFilter(e.target.value)}
+                placeholder={__t('trace.filterPlaceholder')}
+                className="px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line w-[15rem]"
+              />
               <div className="flex gap-1">
                 {(['all', 'ok', 'error'] as const).map((st) => (
                   <button
@@ -805,6 +817,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     </th>
                     <th className="py-2.5 px-3 font-medium">{__t('narzedzie-zdarzenie-h83vg2')}</th>
                     <th className="py-2.5 px-3 font-medium">{__t('status-03pd73')}</th>
+                    <th className="py-2.5 px-3 font-medium">{__t('trace.column')}</th>
                     <th className="py-2.5 px-3 font-medium text-right">
                       <button
                         type="button"
@@ -832,14 +845,15 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                 <tbody className="divide-y divide-line font-mono">
                   {filteredTraces.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-8 px-4 text-center font-sans text-muted-ink space-y-2">
+                      <td colSpan={8} className="py-8 px-4 text-center font-sans text-muted-ink space-y-2">
                         <p>{__t('brak-sladow-pasujacych-do-aktualnych-d3qisu')}</p>
-                        {(traceSearch || sessionFilter || statusFilter !== 'all') && (
+                        {(traceSearch || sessionFilter || traceFilter || statusFilter !== 'all') && (
                           <button
                             type="button"
                             onClick={() => {
                               setTraceSearch('')
                               setSessionFilter('')
+                              setTraceFilter('')
                               setStatusFilter('all')
                             }}
                             className="text-accent underline cursor-pointer"
@@ -861,6 +875,20 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                         </td>
                         <td className={`py-2.5 px-3 whitespace-nowrap ${ev.status === 'error' ? 'text-danger font-semibold' : 'text-ok'}`}>
                           {ev.status}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          {ev.traceId ? (
+                            <button
+                              type="button"
+                              onClick={() => setTraceFilter(ev.traceId!)}
+                              title={ev.traceId}
+                              className="font-mono text-xs text-accent hover:underline cursor-pointer"
+                            >
+                              {ev.traceId.slice(0, 16)}
+                            </button>
+                          ) : (
+                            <span className="text-muted-ink">—</span>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{ev.durationMs ?? '—'}</td>
                         <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{ev.tokens ?? '—'}</td>

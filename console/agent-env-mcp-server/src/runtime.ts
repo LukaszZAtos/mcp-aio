@@ -930,6 +930,10 @@ export function buildMcpServerInstance(
     irreversibleRegistry?: IrreversibleAction[]
     mrtr?: { profileId: string; tokenId: string | null }
     taskJobs?: TaskJobStore
+    /** `_meta["io.modelcontextprotocol/logLevel"]` of this exchange, if any. */
+    requestLogLevel?: string | null
+    /** True when this exchange is on the 2026-07-28 revision. */
+    requestIsModern?: boolean
   },
 ): {
   server: McpServer
@@ -962,6 +966,12 @@ export function buildMcpServerInstance(
       // Roadmap P5: the extension advertises itself in `server/discover` and
       // serves `tasks/get`, `tasks/update` and `tasks/cancel`.
       extensions: [createTasksExtension(stores.taskJobs)],
+      // Roadmap P7: the logging capability stays declared so a request that
+      // named `io.modelcontextprotocol/logLevel` can receive one
+      // `notifications/message` (SEP-2577 keeps it during the deprecation
+      // window). The 2026-07-28 era itself has no `logging/setLevel`: the SDK's
+      // era table drops it, and the level comes per request.
+      capabilities: { logging: {} },
     },
   )
 
@@ -993,7 +1003,15 @@ export function buildMcpServerInstance(
     costLedger: () => stores.costAttribution.listLedger({ limit: 300 }),
   }
 
-  installToolTracing(server, stores.traces, sessionId, agent, stores.secrets)
+  installToolTracing(
+    server,
+    stores.traces,
+    sessionId,
+    agent,
+    stores.secrets,
+    options?.requestLogLevel ?? null,
+    options?.requestIsModern ?? false,
+  )
   installPolicyGuardAndFilter(server, stores, {
     sessionId,
     agent,

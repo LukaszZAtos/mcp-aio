@@ -705,6 +705,25 @@ export async function createMcpAioApp(
       const maxInlineOutputChars =
         Number.isFinite(rawMaxOutput) && rawMaxOutput >= 1_000 && rawMaxOutput <= 200_000 ? rawMaxOutput : null
 
+      // Roadmap P7: the per-request log level comes in `_meta` and the SDK
+      // lifts the `io.modelcontextprotocol/*` keys out of the handler's view, so
+      // this exchange reads it from the raw body before dispatch.
+      const rawRequestMeta =
+        req.body && typeof req.body === 'object'
+          ? ((req.body as { params?: { _meta?: unknown } }).params?._meta as Record<string, unknown> | undefined)
+          : undefined
+      const requestLogLevel =
+        rawRequestMeta && typeof rawRequestMeta === 'object' && typeof rawRequestMeta['io.modelcontextprotocol/logLevel'] === 'string'
+          ? (rawRequestMeta['io.modelcontextprotocol/logLevel'] as string)
+          : null
+      // The handler context carries no envelope on this transport, so the era is
+      // fixed here, from the header or the body envelope, once per exchange.
+      const requestIsModern =
+        String(req.headers['mcp-protocol-version'] ?? '') === '2026-07-28' ||
+        (rawRequestMeta &&
+          typeof rawRequestMeta === 'object' &&
+          rawRequestMeta['io.modelcontextprotocol/protocolVersion'] === '2026-07-28')
+
       let approvalTriggered = false
       // One factory serves both protocol eras: the 2026-07-28 envelope path and
       // the stateless 2025 fallback (`legacy: 'stateless'`) construct the same
@@ -727,6 +746,8 @@ export async function createMcpAioApp(
             // Roadmap P4: the confirmation state names the profile and the
             // token, so an approval for one caller never authorizes another.
             mrtr: { profileId: enforcedProfile.profileId, tokenId: caller.tokenId ?? null },
+            requestLogLevel,
+            requestIsModern,
             onApprovalRequired: (approvalId, tool, reason) => {
               approvalTriggered = true
               hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
@@ -3122,14 +3143,20 @@ export async function createMcpAioApp(
     const sessionId = typeof req.query.sessionId === 'string' && req.query.sessionId ? req.query.sessionId : undefined
     const tool = typeof req.query.tool === 'string' && req.query.tool ? req.query.tool : undefined
     const status = req.query.status === 'ok' || req.query.status === 'error' ? req.query.status : undefined
+    // Roadmap P7: one trace id spans a whole request, so the console can show
+    // every activity entry under it and filter on it.
+    const traceId =
+      typeof req.query.traceId === 'string' && /^[0-9a-f]{32}$/i.test(req.query.traceId)
+        ? req.query.traceId.toLowerCase()
+        : undefined
     const limit = Number.parseInt(String(req.query.limit ?? '200'), 10) || 200
 
     const [events, handoverList] = await Promise.all([
-      stores.traces.read({ sessionId, tool, status, limit }),
+      stores.traces.read({ sessionId, tool, status, traceId, limit }),
       stores.handovers.list(500),
     ])
     const analysis = await stores.traces.analyze(
-      { sessionId, tool, status, limit: 1000 },
+      { sessionId, tool, status, traceId, limit: 1000 },
       new Set(handoverList.map((h) => h.sessionId)),
     )
     sendRedactedJson(res, 200, { events, analysis })

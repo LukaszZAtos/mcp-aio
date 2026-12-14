@@ -358,6 +358,8 @@ export const de: Record<keyof typeof pl, string> = {
   'tasks.status.failed': 'fehlgeschlagen',
   'schemat-wyjsciowy-json-schema-p3out': 'Ausgabeschema (JSON Schema)',
   'brak-schematu-wyjsciowego-p3none': 'Dieses Werkzeug deklariert kein Ausgabeschema — es antwortet nur mit Text.',
+  'trace.column': 'Trace-ID',
+  'trace.filterPlaceholder': 'Nach Trace-ID filtern',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> Ziel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} Zeilen, {3} Zeichen)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} Aufrufe, p95 {3} ms, Fehler {4} %',

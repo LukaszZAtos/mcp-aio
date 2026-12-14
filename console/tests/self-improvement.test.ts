@@ -6614,6 +6614,9 @@ async function runTests(): Promise<void> {
     // 15j. Roadmap P5: the Tasks extension for long tools.
     await runTasksExtensionSuite(tempRoot)
 
+    // 15k. Roadmap P7: trace context in `_meta`, stderr logs, per-request level.
+    await runObservabilitySuite(tempRoot)
+
     // 16. Expanded MCP Resources (tasks, handovers, orchestrator, policies, profiles) & Prompts (orchestrator_briefing, post_mortem)
     {
       const s16Home = join(tempRoot, 's16-home')
@@ -19959,6 +19962,203 @@ async function runMrtrSuite(tempRoot: string): Promise<void> {
     await expiry.close()
     if (previousTtl === undefined) delete process.env.AGENT_ENV_MRTR_STATE_TTL_SECONDS
     else process.env.AGENT_ENV_MRTR_STATE_TTL_SECONDS = previousTtl
+  }
+}
+
+async function runObservabilitySuite(tempRoot: string): Promise<void> {
+  // Roadmap P7: W3C trace context in `_meta`, structured stderr logs and the
+  // per-request log level of the 2026-07-28 revision.
+  const { createMcpAioApp } = await import('../server.js')
+  const home = join(tempRoot, 'p7-observability')
+  const cfg = { ...testConfig(home), irreversibleGuard: false }
+  const { app, stores, stopBackground } = await createMcpAioApp(cfg, { disableScheduler: true })
+  const srv = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolveListen) => srv.once('listening', () => resolveListen()))
+  const addr = srv.address()
+  assert.ok(addr && typeof addr === 'object')
+  const base = `http://127.0.0.1:${addr.port}`
+
+  const captured: string[] = []
+  const originalWrite = process.stderr.write.bind(process.stderr)
+  // Every structured line the server writes while this suite runs.
+  type StderrWrite = typeof process.stderr.write
+  const patchedWrite = ((chunk: unknown, ...rest: unknown[]): boolean => {
+    captured.push(String(chunk))
+    return (originalWrite as unknown as (...args: unknown[]) => boolean)(chunk, ...rest)
+  }) as unknown as StderrWrite
+  ;(process.stderr as unknown as { write: StderrWrite }).write = patchedWrite
+
+  const close = async (): Promise<void> => {
+    await stopBackground()
+    srv.closeAllConnections?.()
+    await new Promise<void>((resolveClose) => srv.close(() => resolveClose()))
+  }
+
+  try {
+    const claimRes = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'suite-p7-observability' }),
+    })
+    assert.equal(claimRes.status, 201)
+    const { sessionToken: adminToken } = (await claimRes.json()) as { sessionToken: string }
+    const tokRes = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ label: 'p7-suite', scopes: ['mcp:call', 'memory:read', 'traces:read'] }),
+    })
+    assert.equal(tokRes.status, 201)
+    const { token } = (await tokRes.json()) as { token: string }
+
+    interface CallResult {
+      status: number
+      result: Record<string, any>
+      notifications: Array<Record<string, any>>
+      error?: Record<string, any>
+    }
+
+    const call = async (meta: Record<string, unknown>): Promise<CallResult> => {
+      const res = await fetch(`${base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          'MCP-Protocol-Version': '2026-07-28',
+          'Mcp-Method': 'tools/call',
+          'Mcp-Name': 'workflow_list',
+          'x-mcp-session-id': 'p7-observability',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 71,
+          method: 'tools/call',
+          params: {
+            name: 'workflow_list',
+            arguments: {},
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+              'io.modelcontextprotocol/clientInfo': { name: 'p7-suite', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+              ...meta,
+            },
+          },
+        }),
+      })
+      const text = await res.text()
+      const frames = text
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trim())
+      const messages = (frames.length > 0 ? frames : [text.trim()])
+        .filter(Boolean)
+        .map((item) => JSON.parse(item) as Record<string, any>)
+      const answer = messages.find((m) => m.id === 71) ?? messages[messages.length - 1] ?? {}
+      return {
+        status: res.status,
+        result: (answer.result ?? {}) as Record<string, any>,
+        notifications: messages.filter((m) => m.method === 'notifications/message'),
+        error: answer.error,
+      }
+    }
+
+    const eventsFor = async (traceId: string): Promise<Array<Record<string, any>>> => {
+      await stores.traces.waitForPending()
+      const res = await fetch(`${base}/api/traces?traceId=${traceId}&limit=50`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { events: Array<Record<string, any>> }
+      return body.events
+    }
+
+    const traceIds = (): string[] =>
+      captured
+        .filter((line) => line.trim().startsWith('{'))
+        .map((line) => {
+          try {
+            return JSON.parse(line) as Record<string, any>
+          } catch {
+            return null
+          }
+        })
+        .filter((entry): entry is Record<string, any> => Boolean(entry) && entry?.msg === 'tool_call')
+        .map((entry) => String(entry.traceId))
+
+    // (1) A valid traceparent is kept, and the answer is an ordinary result.
+    const traceId = '4bf92f3577b34da6a3ce929d0e0e4736'
+    const parent = `00-${traceId}-00f067aa0ba902b7-01`
+    const kept = await call({ traceparent: parent })
+    assert.equal(kept.status, 200, JSON.stringify(kept.error))
+    assert.equal(kept.error, undefined)
+    assert.equal(kept.result.resultType, 'complete')
+    const keptEvents = await eventsFor(traceId)
+    assert.ok(keptEvents.length >= 1, 'the call is recorded under the caller trace id')
+    assert.ok(keptEvents.every((event) => event.traceId === traceId))
+    assert.ok(keptEvents.some((event) => event.tool === 'workflow_list'))
+
+    // (2) Without traceparent the server makes one and logs it.
+    captured.length = 0
+    const generated = await call({})
+    assert.equal(generated.error, undefined)
+    await stores.traces.waitForPending()
+    const latestRes = await fetch(`${base}/api/traces?limit=5`, { headers: { Authorization: `Bearer ${adminToken}` } })
+    const latest = ((await latestRes.json()) as { events: Array<Record<string, any>> }).events
+    const generatedEvent = latest.find((event) => event.tool === 'workflow_list' && event.traceId !== traceId)
+    assert.ok(generatedEvent, 'the call got its own trace')
+    const generatedTraceId = String(generatedEvent!.traceId)
+    assert.match(generatedTraceId, /^[0-9a-f]{32}$/)
+    assert.notEqual(generatedTraceId, traceId)
+    assert.ok(traceIds().includes(generatedTraceId), 'the stderr log carries the generated trace id')
+
+    // (3) Malformed traceparent values never fail the call: a warning and a new id.
+    for (const bad of [
+      '00-abc-def-01',
+      `00-${'z'.repeat(32)}-00f067aa0ba902b7-01`,
+      `00-${'0'.repeat(32)}-00f067aa0ba902b7-01`,
+    ]) {
+      captured.length = 0
+      const answered = await call({ traceparent: bad })
+      assert.equal(answered.status, 200)
+      assert.equal(answered.error, undefined, `a bad traceparent must not error: ${bad}`)
+      assert.ok(Array.isArray(answered.result.content))
+      const warnings = captured.filter((line) => line.includes('traceparent in _meta was rejected'))
+      assert.ok(warnings.length >= 1, `the server warns about ${bad}`)
+      const parsed = warnings.map((line) => JSON.parse(line) as Record<string, any>)
+      assert.ok(parsed.every((entry) => entry.level === 'warning'))
+      assert.match(String(parsed[0]!.traceId), /^[0-9a-f]{32}$/)
+    }
+
+    // (4) Without a log level the server sends no notifications/message.
+    const quiet = await call({ traceparent: parent })
+    assert.equal(quiet.notifications.length, 0)
+
+    // (5) With a log level a notification arrives at that level or above.
+    const loud = await call({ traceparent: parent, 'io.modelcontextprotocol/logLevel': 'warning' })
+    assert.equal(loud.status, 200)
+    assert.equal(loud.notifications.length, 1, JSON.stringify(loud.notifications))
+    const notification = loud.notifications[0]!
+    assert.equal(notification.method, 'notifications/message')
+    const rank = ['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency']
+    assert.ok(rank.indexOf(String(notification.params.level)) >= rank.indexOf('warning'))
+    assert.equal(notification.params.data.traceId, traceId)
+
+    // (6) The bearer token never reaches a log line.
+    captured.length = 0
+    await call({ traceparent: parent })
+    const logLines = captured.filter((line) => line.trim().startsWith('{'))
+    assert.ok(logLines.length >= 1, 'the server wrote a structured line')
+    assert.ok(logLines.every((line) => !line.includes(token)), 'the token stays out of the logs')
+
+    // (7) The console API shows the trace id and filters on it.
+    const filtered = await eventsFor(traceId)
+    assert.ok(filtered.length >= 1)
+    assert.ok(filtered.every((event) => event.traceId === traceId))
+    const other = await eventsFor('0'.repeat(31) + '1')
+    assert.equal(other.length, 0)
+  } finally {
+    ;(process.stderr as unknown as { write: StderrWrite }).write = originalWrite
+    await close()
   }
 }
 

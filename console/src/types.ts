@@ -555,6 +555,8 @@ export interface TraceEvent {
   error?: string
   outputChars?: number
   tokens?: number
+  /** The 32 hex trace id of the request that produced this entry (P7). */
+  traceId?: string
 }
 
 export interface TraceAnalysis {

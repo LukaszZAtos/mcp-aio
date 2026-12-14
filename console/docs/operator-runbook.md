@@ -2333,3 +2333,89 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 34. Obserwowalność: trace context i logi poza protokołem (2026-07-28)
+
+Klient może przekazać identyfikator śladu, a serwer zapisuje jedną linię JSON na
+wywołanie narzędzia. Logowanie wyszło z protokołu (SEP-2577), więc stary klient
+nie dostaje żadnej nowej wiadomości.
+
+### Zarezerwowane klucze w `_meta`
+
+`traceparent`, `tracestate` i `baggage` to klucze zarezerwowane, poza regułą
+prefiksu DNS (SEP-414). Format to W3C Trace Context i W3C Baggage:
+
+```json
+{
+  "method": "tools/call",
+  "params": {
+    "name": "workflow_list",
+    "arguments": {},
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+      "tracestate": "congo=t61rcWkgMzE",
+      "baggage": "userId=alice",
+      "io.modelcontextprotocol/logLevel": "warning"
+    }
+  }
+}
+```
+
+Walidacja `traceparent`: wersja `00`, 32 hex trace-id, 16 hex span-id, 2 hex
+flag, oba identyfikatory nie mogą być zerowe. Wynik:
+
+| Wejście | Zachowanie |
+| --- | --- |
+| poprawny `traceparent` | trace-id klienta trafia do logów i do wpisów aktywności |
+| brak `traceparent` | serwer generuje 32 hex trace-id |
+| zła długość, niehex, zera, inna wersja | ostrzeżenie na stderr, wygenerowany trace-id, wywołanie działa |
+| zły `tracestate` lub `baggage` | wartość odrzucona z ostrzeżeniem, reszta bez zmian |
+
+### Logi na stderr
+
+Każde wywołanie narzędzia daje jedną linię JSON:
+
+```json
+{"ts":"2026-12-14T10:00:00.000Z","level":"info","msg":"tool_call",
+ "traceId":"4bf92f3577b34da6a3ce929d0e0e4736","method":"tools/call",
+ "tool":"workflow_list","durationMs":5,"status":"ok"}
+```
+
+Pola: `ts`, `level`, `msg`, `traceId`, `method`, `tool`, `durationMs`, `status`.
+Argumenty nigdy nie trafiają do linii, a każdy tekst przechodzi przez wspólny
+redaktor, więc token `Authorization` i sekrety są usuwane. Próg poziomu ustawia
+`AGENT_ENV_LOG_LEVEL` (domyślnie `info`; kolejność: `debug`, `info`, `notice`,
+`warning`, `error`, `critical`, `alert`, `emergency`).
+
+### Poziom logu per request
+
+`_meta["io.modelcontextprotocol/logLevel"]` wysyła **jedno**
+`notifications/message` dla tego requestu, na tym poziomie. Bez tego klucza
+serwer nie wysyła żadnego, zgodnie z SEP-2577. W rewizji 2026-07-28 nie ma
+`logging/setLevel` — tabela metod ery w SDK je usuwa, a poziom przychodzi
+w każdym requeście osobno. Stary klient zachowuje dzisiejsze zachowanie.
+
+### Konsola
+
+Tabela aktywności w widoku „Refleksje i ślady” ma kolumnę `trace` i filtr po
+`traceId`; kliknięcie identyfikatora ustawia filtr. API:
+`GET /api/traces?traceId=<32 hex>` zwraca tylko wpisy tego śladu (scope
+`traces:read`). Copy jest w PL/EN/DE.
+
+### OpenTelemetry
+
+Repozytorium nie zawiera SDK OpenTelemetry, więc nie dodano eksportera OTLP.
+Format linii stderr jest gotowym strumieniem dla kolektora: `traceId` w każdej
+linii wiąże log z resztą śladu.
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```

@@ -1768,5 +1768,15 @@
     "key": "brak-schematu-wyjsciowego-p3none",
     "pl": "To narzędzie nie deklaruje schematu wyjściowego — odpowiada samym tekstem.",
     "en": "This tool declares no output schema — it answers with text only."
+  },
+  {
+    "key": "trace.column",
+    "pl": "Trace",
+    "en": "Trace"
+  },
+  {
+    "key": "trace.filterPlaceholder",
+    "pl": "Filtruj po traceId",
+    "en": "Filter by traceId"
   }
 ]

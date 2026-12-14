@@ -3,6 +3,56 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.55 - 2026-12-14
+
+### Observability: trace context and logs outside the protocol
+
+A caller can now hand the server a W3C trace id, and the server writes one
+structured line per tool call to stderr. Logging left the protocol in this
+revision (SEP-2577), so the old client sees no new messages.
+
+- **Reserved `_meta` keys**: `traceparent`, `tracestate` and `baggage` are read
+from `_meta` (SEP-414) and validated as W3C Trace Context and W3C Baggage. A
+valid `traceparent` keeps its 32 hex trace id; a missing one gets a generated
+id; a malformed one (wrong length, non-hex, zero id, unsupported version) gets
+a warning on stderr and a generated id, and the call still succeeds. A bad
+`tracestate` or `baggage` is dropped with a warning.
+- **One JSON line per call on stderr**: `ts`, `level`, `msg`, `traceId`,
+`method`, `tool`, `durationMs` and `status`. Arguments never reach the line and
+every string passes the shared redactor, so a bearer token or a secret cannot
+leak. `AGENT_ENV_LOG_LEVEL` sets the minimum level (default `info`).
+- **Per-request log level**: `_meta["io.modelcontextprotocol/logLevel"]` sends
+one `notifications/message` for that request at that level (or higher).
+Without the key the server sends none, as SEP-2577 requires. The 2026-07-28
+era has no `logging/setLevel`; the SDK's era table drops it.
+- **Console**: the activity table has a trace column and a `traceId` filter,
+and `GET /api/traces?traceId=<id>` returns only the entries of that trace. PL,
+EN and DE copy.
+- **No new dependency**: the repository carries no OpenTelemetry SDK, so no
+OTLP exporter was added. The stderr lines are the export format; a collector
+reads them as they are.
+
+### What `npm test` checks
+
+`runObservabilitySuite` runs a real HTTP server and checks seven cases: a valid
+`traceparent` is the trace id of the recorded activity and the answer shape does
+not change; a request without one gets a generated id and the stderr line names
+it; three malformed values (wrong length, non-hex, zero id) answer normally with
+a warning; no `logLevel` means no `notifications/message`; `logLevel: warning`
+sends one at `warning`; the bearer token never appears in a log line; the API
+shows the trace id and filters on it.
+
+### Gates of this release
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```
+
 ## 0.1.54 - 2026-12-14
 
 ### Long tools become tasks

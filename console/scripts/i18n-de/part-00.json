@@ -420,5 +420,7 @@
   "tasks.status.cancelled": "abgebrochen",
   "tasks.status.failed": "fehlgeschlagen",
   "schemat-wyjsciowy-json-schema-p3out": "Ausgabeschema (JSON Schema)",
-  "brak-schematu-wyjsciowego-p3none": "Dieses Werkzeug deklariert kein Ausgabeschema — es antwortet nur mit Text."
+  "brak-schematu-wyjsciowego-p3none": "Dieses Werkzeug deklariert kein Ausgabeschema — es antwortet nur mit Text.",
+  "trace.column": "Trace-ID",
+  "trace.filterPlaceholder": "Nach Trace-ID filtern"
 }

@@ -17,6 +17,8 @@ export interface TraceEvent {
   error?: string
   outputChars?: number
   tokens?: number
+  /** The 32 hex trace id this call ran under (roadmap P7). */
+  traceId?: string
   meta?: Record<string, unknown>
 }
 
@@ -24,6 +26,7 @@ export interface TraceReadFilter {
   sessionId?: string
   tool?: string
   status?: 'ok' | 'error'
+  traceId?: string
   limit?: number
 }
 
@@ -122,6 +125,7 @@ export class TraceStore {
       ...(input.error !== undefined ? { error: input.error } : {}),
       ...(input.outputChars !== undefined ? { outputChars: input.outputChars } : {}),
       ...(input.tokens !== undefined ? { tokens: input.tokens } : {}),
+      ...(input.traceId !== undefined ? { traceId: input.traceId } : {}),
       ...(input.meta !== undefined ? { meta: input.meta } : {}),
     }
 
@@ -167,6 +171,7 @@ export class TraceStore {
       if (filter.sessionId && e.sessionId !== filter.sessionId) return false
       if (filter.tool && e.tool !== filter.tool) return false
       if (filter.status && e.status !== filter.status) return false
+      if (filter.traceId && e.traceId !== filter.traceId) return false
       return true
     })
     const limit = filter.limit ?? 200
