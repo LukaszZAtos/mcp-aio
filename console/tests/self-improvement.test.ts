@@ -6350,6 +6350,172 @@ async function runTests(): Promise<void> {
         assert.equal(pinnedSession.toolCallCount, 1)
         assert.equal(pinnedSession.lastTool, 'memory_set')
         assert.ok(pinnedSession.requestCount >= 3)
+
+        // 15f. Two protocol eras on one endpoint: 2026-07-28 (envelope) and the
+        // 2025-era `initialize` handshake must both serve, from the same factory.
+        const eraToken = lockedTokBody.token
+        const modernEnvelope = (method: string, extra: Record<string, unknown> = {}) => ({
+          jsonrpc: '2.0',
+          id: 77,
+          method,
+          params: {
+            ...extra,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+              'io.modelcontextprotocol/clientInfo': { name: 'era-suite', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        })
+        const modernHeaders = (method: string, name?: string): Record<string, string> => ({
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${eraToken}`,
+          'MCP-Protocol-Version': '2026-07-28',
+          'Mcp-Method': method,
+          ...(name ? { 'Mcp-Name': name } : {}),
+        })
+
+        // 15f-i. Modern client: no `initialize`, `server/discover` answers instead.
+        const discoverRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: modernHeaders('server/discover'),
+          body: JSON.stringify(modernEnvelope('server/discover')),
+        })
+        assert.equal(discoverRes.status, 200)
+        assert.match(discoverRes.headers.get('content-type') ?? '', /application\/json/)
+        const discoverBody = (await discoverRes.json()) as {
+          result: {
+            supportedVersions?: string[]
+            capabilities?: { tools?: { listChanged?: boolean } }
+            instructions?: string
+            resultType?: string
+            _meta?: Record<string, { name?: string; version?: string }>
+          }
+        }
+        assert.ok(discoverBody.result.supportedVersions?.includes('2026-07-28'), 'discover must list 2026-07-28')
+        assert.deepEqual(discoverBody.result.supportedVersions, ['2026-07-28'], 'discover lists modern revisions only')
+        assert.equal(discoverBody.result.capabilities?.tools?.listChanged, true)
+        assert.equal(discoverBody.result.resultType, 'complete')
+        assert.ok(discoverBody.result.instructions && discoverBody.result.instructions.length > 0)
+        const discoverInfo = discoverBody.result._meta?.['io.modelcontextprotocol/serverInfo']
+        assert.equal(discoverInfo?.name, 'mcp-aio')
+        assert.match(String(discoverInfo?.version), /^\d+\.\d+\.\d+$/)
+
+        // 15f-ii. Modern tools/list carries `resultType` and `_meta.serverInfo`.
+        const modernListRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: modernHeaders('tools/list'),
+          body: JSON.stringify(modernEnvelope('tools/list')),
+        })
+        assert.equal(modernListRes.status, 200)
+        const modernList = (await modernListRes.json()) as {
+          result: { tools?: Array<{ name: string }>; resultType?: string; _meta?: Record<string, unknown> }
+        }
+        const modernTools = (modernList.result.tools ?? []).map((tool) => tool.name)
+        assert.ok(modernTools.length > 0, 'modern tools/list must return tools')
+        assert.equal(modernList.result.resultType, 'complete')
+        assert.ok(modernList.result._meta?.['io.modelcontextprotocol/serverInfo'])
+
+        // 15f-iii. A modern tool call answers with `resultType: complete`.
+        const modernCallRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: modernHeaders('tools/call', 'memory_set'),
+          body: JSON.stringify(
+            modernEnvelope('tools/call', {
+              name: 'memory_set',
+              arguments: { key: 'ci/protocol-era', value: 'modern-2026-07-28', tags: ['era'] },
+            }),
+          ),
+        })
+        assert.equal(modernCallRes.status, 200)
+        const modernCall = (await modernCallRes.json()) as {
+          result?: { content?: Array<{ type: string; text?: string }>; resultType?: string }
+          error?: { code?: number; message?: string }
+        }
+        assert.ok(modernCall.result, `modern tools/call failed: ${JSON.stringify(modernCall.error)}`)
+        assert.equal(modernCall.result?.resultType, 'complete')
+
+        // 15f-iv. An unsupported revision is refused with -32022 and the list.
+        const badVersionRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: { ...modernHeaders('tools/list'), 'MCP-Protocol-Version': '2025-01-01' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 78,
+            method: 'tools/list',
+            params: {
+              _meta: {
+                'io.modelcontextprotocol/protocolVersion': '2025-01-01',
+                'io.modelcontextprotocol/clientInfo': { name: 'era-suite', version: '1.0.0' },
+                'io.modelcontextprotocol/clientCapabilities': {},
+              },
+            },
+          }),
+        })
+        assert.equal(badVersionRes.status, 400)
+        const badVersionBody = (await badVersionRes.json()) as {
+          error?: { code?: number; data?: { supported?: string[]; requested?: string } }
+        }
+        assert.equal(badVersionBody.error?.code, -32022)
+        assert.ok(badVersionBody.error?.data?.supported?.includes('2026-07-28'))
+        assert.equal(badVersionBody.error?.data?.requested, '2025-01-01')
+
+        // 15f-v. Legacy client: `initialize` keeps the 2025-era answer.
+        const legacyInitRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${eraToken}`,
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 79,
+            method: 'initialize',
+            params: {
+              protocolVersion: '2025-06-18',
+              capabilities: {},
+              clientInfo: { name: 'legacy-suite', version: '0.0.1' },
+            },
+          }),
+        })
+        assert.equal(legacyInitRes.status, 200)
+        const legacyInit = (await parseMcpHttp(legacyInitRes)) as {
+          result: { protocolVersion?: string; serverInfo?: { name?: string }; capabilities?: { tools?: unknown } }
+        }
+        assert.equal(legacyInit.result.protocolVersion, '2025-06-18')
+        assert.equal(legacyInit.result.serverInfo?.name, 'mcp-aio')
+        assert.ok(legacyInit.result.capabilities?.tools)
+
+        // 15f-vi. Both eras see exactly the same tools and the same count.
+        const legacyListRes = await fetch(`${base}/mcp?profile=full`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${eraToken}`,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 80, method: 'tools/list', params: {} }),
+        })
+        assert.equal(legacyListRes.status, 200)
+        const legacyList = (await parseMcpHttp(legacyListRes)) as { result?: { tools?: Array<{ name: string }> } }
+        const legacyTools = (legacyList.result?.tools ?? []).map((tool) => tool.name).sort()
+        assert.deepEqual(legacyTools, [...modernTools].sort(), 'both eras must expose the same tool set')
+        assert.equal(legacyListRes.headers.get('x-mcp-tool-count'), modernListRes.headers.get('x-mcp-tool-count'))
+
+        // 15f-vii. The profiles API reports both eras, discover lists modern only.
+        const protocolRes = await fetch(`${base}/api/mcp/profiles`, { headers: adminHeaders })
+        assert.equal(protocolRes.status, 200)
+        const protocolBody = (await protocolRes.json()) as {
+          protocol?: { modern?: string; legacy?: string[]; discoverMethod?: string }
+          toolGroups?: Array<{ group: string; count: number }>
+          profiles?: Array<{ id: string; toolCount: number }>
+        }
+        assert.equal(protocolBody.protocol?.modern, '2026-07-28')
+        assert.ok(protocolBody.protocol?.legacy?.includes('2025-06-18'))
+        assert.equal(protocolBody.protocol?.discoverMethod, 'server/discover')
+        assert.ok((protocolBody.toolGroups ?? []).length > 0)
       } finally {
         await stopBackground()
         s15Srv.closeAllConnections?.()

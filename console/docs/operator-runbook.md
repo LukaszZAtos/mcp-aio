@@ -1906,3 +1906,77 @@ AXE_THEME=all npx tsx scripts/axe-scan.mts   # 0 naruszeń na 38 trasach
 AXE_LANG=de AXE_THEME=all npx tsx scripts/axe-scan.mts  # to samo dla de
 npx tsx scripts/ui-density.mts      # Tab z widocznym pierścieniem na każdej trasie
 ```
+
+## 29. Wersje protokołu na `/mcp` (0.1.50)
+
+Endpoint `/mcp` obsługuje dwie ery protokołu naraz. Nie ma dwóch endpointów i nie
+ma dwóch definicji narzędzi: `createMcpHandler` z `@modelcontextprotocol/server`
+buduje serwer z jednej fabryki dla obu er, więc 357 narzędzi w 47 grupach, bramki
+polityki, potwierdzenia i `maxOutputChars` są zawsze te same.
+
+| Era | Jak klient zaczyna | Co dostaje | Znacznik |
+| --- | --- | --- | --- |
+| modern | `server/discover` z kopertą `_meta`, bez `initialize` | `resultType: "complete"`, `_meta` z `serverInfo` | `MCP-Protocol-Version: 2026-07-28` |
+| legacy | `initialize` z `protocolVersion: "2025-…"` | odpowiedź 2025: `protocolVersion`, `capabilities`, `serverInfo`, bez `resultType` | brak koperty |
+
+Wersje 2025, które handshake przyjmuje: `2025-11-25`, `2025-06-18`, `2025-03-26`,
+`2024-11-05`. Serwer odsyła tę, o którą poprosił klient, i nie wymaga sesji
+(`legacy: 'stateless'`), więc stare klienty dostają odpowiedzi per żądanie, jak
+dotąd.
+
+### Jak sprawdzić, która era i co widzi klient
+
+```sh
+# 1. Co endpoint deklaruje (bez zgadywania z nagłówków)
+curl -s "$BASE/api/mcp/profiles" -H "Authorization: Bearer $S" | jq .protocol
+
+# 2. Modern: bez initialize, z kopertą i nagłówkami
+curl -s -X POST "$BASE/mcp" -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \
+  -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: server/discover' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}'
+
+# 3. Legacy: handshake jak dotąd
+curl -s -X POST "$BASE/mcp" -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
+```
+
+Błędy, które zobaczysz:
+
+- `-32020` — nagłówek `MCP-Protocol-Version` nie zgadza się z kopertą w treści
+  (albo go brak). To błąd klienta, nie serwera.
+- `-32022` — nieznana rewizja; w `data.supported` jest lista obsługiwanych.
+- `-32003` / `-32001` — brak zakresu `mcp:call` albo brak tokenu; to zostaje bez
+  zmian i dotyczy obu er.
+
+### Gdy trzeba wyłączyć legacy
+
+W `server.ts` zmień opcję na `legacy: 'reject'`:
+
+```ts
+const mcpHandler = createMcpHandler(factory, { legacy: 'reject' })
+```
+
+Wtedy żądanie bez koperty dostaje `-32022` z listą obsługiwanych wersji, a
+notyfikacje 2025 są potwierdzane `202` i odrzucane. Nie ma serwowania 2025 w tym
+trybie — zrób to dopiero wtedy, gdy żaden klient nie wysyła już `initialize`.
+Kolejność bezpiecznej migracji: najpierw zmierz, kto jeszcze używa `initialize`
+(`GET /api/mcp/sessions` pokazuje `lastMethod`), potem przełącz na `'reject'`.
+
+Uwaga o `server/discover`: `supportedVersions` wymienia **tylko** rewizje
+nowoczesne (`2026-07-28`), bo tak stanowi protokół — wersje 2025 są negocjowane
+w `initialize`. Pełną listę akceptowanych wersji 2025 podaje
+`GET /api/mcp/profiles` w polu `protocol.legacy`.
+
+### Bramki i dowody tej wersji
+
+```sh
+npx tsc --noEmit
+npm test                                      # 83/83, w tym obie ery i błąd -32022
+npm run verify:docs
+npx tsx scripts/protocol-proof.mts             # docs/proof-protocol/
+npx tsx scripts/protocol-proof.mts --manifest-out=/tmp/after.json   # porównanie manifestu
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+AXE_LANG=de AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```

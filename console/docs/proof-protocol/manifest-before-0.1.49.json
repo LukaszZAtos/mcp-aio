@@ -1,0 +1,1628 @@
+{
+  "serverInfo": {
+    "name": "mcp-aio",
+    "version": "0.6.0"
+  },
+  "toolCount": 357,
+  "groups": [
+    {
+      "group": "environment",
+      "count": 2
+    },
+    {
+      "group": "memory",
+      "count": 5
+    },
+    {
+      "group": "skills",
+      "count": 5
+    },
+    {
+      "group": "evolution",
+      "count": 15
+    },
+    {
+      "group": "graph",
+      "count": 3
+    },
+    {
+      "group": "governance",
+      "count": 2
+    },
+    {
+      "group": "audit",
+      "count": 2
+    },
+    {
+      "group": "product",
+      "count": 1
+    },
+    {
+      "group": "sources",
+      "count": 7
+    },
+    {
+      "group": "tasks",
+      "count": 4
+    },
+    {
+      "group": "agent_self",
+      "count": 3
+    },
+    {
+      "group": "agents",
+      "count": 19
+    },
+    {
+      "group": "secrets",
+      "count": 3
+    },
+    {
+      "group": "http",
+      "count": 1
+    },
+    {
+      "group": "web",
+      "count": 1
+    },
+    {
+      "group": "files",
+      "count": 6
+    },
+    {
+      "group": "git",
+      "count": 5
+    },
+    {
+      "group": "test",
+      "count": 4
+    },
+    {
+      "group": "outcomes",
+      "count": 3
+    },
+    {
+      "group": "reflections",
+      "count": 4
+    },
+    {
+      "group": "promotion",
+      "count": 3
+    },
+    {
+      "group": "trajectory",
+      "count": 5
+    },
+    {
+      "group": "evaluation",
+      "count": 5
+    },
+    {
+      "group": "routing",
+      "count": 5
+    },
+    {
+      "group": "budget",
+      "count": 5
+    },
+    {
+      "group": "optimization_advice",
+      "count": 2
+    },
+    {
+      "group": "sqlite",
+      "count": 4
+    },
+    {
+      "group": "mcp_bridge",
+      "count": 7
+    },
+    {
+      "group": "inference",
+      "count": 4
+    },
+    {
+      "group": "automations",
+      "count": 7
+    },
+    {
+      "group": "sandbox",
+      "count": 9
+    },
+    {
+      "group": "traces",
+      "count": 5
+    },
+    {
+      "group": "handovers",
+      "count": 3
+    },
+    {
+      "group": "tokens",
+      "count": 3
+    },
+    {
+      "group": "apps",
+      "count": 5
+    },
+    {
+      "group": "cloudflare",
+      "count": 4
+    },
+    {
+      "group": "browser",
+      "count": 9
+    },
+    {
+      "group": "rag",
+      "count": 5
+    },
+    {
+      "group": "workflows",
+      "count": 6
+    },
+    {
+      "group": "prompts",
+      "count": 5
+    },
+    {
+      "group": "processes",
+      "count": 4
+    },
+    {
+      "group": "orchestrator",
+      "count": 10
+    },
+    {
+      "group": "dojo_scheduler",
+      "count": 5
+    },
+    {
+      "group": "gateway",
+      "count": 2
+    },
+    {
+      "group": "goals",
+      "count": 8
+    },
+    {
+      "group": "optimization_journal",
+      "count": 131
+    },
+    {
+      "group": "artifacts",
+      "count": 4
+    }
+  ],
+  "groupCount": 47,
+  "tools": [
+    {
+      "name": "memory_set",
+      "schema": "cebc9215a415053f"
+    },
+    {
+      "name": "memory_get",
+      "schema": "f713d5c56db0bd33"
+    },
+    {
+      "name": "memory_search",
+      "schema": "e835f6ae358ffd5f"
+    },
+    {
+      "name": "memory_list",
+      "schema": "5a02cc67d6a4cf6d"
+    },
+    {
+      "name": "memory_delete",
+      "schema": "f713d5c56db0bd33"
+    },
+    {
+      "name": "skill_create",
+      "schema": "b322d05f283b9a33"
+    },
+    {
+      "name": "skill_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "skill_read",
+      "schema": "8ebad0197f16b7c0"
+    },
+    {
+      "name": "skill_delete",
+      "schema": "8ebad0197f16b7c0"
+    },
+    {
+      "name": "source_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "source_add",
+      "schema": "51321093b8b2652d"
+    },
+    {
+      "name": "source_remove",
+      "schema": "3ba056be87b7bcc5"
+    },
+    {
+      "name": "skill_browse",
+      "schema": "25a798f9fc101de6"
+    },
+    {
+      "name": "skill_import",
+      "schema": "2560e90d158dd840"
+    },
+    {
+      "name": "skill_sync",
+      "schema": "d2ab66aeb7b07d6b"
+    },
+    {
+      "name": "tool_search",
+      "schema": "e1689b9b161d2913"
+    },
+    {
+      "name": "tool_dispatch",
+      "schema": "cc61ca5d91b0232b"
+    },
+    {
+      "name": "code_mode_exec",
+      "schema": "8af5ff50e79040e7"
+    },
+    {
+      "name": "task_add",
+      "schema": "47ba2f986d0cc2af"
+    },
+    {
+      "name": "task_update",
+      "schema": "b721a416520544f4"
+    },
+    {
+      "name": "task_list",
+      "schema": "12a0cf64011a01a5"
+    },
+    {
+      "name": "task_remove",
+      "schema": "3ba056be87b7bcc5"
+    },
+    {
+      "name": "goal_create",
+      "schema": "f970b2054b439d33"
+    },
+    {
+      "name": "goal_list",
+      "schema": "d574c497d13dd8bf"
+    },
+    {
+      "name": "goal_get",
+      "schema": "d26d5bb8eb263929"
+    },
+    {
+      "name": "goal_verify",
+      "schema": "d26d5bb8eb263929"
+    },
+    {
+      "name": "goal_update",
+      "schema": "5a33053bfff94871"
+    },
+    {
+      "name": "goal_log_progress",
+      "schema": "7ad78e9856e20679"
+    },
+    {
+      "name": "goal_resume_brief",
+      "schema": "043c106592198431"
+    },
+    {
+      "name": "goal_delete",
+      "schema": "d26d5bb8eb263929"
+    },
+    {
+      "name": "optimization_journal_list",
+      "schema": "d37fc91bdb96d153"
+    },
+    {
+      "name": "optimization_journal_record",
+      "schema": "ca56c8bafff1b5a7"
+    },
+    {
+      "name": "agent_insight_engine_analyze",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "skill_prune_analyze",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "skill_prune_consolidate",
+      "schema": "dc2ca321a0db5779"
+    },
+    {
+      "name": "resource_governor_status",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "pattern_analyzer_scan",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "pattern_analyzer_promote_macro",
+      "schema": "fff2106b217430b1"
+    },
+    {
+      "name": "macro_tool_execute",
+      "schema": "ddece181a5b06648"
+    },
+    {
+      "name": "roi_cache_lookup",
+      "schema": "d2cfff073a512a38"
+    },
+    {
+      "name": "roi_cache_store",
+      "schema": "1459b9fb0a76543c"
+    },
+    {
+      "name": "roi_cache_invalidate",
+      "schema": "3331e53e58a89d78"
+    },
+    {
+      "name": "roi_budget_guard",
+      "schema": "4e3dc7df5bb6ffaf"
+    },
+    {
+      "name": "roi_business_case_report",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "skill_matrix_evaluate",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "skill_matrix_add_requirement",
+      "schema": "8c77c4035a7b0a1e"
+    },
+    {
+      "name": "skill_matrix_auto_assign_training",
+      "schema": "4062ae1907934b27"
+    },
+    {
+      "name": "mcp_booster_report",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "mcp_booster_heal_docstring",
+      "schema": "6a1699e810a29af2"
+    },
+    {
+      "name": "mcp_booster_diagnose_error",
+      "schema": "48e7fb07a0f98402"
+    },
+    {
+      "name": "mcp_booster_tx_begin",
+      "schema": "21cdb0b969f6b20d"
+    },
+    {
+      "name": "mcp_booster_tx_commit",
+      "schema": "f1b496576f458963"
+    },
+    {
+      "name": "mcp_booster_tx_rollback",
+      "schema": "f1b496576f458963"
+    },
+    {
+      "name": "mcp_booster_compact_session",
+      "schema": "b85ed355ae71e456"
+    },
+    {
+      "name": "mcp_booster_scan_injection",
+      "schema": "09898faa141c39b2"
+    },
+    {
+      "name": "mcp_booster_blast_radius",
+      "schema": "15e3c45bb3027491"
+    },
+    {
+      "name": "mcp_booster_semantic_route",
+      "schema": "10cdda38c91aea00"
+    },
+    {
+      "name": "mcp_booster_watchdog_scan",
+      "schema": "29ead94c641c043b"
+    },
+    {
+      "name": "mcp_booster_verify_contracts",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "cost_attribution_report",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "cost_attribution_record",
+      "schema": "88bbf1c2ed06eb7b"
+    },
+    {
+      "name": "cost_attribution_set_budget",
+      "schema": "e1e3c162b02cef11"
+    },
+    {
+      "name": "cost_predictor_forecast",
+      "schema": "dabce403961b3f40"
+    },
+    {
+      "name": "cost_predictor_configure_alert",
+      "schema": "60a08d415a533258"
+    },
+    {
+      "name": "knowledge_vault_commit",
+      "schema": "bc37e69412d5be87"
+    },
+    {
+      "name": "knowledge_vault_list",
+      "schema": "1df6e747ceb3f88a"
+    },
+    {
+      "name": "knowledge_vault_get",
+      "schema": "d5b741b72fff97b7"
+    },
+    {
+      "name": "knowledge_vault_search",
+      "schema": "f2208bc3ac7aab7d"
+    },
+    {
+      "name": "knowledge_vault_verify",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "resource_notification_poll",
+      "schema": "1aa0466cc6dea468"
+    },
+    {
+      "name": "resource_notification_pause_task",
+      "schema": "6c50c36c59a04ae6"
+    },
+    {
+      "name": "agent_setup_list_profiles",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "agent_setup_apply_profile",
+      "schema": "d60aef3f0ee01358"
+    },
+    {
+      "name": "dojo_template_list",
+      "schema": "97ac7edd017c3eea"
+    },
+    {
+      "name": "dojo_template_save",
+      "schema": "d75b39d5073a5643"
+    },
+    {
+      "name": "dojo_template_deploy",
+      "schema": "fcc2b5dd851526f2"
+    },
+    {
+      "name": "agent_executive_summary",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "dojo_compare_runs",
+      "schema": "d2c31ecbd5905dd7"
+    },
+    {
+      "name": "agent_health_guardian_scan",
+      "schema": "b4cfe1017dab3825"
+    },
+    {
+      "name": "agent_health_guardian_reset_retry",
+      "schema": "d7142836a94258c8"
+    },
+    {
+      "name": "agent_health_guardian_logs",
+      "schema": "a937aa31218c8a1e"
+    },
+    {
+      "name": "agent_efficiency_audit_report",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "agent_efficiency_fuzzy_patch",
+      "schema": "64e272de5e74b586"
+    },
+    {
+      "name": "agent_efficiency_symbol_skeleton",
+      "schema": "a20e39c05577b45f"
+    },
+    {
+      "name": "agent_efficiency_dry_run_simulate",
+      "schema": "17cc99908bda6c1d"
+    },
+    {
+      "name": "agent_efficiency_hypothesis_ledger",
+      "schema": "6aa2abe053b8cca8"
+    },
+    {
+      "name": "agent_efficiency_context_pack",
+      "schema": "574513d10ff5ed3c"
+    },
+    {
+      "name": "agent_efficiency_verify_grounding",
+      "schema": "16c640be533e9e28"
+    },
+    {
+      "name": "agent_efficiency_model_tier_route",
+      "schema": "4675a37cc63b6696"
+    },
+    {
+      "name": "agent_efficiency_json_repair",
+      "schema": "c65350ed56d52832"
+    },
+    {
+      "name": "agent_efficiency_checkpoint_cursor",
+      "schema": "701e4e3c552ea52d"
+    },
+    {
+      "name": "agent_efficiency_idempotency_guard",
+      "schema": "134272f95ed9430e"
+    },
+    {
+      "name": "dojo_intake_grounder_commit",
+      "schema": "5af4c9788f75fe7b"
+    },
+    {
+      "name": "dojo_intake_grounder_list",
+      "schema": "311e2762cc9eafc1"
+    },
+    {
+      "name": "dojo_intake_grounder_inject",
+      "schema": "2e8290400f9997ac"
+    },
+    {
+      "name": "dojo_drift_detector_analyze",
+      "schema": "c29614a47f025575"
+    },
+    {
+      "name": "dojo_drift_detector_report",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "dojo_drift_detector_reanchor",
+      "schema": "853003da363557ab"
+    },
+    {
+      "name": "ephemeral_memory_sweeper_scan",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "ephemeral_memory_sweeper_sweep",
+      "schema": "cf166685115b610e"
+    },
+    {
+      "name": "ephemeral_memory_sweeper_restore",
+      "schema": "75801caf881a7f58"
+    },
+    {
+      "name": "dojo_task_prioritizer_evaluate",
+      "schema": "933ff7a63a7a5afb"
+    },
+    {
+      "name": "dojo_task_prioritizer_record_rl_feedback",
+      "schema": "3570129e73025ec3"
+    },
+    {
+      "name": "dojo_task_prioritizer_apply",
+      "schema": "d3452c3438b87503"
+    },
+    {
+      "name": "auto_compliance_auditor_scan",
+      "schema": "0fc077aec61b2847"
+    },
+    {
+      "name": "auto_compliance_auditor_remediate",
+      "schema": "00b0c6d1e10aed13"
+    },
+    {
+      "name": "auto_compliance_auditor_status",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "agent_brainstorming_list_boards",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "agent_brainstorming_upsert_board",
+      "schema": "a4d11826a673d77e"
+    },
+    {
+      "name": "agent_brainstorming_serialize_to_orchestrator",
+      "schema": "ef28fd6aded80815"
+    },
+    {
+      "name": "agent_shared_env_bootstrap",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "agent_blackboard_upsert",
+      "schema": "9f36f317bff6f905"
+    },
+    {
+      "name": "agent_blackboard_query",
+      "schema": "9ea718aec1406204"
+    },
+    {
+      "name": "agent_semantic_lock_acquire",
+      "schema": "62fd5b25a53386c8"
+    },
+    {
+      "name": "agent_semantic_lock_release",
+      "schema": "def33a26746bfb09"
+    },
+    {
+      "name": "agent_consensus_propose",
+      "schema": "071a21da82ebce4f"
+    },
+    {
+      "name": "agent_consensus_vote",
+      "schema": "d326f79f38e254ce"
+    },
+    {
+      "name": "agent_bundle_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "agent_bundle_assemble",
+      "schema": "a23f8f13ee7495bc"
+    },
+    {
+      "name": "agent_bundle_match_task",
+      "schema": "068ecd2d37f300ce"
+    },
+    {
+      "name": "agent_presence_heartbeat",
+      "schema": "82e16157ec056d0a"
+    },
+    {
+      "name": "agent_task_auction_delegate",
+      "schema": "08f3d2b894139f8b"
+    },
+    {
+      "name": "agent_playbook_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "agent_playbook_compose",
+      "schema": "7eac44ad011507fa"
+    },
+    {
+      "name": "agent_handoff_capsule_create",
+      "schema": "033fa3d3a9604ea6"
+    },
+    {
+      "name": "agent_env_dependency_doctor",
+      "schema": "75657157d0d65d1d"
+    },
+    {
+      "name": "mcp_universal_registry_register",
+      "schema": "cac489f96624fd9f"
+    },
+    {
+      "name": "mcp_universal_registry_query",
+      "schema": "d89d1e6454abc533"
+    },
+    {
+      "name": "mcp_universal_registry_resolve_deps",
+      "schema": "1a217b968920aa8b"
+    },
+    {
+      "name": "mcp_universal_registry_record_usage",
+      "schema": "550f3bf176b1d9e4"
+    },
+    {
+      "name": "mcp_universal_registry_pull",
+      "schema": "d38113255766cbc2"
+    },
+    {
+      "name": "mcp_universal_registry_verify",
+      "schema": "d8343d07c6381f78"
+    },
+    {
+      "name": "agent_shared_env_pack_assemble",
+      "schema": "636a633452dd21fd"
+    },
+    {
+      "name": "agent_shared_env_pack_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "agent_swarm_help_request",
+      "schema": "3d2b975359130929"
+    },
+    {
+      "name": "agent_swarm_help_resolve",
+      "schema": "b35b35f4b15820bd"
+    },
+    {
+      "name": "agent_swarm_toolbelt_federate",
+      "schema": "bd6e0098eb74d7ae"
+    },
+    {
+      "name": "dojo_skill_suggestion_analyze",
+      "schema": "978af9ece52ae9a9"
+    },
+    {
+      "name": "dojo_skill_suggestion_apply",
+      "schema": "4a7fc46db01c580a"
+    },
+    {
+      "name": "agent_state_sync_status",
+      "schema": "586ca1ace8d101f5"
+    },
+    {
+      "name": "agent_state_sync_broadcast",
+      "schema": "6a3bd27481b9efdb"
+    },
+    {
+      "name": "agent_state_sync_session_reconcile",
+      "schema": "75cdf283b6e7b99e"
+    },
+    {
+      "name": "persona_modeler_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "persona_modeler_upsert_yaml",
+      "schema": "d31edb694302d352"
+    },
+    {
+      "name": "mcp_plugin_scaffold_templates",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "mcp_plugin_scaffold_generate",
+      "schema": "73ed5489954a7136"
+    },
+    {
+      "name": "dojo_export_session_report",
+      "schema": "4e1999540b9009d8"
+    },
+    {
+      "name": "mcp_fleet_overview_report",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "mcp_fleet_health_probe",
+      "schema": "e974f99abcf1021a"
+    },
+    {
+      "name": "mcp_fleet_heartbeat_poll",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "mcp_fleet_disconnect_alerts",
+      "schema": "2c4f11bcd14920cb"
+    },
+    {
+      "name": "workflow_dojo_routing_flowchart",
+      "schema": "ada29a0dbcfd9915"
+    },
+    {
+      "name": "skill_builder_sandbox_validate",
+      "schema": "6d030592ac2f222a"
+    },
+    {
+      "name": "orchestrator_autonomous_swarm",
+      "schema": "7266924f331f0e63"
+    },
+    {
+      "name": "brainstorming_routing_animate",
+      "schema": "39aa9dc6cf731944"
+    },
+    {
+      "name": "autonomous_swarm_analytics_report",
+      "schema": "d3452c3438b87503"
+    },
+    {
+      "name": "skills_eval_benchmark_suite",
+      "schema": "4616127d18851fbb"
+    },
+    {
+      "name": "mcp_tool_jsonrpc_telemetry",
+      "schema": "a8231a443afb9a57"
+    },
+    {
+      "name": "mcp_fleet_server_analytics",
+      "schema": "228dcfba1b635215"
+    },
+    {
+      "name": "mcp_fleet_export_audit_report",
+      "schema": "ec0e0007a216f7cc"
+    },
+    {
+      "name": "agent_behavior_audit_module",
+      "schema": "c294ca5d2dbd607f"
+    },
+    {
+      "name": "artifact_list",
+      "schema": "fae34030121b5bce"
+    },
+    {
+      "name": "artifact_read",
+      "schema": "b4aa2e6fe4aca473"
+    },
+    {
+      "name": "artifact_grep",
+      "schema": "97a05da0896bcbc0"
+    },
+    {
+      "name": "artifact_delete",
+      "schema": "d6afb6cb6046705a"
+    },
+    {
+      "name": "secret_set",
+      "schema": "c8044b8610f8fa47"
+    },
+    {
+      "name": "secret_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "secret_remove",
+      "schema": "0cefa9d0ab9dcb13"
+    },
+    {
+      "name": "http_request",
+      "schema": "61d676cd4346aea9"
+    },
+    {
+      "name": "web_fetch",
+      "schema": "3c65534546f335b8"
+    },
+    {
+      "name": "fs_list",
+      "schema": "ac3e0d47eac2670a"
+    },
+    {
+      "name": "fs_read",
+      "schema": "706819738fe7db08"
+    },
+    {
+      "name": "fs_write",
+      "schema": "bdb04f2ffbd03cce"
+    },
+    {
+      "name": "fs_edit",
+      "schema": "a64ed25c90d9f815"
+    },
+    {
+      "name": "fs_grep",
+      "schema": "c0b75b7231ca69eb"
+    },
+    {
+      "name": "fs_delete",
+      "schema": "8f2e74a710743f4b"
+    },
+    {
+      "name": "git_status",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "git_diff",
+      "schema": "6d734f1390d59e57"
+    },
+    {
+      "name": "git_log",
+      "schema": "b54d812747367ffd"
+    },
+    {
+      "name": "git_branch",
+      "schema": "c8496fe99227e580"
+    },
+    {
+      "name": "git_commit",
+      "schema": "26444601c283e7a3"
+    },
+    {
+      "name": "test_detect",
+      "schema": "c8ef8ae4e3b33269"
+    },
+    {
+      "name": "test_run",
+      "schema": "f2dc69cc9bd2ad97"
+    },
+    {
+      "name": "test_failures",
+      "schema": "4e7632759efcbd72"
+    },
+    {
+      "name": "test_rerun_failed",
+      "schema": "c2eb1514195f2deb"
+    },
+    {
+      "name": "outcome_record",
+      "schema": "87622bb0d06ab431"
+    },
+    {
+      "name": "outcome_query",
+      "schema": "779465e48971c41d"
+    },
+    {
+      "name": "outcome_summary",
+      "schema": "a5682ca41ba2ec9c"
+    },
+    {
+      "name": "reflection_grounded_save",
+      "schema": "4daad78cc8045198"
+    },
+    {
+      "name": "reflection_grounded_list",
+      "schema": "001482daff0cc71f"
+    },
+    {
+      "name": "reflection_verify",
+      "schema": "bf66d7ce2c8051d0"
+    },
+    {
+      "name": "reflection_evidence",
+      "schema": "5168f974ccb0abad"
+    },
+    {
+      "name": "skill_promote",
+      "schema": "4cde1f6239d74020"
+    },
+    {
+      "name": "skill_demote",
+      "schema": "0dff9223c629f641"
+    },
+    {
+      "name": "skill_compare",
+      "schema": "53e43dd41ff1871e"
+    },
+    {
+      "name": "product_metrics",
+      "schema": "f546d5bb9fa09957"
+    },
+    {
+      "name": "trace_mine",
+      "schema": "d28268a0cda15122"
+    },
+    {
+      "name": "skill_candidate",
+      "schema": "b8bba9ee9e84f8db"
+    },
+    {
+      "name": "skill_candidate_list",
+      "schema": "2fcf8f3baddff0b4"
+    },
+    {
+      "name": "skill_candidate_accept",
+      "schema": "085d4757103a654a"
+    },
+    {
+      "name": "skill_usage",
+      "schema": "482c5b94eb66c228"
+    },
+    {
+      "name": "golden_task_list",
+      "schema": "56fbc02a5f710896"
+    },
+    {
+      "name": "golden_task_save",
+      "schema": "8ba50b6a348f1d12"
+    },
+    {
+      "name": "eval_run",
+      "schema": "d14eadec69546330"
+    },
+    {
+      "name": "eval_compare",
+      "schema": "da0f2878d6fae390"
+    },
+    {
+      "name": "eval_schedule",
+      "schema": "a1128fd319a5186d"
+    },
+    {
+      "name": "model_price_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "model_price_save",
+      "schema": "84270fed8929de51"
+    },
+    {
+      "name": "model_route",
+      "schema": "794fb471e3c2d97b"
+    },
+    {
+      "name": "route_receipt",
+      "schema": "3ba575e8ba5da391"
+    },
+    {
+      "name": "route_report",
+      "schema": "b5a2155ea045567c"
+    },
+    {
+      "name": "budget_set",
+      "schema": "c98b8b2c3005be37"
+    },
+    {
+      "name": "budget_status",
+      "schema": "1cbb5bdc16813b25"
+    },
+    {
+      "name": "budget_forecast",
+      "schema": "7ec5c02cecc87f15"
+    },
+    {
+      "name": "budget_check",
+      "schema": "e21b4e14875f28b0"
+    },
+    {
+      "name": "budget_report",
+      "schema": "85a44ee4ba0cbba8"
+    },
+    {
+      "name": "optimization_advice",
+      "schema": "c46c8ff97deb5430"
+    },
+    {
+      "name": "optimization_advice_history",
+      "schema": "d604ce6a889537dc"
+    },
+    {
+      "name": "db_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "db_schema",
+      "schema": "25fd9803a7d6aaf9"
+    },
+    {
+      "name": "db_query",
+      "schema": "42f9359bc857a7aa"
+    },
+    {
+      "name": "db_execute",
+      "schema": "d65f5201928c6353"
+    },
+    {
+      "name": "mcp_bridge_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "mcp_bridge_add",
+      "schema": "84ec6c3b0e240802"
+    },
+    {
+      "name": "mcp_bridge_sync",
+      "schema": "59044180f802ccdb"
+    },
+    {
+      "name": "mcp_bridge_call",
+      "schema": "ec892a0eb9c4f8f5"
+    },
+    {
+      "name": "mcp_bridge_toggle",
+      "schema": "88e352933a1f8d26"
+    },
+    {
+      "name": "mcp_bridge_repin",
+      "schema": "23a12e0d64a571b7"
+    },
+    {
+      "name": "mcp_bridge_remove",
+      "schema": "e1eabb7a34181c74"
+    },
+    {
+      "name": "ai_provider_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "ai_provider_models",
+      "schema": "0f1ff8425deaf827"
+    },
+    {
+      "name": "ai_provider_test",
+      "schema": "ce3d56977103a904"
+    },
+    {
+      "name": "ai_complete",
+      "schema": "37b6af0f7f570f72"
+    },
+    {
+      "name": "rag_collections",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "rag_ingest_text",
+      "schema": "2f9a125180f83787"
+    },
+    {
+      "name": "rag_index_workspace",
+      "schema": "d20bb8aed0c9a069"
+    },
+    {
+      "name": "rag_search",
+      "schema": "09d1e33040335dc9"
+    },
+    {
+      "name": "rag_delete_document",
+      "schema": "ff5109fd066bdc4e"
+    },
+    {
+      "name": "workflow_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "workflow_get",
+      "schema": "3ba056be87b7bcc5"
+    },
+    {
+      "name": "workflow_save",
+      "schema": "34195dc7ced4d42f"
+    },
+    {
+      "name": "workflow_run",
+      "schema": "b0386f01c9ede50c"
+    },
+    {
+      "name": "workflow_runs",
+      "schema": "2b2e972e0f5ecaf9"
+    },
+    {
+      "name": "workflow_delete",
+      "schema": "3ba056be87b7bcc5"
+    },
+    {
+      "name": "prompt_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "prompt_get",
+      "schema": "a7f180b5a18542b5"
+    },
+    {
+      "name": "prompt_save",
+      "schema": "735d5641ea496d18"
+    },
+    {
+      "name": "prompt_render",
+      "schema": "7fbc26140bc781fb"
+    },
+    {
+      "name": "prompt_delete",
+      "schema": "a7f180b5a18542b5"
+    },
+    {
+      "name": "process_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "process_start",
+      "schema": "3b8c90279df49964"
+    },
+    {
+      "name": "process_logs",
+      "schema": "9ad07a9b5069aa7b"
+    },
+    {
+      "name": "process_stop",
+      "schema": "4fde2b544d4e8c1a"
+    },
+    {
+      "name": "cron_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "cron_create",
+      "schema": "beb751a293d2592d"
+    },
+    {
+      "name": "cron_toggle",
+      "schema": "201577f1feb5569c"
+    },
+    {
+      "name": "cron_delete",
+      "schema": "72958b3d8077c8c4"
+    },
+    {
+      "name": "webhook_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "webhook_create",
+      "schema": "a5e9226b0bcb23cc"
+    },
+    {
+      "name": "webhook_delete",
+      "schema": "5d5b27910bb9def5"
+    },
+    {
+      "name": "sandbox_exec",
+      "schema": "ec37d80652efce3b"
+    },
+    {
+      "name": "sandbox_policy",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "sandbox_info",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "sandbox_reset",
+      "schema": "e714b4683be45707"
+    },
+    {
+      "name": "sandbox_create",
+      "schema": "73a3e2a49079056e"
+    },
+    {
+      "name": "sandbox_list",
+      "schema": "0c9ae405158f2a15"
+    },
+    {
+      "name": "sandbox_run",
+      "schema": "6c93aa834fc04c0a"
+    },
+    {
+      "name": "sandbox_vm_eval",
+      "schema": "349e9b972a937163"
+    },
+    {
+      "name": "sandbox_destroy",
+      "schema": "825519e9c112ee3e"
+    },
+    {
+      "name": "trace_record",
+      "schema": "ff77c91a28c154e8"
+    },
+    {
+      "name": "trace_query",
+      "schema": "d949718a0a72a07e"
+    },
+    {
+      "name": "trace_analyze",
+      "schema": "fd91cc78e2565b61"
+    },
+    {
+      "name": "usage_report",
+      "schema": "8ff07e4c922bc1f1"
+    },
+    {
+      "name": "audit_bundle",
+      "schema": "536e619c4d4f9500"
+    },
+    {
+      "name": "audit_verify",
+      "schema": "6c0b2dbbf48f9bca"
+    },
+    {
+      "name": "handover_save",
+      "schema": "8665cd1dede1201a"
+    },
+    {
+      "name": "handover_list",
+      "schema": "008ecc4d19207a66"
+    },
+    {
+      "name": "handover_read",
+      "schema": "7b83c0f4c69c1e8e"
+    },
+    {
+      "name": "token_create",
+      "schema": "2454bab1cebd025b"
+    },
+    {
+      "name": "token_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "token_revoke",
+      "schema": "3ba056be87b7bcc5"
+    },
+    {
+      "name": "agent_create",
+      "schema": "1f4e1ad578755c02"
+    },
+    {
+      "name": "agent_list",
+      "schema": "eca7f45cacbaf373"
+    },
+    {
+      "name": "agent_get",
+      "schema": "1788c1480184cfd5"
+    },
+    {
+      "name": "agent_update",
+      "schema": "67999b69cb93a29f"
+    },
+    {
+      "name": "agent_disable",
+      "schema": "a5e258f60e106749"
+    },
+    {
+      "name": "agent_enable",
+      "schema": "1788c1480184cfd5"
+    },
+    {
+      "name": "agent_rotate_token",
+      "schema": "57bc08ef31769ec7"
+    },
+    {
+      "name": "agent_revoke_token",
+      "schema": "1788c1480184cfd5"
+    },
+    {
+      "name": "agent_activity",
+      "schema": "b6c7f963e5b033b4"
+    },
+    {
+      "name": "agent_stats",
+      "schema": "e6699b4866d2d4a5"
+    },
+    {
+      "name": "agent_command_send",
+      "schema": "cc490b1428c01b3f"
+    },
+    {
+      "name": "agent_inbox",
+      "schema": "a0f2fb6f83b71043"
+    },
+    {
+      "name": "agent_command_ack",
+      "schema": "8d27dc1b00365680"
+    },
+    {
+      "name": "agent_command_result",
+      "schema": "00649c7be463624f"
+    },
+    {
+      "name": "swarm_create",
+      "schema": "c7bb3b576001febd"
+    },
+    {
+      "name": "swarm_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "swarm_run",
+      "schema": "48abf17b99895a7d"
+    },
+    {
+      "name": "swarm_status",
+      "schema": "bd7db97991294ec7"
+    },
+    {
+      "name": "agent_state",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "app_deploy",
+      "schema": "6248b12afae69943"
+    },
+    {
+      "name": "app_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "app_logs",
+      "schema": "ee6c6757e526e99b"
+    },
+    {
+      "name": "app_control",
+      "schema": "d05b2fe54673b9ff"
+    },
+    {
+      "name": "app_remove",
+      "schema": "0cefa9d0ab9dcb13"
+    },
+    {
+      "name": "pages_status",
+      "schema": "24ceb14bb7964110"
+    },
+    {
+      "name": "pages_deploy",
+      "schema": "bcb9dc212ccf370e"
+    },
+    {
+      "name": "pages_deployments",
+      "schema": "c17654bdc05af95c"
+    },
+    {
+      "name": "pages_delete",
+      "schema": "68a67377af204860"
+    },
+    {
+      "name": "browser_open",
+      "schema": "f41cc2d5bcd28f8e"
+    },
+    {
+      "name": "browser_screenshot",
+      "schema": "3d6dd86517935d8f"
+    },
+    {
+      "name": "browser_sessions_list",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "browser_session_start",
+      "schema": "9c452b303fac832f"
+    },
+    {
+      "name": "browser_navigate",
+      "schema": "2216680579cda8c3"
+    },
+    {
+      "name": "browser_click",
+      "schema": "e87a7ecace774036"
+    },
+    {
+      "name": "browser_type",
+      "schema": "7ef4d6d571b7cbcd"
+    },
+    {
+      "name": "browser_inspect",
+      "schema": "4de1aee28674637b"
+    },
+    {
+      "name": "browser_session_close",
+      "schema": "c3deb744bc525e6c"
+    },
+    {
+      "name": "orchestrator_sync",
+      "schema": "546fae857ee12d20"
+    },
+    {
+      "name": "orchestrator_claim_paths",
+      "schema": "0e78a54d677a0c7a"
+    },
+    {
+      "name": "orchestrator_publish_contract",
+      "schema": "ec8ec1d49301adca"
+    },
+    {
+      "name": "orchestrator_handoff",
+      "schema": "9b2b97d59a5e6f96"
+    },
+    {
+      "name": "orchestrator_checkpoint_workstream",
+      "schema": "da478f31590e0e6c"
+    },
+    {
+      "name": "orchestrator_status",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "orchestrator_resource_status",
+      "schema": "dabce403961b3f40"
+    },
+    {
+      "name": "orchestrator_submit_task_plan",
+      "schema": "d8cf87a2ddb3b7af"
+    },
+    {
+      "name": "orchestrator_peer_review_signoff",
+      "schema": "9b8f233cf3588458"
+    },
+    {
+      "name": "orchestrator_list_task_plans",
+      "schema": "b0752e6fd513f5f2"
+    },
+    {
+      "name": "dojo_schedule_list",
+      "schema": "dabce403961b3f40"
+    },
+    {
+      "name": "dojo_schedule_create",
+      "schema": "8a206d356257c6cf"
+    },
+    {
+      "name": "dojo_schedule_toggle",
+      "schema": "fd1d774b09a2d9fd"
+    },
+    {
+      "name": "dojo_schedule_run_now",
+      "schema": "d581dcd5aace3b30"
+    },
+    {
+      "name": "dojo_schedule_delete",
+      "schema": "d581dcd5aace3b30"
+    },
+    {
+      "name": "interaction_log_query",
+      "schema": "0badadb1ca0bc5fa"
+    },
+    {
+      "name": "env_overview",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "env_check",
+      "schema": "b2781d24c456a1b0"
+    },
+    {
+      "name": "skill_versions",
+      "schema": "137aebff824db6fe"
+    },
+    {
+      "name": "skill_diff",
+      "schema": "98f770571b602fb6"
+    },
+    {
+      "name": "skill_rollback",
+      "schema": "f92d2e44ab17a14b"
+    },
+    {
+      "name": "graph_link",
+      "schema": "62fcb69ad2a1b455"
+    },
+    {
+      "name": "graph_neighbors",
+      "schema": "4ed24d5574d7ecb5"
+    },
+    {
+      "name": "reflection_propose",
+      "schema": "92fdcf47ac010749"
+    },
+    {
+      "name": "reflection_list",
+      "schema": "8ff07e4c922bc1f1"
+    },
+    {
+      "name": "eval_suite_save",
+      "schema": "e9a4a6011b3ad745"
+    },
+    {
+      "name": "eval_suite_list",
+      "schema": "2743bc48eb0bcf93"
+    },
+    {
+      "name": "policy_status",
+      "schema": "f90c06ee45184aa9"
+    },
+    {
+      "name": "knowledge_context",
+      "schema": "b23468b6c4ec2088"
+    },
+    {
+      "name": "skill_semantic_search",
+      "schema": "5e358104af405f23"
+    },
+    {
+      "name": "profiler_analyze",
+      "schema": "4b9f24e31ff490d9"
+    },
+    {
+      "name": "profiler_estimate_cost",
+      "schema": "bda9cb7772f458b4"
+    },
+    {
+      "name": "policy_simulate",
+      "schema": "6dcf32e0abeb0ca8"
+    },
+    {
+      "name": "snapshot_create",
+      "schema": "418e1367d2244e3a"
+    },
+    {
+      "name": "snapshot_list",
+      "schema": "58c1b10fddf48847"
+    },
+    {
+      "name": "snapshot_verify",
+      "schema": "ea9801737e5a3c25"
+    },
+    {
+      "name": "snapshot_restore",
+      "schema": "ea9801737e5a3c25"
+    },
+    {
+      "name": "trace_optimize_prompt",
+      "schema": "ba798c3f676300bb"
+    },
+    {
+      "name": "memory_cross_pollinate",
+      "schema": "3244a78bc0759965"
+    }
+  ]
+}

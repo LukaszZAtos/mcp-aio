@@ -3,6 +3,43 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.50 - 2026-12-14
+
+### Two protocol eras on `/mcp`: 2026-07-28 and the 2025 handshake
+
+The `/mcp` endpoint spoke one era: `new McpServer` behind a
+`WebStandardStreamableHTTPServerTransport` with `sessionIdGenerator: undefined`,
+so every client had to send `initialize` and got answers without the modern
+envelope. It now serves the 2026-07-28 revision through `createMcpHandler` from
+`@modelcontextprotocol/server` and keeps the 2025-era clients working through the
+same entry.
+
+- **One factory, both eras.** `createMcpHandler(factory, { legacy: 'stateless' })`
+builds the server from the same factory the endpoint always built: same profile
+and allowed groups, same policy gates, same approvals, same `maxOutputChars`,
+same tool counter, same SSE responses. The two eras cannot drift apart because
+there is one tool definition.
+- **`server/discover` answers the modern client**: supported revisions,
+capabilities, instructions and `serverInfo` (`mcp-aio` and the product version),
+with `resultType: "complete"` and `_meta["io.modelcontextprotocol/serverInfo"]`
+on every result, tool results included.
+- **The `_meta` envelope is validated**: `io.modelcontextprotocol/protocolVersion`,
+`clientCapabilities` and `clientInfo` are read, the `MCP-Protocol-Version` header
+must agree with the body (`-32020` when it does not), and an unknown revision is
+refused with `-32022` (`UnsupportedProtocolVersion`) plus the list of supported
+revisions instead of a silent fallback.
+- **2025 stays as it was**: a client that sends `initialize` gets the revision it
+asked for, `capabilities`, `serverInfo` and no `resultType`, and its stateless
+calls are answered per request without a session. `npm test` holds both eras to
+the same 357 tools in the same 47 groups.
+- **`GET /api/mcp/profiles` reports `protocol`** — the modern revision, the 2025
+revisions the handshake accepts and the `server/discover` method — so an operator
+can see what the endpoint serves without reading headers.
+- **Proof**: `docs/proof-protocol/` is written by `npx tsx scripts/protocol-proof.mts`
+from real requests, and the same script dumps the manifest so two builds can be
+compared (`--manifest-out`). The manifest before and after this release: 357
+tools in 47 groups, byte-identical tool list and schemas.
+
 ## 0.1.49 - 2026-12-14
 
 ### German, the third full language of the console

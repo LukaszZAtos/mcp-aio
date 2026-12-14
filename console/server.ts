@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { Client } from '@modelcontextprotocol/client'
-import { InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
+import { createMcpHandler, InMemoryTransport } from '@modelcontextprotocol/server'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 
@@ -119,6 +119,19 @@ interface SseStreamTicket {
   ticket: string
   expiresAt: number
 }
+
+/**
+ * The protocol revisions `/mcp` serves. The 2026-07-28 envelope path is the
+ * modern era (`server/discover`, `_meta`, `resultType`); a client that opens
+ * with `initialize` stays on its 2025-era revision and is answered per request
+ * without a session, exactly as before this revision existed. `server/discover`
+ * lists only the modern revision by design (2025-era revisions are negotiated
+ * in `initialize`), so this table is also what `/api/mcp/profiles` reports.
+ */
+export const MCP_PROTOCOL_ERAS = {
+  modern: '2026-07-28',
+  legacy: ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'],
+} as const
 
 interface AuthenticatedCaller {
   role: 'admin' | 'agent'
@@ -692,23 +705,41 @@ export async function createMcpAioApp(
         Number.isFinite(rawMaxOutput) && rawMaxOutput >= 1_000 && rawMaxOutput <= 200_000 ? rawMaxOutput : null
 
       let approvalTriggered = false
-      const transport = new WebStandardStreamableHTTPServerTransport({
-        sessionIdGenerator: undefined, // Stateless per-request HTTP transport with persistent logical sessionId
-      })
-      const { server, registeredToolsCount } = buildMcpServerInstance(stores, {
-        sessionId,
-        agent: agentLabel,
-        allowedGroups: enforcedProfile.groups,
-        allowedExtraTools: enforcedProfile.allowedExtraTools,
-        dispatchableGroups: enforcedProfile.dispatchCeilingGroups,
-        maxInlineOutputChars,
-        enforcePolicyGates: true,
-        onApprovalRequired: (approvalId, tool, reason) => {
-          approvalTriggered = true
-          hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
+      // One factory serves both protocol eras: the 2026-07-28 envelope path and
+      // the stateless 2025 fallback (`legacy: 'stateless'`) construct the same
+      // server, so the tool set, the policy gates, the approval trigger and the
+      // output limit can never drift apart between them. `server/discover`,
+      // the `_meta` envelope, `resultType` and the -32022 rejection come from
+      // the SDK; this endpoint keeps owning auth, profile clamping and telemetry.
+      let registeredToolsCount = 0
+      let lastServer: { close: () => Promise<void> } | null = null
+      const mcpHandler = createMcpHandler(
+        () => {
+          const built = buildMcpServerInstance(stores, {
+            sessionId,
+            agent: agentLabel,
+            allowedGroups: enforcedProfile.groups,
+            allowedExtraTools: enforcedProfile.allowedExtraTools,
+            dispatchableGroups: enforcedProfile.dispatchCeilingGroups,
+            maxInlineOutputChars,
+            enforcePolicyGates: true,
+            onApprovalRequired: (approvalId, tool, reason) => {
+              approvalTriggered = true
+              hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
+            },
+          })
+          registeredToolsCount = built.registeredToolsCount
+          lastServer = built.server
+          return built.server
         },
-      })
-      await server.connect(transport)
+        {
+          legacy: 'stateless',
+          responseMode: 'auto',
+          onerror: (error) => {
+            console.warn(`[mcp] handler error: ${describeError(error)}`)
+          },
+        },
+      )
 
       const protocol = req.headers['x-forwarded-proto'] === 'https' ? 'https' : req.protocol || 'http'
       const host = req.headers.host ?? 'localhost:3000'
@@ -730,7 +761,7 @@ export async function createMcpAioApp(
         ...(hasBody && req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
       })
 
-      const webRes = await transport.handleRequest(webReq, hasBody ? { parsedBody: req.body } : undefined)
+      const webRes = await mcpHandler.fetch(webReq, hasBody ? { parsedBody: req.body } : undefined)
       res.status(webRes.status)
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value)
@@ -817,7 +848,7 @@ export async function createMcpAioApp(
       }
 
       res.send(redactedResponse)
-      await server.close().catch(() => undefined)
+      await (lastServer as { close: () => Promise<void> } | null)?.close().catch(() => undefined)
     } catch (error) {
       res.status(500).json({
         jsonrpc: '2.0',
@@ -882,6 +913,11 @@ export async function createMcpAioApp(
           count: g.tools.length,
           tools: g.tools,
         })),
+        protocol: {
+          modern: MCP_PROTOCOL_ERAS.modern,
+          legacy: [...MCP_PROTOCOL_ERAS.legacy],
+          discoverMethod: 'server/discover',
+        },
         extraBridgeToolCount,
         cursorToolLimit: CURSOR_TOOL_LIMIT,
         estimatedTokensPerToolSchema: ESTIMATED_TOKENS_PER_TOOL_SCHEMA,

@@ -1,0 +1,48 @@
+{
+  "modern": {
+    "io.modelcontextprotocol/serverInfo": {
+      "name": "mcp-aio",
+      "version": "0.6.0"
+    }
+  },
+  "modernToolCall": {
+    "io.modelcontextprotocol/serverInfo": {
+      "name": "mcp-aio",
+      "version": "0.6.0"
+    }
+  },
+  "resultTypeToolCall": "complete",
+  "badVersion": {
+    "code": -32022,
+    "message": "Unsupported protocol version: 2025-01-01",
+    "data": {
+      "supported": [
+        "2026-07-28"
+      ],
+      "requested": "2025-01-01"
+    }
+  },
+  "missingHeader": {
+    "code": -32020,
+    "message": "Bad Request: the request headers and body disagree: the body envelope names protocol version 2026-07-28 but the required MCP-Protocol-Version header is absent",
+    "data": {
+      "mismatch": {
+        "header": "(missing)",
+        "body": "the body envelope names protocol version 2026-07-28 but the required MCP-Protocol-Version header is absent"
+      }
+    }
+  },
+  "profilesProtocol": {
+    "modern": "2026-07-28",
+    "legacy": [
+      "2025-11-25",
+      "2025-06-18",
+      "2025-03-26",
+      "2024-11-05"
+    ],
+    "discoverMethod": "server/discover"
+  },
+  "sameToolSetBothEras": true,
+  "toolCount": 357,
+  "groupCount": 47
+}
