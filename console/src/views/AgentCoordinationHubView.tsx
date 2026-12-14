@@ -1,5 +1,5 @@
 import { __t } from '../lib/i18n'
-import { useUrlTab } from '../lib/view-state'
+import { useUrlTab, useViewSearchField } from '../lib/view-state'
 import {
   AlertTriangle,
   Boxes,
@@ -121,7 +121,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
   // Blackboard filter & form state
   const [bbStatusFilter, setBbStatusFilter] = useState<'all' | BlackboardSlotStatus>('all')
-  const [bbSearch, setBbSearch] = useState('')
+  const [bbSearch, setBbSearch] = useViewSearchField()
   const [selectedSlotKey, setSelectedSlotKey] = useState<string | null>(null)
   const [bbKey, setBbKey] = useState('shared/contracts/mcp-gateway-session-schema')
   const [bbNamespace, setBbNamespace] = useState('shared-architecture')

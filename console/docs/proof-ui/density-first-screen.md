@@ -11,11 +11,11 @@
 | Route title | 24px/30px |
 | Navigation label | 13px |
 | Navigation labels clipped | 0 of 38 |
-| Page height | 2052 px |
+| Page height | 2118 px |
 
 ## Keyboard walk, Tab on every route
 
-- 386 stops showed a visible focus ring, 0 did not.
+- 378 stops showed a visible focus ring, 0 did not.
 - No route lost the focus ring.
 
 ## axe, all 38 routes

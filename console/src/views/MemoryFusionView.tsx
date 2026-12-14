@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import * as d3 from 'd3'
 import {
   ArrowRight,
@@ -103,7 +104,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [namespaceFilter, setNamespaceFilter] = useState<string>('all')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useViewSearchField()
   const [fusionMode, setFusionMode] = useState<FusionMode>('synthesize_rule')
   const [customNote, setCustomNote] = useState('')
   const [targetNsSelect, setTargetNsSelect] = useState<string>('shared-core')

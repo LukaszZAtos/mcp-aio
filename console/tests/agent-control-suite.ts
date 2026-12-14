@@ -622,7 +622,7 @@ export async function runAgentControlViewSuite(tempRoot: string): Promise<void> 
   // the composer are pure, so the cases below need no browser: an empty value,
   // a special character, a Polish letter and an unknown parameter each have one
   // expected answer.
-  const { parseViewUrl, composeViewUrl, matchesSearch, cleanSearch } = await import('../src/lib/view-url.js')
+  const { parseViewUrl, composeViewUrl, matchesSearch, cleanSearch, withParam } = await import('../src/lib/view-url.js')
   const viewOptions = {
     views: ['overview', 'coordination-hub', 'database'] as const,
     tabs: ['environment', 'blackboard_locks'] as const,
@@ -678,10 +678,89 @@ export async function runAgentControlViewSuite(tempRoot: string): Promise<void> 
   assert.ok(matchesSearch('anything', ''), 'an empty search matches every row')
   assert.ok(!matchesSearch('Recent runs', 'reflections'), 'a search that misses returns nothing')
 
+  // 80g. The second step of the same mechanism: every route that owns a search
+  // or a tab group takes its state from these three parameters. The tab lists
+  // come from `view-tabs`, so the console and this test cannot drift apart.
+  const { ROUTE_TABS, tabBelongsToRoute } = await import('../src/lib/view-tabs.js')
+  const tabbedRoutes = Object.keys(ROUTE_TABS).sort()
+  assert.deepEqual(
+    tabbedRoutes,
+    ['agent-efficiency', 'automations', 'coordination-hub', 'mcp-catalog', 'skills', 'workspace'],
+    'every route with a tab group is listed once',
+  )
+  const tabLists = ROUTE_TABS as unknown as Record<string, readonly string[]>
+  for (const route of tabbedRoutes) {
+    const tabs = [...tabLists[route]]
+    const options = { views: ['overview', route], tabs, defaultTab: tabs[0] }
+    assert.ok(tabBelongsToRoute(route, tabs[tabs.length - 1]), `${route} accepts its last tab`)
+    assert.ok(!tabBelongsToRoute(route, 'not_a_tab'), `${route} refuses a tab it does not have`)
+    for (const tab of tabs) {
+      const isDefault = tab === tabs[0]
+      assert.equal(
+        parseViewUrl(`?view=${route}&tab=${tab}`, options).tab,
+        isDefault ? null : tab,
+        `${route}: the tab ${tab} is read back from the link`,
+      )
+      assert.equal(
+        parseViewUrl(composeViewUrl('', { view: route, q: '', tab: isDefault ? null : tab }, options), options).tab,
+        isDefault ? null : tab,
+        `${route}: the tab ${tab} survives a link`,
+      )
+    }
+  }
+
+  // The same search works on every route that owns a list or a table filter:
+  // the text goes in, comes back unchanged, and the route stays beside it.
+  const searchRoutes = [
+    'overview',
+    'agent-efficiency',
+    'automations',
+    'batches',
+    'cloudflare',
+    'coordination-hub',
+    'cost-attribution',
+    'graph',
+    'heatmap',
+    'interaction-log',
+    'knowledge-vault',
+    'mcp-catalog',
+    'mcp-fleet',
+    'memory-fusion',
+    'optimization-journal',
+    'reflections',
+    'sandboxes',
+    'skills',
+    'timeline',
+    'workspace',
+  ]
+  const typedOnRoute = 'Zażółć gęślą jaźń & 50% "quoted" / a+b'
+  for (const route of searchRoutes) {
+    const options = { views: ['overview', route] }
+    const link = composeViewUrl('', { view: route, q: typedOnRoute, tab: null }, options)
+    const back = parseViewUrl(link, options)
+    assert.equal(back.q, typedOnRoute, `${route}: the search survives the link`)
+    assert.equal(back.view, route, `${route}: the search does not move the route`)
+  }
+
+  // A tab click keeps the search and a search keeps the tab: neither write
+  // drops the other's parameter.
+  const tabAndSearch = withParam('?view=skills&q=diff', 'tab', 'evals')
+  assert.deepEqual(
+    parseViewUrl(tabAndSearch, { views: ['skills'], tabs: [...tabLists.skills], defaultTab: 'instructions' }),
+    { view: 'skills', q: 'diff', tab: 'evals' },
+    'a tab click keeps the search',
+  )
+  assert.equal(withParam('', 'q', '   '), '', 'a blank search removes the parameter')
+  assert.equal(
+    composeViewUrl('', { view: 'skills', q: '  ', tab: 'evals' }, { views: ['skills'], tabs: [...tabLists.skills], defaultTab: 'instructions' }),
+    '?view=skills&tab=evals',
+    'an empty search leaves the tab alone',
+  )
+
   const pkg = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
-  assert.equal(pkg.version, '0.1.47')
+  assert.equal(pkg.version, '0.1.48')
   const changelog = await readFile(join(process.cwd(), 'CHANGELOG.md'), 'utf8')
-  assert.ok(changelog.includes('0.1.47'))
+  assert.ok(changelog.includes('0.1.48'))
   const runbook = await readFile(join(process.cwd(), 'docs', 'operator-runbook.md'), 'utf8')
   assert.ok(runbook.includes('Agent Control Center'))
   const plan = await readFile(join(process.cwd(), '..', 'docs', 'all-in-one-plan.md'), 'utf8')

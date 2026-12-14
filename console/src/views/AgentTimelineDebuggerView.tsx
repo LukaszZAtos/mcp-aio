@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   ArrowUpRight,
   Check,
@@ -59,7 +60,7 @@ export function AgentTimelineDebuggerView({
   const [frameIndex, setFrameIndex] = useState<number>(0)
   const [playing, setPlaying] = useState<boolean>(false)
 
-  const [sessionFilter, setSessionFilter] = useState('')
+  const [sessionFilter, setSessionFilter] = useViewSearchField()
   const [memoryFilter, setMemoryFilter] = useState('')
   const [rightTab, setRightTab] = useState<'history' | 'reflections'>('history')
 

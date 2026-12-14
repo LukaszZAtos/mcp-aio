@@ -1,4 +1,6 @@
 import { __t } from '../lib/i18n'
+import { ROUTE_TABS } from '../lib/view-tabs'
+import { useUrlTab } from '../lib/view-state'
 import {
   CheckCircle2,
   Cpu,
@@ -43,7 +45,9 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<ActivePillarTab>('fuzzy_ast_patch')
+  // The open pillar lives in `?tab=`; a click replaces the URL, so Back stays on
+  // the route rather than walking through pillars.
+  const [activeTab, setActiveTab] = useUrlTab<ActivePillarTab>(ROUTE_TABS['agent-efficiency'], 'fuzzy_ast_patch')
   const [busy, setBusy] = useState(false)
 
   // #1 Fuzzy Patch state

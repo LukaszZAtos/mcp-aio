@@ -355,7 +355,15 @@ export default function App() {
    */
   function writeUrl(next: { view?: string; q?: string; tab?: string | null }, mode: 'push' | 'replace') {
     const base = window.location.search
-    const merged = { ...readViewState(), ...next }
+    const current = readViewState()
+    // A search or a route change that does not name the tab keeps the open one,
+    // because the mounted view owns that value, not this component.
+    const liveTab = new URLSearchParams(base.startsWith('?') ? base.slice(1) : base).get('tab')
+    const merged = {
+      view: next.view ?? current.view,
+      q: next.q ?? current.q,
+      tab: next.tab === undefined ? liveTab : next.tab,
+    }
     const search = composeViewUrl(base, merged, URL_OPTIONS)
     try {
       const url = `${window.location.pathname}${search}${window.location.hash}`
@@ -385,6 +393,26 @@ export default function App() {
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  // Escape clears the search from whichever search field has focus, so every
+  // route behaves the same and no view has to wire the key itself.
+  const clearSearchRef = useRef(changeSearch)
+  clearSearchRef.current = changeSearch
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      const focused = document.activeElement
+      if (!(focused instanceof HTMLInputElement)) return
+      const isSearch =
+        focused.type === 'search' || (focused.value.length > 0 && focused.value === readViewState().q)
+      if (!isSearch) return
+      event.preventDefault()
+      clearSearchRef.current('', true)
+      focused.blur()
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
   }, [])
 
   useEffect(() => () => {
@@ -854,7 +882,7 @@ export default function App() {
         <div ref={setSyncBannerSlot} />
 
         <main id="main" key={`${theme}:${lang}`} className="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
-          <ViewSearchProvider query={query}>
+          <ViewSearchProvider query={query} setQuery={changeSearch}>
           <Suspense
             fallback={
               <p className="p-4 text-ph-dim" role="status">

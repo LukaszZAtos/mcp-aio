@@ -291,6 +291,13 @@ async function main(): Promise<void> {
       await page.waitForTimeout(200)
     }
 
+    // The Overview fills its cards from the API, so a run that measures at once
+    // can catch the skeleton: no `[data-card]` yet and a page as tall as the
+    // viewport. Wait for the first card and for the network to settle.
+    await page.locator('[data-card]').first().waitFor({ state: 'attached', timeout: 30_000 }).catch(() => {})
+    await page.waitForLoadState('networkidle').catch(() => {})
+    await page.waitForTimeout(400)
+
     const density = (await page.evaluate(DENSITY_SOURCE)) as Density
     report.push(`## Density${before ? ' (before)' : ' (after)'} at 1440x900, Nord`)
     report.push('')

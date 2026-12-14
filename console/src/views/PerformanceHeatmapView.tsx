@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import * as d3 from 'd3'
 import {
   AlertTriangle,
@@ -61,7 +62,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
   const [days, setDays] = useState<number>(30)
   const [dimensionMode, setDimensionMode] = useState<HeatmapDimensionMode>('stage')
   const [metricMode, setMetricMode] = useState<HeatmapMetricMode>('hotspot')
-  const [skillSearch, setSkillSearch] = useState('')
+  const [skillSearch, setSkillSearch] = useViewSearchField()
   const [onlyActiveSkills, setOnlyActiveSkills] = useState(false)
 
   const [report, setReport] = useState<PerformanceHeatmapResponse | null>(null)

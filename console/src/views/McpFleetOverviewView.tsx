@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   Activity,
   AlertOctagon,
@@ -88,7 +89,7 @@ export function McpFleetOverviewView({
 
   const [selectedServerId, setSelectedServerId] = useState<string>('all')
   const [selectedGroup, setSelectedGroup] = useState<string>('all')
-  const [toolSearch, setToolSearch] = useState<string>('')
+  const [toolSearch, setToolSearch] = useViewSearchField()
   const [sortBy, setSortBy] = useState<'calls' | 'latency_desc' | 'latency_asc' | 'success_asc'>('calls')
   const [telemetryDrawerOpen, setTelemetryDrawerOpen] = useState<boolean>(false)
   const [tracedToolName, setTracedToolName] = useState<string | null>(null)

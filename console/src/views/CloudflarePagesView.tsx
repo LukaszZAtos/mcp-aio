@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   Check,
   Copy,
@@ -62,7 +63,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
   const [selectedLogs, setSelectedLogs] = useState<CloudflareDeploymentLogsView | null>(null)
   const [logsLoading, setLogsLoading] = useState(false)
 
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useViewSearchField()
   const [loading, setLoading] = useState(true)
   const [verifying, setVerifying] = useState(false)
   const [error, setError] = useState<string | null>(null)

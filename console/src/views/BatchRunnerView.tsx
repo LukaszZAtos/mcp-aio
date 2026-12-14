@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   ArrowUpRight,
   Copy,
@@ -385,7 +386,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
   const [busyAction, setBusyAction] = useState(false)
 
   // Queue filters
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useViewSearchField()
   const [statusFilter, setStatusFilter] = useState<'all' | 'running' | 'succeeded' | 'issues'>('all')
 
   // Composer state

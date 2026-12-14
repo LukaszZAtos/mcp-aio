@@ -1,4 +1,6 @@
 import { __t } from '../lib/i18n'
+import { ROUTE_TABS, type WorkspaceTabId } from '../lib/view-tabs'
+import { useUrlTab, useViewSearchField } from '../lib/view-state'
 import {
   Check,
   CheckCircle2,
@@ -105,9 +107,9 @@ const CRITERION_KIND_LABEL: Record<GoalCriterionKind, string> = {
 }
 
 export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigate }: WorkspaceTasksViewProps) {
-  const [tab, setTab] = useState<'goals' | 'tasks' | 'snapshots' | 'files' | 'sources' | 'sweeper'>(
-    initialSnapshotId ? 'snapshots' : 'goals',
-  )
+  // The open tab lives in `?tab=`; a deep link to a snapshot still opens the
+  // snapshot tab, and the default tab is the absence of the parameter.
+  const [tab, setTab] = useUrlTab<WorkspaceTabId>(ROUTE_TABS.workspace, initialSnapshotId ? 'snapshots' : 'goals')
 
   // Verifiable Goals state
   const [goals, setGoals] = useState<GoalRecord[]>([])
@@ -152,7 +154,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
   // Workspace Files state
   const [workspaceRoot, setWorkspaceRoot] = useState('')
   const [files, setFiles] = useState<WorkspaceWalkEntry[]>([])
-  const [fileFilter, setFileFilter] = useState('')
+  const [fileFilter, setFileFilter] = useViewSearchField()
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null)
   const [filePreview, setFilePreview] = useState<{
     path: string

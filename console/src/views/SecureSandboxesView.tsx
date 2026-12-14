@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   AlertTriangle,
   Box,
@@ -122,7 +123,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
   const [writingFile, setWritingFile] = useState(false)
 
   // Execution filter & copy state
-  const [execSearch, setExecSearch] = useState('')
+  const [execSearch, setExecSearch] = useViewSearchField()
   const [execStatusFilter, setExecStatusFilter] = useState<string>('all')
   const [copiedField, setCopiedField] = useState<string | null>(null)
 

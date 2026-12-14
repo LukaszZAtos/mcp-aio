@@ -1,4 +1,6 @@
 import { __t } from '../lib/i18n'
+import { ROUTE_TABS, type SkillTabId } from '../lib/view-tabs'
+import { useUrlTab } from '../lib/view-state'
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -53,7 +55,9 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
   const [allSuites, setAllSuites] = useState<EvalSuite[]>([])
   const [allResults, setAllResults] = useState<EvalRunRecord[]>([])
 
-  const [activeTab, setActiveTab] = useState<'instructions' | 'diff' | 'evals'>('instructions')
+  // The open tab lives in `?tab=`; a click replaces the URL, so Back stays on
+  // the route rather than walking through tabs.
+  const [activeTab, setActiveTab] = useUrlTab<SkillTabId>(ROUTE_TABS.skills, 'instructions')
   const [diffFrom, setDiffFrom] = useState<string>('v1')
   const [diffTo, setDiffTo] = useState<string>('v2')
   const [diffResult, setDiffResult] = useState<SkillDiffResult | null>(null)

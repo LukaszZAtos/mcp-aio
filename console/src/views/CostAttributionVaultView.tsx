@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
@@ -1340,7 +1341,7 @@ export const KnowledgeVaultView: React.FC<{
   const [error, setError] = useState<string | null>(null)
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null)
 
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useViewSearchField()
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null)
   const [selectedVersionNum, setSelectedVersionNum] = useState<number | null>(null)

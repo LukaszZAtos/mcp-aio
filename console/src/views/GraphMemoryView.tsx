@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   ArrowUpRight,
   ChevronLeft,
@@ -221,7 +222,7 @@ export function GraphMemoryView({
   const [globalCutoffIdx, setGlobalCutoffIdx] = useState<number | null>(null)
 
   // Full-text + hybrid search state
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useViewSearchField()
   const [searchKindFilter, setSearchKindFilter] = useState<'all' | GraphEntityKind>('all')
   const [focusMatchesOnGraph, setFocusMatchesOnGraph] = useState(false)
   const [searching, setSearching] = useState(false)

@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   ArrowUpDown,
   Check,
@@ -49,7 +50,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
 
   const [sessionFilter, setSessionFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'ok' | 'error'>('all')
-  const [traceSearch, setTraceSearch] = useState('')
+  const [traceSearch, setTraceSearch] = useViewSearchField()
   const [traceSortBy, setTraceSortBy] = useState<'ts' | 'durationMs' | 'tokens'>('ts')
   const [traceSortDir, setTraceSortDir] = useState<'desc' | 'asc'>('desc')
 

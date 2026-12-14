@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   Activity,
   AlertCircle,
@@ -129,7 +130,7 @@ export function DojoRunsView({
   const [error, setError] = useState<string | null>(null)
 
   // Filters
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useViewSearchField()
   const [statusFilter, setStatusFilter] = useState<'all' | AgentRunStatus>('all')
   const [stepSearch, setStepSearch] = useState('')
 

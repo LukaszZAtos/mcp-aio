@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -49,7 +50,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
   const [selectedMacroId, setSelectedMacroId] = useState<string | null>(null)
   const [macroArgsDraft, setMacroArgsDraft] = useState<Record<string, string>>({})
   const [lastMacroOutcome, setLastMacroOutcome] = useState<MacroToolExecutionOutcome | null>(null)
-  const [skillFilter, setSkillFilter] = useState('')
+  const [skillFilter, setSkillFilter] = useViewSearchField()
   const [analyzing, setAnalyzing] = useState(false)
   const [scanningPatterns, setScanningPatterns] = useState(false)
   const [promotingPatternId, setPromotingPatternId] = useState<string | null>(null)

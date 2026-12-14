@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { useViewSearchField } from '../lib/view-state'
 import {
   ArrowRight,
   Check,
@@ -51,7 +52,7 @@ export function AgentInteractionLogView({
   const [projectIdFilter, setProjectIdFilter] = useState<string>('')
   const [kindFilter, setKindFilter] = useState<string>('')
   const [speakerFilter, setSpeakerFilter] = useState<string>('')
-  const [searchText, setSearchText] = useState<string>('')
+  const [searchText, setSearchText] = useViewSearchField()
 
   const [data, setData] = useState<InteractionLogQueryResponse | null>(null)
   const [loading, setLoading] = useState<boolean>(true)

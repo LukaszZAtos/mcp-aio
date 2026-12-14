@@ -16,6 +16,24 @@ build and one browser. Files: [`density-before.md`](density-before.md),
 [`density-after.md`](density-after.md), screenshots in `shots/`
 (`overview-1440-nord-<before|after>.png`, `theme-<id>-1440-<before|after>.png`).
 
+## View state in the URL on every route (0.1.48)
+
+[`view-state.md`](view-state.md) is the run for this release. 0.1.47 put `?q=`
+and `?tab=` in the URL for the Overview and the coordination hub; 0.1.48 connects
+the remaining routes, so 20 routes keep their list or table search in `?q=` and
+6 route groups (48 tabs) keep their open tab in `?tab=`.
+
+| Measure | 0.1.47 | 0.1.48 |
+| --- | ---: | ---: |
+| Routes with a search in `?q=` | 1 (Overview) | **20** |
+| Routes with tabs in `?tab=` | 1 (`coordination-hub`) | **6 groups, 48 tabs** |
+| Tab lists in one module | no | **`src/lib/view-tabs.ts`** |
+| Unit cases for the URL in suite 80 | 5 | **every tab of every route, every search route** |
+
+What stays the same: a search reaches the URL after 250 ms, `Esc` clears it, a
+blank search leaves no `q=`, a tab click replaces the URL, a route change pushes
+and clears `q` and `tab`, and an unknown value falls back to the default.
+
 ## Type scale
 
 | Step | Size | Line | Used for |

@@ -1,4 +1,6 @@
 import { __t } from '../lib/i18n'
+import { ROUTE_TABS, type McpCatalogTabId } from '../lib/view-tabs'
+import { useUrlTab, useViewSearchField } from '../lib/view-state'
 import {
   BookOpen,
   Check,
@@ -131,7 +133,9 @@ function extractUriTemplateParams(uriTemplate: string): string[] {
 }
 
 export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBridgeViewProps) {
-  const [tab, setTab] = useState<'catalog' | 'universal_registry' | 'bridge' | 'scaffolder' | 'resources' | 'guards' | 'booster'>('catalog')
+  // The open tab lives in `?tab=`; a click replaces the URL, so Back stays on
+  // the route rather than walking through tabs.
+  const [tab, setTab] = useUrlTab<McpCatalogTabId>(ROUTE_TABS['mcp-catalog'], 'catalog')
   const [groups, setGroups] = useState<Array<{ group: string; tools: string[] }>>([])
   const [tools, setTools] = useState<CatalogToolItem[]>([])
   const [bridgeServers, setBridgeServers] = useState<BridgedServerRecord[]>([])
@@ -149,7 +153,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
   const [uregBusySlug, setUregBusySlug] = useState<string | null>(null)
 
   // Catalog filter, sorting & workbench state
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useViewSearchField()
   const [groupFilter, setGroupFilter] = useState('all')
   const [policyFilter, setPolicyFilter] = useState<'all' | 'allow' | 'require_approval' | 'deny'>('all')
   const [sortBy, setSortBy] = useState<'name' | 'calls' | 'latency' | 'errors' | 'tokens'>('name')

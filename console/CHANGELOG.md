@@ -3,6 +3,43 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.48 - 2026-12-14
+
+### The same search and the same tab on every route
+
+0.1.47 put the state in the URL for the Overview and the coordination hub. This
+release connects the rest of the console to the same three parameters, so a link
+opens any route the way the operator left it.
+
+- **`?q=` on every route with a list or a table filter** (20 routes): the field
+keeps its look and its filter rule, but its text lives in the URL. A drop-in for
+`useState('')` — `useViewSearchField()` in `src/lib/view-state.tsx` — means the
+existing `onChange` handlers did not change. Typing reaches the URL after 250 ms,
+a link and a reload restore the text, `Esc` clears the focused search box on any
+route, a blank box removes `q=`, and the header field and the route field are the
+same value.
+- **`?tab=` on every route with tabs** (6 route groups, 48 tabs): Agent
+Efficiency (10 pillars), Automations (4), Coordination Hub (7), MCP Catalog (7),
+Skills (3) and Workspace (6). A tab click replaces the URL, the default tab is
+the absence of the parameter, an unknown tab falls back to the default, and a
+route change clears it.
+- **One list of tabs** lives in `src/lib/view-tabs.ts` and `ROUTE_TABS` is what
+the views and the test import, so a link the console accepts and a link the test
+accepts are the same link.
+- **A search or a route change keeps the open tab** and a tab click keeps the
+search: each writer copies the parameters it does not own.
+
+Suite 80 of the tests now walks every route group: each tab is read back from a
+link, each route refuses a tab it does not have, all 20 search routes survive a
+round trip with Polish letters, spaces, quotes, `%`, `&` and `+`, a tab click
+keeps `q=`, and a blank search leaves `tab=` alone. Evidence:
+`docs/proof-ui/view-state.md`, which carries the per-route table.
+
+Gates on this release: `npx tsc --noEmit` clean, `npm test` 83/83,
+`npm run verify:docs` clean, `i18n-widths` 0 overflow and 0 Polish words in
+English, `AXE_THEME=all` 0 violations on 38 routes in 8 palettes, and
+`ui-density` back to 8 cards and 20 rows on the first screen.
+
 ## 0.1.47 - 2026-12-14
 
 ### The view state lives in the URL, and the first screen carries the data

@@ -1791,6 +1791,43 @@ Test jednostkowy (bez przeglądarki) siedzi w `tests/agent-control-suite.ts`,
 w suicie 80: puste wartości, znaki specjalne, polskie litery, nieznane
 parametry i parametry, których konsola nie posiada.
 
+### 0.1.48: ten sam mechanizm na każdej trasie
+
+Od 0.1.48 `?q=` i `?tab=` nie są już tylko w Przeglądzie i Centrum koordynacji.
+Każda trasa z własnym filtrem listy lub tabeli trzyma tekst w `?q=`, a każda
+trasa z zakładkami w `?tab=`. Pola nie zmieniły wyglądu ani zasady filtrowania —
+zmieniło się tylko miejsce, w którym mieszka tekst (`useViewSearchField()`
+zamiast `useState('')`).
+
+Trasy z wyszukiwarką (20): `overview`, `agent-efficiency`, `automations`,
+`batches`, `cloudflare`, `coordination-hub`, `cost-attribution`, `graph`,
+`heatmap`, `interaction-log`, `knowledge-vault`, `mcp-catalog`, `mcp-fleet`,
+`memory-fusion`, `optimization-journal`, `reflections`, `sandboxes`, `skills`,
+`timeline`, `workspace`.
+
+Trasy z zakładkami (6 grup, 48 zakładek), lista w `src/lib/view-tabs.ts`:
+
+| Trasa | Zakładki | Domyślna |
+| --- | --- | --- |
+| `agent-efficiency` | 10 filarów (`fuzzy_ast_patch` … `idempotency_side_effect_guard`) | `fuzzy_ast_patch` |
+| `automations` | `cron`, `webhooks`, `history`, `browser` | `cron` |
+| `coordination-hub` | `environment`, `blackboard_locks`, `consensus`, `bundles`, `presence_handoff`, `playbooks`, `universal_registry` | `environment` |
+| `mcp-catalog` | `catalog`, `universal_registry`, `bridge`, `scaffolder`, `resources`, `guards`, `booster` | `catalog` |
+| `skills` | `instructions`, `diff`, `evals` | `instructions` |
+| `workspace` | `goals`, `tasks`, `snapshots`, `files`, `sources`, `sweeper` | `goals` (albo `snapshots` przy deep linku do snapshotu) |
+
+Zachowanie, które sprawdza ten sam test (suita 80):
+
+- każda zakładka z listy czyta się z linku i wraca z linku,
+- nieznana zakładka spada do domyślnej, a domyślna nie zostawia `tab=`,
+- każda z 20 tras z wyszukiwarką przeżywa pełny obrót tekstu z polskimi
+  literami, spacjami, cudzysłowami, `%`, `&` i `+`,
+- klik zakładki nie gubi `q=`, a wpisanie tekstu nie gubi `tab=`,
+- puste `q` znika z URL i nie rusza `tab=`.
+
+Pełny opis, tabela per trasa i odniesienie do commita:
+`docs/proof-ui/view-state.md`.
+
 ### Gęstość pierwszego ekranu 1440x900
 
 ```sh
