@@ -125,7 +125,7 @@ export function Inside() {
               </table>
               </Fold>
               <p className="mt-2 t-mono leading-[1.4] text-faint">
-                source · console/src/i18n/pl.ts · en.ts · docs/i18n-backlog.json · 0.1.43
+                source · console/src/i18n/pl.ts · en.ts · docs/i18n-backlog.json · 0.1.49
               </p>
             </div>
 

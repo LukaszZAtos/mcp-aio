@@ -73,7 +73,7 @@ export function Proof() {
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 t-mono leading-[1.4] text-faint">source · src/facts.ts · checked against 0.1.43 on every push</p>
+            <p className="mt-2 t-mono leading-[1.4] text-faint">source · src/facts.ts · checked against 0.1.49 on every push</p>
           </div>
         </div>
 
