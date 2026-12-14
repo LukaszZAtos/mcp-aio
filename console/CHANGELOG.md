@@ -28,6 +28,12 @@ route change pushes and a search or tab change replaces.
 - **Unknown values** fall back instead of breaking a view: an unknown route reads
 as `overview`, an unknown tab as the default, a blank search as no search. Every
 parameter the console does not own (like `lang`) survives untouched.
+- **A login keeps the deep link**: a link to `?view=coordination-hub&tab=…` now
+opens that route and tab after signing in, instead of dropping to Overview.
+
+Checked in a browser at 1440x900: the four cases above, the 250 ms debounce, the
+`Esc` clear, a tab click that leaves the history length unchanged, and Back that
+returns to the previous route with its tab.
 
 `src/lib/view-url.ts` is pure and carries the parse, the compose and the match;
 `src/lib/view-state.tsx` binds it to React. Suite 80 of the tests covers empty

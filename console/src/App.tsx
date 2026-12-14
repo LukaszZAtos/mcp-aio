@@ -523,7 +523,10 @@ export default function App() {
   function handleAuthenticated(nextSession: SessionInfo) {
     setMemoryBearerToken(nextSession.sessionToken)
     setSession(nextSession)
-    setSection('overview')
+    // A login keeps the deep link: a link to `?view=dojo` still opens Dojo.
+    const asked = readViewState()
+    setSection(asked.view as NavSection)
+    setQuery(asked.q)
   }
 
   async function handleLogout() {
