@@ -13649,13 +13649,14 @@ async function runTests(): Promise<void> {
     await runBlockerSuite(tempRoot)
     await runToolMetadataSuite(tempRoot)
     await runPullRequestSuite(tempRoot)
+    await runDeploySuite(tempRoot)
     const agentControlSuites = await import('./agent-control-suite.js')
     await agentControlSuites.runAgentRegistryStoreSuite(tempRoot)
     await agentControlSuites.runAgentControlToolsSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlRestSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlViewSuite(tempRoot)
 
-    process.stdout.write('ALL 85 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 86 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -24257,5 +24258,355 @@ async function runPullRequestSuite(tempRoot: string): Promise<void> {
     await client.close().catch(() => undefined)
     await server.close().catch(() => undefined)
     await new Promise<void>((resolveClose) => fakeApi.close(() => resolveClose()))
+  }
+}
+
+async function runDeploySuite(tempRoot: string): Promise<void> {
+  // Roadmap A6: the console deploy is planned, confirmed and recorded. A real
+  // git repository, a stand-in wrangler and a local site answer every call, so
+  // the suite proves the refusals and the secret handling without a network.
+  const { execFile } = await import('node:child_process')
+  const { promisify } = await import('node:util')
+  const { createServer: createHttpServer } = await import('node:http')
+  const runGit = promisify(execFile)
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+
+  const repoDir = join(tempRoot, 'a6-deploy-repo')
+  const consoleDir = join(repoDir, 'console')
+  const home = join(tempRoot, 'a6-deploy-home')
+  const token = 'cf_a6suite_token_0123456789'
+  const accountId = 'acct_a6suite_9876543210'
+  const uiToken = 'aenv_a6suite_ui_token_abcdef'
+  await mkdir(consoleDir, { recursive: true })
+  await mkdir(join(repoDir, 'src'), { recursive: true })
+  await mkdir(home, { recursive: true })
+
+  const gitIn = async (args: string[], cwd = repoDir) => runGit('git', args, { cwd, maxBuffer: 4 * 1024 * 1024 })
+  await gitIn(['init', '-b', 'main'])
+  await gitIn(['config', 'user.name', 'A6 Suite'])
+  await gitIn(['config', 'user.email', 'a6@example.test'])
+  await gitIn(['remote', 'add', 'origin', 'https://github.com/octo/demo.git'])
+
+  await writeFile(
+    join(consoleDir, 'package.json'),
+    JSON.stringify(
+      {
+        name: 'mcp-aio-console-fixture',
+        private: true,
+        version: '0.1.59',
+        type: 'module',
+        scripts: { build: 'node build.mjs' },
+      },
+      null,
+      2,
+    ),
+  )
+  await writeFile(
+    join(consoleDir, 'build.mjs'),
+    [
+      "import { mkdir, writeFile } from 'node:fs/promises'",
+      "await mkdir('dist', { recursive: true })",
+      "await writeFile('dist/index.html', '<!doctype html><title>fixture</title>')",
+      "process.stdout.write('built the console fixture\\n')",
+      '',
+    ].join('\n'),
+  )
+  // The build writes into console/dist; the real repository ignores it, so the
+  // fixture ignores it too and a deploy leaves a clean tree.
+  await writeFile(join(repoDir, '.gitignore'), 'console/dist/\nnode_modules/\n')
+  await writeFile(join(repoDir, 'src', 'facts.ts'), "export const facts = {\n  version: '0.1.59',\n  tools: 364,\n}\n")
+  await writeFile(join(repoDir, 'src', 'product.ts'), "export const product = {\n  version: '0.1.59',\n}\n")
+  await writeFile(
+    join(repoDir, 'wrangler.jsonc'),
+    '{\n  // A comment and a trailing comma, like the real file.\n  "name": "mcp-aio-console",\n  "main": "src/worker/index.ts",\n  "assets": {\n    "binding": "ASSETS",\n    "directory": "./console/dist",\n  },\n}\n',
+  )
+  // The stand-in wrangler prints the token it received, so the suite can prove
+  // that no secret reaches a tool answer.
+  const fakeWrangler = join(tempRoot, 'a6-fake-wrangler.mjs')
+  await writeFile(
+    fakeWrangler,
+    [
+      "const args = process.argv.slice(2)",
+      "const token = process.env.CLOUDFLARE_API_TOKEN ?? ''",
+      "if (args.includes('--dry-run')) {",
+      "  process.stdout.write(`Total Upload: 12.34 KiB / gzip: 4.56 KiB\\nDry run: no changes were made\\ntoken seen: ${token}\\n`)",
+      '  process.exit(0)',
+      '}',
+      'if (args.includes(',
+      "  '--force')) {",
+      "  process.stderr.write('force is never allowed\\n')",
+      '  process.exit(2)',
+      '}',
+      "process.stdout.write(`Uploaded mcp-aio-console (1.23 sec)\\nDeployment ID: dep_a6_fixture_123\\nhttps://mcp-aio-test.workers.dev\\ntoken seen: ${token} account: ${process.env.CLOUDFLARE_ACCOUNT_ID ?? ''}\\n`)",
+      'process.exit(0)',
+      '',
+    ].join('\n'),
+  )
+  await gitIn(['add', '-A'])
+  await gitIn(['commit', '-m', 'chore: seed the deploy fixture'])
+
+  // The live site stand-in: /api/health answers the deployed version.
+  let liveVersion = '0.1.59'
+  const liveApi = createHttpServer((req, res) => {
+    if ((req.url ?? '').startsWith('/api/health')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: true, version: liveVersion }))
+      return
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html' })
+    res.end('<!doctype html><title>mcp-aio</title>')
+  })
+  await new Promise<void>((resolveListen) => liveApi.listen(0, '127.0.0.1', () => resolveListen()))
+  const livePort = (liveApi.address() as { port: number }).port
+
+  // The GitHub stand-in: one green CI run for any commit.
+  const githubApi = createHttpServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(
+      JSON.stringify({
+        workflow_runs: [
+          { id: 1, name: 'CI', status: 'completed', conclusion: 'success' },
+          { id: 2, name: 'Site images', status: 'completed', conclusion: 'success' },
+        ],
+      }),
+    )
+  })
+  await new Promise<void>((resolveListen) => githubApi.listen(0, '127.0.0.1', () => resolveListen()))
+  const githubPort = (githubApi.address() as { port: number }).port
+
+  const previousSecrets = {
+    CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN,
+    CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
+    AGENV_UI_TOKEN: process.env.AGENV_UI_TOKEN,
+  }
+  process.env.CLOUDFLARE_API_TOKEN = token
+  process.env.CLOUDFLARE_ACCOUNT_ID = accountId
+  process.env.AGENV_UI_TOKEN = uiToken
+
+  const historyFile = join(home, 'deployments.jsonl')
+  const cfg = {
+    ...testConfig(home),
+    workspaceDir: repoDir,
+    deployRepoRoot: repoDir,
+    deployHistoryFile: historyFile,
+    deployUrl: `http://127.0.0.1:${livePort}`,
+    deployWranglerConfig: join(repoDir, 'wrangler.jsonc'),
+    deployWranglerCommand: `node ${fakeWrangler}`,
+    deployPlanTtlMs: 10 * 60_000,
+    githubApi: `http://127.0.0.1:${githubPort}`,
+    githubToken: 'ghp_a6suite0123456789abcdefghijkl',
+    irreversibleGuard: false,
+  }
+  const stores = await createUnifiedStores(cfg as never)
+  const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'a6-deploy-client', version: '0.1.59' })
+  await client.connect(clientTransport)
+
+  const call = async (name: string, args: Record<string, unknown>): Promise<{ payload: any; text: string; isError: boolean }> => {
+    const result = (await client.callTool({ name, arguments: args })) as {
+      content: Array<{ type: string; text?: string }>
+      isError?: boolean
+    }
+    const text = result.content.filter((part) => part.type === 'text').map((part) => part.text ?? '').join('\n')
+    let payload: any = null
+    try {
+      payload = JSON.parse(text)
+    } catch {
+      payload = null
+    }
+    return { payload, text, isError: Boolean(result.isError) }
+  }
+
+  try {
+    // (1) A clean tree, every secret set: the plan is ready and names the folder.
+    const plan = await call('deploy_plan', {})
+    assert.equal(plan.isError, false, plan.text.slice(0, 400))
+    assert.deepEqual(plan.payload.blocked, [], 'a clean tree with secrets must not be blocked')
+    assert.equal(plan.payload.repo.clean, true)
+    assert.equal(plan.payload.repo.branch, 'main')
+    assert.ok(plan.payload.repo.shortCommit.length >= 7)
+    assert.equal(plan.payload.versions.consistent, true)
+    assert.equal(plan.payload.versions.console, '0.1.59')
+    assert.equal(plan.payload.wrangler.assetsDirectory, './console/dist')
+    assert.equal(plan.payload.wrangler.assetsSource, 'wrangler')
+    assert.equal(plan.payload.ci.green, true, 'the stand-in CI is green')
+    assert.deepEqual(plan.payload.secrets, {
+      CLOUDFLARE_API_TOKEN: true,
+      CLOUDFLARE_ACCOUNT_ID: true,
+      AGENV_UI_TOKEN: true,
+    })
+    assert.equal(plan.payload.dryRun.ok, true)
+    assert.match(plan.payload.recommendation, /deploy_run/)
+    assert.ok(!plan.text.includes(token), 'the dry run must not leak the token')
+    assert.ok(!plan.text.includes(accountId), 'the dry run must not leak the account id')
+
+    // (2) A dirty tree: the plan names the file and blocks, and deploy_run refuses.
+    await writeFile(join(repoDir, 'notes.md'), '# work in progress\n')
+    const dirtyPlan = await call('deploy_plan', {})
+    const dirtyCodes = dirtyPlan.payload.blocked.map((entry: { code: string }) => entry.code)
+    assert.ok(dirtyCodes.includes('DIRTY_TREE'), `expected DIRTY_TREE, got ${JSON.stringify(dirtyCodes)}`)
+    assert.match(JSON.stringify(dirtyPlan.payload.repo.dirtyFiles), /notes\.md/)
+    const dirtyRun = await call('deploy_run', { confirm: true, planId: dirtyPlan.payload.planId })
+    assert.equal(dirtyRun.isError, true)
+    assert.equal(dirtyRun.payload.code, 'DIRTY_TREE')
+    await rm(join(repoDir, 'notes.md'), { force: true })
+
+    // (3) Heads up, no confirm: refused before anything runs.
+    const noConfirm = await call('deploy_run', {})
+    assert.equal(noConfirm.isError, true)
+    assert.equal(noConfirm.payload.code, 'CONFIRM_REQUIRED')
+    assert.match(noConfirm.text, /confirm: true/)
+
+    // (4) A fresh plan, then a new commit: the plan no longer matches HEAD.
+    const planned = await call('deploy_plan', {})
+    await writeFile(join(repoDir, 'CHANGELOG.md'), '# changes\n')
+    await gitIn(['add', '-A'])
+    await gitIn(['commit', '-m', 'docs: a new commit after the plan'])
+    const moved = await call('deploy_run', { confirm: true, planId: planned.payload.planId })
+    assert.equal(moved.isError, true)
+    assert.equal(moved.payload.code, 'PLAN_COMMIT_MISMATCH')
+
+    // (5) A plan older than its window: refused, with the plan hint.
+    process.env.AGENT_ENV_DEPLOY_PLAN_TTL_MS = '1'
+    await new Promise((resolveWait) => setTimeout(resolveWait, 15))
+    const staleCfg = { ...cfg, deployPlanTtlMs: 1 }
+    const staleStores = await createUnifiedStores(staleCfg as never)
+    const { server: staleServer } = buildMcpServerInstance(staleStores, { enforcePolicyGates: false })
+    const [staleClient, staleTransport] = InMemoryTransport.createLinkedPair()
+    await staleServer.connect(staleTransport)
+    const stale = new Client({ name: 'a6-deploy-stale', version: '0.1.59' })
+    await stale.connect(staleClient)
+    const staleCall = async (name: string, args: Record<string, unknown>) => {
+      const result = (await stale.callTool({ name, arguments: args })) as {
+        content: Array<{ type: string; text?: string }>
+        isError?: boolean
+      }
+      const text = result.content.filter((part) => part.type === 'text').map((part) => part.text ?? '').join('\n')
+      let payload: any = null
+      try {
+        payload = JSON.parse(text)
+      } catch {
+        payload = null
+      }
+      return { payload, text, isError: Boolean(result.isError) }
+    }
+    const stalePlan = await staleCall('deploy_plan', {})
+    await new Promise((resolveWait) => setTimeout(resolveWait, 20))
+    const staleRun = await staleCall('deploy_run', { confirm: true, planId: stalePlan.payload.planId })
+    assert.equal(staleRun.isError, true)
+    assert.equal(staleRun.payload.code, 'PLAN_STALE')
+    await stale.close().catch(() => undefined)
+    await staleServer.close().catch(() => undefined)
+    delete process.env.AGENT_ENV_DEPLOY_PLAN_TTL_MS
+
+    // (6) A wrangler file without a folder to upload: the plan blocks it.
+    const configPath = join(repoDir, 'wrangler.jsonc')
+    const goodConfig = await readFile(configPath, 'utf8')
+    await writeFile(configPath, '{\n  "name": "mcp-aio-console",\n  "main": "src/worker/index.ts",\n}\n')
+    const noAssets = await call('deploy_plan', {})
+    assert.ok(
+      noAssets.payload.blocked.some((entry: { code: string }) => entry.code === 'NO_ASSETS_DIRECTORY'),
+      `expected NO_ASSETS_DIRECTORY, got ${JSON.stringify(noAssets.payload.blocked)}`,
+    )
+    // The broken file was never committed, so putting the old text back is
+    // enough to leave a clean tree for the next step.
+    await writeFile(configPath, goodConfig)
+
+    // (7) The deploy itself: build, deploy, a history entry, no secret anywhere.
+    const ready = await call('deploy_plan', {})
+    const deployed = await call('deploy_run', {
+      confirm: true,
+      planId: ready.payload.planId,
+      confirmedBy: 'local',
+    })
+    assert.equal(deployed.isError, false, deployed.text.slice(0, 500))
+    assert.equal(deployed.payload.deployed, true)
+    assert.equal(deployed.payload.deploymentId, 'dep_a6_fixture_123')
+    assert.equal(deployed.payload.url, 'https://mcp-aio-test.workers.dev')
+    assert.equal(deployed.payload.confirmedBy, 'local')
+    assert.equal(deployed.payload.build.ok, true)
+    assert.equal(deployed.payload.deploy.ok, true)
+    assert.ok(!deployed.text.includes(token), 'the token must never reach a tool answer')
+    assert.ok(!deployed.text.includes(accountId), 'the account id must never reach a tool answer')
+    assert.ok(!deployed.text.includes(uiToken), 'the UI token must never reach a tool answer')
+    assert.match(deployed.payload.deploy.log, /\[REDACTED/)
+
+    const historyText = await readFile(historyFile, 'utf8')
+    assert.ok(historyText.includes('dep_a6_fixture_123'), 'the deploy is written to the history')
+    assert.ok(!historyText.includes(token), 'the history holds no token')
+    assert.ok(!historyText.includes(accountId), 'the history holds no account id')
+    const historyEntries = historyText.trim().split('\n').map((line) => JSON.parse(line))
+    const lastEntry = historyEntries[historyEntries.length - 1]
+    assert.equal(lastEntry.ok, true)
+    assert.equal(lastEntry.confirmedBy, 'local')
+    assert.equal(lastEntry.version, '0.1.59')
+
+    // (8) No token: the plan says which variable is missing, never its value.
+    delete process.env.CLOUDFLARE_API_TOKEN
+    delete process.env.CLOUDFLARE_ACCOUNT_ID
+    const bareStores = await createUnifiedStores({ ...cfg, deployHistoryFile: join(tempRoot, 'a6-bare-home', 'deployments.jsonl') } as never)
+    const { server: bareServer } = buildMcpServerInstance(bareStores, { enforcePolicyGates: false })
+    const [bareClient, bareTransport] = InMemoryTransport.createLinkedPair()
+    await bareServer.connect(bareTransport)
+    const bare = new Client({ name: 'a6-deploy-bare', version: '0.1.59' })
+    await bare.connect(bareClient)
+    const bareCall = async (name: string, args: Record<string, unknown>) => {
+      const result = (await bare.callTool({ name, arguments: args })) as {
+        content: Array<{ type: string; text?: string }>
+        isError?: boolean
+      }
+      const text = result.content.filter((part) => part.type === 'text').map((part) => part.text ?? '').join('\n')
+      let payload: any = null
+      try {
+        payload = JSON.parse(text)
+      } catch {
+        payload = null
+      }
+      return { payload, text, isError: Boolean(result.isError) }
+    }
+    const barePlan = await bareCall('deploy_plan', {})
+    assert.equal(barePlan.isError, false, barePlan.text.slice(0, 300))
+    const missing = barePlan.payload.blocked.find((entry: { code: string }) => entry.code === 'MISSING_SECRETS')
+    assert.ok(missing, 'a missing secret must block the plan')
+    assert.match(missing.detail, /CLOUDFLARE_API_TOKEN/)
+    assert.equal(barePlan.payload.secrets.CLOUDFLARE_API_TOKEN, false)
+    const bareRun = await bareCall('deploy_run', { confirm: true, planId: barePlan.payload.planId })
+    assert.equal(bareRun.isError, true)
+    assert.equal(bareRun.payload.code, 'CLOUDFLARE_TOKEN_MISSING')
+    assert.match(bareRun.text, /CLOUDFLARE_API_TOKEN/)
+    await bare.close().catch(() => undefined)
+    await bareServer.close().catch(() => undefined)
+    process.env.CLOUDFLARE_API_TOKEN = token
+    process.env.CLOUDFLARE_ACCOUNT_ID = accountId
+
+    // (9) The history against the live site: an older version is "needs a deploy".
+    liveVersion = '0.1.58'
+    const status = await call('deploy_status', { limit: 5 })
+    assert.equal(status.isError, false, status.text.slice(0, 300))
+    assert.ok(status.payload.total >= 1, 'the history has the deploy from step 7')
+    assert.equal(status.payload.live.version, '0.1.58')
+    assert.equal(status.payload.repoVersion, '0.1.59')
+    assert.equal(status.payload.needsDeploy, true)
+    assert.match(status.payload.note, /needs a deploy/)
+    assert.equal(status.payload.deployments[0].deploymentId, 'dep_a6_fixture_123')
+    assert.ok(!status.text.includes(token), 'the status must not leak the token')
+    liveVersion = '0.1.59'
+    const upToDate = await call('deploy_status', { limit: 5 })
+    assert.equal(upToDate.payload.needsDeploy, false, 'the live site already answers the repository version')
+  } finally {
+    process.env.CLOUDFLARE_API_TOKEN = previousSecrets.CLOUDFLARE_API_TOKEN
+    process.env.CLOUDFLARE_ACCOUNT_ID = previousSecrets.CLOUDFLARE_ACCOUNT_ID
+    process.env.AGENV_UI_TOKEN = previousSecrets.AGENV_UI_TOKEN
+    if (previousSecrets.CLOUDFLARE_API_TOKEN === undefined) delete process.env.CLOUDFLARE_API_TOKEN
+    if (previousSecrets.CLOUDFLARE_ACCOUNT_ID === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID
+    if (previousSecrets.AGENV_UI_TOKEN === undefined) delete process.env.AGENV_UI_TOKEN
+    await client.close().catch(() => undefined)
+    await server.close().catch(() => undefined)
+    await new Promise<void>((resolveClose) => liveApi.close(() => resolveClose()))
+    await new Promise<void>((resolveClose) => githubApi.close(() => resolveClose()))
   }
 }

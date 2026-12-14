@@ -2513,3 +2513,57 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 37. Wdrożenia konsoli (`deploy_*`, A6)
+
+Trzy narzędzia w nowej grupie `deploy`: `deploy_plan`, `deploy_run`,
+`deploy_status`. Grupa ma glif `net` z zestawu P8 (bez nowych plików) i celowo
+nie wchodzi do profilu `coding`, żeby ten profil został w limicie 40 narzędzi
+Cursora. Profil `full` widzi je od razu. `deploy_run` jest wpisany w akcję
+nieodwracalną `deploy_run` w rejestrze, więc push i wdrożenie mają tę samą
+zasadę: zgoda operatora albo brak akcji.
+
+`deploy_plan` nic nie zmienia. Czyta gałąź, commit, trzy ostatnie commity,
+czystość drzewa, wersję z `console/package.json`, `src/facts.ts` i
+`src/product.ts` (czy spójne), runy CI dla tego commita (API GitHuba, gdy
+`GITHUB_TOKEN` jest ustawiony), `wrangler.jsonc` (`assets.directory`, a gdy go
+brak — `assetsDirectory` z `deploy.json`, bo plugin Vite Cloudflare zapisuje
+tam folder), obecność sekretów (tylko `true`/`false`, bez wartości) oraz
+`wrangler deploy --dry-run`. Na końcu lista blokad (`DIRTY_TREE`,
+`VERSION_MISMATCH`, `NO_ASSETS_DIRECTORY`, `NO_WRANGLER_CONFIG`,
+`MISSING_SECRETS`, `CI_RED`, `DRY_RUN_FAILED`) i jedno zdanie rekomendacji.
+
+`deploy_run` wymaga `confirm: true` i planu z `deploy_plan`, który ma mniej niż
+10 minut i ten sam commit co `HEAD` (`PLAN_STALE`, `PLAN_COMMIT_MISMATCH`).
+Odmawia przy brudnym drzewie (`DIRTY_TREE` z listą plików) i bez
+`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`. Potem robi `npm run build` w
+`console/` i `wrangler deploy --config <wrangler.jsonc>`. Nigdy nie dodaje
+`--force`, nie kasuje wdrożeń, nie tworzy tagów i nie rusza DNS ani domen.
+Zwraca skrót logu bez sekretów, identyfikator wdrożenia i URL, a wynik dopisuje
+do historii wdrożeń w `AGENT_ENV_HOME/deployments.jsonl`.
+
+`deploy_status` czyta historię (czas, commit, wersja, wynik, URL, kto
+potwierdził: `local` albo `agent`) i porównuje ją z wersją, którą teraz
+odpowiada `https://mcp.zielu.uk` (`/api/health`, dalej treść strony). Gdy w górze
+jest starsza wersja niż w repo, zwraca `needsDeploy: true` i zdanie
+„needs a deploy”.
+
+Sekrety czytamy tylko ze środowiska: `CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_ACCOUNT_ID`, `AGENV_UI_TOKEN`. W odpowiedziach, w logu i w historii
+widać wyłącznie informację, czy zmienna jest ustawiona; wartości są maskowane
+tak jak reszta repo, a proces `wrangler` dostaje je w środowisku, nie w linii
+poleceń. Zmienne sterujące: `AGENT_ENV_DEPLOY_URL`,
+`AGENT_ENV_DEPLOYMENTS_FILE`, `AGENT_ENV_WRANGLER_CONFIG`,
+`AGENT_ENV_WRANGLER_CMD`, `AGENT_ENV_DEPLOY_REPO_ROOT`,
+`AGENT_ENV_DEPLOY_PLAN_TTL_MS`.
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```

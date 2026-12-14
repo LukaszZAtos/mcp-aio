@@ -312,8 +312,8 @@ export const CONSOLE_SHOTS: ConsoleShot[] = [
   },
   {
     file: 'console-catalog.png',
-    alt: 'Catalogue and bridge: 361 registered tools in 48 groups, a search field and group and policy filters, a tool list with each tool’s group and schema cost, and the memory_set call form with its JSON input schema.',
-    caption: 'Catalogue and bridge: 361 tools in 48 groups with group, policy and schema cost, next to the memory_set schema and call form.',
+    alt: 'Catalogue and bridge: 364 registered tools in 49 groups, a search field and group and policy filters, a tool list with each tool’s group and schema cost, and the memory_set call form with its JSON input schema.',
+    caption: 'Catalogue and bridge: 364 tools in 49 groups with group, policy and schema cost, next to the memory_set schema and call form.',
     w: 2880,
     h: 1800,
   },

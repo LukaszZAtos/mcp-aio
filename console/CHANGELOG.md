@@ -3,6 +3,45 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.59 - 2026-12-14
+
+### Deploys with a plan and a confirmation (A6)
+
+Three tools in a new `deploy` group ship the console to Cloudflare Workers. The
+group has the `net` glyph the P8 set already ships, and it stays out of the
+coding profile so that profile keeps its 40-tool ceiling.
+
+`deploy_plan` is read-only: the branch and commit, the last three commits, a
+clean working tree, the version in `console/package.json`, `src/facts.ts` and
+`src/product.ts` and whether the three agree, the CI runs for this commit, the
+assets folder in `wrangler.jsonc` (or `assetsDirectory` in `deploy.json`), which
+of the three deploy secrets are set (a name and `true`/`false`, never a value),
+and `wrangler deploy --dry-run`. It ends with the blocks and one sentence.
+
+`deploy_run` needs `confirm: true` and a plan under ten minutes old for the same
+commit. It refuses a dirty tree with the file list, refuses without
+`CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID`, runs `npm run build` in
+`console/`, then `wrangler deploy`. It never passes `--force`, never deletes a
+deployment and never touches DNS or domains. The answer holds a redacted log,
+the deployment id and the URL, and the result is appended to
+`$AGENT_ENV_HOME/deployments.jsonl`.
+
+`deploy_status` reads that history and compares it with the version the live
+site answers now; when the repository is ahead it says "needs a deploy".
+
+The three secrets come from the environment only. The wrangler process receives
+them in its environment, never on a command line, and every answer, error and
+history line passes through the same redaction as the rest of the repository.
+The stable error codes (`CONFIRM_REQUIRED`, `PLAN_REQUIRED`, `PLAN_STALE`,
+`PLAN_COMMIT_MISMATCH`, `DIRTY_TREE`, `CLOUDFLARE_TOKEN_MISSING`,
+`CLOUDFLARE_ACCOUNT_MISSING`, `NO_ASSETS_DIRECTORY`, `BUILD_FAILED`,
+`DEPLOY_FAILED`) get a PL/EN/DE label on the console error card.
+
+Nine new cases in the suite cover a clean and a dirty tree, a plan with and
+without secrets, a missing `confirm`, a stale plan, a moved commit, a wrangler
+file without an assets folder, a full build and deploy against a stand-in
+wrangler, and the history against a newer repository.
+
 ## 0.1.58 - 2026-12-14
 
 ### Pull requests without leaving MCP (A5)

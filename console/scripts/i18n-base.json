@@ -1790,11 +1790,6 @@
     "en": "This branch is protected. A pull request comes from a working branch."
   },
   {
-    "key": "error.pr.confirm_required",
-    "pl": "To narzędzie robi commit i push. Dodaj confirm: true.",
-    "en": "This tool commits and pushes. Add confirm: true."
-  },
-  {
     "key": "error.pr.blocked_files",
     "pl": "Zmiana zawiera plik, którego nie wolno commitować: sekret, klucz lub duże binarium.",
     "en": "The change holds a file that must not be committed: a secret, a key or a big binary."
@@ -1813,5 +1808,55 @@
     "key": "error.pr.no_remote",
     "pl": "Brak zdalnego origin albo origin nie jest repozytorium GitHub.",
     "en": "No origin remote, or origin is not a GitHub repository."
+  },
+  {
+    "key": "error.tool.confirm_required",
+    "pl": "To narzędzie zmienia stan poza serwerem. Dodaj confirm: true.",
+    "en": "This tool changes something outside the server. Add confirm: true."
+  },
+  {
+    "key": "error.deploy.plan_required",
+    "pl": "Brak planu. Najpierw wywołaj deploy_plan.",
+    "en": "No plan yet. Call deploy_plan first."
+  },
+  {
+    "key": "error.deploy.plan_stale",
+    "pl": "Plan jest starszy niż 10 minut. Zrób go ponownie.",
+    "en": "The plan is older than 10 minutes. Make it again."
+  },
+  {
+    "key": "error.deploy.plan_commit_mismatch",
+    "pl": "Plan dotyczy innego commita niż HEAD. Zrób go ponownie.",
+    "en": "The plan is for a different commit than HEAD. Make it again."
+  },
+  {
+    "key": "error.deploy.dirty_tree",
+    "pl": "Drzewo robocze nie jest czyste. Zacommituj zmiany albo je odłóż.",
+    "en": "The working tree is dirty. Commit the change or stash it."
+  },
+  {
+    "key": "error.deploy.cloudflare_token_missing",
+    "pl": "Brak tokenu Cloudflare. Ustaw CLOUDFLARE_API_TOKEN w środowisku serwera.",
+    "en": "No Cloudflare token. Set CLOUDFLARE_API_TOKEN in the server environment."
+  },
+  {
+    "key": "error.deploy.cloudflare_account_missing",
+    "pl": "Brak identyfikatora konta. Ustaw CLOUDFLARE_ACCOUNT_ID w środowisku serwera.",
+    "en": "No account id. Set CLOUDFLARE_ACCOUNT_ID in the server environment."
+  },
+  {
+    "key": "error.deploy.no_assets_directory",
+    "pl": "wrangler.jsonc nie ma folderu z plikami strony (assets.directory).",
+    "en": "wrangler.jsonc has no folder with the page files (assets.directory)."
+  },
+  {
+    "key": "error.deploy.build_failed",
+    "pl": "Build konsoli nie powiódł się. Sprawdź log i napraw błąd.",
+    "en": "The console build failed. Read the log and fix the error."
+  },
+  {
+    "key": "error.deploy.deploy_failed",
+    "pl": "Wdrożenie nie powiodło się. Sprawdź log wranglera.",
+    "en": "The deploy failed. Read the wrangler log."
   }
 ]

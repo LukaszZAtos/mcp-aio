@@ -137,7 +137,9 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
     consentTtlMs: 30 * MINUTE,
     fourEyes: false,
     dryRun: false,
-    tools: ['app_deploy', 'app_remove', 'pages_deploy', 'pages_delete'],
+    // `deploy_run` ships the console to Cloudflare; it is the same act as an
+    // application deploy and needs the operator's consent too.
+    tools: ['app_deploy', 'app_remove', 'pages_deploy', 'pages_delete', 'deploy_run'],
     commandPatterns: [
       '\\b(?:wrangler|vercel|netlify|flyctl|heroku)\\b[^|;&\\n]*\\b(?:deploy|publish|release|promote)\\b',
       '\\bdocker\\s+push\\b',

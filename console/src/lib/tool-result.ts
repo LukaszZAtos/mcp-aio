@@ -44,12 +44,23 @@ export function parseToolError(output: string | null | undefined): ToolErrorView
 const ERROR_NOTES: Record<string, CatalogKey> = {
   GITHUB_TOKEN_MISSING: 'error.pr.github_token_missing',
   PROTECTED_BRANCH: 'error.pr.protected_branch',
-  CONFIRM_REQUIRED: 'error.pr.confirm_required',
+  CONFIRM_REQUIRED: 'error.tool.confirm_required',
   BLOCKED_FILES: 'error.pr.blocked_files',
   PUSH_FAILED: 'error.pr.push_failed',
   PR_NOT_FOUND: 'error.pr.not_found',
   NO_REMOTE: 'error.pr.no_remote',
   NO_GITHUB_REMOTE: 'error.pr.no_remote',
+  // Roadmap A6: the deploy refusals.
+  PLAN_REQUIRED: 'error.deploy.plan_required',
+  PLAN_STALE: 'error.deploy.plan_stale',
+  PLAN_COMMIT_MISMATCH: 'error.deploy.plan_commit_mismatch',
+  DIRTY_TREE: 'error.deploy.dirty_tree',
+  CLOUDFLARE_TOKEN_MISSING: 'error.deploy.cloudflare_token_missing',
+  CLOUDFLARE_ACCOUNT_MISSING: 'error.deploy.cloudflare_account_missing',
+  NO_ASSETS_DIRECTORY: 'error.deploy.no_assets_directory',
+  BUILD_FAILED: 'error.deploy.build_failed',
+  DEPLOY_FAILED: 'error.deploy.deploy_failed',
+  NO_WRANGLER_CONFIG: 'error.deploy.no_assets_directory',
 }
 
 export function toolErrorCodeNote(code: string): string | null {

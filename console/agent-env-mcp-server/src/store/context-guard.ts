@@ -99,6 +99,11 @@ const CACHE_EXEMPT_TOOLS = new Set([
   'goal_resume_brief',
   'artifact_read',
   'artifact_grep',
+  // These report the state of a tree, a zone or a site at this moment; a cached
+  // copy would say "clean" right after a write. Roadmap A5 and A6.
+  'pr_prepare',
+  'deploy_plan',
+  'deploy_status',
 ])
 
 function canonicalizeValue(value: unknown): unknown {

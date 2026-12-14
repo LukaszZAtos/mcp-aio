@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (361 Tools Across 48 Groups)](#3-mcp-tool-catalog-361-tools-across-48-groups)
+3. [MCP Tool Catalog (364 Tools Across 49 Groups)](#3-mcp-tool-catalog-364-tools-across-49-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -98,7 +98,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (361 Tools Across 48 Groups)
+## 3. MCP Tool Catalog (364 Tools Across 49 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -118,6 +118,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `sandbox` | `sandbox_create`, `sandbox_list`, `sandbox_run`, `sandbox_vm_eval`, `sandbox_destroy`, `sandbox_exec`, `sandbox_info`, `sandbox_policy`, `sandbox_reset` | Isolated execution sandboxes (directory or container backend, egress allowlist, enforced limits, per-run secrets) (`shell: false`, zero-I/O V8 `node:vm`, scrubbed env, network blocking) |
 | `git` | `git_status`, `git_diff`, `git_log`, `git_branch`, `git_commit` | Safe repository inspection and commit tooling via `execFile` |
 | `pr` | `pr_prepare`, `pr_create`, `pr_status`, `pr_checks` | One branch to a pull request: a proposal and a secret scan, a guarded commit and push, then the review state and the checks |
+| `deploy` | `deploy_plan`, `deploy_run`, `deploy_status` | One console deploy: a read-only plan with the CI runs, the versions and a wrangler dry run, a guarded build and deploy behind `confirm: true` and a fresh plan, then the history and the live version |
 | `test` | `test_detect`, `test_run`, `test_failures`, `test_rerun_failed` | Test runner detection (vitest, jest, `node --test`, the project's own script, pytest, go, cargo) and structured results: counts, one entry per failure with file, line and message, a timeout, and a rerun of only the failures |
 | `trajectory` | `trace_mine`, `skill_candidate`, `skill_candidate_list`, `skill_candidate_accept`, `skill_usage` | Compile a trajectory into a skill: `trace_mine` finds short tool paths that repeat in the trace log and ended `ok`, with the trace ids as proof; `skill_candidate` re-reads the log for a given sequence and writes a candidate (name, description, numbered steps, when to use it, SKILL.md body, evidence) or refuses with `insufficient_evidence`; `skill_candidate_accept` activates it through the same gate as `skill_promote`; `skill_usage` counts the ledger entries that name the skill and reports calls, wins, losses, success rate, Wilson bound and the split by version |
 | `evaluation` | `golden_task_list`, `golden_task_save`, `eval_run`, `eval_compare`, `eval_schedule` | Golden tasks as files: a task names a prompt, the command that proves it, the expected exit code, an optional stdout fragment, a timeout and a scope (skill, version, model). `eval_run` executes the tasks for real and reports per task `passed`, `durationMs` and a detail, plus `total`, `passed`, `failed`, `passRate`, duration and p95; it stores the run in `$AGENT_ENV_HOME/golden/runs.jsonl` and writes an outcome ledger entry with `source: "eval"`, which is the proof the promotion gate reads. `eval_compare` shows two versions side by side, the difference in points, the tasks that changed verdict, the run history and a `regression` verdict above 3 points. `eval_schedule` stores the nightly window; the server's background tick runs it when it is due |
@@ -367,7 +368,7 @@ npm run lint
 npm run build
 ```
 
-All 85 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 86 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 

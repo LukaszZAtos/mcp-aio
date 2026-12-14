@@ -113,6 +113,13 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     tools: ['pr_prepare', 'pr_create', 'pr_status', 'pr_checks'],
   },
   {
+    // Roadmap A6: plan, run and read the console deployment. The group is
+    // separate from `cloudflare` (Pages) and from `git`, and it stays out of the
+    // coding profile so that profile keeps its 40-tool ceiling.
+    group: 'deploy',
+    tools: ['deploy_plan', 'deploy_run', 'deploy_status'],
+  },
+  {
     group: 'test',
     tools: ['test_detect', 'test_run', 'test_failures', 'test_rerun_failed'],
   },

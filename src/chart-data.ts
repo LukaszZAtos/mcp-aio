@@ -40,6 +40,7 @@ export const GROUP_COUNTS: GroupCount[] = [
   { group: 'tasks', tools: 4 },
   { group: 'test', tools: 4 },
   { group: 'agent_self', tools: 3 },
+  { group: 'deploy', tools: 3 },
   { group: 'graph', tools: 3 },
   { group: 'handovers', tools: 3 },
   { group: 'outcomes', tools: 3 },

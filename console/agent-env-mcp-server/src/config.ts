@@ -88,6 +88,12 @@ export interface Config {
   guardConfigFile?: string
   browserSessionTtlMs: number
   maxBrowserSessions: number
+  deployRepoRoot?: string
+  deployHistoryFile: string
+  deployUrl: string
+  deployWranglerConfig?: string
+  deployWranglerCommand: string
+  deployPlanTtlMs: number
   cloudflareApiBase: string
   cloudflareApiToken: string
   cloudflareAccountId: string
@@ -205,6 +211,14 @@ export const config: Config = {
   guardConfigFile: resolve(process.env.AGENT_ENV_GUARD_CONFIG_FILE?.trim() || join(home, 'context-guard.json')),
   browserSessionTtlMs: intEnv('AGENT_ENV_BROWSER_SESSION_TTL_MS', 10 * 60_000),
   maxBrowserSessions: intEnv('AGENT_ENV_MAX_BROWSER_SESSIONS', 4),
+  // Roadmap A6: where the console is deployed, what it is deployed from and
+  // where the deploy history lives. Every value is a path or a name; no secret.
+  deployRepoRoot: process.env.AGENT_ENV_DEPLOY_REPO_ROOT?.trim() || undefined,
+  deployHistoryFile: resolve(process.env.AGENT_ENV_DEPLOYMENTS_FILE?.trim() || join(home, 'deployments.jsonl')),
+  deployUrl: (process.env.AGENT_ENV_DEPLOY_URL?.trim() || 'https://mcp.zielu.uk').replace(/\/+$/, ''),
+  deployWranglerConfig: process.env.AGENT_ENV_WRANGLER_CONFIG?.trim() || undefined,
+  deployWranglerCommand: process.env.AGENT_ENV_WRANGLER_CMD?.trim() || 'npx --no-install wrangler',
+  deployPlanTtlMs: intEnv('AGENT_ENV_DEPLOY_PLAN_TTL_MS', 10 * 60_000),
   cloudflareApiBase: process.env.CLOUDFLARE_API_BASE?.trim() || 'https://api.cloudflare.com/client/v4',
   cloudflareApiToken: process.env.CLOUDFLARE_API_TOKEN?.trim() || '',
   cloudflareAccountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '',
