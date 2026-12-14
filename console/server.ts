@@ -1567,6 +1567,11 @@ export async function createMcpAioApp(
           recentTracesByTool.set(ev.tool, bucket)
         }
       }
+      // Roadmap P8: a tool belongs to the first group that lists it.
+      const toolGroupByName = new Map<string, string>()
+      for (const entry of TOOL_GROUPS) {
+        for (const toolName of entry.tools) if (!toolGroupByName.has(toolName)) toolGroupByName.set(toolName, entry.group)
+      }
       const policyMap = new Map<string, { action: string; riskLevel: string }>()
       for (const t of tools) {
         const evalRes = await stores.policies.evaluateToolCall(t.name, {})
@@ -1584,6 +1589,10 @@ export async function createMcpAioApp(
           return {
             name: t.name,
             title: t.title ?? t.name,
+            // Roadmap P8: the catalogue shows the group glyph and the title the
+            // tool advertises, so the console reads the same fields a client does.
+            icons: (t as { icons?: unknown }).icons ?? [],
+            group: toolGroupByName.get(t.name) ?? 'system',
             description: descText,
             originalDescription: healedDoc?.originalDescription ?? null,
             isHealed: Boolean(healedDoc),

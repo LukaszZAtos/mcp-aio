@@ -13647,13 +13647,14 @@ async function runTests(): Promise<void> {
     await runProductMetricsSuite(tempRoot)
     await runConsoleLayoutSuite()
     await runBlockerSuite(tempRoot)
+    await runToolMetadataSuite(tempRoot)
     const agentControlSuites = await import('./agent-control-suite.js')
     await agentControlSuites.runAgentRegistryStoreSuite(tempRoot)
     await agentControlSuites.runAgentControlToolsSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlRestSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlViewSuite(tempRoot)
 
-    process.stdout.write('ALL 83 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 84 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -23742,4 +23743,266 @@ async function runI18nSuite(): Promise<void> {
   process.stdout.write(
     `ok   i18n: Polish left in ${Object.keys(counts).length} of ${sources.size} source files, ${total} letters (backlog ${backlog.total})\n`,
   )
+}
+
+async function runToolMetadataSuite(tempRoot: string): Promise<void> {
+  // Roadmap P8: every name from `tools/list` follows the 2026-07-28 rule, every
+  // tool carries a short title and the icons of its group, `x-mcp-header` sits
+  // only on a primitive that a client may also send as a header, the 2025 era
+  // sees none of the new fields, an old name still reaches its tool, and the
+  // console catalogue returns `title` and `icons`.
+  const { createMcpAioApp } = await import('../server.js')
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const metadata = await import('../agent-env-mcp-server/src/lib/tool-metadata.js')
+
+  const home = join(tempRoot, 'p8-tool-metadata')
+  await mkdir(home, { recursive: true })
+  const stores = await createUnifiedStores(testConfig(home))
+
+  const listWith = async (
+    era: boolean,
+  ): Promise<Array<Record<string, any>>> => {
+    const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false, requestIsModern: era })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: `p8-${era ? 'modern' : 'legacy'}-client`, version: '0.1.57' })
+    await client.connect(clientTransport)
+    try {
+      const { tools } = await client.listTools()
+      return tools as unknown as Array<Record<string, any>>
+    } finally {
+      await client.close().catch(() => undefined)
+      await server.close().catch(() => undefined)
+    }
+  }
+
+  // (1) Every name the server lists obeys the rule, and no two names collide.
+  const modern = await listWith(true)
+  assert.ok(modern.length >= 300, `expected the whole catalogue, got ${modern.length}`)
+  const names = modern.map((tool) => tool.name as string)
+  const audit = metadata.auditToolNames(names)
+  assert.equal(audit.rows.filter((row) => !row.valid).length, 0, 'every listed name must pass the 2026-07-28 rule')
+  for (const row of audit.rows) {
+    assert.ok(row.length >= 1 && row.length <= 128, `${row.name} must be 1..128 chars`)
+    assert.match(row.name, /^[A-Za-z0-9_.-]+$/, `${row.name} must use only A-Z a-z 0-9 _ - .`)
+  }
+  assert.equal(new Set(names).size, names.length, 'tool names must be unique')
+
+  // (2) Every tool has a short title that is not the technical name.
+  for (const tool of modern) {
+    assert.ok(typeof tool.title === 'string' && tool.title.trim().length > 0, `${tool.name} needs a title`)
+    assert.notEqual(tool.title, tool.name, `${tool.name} must show a human title, not the name`)
+    // A title written before this release may be a whole sentence; the UI shows
+    // it on one line with a tooltip, so only an absurd length fails here.
+    assert.ok(tool.title.length <= 200, `${tool.name} title must stay readable`)
+  }
+
+  // (3) The icons have the declared shape, and the group icon is a real PNG or SVG URL.
+  const iconSources = new Set<string>()
+  for (const tool of modern) {
+    const icons = tool.icons as Array<{ src?: string; mimeType?: string; sizes?: string[] }> | undefined
+    assert.ok(Array.isArray(icons) && icons.length === 3, `${tool.name} must carry three icons`)
+    for (const icon of icons!) {
+      assert.equal(typeof icon.src, 'string')
+      assert.match(icon.src!, /^https:\/\//, `${tool.name} icon src must be an absolute URL`)
+      if (icon.mimeType === 'image/png') {
+        assert.ok(icon.sizes?.length === 1, `${tool.name} PNG must name one size`)
+        assert.match(icon.sizes![0]!, /^\d+x\d+$/)
+        assert.ok(['48x48', '96x96'].includes(icon.sizes![0]!), `${tool.name} PNG size must be 48 or 96`)
+      } else {
+        assert.equal(icon.mimeType, 'image/svg+xml')
+        assert.deepEqual(icon.sizes, ['any'])
+      }
+      iconSources.add(icon.src!)
+    }
+  }
+
+  // (4) `x-mcp-header` only where a primitive can also be a routing header.
+  const declaredTools: string[] = []
+  for (const tool of modern) {
+    const schema = tool.inputSchema as Record<string, unknown>
+    const issues = metadata.validateHeaderDeclarations(schema, tool.name)
+    assert.deepEqual(issues, [], `declarations of ${tool.name} must satisfy the spec`)
+    const properties = (schema.properties ?? {}) as Record<string, Record<string, unknown>>
+    const withHeader = Object.entries(properties).filter(([, node]) => node && 'x-mcp-header' in node)
+    if (withHeader.length === 0) continue
+    declaredTools.push(tool.name)
+    const headers = new Set<string>()
+    for (const [param, node] of withHeader) {
+      assert.ok(['string', 'integer', 'boolean'].includes(String(node.type)), `${tool.name}.${param} must be a primitive`)
+      assert.ok(!/(password|secret|token|key|credential|email)/i.test(param), `${tool.name}.${param} must not be sensitive`)
+      const header = String(node['x-mcp-header'])
+      assert.match(header, /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/, `${tool.name}.${param} header must be an HTTP token`)
+      assert.ok(!headers.has(header.toLowerCase()), `${tool.name} must not declare one header twice`)
+      headers.add(header.toLowerCase())
+    }
+  }
+  assert.deepEqual(
+    declaredTools.sort(),
+    Object.keys(metadata.HEADER_PARAMS).sort(),
+    'only the planned tools declare a routing header',
+  )
+  assert.ok(declaredTools.length <= 10, 'at most ten tools may declare a routing header')
+
+  // (5) The 2025 era keeps the listing it had: no icons, no routing header.
+  const legacy = await listWith(false)
+  assert.equal(legacy.length, modern.length, 'both eras list the same tools')
+  for (const tool of legacy) {
+    assert.equal(tool.icons, undefined, `${tool.name} must not carry icons on the 2025 era`)
+    const schemaText = JSON.stringify(tool.inputSchema)
+    assert.ok(!schemaText.includes('x-mcp-header'), `${tool.name} must not carry x-mcp-header on the 2025 era`)
+  }
+
+  // (6) An old name still runs the tool through `tools/call`, and the log says so.
+  const previousAliases = process.env.AGENT_ENV_TOOL_ALIASES
+  process.env.AGENT_ENV_TOOL_ALIASES = 'workflow_list_v0=workflow_list'
+  const logged: string[] = []
+  const originalWrite = process.stderr.write.bind(process.stderr)
+  const patchedWrite = ((chunk: unknown, ...rest: unknown[]): boolean => {
+    logged.push(String(chunk))
+    return (originalWrite as unknown as (...args: unknown[]) => boolean)(chunk, ...rest)
+  }) as unknown as typeof process.stderr.write
+  ;(process.stderr as unknown as { write: typeof process.stderr.write }).write = patchedWrite
+  try {
+    const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false, requestIsModern: true })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'p8-alias-client', version: '0.1.57' })
+    await client.connect(clientTransport)
+    try {
+      const result = await client.callTool({ name: 'workflow_list_v0', arguments: {} })
+      const text = (result.content as Array<{ type: string; text?: string }>)
+        .filter((part) => part.type === 'text')
+        .map((part) => part.text ?? '')
+        .join('\n')
+      assert.ok(!/not found|is not available/i.test(text), `the alias must reach the tool, got: ${text.slice(0, 200)}`)
+      assert.equal(Boolean((result as { isError?: boolean }).isError), false, 'the alias call must succeed')
+      assert.ok(
+        logged.some((line) => line.includes('tool alias: "workflow_list_v0"') && line.includes('workflow_list')),
+        'the alias warning must name both names',
+      )
+      const listed = await client.listTools()
+      assert.ok(
+        !listed.tools.some((tool) => tool.name === 'workflow_list_v0'),
+        'the old name must not appear in tools/list',
+      )
+    } finally {
+      await client.close().catch(() => undefined)
+      await server.close().catch(() => undefined)
+    }
+  } finally {
+    ;(process.stderr as unknown as { write: typeof process.stderr.write }).write = originalWrite
+    if (previousAliases === undefined) delete process.env.AGENT_ENV_TOOL_ALIASES
+    else process.env.AGENT_ENV_TOOL_ALIASES = previousAliases
+  }
+
+  // (7) Every icon the server names is a real file, served with 200 and the
+  // right content type. The directory is the one the build copies to `dist`.
+  {
+    const iconsRoot = new URL('../public/icons/', import.meta.url).pathname
+    const { createServer: createStaticServer } = await import('node:http')
+    const { readFile: readIcon } = await import('node:fs/promises')
+    const staticServer = createStaticServer(async (req, res) => {
+      const path = (req.url ?? '/').split('?')[0] ?? '/'
+      await readIcon(join(iconsRoot, path.replace(/^\/icons\//, '')))
+        .then((body) => {
+          res.writeHead(200, {
+            'Content-Type': path.endsWith('.svg') ? 'image/svg+xml' : 'image/png',
+            'Content-Length': String(body.byteLength),
+          })
+          res.end(body)
+        })
+        .catch(() => {
+          res.writeHead(404)
+          res.end('missing')
+        })
+    })
+    await new Promise<void>((resolveListen) => staticServer.listen(0, '127.0.0.1', () => resolveListen()))
+    const address = staticServer.address()
+    assert.ok(address && typeof address === 'object')
+    const iconBase = `http://127.0.0.1:${address.port}`
+    try {
+      const serverIcons = metadata.serverIcons()
+      assert.equal(serverIcons.filter((icon) => icon.theme === 'light').length, 3, 'the light server icon is declared')
+      assert.equal(serverIcons.filter((icon) => icon.theme === 'dark').length, 3, 'the dark server icon is declared')
+      const urls = [...iconSources, ...serverIcons.map((icon) => icon.src)]
+      assert.ok(urls.length >= 30, 'the set covers the group glyphs and the server marks')
+      for (const url of urls) {
+        const path = new URL(url).pathname
+        const res = await fetch(`${iconBase}${path}`)
+        assert.equal(res.status, 200, `${path} must answer 200`)
+        const body = Buffer.from(await res.arrayBuffer())
+        if (path.endsWith('.png')) {
+          assert.deepEqual([...body.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], `${path} must be a PNG`)
+          const width = body.readUInt32BE(16)
+          const height = body.readUInt32BE(20)
+          assert.equal(width, height, `${path} must be square`)
+          assert.ok([48, 96].includes(width), `${path} must be 48 or 96 px`)
+        } else {
+          assert.match(body.toString('utf8', 0, 200), /<svg[^>]*viewBox="0 0 48 48"/, `${path} must be an SVG`)
+        }
+      }
+    } finally {
+      await new Promise<void>((resolveClose) => staticServer.close(() => resolveClose()))
+    }
+  }
+
+  // (7b) Without icons the row keeps its shape: the group initials stand in.
+  {
+    const React = await import('react')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { ToolGroupIcon } = await import('../src/components/ToolGroupIcon.js')
+    const fallback = renderToStaticMarkup(React.createElement(ToolGroupIcon, { group: 'optimization_journal' }))
+    assert.match(fallback, />OP<\/span>/, 'a tool without icons must show the group initials')
+    const withIcon = renderToStaticMarkup(
+      React.createElement(ToolGroupIcon, {
+        icons: [{ src: 'https://mcp-aio.freebuff.site/icons/group-code-48.png', mimeType: 'image/png', sizes: ['48x48'] }],
+        group: 'files',
+      }),
+    )
+    assert.match(withIcon, /src="\/icons\/group-code-48\.png"/, 'the console reads the icon from its own path')
+    assert.match(withIcon, /alt=""/, 'the glyph is decorative')
+  }
+
+  // (8) The console catalogue carries the new fields.
+  {
+    const consoleHome = join(tempRoot, 'p8-console')
+    const { app, stopBackground } = await createMcpAioApp(testConfig(consoleHome), { disableScheduler: true })
+    const srv = app.listen(0, '127.0.0.1')
+    await new Promise<void>((resolveListen) => srv.once('listening', () => resolveListen()))
+    const address = srv.address()
+    assert.ok(address && typeof address === 'object')
+    const base = `http://127.0.0.1:${address.port}`
+    try {
+      const claimRes = await fetch(`${base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'suite-p8-tool-metadata' }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const catalogRes = await fetch(`${base}/api/tools/catalog`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      })
+      assert.equal(catalogRes.status, 200)
+      const catalog = (await catalogRes.json()) as {
+        tools: Array<{ name: string; title?: string; group?: string; icons?: Array<{ src?: string; mimeType?: string }> }>
+      }
+      assert.ok(catalog.tools.length >= 300, `the catalogue must list the tools, got ${catalog.tools.length}`)
+      const sample = catalog.tools.find((tool) => tool.name === 'tool_search')
+      assert.ok(sample, 'tool_search must be in the catalogue')
+      assert.ok(sample!.title && sample!.title !== sample!.name, 'the catalogue returns a human title')
+      assert.equal(sample!.group, 'sources', 'the catalogue names the group')
+      assert.ok(Array.isArray(sample!.icons) && sample!.icons!.length === 3, 'the catalogue returns the icons')
+      const missing = catalog.tools.filter((tool) => !tool.icons || tool.icons.length === 0).map((tool) => tool.name)
+      assert.deepEqual(missing, [], 'every catalogue row carries its group icon')
+      process.stdout.write(`ok   P8 tool metadata: ${catalog.tools.length} names valid, 9 routing headers, icons served\n`)
+    } finally {
+      await stopBackground()
+      srv.closeAllConnections?.()
+      await new Promise<void>((resolveClose) => srv.close(() => resolveClose()))
+    }
+  }
 }

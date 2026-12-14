@@ -16,6 +16,10 @@ export interface RegisteredToolCatalogEntry {
   title: string
   description: string
   inputSchema?: Record<string, unknown>
+  /** Roadmap P8: the icon set of this tool's group, absent on the 2025 era. */
+  icons?: Array<{ src: string; mimeType?: string; sizes?: string[]; theme?: 'light' | 'dark' }>
+  /** Roadmap P8: the group this tool belongs to, the key behind the icon. */
+  group?: string
 }
 
 export function registerSourceTools(

@@ -320,14 +320,34 @@ const STRINGS_SOURCE = `(() => {
     return style.visibility !== 'hidden' && style.display !== 'none' && style.opacity !== '0'
   }
   const out = []
+  // Text the server sends (a tool title, a tool description) is data, not
+  // interface copy: it stays English in every language by contract, so a word
+  // it shares with Polish must not read as a leak. Such a subtree is marked
+  // with data-i18n-skip and left out of both the text and the attributes.
+  const skipped = (element) => Boolean(element && element.closest('[data-i18n-skip]'))
   for (const element of Array.from(document.body.querySelectorAll('[aria-label],[title],[placeholder],[alt]'))) {
-    if (!visible(element)) continue
+    if (!visible(element) || skipped(element)) continue
     for (const name of ['aria-label', 'title', 'placeholder', 'alt']) {
       const value = element.getAttribute(name)
       if (value && value.trim()) out.push(name + ': ' + value)
     }
   }
-  return { text: document.body.innerText, attributes: out.join('\\n') }
+  const parts = []
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    const parent = node.parentElement
+    if (!parent || skipped(parent) || !visible(parent)) continue
+    // innerText never reads a script or a style body; the walker must skip them too.
+    if (parent.closest('script,style,noscript,template')) continue
+    // A select renders only the chosen option, so the rest of its text is not
+    // on screen either.
+    if (parent.closest('option,optgroup,datalist')) continue
+    // A textarea paints its value, never the text node inside it.
+    if (parent.closest('textarea')) continue
+    if (node.textContent && node.textContent.trim()) parts.push(node.textContent.trim())
+  }
+  return { text: parts.join('\\n'), attributes: out.join('\\n') }
 })()`
 
 interface PageMeasurement {

@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ContextGuardArtifactsPanel } from '../components/ContextGuardArtifactsPanel'
 import { McpPluginScaffolderPanel } from '../components/McpPluginScaffolderPanel'
 import { McpValueBoosterPanel } from '../components/McpValueBoosterPanel'
+import { ToolGroupIcon } from '../components/ToolGroupIcon'
 import {
   extractArtifactIdsFromText,
   TechnicalEvidenceModal,
@@ -968,6 +969,8 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                     <button
                       key={tool.name}
                       type="button"
+                      data-tool-row={tool.name}
+                      data-tool-title={tool.title || tool.name}
                       onClick={() => {
                         setSelectedToolName(tool.name)
                         setArgsJson(buildTemplateFromSchema(tool.inputSchema, true))
@@ -981,7 +984,21 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-semibold truncate">{tool.name}</span>
+                        <span className="flex items-center gap-2 min-w-0">
+                          <ToolGroupIcon icons={tool.icons} group={tool.group ?? grp} />
+                          <span className="min-w-0">
+                            {/* Roadmap P8: the title is the label a person reads;
+                                the technical name stays under it in mono. */}
+                            <span
+                              data-i18n-skip="tool-title"
+                              className="block text-xs font-semibold truncate"
+                              title={tool.title || tool.name}
+                            >
+                              {tool.title || tool.name}
+                            </span>
+                            <span className="block text-[11px] font-mono text-muted-ink truncate">{tool.name}</span>
+                          </span>
+                        </span>
                         {hasStructuredOutput(tool) ? (
                           <span
                             title={tool.name}
@@ -1024,7 +1041,11 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                 <div className="pb-3 border-b border-line flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-mono font-semibold">{selectedTool.name}</h3>
+                      <ToolGroupIcon icons={selectedTool.icons} group={selectedTool.group ?? toolGroupMap.get(selectedTool.name)} size={30} />
+                      <h3 data-i18n-skip="tool-title" className="text-sm font-semibold">
+                        {selectedTool.title || selectedTool.name}
+                      </h3>
+                      <span className="text-xs font-mono text-muted-ink">{selectedTool.name}</span>
                       <button
                         type="button"
                         onClick={() => void handleCopyText('tool_name', selectedTool.name)}

@@ -3,6 +3,52 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.57 - 2026-12-14
+
+### Tool hygiene, icons and `x-mcp-header`
+
+Every name in `tools/list` now passes the 2026-07-28 rule: 1-128 characters,
+only `A-Z a-z 0-9 _ - .`, unique. The audit ran on all 357 tools and found no
+violation, so no tool was renamed and no client has to change. The audit is a
+script (`scripts/tool-name-audit.mts`) and a test that fails as soon as a name
+breaks a hard rule. A future rename can keep the old name alive through
+`AGENT_ENV_TOOL_ALIASES="old=new"`: `tools/call` rewrites the name, logs both
+sides and `tools/list` shows only the new one.
+
+Every tool advertises a `title` (a missing one is built from the name) and
+three icons of its group - PNG 48x48, PNG 96x96 and SVG - served from
+`PUBLIC_BASE_URL/icons/`. The server itself carries a light and a dark mark.
+The whole set is 39 KB on disk, uses the console palette and maps the 47 groups
+onto 12 glyphs.
+
+Nine tools declare `x-mcp-header` on a parameter that suits routing and is not
+sensitive: `tool_search.group`, `tool_dispatch.tool`, `trace_query.tool`,
+`trace_analyze.tool`, `artifact_list.tool`, `test_rerun_failed.runId`,
+`workflow_runs.workflow_id`, `dojo_compare_runs.runAId`,
+`sandbox_run.sandboxId`. The server validates every declaration while it builds
+`tools/list` and drops one the specification would reject, with a line in the
+log.
+
+The width proof now reads text the way a person sees it: a server title marked
+`data-i18n-skip`, a script body, a textarea value and a dropdown option are data,
+not interface copy, so a word they share with Polish no longer reads as a leak.
+
+The 2025 era answers with exactly the fields it answered before: no `icons`, no
+`x-mcp-header`. The console shows the group glyph (initials when a tool has no
+icons) and the title as the main label, and `GET /api/tools/catalog` returns
+`title`, `icons` and `group`.
+
+### Gates of this release
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```
+
 ## 0.1.56 - 2026-12-14
 
 ### The trace column, proved in the browser

@@ -2430,3 +2430,44 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 35. Higiena nazw narzędzi, ikony i `x-mcp-header` (P8)
+
+`tools/list` przechodzi audyt nazw z rewizji 2026-07-28: 1–128 znaków, tylko
+`A-Z a-z 0-9 _ - .`, unikalne. Tabelę generuje
+`npx tsx scripts/tool-name-audit.mts --md docs/proof-p8/tool-names.md` z
+prawdziwego `tools/list`. Dziś wszystkie 357 nazw przechodzi, więc nic nie
+zmieniono; `AGENT_ENV_TOOL_ALIASES="stara=nova"` zostawia starą nazwę działającą
+przez `tools/call` (ostrzeżenie w logu), a nowa nazwa jest jedyną w liście.
+
+Każde narzędzie ma `title` (krótka etykieta; brakujące powstaje z nazwy) i
+`icons`: trzy wpisy grupy — PNG 48×48, PNG 96×96 i SVG — pod
+`${PUBLIC_BASE_URL}/icons/...`. Serwer ma dodatkowo dwie ikony (light/dark).
+Ikony leży w `console/public/icons`; zestaw generuje `scripts/make-icons.py`
+i razem waży poniżej 60 KB. 47 grup mapuje się na 12 glifów w
+`agent-env-mcp-server/src/lib/tool-metadata.ts` (`GROUP_ICONS`).
+
+`x-mcp-header` stoi tylko na dziewięciu narzędziach i tylko na parametrze,
+który jest `string`/`integer`/`boolean`, nie jest wrażliwy i nadaje się do
+routingu: `tool_search.group`, `tool_dispatch.tool`, `trace_query.tool`,
+`trace_analyze.tool`, `artifact_list.tool`, `test_rerun_failed.runId`,
+`workflow_runs.workflow_id`, `dojo_compare_runs.runAId`,
+`sandbox_run.sandboxId`. Deklaracja przechodzi walidację przy budowaniu
+`tools/list`; niepoprawna jest pomijana z wpisem w logu.
+
+Era 2025 nie widzi ani `icons`, ani `x-mcp-header`: `buildMcpServerInstance`
+dostaje `requestIsModern: false` z endpointu `/mcp` i wtedy tych pól nie ma w
+odpowiedzi. Konsola pokazuje glif grupy (fallback: inicjały grupy) i `title`
+jako etykietę główną; nazwa techniczna stoi pod nią. `GET /api/tools/catalog`
+zwraca `title`, `icons` i `group`.
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```

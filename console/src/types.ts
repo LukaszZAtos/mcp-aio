@@ -1022,9 +1022,21 @@ export interface CloudflareDeploymentLogsView {
   localRecord: PagesLocalDeploymentRecord | null
 }
 
+/** One icon as the 2026-07-28 tool metadata defines it (roadmap P8). */
+export interface ToolIcon {
+  src: string
+  mimeType?: string
+  sizes?: string[]
+  theme?: 'light' | 'dark'
+}
+
 export interface CatalogToolItem {
   name: string
   title: string
+  /** Roadmap P8: the icon set of the tool's group; absent on the 2025 era. */
+  icons?: ToolIcon[]
+  /** Roadmap P8: the group whose glyph the tool shows. */
+  group?: string
   description: string
   originalDescription?: string | null
   isHealed?: boolean

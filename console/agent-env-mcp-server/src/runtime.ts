@@ -9,6 +9,15 @@ import { config, type Config } from './config.js'
 import { GitService } from './git/service.js'
 import { ensureDir } from './lib/fsx.js'
 import { installDeterministicListings, LIST_CACHE_HINTS } from './lib/list-order.js'
+import {
+  auditToolNames,
+  groupIcons,
+  humanTitle,
+  installToolNameAliases,
+  serverIcons,
+  toolNameAliases,
+  withHeaderDeclarations,
+} from './lib/tool-metadata.js'
 import { MESSAGES } from './lib/messages.js'
 import { fail, failCode, type ToolTextResult } from './lib/result.js'
 import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
@@ -473,7 +482,12 @@ function annotateSchemaConstraints(node: unknown): void {
   }
 }
 
-function annotatedJsonSchema(schema: z.ZodTypeAny, io: 'input' | 'output', target?: string): Record<string, unknown> {
+function annotatedJsonSchema(
+  schema: z.ZodTypeAny,
+  io: 'input' | 'output',
+  target?: string,
+  decorate?: (json: Record<string, unknown>) => Record<string, unknown>,
+): Record<string, unknown> {
   try {
     const json = z.toJSONSchema(schema, {
       unrepresentable: 'any',
@@ -481,7 +495,9 @@ function annotatedJsonSchema(schema: z.ZodTypeAny, io: 'input' | 'output', targe
       ...(target ? { target: target as never } : {}),
     }) as Record<string, unknown>
     annotateSchemaConstraints(json)
-    return json
+    // Roadmap P8: the `x-mcp-header` declarations belong to the advertised
+    // schema only; the validator above still sees the plain zod shape.
+    return decorate ? decorate(json) : json
   } catch {
     return {}
   }
@@ -511,7 +527,10 @@ function toSafeJsonSchema(schema: unknown): Record<string, unknown> | undefined 
  * `{ ok: false, code: "INVALID_ARGUMENTS", message, hint }` with the fields to
  * fix named in the message and the hint.
  */
-function lenientSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
+function lenientSchema(
+  schema: z.ZodTypeAny,
+  decorate?: (json: Record<string, unknown>) => Record<string, unknown>,
+): z.ZodTypeAny {
   const pass = async (value: unknown) => value
   const standard = (schema as unknown as { '~standard'?: Record<string, unknown> })['~standard']
   return new Proxy(schema, {
@@ -527,7 +546,7 @@ function lenientSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
           validate: async (value: unknown) => ({ value }),
           // `~standard.jsonSchema` is a pair keyed by `io`, not one function.
           jsonSchema: {
-            input: (options?: { target?: string }) => annotatedJsonSchema(schema, 'input', options?.target),
+            input: (options?: { target?: string }) => annotatedJsonSchema(schema, 'input', options?.target, decorate),
             output: (options?: { target?: string }) => annotatedJsonSchema(schema, 'output', options?.target),
           },
         }
@@ -542,7 +561,7 @@ function lenientSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
               unrepresentable: 'any',
             }) as Record<string, unknown>
             annotateSchemaConstraints(json)
-            return json
+            return decorate ? decorate(json) : json
           } catch {
             return {}
           }
@@ -600,8 +619,20 @@ function installPolicyGuardAndFilter(
     handlerRegistry?: Map<string, (...callArgs: unknown[]) => unknown>
     exposedCatalogRegistry?: RegisteredToolCatalogEntry[]
     dispatchCatalogRegistry?: RegisteredToolCatalogEntry[]
+    /**
+     * Roadmap P8: the 2026-07-28 fields (`icons`, `x-mcp-header`) are only
+     * emitted for a caller that speaks that revision. `undefined` keeps them,
+     * because stdio negotiates on its own; the console passes `false` for the
+     * 2025 exchange so that era sees exactly what it saw before.
+     */
+    requestIsModern?: boolean
   },
 ): void {
+  const toolGroupByName = new Map<string, string>()
+  for (const entry of TOOL_GROUPS) {
+    for (const tool of entry.tools) if (!toolGroupByName.has(tool)) toolGroupByName.set(tool, entry.group)
+  }
+  const modernFields = options.requestIsModern !== false
   const exposedTools = options.allowedGroups
     ? new Set([
         ...TOOL_GROUPS.filter((g) => options.allowedGroups!.includes(g.group)).flatMap((g) => g.tools),
@@ -631,13 +662,29 @@ function installPolicyGuardAndFilter(
   const original = target.registerTool.bind(server)
 
   target.registerTool = (name, toolConfig, handler) => {
+    // Roadmap P8: a name outside the 2026-07-28 rule never reaches a client.
+    // The audit is the same code the release test runs over the whole list.
+    const nameCheck = auditToolNames([name]).rows[0]
+    if (nameCheck && !nameCheck.valid) {
+      process.stderr.write(`[agent-env-mcp] tool "${name}" is not registered: ${nameCheck.problem}.\n`)
+      return undefined
+    }
     const config = toolConfig as { inputSchema?: unknown } | undefined
     const realSchema = config?.inputSchema
     if (realSchema && typeof realSchema === 'object' && 'safeParse' in (realSchema as object)) {
       const schema = realSchema as z.ZodTypeAny
+      // Roadmap P8: the routing header is a property of the advertised schema.
+      // A 2025 caller never sees it, and a declaration the spec would reject is
+      // dropped here, before `tools/list` could carry it.
+      const decorate = modernFields
+        ? (json: Record<string, unknown>) =>
+            withHeaderDeclarations(name, json, (message) =>
+              process.stderr.write(`[agent-env-mcp] ${message}\n`),
+            )
+        : undefined
       toolConfig = {
         ...(config as object),
-        inputSchema: lenientSchema(schema),
+        inputSchema: lenientSchema(schema, decorate),
       }
       const inner = handler
       handler = async (...callArgs: unknown[]) => {
@@ -687,17 +734,27 @@ function installPolicyGuardAndFilter(
       const healedDoc = stores.mcpValueBooster.getCachedHealedDocstring(name)
       const effectiveDescription =
         healedDoc?.enrichedDescription ?? (typeof cfg.description === 'string' ? cfg.description : '')
-      if (healedDoc) {
+      // Roadmap P8: a title is a short label a person reads, so a tool without
+      // one gets one built from its name instead of showing `fs_read` twice.
+      const declaredTitle = typeof cfg.title === 'string' ? cfg.title.trim() : ''
+      const title = declaredTitle && declaredTitle !== name ? declaredTitle : humanTitle(name)
+      const group = toolGroupByName.get(name) ?? 'system'
+      const icons = modernFields ? groupIcons(group) : undefined
+      if (healedDoc || title !== cfg.title || icons) {
         effectiveToolConfig = {
           ...cfg,
-          description: effectiveDescription,
+          title,
+          ...(icons ? { icons } : {}),
+          ...(healedDoc ? { description: effectiveDescription } : {}),
         }
       }
       catalogEntry = {
         name,
-        title: typeof cfg.title === 'string' ? cfg.title : name,
+        title,
         description: effectiveDescription,
         inputSchema: toSafeJsonSchema(cfg.inputSchema),
+        ...(icons ? { icons } : {}),
+        group,
       }
       if (isExposed) {
         options.exposedCatalogRegistry?.push(catalogEntry)
@@ -949,8 +1006,10 @@ export function buildMcpServerInstance(
   const accessMode = options?.accessMode ?? stores.config.accessMode
   const enableHiddenDispatch = !options?.allowedGroups || options.allowedGroups.includes('gateway')
 
+  // Roadmap P8: the server identifies itself with the same two marks the
+  // console uses, so a client can show the product in its server list.
   const server = new McpServer(
-    { name: stores.config.name, version: stores.config.version },
+    { name: stores.config.name, version: stores.config.version, icons: serverIcons() },
     {
       instructions: MANUAL_SUMMARY,
       // Every list is narrowed to this caller's profile and groups, so a shared
@@ -974,6 +1033,11 @@ export function buildMcpServerInstance(
       capabilities: { logging: {} },
     },
   )
+
+  // Roadmap P8: an old tool name still reaches its tool through `tools/call`.
+  // The map is empty unless a deployment names a rename, so today nothing
+  // changes; the warning in the log names both sides when it fires.
+  installToolNameAliases(server, toolNameAliases(process.env, (message) => process.stderr.write(`[agent-env-mcp] ${message}\n`)))
 
   const handlerRegistry = new Map<string, (...callArgs: unknown[]) => unknown>()
   const exposedCatalogRegistry: RegisteredToolCatalogEntry[] = []
@@ -1032,6 +1096,7 @@ export function buildMcpServerInstance(
     handlerRegistry,
     exposedCatalogRegistry,
     dispatchCatalogRegistry,
+    requestIsModern: options?.requestIsModern,
   })
 
   const invokeGuardedTool = async (
