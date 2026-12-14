@@ -53,17 +53,18 @@ ten top-level links still fit at 1024 px.
 - The measured manifest cost and CI result: `MEASURED` in `src/facts.ts`, with
   the command and commit that produced them in the comment above it.
 - Every other string, command and link: `src/content.ts`. Change it first.
-- Console captures: three figures, each copied out of `console/docs` by
-  `scripts/copy-images.mjs` before every build, so no capture is stored twice:
-  `console-overview.png` (hero, from `console/docs/proof-themes/phosphor-overview.png`,
-  2880×1800), `console-catalog.png` (from `console/docs/proof-i18n/mcp-catalog-and-bridge-en-1440.png`,
-  1280×844) and `console-approval.png` (from `console/docs/proof-i18n/approval-gate-en-1440.png`,
-  1280×844). `Shot` serves one PNG and no WebP variant. Captions and alt
-  text live in `CONSOLE_SHOTS` and describe what each capture shows; the console
-  follows the operator's language, so these run its Polish interface.
-  A capture the page no longer shows is deleted from `public/images` at build
-  time. There is no cost figure and no sandbox figure: the repository holds no
-  capture of either screen, so those two sections keep their text only.
+- Console captures: five figures of console 0.1.49, committed in `public/images`:
+  `console-overview.png` (hero), `console-catalog.png`, `console-fleet.png`,
+  `console-coordination.png` and `console-dojo.png`. Each one is a 2880×1800 PNG
+  captured from the built console at 1440×900 with `deviceScaleFactor: 2`, in the
+  phosphor theme, with demo data and no instance token; the interface is Polish
+  because that is the console's default language. `scripts/responsive-images.mjs`
+  writes the WebP steps during the build: 640, 960, 1280 and 1920 for the hero,
+  640 and 1280 for the four figures in the console section. `Shot` renders them
+  as `srcset` + `sizes`, and `scripts/postbuild.mjs` drops the PNGs from `dist`.
+  Captions and alt text live in `CONSOLE_SHOTS` and describe what each capture
+  shows. `scripts/copy-images.mjs` keeps that list and removes a capture the page
+  no longer shows. There is no cost figure and no sandbox figure.
 - `scripts/check-images.mjs` runs at the end of `bun run build` and in
   `.github/workflows/site-images.yml`: it reads every `/images/...` literal in
   `dist` and every `file:` in `src/content.ts`, and fails when one of them is not
