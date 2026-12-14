@@ -52,6 +52,7 @@ export const GROUP_ICONS: Record<string, string> = {
   rag: 'data',
   sqlite: 'data',
   git: 'git',
+  pr: 'git',
   sandbox: 'shell',
   processes: 'shell',
   test: 'shell',

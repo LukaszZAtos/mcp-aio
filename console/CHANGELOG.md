@@ -3,6 +3,52 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.58 - 2026-12-14
+
+### Pull requests without leaving MCP (A5)
+
+Four tools in a new `pr` group take a branch to a pull request. The group has
+the `git` glyph the P8 set already ships, and it stays out of the coding profile
+so that profile keeps its 40-tool ceiling.
+
+`pr_prepare` is read-only: the changed files with line counts, the commits, a
+proposed title and body built from the diff, the local gates, and the files that
+must not be committed - `.env`, a keystore, a certificate, an SSH key, a private
+key block, an AWS key, a GitHub or Slack token, an assigned secret, or a binary
+over 512 KB. `safeToCommit` is false while one file is blocked.
+
+`pr_create` needs `confirm: true` and a `title`, refuses on `main`, `master` and
+`nightly`, runs the same scan again, commits, pushes the branch with
+`--set-upstream` (never `--force`) and opens the pull request through the GitHub
+API. A pull request that already exists for the branch is returned, not
+duplicated. It never tags, merges or publishes. The push belongs to the
+`git_push` irreversible action, so it asks for the operator consent like any
+other push.
+
+`pr_status` returns open, closed or merged, the approval and changes-requested
+counts, the conflict flag, the last commit and the link. `pr_checks` returns
+every check run and commit status with its link and one summary: all green, or
+the red and pending names.
+
+The GitHub token comes from `GITHUB_TOKEN` or `GH_TOKEN`. It reaches git through
+a credential helper and the API through an `Authorization` header, so it never
+lands in a command line, a tool answer or a trace. Without a token, or without a
+GitHub remote, the tool answers with one readable error and a stable code
+instead of throwing. The server speaks English, as its source sweep requires;
+the console shows the same code in the operator's language (PL/EN/DE) on the
+error card.
+
+### Gates of this release
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```
+
 ## 0.1.57 - 2026-12-14
 
 ### Tool hygiene, icons and `x-mcp-header`

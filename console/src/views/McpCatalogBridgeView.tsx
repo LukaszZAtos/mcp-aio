@@ -31,7 +31,7 @@ import {
   type TechnicalEvidenceSubject,
 } from '../components/TechnicalEvidenceModal'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
-import { parseToolError } from '../lib/tool-result'
+import { parseToolError, toolErrorCodeNote } from '../lib/tool-result'
 import { hasStructuredOutput, outputSchemaPreview, STRUCTURED_BADGE_LABEL } from '../lib/tool-output-view'
 import type {
   AgentCoordinationHubOverview,
@@ -413,6 +413,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
   // The one error shape every tool returns: code, message, hint. The card below
   // reads it, so the panel never prints raw JSON as the only answer.
   const runError = useMemo(() => parseToolError(runResult?.output), [runResult])
+  const runErrorNote = useMemo(() => (runError ? toolErrorCodeNote(runError.code) : null), [runError])
 
   async function handleRunTool() {
     if (!selectedTool) return
@@ -1233,6 +1234,7 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                             <span className="text-xs font-semibold text-danger">{__t('narzedzie-odmowilo-wykonania-l0bt6s')}</span>
                           </div>
                           <p className="text-xs text-ink break-words">{runError.message}</p>
+                          {runErrorNote && <p className="text-xs text-ink break-words">{runErrorNote}</p>}
                           {runError.hint && (
                             <p className="text-xs text-ink break-words">
                               <span className="font-semibold">{__t('co-dalej-srey8x')}</span>

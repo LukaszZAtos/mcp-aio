@@ -1,4 +1,4 @@
-import { t } from './i18n'
+import { t, type CatalogKey } from './i18n'
 /**
  * The error body every tool returns: `{ ok: false, code, message, hint }`.
  * The console reads it instead of printing raw JSON, so an operator sees the
@@ -34,4 +34,25 @@ export function parseToolError(output: string | null | undefined): ToolErrorView
   const message = rawMessage.startsWith(`${code}:`) ? rawMessage.slice(code.length + 1).trim() : rawMessage
   const hint = typeof body.hint === 'string' && body.hint.trim() ? body.hint.trim() : null
   return { code, message, hint }
+}
+
+/**
+ * Roadmap A5: the MCP server speaks English only (its sources are swept for
+ * Polish), so the console carries the operator's language for the errors that
+ * have a fixed meaning. An unknown code keeps just its message.
+ */
+const ERROR_NOTES: Record<string, CatalogKey> = {
+  GITHUB_TOKEN_MISSING: 'error.pr.github_token_missing',
+  PROTECTED_BRANCH: 'error.pr.protected_branch',
+  CONFIRM_REQUIRED: 'error.pr.confirm_required',
+  BLOCKED_FILES: 'error.pr.blocked_files',
+  PUSH_FAILED: 'error.pr.push_failed',
+  PR_NOT_FOUND: 'error.pr.not_found',
+  NO_REMOTE: 'error.pr.no_remote',
+  NO_GITHUB_REMOTE: 'error.pr.no_remote',
+}
+
+export function toolErrorCodeNote(code: string): string | null {
+  const key = ERROR_NOTES[code]
+  return key ? t(key) : null
 }

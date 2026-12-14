@@ -1,0 +1,9 @@
+{
+  "error.pr.github_token_missing": "Kein GitHub-Token. Setze GITHUB_TOKEN in der Serverumgebung.",
+  "error.pr.protected_branch": "Dieser Branch ist geschützt. Ein Pull Request kommt aus einem Arbeitsbranch.",
+  "error.pr.confirm_required": "Dieses Werkzeug committet und pusht. Füge confirm: true hinzu.",
+  "error.pr.blocked_files": "Die Änderung enthält eine Datei, die nicht committet werden darf: ein Geheimnis, ein Schlüssel oder eine große Binärdatei.",
+  "error.pr.push_failed": "Der Push ist fehlgeschlagen. Der Commit bleibt lokal.",
+  "error.pr.not_found": "Kein Pull Request für diesen Branch. Öffne einen mit pr_create.",
+  "error.pr.no_remote": "Kein origin-Remote, oder origin ist kein GitHub-Repository."
+}

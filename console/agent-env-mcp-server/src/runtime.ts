@@ -6,6 +6,7 @@ import { AppsManager } from './apps/manager.js'
 import { InteractiveBrowserManager } from './browser/cdp.js'
 import { CloudflarePagesService } from './cloudflare/pages.js'
 import { config, type Config } from './config.js'
+import { PullRequestService } from './git/pull-request.js'
 import { GitService } from './git/service.js'
 import { ensureDir } from './lib/fsx.js'
 import { installDeterministicListings, LIST_CACHE_HINTS } from './lib/list-order.js'
@@ -117,6 +118,7 @@ import { registerMemoryTools } from './tools/memory.js'
 import { registerOrchestratorTools } from './tools/orchestrator.js'
 import { registerProductTools } from './tools/product.js'
 import { registerProcessTools } from './tools/processes.js'
+import { registerPullRequestTools } from './tools/pull-request.js'
 import { registerPromptTools } from './tools/prompts.js'
 import { registerRagTools } from './tools/rag.js'
 import { registerSandboxTools } from './tools/sandbox.js'
@@ -1258,6 +1260,7 @@ export function buildMcpServerInstance(
   registerWebTools(server, stores.config)
   registerWorkspaceTools(server, stores.config)
   registerGitTools(server, stores.git, context)
+  registerPullRequestTools(server, new PullRequestService(stores.config, stores.git))
   registerTestTools(server, stores.config, outcomeStore)
   registerOutcomeTools(server, outcomeStore)
   const groundedReflections = new GroundedReflectionStore(

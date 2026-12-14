@@ -13648,13 +13648,14 @@ async function runTests(): Promise<void> {
     await runConsoleLayoutSuite()
     await runBlockerSuite(tempRoot)
     await runToolMetadataSuite(tempRoot)
+    await runPullRequestSuite(tempRoot)
     const agentControlSuites = await import('./agent-control-suite.js')
     await agentControlSuites.runAgentRegistryStoreSuite(tempRoot)
     await agentControlSuites.runAgentControlToolsSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlRestSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlViewSuite(tempRoot)
 
-    process.stdout.write('ALL 84 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 85 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -24004,5 +24005,257 @@ async function runToolMetadataSuite(tempRoot: string): Promise<void> {
       srv.closeAllConnections?.()
       await new Promise<void>((resolveClose) => srv.close(() => resolveClose()))
     }
+  }
+}
+
+async function runPullRequestSuite(tempRoot: string): Promise<void> {
+  // Roadmap A5: four tools take a branch to a pull request. A real git
+  // repository, a real bare remote and a local stand-in for the GitHub API
+  // answer every call, so the suite proves the flow, the refusals and the
+  // secret scan without a network.
+  const { execFile } = await import('node:child_process')
+  const { promisify } = await import('node:util')
+  const { createServer: createFakeApi } = await import('node:http')
+  const runGit = promisify(execFile)
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+
+  const repoDir = join(tempRoot, 'a5-pr-repo')
+  const bareDir = join(tempRoot, 'a5-pr-remote.git')
+  const token = 'ghp_a5suite0123456789abcdefghijkl'
+  await mkdir(repoDir, { recursive: true })
+  const gitIn = async (args: string[], cwd = repoDir) => runGit('git', args, { cwd, maxBuffer: 4 * 1024 * 1024 })
+
+  await gitIn(['init', '-b', 'main'])
+  await gitIn(['config', 'user.name', 'A5 Suite'])
+  await gitIn(['config', 'user.email', 'a5@example.test'])
+  await writeFile(join(repoDir, 'README.md'), '# Fixture\n\nA repository for the pull request tools.\n')
+  await gitIn(['add', 'README.md'])
+  await gitIn(['commit', '-m', 'chore: seed the fixture'])
+  await gitIn(['init', '--bare', bareDir], tempRoot)
+  // A GitHub-looking origin, rewritten to the local bare repository: the tools
+  // parse owner and repository from the URL and the push stays on disk.
+  await gitIn(['remote', 'add', 'origin', 'https://github.com/octo/demo.git'])
+  await gitIn(['config', `url.${bareDir}.insteadOf`, 'https://github.com/octo/demo.git'])
+  await gitIn(['push', '--set-upstream', 'origin', 'main'])
+  await gitIn(['checkout', '-b', 'feat/a5-pr-tools'])
+
+  const requested: Array<{ method: string; url: string; auth: string; body: string }> = []
+  const fakeApi = createFakeApi((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => (body += String(chunk)))
+    req.on('end', () => {
+      const url = req.url ?? '/'
+      requested.push({ method: req.method ?? 'GET', url, auth: String(req.headers.authorization ?? ''), body })
+      const json = (status: number, payload: unknown) => {
+        res.writeHead(status, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify(payload))
+      }
+      const sha = 'sha_a5_head'
+      const pull = {
+        number: 42,
+        html_url: 'https://github.com/octo/demo/pull/42',
+        title: 'feat: a5 pr tools',
+        state: 'open',
+        merged: false,
+        draft: false,
+        mergeable: false,
+        mergeable_state: 'dirty',
+        head: { ref: 'feat/a5-pr-tools', sha },
+        base: { ref: 'main' },
+        created_at: '2026-12-14T10:00:00Z',
+        updated_at: '2026-12-14T11:00:00Z',
+      }
+      if (req.method === 'POST' && url === '/repos/octo/demo/pulls') return json(201, pull)
+      if (url.startsWith('/repos/octo/demo/pulls?head=')) return json(200, [pull])
+      if (url === '/repos/octo/demo/pulls/42') return json(200, pull)
+      if (url === '/repos/octo/demo/pulls/42/reviews')
+        return json(200, [
+          { user: { login: 'ola' }, state: 'APPROVED' },
+          { user: { login: 'ola' }, state: 'CHANGES_REQUESTED' },
+          { user: { login: 'maks' }, state: 'APPROVED' },
+          { user: { login: 'kai' }, state: 'APPROVED' },
+        ])
+      if (url === '/repos/octo/demo/pulls/42/commits')
+        return json(200, [
+          {
+            sha,
+            commit: {
+              message: 'feat: a5 pr tools\n\nbody',
+              author: { name: 'A5 Suite', date: '2026-12-14T10:30:00Z' },
+            },
+          },
+        ])
+      if (url.startsWith('/repos/octo/demo/commits/') && url.includes('/check-runs'))
+        return json(200, {
+          check_runs: [
+            { name: 'CI / test', status: 'completed', conclusion: 'success', details_url: 'https://ci.example/1' },
+            { name: 'Lighthouse', status: 'completed', conclusion: 'failure', details_url: 'https://ci.example/2' },
+            { name: 'Site images', status: 'in_progress', conclusion: null },
+          ],
+        })
+      if (url.startsWith('/repos/octo/demo/commits/') && url.endsWith('/status'))
+        return json(200, { statuses: [{ context: 'distribution', state: 'success', target_url: 'https://ci.example/3' }] })
+      return json(404, { message: 'not found' })
+    })
+  })
+  await new Promise<void>((resolveListen) => fakeApi.listen(0, '127.0.0.1', () => resolveListen()))
+  const fakePort = (fakeApi.address() as { port: number }).port
+
+  const home = join(tempRoot, 'a5-pr-home')
+  await mkdir(home, { recursive: true })
+  const cfg = {
+    ...testConfig(home),
+    workspaceDir: repoDir,
+    githubToken: token,
+    githubApi: `http://127.0.0.1:${fakePort}`,
+    irreversibleGuard: false,
+  }
+  const stores = await createUnifiedStores(cfg)
+  const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'a5-pr-client', version: '0.1.58' })
+  await client.connect(clientTransport)
+
+  const call = async (name: string, args: Record<string, unknown>): Promise<{ payload: any; text: string; isError: boolean }> => {
+    const result = (await client.callTool({ name, arguments: args })) as {
+      content: Array<{ type: string; text?: string }>
+      isError?: boolean
+    }
+    const text = result.content.filter((part) => part.type === 'text').map((part) => part.text ?? '').join('\n')
+    let payload: any = null
+    try {
+      payload = JSON.parse(text)
+    } catch {
+      payload = null
+    }
+    return { payload, text, isError: Boolean(result.isError) }
+  }
+
+  try {
+    // (1) A clean branch: nothing to commit, a title is still proposed.
+    const clean = await call('pr_prepare', {})
+    assert.equal(clean.isError, false, clean.text.slice(0, 300))
+    assert.equal(clean.payload.clean, true, 'a branch with no change must read clean')
+    assert.equal(clean.payload.changedFiles, 0)
+    assert.equal(clean.payload.safeToCommit, false)
+    assert.ok(typeof clean.payload.proposal.title === 'string' && clean.payload.proposal.title.length > 0)
+    assert.equal(clean.payload.blocked.length, 0)
+
+    // (2) A secret file and a secret in code are named, and the branch is not
+    // safe to commit.
+    await writeFile(join(repoDir, '.env'), 'GITHUB_TOKEN=ghp_aaaaaaaaaaaaaaaaaaaaaaaa\n')
+    await mkdir(join(repoDir, 'src'), { recursive: true })
+    await writeFile(join(repoDir, 'src', 'config.ts'), "export const apiKey = 'abcdefghijklmnop123456'\n")
+    await writeFile(join(repoDir, 'feature.md'), '# Feature\n\nThe point of this branch.\n')
+    const dirty = await call('pr_prepare', { runGates: false })
+    assert.equal(dirty.isError, false, dirty.text.slice(0, 300))
+    assert.ok(dirty.payload.blocked.length >= 2, `expected the secret files to be blocked, got ${JSON.stringify(dirty.payload.blocked)}`)
+    const blockedPaths = dirty.payload.blocked.map((entry: { path: string }) => entry.path)
+    assert.ok(blockedPaths.includes('.env'), 'the environment file must be blocked')
+    assert.ok(blockedPaths.includes('src/config.ts'), 'the secret assignment must be blocked')
+    assert.equal(dirty.payload.safeToCommit, false)
+    assert.ok(dirty.payload.changedFiles >= 3, 'the changed files are listed')
+    assert.match(dirty.payload.proposal.body, /## Summary/)
+    assert.ok(!dirty.text.includes('ghp_aaaaaaaaaaaaaaaaaaaaaaaa'), 'a secret must not reach the answer')
+
+    // (3) `confirm` missing: refused, and nothing is committed.
+    const beforeCommits = (await gitIn(['rev-list', '--count', 'HEAD'])).stdout.trim()
+    const noConfirm = await call('pr_create', { title: 'feat: a5', base: 'main' })
+    assert.equal(noConfirm.isError, true)
+    assert.equal(noConfirm.payload.code, 'CONFIRM_REQUIRED')
+    assert.match(noConfirm.text, /confirm: true/)
+    assert.equal((await gitIn(['rev-list', '--count', 'HEAD'])).stdout.trim(), beforeCommits, 'no commit without confirm')
+
+    // (4) The protected branch: refused before any push.
+    await gitIn(['checkout', 'main'])
+    const onMain = await call('pr_create', { title: 'feat: a5', base: 'main', confirm: true })
+    assert.equal(onMain.isError, true)
+    assert.equal(onMain.payload.code, 'PROTECTED_BRANCH')
+    assert.match(onMain.text, /protected/)
+    const branchesAfter = (await gitIn(['branch', '--list'], bareDir)).stdout
+    assert.ok(!branchesAfter.includes('main-'), 'nothing new was pushed')
+
+    // (5) The real flow: commit, push, open the pull request, no token in the answer.
+    await gitIn(['checkout', 'feat/a5-pr-tools'])
+    await rm(join(repoDir, '.env'), { force: true })
+    await writeFile(join(repoDir, 'src', 'config.ts'), 'export const limit = 10\n')
+    const created = await call('pr_create', {
+      title: 'feat: a5 pr tools',
+      base: 'main',
+      confirm: true,
+      body: 'A pull request opened by the suite.',
+    })
+    assert.equal(created.isError, false, created.text.slice(0, 400))
+    assert.equal(created.payload.created, true)
+    assert.equal(created.payload.number, 42)
+    assert.equal(created.payload.pushed, true)
+    assert.equal(created.payload.url, 'https://github.com/octo/demo/pull/42')
+    assert.ok(typeof created.payload.commit === 'string' && created.payload.commit.length >= 7)
+    assert.ok(!created.text.includes(token), 'the token must never appear in a tool answer')
+    const remoteBranches = (await gitIn(['branch', '--list'], bareDir)).stdout
+    assert.ok(remoteBranches.includes('feat/a5-pr-tools'), 'the branch reached the remote')
+    const posted = requested.find((entry) => entry.method === 'POST')
+    assert.ok(posted, 'the pull request call reached the API')
+    assert.equal(posted!.auth, `Bearer ${token}`, 'the API call carries the token in its header only')
+    assert.ok(!posted!.body.includes(token), 'the token must not be in a request body')
+
+    // (6) Status: approvals, changes requested, conflicts and the last commit.
+    const status = await call('pr_status', { number: 42 })
+    assert.equal(status.isError, false, status.text.slice(0, 300))
+    assert.equal(status.payload.state, 'open')
+    assert.equal(status.payload.merged, false)
+    assert.equal(status.payload.approvals, 2, 'two reviewers stand approved')
+    assert.equal(status.payload.changesRequested, 1)
+    assert.equal(status.payload.conflicts, true)
+    assert.equal(status.payload.lastCommit.sha, 'sha_a5_head')
+    assert.equal(status.payload.url, 'https://github.com/octo/demo/pull/42')
+
+    // (7) Checks: one green, one red, one pending, with a summary that says so.
+    const checks = await call('pr_checks', { branch: 'feat/a5-pr-tools' })
+    assert.equal(checks.isError, false, checks.text.slice(0, 300))
+    assert.equal(checks.payload.total, 4)
+    assert.equal(checks.payload.green, false)
+    assert.deepEqual(checks.payload.failing, ['Lighthouse'])
+    assert.deepEqual(checks.payload.pending, ['Site images'])
+    assert.match(checks.payload.summary, /Failing: Lighthouse/)
+    const lighthouse = checks.payload.checks.find((entry: { name: string }) => entry.name === 'Lighthouse')
+    assert.equal(lighthouse.conclusion, 'failure')
+    assert.equal(lighthouse.url, 'https://ci.example/2')
+
+    // (8) No token: one readable error in both languages, not an exception.
+    const previousEnvToken = process.env.GH_TOKEN
+    delete process.env.GH_TOKEN
+    try {
+      const noTokenStores = await createUnifiedStores({ ...cfg, githubToken: '' })
+      const { server: noTokenServer } = buildMcpServerInstance(noTokenStores, { enforcePolicyGates: false })
+      const [noTokenClient, noTokenTransport] = InMemoryTransport.createLinkedPair()
+      await noTokenServer.connect(noTokenTransport)
+      const bare = new Client({ name: 'a5-no-token', version: '0.1.58' })
+      await bare.connect(noTokenClient)
+      try {
+        const refused = (await bare.callTool({ name: 'pr_status', arguments: { number: 42 } })) as {
+          content: Array<{ text?: string }>
+          isError?: boolean
+        }
+        const text = refused.content.map((part) => part.text ?? '').join('\n')
+        assert.equal(Boolean(refused.isError), true)
+        assert.match(text, /GITHUB_TOKEN_MISSING/)
+        assert.match(text, /No GitHub token/)
+      } finally {
+        await bare.close().catch(() => undefined)
+        await noTokenServer.close().catch(() => undefined)
+      }
+    } finally {
+      if (previousEnvToken !== undefined) process.env.GH_TOKEN = previousEnvToken
+    }
+
+    process.stdout.write('ok   A5 pull request tools: prepare, create, status, checks on a real repository\n')
+  } finally {
+    await client.close().catch(() => undefined)
+    await server.close().catch(() => undefined)
+    await new Promise<void>((resolveClose) => fakeApi.close(() => resolveClose()))
   }
 }

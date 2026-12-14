@@ -1778,5 +1778,40 @@
     "key": "trace.filterPlaceholder",
     "pl": "Filtruj po traceId",
     "en": "Filter by traceId"
+  },
+  {
+    "key": "error.pr.github_token_missing",
+    "pl": "Brak tokenu GitHub. Ustaw GITHUB_TOKEN w środowisku serwera.",
+    "en": "No GitHub token. Set GITHUB_TOKEN in the server environment."
+  },
+  {
+    "key": "error.pr.protected_branch",
+    "pl": "Ta gałąź jest chroniona. Pull request powstaje z gałęzi roboczej.",
+    "en": "This branch is protected. A pull request comes from a working branch."
+  },
+  {
+    "key": "error.pr.confirm_required",
+    "pl": "To narzędzie robi commit i push. Dodaj confirm: true.",
+    "en": "This tool commits and pushes. Add confirm: true."
+  },
+  {
+    "key": "error.pr.blocked_files",
+    "pl": "Zmiana zawiera plik, którego nie wolno commitować: sekret, klucz lub duże binarium.",
+    "en": "The change holds a file that must not be committed: a secret, a key or a big binary."
+  },
+  {
+    "key": "error.pr.push_failed",
+    "pl": "Push nie powiódł się. Commit został lokalnie.",
+    "en": "The push failed. The commit stays local."
+  },
+  {
+    "key": "error.pr.not_found",
+    "pl": "Nie ma pull requesta dla tej gałęzi. Otwórz go przez pr_create.",
+    "en": "No pull request for this branch. Open one with pr_create."
+  },
+  {
+    "key": "error.pr.no_remote",
+    "pl": "Brak zdalnego origin albo origin nie jest repozytorium GitHub.",
+    "en": "No origin remote, or origin is not a GitHub repository."
   }
 ]

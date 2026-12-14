@@ -2471,3 +2471,45 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 36. Narzędzia do pull requestów (`pr_*`, A5)
+
+Cztery narzędzia w nowej grupie `pr`: `pr_prepare`, `pr_create`, `pr_status`,
+`pr_checks`. Grupa ma glif `git` z zestawu P8 (bez nowych plików) i celowo nie
+wchodzi do profilu `coding`, żeby ten profil został w limicie 40 narzędzi
+Cursora. Profil `full` widzi je od razu.
+
+`pr_prepare` nic nie zapisuje. Czyta gałąź względem bazy (`origin/main`, dalej
+`main`), listuje pliki z `+/-`, buduje propozycję tytułu i opisu, uruchamia
+(na żądanie, `runGates: true`) szybkie bramki `typecheck`/`lint` i skanuje
+zmienione pliki tekstowe do 512 KB: blok prywatnego klucza, klucz AWS, token
+GitHub/Slack, przypisany sekret, `.env`, keystore, certyfikat, duże binarium.
+`safeToCommit` jest `false`, gdy cokolwiek jest zablokowane.
+
+`pr_create` wymaga `confirm: true` i `title`. Odmawia na `main`, `master` i
+`nightly` (`PROTECTED_BRANCH`), powtarza skan przed `git add`, robi jeden
+commit, pcha gałąź przez `--set-upstream` (nigdy `--force`) i otwiera PR przez
+API GitHuba. Nie tworzy tagów, nie scala, nie publikuje. Gdy PR dla gałęzi już
+istnieje, zwraca istniejący (`created: false`) z numerem i linkiem. Push jest
+akcją nieodwracalną `git_push`, więc potrzebuje zgody operatora jak każdy inny
+push (`pr_create` jest wpisany w tej akcji w rejestrze).
+
+Token czytamy z `GITHUB_TOKEN` lub `GH_TOKEN`. Do gita idzie przez credential
+helper w środowisku procesu, do API przez nagłówek `Authorization`; nie ma go w
+linii poleceń, w odpowiedzi narzędzia ani w trace. Brak tokenu, brak zdalnego
+`origin` i brak repozytorium GitHub dają jeden czytelny błąd ze stałym kodem
+(`GITHUB_TOKEN_MISSING`, `NO_REMOTE`, `NO_GITHUB_REMOTE`). Serwer mówi po
+angielsku, bo jego źródła przechodzą test „bez polskich znaków”; konsola pokazuje
+ten sam kod w języku operatora (PL/EN/DE) na karcie błędu.
+`AGENT_ENV_GITHUB_API` przestawia API na inny host (tak działa suita, bez sieci).
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```

@@ -107,6 +107,12 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     tools: ['git_status', 'git_diff', 'git_log', 'git_branch', 'git_commit'],
   },
   {
+    // Roadmap A5: the pull request flow lives in its own group, so the coding
+    // profile keeps its 40-tool ceiling and the tools are found by name.
+    group: 'pr',
+    tools: ['pr_prepare', 'pr_create', 'pr_status', 'pr_checks'],
+  },
+  {
     group: 'test',
     tools: ['test_detect', 'test_run', 'test_failures', 'test_rerun_failed'],
   },

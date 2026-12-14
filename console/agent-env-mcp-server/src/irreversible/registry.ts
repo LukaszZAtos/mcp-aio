@@ -123,7 +123,8 @@ export const IRREVERSIBLE_ACTIONS: IrreversibleAction[] = [
     consentTtlMs: 15 * MINUTE,
     fourEyes: false,
     dryRun: true,
-    tools: [],
+    // `pr_create` pushes the branch by itself, so it belongs to this action.
+    tools: ['pr_create'],
     // Flags such as `-C repo` come before the subcommand, so the gap is not empty.
     commandPatterns: ['\\bgit\\b[^|;&\\n]*\\s+push\\b', '\\bgit\\b[^|;&\\n]*\\s+send-email\\b'],
   },

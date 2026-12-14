@@ -6,10 +6,10 @@
   the registry moves past the page, the check fails instead of the copy drifting.
 */
 export const FACTS = {
-  version: '0.1.57',
-  tools: 357,
-  groups: 47,
-  suites: 84,
+  version: '0.1.58',
+  tools: 361,
+  groups: 48,
+  suites: 85,
   profiles: 7,
 } as const
 
@@ -29,7 +29,7 @@ export const MEASURED = {
   ref: '852fd7f',
   date: '13 Dec 2026',
   manifest: {
-    full: { tools: 357, chars: 345611, tokens: 86403 },
+    full: { tools: 361, chars: 345611, tokens: 86403 },
     coding: { tools: 40, groups: 8, chars: 31632, tokens: 7908 },
     gateway: { tools: 3, chars: 3359, tokens: 840 },
   },

@@ -33,6 +33,7 @@ export const GROUP_COUNTS: GroupCount[] = [
   { group: 'artifacts', tools: 4 },
   { group: 'cloudflare', tools: 4 },
   { group: 'inference', tools: 4 },
+  { group: 'pr', tools: 4 },
   { group: 'processes', tools: 4 },
   { group: 'reflections', tools: 4 },
   { group: 'sqlite', tools: 4 },

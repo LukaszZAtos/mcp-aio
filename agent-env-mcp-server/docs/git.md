@@ -92,3 +92,59 @@ one commit with its author and subject, the current branch marked, a path
 outside the workspace refused before git runs, and a folder that is not a
 repository explained with the fix. The suite needs `git` on `PATH`; the CI
 runner has it.
+
+## Pull requests
+
+Four more tools in a `pr` group take a branch to a pull request, and stop at
+every step that a person should decide. The group uses the `git` glyph and stays
+out of the 40-tool `coding` profile.
+
+| Tool | Answers |
+| --- | --- |
+| `pr_prepare` | the changed files with line counts, the commits, a proposed title and body built from the diff, the files that must not be committed, and the local gates |
+| `pr_create` | one commit, the pushed branch and the opened pull request, or the reason it refused |
+| `pr_status` | open, closed or merged, approvals, changes requested, conflicts, the last commit and the link |
+| `pr_checks` | every check run and commit status for the head, plus "all green" or the red ones by name |
+
+`pr_prepare` writes nothing. It reads the branch against its base
+(`origin/main`, else `main`), lists the files, and reads every changed text file
+under 512 KB for a private key block, an AWS key, a GitHub or Slack token, an
+assigned secret, an `.env` file, a keystore or a certificate. A big binary is
+named too. `safeToCommit` is false while a single file is blocked.
+
+```json
+{
+  "branch": "feat/a5-pr-tools",
+  "base": "origin/main",
+  "changedFiles": 4,
+  "proposal": { "title": "feat: a5 pr tools", "body": "## Summary\n\n- add the PR tools" },
+  "blocked": [{ "path": ".env", "reason": "environment file", "detail": "the file name says it holds a credential" }],
+  "safeToCommit": false
+}
+```
+
+`pr_create` needs `confirm: true` and a `title`. It refuses on `main`,
+`master` and `nightly`, runs the secret scan again before it stages anything,
+pushes with `--set-upstream` and never with `--force`, and opens the pull
+request through the GitHub API. It does not tag, merge or publish. When a pull
+request for that branch already exists it answers with the existing one instead
+of failing. A push needs the operator consent for the `git_push` action, the
+same as any other push.
+
+```json
+{ "title": "feat: a5 pr tools", "base": "main", "confirm": true }
+```
+
+The GitHub token comes from `GITHUB_TOKEN` (or `GH_TOKEN`) in the server
+environment. It reaches git through a credential helper and the API through an
+`Authorization` header; it never appears in the command line, a tool answer or
+a trace. Without a token the tool answers with one readable error and a stable code,
+and stops. The server answers in English; the console prints the same code in
+the operator's language:
+
+```json
+{ "ok": false, "code": "GITHUB_TOKEN_MISSING", "message": "No GitHub token: set GITHUB_TOKEN (or GH_TOKEN) in the server environment." }
+```
+
+`AGENT_ENV_GITHUB_API` points the API calls at another host, which is how the
+suite drives a local stand-in without a network.
