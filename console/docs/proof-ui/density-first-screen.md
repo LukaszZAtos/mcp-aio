@@ -15,7 +15,7 @@
 
 ## Keyboard walk, Tab on every route
 
-- 384 stops showed a visible focus ring, 0 did not.
+- 388 stops showed a visible focus ring, 0 did not.
 - No route lost the focus ring.
 
 ## axe, all 38 routes
@@ -35,7 +35,7 @@
 | `approvals` | 1 | 185 |
 | `skills` | 2 | 85 |
 | `skill-matrix` | 3 | 123 |
-| `optimization-journal` | 4 | 85 |
+| `optimization-journal` | 1 | 81 |
 
 ## Colour contrast in eight themes, Overview
 

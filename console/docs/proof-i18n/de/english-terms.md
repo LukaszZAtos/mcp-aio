@@ -37,7 +37,7 @@ Dwa wyjątki, gdzie wybrano niemiecki, bo jest równie krótki i naturalny:
 
 ## Jak to jest pilnowane
 
-- `scripts/i18n-de-allow-english.json` — 74 klucze, których niemiecki string
+- `scripts/i18n-de-allow-english.json` — 75 kluczy, których niemiecki string
   jest identyczny z angielskim. Build (`scripts/i18n-build.mts`) pada na każdym
   innym takim kluczu, więc lista nie rośnie po cichu.
 - `scripts/i18n-de-audit-allow-english.json` — frazy, które mogą się pokazać na

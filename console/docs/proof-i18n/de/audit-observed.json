@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-14T13:24:44.226Z",
+  "measuredAt": "2026-12-14T13:51:51.489Z",
   "htmlLang": "de",
   "rows": [
     {
@@ -37,8 +37,8 @@
     },
     {
       "route": "agent-setup",
-      "keys": 105,
-      "unused": 5707,
+      "keys": 168,
+      "unused": 5644,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -81,8 +81,8 @@
     },
     {
       "route": "prompts",
-      "keys": 109,
-      "unused": 5703,
+      "keys": 110,
+      "unused": 5702,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -114,8 +114,8 @@
     },
     {
       "route": "dojo",
-      "keys": 105,
-      "unused": 5707,
+      "keys": 138,
+      "unused": 5674,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -125,8 +125,8 @@
     },
     {
       "route": "brainstorming",
-      "keys": 173,
-      "unused": 5639,
+      "keys": 174,
+      "unused": 5638,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -169,8 +169,8 @@
     },
     {
       "route": "interaction-log",
-      "keys": 140,
-      "unused": 5672,
+      "keys": 148,
+      "unused": 5664,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -191,8 +191,8 @@
     },
     {
       "route": "timeline",
-      "keys": 121,
-      "unused": 5691,
+      "keys": 152,
+      "unused": 5660,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -224,8 +224,8 @@
     },
     {
       "route": "sandboxes",
-      "keys": 105,
-      "unused": 5707,
+      "keys": 158,
+      "unused": 5654,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -268,8 +268,8 @@
     },
     {
       "route": "skills",
-      "keys": 170,
-      "unused": 5642,
+      "keys": 128,
+      "unused": 5684,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -312,8 +312,8 @@
     },
     {
       "route": "health",
-      "keys": 157,
-      "unused": 5655,
+      "keys": 158,
+      "unused": 5654,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -323,8 +323,8 @@
     },
     {
       "route": "reflections",
-      "keys": 120,
-      "unused": 5692,
+      "keys": 169,
+      "unused": 5643,
       "english": 0,
       "polish": 0,
       "overflow": 0,
@@ -421,7 +421,7 @@
       "polishSample": ""
     }
   ],
-  "totalKeys": 5417,
+  "totalKeys": 5615,
   "overflow": 0,
   "english": 0,
   "polish": 0

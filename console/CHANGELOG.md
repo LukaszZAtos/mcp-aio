@@ -26,7 +26,7 @@ the confirmations, the command palette and the keyboard-shortcut texts.
 - **English stays only for MCP tool names, technical identifiers and the trade
 terms a German engineer really says in English** (`token`, `prompt`, `workflow`,
 `deployment`, `Skill`, `Budget`, `Status`). `scripts/i18n-de-allow-english.json`
-records each of the 74 allowed strings, and
+records each of the 75 allowed strings, and
 `docs/proof-i18n/de/english-terms.md` gives the reason for every group.
 - **The build refuses a half-translated tree**: `scripts/i18n-build.mts` fails on
 a missing key, an extra key, an English string outside the allowlist and a
