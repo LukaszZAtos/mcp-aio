@@ -63,8 +63,10 @@ import { migrateAgentHome } from './store/schema.js'
 import { corruptionSummary, describeQuarantineForLog } from './store/quarantine.js'
 import { ConsentStore } from './store/consents.js'
 import { guardIrreversibleCall, type AccessMode } from './irreversible/guard.js'
-import { maybeMrtrConfirmation, mrtrCodec } from './irreversible/mrtr.js'
+import { isModernRequest, maybeMrtrConfirmation, mrtrCodec } from './irreversible/mrtr.js'
 import type { IrreversibleAction } from './irreversible/registry.js'
+import { createTasksExtension, createTaskResult, clientSupportsTasks, taskTtlFor, TASK_POLL_INTERVAL_MS } from './lib/tasks-extension.js'
+import { TaskJobStore, type TaskJobToolResult } from './store/task-jobs.js'
 import { SqliteStore } from './store/sqlite.js'
 import { TaskStore } from './store/tasks.js'
 import { TokenStore } from './store/tokens.js'
@@ -151,6 +153,8 @@ export interface UnifiedStores {
   graph: GraphStore
   policies: PolicyStore
   consents: ConsentStore
+  /** Durable records of the 2026-07-28 Tasks extension. */
+  taskJobs: TaskJobStore
   reflections: ReflectionStore
   evals: EvalStore
   runs: RunStore
@@ -239,6 +243,10 @@ export async function createUnifiedStores(
   const graph = new GraphStore(cfg.graphFile, cfg.embeddingsFile)
   const policies = new PolicyStore(cfg.policiesFile, cfg.approvalsFile)
   const consents = new ConsentStore(cfg.consentsFile)
+  const taskJobs = new TaskJobStore(join(cfg.home, 'tasks'))
+  // A task left working by a dead process is closed here, before any server
+  // can answer `working` for a run that will never report again.
+  await taskJobs.init()
   const reflections = new ReflectionStore(cfg.reflectionsFile)
   const evals = new EvalStore(cfg.evalsFile)
   const runs = new RunStore(cfg.runsFile)
@@ -384,6 +392,7 @@ export async function createUnifiedStores(
     graph,
     policies,
     consents,
+    taskJobs,
     reflections,
     evals,
     runs,
@@ -585,6 +594,8 @@ function installPolicyGuardAndFilter(
     irreversibleRegistry?: IrreversibleAction[]
     /** Who this server answers for: the call fingerprint names both. */
     mrtr?: { profileId: string; tokenId: string | null }
+    /** Present when this server may answer a long tool with a task. */
+    taskJobs?: TaskJobStore
     outcomes?: OutcomeStore
     handlerRegistry?: Map<string, (...callArgs: unknown[]) => unknown>
     exposedCatalogRegistry?: RegisteredToolCatalogEntry[]
@@ -811,23 +822,49 @@ function installPolicyGuardAndFilter(
         }
       }
 
-      const rawResult = (await handler(...callArgs)) as McpToolRawResult | undefined
-      if (!rawResult || typeof rawResult !== 'object' || isGatewayMetaTool) {
-        return rawResult
+      // The same tail serves a synchronous answer and a task run.
+      const finish = async (rawResult: McpToolRawResult | undefined): Promise<McpToolRawResult | undefined> => {
+        if (!rawResult || typeof rawResult !== 'object' || isGatewayMetaTool) {
+          return rawResult
+        }
+        const extraSecrets = await stores.secrets.rawValues().catch(() => [])
+        const post = await stores.contextGuard.processAfterToolCall({
+          sessionId: options.sessionId,
+          agent: options.agent,
+          tool: name,
+          args: rawArgs,
+          readOnlyHint,
+          result: rawResult,
+          extraSecrets,
+          maxInlineOverrideChars: options.maxInlineOutputChars,
+        })
+        return post.result
       }
 
-      const extraSecrets = await stores.secrets.rawValues().catch(() => [])
-      const post = await stores.contextGuard.processAfterToolCall({
-        sessionId: options.sessionId,
-        agent: options.agent,
-        tool: name,
-        args: rawArgs,
-        readOnlyHint,
-        result: rawResult,
-        extraSecrets,
-        maxInlineOverrideChars: options.maxInlineOutputChars,
-      })
-      return post.result
+      // Roadmap P5: only a client that opted in, on the modern era, and only a
+      // really long tool gets a task. Everything above (consent, MRTR, policy,
+      // loop and cache) has already answered, so a task never starts on a call
+      // that should have been refused or confirmed first.
+      const taskTtl = options.taskJobs && isModernRequest(ctx) && clientSupportsTasks(ctx) ? taskTtlFor(name) : null
+      if (taskTtl !== null && options.taskJobs) {
+        const record = await options.taskJobs.create({
+          tool: name,
+          args: rawArgs,
+          ttlMs: taskTtl,
+          pollIntervalMs: TASK_POLL_INTERVAL_MS,
+          profile: options.mrtr?.profileId ?? 'stdio',
+          tokenId: options.mrtr?.tokenId ?? null,
+        })
+        options.taskJobs.run(
+          record.taskId,
+          async () => ((await finish((await handler(...callArgs)) as McpToolRawResult)) ?? { content: [] }) as TaskJobToolResult,
+          record.pollIntervalMs,
+        )
+        return createTaskResult(record)
+      }
+
+      const rawResult = (await handler(...callArgs)) as McpToolRawResult | undefined
+      return finish(rawResult)
     }
 
     if (isDispatchable && options.handlerRegistry) {
@@ -892,6 +929,7 @@ export function buildMcpServerInstance(
     accessMode?: AccessMode
     irreversibleRegistry?: IrreversibleAction[]
     mrtr?: { profileId: string; tokenId: string | null }
+    taskJobs?: TaskJobStore
   },
 ): {
   server: McpServer
@@ -921,12 +959,29 @@ export function buildMcpServerInstance(
       requestState: {
         verify: (state, ctx) => mrtrCodec(stores.config.home).verify(state, ctx),
       },
+      // Roadmap P5: the extension advertises itself in `server/discover` and
+      // serves `tasks/get`, `tasks/update` and `tasks/cancel`.
+      extensions: [createTasksExtension(stores.taskJobs)],
     },
   )
 
   const handlerRegistry = new Map<string, (...callArgs: unknown[]) => unknown>()
   const exposedCatalogRegistry: RegisteredToolCatalogEntry[] = []
   const dispatchCatalogRegistry: RegisteredToolCatalogEntry[] = []
+  // A task paused for input can be resumed by `tasks/update` on any instance
+  // that shares the home: the stored call runs through the same guarded
+  // handler the original request used, without the creation-time context.
+  stores.taskJobs.setFallbackRunner(async (tool, args) => {
+    const fn = handlerRegistry.get(tool)
+    if (!fn) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: `Tool "${tool}" is not available in this session.` }],
+      }
+    }
+    const raw = (await fn(args)) as TaskJobToolResult | undefined
+    return raw ?? { content: [] }
+  })
 
   // One ledger for the process: the guard writes its refusals here, the test
   // tools append their runs, and the outcome tools read the same file.
@@ -948,6 +1003,7 @@ export function buildMcpServerInstance(
     accessMode,
     irreversibleRegistry: options?.irreversibleRegistry,
     mrtr: options?.mrtr,
+    taskJobs: stores.taskJobs,
     outcomes: outcomeStore,
     allowedGroups: options?.allowedGroups,
     allowedExtraTools: options?.allowedExtraTools,

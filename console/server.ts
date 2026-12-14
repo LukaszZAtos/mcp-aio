@@ -882,6 +882,32 @@ export async function createMcpAioApp(
     })
   })
 
+  // Roadmap P5: the durable task queue. The panel reads the same records the
+  // MCP client polls, and cancel uses the same store call as `tasks/cancel`.
+  // The records ride on `GET /api/tasks` next to the workspace board fields, so
+  // the existing board keeps its shape and one request feeds both panels.
+  app.post('/api/tasks/:taskId/cancel', requireScope('traces:read'), async (req, res) => {
+    try {
+      const record = await stores.taskJobs.cancel(req.params.taskId)
+      if (!record) {
+        res.status(404).json({ error: 'Task not found.' })
+        return
+      }
+      sendRedactedJson(res, 200, {
+        task: {
+          taskId: record.taskId,
+          tool: record.tool,
+          status: record.status,
+          statusMessage: record.statusMessage,
+          lastUpdatedAt: record.lastUpdatedAt,
+          finishedAt: record.finishedAt,
+        },
+      })
+    } catch (error) {
+      res.status(500).json({ error: describeError(error) })
+    }
+  })
+
   app.get('/api/mcp/profiles', requireScope('traces:read'), async (req, res) => {
     try {
       const stdioEntry = resolve(__dirname, 'agent-env-mcp-server', 'src', 'index.ts')
@@ -3620,8 +3646,44 @@ export async function createMcpAioApp(
       stores.tasks.counts(),
       stores.handovers.list(50),
     ])
+    // Roadmap P5: the durable task records the Tasks extension writes, on the
+    // same response as the workspace board so the queue panel reads one URL.
+    const taskJobs = await stores.taskJobs.list(Date.now())
+    const countStatus = (status: string) => taskJobs.filter((task) => task.status === status).length
     const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
-    sendRedactedJson(res, 200, localizeSeed({ items, counts, handovers }, lang))
+    sendRedactedJson(
+      res,
+      200,
+      localizeSeed(
+        {
+          items,
+          counts,
+          handovers,
+          taskJobs: taskJobs.map((task) => ({
+            taskId: task.taskId,
+            tool: task.tool,
+            status: task.status,
+            statusMessage: task.statusMessage,
+            createdAt: task.createdAt,
+            lastUpdatedAt: task.lastUpdatedAt,
+            finishedAt: task.finishedAt,
+            ttlMs: task.ttlMs,
+            pollIntervalMs: task.pollIntervalMs,
+            progress: task.progress,
+            profile: task.profile,
+            expired: task.expired,
+          })),
+          taskSummary: {
+            total: taskJobs.length,
+            active: countStatus('working') + countStatus('input_required'),
+            completed: countStatus('completed'),
+            cancelled: countStatus('cancelled'),
+            failed: countStatus('failed'),
+          },
+        },
+        lang,
+      ),
+    )
   })
 
   app.post('/api/tasks', requireScope('admin'), async (req, res) => {
@@ -11731,6 +11793,8 @@ export async function createMcpAioApp(
   })
 
   const stopBackground = async () => {
+    // A closing app must not write a task another instance now owns.
+    stores.taskJobs.dispose()
     if (schedulerTimer) clearInterval(schedulerTimer)
     if (goldenEvalTimer) clearInterval(goldenEvalTimer)
     if (complianceAuditorTimer) clearInterval(complianceAuditorTimer)

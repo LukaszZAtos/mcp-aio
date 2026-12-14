@@ -3,6 +3,69 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.54 - 2026-12-14
+
+### Long tools become tasks
+
+A build, a batch, a deploy or an evaluation can take minutes. In the
+2026-07-28 era a client that opts in now gets a durable task instead of a
+connection that waits, and polls it until it finishes.
+
+- **Opt-in per request**: the client puts
+`_meta.clientCapabilities.extensions["io.modelcontextprotocol/tasks"] = {}` in
+the call. The server advertises the same extension in `server/discover` under
+`capabilities.extensions`. A client without it — and every 2025-era request —
+keeps the synchronous answer it always got, and never receives
+`resultType: "task"`.
+- **`CreateTaskResult`** carries `taskId`, `status`, `createdAt`,
+`lastUpdatedAt`, `ttlMs` and `pollIntervalMs` (500 ms) next to
+`resultType: "task"`. Only that object has the value `"task"`.
+- **Three methods**: `tasks/get` answers `resultType: "complete"` with the
+variant for the status — `result` for `completed` (the original `tools/call`
+result, `isError: true` included), `inputRequests` for `input_required`,
+`error` for `failed`; `tasks/update` accepts an `inputResponses` map and answers
+an empty ack; `tasks/cancel` stops the run and answers an empty ack.
+- **A task starts only for long tools**, chosen by name: `sandbox_exec`,
+`sandbox_run`, `sandbox_vm_eval`, `test_run`, `test_rerun_failed`,
+`workflow_run`, `swarm_run`, `macro_tool_execute`, `dojo_schedule_run_now`
+(30 min) and `pages_deploy`, `app_deploy`, `eval_run`, `eval_compare`
+(10 min). Everything else stays synchronous.
+- **The state is on disk**: one JSON file per task under `<home>/tasks/`, per-home
+atomic writes, written before the answer leaves. A restart closes every
+`working` task of the dead instance as `failed` with a message that names the
+restart, and a second instance on the same home does the same to the first one.
+- **MRTR comes first**: consent, policy and the loop breaker answer before a task
+exists, so a call that needed a confirmation never leaves a phantom task.
+- **Unknown or expired id** answers `-32602` (`Task not found` / `Task has
+expired`); `tasks/*` from a client without the extension answers `-32021` with
+`data.requiredCapabilities.extensions`.
+- **Console**: the batch view shows the task queue (status, tool, duration,
+progress, cancel), fed by `GET /api/tasks` and `POST /api/tasks/:taskId/cancel`,
+with PL/EN/DE copy.
+
+### What `npm test` checks
+
+`runTasksExtensionSuite` runs a real HTTP server and covers ten cases: no
+capability keeps the synchronous result; the extension answers `resultType:
+task` with `taskId`, `ttlMs`, `pollIntervalMs` and a file on disk before the
+response; `tasks/get` reports `working` during the run and `completed` with the
+`tools/call` result after it; `isError: true` is still `completed`; cancel stops
+the side effect; unknown and expired ids are `-32602`; the three methods without
+the capability are `-32021` with `requiredCapabilities`; `tasks/update` answers
+an ack, keeps `working` and the task still completes; a new instance on the same
+home closes the orphaned `working` task as `failed`.
+
+### Gates of this release
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```
+
 ## 0.1.53 - 2026-12-14
 
 ### Confirmations move to multi-round-trip requests

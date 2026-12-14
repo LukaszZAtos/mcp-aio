@@ -2210,3 +2210,126 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 33. Zadania długich narzędzi (rozszerzenie Tasks, rewizja 2026-07-28)
+
+Build, batch, deploy i ewaluacja trwają minuty. Klient, który poprosi o to
+wprost, dostaje teraz trwałe zadanie i odpytuje je o stan, zamiast trzymać
+otwarte połączenie. Klient bez rozszerzenia i era legacy 2025 dostają dokładnie
+ten sam wynik synchroniczny co wcześniej.
+
+### Opt-in i ogłoszenie
+
+Klient dodaje do wywołania kopertę z rozszerzeniem:
+
+```json
+{
+  "method": "tools/call",
+  "params": {
+    "name": "sandbox_exec",
+    "arguments": { "command": "npm run build", "scope": "sandbox" },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {
+        "extensions": { "io.modelcontextprotocol/tasks": {} }
+      }
+    }
+  }
+}
+```
+
+Serwer ogłasza to samo w `server/discover`, w
+`capabilities.extensions["io.modelcontextprotocol/tasks"]`. Bez tej deklaracji
+serwer nie zwraca `CreateTaskResult`; `tasks/*` bez niej kończy się błędem
+`-32021` z `data.requiredCapabilities.extensions`.
+
+### Które narzędzia dostają zadanie
+
+Tryb zadania włącza się tylko dla realnie długich narzędzi (`TASK_TOOLS` w
+`agent-env-mcp-server/src/lib/tasks-extension.ts`):
+
+| TTL | Narzędzia |
+| --- | --- |
+| 30 min | `sandbox_exec`, `sandbox_run`, `sandbox_vm_eval`, `test_run`, `test_rerun_failed`, `workflow_run`, `swarm_run`, `macro_tool_execute`, `dojo_schedule_run_now` |
+| 10 min | `pages_deploy`, `app_deploy`, `eval_run`, `eval_compare` |
+
+Pozostałe narzędzia odpowiadają synchronicznie, także wtedy, gdy klient ma
+rozszerzenie. `AGENT_ENV_TASK_TTL_MS` skraca TTL wszystkich zadań (1 ms – 24 h);
+używa się go w testach wygaśnięcia.
+
+### Odpowiedzi
+
+`CreateTaskResult` to `Result & Task` i jedyny obiekt z `resultType: "task"`:
+
+```json
+{
+  "resultType": "task",
+  "taskId": "task_m8x1c2",
+  "status": "working",
+  "createdAt": "2026-12-14T10:00:00.000Z",
+  "lastUpdatedAt": "2026-12-14T10:00:00.000Z",
+  "ttlMs": 1800000,
+  "pollIntervalMs": 500
+}
+```
+
+`tasks/get` (nagłówek `Mcp-Name` = `taskId`) odpowiada `resultType: "complete"`
+i wariantem według statusu:
+
+| Status | Pola odpowiedzi |
+| --- | --- |
+| `working` | `taskId`, `status`, czasy, `ttlMs`, `pollIntervalMs`, `progress` |
+| `input_required` | dodatkowo `inputRequests` (te same kształty co MRTR) i `requestState` |
+| `completed` | `result` = końcowy wynik `tools/call`, także z `isError: true` |
+| `cancelled` | `taskId`, `status`, czasy, `statusMessage` |
+| `failed` | `error` z kodem i komunikatem |
+
+`failed` oznacza błąd JSON-RPC, nie błąd narzędzia. Wynik z `isError: true` to
+nadal `completed`. `tasks/update` przyjmuje mapę `inputResponses` i odpowiada
+pustym ackiem `{ "resultType": "complete" }`; zadanie wraca do `working` i kończy
+się normalnie. `tasks/cancel` odpowiada pustym ackiem i jest eventual
+consistent — `tasks/get` pokazuje `cancelled` po chwili, a efektów ubocznych
+nie ma, bo anulowane zadanie nie startuje. `notifications/cancelled` zadania nie
+anuluje.
+
+### Trwałość i restart
+
+Zadania leżą w `AGENT_ENV_HOME/tasks/`, po jednym pliku JSON na zadanie, zapis
+atomowy, wspólne dla instancji na tym samym home. Rekord jest utrwalony **przed**
+wysłaniem odpowiedzi. `TaskJobStore.init()` przy starcie domyka każde `working`
+należące do innego właściciela jako `failed` z komunikatem o restarcie, więc nic
+nie wisi. Druga instancja na tym samym home robi to samo pierwszej.
+
+### MRTR przed zadaniem
+
+Zgoda, polityka i loop breaker odpowiadają przed utworzeniem zadania. Jeśli
+narzędzie wymaga potwierdzenia, klient najpierw dostaje `input_required` z P4,
+a `CreateTaskResult` powstaje dopiero po zaakceptowaniu. Dzięki temu nie ma
+zadania-widma po odrzuconej zgodzie.
+
+### Błędy
+
+| Sytuacja | Odpowiedź |
+| --- | --- |
+| nieznany `taskId` | `-32602`, `Task not found` |
+| `taskId` po TTL | `-32602`, `Task has expired` |
+| `tasks/*` bez capability | `-32021` z `data.requiredCapabilities.extensions` |
+| `tasks/*` w erze 2025 | `-32601` |
+
+### Konsola
+
+Widok batchy ma panel „Kolejka zadań”: status, narzędzie, czas, postęp i przycisk
+Anuluj, odświeżany co 3 s. Panel czyta rekordy z `GET /api/tasks` (scope `traces:read`, obok tablicy zadań workspace) i
+anuluje przez `POST /api/tasks/:taskId/cancel` — te same wywołania store'u, co
+`tasks/get` i `tasks/cancel`. Copy jest w PL/EN/DE.
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```

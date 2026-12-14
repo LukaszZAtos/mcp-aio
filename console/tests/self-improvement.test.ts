@@ -6611,6 +6611,9 @@ async function runTests(): Promise<void> {
     // 15i. Roadmap P4: confirmations over multi-round-trip requests.
     await runMrtrSuite(tempRoot)
 
+    // 15j. Roadmap P5: the Tasks extension for long tools.
+    await runTasksExtensionSuite(tempRoot)
+
     // 16. Expanded MCP Resources (tasks, handovers, orchestrator, policies, profiles) & Prompts (orchestrator_briefing, post_mortem)
     {
       const s16Home = join(tempRoot, 's16-home')
@@ -19956,6 +19959,351 @@ async function runMrtrSuite(tempRoot: string): Promise<void> {
     await expiry.close()
     if (previousTtl === undefined) delete process.env.AGENT_ENV_MRTR_STATE_TTL_SECONDS
     else process.env.AGENT_ENV_MRTR_STATE_TTL_SECONDS = previousTtl
+  }
+}
+
+async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
+  // Roadmap P5: the Tasks extension (SEP-2663). A modern client that opts in
+  // gets a durable task for a long tool and polls it; everyone else keeps the
+  // synchronous answer.
+  const { createMcpAioApp } = await import('../server.js')
+  const { existsSync } = await import('node:fs')
+  const sessionId = 'p5-tasks-suite'
+
+  interface TasksApp {
+    base: string
+    token: string
+    adminToken: string
+    stores: Awaited<ReturnType<typeof createMcpAioApp>>['stores']
+    close: () => Promise<void>
+  }
+
+  const startApp = async (home: string, passcode: string): Promise<TasksApp> => {
+    const cfg = { ...testConfig(home), irreversibleGuard: true }
+    const { app, stores, stopBackground } = await createMcpAioApp(cfg, { disableScheduler: true })
+    const srv = app.listen(0, '127.0.0.1')
+    await new Promise<void>((resolveListen) => srv.once('listening', () => resolveListen()))
+    const addr = srv.address()
+    assert.ok(addr && typeof addr === 'object')
+    const base = `http://127.0.0.1:${addr.port}`
+    const close = async (): Promise<void> => {
+      await stopBackground()
+      srv.closeAllConnections?.()
+      await new Promise<void>((resolveClose) => srv.close(() => resolveClose()))
+    }
+    try {
+      // A fresh home needs the first claim; a restarted one needs the login.
+      const loginRes = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: passcode }),
+      })
+      const sessionToken =
+        loginRes.status === 200
+          ? ((await loginRes.json()) as { sessionToken: string }).sessionToken
+          : await (async () => {
+              const claimRes = await fetch(`${base}/api/auth/claim`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ passcode }),
+              })
+              assert.equal(claimRes.status, 201)
+              return ((await claimRes.json()) as { sessionToken: string }).sessionToken
+            })()
+      const tokRes = await fetch(`${base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ label: `p5-${passcode.slice(0, 8)}`, scopes: ['mcp:call', 'memory:read'] }),
+      })
+      assert.equal(tokRes.status, 201)
+      const { token } = (await tokRes.json()) as { token: string }
+      return { base, token, adminToken: sessionToken, stores, close }
+    } catch (error) {
+      await close()
+      throw error
+    }
+  }
+
+  const parseMcp = async (res: globalThis.Response): Promise<Record<string, any>> => {
+    const ct = res.headers.get('content-type') ?? ''
+    const text = await res.text()
+    if (ct.includes('text/event-stream')) {
+      const lines = text
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trim())
+        .filter(Boolean)
+      assert.ok(lines.length > 0, `expected an SSE data line: ${text}`)
+      return JSON.parse(lines[lines.length - 1]!) as Record<string, any>
+    }
+    return JSON.parse(text) as Record<string, any>
+  }
+
+  const open = (app: TasksApp) => {
+    const capabilities = (withTasks: boolean): Record<string, unknown> => ({
+      elicitation: {},
+      ...(withTasks ? { extensions: { 'io.modelcontextprotocol/tasks': {} } } : {}),
+    })
+    const headers = (method: string, name?: string): Record<string, string> => ({
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${app.token}`,
+      'MCP-Protocol-Version': '2026-07-28',
+      'Mcp-Method': method,
+      'x-mcp-session-id': sessionId,
+      ...(name ? { 'Mcp-Name': name } : {}),
+    })
+    const envelope = (withTasks: boolean): Record<string, unknown> => ({
+      'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+      'io.modelcontextprotocol/clientInfo': { name: 'p5-tasks-suite', version: '1.0.0' },
+      'io.modelcontextprotocol/clientCapabilities': capabilities(withTasks),
+    })
+
+    const approve = async (args: Record<string, unknown>): Promise<void> => {
+      const req = await app.stores.policies.createApprovalRequest({
+        sessionId,
+        agent: 'p5-tester',
+        tool: 'sandbox_exec',
+        args,
+        riskLevel: 'high',
+        reason: 'P5 suite: the task itself is under test.',
+      })
+      await app.stores.policies.decideApproval(req.id, 'approved', 'p5-tester')
+    }
+
+    const call = async (
+      tool: string,
+      args: Record<string, unknown>,
+      withTasks: boolean,
+    ): Promise<{ status: number; result: Record<string, any>; error?: Record<string, any> }> => {
+      await approve(args)
+      const res = await fetch(`${app.base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: headers('tools/call', tool),
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 95,
+          method: 'tools/call',
+          params: { name: tool, arguments: args, _meta: envelope(withTasks) },
+        }),
+      })
+      const body = await parseMcp(res)
+      return { status: res.status, result: (body.result ?? {}) as Record<string, any>, error: body.error }
+    }
+
+    const taskRequest = async (
+      method: 'tasks/get' | 'tasks/update' | 'tasks/cancel',
+      params: Record<string, unknown>,
+      withTasks = true,
+    ): Promise<{ status: number; result: Record<string, any>; error?: Record<string, any> }> => {
+      const res = await fetch(`${app.base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: headers(method, typeof params.taskId === 'string' ? params.taskId : undefined),
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 96,
+          method,
+          params: { ...params, _meta: envelope(withTasks) },
+        }),
+      })
+      const body = await parseMcp(res)
+      return { status: res.status, result: (body.result ?? {}) as Record<string, any>, error: body.error }
+    }
+
+    const waitFor = async (taskId: string, statuses: string[], timeoutMs = 15_000): Promise<Record<string, any>> => {
+      const deadline = Date.now() + timeoutMs
+      let last: Record<string, any> = {}
+      while (Date.now() < deadline) {
+        const got = await taskRequest('tasks/get', { taskId })
+        last = got.result
+        if (statuses.includes(String(got.result.status))) return got.result
+        await new Promise((resolve) => setTimeout(resolve, 250))
+      }
+      throw new Error(`task ${taskId} did not reach ${statuses.join('/')}: ${JSON.stringify(last)}`)
+    }
+
+    return { call, taskRequest, waitFor, capabilities }
+  }
+
+  const home = join(tempRoot, 'p5-tasks')
+  const main = await startApp(home, 'suite-p5-tasks-password')
+  try {
+    const mcp = open(main)
+    await main.stores.consents.grant({ action: 'sandbox_exec', grantedBy: 'operator', ttlMs: 900_000 })
+    const quick = { command: 'node -e "console.log(\'hello-task\')"', scope: 'sandbox' as const }
+    const slow = { command: 'node -e "setTimeout(()=>process.exit(0),900)"', scope: 'sandbox' as const }
+
+    // (1) Without the extension the long tool answers synchronously.
+    const plain = await mcp.call('sandbox_exec', quick, false)
+    assert.equal(plain.result.isError, false, JSON.stringify(plain.result))
+    assert.equal(plain.result.resultType, 'complete')
+    assert.equal(plain.result.taskId, undefined, 'a client without the extension never gets a task')
+    assert.match(String((plain.result.content as Array<{ text?: string }>)[0]?.text), /hello-task/)
+
+    // (2) With the extension the answer is a CreateTaskResult, and the record is
+    // on disk before the response reaches us.
+    const created = await mcp.call('sandbox_exec', quick, true)
+    assert.equal(created.result.resultType, 'task', JSON.stringify(created.result))
+    assert.match(String(created.result.taskId), /^task_/)
+    assert.equal(created.result.status, 'working')
+    assert.equal(created.result.ttlMs, 30 * 60_000)
+    assert.equal(created.result.pollIntervalMs, 500)
+    assert.ok(existsSync(join(home, 'tasks', `${created.result.taskId}.json`)), 'the task file exists before the answer')
+
+    // (3) While the tool runs the task reports working.
+    const running = await mcp.call('sandbox_exec', slow, true)
+    assert.equal(running.result.resultType, 'task')
+    const during = await mcp.taskRequest('tasks/get', { taskId: running.result.taskId })
+    assert.equal(during.result.status, 'working')
+    assert.equal(during.result.resultType, 'complete')
+
+    // (4) It completes with the tools/call result shape; the text is the same
+    // object a synchronous call returns.
+    const done = await mcp.waitFor(running.result.taskId, ['completed'])
+    assert.equal(done.resultType, 'complete')
+    assert.equal(done.status, 'completed')
+    const finished = done.result as Record<string, any>
+    assert.equal(finished.isError, false)
+    assert.ok(Array.isArray(finished.content) && finished.content.length > 0)
+    assert.match(String((finished.content as Array<{ text?: string }>)[0]?.text), /"exitCode": 0/)
+
+    // (5) A tool error is still a completed task, with the error result inside.
+    const failing = await mcp.call('sandbox_exec', { command: 'node -e "process.exit(3)"', scope: 'sandbox' }, true)
+    assert.equal(failing.result.resultType, 'task')
+    const failedDone = await mcp.waitFor(failing.result.taskId, ['completed'])
+    assert.equal(failedDone.status, 'completed', 'isError is not a failed task')
+    assert.equal((failedDone.result as Record<string, any>).isError, true)
+
+    // (6) Cancel before the handler starts leaves no side effect.
+    const markerTask = await mcp.call(
+      'sandbox_exec',
+      { command: 'node -e "setTimeout(()=>require(\'fs\').writeFileSync(\'p5-marker.txt\',\'x\'),1200)"', scope: 'sandbox' },
+      true,
+    )
+    assert.equal(markerTask.result.resultType, 'task')
+    const cancelled = await mcp.taskRequest('tasks/cancel', { taskId: markerTask.result.taskId })
+    assert.equal(cancelled.error, undefined)
+    const afterCancel = await mcp.taskRequest('tasks/get', { taskId: markerTask.result.taskId })
+    assert.equal(afterCancel.result.status, 'cancelled')
+    await new Promise((resolve) => setTimeout(resolve, 2_000))
+    assert.equal(existsSync(join(home, 'sandbox', 'p5-marker.txt')), false, 'a cancelled task ran nothing')
+
+    // (7) Unknown and expired ids are -32602 with a readable reason.
+    const unknown = await mcp.taskRequest('tasks/get', { taskId: 'task_missing' })
+    assert.equal(unknown.error?.code, -32602)
+    assert.match(String(unknown.error?.message), /Task not found/)
+
+    process.env.AGENT_ENV_TASK_TTL_MS = '1'
+    let expiring: Awaited<ReturnType<typeof mcp.call>>
+    try {
+      expiring = await mcp.call('sandbox_exec', slow, true)
+    } finally {
+      delete process.env.AGENT_ENV_TASK_TTL_MS
+    }
+    assert.equal(expiring.result.resultType, 'task')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const expired = await mcp.taskRequest('tasks/get', { taskId: expiring.result.taskId })
+    assert.equal(expired.error?.code, -32602)
+    assert.match(String(expired.error?.message), /Task has expired/)
+
+    // (8) Without the client capability the three methods are -32021 with the
+    // capability the caller must add.
+    for (const [method, params] of [
+      ['tasks/get', { taskId: created.result.taskId }],
+      ['tasks/update', { taskId: created.result.taskId, inputResponses: {} }],
+      ['tasks/cancel', { taskId: created.result.taskId }],
+    ] as const) {
+      const denied = await mcp.taskRequest(method, params, false)
+      assert.equal(denied.error?.code, -32021, `${method} must need the extension`)
+      const required = denied.error?.data?.requiredCapabilities?.extensions ?? {}
+      assert.ok(required['io.modelcontextprotocol/tasks'], `${method} must name the extension`)
+    }
+
+    // (9) An answer to a running task is an empty ack, the task stays working,
+    // and it still completes.
+    const answerTask = await mcp.call('sandbox_exec', slow, true)
+    const ack = await mcp.taskRequest('tasks/update', {
+      taskId: answerTask.result.taskId,
+      inputResponses: { approve: { action: 'accept', content: { approve: true } } },
+    })
+    assert.equal(ack.error, undefined)
+    assert.equal(ack.result.resultType, 'complete')
+    assert.equal(Object.keys(ack.result).filter((key) => key !== 'resultType' && key !== '_meta').length, 0)
+    const afterUpdate = await mcp.taskRequest('tasks/get', { taskId: answerTask.result.taskId })
+    assert.equal(afterUpdate.result.status, 'working')
+    assert.equal((await mcp.waitFor(answerTask.result.taskId, ['completed'])).status, 'completed')
+
+    // The server advertises the extension it serves.
+    const discoverRes = await fetch(`${main.base}/mcp?profile=full`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${main.token}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'server/discover',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 97,
+        method: 'server/discover',
+        params: {
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'p5-tasks-suite', version: '1.0.0' },
+            'io.modelcontextprotocol/clientCapabilities': mcp.capabilities(true),
+          },
+        },
+      }),
+    })
+    const discover = await parseMcp(discoverRes)
+    assert.ok(discover.result?.capabilities?.extensions?.['io.modelcontextprotocol/tasks'] !== undefined)
+
+    // The console API lists the same records and cancels through the same store.
+    const api = await fetch(`${main.base}/api/tasks`, {
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(api.status, 200)
+    const apiBody = (await api.json()) as {
+      taskJobs: Array<{ taskId: string; status: string }>
+      taskSummary: { total: number }
+    }
+    assert.ok(apiBody.taskJobs.some((task) => task.taskId === created.result.taskId))
+    assert.ok(apiBody.taskSummary.total >= 1)
+  } finally {
+    await main.close()
+  }
+
+  // (10) A new instance on the same home sees a working task and closes it, so
+  // nothing hangs after a restart.
+  const restartHome = join(tempRoot, 'p5-tasks-restart')
+  const first = await startApp(restartHome, 'suite-p5-restart-password')
+  let orphanId = ''
+  try {
+    const mcp = open(first)
+    await first.stores.consents.grant({ action: 'sandbox_exec', grantedBy: 'operator', ttlMs: 900_000 })
+    const created = await mcp.call(
+      'sandbox_exec',
+      { command: 'node -e "setTimeout(()=>process.exit(0),8000)"', scope: 'sandbox' },
+      true,
+    )
+    assert.equal(created.result.resultType, 'task')
+    orphanId = String(created.result.taskId)
+    const before = await mcp.taskRequest('tasks/get', { taskId: orphanId })
+    assert.equal(before.result.status, 'working')
+  } finally {
+    await first.close()
+  }
+
+  const second = await startApp(restartHome, 'suite-p5-restart-password')
+  try {
+    const mcp = open(second)
+    const recovered = await mcp.taskRequest('tasks/get', { taskId: orphanId })
+    assert.equal(recovered.result.status, 'failed', 'a dead process must not leave a task working')
+    assert.match(String(recovered.result.statusMessage), /restarted/i)
+    assert.equal(recovered.result.error?.code, -32603)
+  } finally {
+    await second.close()
   }
 }
 

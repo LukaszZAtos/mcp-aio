@@ -264,6 +264,33 @@ export interface DojoAutoScaleResponse {
   }
 }
 
+/** One record of the 2026-07-28 Tasks extension, as GET /api/tasks returns it. */
+export interface TaskJobView {
+  taskId: string
+  tool: string
+  status: 'working' | 'input_required' | 'completed' | 'cancelled' | 'failed'
+  statusMessage?: string
+  createdAt: string
+  lastUpdatedAt: string
+  finishedAt: string | null
+  ttlMs: number | null
+  pollIntervalMs: number
+  progress: number | null
+  profile: string
+  expired: boolean
+}
+
+export interface TaskListResponse {
+  taskJobs: TaskJobView[]
+  taskSummary: {
+    total: number
+    active: number
+    completed: number
+    cancelled: number
+    failed: number
+  }
+}
+
 export interface BatchDetailResponse {
   batch: BatchRecord
   runsByTaskKey: Record<string, AgentRunRecord>

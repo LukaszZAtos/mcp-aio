@@ -15,6 +15,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { type BatchDagNodeInput, D3BatchDag } from '../components/D3BatchDag'
+import { TaskQueuePanel } from '../components/TaskQueuePanel'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   BatchDetailResponse,
@@ -1111,6 +1112,9 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
           )}
         </section>
       )}
+
+      {/* Roadmap P5: the durable task queue of the Tasks extension. */}
+      <TaskQueuePanel refreshSignal={refreshSignal} />
 
       {mode === 'compose' ? (
         /* ==================== COMPOSER MODE ==================== */

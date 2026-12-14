@@ -412,7 +412,7 @@
   {
     "key": "settings.languageDeNote",
     "pl": "Interfejs po niemiecku. Forma grzecznościowa „Sie”.",
-    "en": "German interface, polite form (\u201eSie\u201d)."
+    "en": "German interface, polite form („Sie”)."
   },
   {
     "key": "settings.languageSwitch",
@@ -1668,5 +1668,105 @@
     "key": "tools.groups.open",
     "pl": "Katalog MCP",
     "en": "MCP catalog"
+  },
+  {
+    "key": "tasks.title",
+    "pl": "Kolejka zadań",
+    "en": "Task queue"
+  },
+  {
+    "key": "tasks.subtitle",
+    "pl": "Długie narzędzia MCP (build, batch, deploy, ewaluacja) działają jako zadania z trwałym stanem i anulowaniem.",
+    "en": "Long MCP tools (build, batch, deploy, evaluation) run as tasks with a durable state and a cancel button."
+  },
+  {
+    "key": "tasks.active",
+    "pl": "aktywne",
+    "en": "active"
+  },
+  {
+    "key": "tasks.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "tasks.empty",
+    "pl": "Brak zadań. Zadanie pojawi się, gdy klient z rozszerzeniem Tasks uruchomi długie narzędzie.",
+    "en": "No tasks yet. A task appears when a client with the Tasks extension starts a long tool."
+  },
+  {
+    "key": "tasks.loadFailed",
+    "pl": "Nie udało się wczytać zadań",
+    "en": "Could not load the tasks"
+  },
+  {
+    "key": "tasks.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "tasks.status",
+    "pl": "Status",
+    "en": "Status"
+  },
+  {
+    "key": "tasks.duration",
+    "pl": "Czas",
+    "en": "Duration"
+  },
+  {
+    "key": "tasks.updated",
+    "pl": "Ostatnia zmiana",
+    "en": "Last update"
+  },
+  {
+    "key": "tasks.progress",
+    "pl": "Postęp",
+    "en": "Progress"
+  },
+  {
+    "key": "tasks.cancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "tasks.expired",
+    "pl": "wygasłe",
+    "en": "expired"
+  },
+  {
+    "key": "tasks.status.working",
+    "pl": "w toku",
+    "en": "working"
+  },
+  {
+    "key": "tasks.status.input_required",
+    "pl": "czeka na dane",
+    "en": "needs input"
+  },
+  {
+    "key": "tasks.status.completed",
+    "pl": "ukończone",
+    "en": "completed"
+  },
+  {
+    "key": "tasks.status.cancelled",
+    "pl": "anulowane",
+    "en": "cancelled"
+  },
+  {
+    "key": "tasks.status.failed",
+    "pl": "nieudane",
+    "en": "failed"
+  },
+  {
+    "key": "schemat-wyjsciowy-json-schema-p3out",
+    "pl": "Schemat wyjściowy (JSON Schema)",
+    "en": "Output schema (JSON Schema)"
+  },
+  {
+    "key": "brak-schematu-wyjsciowego-p3none",
+    "pl": "To narzędzie nie deklaruje schematu wyjściowego — odpowiada samym tekstem.",
+    "en": "This tool declares no output schema — it answers with text only."
   }
 ]
