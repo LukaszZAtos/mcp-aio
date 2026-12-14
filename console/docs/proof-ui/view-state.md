@@ -4,7 +4,7 @@ The console keeps the screen in the address bar. Three parameters carry it, and
 this release connects every route that owns a search box or a tab group to the
 same mechanism that 0.1.47 built for the Overview and the coordination hub.
 
-Commit: `2aa43d8` on `main` (0.1.48).
+Commit: `a569347` on `main` (0.1.48).
 Previous step: 0.1.47 in [`README.md`](README.md), section "View state in the URL".
 
 ## What is in the URL
