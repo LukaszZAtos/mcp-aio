@@ -3,6 +3,39 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.53 - 2026-12-14
+
+### Confirmations move to multi-round-trip requests
+
+A tool that needed consent answered with a refusal and a command line to copy.
+In the 2026-07-28 era the same call now asks the client, and the client asks the
+operator.
+
+- **`tools/call` answers `input_required`**: a tool that needs consent (and has
+none yet) returns `resultType: "input_required"` with one embedded
+`elicitation/create` under the key `approve`, plus a `requestState`. The tool
+does not run, and the answer carries no `structuredContent`.
+- **The state is self-contained and signed**: the endpoint is stateless, so
+`requestState` is an HMAC-SHA256 payload (`createRequestStateCodec`) that carries
+the call fingerprint — tool name, canonical arguments, profile, token id and
+timestamp — and expires after 300 seconds. The key comes from
+`AGENT_ENV_MRTR_STATE_KEY` (32 bytes or more) or from `<home>/mrtr-state.key`,
+so a restart does not invalidate a live confirmation.
+- **The retry must be the same call**: with `inputResponses` and the echoed
+`requestState`, `accept` runs the handler and answers with the usual
+`structuredContent`; `decline` and `cancel` answer `isError: true` with
+`MRTR_DECLINED` / `MRTR_CANCELLED` and no side effect. Swapped arguments,
+another profile or another token answer `MRTR_STATE_MISMATCH`; a retry without
+state answers `MRTR_REQUEST_STATE_REQUIRED`; an expired state is refused by the
+verifier with `-32602` before the handler runs.
+- **The old paths stay**: a client without the `elicitation` capability, a
+legacy 2025-era request, a revoked consent, a read-only profile and a four-eyes
+action keep the previous refusal with the console instruction.
+- **The console sends who is calling**: the `/mcp` factory passes the resolved
+profile and the token id, so state minted for one caller never authorizes
+another. `npm test` proves the eight cases on a real HTTP server. No product
+number changed: 357 tools, 47 groups, 83 suites, 38 routes, 7 profiles.
+
 ## 0.1.52 - 2026-12-14
 
 ### Structured results for the twenty tools an agent calls first

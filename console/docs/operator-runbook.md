@@ -2120,3 +2120,93 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 32. Potwierdzenia akcji przez MRTR (0.1.53)
+
+W erze modern (`2026-07-28`) narzędzie, które wymaga zgody, a jej nie ma, nie
+odpowiada już odmową. Zwraca `input_required`: prosi klienta o potwierdzenie, a
+klient pyta operatora. Endpoint jest bezstanowy, więc cały stan podróży jest
+podpisany i wraca od klienta bez zmian.
+
+### Pierwsze wywołanie
+
+```json
+{
+  "resultType": "input_required",
+  "inputRequests": {
+    "approve": {
+      "method": "elicitation/create",
+      "params": {
+        "message": "Approve \"memory_delete\"? ...",
+        "requestedSchema": {
+          "type": "object",
+          "properties": { "approve": { "type": "boolean" } },
+          "required": ["approve"]
+        }
+      }
+    }
+  },
+  "requestState": "v1.…"
+}
+```
+
+Klucz `approve` nadaje serwer. `requestState` to podpisany HMAC-em payload
+(`createRequestStateCodec`); w środku jest odcisk wywołania: nazwa narzędzia,
+znormalizowane argumenty, profil, identyfikator tokenu i timestamp. Stan
+wygasa po 300 sekundach.
+
+Klucz podpisu pochodzi z `AGENT_ENV_MRTR_STATE_KEY` (co najmniej 32 bajty) albo
+z pliku `<home>/mrtr-state.key`, tworzonego raz z 32 losowych bajtów. Ten sam
+klucz w każdej instancji, która może odebrać ponowienie, pozwala zweryfikować
+stan po restarcie. `AGENT_ENV_MRTR_STATE_TTL_SECONDS` skraca TTL (1–3600 s).
+
+### Ponowienie
+
+To samo `tools/call` z `inputResponses` i odesłanym `requestState`:
+
+| Odpowiedź klienta | Wynik |
+| --- | --- |
+| `action: "accept"`, `approve: true` | normalne wykonanie, wynik ze `structuredContent` jak w P3 |
+| `action: "decline"` | `isError: true`, kod `MRTR_DECLINED`, zero skutków ubocznych |
+| `action: "cancel"` | `isError: true`, kod `MRTR_CANCELLED`, zero skutków ubocznych |
+| inne argumenty przy tym samym stanie | `isError: true`, kod `MRTR_STATE_MISMATCH`, bez wykonania |
+| brak `requestState` | `isError: true`, kod `MRTR_REQUEST_STATE_REQUIRED`, bez wykonania |
+| wygasły `requestState` | błąd `-32602` z komunikatem o `requestState`, bez wykonania |
+
+Profil i token są częścią odcisku, więc zgoda dla jednego wywołującego nie
+działa dla innego. Ponowienie nie zużywa stanu: ten sam `requestState` można
+odesłać ponownie, dopóki nie wygaśnie.
+
+### Kiedy MRTR nie działa
+
+- Klient bez capability `elicitation` w kopercie `_meta` — dostaje dotychczasową
+  odmowę z instrukcją potwierdzenia w konsoli.
+- Era legacy 2025 — bez koperty nie ma MRTR; mechanizm potwierdzeń zostaje bez
+  zmian.
+- Akcja z `fourEyes` (np. `publish`, `secret_write`), cofnięta zgoda (`revoked`)
+  i profil tylko do odczytu — zostaje odmowa: jedno potwierdzenie klienta nie
+  jest drugim operatorem.
+- `dryRun: true` — nadal podgląd bez wykonania.
+
+`InputRequiredResult` wraca wyłącznie z `tools/call`. Inne metody go nie znają.
+
+### Co sprawdza `npm test`
+
+Suita `runMrtrSuite` uruchamia prawdziwy serwer HTTP z włączonym guardem i
+sprawdza osiem przypadków: brak zgody daje `input_required` z jednym
+`elicitation/create` i `requestState`; accept wykonuje i zwraca
+`structuredContent`; podmienione argumenty, brak stanu i wygasły stan kończą się
+błędem bez wykonania; decline i cancel dają `isError` i zostawiają notatkę w
+store; klient bez `elicitation` dostaje starą odmowę; era legacy działa po
+staremu (`IRREVERSIBLE_CONSENT_REQUIRED`).
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```

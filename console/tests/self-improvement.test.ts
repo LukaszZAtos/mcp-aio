@@ -6608,6 +6608,9 @@ async function runTests(): Promise<void> {
     // 15h. Roadmap P3: structured results for the twenty first-call tools.
     await runStructuredOutputSuite(tempRoot)
 
+    // 15i. Roadmap P4: confirmations over multi-round-trip requests.
+    await runMrtrSuite(tempRoot)
+
     // 16. Expanded MCP Resources (tasks, handovers, orchestrator, policies, profiles) & Prompts (orchestrator_briefing, post_mortem)
     {
       const s16Home = join(tempRoot, 's16-home')
@@ -19684,6 +19687,276 @@ async function runListOrderSuite(): Promise<void> {
   const lastPage = orderAndPage(items, withInsertion.nextCursor, 2)
   assert.deepEqual(lastPage.items.map((item) => item.name), ['echo'])
   assert.equal(lastPage.nextCursor, undefined, 'the last page carries no cursor')
+}
+
+async function runMrtrSuite(tempRoot: string): Promise<void> {
+  // Roadmap P4: in the modern era a call that needs consent answers
+  // `input_required` with one elicitation and a signed state, and only the same
+  // call with an accepted answer runs. Legacy keeps the refusal it always had.
+  const { createMcpAioApp } = await import('../server.js')
+
+  interface MrtrApp {
+    base: string
+    token: string
+    close: () => Promise<void>
+  }
+
+  const startApp = async (home: string, passcode: string, label: string): Promise<MrtrApp> => {
+    const cfg = { ...testConfig(home), irreversibleGuard: true }
+    const { app, stopBackground } = await createMcpAioApp(cfg, { disableScheduler: true })
+    const srv = app.listen(0, '127.0.0.1')
+    await new Promise<void>((resolveListen) => srv.once('listening', () => resolveListen()))
+    const addr = srv.address()
+    assert.ok(addr && typeof addr === 'object')
+    const base = `http://127.0.0.1:${addr.port}`
+    const close = async (): Promise<void> => {
+      await stopBackground()
+      srv.closeAllConnections?.()
+      await new Promise<void>((resolveClose) => srv.close(() => resolveClose()))
+    }
+    try {
+      const claimRes = await fetch(`${base}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode }),
+      })
+      assert.equal(claimRes.status, 201)
+      const { sessionToken } = (await claimRes.json()) as { sessionToken: string }
+      const tokRes = await fetch(`${base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({
+          label,
+          scopes: ['mcp:call', 'memory:read', 'memory:write'],
+        }),
+      })
+      assert.equal(tokRes.status, 201)
+      const { token } = (await tokRes.json()) as { token: string }
+      return { base, token, close }
+    } catch (error) {
+      await close()
+      throw error
+    }
+  }
+
+  const parseMcp = async (res: globalThis.Response): Promise<Record<string, any>> => {
+    const ct = res.headers.get('content-type') ?? ''
+    const text = await res.text()
+    if (ct.includes('text/event-stream')) {
+      const lines = text
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trim())
+        .filter(Boolean)
+      assert.ok(lines.length > 0, `expected an SSE data line: ${text}`)
+      return JSON.parse(lines[lines.length - 1]!) as Record<string, any>
+    }
+    return JSON.parse(text) as Record<string, any>
+  }
+
+  const open = async (app: MrtrApp) => {
+    const modernHeaders = (method: string, name?: string): Record<string, string> => ({
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${app.token}`,
+      'MCP-Protocol-Version': '2026-07-28',
+      'Mcp-Method': method,
+      ...(name ? { 'Mcp-Name': name } : {}),
+    })
+
+    const callModern = async (
+      name: string,
+      args: Record<string, unknown>,
+      extra: {
+        capabilities?: Record<string, unknown>
+        inputResponses?: Record<string, unknown>
+        requestState?: string
+      } = {},
+    ): Promise<{ status: number; result: Record<string, any>; error?: Record<string, any> }> => {
+      const params: Record<string, unknown> = {
+        name,
+        arguments: args,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientInfo': { name: 'p4-mrtr-suite', version: '1.0.0' },
+          'io.modelcontextprotocol/clientCapabilities': extra.capabilities ?? { elicitation: {} },
+        },
+      }
+      if (extra.inputResponses) params.inputResponses = extra.inputResponses
+      if (extra.requestState) params.requestState = extra.requestState
+      const res = await fetch(`${app.base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: modernHeaders('tools/call', name),
+        body: JSON.stringify({ jsonrpc: '2.0', id: 91, method: 'tools/call', params }),
+      })
+      const body = await parseMcp(res)
+      return { status: res.status, result: (body.result ?? {}) as Record<string, any>, error: body.error }
+    }
+
+    const callLegacy = async (
+      name: string,
+      args: Record<string, unknown>,
+    ): Promise<{ status: number; result: Record<string, any>; error?: Record<string, any> }> => {
+      const res = await fetch(`${app.base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${app.token}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 92, method: 'tools/call', params: { name, arguments: args } }),
+      })
+      const body = await parseMcp(res)
+      return { status: res.status, result: (body.result ?? {}) as Record<string, any>, error: body.error }
+    }
+
+    const jsonOf = (result: Record<string, any>): Record<string, any> => {
+      const text = (result.content as Array<{ text?: string }> | undefined)?.[0]?.text ?? ''
+      return JSON.parse(text) as Record<string, any>
+    }
+
+    return { callModern, callLegacy, jsonOf }
+  }
+
+  const noteA = 'mcp/p4-approve'
+  const noteB = 'mcp/p4-decline'
+  const main = await startApp(join(tempRoot, 'p4-mrtr'), 'suite-p4-mrtr-password', 'p4-mrtr-token')
+  try {
+    const mcp = await open(main)
+    for (const [key, value] of [
+      [noteA, 'approve me'],
+      [noteB, 'keep me'],
+    ] as const) {
+      const seeded = await mcp.callModern('memory_set', { key, value })
+      assert.equal(seeded.result.isError, undefined, `memory_set failed: ${JSON.stringify(seeded.result)}`)
+    }
+
+    // (1) No consent: one elicitation request and a signed, opaque state.
+    const asked = await mcp.callModern('memory_delete', { key: noteA })
+    assert.equal(asked.status, 200)
+    assert.equal(asked.result.resultType, 'input_required')
+    const requestKeys = Object.keys(asked.result.inputRequests ?? {})
+    assert.deepEqual(requestKeys, ['approve'], 'one embedded elicitation under the key the server names')
+    const elicit = asked.result.inputRequests.approve as {
+      method?: string
+      params?: { message?: string; requestedSchema?: Record<string, unknown> }
+    }
+    assert.equal(elicit.method, 'elicitation/create')
+    assert.match(String(elicit.params?.message), /memory_delete/)
+    assert.equal(elicit.params?.requestedSchema?.type, 'object')
+    assert.equal(typeof asked.result.requestState, 'string')
+    assert.ok((asked.result.requestState as string).length > 40, 'the state is a signed payload, not a guess')
+    assert.equal(asked.result.structuredContent, undefined, 'the input request is not a tool answer')
+    const untouched = await mcp.callModern('memory_get', { key: noteA })
+    assert.equal(untouched.result.isError, undefined, 'asking for consent must not delete the note')
+
+    // (3) The same state with different arguments is a different call: refuse
+    // before the handler, and both notes stay where they are.
+    const swapped = await mcp.callModern(
+      'memory_delete',
+      { key: noteB },
+      { requestState: asked.result.requestState, inputResponses: { approve: { action: 'accept', content: { approve: true } } } },
+    )
+    assert.equal(swapped.result.isError, true)
+    assert.equal(mcp.jsonOf(swapped.result).code, 'MRTR_STATE_MISMATCH')
+    assert.equal((await mcp.callModern('memory_get', { key: noteA })).result.isError, undefined)
+    assert.equal((await mcp.callModern('memory_get', { key: noteB })).result.isError, undefined)
+
+    // (5) An answer without the state is not a confirmation.
+    const noState = await mcp.callModern(
+      'memory_delete',
+      { key: noteA },
+      { inputResponses: { approve: { action: 'accept', content: { approve: true } } } },
+    )
+    assert.equal(noState.result.isError, true)
+    assert.equal(mcp.jsonOf(noState.result).code, 'MRTR_REQUEST_STATE_REQUIRED')
+    assert.equal((await mcp.callModern('memory_get', { key: noteA })).result.isError, undefined)
+
+    // (2) Accept: the same call runs and answers like a normal structured tool.
+    const accepted = await mcp.callModern(
+      'memory_delete',
+      { key: noteA },
+      { requestState: asked.result.requestState, inputResponses: { approve: { action: 'accept', content: { approve: true } } } },
+    )
+    assert.equal(accepted.result.isError, undefined, JSON.stringify(accepted.result))
+    assert.equal(accepted.result.resultType, 'complete')
+    assert.deepEqual(accepted.result.structuredContent, { key: noteA, deleted: true })
+    assert.equal(
+      (accepted.result.content as Array<{ text?: string }>)[0]?.text,
+      JSON.stringify(accepted.result.structuredContent, null, 2),
+      'the text block is the same object the schema describes',
+    )
+    assert.equal((await mcp.callModern('memory_get', { key: noteA })).result.isError, true, 'accept must delete')
+
+    // (4) Decline and cancel are tool errors with no side effect.
+    const declineAsk = await mcp.callModern('memory_delete', { key: noteB })
+    const declined = await mcp.callModern(
+      'memory_delete',
+      { key: noteB },
+      { requestState: declineAsk.result.requestState, inputResponses: { approve: { action: 'decline' } } },
+    )
+    assert.equal(declined.result.isError, true)
+    assert.equal(mcp.jsonOf(declined.result).code, 'MRTR_DECLINED')
+    assert.equal(declined.result.structuredContent, undefined)
+    assert.equal((await mcp.callModern('memory_get', { key: noteB })).result.isError, undefined, 'decline must not delete')
+
+    const cancelAsk = await mcp.callModern('memory_delete', { key: noteB })
+    const cancelled = await mcp.callModern(
+      'memory_delete',
+      { key: noteB },
+      { requestState: cancelAsk.result.requestState, inputResponses: { approve: { action: 'cancel' } } },
+    )
+    assert.equal(cancelled.result.isError, true)
+    assert.equal(mcp.jsonOf(cancelled.result).code, 'MRTR_CANCELLED')
+    assert.equal((await mcp.callModern('memory_get', { key: noteB })).result.isError, undefined, 'cancel must not delete')
+
+    // (6) A client without the elicitation capability keeps the old fallback.
+    const fallback = await mcp.callModern('memory_delete', { key: noteB }, { capabilities: {} })
+    assert.equal(fallback.result.isError, true)
+    assert.equal(fallback.result.inputRequests, undefined, 'no MRTR for a client that cannot answer it')
+    assert.equal(mcp.jsonOf(fallback.result).code, 'IRREVERSIBLE_CONSENT_REQUIRED')
+    assert.equal((await mcp.callModern('memory_get', { key: noteB })).result.isError, undefined)
+
+    // (7) The legacy era never sees MRTR: the refusal is byte-for-byte the old one.
+    const legacy = await mcp.callLegacy('memory_delete', { key: noteB })
+    assert.equal(legacy.result.isError, true)
+    assert.equal(legacy.result.inputRequests, undefined)
+    assert.equal(mcp.jsonOf(legacy.result).code, 'IRREVERSIBLE_CONSENT_REQUIRED')
+    assert.match(String((legacy.result.content as Array<{ text?: string }>)[0]?.text), /home_delete/)
+    assert.equal((await mcp.callModern('memory_get', { key: noteB })).result.isError, undefined)
+  } finally {
+    await main.close()
+  }
+
+  // (8) An expired state is refused by the verifier before the handler runs.
+  const previousTtl = process.env.AGENT_ENV_MRTR_STATE_TTL_SECONDS
+  process.env.AGENT_ENV_MRTR_STATE_TTL_SECONDS = '1'
+  const expiry = await startApp(join(tempRoot, 'p4-mrtr-expiry'), 'suite-p4-expiry-password', 'p4-expiry-token')
+  try {
+    const mcp = await open(expiry)
+    const key = 'mcp/p4-expired'
+    const seeded = await mcp.callModern('memory_set', { key, value: 'short lived' })
+    assert.equal(seeded.result.isError, undefined)
+    const asked = await mcp.callModern('memory_delete', { key })
+    assert.equal(asked.result.resultType, 'input_required')
+    // The codec stores whole seconds: a one-second TTL is only past once the
+    // next second has started.
+    await new Promise((resolveWait) => setTimeout(resolveWait, 2_600))
+    const expired = await mcp.callModern(
+      'memory_delete',
+      { key },
+      { requestState: asked.result.requestState, inputResponses: { approve: { action: 'accept', content: { approve: true } } } },
+    )
+    assert.ok(expired.error, `an expired state must be refused: ${JSON.stringify(expired.result)}`)
+    assert.equal(expired.error?.code, -32602)
+    assert.match(String(expired.error?.message), /requestState/i)
+    const stillThere = await mcp.callModern('memory_get', { key })
+    assert.equal(stillThere.result.isError, undefined, 'an expired state must not delete anything')
+  } finally {
+    await expiry.close()
+    if (previousTtl === undefined) delete process.env.AGENT_ENV_MRTR_STATE_TTL_SECONDS
+    else process.env.AGENT_ENV_MRTR_STATE_TTL_SECONDS = previousTtl
+  }
 }
 
 async function runStoreQuarantineSuite(tempRoot: string): Promise<void> {

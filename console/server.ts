@@ -724,6 +724,9 @@ export async function createMcpAioApp(
             dispatchableGroups: enforcedProfile.dispatchCeilingGroups,
             maxInlineOutputChars,
             enforcePolicyGates: true,
+            // Roadmap P4: the confirmation state names the profile and the
+            // token, so an approval for one caller never authorizes another.
+            mrtr: { profileId: enforcedProfile.profileId, tokenId: caller.tokenId ?? null },
             onApprovalRequired: (approvalId, tool, reason) => {
               approvalTriggered = true
               hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })

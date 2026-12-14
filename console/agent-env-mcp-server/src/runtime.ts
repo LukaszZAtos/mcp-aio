@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { McpServer } from '@modelcontextprotocol/server'
+import { McpServer, type ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { AppsManager } from './apps/manager.js'
@@ -63,6 +63,7 @@ import { migrateAgentHome } from './store/schema.js'
 import { corruptionSummary, describeQuarantineForLog } from './store/quarantine.js'
 import { ConsentStore } from './store/consents.js'
 import { guardIrreversibleCall, type AccessMode } from './irreversible/guard.js'
+import { maybeMrtrConfirmation, mrtrCodec } from './irreversible/mrtr.js'
 import type { IrreversibleAction } from './irreversible/registry.js'
 import { SqliteStore } from './store/sqlite.js'
 import { TaskStore } from './store/tasks.js'
@@ -582,6 +583,8 @@ function installPolicyGuardAndFilter(
     irreversibleGuard?: boolean
     accessMode?: AccessMode
     irreversibleRegistry?: IrreversibleAction[]
+    /** Who this server answers for: the call fingerprint names both. */
+    mrtr?: { profileId: string; tokenId: string | null }
     outcomes?: OutcomeStore
     handlerRegistry?: Map<string, (...callArgs: unknown[]) => unknown>
     exposedCatalogRegistry?: RegisteredToolCatalogEntry[]
@@ -697,6 +700,11 @@ function installPolicyGuardAndFilter(
     const isGatewayMetaTool = name === 'tool_dispatch' || name === 'code_mode_exec'
     const guarded = async (...callArgs: unknown[]) => {
       const rawArgs = (callArgs[0] && typeof callArgs[0] === 'object' ? callArgs[0] : {}) as Record<string, unknown>
+      // The handler context carries the era envelope and the MRTR driver fields.
+      const ctx = callArgs[1] as ServerContext | undefined
+      // A confirmation already answered by the person at the client is the
+      // approval the policy gate would otherwise ask for again.
+      let confirmedByMrtr = false
 
       // One registry for the actions that cannot be undone. This runs before
       // any handler, so no tool can be reached around it.
@@ -712,7 +720,27 @@ function installPolicyGuardAndFilter(
           registry: options.irreversibleRegistry,
         })
         if (!verdict.allowed) {
-          return verdict.response
+          // Roadmap P4: in the modern era a missing consent becomes a
+          // confirmation round-trip, not a refusal. A preview, a revoked
+          // consent, four eyes and the legacy era keep the refusal below.
+          let confirmed = false
+          if (!verdict.preview) {
+            const outcome = await maybeMrtrConfirmation({
+              tool: name,
+              args: rawArgs,
+              action: verdict.action,
+              reason: verdict.reason,
+              ctx,
+              profileId: options.mrtr?.profileId ?? 'stdio',
+              tokenId: options.mrtr?.tokenId ?? null,
+              home: stores.config.home,
+            })
+            if (outcome.kind === 'execute') {
+              confirmed = true
+              confirmedByMrtr = true
+            } else if (outcome.kind === 'response') return outcome.response
+          }
+          if (!confirmed) return verdict.response
         }
       }
 
@@ -737,7 +765,9 @@ function installPolicyGuardAndFilter(
         if (evaluation.action === 'deny') {
           return fail(`The security policy blocked the call to tool "${name}".`, evaluation.rule.description)
         }
-        if (evaluation.action === 'require_approval') {
+        // A deny still denies; only the approval step is already answered by
+        // the confirmation the person gave at the client.
+        if (evaluation.action === 'require_approval' && !confirmedByMrtr) {
           const check = await stores.policies.verifyAndConsumeApproval({
             sessionId: options.sessionId,
             tool: name,
@@ -861,6 +891,7 @@ export function buildMcpServerInstance(
     irreversibleGuard?: boolean
     accessMode?: AccessMode
     irreversibleRegistry?: IrreversibleAction[]
+    mrtr?: { profileId: string; tokenId: string | null }
   },
 ): {
   server: McpServer
@@ -884,6 +915,12 @@ export function buildMcpServerInstance(
       // cache must not answer another client from it; see lib/list-order.ts for
       // the lifetimes and why each one is what it is.
       cacheHints: LIST_CACHE_HINTS,
+      // Roadmap P4: a confirmation state is verified before the handler runs.
+      // The codec is signed with a key that outlives one process, so a stateless
+      // retry on another instance still proves the same call.
+      requestState: {
+        verify: (state, ctx) => mrtrCodec(stores.config.home).verify(state, ctx),
+      },
     },
   )
 
@@ -910,6 +947,7 @@ export function buildMcpServerInstance(
     irreversibleGuard,
     accessMode,
     irreversibleRegistry: options?.irreversibleRegistry,
+    mrtr: options?.mrtr,
     outcomes: outcomeStore,
     allowedGroups: options?.allowedGroups,
     allowedExtraTools: options?.allowedExtraTools,
