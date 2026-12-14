@@ -31,10 +31,15 @@ result past the inline budget, `structuredContent` becomes the trim notice
 counts and the two next actions) instead of a cut object, and the text names
 the artifact holding the rest. The trim notice is the second branch of every
 one of the twenty schemas.
-- **The console shows it**: `GET /api/tools/catalog` carries each tool's
-`outputSchema`, and the MCP catalogue view marks such a tool with
-`structuredContent` and prints the shape in the detail panel. No product number
-changed: 357 tools, 47 groups, 83 suites, 38 routes, 7 profiles.
+- **The console shows it, and a test proves it**: `GET /api/tools/catalog`
+carries each tool's `outputSchema`, and the MCP catalogue view marks such a tool
+with `structuredContent` and prints the shape in the detail panel. The view and
+the test read the same three helpers in `src/lib/tool-output-view.ts`, so the
+badge cannot drift from the data. `npm test` asks the running console for the
+catalogue and checks, on that real answer, that exactly the twenty tools get the
+badge and a preview with their fields and the trim branch, and that `fs_read`
+gets neither. No product number changed: 357 tools, 47 groups, 83 suites, 38
+routes, 7 profiles.
 
 ## 0.1.51 - 2026-12-14
 

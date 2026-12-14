@@ -2095,7 +2095,20 @@ dostaje uciętego JSON-a.
 
 `GET /api/tools/catalog` zwraca `outputSchema` dla każdego narzędzia. Widok
 katalogu MCP oznacza takie narzędzie plakietką `structuredContent` i pokazuje
-schemat wyjściowy w panelu szczegółów (sekcja „Schemat wyjściowy”).
+schemat wyjściowy w panelu szczegółów (sekcja „Schemat wyjściowy”). Narzędzie
+bez schematu nie dostaje plakietki, a w szczegółach widzi zdanie „Brak schematu
+wyjściowego” zamiast pustego bloku.
+
+Widok i test czytają te same trzy funkcje z `src/lib/tool-output-view.ts`:
+`STRUCTURED_BADGE_LABEL`, `hasStructuredOutput` i `outputSchemaPreview`. Dzięki
+temu warunek plakietki jest w jednym miejscu, a nie w JSX.
+
+Test `assertCatalogStructuredOutputs` (w suicie HTTP, wołanej z `npm test`)
+prosi działającą konsolę o `/api/tools/catalog` i na tej prawdziwej odpowiedzi
+sprawdza: schemat ma dokładnie dwadzieścia narzędzi i są to te same nazwy co
+`STRUCTURED_TOOLS`; każde z nich daje plakietkę i podgląd z polami oraz gałęzią
+`trimmed`; `fs_read` nie daje ani plakietki, ani podglądu; pozostałe narzędzia
+również nie dają podglądu.
 
 ### Bramki tej wersji
 

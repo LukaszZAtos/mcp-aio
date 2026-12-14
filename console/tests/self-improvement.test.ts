@@ -28,6 +28,7 @@ import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { evaluateRunAgainstSuite } from '../src/server/ai-engine.js'
 import { formatNumber, plural, setLang, t } from '../src/lib/i18n.js'
+import { hasStructuredOutput, outputSchemaPreview, STRUCTURED_BADGE_LABEL } from '../src/lib/tool-output-view.js'
 import { en } from '../src/lib/locales/en.js'
 import { pl } from '../src/lib/locales/pl.js'
 import {
@@ -1303,12 +1304,15 @@ async function runTests(): Promise<void> {
           tools: Array<{
             name: string
             policy: { action: string; riskLevel: string }
+            outputSchema?: Record<string, unknown> | null
           }>
           bridgeServers: Array<{ id: string }>
         }
         assert.ok(Array.isArray(catalogBody.tools) && catalogBody.tools.length >= 90)
         assert.ok(catalogBody.tools.some((t) => t.name === 'git_commit' && t.policy.action === 'require_approval'))
         assert.ok(Array.isArray(catalogBody.bridgeServers) && catalogBody.bridgeServers.length >= 1)
+
+        assertCatalogStructuredOutputs(catalogBody.tools)
       } finally {
         await stopBackground()
         srv.closeAllConnections?.()
@@ -19408,6 +19412,43 @@ runTests().catch((err) => {
   process.stderr.write(`TEST FAILURE: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`)
   process.exit(1)
 })
+async function assertCatalogStructuredOutputs(
+  tools: Array<{ name: string; outputSchema?: Record<string, unknown> | null }>,
+): Promise<void> {
+  // Roadmap P3, console side: the catalogue carries the output schema, and
+  // the two helpers the view renders from answer for the real catalogue.
+  // A tool with a schema gets the badge and the preview; a tool without one
+  // gets neither, and never an empty block.
+  const { STRUCTURED_TOOLS } = await import('../agent-env-mcp-server/src/lib/output-schemas.js')
+  const withSchema = tools.filter((tool) => hasStructuredOutput(tool))
+  assert.equal(
+    withSchema.length,
+    STRUCTURED_TOOLS.length,
+    `the catalogue must carry ${STRUCTURED_TOOLS.length} output schemas, got ${withSchema.length}`,
+  )
+  assert.deepEqual(
+    withSchema.map((tool) => tool.name).sort(),
+    [...STRUCTURED_TOOLS].sort(),
+    'the catalogue must carry the schema for exactly the twenty structured tools',
+  )
+  assert.equal(STRUCTURED_BADGE_LABEL, 'structuredContent')
+  for (const tool of withSchema) {
+    const preview = outputSchemaPreview(tool)
+    assert.ok(preview, `${tool.name}: a tool with a schema must have a preview`)
+    assert.ok(preview.includes('"properties"'), `${tool.name}: the preview must show the fields`)
+    assert.ok(preview.includes('"trimmed"'), `${tool.name}: the preview must show the trim branch`)
+  }
+  const withoutSchema = tools.filter((tool) => !hasStructuredOutput(tool))
+  assert.ok(withoutSchema.length > 0, 'most tools still answer with text only')
+  for (const tool of withoutSchema) {
+    assert.equal(outputSchemaPreview(tool), null, `${tool.name}: no schema means no preview`)
+  }
+  const plainTool = tools.find((tool) => tool.name === 'fs_read')
+  assert.ok(plainTool, 'fs_read must be in the catalogue')
+  assert.equal(hasStructuredOutput(plainTool), false, 'fs_read has no output schema')
+  assert.equal(outputSchemaPreview(plainTool), null, 'fs_read must not render an empty schema block')
+}
+
 async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
   // Roadmap P3: twenty tools declare an output schema, return the same object as
   // structuredContent, and every structured answer is validated on a real call.
