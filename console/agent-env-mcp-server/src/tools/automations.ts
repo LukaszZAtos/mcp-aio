@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { describeError, fail, okJson } from '../lib/result.js'
-import type { AutomationStore } from '../store/automations.js'
+import { computeNextRunIso, validateCronExpression, type AutomationStore } from '../store/automations.js'
 
 export function registerAutomationTools(
   server: McpServer,
@@ -15,7 +15,10 @@ export function registerAutomationTools(
       title: 'List scheduled cron jobs and recent automation executions',
       description:
         'Return all scheduled cron jobs (intervals/expressions, next run, status) and recent automation execution history.',
-      inputSchema: z.object({}),
+      inputSchema: z.object({
+        previewCron: z.string().trim().min(1).max(200).optional()
+          .describe('Preview the next five runs of a five-field cron expression in server time without saving it.'),
+      }),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -23,8 +26,20 @@ export function registerAutomationTools(
         openWorldHint: false,
       },
     },
-    async () => {
+    async ({ previewCron }) => {
       try {
+        if (previewCron) {
+          const cronExpr = validateCronExpression(previewCron)
+          const runs: string[] = []
+          let cursor = Date.now()
+          for (let i = 0; i < 5; i++) {
+            const next = computeNextRunIso({ cronExpr, intervalMinutes: 60, enabled: true }, cursor)
+            if (!next) break
+            runs.push(next)
+            cursor = Date.parse(next)
+          }
+          return okJson({ cronExpr, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, runs })
+        }
         const all = await automations.listAll()
         return okJson({
           cronJobs: all.cronJobs,

@@ -100,6 +100,10 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ## 3. MCP Tool Catalog (364 Tools Across 49 Groups)
 
+Use `tool_search` with an exact name or a short English or Polish query such as `find my notes` or `wyszukaj notatkę`. Results are ranked suggestions. Inspect the parameters with `includeSchema: true` before calling a tool.
+
+To check a schedule without creating a job, call `cron_list` with `{"previewCron":"0 9 * * 1-5"}`. The response includes the server time zone and the next five weekday runs at 09:00 in that zone, expressed as UTC timestamps. Omit `previewCron` to list saved jobs and recent executions.
+
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
 | `orchestrator` | `orchestrator_sync`, `orchestrator_claim_paths`, `orchestrator_publish_contract`, `orchestrator_handoff`, `orchestrator_checkpoint_workstream`, `orchestrator_status`, `orchestrator_resource_status` | Multi-agent project coordination, exclusive write-path leases, contracts, handoffs, and dependency/resource monitoring |

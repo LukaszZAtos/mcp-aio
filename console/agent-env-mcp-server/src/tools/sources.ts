@@ -1,3 +1,4 @@
+import { toolScorer } from '../lib/tool-search.js'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
@@ -223,7 +224,7 @@ export function registerSourceTools(
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
-      const q = args.query.trim().toLowerCase()
+      const rank = toolScorer(args.query)
       const groupFilter = args.group?.trim().toLowerCase() || null
       const liveCatalog = extra?.getToolCatalog ? extra.getToolCatalog() : []
       const liveByName = new Map(liveCatalog.map((item) => [item.name, item]))
@@ -272,18 +273,8 @@ export function registerSourceTools(
         const description = meta?.description ?? ''
         const params = extractParams(meta?.inputSchema)
         const hay = `${toolName} ${grp} ${title} ${description} ${params.allParamsText}`.toLowerCase()
-        if (q && !hay.includes(q)) continue
-
-        const score =
-          !q
-            ? 1
-            : toolName.toLowerCase() === q
-              ? 100
-              : toolName.toLowerCase().includes(q)
-                ? 50
-                : grp.toLowerCase().includes(q)
-                  ? 30
-                  : 10
+        const score = rank(toolName, hay)
+        if (!score) continue
 
         hits.push({
           tool: toolName,
@@ -306,16 +297,8 @@ export function registerSourceTools(
         if (groupFilter && grp.toLowerCase() !== groupFilter && groupFilter !== 'macro') continue
         const params = extractParams(meta.inputSchema)
         const hay = `${meta.name} ${grp} ${meta.title} ${meta.description} ${params.allParamsText}`.toLowerCase()
-        if (q && !hay.includes(q)) continue
-
-        const score =
-          !q
-            ? 15
-            : meta.name.toLowerCase() === q
-              ? 100
-              : meta.name.toLowerCase().includes(q)
-                ? 60
-                : 20
+        const score = rank(meta.name, hay)
+        if (!score) continue
 
         hits.push({
           tool: meta.name,
@@ -349,7 +332,8 @@ export function registerSourceTools(
 
             const params = extractParams(bt.inputSchema)
             const hay = `${bt.name} ${nativeName} ${srv.name} ${bt.description} ${params.allParamsText}`.toLowerCase()
-            if (q && !hay.includes(q)) continue
+            const score = rank(canCallViaNative ? nativeName : bt.name, hay)
+            if (!score) continue
 
             const nativeMounted = canCallViaNative
             hits.push({
@@ -370,7 +354,7 @@ export function registerSourceTools(
                 nativeMounted,
               },
               ...(args.includeSchema && bt.inputSchema ? { inputSchema: bt.inputSchema } : {}),
-              score: q && bt.name.toLowerCase().includes(q) ? 45 : 15,
+              score,
             })
           }
         }
