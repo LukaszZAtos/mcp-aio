@@ -1,5 +1,5 @@
 import { REPO } from './content'
-import { EVAL, FACTS, PLAYBOOK_FACTS } from './facts'
+import { EVAL, PLAYBOOK_FACTS } from './facts'
 
 /*
   Agent playbooks (commit 9fda0eb) and the agent UX evaluation gate (commit
@@ -26,12 +26,12 @@ export type PlaybookPreview = {
 export const PLAYBOOKS_FEATURE = {
   title: 'Six playbooks, one read away',
   sub: `Six ready scenarios cover the first run, a failing test, research with RAG, deploy, PR/issue triage and a security/OWASP audit. Each states a goal, ${PLAYBOOK_FACTS.stepsMin}–${PLAYBOOK_FACTS.stepsMax} ordered steps with exact tool names, a definition of done, pitfalls, a tip and which tool replaces which sibling.`,
-  disclosure: `The start instructions carry only the short title list: ${PLAYBOOK_FACTS.instructionsAfterTokens} estimated tokens, up from ${PLAYBOOK_FACTS.instructionsBeforeTokens} before the six titles at ${FACTS.tools} tools. The full body stays out of context until the agent reads agentenv://playbooks/<id> (index: agentenv://playbooks).`,
+  disclosure: `The start instructions carry only the short title list: ${PLAYBOOK_FACTS.instructionsAfterTokens} estimated tokens, up from ${PLAYBOOK_FACTS.instructionsBeforeTokens} before the six titles at ${PLAYBOOK_FACTS.toolsAtMeasurement} tools when measured. The full body stays out of context until the agent reads agentenv://playbooks/<id> (index: agentenv://playbooks).`,
   stats: [
     {
       value: String(PLAYBOOK_FACTS.instructionsAfterTokens),
       label: 'tokens in start instructions',
-      note: `${PLAYBOOK_FACTS.instructionsBeforeTokens} before the six titles · ${FACTS.tools} tools`,
+      note: `${PLAYBOOK_FACTS.instructionsBeforeTokens} before the six titles · ${PLAYBOOK_FACTS.toolsAtMeasurement} tools at measurement`,
     },
     {
       value: String(PLAYBOOK_FACTS.count),
