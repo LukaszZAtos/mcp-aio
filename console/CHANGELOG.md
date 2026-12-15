@@ -5,6 +5,15 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Lighthouse gate measures the median of three runs
+
+The Lighthouse config now sets `numberOfRuns: 3` and asserts each category on
+the median score (`aggregationMethod: "median"`), not on the best run. The
+thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
+SEO 1.0, with the same URLs and desktop preset.
+
+## 0.1.61 - 2026-12-15
+
 ### `deploy_run` builds the folder the wrangler config uploads
 
 `wrangler.jsonc` uploads `./dist/client`, which the root `npm run build` writes,
