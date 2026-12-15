@@ -36,6 +36,7 @@ import { collectProductReport } from './agent-env-mcp-server/src/product/metrics
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveServerLang } from './src/server/i18n-server.js'
 import { buildMcpServerInstance, createUnifiedStores, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
+import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
 import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
@@ -760,6 +761,18 @@ export async function createMcpAioApp(
         (rawRequestMeta &&
           typeof rawRequestMeta === 'object' &&
           rawRequestMeta['io.modelcontextprotocol/protocolVersion'] === '2026-07-28')
+      // MCP Apps (extension io.modelcontextprotocol/ui): a modern request names
+      // the extension in its envelope; a 2025 initialize names it in
+      // params.capabilities. Without either, tools/list carries no _meta.ui.
+      const rawClientCapabilities =
+        rawRequestMeta && typeof rawRequestMeta === 'object'
+          ? rawRequestMeta['io.modelcontextprotocol/clientCapabilities']
+          : undefined
+      const bodyClientCapabilities =
+        req.body && typeof req.body === 'object'
+          ? (req.body as { params?: { capabilities?: unknown } }).params?.capabilities
+          : undefined
+      const mcpApps = clientDeclaresMcpApps(rawClientCapabilities ?? bodyClientCapabilities)
 
       let approvalTriggered = false
       // One factory serves both protocol eras: the 2026-07-28 envelope path and
@@ -785,6 +798,7 @@ export async function createMcpAioApp(
             mrtr: { profileId: enforcedProfile.profileId, tokenId: caller.tokenId ?? null },
             requestLogLevel,
             requestIsModern,
+            mcpApps,
             onApprovalRequired: (approvalId, tool, reason) => {
               approvalTriggered = true
               hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })

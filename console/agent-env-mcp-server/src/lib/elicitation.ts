@@ -30,6 +30,7 @@ export const ELICITATION_FIELDS: Record<string, ElicitSpec> = {
   goal_get: { field: 'goalId', description: 'Goal id to inspect, for example goal_...' },
   handover_read: { field: 'id', description: 'Handover id or session id to read' },
   skill_read: { field: 'name', description: 'Skill name or slug to read' },
+  mcp_apps_diff: { field: 'path', description: 'Workspace-relative file path to diff against Git HEAD' },
 }
 
 const ELICIT_FIELD_TOKEN = (field: string) => field

@@ -44,6 +44,7 @@ export const GROUP_ICONS: Record<string, string> = {
   prompts: 'system',
   handovers: 'system',
   gateway: 'system',
+  mcp_apps: 'system',
   files: 'code',
   workspace: 'code',
   artifacts: 'code',

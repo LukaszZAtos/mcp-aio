@@ -18,7 +18,7 @@ Status values: **met** (enforced in code and checked by a test or CI),
 
 ## Checks run for this part
 
-- `npx tsx tests/tool-descriptions-scan.test.ts` — scans all 364 tools in the
+- `npx tsx tests/tool-descriptions-scan.test.ts` — scans all 367 tools in the
   full profile: hidden characters (zero-width, bidi, Unicode tags, controls),
   injection phrases, orders to call other tools or hide actions from the user,
   secrets, and names against `^[A-Za-z0-9_.-]{1,128}$` plus uniqueness.

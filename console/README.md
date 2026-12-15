@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (364 Tools Across 49 Groups)](#3-mcp-tool-catalog-364-tools-across-49-groups)
+3. [MCP Tool Catalog (367 Tools Across 50 Groups)](#3-mcp-tool-catalog-367-tools-across-50-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -99,7 +99,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (364 Tools Across 49 Groups)
+## 3. MCP Tool Catalog (367 Tools Across 50 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -129,6 +129,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `promotion` | `skill_promote`, `skill_demote`, `skill_compare` | Promotion gate for skill versions: a candidate needs a passing eval, at least 5 runs with a known verdict and a Wilson lower bound (two-sided 95%) above the version it replaces. Each cited run id is resolved in the outcome ledger; an invented id, too few runs, no eval or a weaker bound is refused with `evidence_not_found`, `insufficient_runs`, `no_evaluation` or `low_confidence`, and the refusal is stored with its reason. `skill_demote` restores the previous version in one call; `skill_compare` shows the same numbers and the decision history without writing |
 | `reflections` | `reflection_grounded_save`, `reflection_grounded_list`, `reflection_verify`, `reflection_evidence` | Grounded reflections: a lesson is stored only with a reference that resolves in the outcome ledger or the trace log. A reference that does not exist, a claim shorter than 10 characters, a rationale shorter than 20, or an `expectOutcome` the record does not carry makes the entry rejected, stored with its reasons and returned as an error. A grounded entry links to its run or trace in the graph. Rejected entries stay listed, so a wrong lesson is visible. `reflection_verify` re-checks against the current stores without writing |
 | `outcomes` | `outcome_record`, `outcome_query`, `outcome_summary` | Append-only outcome ledger: one JSONL line per finished run with its evidence (run id, project, counts, failures, exit code, timeout), filters by source, kind, outcome, project, run id and time, and a trend with green, red, unknown, success rate, streak, last failure and median duration. `test_run` and `test_rerun_failed` append to it themselves |
+| `mcp_apps` | `mcp_apps_status`, `mcp_apps_diff`, `mcp_apps_budget` | Read-only tools with optional MCP Apps views (`io.modelcontextprotocol/ui`, specification 2026-01-26). Each tool returns normal text plus `structuredContent` on every host; when the host declares the extension, `tools/list` also carries `_meta.ui.resourceUri` pointing at `ui://mcp-aio/server-status`, `ui://mcp-aio/diff` or `ui://mcp-aio/budget` (`mimeType: text/html;profile=mcp-app`). Self-contained HTML, no external origins, `prefers-reduced-motion`. Missing `path` on `mcp_apps_diff` uses the R3 `input_required` elicitation path. Disable per host by not declaring the extension, or server-wide with `AGENT_ENV_MCP_APPS=off`. See [docs/mcp-apps.md](docs/mcp-apps.md) |
 | `sqlite` | `db_list`, `db_schema`, `db_query`, `db_execute` | Parameterized SQLite schema & query tooling |
 | `rag` | `rag_collections`, `rag_ingest_text`, `rag_index_workspace`, `rag_search`, `rag_delete_document` | Hybrid workspace code indexing and line-cited search |
 | `workflows` / `prompts` / `processes` | `workflow_*`, `prompt_*`, `process_*` | Deterministic pipelines, MCP prompt templates, and supervised background processes |
@@ -264,6 +265,10 @@ npx tsx agent-env-mcp-server/src/index.ts --config
   }
 }
 ```
+
+### MCP Apps views and host setup
+
+Three read-only tools in the `mcp_apps` group (`mcp_apps_status`, `mcp_apps_diff`, `mcp_apps_budget`) can display an interactive view when the host declares the official MCP Apps extension (`io.modelcontextprotocol/ui`). They always return text and `structuredContent`; the view is an addition. Read [docs/mcp-apps.md](docs/mcp-apps.md) for the negotiation, CSP, fallback and how to disable it (`AGENT_ENV_MCP_APPS=off` or a profile without `mcp_apps`). Host-specific steps: [ChatGPT](docs/hosts/chatgpt.md) and [Claude](docs/hosts/claude.md).
 
 ---
 

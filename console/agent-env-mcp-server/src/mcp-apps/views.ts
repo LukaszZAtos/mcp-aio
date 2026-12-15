@@ -1,0 +1,410 @@
+/**
+ * Self-contained HTML for the three MCP Apps views.
+ *
+ * Every view is one HTML5 document: no CDN, no external font, image or script.
+ * The host renders it in a sandboxed iframe; the view speaks JSON-RPC over
+ * `postMessage` with `ui/initialize` / `ui/notifications/initialized` and
+ * renders the `ui/notifications/tool-result` payload. The palette is the
+ * MCP-AIO console palette (phosphor orange on the dark glass surface), and
+ * `prefers-reduced-motion` removes every transition and keyframe.
+ */
+import { MCP_APPS_PROTOCOL_VERSION } from './spec.js'
+
+const VIEW_VERSION = '0.1.64'
+
+const BASE_CSS = `
+:root {
+  color-scheme: dark;
+  --bg: #0d0703;
+  --bg-2: #170b04;
+  --border: #33200c;
+  --border-strong: #4a2d10;
+  --text: #ffb03a;
+  --muted: #c98c2d;
+  --accent: #ff9f2e;
+  --accent-2: #ffb45c;
+  --success: #5cff86;
+  --warn: #ffc23d;
+  --error: #ff8a5c;
+  --code: #ffd28a;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 13px; line-height: 1.45; }
+body { padding: 14px; }
+.view { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+h1 { margin: 0; font-size: 15px; letter-spacing: 0.04em; color: var(--accent); text-transform: uppercase; }
+.sub { color: var(--muted); font-size: 11px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.card { background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; padding: 9px 11px; min-width: 0; }
+.card .label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.card .value { color: var(--accent-2); font-size: 20px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+.card .hint { color: var(--muted); font-size: 10px; margin-top: 2px; overflow-wrap: anywhere; }
+.panel { background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.panel h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.k { color: var(--muted); }
+.v { color: var(--text); overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.empty { color: var(--muted); margin: 4px 0; }
+.pill { display: inline-block; border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 8px; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
+.pill.ok { color: var(--success); border-color: color-mix(in srgb, var(--success) 45%, transparent); }
+.pill.warn, .pill.degrade { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.pill.stop, .pill.fail { color: var(--error); border-color: color-mix(in srgb, var(--error) 45%, transparent); }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+th { color: var(--muted); font-weight: 500; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+.hunk { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+.hunk-head { background: #1f1006; color: var(--muted); padding: 4px 8px; font-size: 11px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.line { display: flex; gap: 8px; padding: 1px 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.line .sign { flex: 0 0 auto; width: 1ch; color: var(--muted); user-select: none; }
+.line.add { background: color-mix(in srgb, var(--success) 10%, transparent); color: var(--success); }
+.line.del { background: color-mix(in srgb, var(--error) 12%, transparent); color: var(--error); }
+.line.ctx { color: var(--text); }
+.profiles { display: flex; flex-wrap: wrap; gap: 5px; }
+.profile { border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-size: 11px; color: var(--text); }
+.profile b { color: var(--accent-2); font-weight: 600; }
+footer { color: var(--muted); font-size: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.waiting { color: var(--muted); }
+[data-standalone="true"] .waiting::after { content: " (preview only: open this tool in an MCP Apps host to see live data)"; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; animation: pulse 1.6s ease-in-out infinite; vertical-align: middle; }
+@keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .dot { opacity: 0.8; }
+}
+`
+
+const COMMON_JS = `
+(function () {
+  'use strict';
+  var pending = Object.create(null);
+  var nextId = 1;
+  function send(method, params) {
+    return new Promise(function (resolve, reject) {
+      var id = nextId++;
+      pending[id] = { resolve: resolve, reject: reject };
+      try {
+        window.parent.postMessage({ jsonrpc: '2.0', id: id, method: method, params: params || {} }, '*');
+      } catch (error) {
+        delete pending[id];
+        reject(error);
+      }
+    });
+  }
+  function notify(method, params) {
+    try {
+      window.parent.postMessage({ jsonrpc: '2.0', method: method, params: params || {} }, '*');
+    } catch (error) {}
+  }
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;';
+    });
+  }
+  function fmtUsd(value) {
+    if (typeof value !== 'number' || !isFinite(value)) return '-';
+    var digits = value !== 0 && Math.abs(value) < 0.01 ? 5 : 2;
+    return '$' + value.toFixed(digits);
+  }
+  function fmtPct(value) {
+    if (typeof value !== 'number' || !isFinite(value)) return '-';
+    return value.toFixed(1) + '%';
+  }
+  function fmtTime(value) {
+    if (!value) return '-';
+    return String(value).replace('T', ' ').replace(/\\.\\d+Z$/, 'Z');
+  }
+  function fmtMs(value) {
+    if (typeof value !== 'number' || !isFinite(value)) return '-';
+    return value < 1000 ? Math.round(value) + ' ms' : (value / 1000).toFixed(1) + ' s';
+  }
+  function extractPayload(params) {
+    if (!params || typeof params !== 'object') return {};
+    if (params.structuredContent && typeof params.structuredContent === 'object') return params.structuredContent;
+    if (Array.isArray(params.content)) {
+      for (var i = 0; i < params.content.length; i++) {
+        var item = params.content[i];
+        if (item && item.type === 'text' && typeof item.text === 'string') {
+          try { return JSON.parse(item.text); } catch (error) {}
+        }
+      }
+    }
+    return {};
+  }
+  function applyTheme(params) {
+    var theme = params && params.hostContext && params.hostContext.theme;
+    if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+    else if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  }
+  window.__mcpApps = {
+    send: send,
+    notify: notify,
+    esc: esc,
+    fmtUsd: fmtUsd,
+    fmtPct: fmtPct,
+    fmtTime: fmtTime,
+    fmtMs: fmtMs,
+    extractPayload: extractPayload
+  };
+  window.addEventListener('message', function (event) {
+    var msg = event.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.id !== undefined && msg.id !== null && pending[msg.id]) {
+      var entry = pending[msg.id];
+      delete pending[msg.id];
+      if (msg.error) entry.reject(new Error(msg.error.message || 'request failed'));
+      else entry.resolve(msg.result);
+      return;
+    }
+    if (msg.method === 'ui/notifications/tool-result') {
+      try { window.__mcpAppsRender(extractPayload(msg.params || {})); } catch (error) {
+        var fallback = document.getElementById('render-error');
+        if (fallback) { fallback.hidden = false; fallback.textContent = 'Could not render the result: ' + String(error && error.message ? error.message : error); }
+      }
+    } else if (msg.method === 'ui/notifications/host-context-changed') {
+      applyTheme(msg.params || {});
+    }
+  });
+  window.addEventListener('DOMContentLoaded', function () {
+    if (window.parent === window) document.documentElement.setAttribute('data-standalone', 'true');
+    send('ui/initialize', {
+      protocolVersion: '${MCP_APPS_PROTOCOL_VERSION}',
+      appInfo: { name: 'mcp-aio-view', version: '${VIEW_VERSION}' },
+      appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] }
+    }).then(function (result) {
+      if (result && result.hostContext) applyTheme({ hostContext: result.hostContext });
+      notify('ui/notifications/initialized', {});
+    }).catch(function () {
+      document.documentElement.setAttribute('data-standalone', 'true');
+    });
+  });
+})();
+`
+
+function shell(options: { title: string; subtitle: string; body: string; render: string }): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>${options.title}</title>
+<style>${BASE_CSS}</style>
+</head>
+<body>
+<div class="view">
+  <header>
+    <div><span class="dot" aria-hidden="true"></span><h1 style="display:inline">${options.title}</h1></div>
+    <div class="sub">${options.subtitle}</div>
+  </header>
+  ${options.body}
+  <p class="empty" id="render-error" hidden></p>
+  <footer>
+    <span>MCP-AIO · MCP Apps (${MCP_APPS_PROTOCOL_VERSION})</span>
+    <span id="generated" class="waiting">Waiting for the tool result…</span>
+  </footer>
+</div>
+<script>${COMMON_JS}</script>
+<script>${options.render}</script>
+</body>
+</html>
+`
+}
+
+export function serverStatusHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Server</div><div class="value" id="version">-</div><div class="hint" id="server-name">-</div></div>
+    <div class="card"><div class="label">Tools</div><div class="value" id="tool-total">-</div><div class="hint" id="tool-groups">-</div></div>
+    <div class="card"><div class="label">Profiles</div><div class="value" id="profile-count">-</div><div class="hint">client profiles</div></div>
+    <div class="card"><div class="label">Last trace</div><div class="value" id="trace-status">-</div><div class="hint" id="trace-tool">-</div></div>
+  </div>
+  <section class="panel">
+    <h2>Profiles and tool counts</h2>
+    <div class="profiles" id="profiles"><span class="empty">Waiting for the tool result…</span></div>
+  </section>
+  <section class="panel">
+    <h2>Last eval</h2>
+    <div id="last-eval" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>Last trace</h2>
+    <div id="last-trace" class="empty">Waiting for the tool result…</div>
+  </section>`
+  const render = `
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  var esc = api.esc;
+  var server = data.server || {};
+  var tools = data.tools || {};
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt);
+  document.getElementById('version').textContent = server.version || '-';
+  document.getElementById('server-name').textContent = server.name || 'mcp-aio';
+  document.getElementById('tool-total').textContent = typeof tools.total === 'number' ? String(tools.total) : '-';
+  document.getElementById('tool-groups').textContent = typeof tools.groups === 'number' ? tools.groups + ' groups' : '-';
+  var profiles = Array.isArray(tools.profiles) ? tools.profiles : [];
+  document.getElementById('profile-count').textContent = String(profiles.length);
+  document.getElementById('profiles').innerHTML = profiles.length === 0
+    ? '<span class="empty">No profiles reported.</span>'
+    : profiles.map(function (profile) {
+        return '<span class="profile"><b>' + esc(profile.id) + '</b> ' + esc(profile.toolCount) + ' tools · ' + esc(profile.access) + '</span>';
+      }).join('');
+  var ev = data.lastEval;
+  document.getElementById('last-eval').innerHTML = ev
+    ? '<div class="row"><span class="k">Suite</span><span class="v">' + esc(ev.suiteName || ev.suiteId) + '</span>' +
+      '<span class="pill ' + (ev.passed ? 'ok' : 'fail') + '">' + (ev.passed ? 'passed' : 'failed') + '</span></div>' +
+      '<div class="row"><span class="k">Assertions</span><span class="v">' + esc(ev.passedAssertions) + '/' + esc(ev.totalAssertions) + '</span>' +
+      '<span class="k">Tokens</span><span class="v">' + esc(ev.tokensUsed) + '</span>' +
+      '<span class="k">Duration</span><span class="v">' + api.fmtMs(ev.durationMs) + '</span>' +
+      '<span class="k">At</span><span class="v">' + api.fmtTime(ev.createdAt) + '</span></div>'
+    : '<span class="empty">No eval has run yet. Call eval_run to record one.</span>';
+  var tr = data.lastTrace;
+  document.getElementById('trace-status').textContent = tr ? String(tr.status || '-') : '-';
+  document.getElementById('trace-tool').textContent = tr ? String(tr.tool || tr.kind || 'trace') : 'no trace yet';
+  document.getElementById('last-trace').innerHTML = tr
+    ? '<div class="row"><span class="k">Kind</span><span class="v">' + esc(tr.kind) + '</span>' +
+      '<span class="k">Tool</span><span class="v">' + esc(tr.tool || '-') + '</span>' +
+      '<span class="pill ' + (tr.status === 'error' ? 'fail' : 'ok') + '">' + esc(tr.status) + '</span></div>' +
+      '<div class="row"><span class="k">Duration</span><span class="v">' + api.fmtMs(tr.durationMs) + '</span>' +
+      '<span class="k">At</span><span class="v">' + api.fmtTime(tr.ts) + '</span>' +
+      '<span class="k">Id</span><span class="v">' + esc(tr.id) + '</span></div>'
+    : '<span class="empty">No trace event has been recorded yet.</span>';
+};
+`
+  return shell({
+    title: 'MCP-AIO · Server status',
+    subtitle: 'version, profiles, tool count, last eval and last trace',
+    body,
+    render,
+  })
+}
+
+export function diffHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Path</div><div class="value" style="font-size:13px" id="diff-path">-</div><div class="hint" id="diff-mode">working tree</div></div>
+    <div class="card"><div class="label">Files</div><div class="value" id="diff-files">-</div></div>
+    <div class="card"><div class="label">Additions</div><div class="value" style="color:var(--success)" id="diff-add">-</div></div>
+    <div class="card"><div class="label">Deletions</div><div class="value" style="color:var(--error)" id="diff-del">-</div></div>
+  </div>
+  <section class="panel">
+    <h2>Unified diff</h2>
+    <div id="diff-body" class="empty">Waiting for the tool result…</div>
+    <div id="diff-truncated" class="empty" hidden></div>
+  </section>`
+  const render = `
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  var esc = api.esc;
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt);
+  document.getElementById('diff-path').textContent = data.path || 'workspace';
+  document.getElementById('diff-mode').textContent = data.staged ? 'staged index (git diff --cached)' : 'working tree (git diff)';
+  var stats = data.stats || {};
+  document.getElementById('diff-files').textContent = String(stats.files || 0);
+  document.getElementById('diff-add').textContent = '+' + String(stats.additions || 0);
+  document.getElementById('diff-del').textContent = '-' + String(stats.deletions || 0);
+  var body = document.getElementById('diff-body');
+  if (data.isRepo === false) {
+    body.className = 'empty';
+    body.innerHTML = 'This workspace is not a Git repository, so there is no diff to show.';
+    return;
+  }
+  var hunks = Array.isArray(data.hunks) ? data.hunks : [];
+  if (hunks.length === 0) {
+    body.className = 'empty';
+    body.innerHTML = 'No changes for this path.';
+    return;
+  }
+  body.className = '';
+  body.innerHTML = hunks.map(function (hunk) {
+    var lines = Array.isArray(hunk.lines) ? hunk.lines : [];
+    return '<div class="hunk"><div class="hunk-head">' + esc(hunk.header) + '</div>' +
+      lines.map(function (line) {
+        var kind = line.kind === 'add' ? 'add' : line.kind === 'del' ? 'del' : 'ctx';
+        var sign = kind === 'add' ? '+' : kind === 'del' ? '-' : ' ';
+        return '<div class="line ' + kind + '"><span class="sign">' + sign + '</span><span class="text">' + esc(line.text) + '</span></div>';
+      }).join('') + '</div>';
+  }).join('');
+  if (data.truncated) {
+    var note = document.getElementById('diff-truncated');
+    note.hidden = false;
+    note.textContent = 'The diff was truncated: showing ' + String((data.diff || '').length) + ' of ' + String(data.originalChars || 0) + ' characters.';
+  }
+};
+`
+  return shell({
+    title: 'MCP-AIO · Diff',
+    subtitle: 'a read-only unified diff of one workspace path',
+    body,
+    render,
+  })
+}
+
+export function budgetHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Envelopes</div><div class="value" id="budget-total">-</div></div>
+    <div class="card"><div class="label">Calls</div><div class="value" id="budget-calls">-</div></div>
+    <div class="card"><div class="label">Spent</div><div class="value" id="budget-spent">-</div></div>
+    <div class="card"><div class="label">Remaining</div><div class="value" id="budget-remaining">-</div></div>
+  </div>
+  <section class="panel">
+    <h2>Budget envelopes</h2>
+    <div class="scroll" id="budget-table-wrap"><div id="budget-table" class="empty">Waiting for the tool result…</div></div>
+  </section>
+  <section class="panel">
+    <h2>Recent journal</h2>
+    <div id="budget-journal" class="empty">Waiting for the tool result…</div>
+  </section>`
+  const render = `
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  var esc = api.esc;
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt);
+  var envelopes = Array.isArray(data.envelopes) ? data.envelopes : [];
+  var totals = data.totals || {};
+  document.getElementById('budget-total').textContent = String(typeof data.total === 'number' ? data.total : envelopes.length);
+  document.getElementById('budget-calls').textContent = String(totals.calls || 0);
+  document.getElementById('budget-spent').textContent = api.fmtUsd(totals.spendUsd || 0);
+  document.getElementById('budget-remaining').textContent = api.fmtUsd(totals.remainingUsd || 0);
+  var table = document.getElementById('budget-table');
+  if (envelopes.length === 0) {
+    table.className = 'empty';
+    table.innerHTML = 'No budget envelopes yet. Call budget_set to create one.';
+  } else {
+    table.className = '';
+    table.innerHTML = '<table><thead><tr><th>Envelope</th><th>State</th><th class="num">Spent</th><th class="num">Limit</th><th class="num">Used</th><th class="num">Calls</th><th class="num">Remaining</th></tr></thead><tbody>' +
+      envelopes.map(function (env) {
+        var state = env.state === 'ok' ? 'ok' : env.state === 'degrade' ? 'degrade' : 'stop';
+        return '<tr><td><b>' + esc(env.id) + '</b><div class="muted">' + esc(env.note || env.scope || '') + '</div></td>' +
+          '<td><span class="pill ' + state + '">' + esc(env.state) + '</span></td>' +
+          '<td class="num">' + api.fmtUsd(env.spendUsd) + '<div class="muted">' + esc(env.spendTokens) + ' tok</div></td>' +
+          '<td class="num">' + api.fmtUsd(env.limitUsd) + '<div class="muted">' + esc(env.limitTokens) + ' tok</div></td>' +
+          '<td class="num">' + api.fmtPct(env.usedPct) + '</td>' +
+          '<td class="num">' + esc(env.calls) + '</td>' +
+          '<td class="num">' + api.fmtUsd(env.remainingUsd) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  var journal = data.journal || {};
+  var recent = Array.isArray(journal.recent) ? journal.recent : [];
+  document.getElementById('budget-journal').innerHTML = recent.length === 0
+    ? '<span class="empty">No budget journal events yet.</span>'
+    : '<div class="row"><span class="k">Events</span><span class="v">' + esc(journal.total || 0) + '</span>' +
+      (journal.skippedLines ? '<span class="k">Skipped lines</span><span class="v">' + esc(journal.skippedLines) + '</span>' : '') + '</div>' +
+      recent.slice().reverse().map(function (event) {
+        return '<div class="row"><span class="pill">' + esc(event.type) + '</span><span class="v">' + esc(event.reason || event.envelopeId || 'event') + '</span>' +
+          '<span class="k">At</span><span class="v">' + api.fmtTime(event.at) + '</span></div>';
+      }).join('');
+};
+`
+  return shell({
+    title: 'MCP-AIO · Budget and cost',
+    subtitle: 'spend, limits and state per envelope',
+    body,
+    render,
+  })
+}

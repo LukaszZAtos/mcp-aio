@@ -427,6 +427,10 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     ],
   },
   {
+    group: 'mcp_apps',
+    tools: ['mcp_apps_status', 'mcp_apps_diff', 'mcp_apps_budget'],
+  },
+  {
     group: 'artifacts',
     tools: ['artifact_list', 'artifact_read', 'artifact_grep', 'artifact_delete'],
   },

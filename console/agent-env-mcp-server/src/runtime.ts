@@ -33,6 +33,9 @@ import {
   SURFACE_OUTPUT_TOOLS,
 } from './lib/tool-surface.js'
 import { maybeElicitMissingField } from './lib/elicitation.js'
+import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
+import { registerMcpAppsResources } from './mcp-apps/resources.js'
+import { registerMcpAppsTools } from './mcp-apps/tools.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { ProcessManager } from './runtime/processes.js'
@@ -1108,6 +1111,8 @@ export function buildMcpServerInstance(
     requestLogLevel?: string | null
     /** True when this exchange is on the 2026-07-28 revision. */
     requestIsModern?: boolean
+    /** True only when this exchange declared the MCP Apps extension. */
+    mcpApps?: boolean
   },
 ): {
   server: McpServer
@@ -1581,6 +1586,13 @@ export function buildMcpServerInstance(
     },
     context,
   )
+  registerMcpAppsTools(server, {
+    config: stores.config,
+    evals: stores.evals,
+    traces: stores.traces,
+    git: stores.git,
+  })
+  registerMcpAppsResources(server)
   registerResources(server, stores.config, stores.memory, stores.skills, {
     rag: stores.rag,
     workflows: stores.workflows,
@@ -1615,6 +1627,8 @@ export function buildMcpServerInstance(
 
   // Last, so it wraps the list handlers the registrations above installed.
   installDeterministicListings(server)
+  // MCP Apps: keep `_meta.ui` only for a host that declared the extension.
+  installMcpAppsToolMeta(server, { mcpApps: options?.mcpApps })
 
   return {
     server,

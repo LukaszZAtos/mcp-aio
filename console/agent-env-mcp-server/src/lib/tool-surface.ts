@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { MCP_APPS_OUTPUT_SHAPES } from '../mcp-apps/schemas.js'
+
 /**
  * R2 tool-surface rules: one description pattern for every tool, an eight-field
  * top-level parameter limit with `options` folding, documented sibling pairs,
@@ -255,6 +257,7 @@ export function normalizeSurfaceArgs(raw: unknown, foldsOptions: boolean): Recor
  * gateway and planning results without repeating their input schemas.
  */
 const SURFACE_OUTPUT_SHAPES = {
+  ...MCP_APPS_OUTPUT_SHAPES,
   tool_search: {
     total: z.number(),
     returned: z.number(),

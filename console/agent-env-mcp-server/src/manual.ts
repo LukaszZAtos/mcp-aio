@@ -36,4 +36,7 @@ The start instructions carry only the short title list. The full macro prompt is
 1. **Search first.** Call \`tool_search({ query: "save a memory note", detail: "summary" })\` to get the exact tool name, group and required parameters (Polish queries work too). Use \`detail: "full"\` when you need the complete \`inputSchema\` or \`outputSchema\`.
 2. **Dispatch next.** Call \`tool_dispatch({ tool: "memory_set", args: { key: "release/notes", value: "..." } })\`. Arguments are validated against the schema: \`INVALID_ARGUMENTS\` names the field, type and allowed values. A gated action returns \`input_required\` (MRTR) or \`APPROVAL_REQUIRED\` while it waits for consent; it does not report success.
 3. **Chain in code mode.** Use \`code_mode_exec\` for several calls in one turn and return only the fields you need: \`const r = await mcp.call("memory_search", { query: "release" }); return r.data.items.map(i => i.key);\`. The sandbox also exposes \`mcp.search(query)\`; approval, budget and Token Policy Ceiling are enforced on every \`mcp.call\`.
+
+## MCP Apps views (optional)
+\`mcp_apps_status\`, \`mcp_apps_diff\` and \`mcp_apps_budget\` return normal text and \`structuredContent\` on every host. When the host declares the \`io.modelcontextprotocol/ui\` extension, their tool definitions also carry \`_meta.ui.resourceUri\` and the host may render the matching \`ui://mcp-aio/...\` view. Without that capability the tools stay text-only, and calling \`mcp_apps_diff\` without \`path\` asks for it with \`input_required\` on a client that supports elicitation.
 `
