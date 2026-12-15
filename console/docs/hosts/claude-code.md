@@ -1,0 +1,50 @@
+# Claude Code
+
+Remote Streamable HTTP server with a bearer header. Claude Code requires
+`"type": "http"` for a `url` entry; an entry with a `url` and no `type` is
+read as a stdio server and skipped.
+
+## Project config (`.mcp.json` in the project root)
+
+```json
+{
+  "mcpServers": {
+    "mcp-aio": {
+      "type": "http",
+      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "headers": {
+        "Authorization": "Bearer ${AENV_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+`${AENV_TOKEN}` is expanded by Claude Code from the environment. Do not commit
+the resolved token. Do not use a Claude Code credential variable name (such as
+`ANTHROPIC_AUTH_TOKEN`) for the header: Claude Code deliberately reads those as
+empty toward a remote server.
+
+## Steps
+
+1. Create an `aenv_` token with the `mcp:call` scope (the console mints it).
+2. Export the token in the shell that starts Claude Code:
+   `export AENV_TOKEN='aenv_...'` (add it to your shell profile, not to the repo).
+3. Save the JSON above as `.mcp.json` in the project root.
+4. Start `claude` in that directory. Approve the project MCP server when
+   Claude Code asks.
+5. Check the server with `/mcp` (or `claude mcp list`); the entry should show a
+   checkmark and three tools.
+
+## One command (alternative)
+
+```sh
+claude mcp add --scope project --transport http mcp-aio \
+  'https://mcp.zielu.uk/mcp?profile=gateway' \
+  --header "Authorization: Bearer $AENV_TOKEN"
+```
+
+Put `--header` after the name and URL. `--scope project` writes `.mcp.json`;
+omit it for local scope in `~/.claude.json`.
+
+Source: <https://code.claude.com/docs/en/mcp>

@@ -1,0 +1,32 @@
+# Codex
+
+Codex stores MCP servers in `~/.codex/config.toml`, or in `.codex/config.toml`
+at the project root (trusted projects only). A Streamable HTTP server uses
+`url` and `bearer_token_env_var`; Codex sends that environment variable as
+`Authorization: Bearer <value>`.
+
+## Config (`~/.codex/config.toml` or `.codex/config.toml`)
+
+```toml
+[mcp_servers.mcp-aio]
+url = "https://mcp.zielu.uk/mcp?profile=gateway"
+bearer_token_env_var = "AENV_TOKEN"
+```
+
+## Steps
+
+1. Create an `aenv_` token with the `mcp:call` scope (the console mints it).
+2. Export the variable in the shell that starts Codex:
+   `export AENV_TOKEN='aenv_...'` (add it to your shell profile, not to the repo).
+3. Add the table above to `~/.codex/config.toml` (or `.codex/config.toml` in a
+   trusted project).
+4. Start a new Codex session or IDE session. The server appears as `mcp-aio`.
+5. Ask Codex to call `tool_search`; the server has three tools in the gateway
+   profile.
+
+The token stays out of the file: put the variable name in
+`bearer_token_env_var`, not the token value. For a fixed header other than
+bearer, Codex offers `http_headers` and `env_http_headers`.
+
+Source: <https://developers.openai.com/codex/mcp> and
+<https://developers.openai.com/codex/config-sample>

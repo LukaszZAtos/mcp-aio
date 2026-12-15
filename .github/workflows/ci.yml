@@ -513,6 +513,86 @@ jobs:
       - name: Run the end-to-end suite
         run: npm test
 
+  console-image:
+    name: Console container image
+    # Builds console/Dockerfile, starts the container with a test token on a
+    # read-only root filesystem and proves the remote /mcp endpoint: the
+    # gateway profile lists 3 tools and one tool_search call returns matches.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the console image
+        run: docker build -f console/Dockerfile -t mcp-aio-console:ci console
+      - name: Run the container and call /mcp through the gateway profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker volume create mcp-aio-smoke-data >/dev/null
+          docker run -d --name mcp-aio-console-smoke \
+            --read-only --tmpfs /tmp \
+            -v mcp-aio-smoke-data:/data \
+            -e AGENT_ENV_UI_TOKEN=container-test-token-not-a-secret \
+            -p 3000:3000 mcp-aio-console:ci
+          cleanup() {
+            docker logs mcp-aio-console-smoke || true
+            docker rm -f mcp-aio-console-smoke >/dev/null 2>&1 || true
+            docker volume rm mcp-aio-smoke-data >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then
+            echo "::error::The console container never answered /api/health."
+            docker logs mcp-aio-console-smoke || true
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:3000/api/health
+          echo
+          curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=gateway' \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            -H 'Authorization: Bearer container-test-token-not-a-secret' \
+            -H 'MCP-Protocol-Version: 2026-07-28' \
+            -H 'Mcp-Method: tools/list' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"container-smoke","version":"1.0.0"},"io.modelcontextprotocol/clientCapabilities":{}}}}' \
+            > /tmp/console-tools-list.json
+          node -e '
+            const j = JSON.parse(require("fs").readFileSync("/tmp/console-tools-list.json", "utf8"));
+            const tools = j.result?.tools ?? [];
+            const names = tools.map((t) => t.name).sort();
+            console.log("gateway tools:", names.join(", "));
+            if (tools.length !== 3) { console.error("expected 3 tools in the gateway profile, got", tools.length); process.exit(1); }
+            for (const name of ["code_mode_exec", "tool_dispatch", "tool_search"]) {
+              if (!names.includes(name)) { console.error("missing gateway tool:", name); process.exit(1); }
+            }
+          '
+          curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=gateway' \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            -H 'Authorization: Bearer container-test-token-not-a-secret' \
+            -H 'MCP-Protocol-Version: 2026-07-28' \
+            -H 'Mcp-Method: tools/call' \
+            -H 'Mcp-Name: tool_search' \
+            --data '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"tool_search","arguments":{"query":"save a memory note","limit":3},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"container-smoke","version":"1.0.0"},"io.modelcontextprotocol/clientCapabilities":{}}}}' \
+            > /tmp/console-tool-search.json
+          node -e '
+            const j = JSON.parse(require("fs").readFileSync("/tmp/console-tool-search.json", "utf8"));
+            const text = j.result?.content?.[0]?.text ?? "";
+            const body = JSON.parse(text);
+            const matches = body.matches ?? [];
+            console.log("tool_search matches:", matches.slice(0, 3).map((m) => m.name).join(", "));
+            if (matches.length === 0) { console.error("tool_search returned no matches"); process.exit(1); }
+            console.log("tool_search result:", j.result?.isError ? "isError" : "ok");
+          '
+          size="$(docker image inspect mcp-aio-console:ci --format '{{.Size}}')"
+          echo "image bytes: $size"
+
   site:
     name: Root site
     # The product site in the repository root: a Vite app with a Worker in front

@@ -1,0 +1,36 @@
+services:
+  mcp-aio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/lukaszzatos/mcp-aio-console:local
+    ports:
+      - "3000:3000"
+    environment:
+      # Long random value. It is the operator admin token and is never baked
+      # into the image. Set it in the shell or in a local .env file.
+      AGENT_ENV_UI_TOKEN: ${AGENT_ENV_UI_TOKEN:?set AGENT_ENV_UI_TOKEN}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - mcp-aio-data:/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  mcp-aio-data:

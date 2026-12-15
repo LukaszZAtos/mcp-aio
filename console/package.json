@@ -9,7 +9,7 @@
     "build": "vite build",
     "start": "tsx server.ts",
     "preview": "vite preview",
-    "test": "tsx tests/self-improvement.test.ts && tsx tests/agent-ux-gateway.test.ts && tsx tests/tool-surface.test.ts && tsx tests/agent-ux-results.test.ts",
+    "test": "tsx tests/self-improvement.test.ts && tsx tests/agent-ux-gateway.test.ts && tsx tests/tool-surface.test.ts && tsx tests/agent-ux-results.test.ts && tsx tests/tool-descriptions-scan.test.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "verify:sandbox-container": "tsx scripts/verify-sandbox-container.ts"
@@ -29,6 +29,7 @@
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "tsx": "^4.23.15",
     "vite": "^8.3.0",
     "zod": "^4.6.7"
   },
@@ -44,7 +45,6 @@
     "jsdom": "^31.3.0",
     "playwright-core": "^1.56.1",
     "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
     "typescript": "^7.0.2"
   }
 }

@@ -1,0 +1,63 @@
+# VS Code
+
+VS Code's MCP config depends on the harness in use. The editor-managed
+`mcp.json` (`.vscode/mcp.json` or the user profile file) uses `servers` and
+`inputs`. The Copilot harness reads a workspace-root `.mcp.json` with
+`mcpServers` and environment variables. Both use `"type": "http"` for
+Streamable HTTP. The Local harness files (`.vscode/mcp.json`) are deprecated
+and will be removed in February 2027, so prefer the workspace `.mcp.json` on a
+current build.
+
+## Option A: workspace `.mcp.json` (Copilot harness)
+
+```json
+{
+  "mcpServers": {
+    "mcp-aio": {
+      "type": "http",
+      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "headers": {
+        "Authorization": "Bearer ${AENV_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+## Option B: `.vscode/mcp.json` (editor-managed / Local harness)
+
+```json
+{
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "aenv-token",
+      "description": "MCP-AIO token (aenv_...)",
+      "password": true
+    }
+  ],
+  "servers": {
+    "mcp-aio": {
+      "type": "http",
+      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "headers": {
+        "Authorization": "Bearer ${input:aenv-token}"
+      }
+    }
+  }
+}
+```
+
+## Steps
+
+1. Create an `aenv_` token with the `mcp:call` scope (the console mints it).
+2. For Option A, export `AENV_TOKEN='aenv_...'` in the environment that starts
+   VS Code. For Option B, skip this: VS Code asks for the token on first start
+   and stores it securely.
+3. Save the config as `.mcp.json` (Option A) or `.vscode/mcp.json` (Option B).
+4. Trust the workspace if VS Code asks, then start/reload the MCP server from
+   the MCP view or **MCP: List Servers**.
+5. Check the tool list: the gateway profile has three tools.
+
+Source: <https://code.visualstudio.com/docs/copilot/chat/mcp-servers> and
+<https://code.visualstudio.com/docs/agents/reference/mcp-configuration>
