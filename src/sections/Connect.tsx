@@ -12,7 +12,7 @@ import { CONNECT_HEAD } from '../connect-content'
 */
 export function Connect() {
   return (
-    <section id="connect" className="scroll-mt-24 band-panel rhythm-short" aria-labelledby="connect-title">
+    <section id="connect" className="scroll-mt-24 band-page rhythm-short" aria-labelledby="connect-title">
       <Container>
         <SectionHeading id="connect-title" eyebrow={CONNECT_HEAD.eyebrow} title={CONNECT_HEAD.title} sub={CONNECT_HEAD.sub} />
 

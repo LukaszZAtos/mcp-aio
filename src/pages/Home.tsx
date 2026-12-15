@@ -14,6 +14,7 @@ import { Hosting } from '../sections/Hosting'
 import { Inside } from '../sections/Inside'
 import { Install } from '../sections/Install'
 import { Knowledge } from '../sections/Knowledge'
+import { McpApps } from '../sections/McpApps'
 import { Proof } from '../sections/Proof'
 import { Releases } from '../sections/Releases'
 import { SECTIONS } from '../sections/layouts'
@@ -34,6 +35,7 @@ const RENDER: Record<string, () => ReactElement> = {
   inside: Inside,
   proof: Proof,
   'agent-ux': AgentUx,
+  'mcp-apps': McpApps,
   'whats-new': Releases,
   install: Install,
   connect: Connect,

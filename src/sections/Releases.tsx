@@ -18,7 +18,7 @@ const older = WHATS_NEW.releases.slice(OPEN)
 export function Releases() {
   const sub = `${recent.length} releases in full; the other ${older.length} behind one click.`
   return (
-    <section id="whats-new" className="scroll-mt-24 band-panel rhythm-short" aria-labelledby="whats-new-title">
+    <section id="whats-new" className="scroll-mt-24 band-page rhythm-short" aria-labelledby="whats-new-title">
       <Container>
         <SectionHeading
           id="whats-new-title"

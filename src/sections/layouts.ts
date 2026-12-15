@@ -16,6 +16,7 @@ export const SECTIONS: SectionSpec[] = [
   s('inside', 'Inside', 'duo', 'short', 'Eight themes with their contrast pairs, next to six active languages.'),
   s('proof', 'Proof', 'metrics', 'mid', 'Three counted numbers, the claims the suite proves, and the limits.'),
   s('agent-ux', 'AgentUx', 'split', 'tall', 'Six playbooks beside the 20-scenario agent UX evaluation in CI.'),
+  s('mcp-apps', 'McpApps', 'gallery', 'mid', 'Three read-only tools with self-contained HTML views, shown with sample data.'),
   s('whats-new', 'Releases', 'list', 'short', 'Five releases in full, the rest one click away.'),
   s('install', 'Install', 'split', 'tall', 'Three ways to get the package, then three steps to a registered server.'),
   s('connect', 'Connect', 'duo', 'short', 'Six host configs for the remote gateway profile, 3 tools and 1,153 tokens, beside Docker.'),
