@@ -7,23 +7,26 @@
 
 import { de } from '../lib/locales/de'
 import { en } from '../lib/locales/en'
+import { es } from '../lib/locales/es'
 import { pl } from '../lib/locales/pl'
 
-export type ServerLang = 'pl' | 'en' | 'de'
+export type ServerLang = 'pl' | 'en' | 'de' | 'es'
 
 const TABLES: Record<ServerLang, Record<string, string>> = {
   pl: pl as unknown as Record<string, string>,
   en: en as unknown as Record<string, string>,
   de: de as unknown as Record<string, string>,
+  es: es as unknown as Record<string, string>,
 }
 
 /** `?lang=en`, then `Accept-Language`, then Polish. */
 export function resolveServerLang(query?: unknown, header?: string | null): ServerLang {
   const asked = typeof query === 'string' ? query.trim().toLowerCase() : ''
-  if (asked === 'en' || asked === 'pl' || asked === 'de') return asked
+  if (asked === 'en' || asked === 'pl' || asked === 'de' || asked === 'es') return asked
   const accepted = (header ?? '').trim().toLowerCase()
   if (accepted.startsWith('en')) return 'en'
   if (accepted.startsWith('de')) return 'de'
+  if (accepted.startsWith('es')) return 'es'
   return 'pl'
 }
 
@@ -41,5 +44,7 @@ export function st(lang: ServerLang, key: string, params?: Record<string, unknow
 
 /** The number as `lang` writes it (`12 345,5` in Polish, `12,345.5` in English). */
 export function serverNumber(value: number, lang: ServerLang): string {
-  return new Intl.NumberFormat(lang === 'en' ? 'en-GB' : lang === 'de' ? 'de-DE' : 'pl-PL').format(value)
+  return new Intl.NumberFormat(
+    lang === 'en' ? 'en-GB' : lang === 'de' ? 'de-DE' : lang === 'es' ? 'es-ES' : 'pl-PL',
+  ).format(value)
 }

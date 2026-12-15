@@ -11,11 +11,11 @@
 | Route title | 24px/30px |
 | Navigation label | 13px |
 | Navigation labels clipped | 0 of 38 |
-| Page height | 2118 px |
+| Page height | 2182 px |
 
 ## Keyboard walk, Tab on every route
 
-- 384 stops showed a visible focus ring, 0 did not.
+- 387 stops showed a visible focus ring, 0 did not.
 - No route lost the focus ring.
 
 ## axe, all 38 routes
@@ -30,11 +30,11 @@
 | --- | ---: | ---: |
 | `overview` | 20 | 32 |
 | `product` | 10 | 32 |
-| `agent-efficiency` | 2 | 183 |
-| `orchestrator` | 2 | 119 |
+| `agent-efficiency` | 2 | 151 |
+| `approvals` | 1 | 185 |
 | `skills` | 2 | 85 |
-| `skill-matrix` | 3 | 123 |
-| `optimization-journal` | 4 | 85 |
+| `skill-matrix` | 4 | 107 |
+| `optimization-journal` | 4 | 75 |
 
 ## Colour contrast in eight themes, Overview
 

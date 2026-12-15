@@ -12,6 +12,40 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.62 - 2026-12-15
+
+### Spanish joins the console (es)
+
+Spanish is the fourth console language, in the polite form (usted). The 6 025
+keys translated in `scripts/i18n-es/part-01.json` … `part-18.json` are merged by
+`scripts/i18n-build.mts` into `src/lib/locales/es.ts`, together with two new
+catalog keys for the language itself (`language.es` and
+`settings.languageEsNote`). One obsolete key left the catalog: `role-4fsdg9` was
+the DOM attribute name `role`, translated to `rol` in Spanish, so
+`MemoryFusionView` and `AgentDependencyGraph` wrote `rol="button"` and axe
+reported `aria-allowed-attr` on `memory-fusion` in `es` only. Both views now
+write `.attr('role', 'button')` directly and the key is gone from every catalog
+input. The Spanish scan also found `scrollable-region-focusable` on `training`
+in the seven non-phosphor themes: the longer Spanish table became scrollable
+without a focusable node, so its wrapper in `TrainingSessionsView` now has
+`tabIndex={0}` like the other scrollable tables. The catalog now holds 6 026
+keys in every language, with the same key set, the same `{slots}` and zero empty
+values in PL, EN, DE and ES.
+
+`Settings → Language` lists Español, the sidebar has the same one-click switch,
+the login screen offers ES beside PL, EN and DE, `?lang=es` pins the language for
+one load, and `console.lang` saves the choice in `localStorage`. `view`, `q` and
+`tab` survive the switch, `theme-boot.js` sets `<html lang="es">`, the title and
+the description before the first paint, and the server accepts `Accept-Language:
+es` (numbers in `es-ES`). Demo seed records stay English, like German.
+
+Evidence lives in `console/docs/proof-i18n/es/` (`audit.md` for 38 routes,
+`README.md` with the four-language numbers, `english-terms.md` for the allowed
+English terms and `shots/` with three screenshots) and in
+`console/docs/proof-ui/axe-report-es.md`. The width gate now measures 38 routes ×
+4 widths × 4 languages; the new `scripts/i18n-es-audit.mts` holds Spanish to 0
+English, 0 Polish, 0 German and 0 overflow on every route.
+
 ## 0.1.61 - 2026-12-15
 
 ### `deploy_run` builds the folder the wrangler config uploads

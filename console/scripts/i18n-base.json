@@ -130,6 +130,11 @@
     "en": "Deutsch"
   },
   {
+    "key": "language.es",
+    "pl": "Español",
+    "en": "Español"
+  },
+  {
     "key": "nav.overview",
     "pl": "Przegląd",
     "en": "Overview"
@@ -413,6 +418,11 @@
     "key": "settings.languageDeNote",
     "pl": "Interfejs po niemiecku. Forma grzecznościowa „Sie”.",
     "en": "German interface, polite form („Sie”)."
+  },
+  {
+    "key": "settings.languageEsNote",
+    "pl": "Interfejs po hiszpańsku. Forma grzecznościowa „usted”.",
+    "en": "Spanish interface, polite form (“usted”)."
   },
   {
     "key": "settings.languageSwitch",

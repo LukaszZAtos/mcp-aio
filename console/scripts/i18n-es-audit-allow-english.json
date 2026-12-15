@@ -1,0 +1,4 @@
+{
+  "phrases": ["MCP tool call"],
+  "note": "English phrases a Spanish screen may show verbatim. Every entry is a protocol name, a tool name, a demo record from the server or a term an engineer uses in English; the reason goes in docs/proof-i18n/es/english-terms.md."
+}

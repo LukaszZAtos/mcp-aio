@@ -29,7 +29,9 @@ import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { evaluateRunAgainstSuite } from '../src/server/ai-engine.js'
 import { formatNumber, plural, setLang, t } from '../src/lib/i18n.js'
 import { hasStructuredOutput, outputSchemaPreview, STRUCTURED_BADGE_LABEL } from '../src/lib/tool-output-view.js'
+import { de } from '../src/lib/locales/de.js'
 import { en } from '../src/lib/locales/en.js'
+import { es } from '../src/lib/locales/es.js'
 import { pl } from '../src/lib/locales/pl.js'
 import {
   parseCargoLibtest,
@@ -23652,6 +23654,8 @@ async function runThemeGuardSuite(): Promise<void> {
 async function runI18nSuite(): Promise<void> {
   const plCatalog = pl as Record<string, string>
   const enCatalog = en as Record<string, string>
+  const deCatalog = de as Record<string, string>
+  const esCatalog = es as Record<string, string>
   const plKeys = Object.keys(plCatalog).sort()
   const enKeys = Object.keys(enCatalog).sort()
 
@@ -23728,8 +23732,43 @@ async function runI18nSuite(): Promise<void> {
   assert.equal(plural('sync.tab', 1), '1 instance', 'English plural for 1')
   assert.equal(t('nav.overview'), 'Overview', 'a switch to English returns English words')
 
+  // German and Spanish carry every Polish key, the same `{slots}`, no empty value
+  // and no English clone outside the allowlist.
+  for (const [name, catalog, allowFile] of [
+    ['de', deCatalog, 'scripts/i18n-de-allow-english.json'],
+    ['es', esCatalog, 'scripts/i18n-es-allow-english.json'],
+  ] as const) {
+    assert.deepEqual(
+      Object.keys(catalog).sort().filter((key) => !(key in plCatalog)),
+      [],
+      `${name} has no key outside the Polish source`,
+    )
+    assert.deepEqual(
+      plKeys.filter((key) => !(key in catalog)),
+      [],
+      `${name} has every Polish key`,
+    )
+    const allow = new Set(JSON.parse(await readFile(join(process.cwd(), allowFile), 'utf8')) as string[])
+    for (const key of plKeys) {
+      assert.ok(catalog[key]!.trim().length > 0, `${name} has words for ${key}`)
+      const slots = (text: string) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort().join(',')
+      assert.equal(slots(catalog[key]!), slots(plCatalog[key]!), `${key} keeps the same {slots} in ${name}`)
+      if (catalog[key] === enCatalog[key] && enCatalog[key]!.trim().length > 2) {
+        assert.ok(allow.has(key), `${name} repeats the English word on ${key} without an allowlist entry`)
+      }
+    }
+  }
+
   // Numbers go through Intl, so the separators are the language's own.
   const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ')
+
+  // The switch follows all four languages.
+  setLang('es')
+  assert.equal(t('nav.overview'), 'Resumen', 'a switch to Spanish returns Spanish words')
+  assert.equal(plain(formatNumber(12345.5)), '12.345,5', 'es-ES number separators')
+  setLang('de')
+  assert.equal(t('nav.overview'), 'Übersicht', 'a switch to German returns German words')
+  setLang('en')
   assert.equal(plain(formatNumber(12345.5)), '12,345.5', 'en-GB number separators')
   setLang('pl')
   // Polish groups only from five digits and uses a space and a comma.
@@ -23740,6 +23779,7 @@ async function runI18nSuite(): Promise<void> {
   const boot = await readFile(join(process.cwd(), 'public', 'theme-boot.js'), 'utf8')
   const html = await readFile(join(process.cwd(), 'index.html'), 'utf8')
   assert.ok(boot.includes("localStorage.getItem('console.lang')"), 'the boot script reads the saved language before paint')
+  assert.ok(boot.includes("'es'"), 'the boot script knows Spanish before paint')
   assert.ok(boot.includes('document.documentElement.lang = lang'), 'the boot script sets <html lang> before React mounts')
   assert.ok(html.includes('<html lang="pl"'), 'the document starts in Polish, the default language')
   assert.ok(html.includes('/theme-boot.js'), 'index.html loads the boot script in <head>')

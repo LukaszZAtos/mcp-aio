@@ -26,6 +26,8 @@
   "language.en": "English",
   "language.de": "Deutsch",
   "settings.languageDeNote": "Interfaz en alemán, forma de cortesía („Sie”).",
+  "language.es": "Español",
+  "settings.languageEsNote": "Interfaz en español, forma de cortesía („usted”).",
   "nav.overview": "Resumen",
   "nav.product": "Métricas del producto",
   "nav.agent-efficiency": "Auditoría y los 10 pilares de la eficiencia de IA",

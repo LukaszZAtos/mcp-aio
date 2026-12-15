@@ -1599,21 +1599,22 @@ and Mapa Ciepła D3 at 1440 px (no horizontal scroll); pastel was also checked a
 375 px with no horizontal scroll. Screenshots for every theme and route are in
 `console/docs/proof-themes/`, and `theme-cycle.json` holds the measured result.
 
-## 26. Languages (0.1.44, niemiecki od 0.1.49)
+## 26. Languages (0.1.44, niemiecki od 0.1.49, hiszpański od 0.1.62)
 
-Konsola mówi po polsku domyślnie, po angielsku i — od 0.1.49 — po niemiecku z
-`Settings → Language` (także jednym kliknięciem pod przyciskiem motywu, a na
-ekranie logowania para PL/EN).
+Konsola mówi po polsku domyślnie, po angielsku, po niemiecku (od 0.1.49) i po
+hiszpańsku (od 0.1.62, forma grzecznościowa „usted”) z `Settings → Language`
+(także jednym kliknięciem pod przyciskiem motywu, a na ekranie logowania cztery
+przyciski PL/EN/DE/ES).
 The choice is saved under `console.lang` next to `theme.name`; `theme-boot.js`
 sets `<html lang>`, the tab title and the description before the first paint, and
 a switch reloads the page, because `__t()` reads the language while the modules
-load. `?lang=de` opens a link in German without changing the saved choice, and
-`view`, `q` and `tab` survive the switch.
+load. `?lang=de` or `?lang=es` opens a link in that language without changing the
+saved choice, and `view`, `q` and `tab` survive the switch.
 
-Every word comes from `src/lib/locales/pl.ts`, `en.ts` and `de.ts` through
+Every word comes from `src/lib/locales/pl.ts`, `en.ts`, `de.ts` and `es.ts` through
 `__t('key', { slots })`. Plurals use `Intl.PluralRules` (`plural('toasts.paused', n)`),
-and numbers, dates and relative times use `Intl` with `pl-PL` or `en-GB`. A
-sentence is never built by joining pieces.
+and numbers, dates and relative times use `Intl` with `pl-PL`, `en-GB`, `de-DE`
+or `es-ES`. A sentence is never built by joining pieces.
 
 Data follows the same rule. `src/lib/api.ts` sends `Accept-Language`, and
 `sendRedactedJson` in `server.ts` runs every response body through `localizeSeed`
@@ -1623,14 +1624,15 @@ Server messages and demo reports are written in English in the code.
 
 Suite 83 is the guard. It fails when a key is missing on either side, when the
 `{slots}` of a key differ between the catalogs, when an English value still has a
-Polish letter, when a catalog entry is unused, when a component asks for a key
+Polish letter, when German or Spanish repeats an English value without an
+allowlist entry, when a catalog entry is unused, when a component asks for a key
 that does not exist, or when a file carries more Polish than
 `docs/i18n-backlog.json` recorded. `npx tsx scripts/lang-audit.mts --source`
 prints the same numbers without a server:
 
 ```
-I18N keys pl=5922 en=5922 missing_en=0 missing_pl=0
-I18N source files=88 with_polish=1 polish_letters=14 backlog=14 grew=0
+I18N keys pl=6027 en=6027 missing_en=0 missing_pl=0
+I18N source files=100 with_polish=1 polish_letters=14 backlog=14 grew=0
 ```
 
 Every screen is migrated, so `docs/i18n-backlog.json` holds one row: the 14
@@ -1644,54 +1646,79 @@ Widths are measured in real Chromium, not guessed: the `Console widths` CI job r
 cd console && npm run build && npx tsx scripts/i18n-widths.mts
 ```
 
-which walks all 38 routes at 375, 768, 1440 and 2560 pixels in `en` and `pl`, writes
-`docs/proof-i18n/widths.md` and one screenshot per case under
+which walks all 38 routes at 375, 768, 1440 and 2560 pixels in `en`, `pl`, `de`
+and `es`, writes `docs/proof-i18n/widths.md` and one screenshot per case under
 `docs/proof-i18n/shots/`, and fails on any horizontal overflow over 0 px or on a
 single Polish letter or word on a route in English. There is no budget and no
-exception. Last measured run: 304 cases, 0 overflow, 0 Polish words and 0 Polish
+exception. Last measured run: 608 cases, 0 overflow, 0 Polish words and 0 Polish
 letters in English, 38 of 38 routes clean.
 
 ### Jak dodać kolejny język — krok po kroku, na przykładzie `es`
 
-Niemiecki (0.1.49) powstał dokładnie tą drogą; hiszpański to ta sama lista.
+Niemiecki (0.1.49) i hiszpański (0.1.62) powstały dokładnie tą drogą. Hiszpański
+jest kompletnym, scalonym przykładem w repozytorium; następne języki idą w tej
+samej kolejności i w tej samej liście kroków: **es → fr → uk**. Dla nowego kodu
+(na przykład `fr`) powtórz kroki 1–8, zamieniając `es` na `fr`.
 
-1. **Typ języka.** `src/lib/i18n.ts`: `export type Lang = 'pl' | 'en' | 'de' | 'es'`,
-dopisz `{ id: 'es', label: 'Español' }` do `LANGS`, `es: ES` do `CATALOGS`
+1. **Typ języka.** `src/lib/i18n.ts`: `export type Lang = 'pl' | 'en' | 'de' | 'es'`
+(dla `fr`: dopisz `'fr'`), dopisz `{ id: 'es' }` do `LANGS`, `es` do `CATALOGS`
 i `es: 'es-ES'` do mapy `localeId`. `t()` spada katalogiem: wybrany język → `en`
 → `pl` → klucz, więc niepełny katalog nigdy nie pokaże pustego ekranu.
-2. **Wczesny język w `theme-boot.js`.** Dopisz `es` do rozpoznawania `?lang=`,
-`console.lang` i `navigator.language`, żeby `<html lang>`, tytuł i opis były
-hiszpańskie przed pierwszym malowaniem.
-3. **Serwer.** `src/server/i18n-server.ts`: `ServerLang 'es'`, rozpoznawanie
-`Accept-Language: es`, `'es-ES'` w `serverNumber`. `agent-env-mcp-server/src/lib/seed-lang.ts`:
-dopisz `'es'` do `SeedLang` i zdecyduj, czy demo-rekordy idą z angielskiego
-(tak jak `de`) czy dostają własne tłumaczenie.
-4. **Katalog.** `scripts/i18n-build.mts` czyta katalog `scripts/i18n-de/` i pisze
-`src/lib/locales/de.ts` jako `Record<keyof typeof pl, string>`; dla hiszpańskiego
-robisz to samo z nowym katalogiem `scripts/i18n-es/` i nowym plikiem obok. Skrypt odrzuca
-brak klucza, nadmiarowy klucz, przesunięty slot `{n}` i duplikat, a `.few`/`.many`
-(polskie) uzupełnia z `.other`, jeśli nowy język ma tylko `one`/`other`.
-5. **Tłumaczenie partiami.** `node -e` rozcina klucze na pliki po ~100, tak jak
-`scripts/i18n-de/part-00.json` i kolejne. Po każdej partii sprawdź
-pokrycie: `Object.keys(part)` musi równać się liczbie kluczy w źródle, a
-`npx tsx scripts/i18n-build.mts` musi dojść do końca.
-6. **Terminy, które zostają po angielsku.** Skrypt buduje listę stringów
-identycznych z angielskim i wymaga listy dozwolonych kluczy — dla niemieckiego to
-`scripts/i18n-de-allow-english.json`, dla nowego języka plik z jego kodem w nazwie.
-Każdy wpis musi mieć uzasadnienie w `docs/proof-i18n/de/english-terms.md` (dla
-nowego języka: ten sam dokument w jego katalogu); bez tego build pada.
-7. **Dowody i bramki.** `npx tsx scripts/i18n-de-audit.mts` (skopiuj na
-`i18n-es-audit.mts` i zmień język) otwiera 38 tras i pisze tabelę per trasa;
-`npx tsx scripts/i18n-widths.mts --langs=es` mierzy 0 overflow i 0 pozostałości
-polskich; `AXE_LANG=es AXE_THEME=all npx tsx scripts/axe-scan.mts` musi przejść w `es`;
-`npx tsc --noEmit`, `npm test`, `npm run verify:docs` w `agent-env-mcp-server/`.
+2. **Wczesny język w `theme-boot.js`.** Dopisz kod do rozpoznawania `console.lang`,
+tablic `titles` i `descriptions`, żeby `<html lang>`, tytuł i opis były we
+właściwym języku przed pierwszym malowaniem.
+3. **Serwer.** `src/server/i18n-server.ts`: `ServerLang`, tabela `TABLES`,
+rozpoznawanie `Accept-Language`, locale w `serverNumber`. `agent-env-mcp-server/src/lib/seed-lang.ts`:
+dopisz kod do `SeedLang` i zdecyduj, czy demo-rekordy idą z angielskiego
+(tak jak `de` i `es`) czy dostają własne tłumaczenie.
+4. **Katalog.** `scripts/i18n-build.mts` czyta `scripts/i18n-de/` i `scripts/i18n-es/`
+i pisze `src/lib/locales/de.ts` oraz `es.ts` jako `Record<keyof typeof pl, string>`.
+Dla nowego języka dodaj jego gałąź w skrypcie i nowy katalog z jego kodem.
+Skrypt odrzuca brak klucza, nadmiarowy klucz, przesunięty slot `{n}`, pustą
+wartość i duplikat, a `.few`/`.many` (polskie) uzupełnia z `.other`.
+5. **Tłumaczenie partiami.** Pliki `scripts/i18n-<kod>/part-NN.json` (dla `es`:
+`part-01` … `part-18`, 6 025 kluczy) w kolejności katalogu. Sprawdzaj pokrycie
+skryptem `scripts/i18n-es-parts.mts` (albo jego kopią dla nowego języka) oraz
+`npx tsx scripts/i18n-build.mts`.
+6. **Terminy, które zostają po angielsku.** Skrypt wymaga listy dozwolonych
+kluczy: `scripts/i18n-de-allow-english.json`, `scripts/i18n-es-allow-english.json`.
+Każdy wpis ma uzasadnienie w `docs/proof-i18n/<kod>/english-terms.md`; bez tego
+build pada. Dla nowego języka skopiuj `scripts/i18n-es-audit-allow-english.json`.
+7. **Dowody i bramki.** `npx tsx scripts/i18n-es-audit.mts` otwiera 38 tras w `es`
+i pisze tabelę per trasa (0 EN, 0 PL, 0 DE, 0 overflow);
+`npx tsx scripts/i18n-widths.mts` mierzy 38 tras × 4 szerokości × wszystkie języki;
+`AXE_THEME=all npx tsx scripts/axe-scan.mts` i `AXE_LANG=es AXE_THEME=all npx tsx scripts/axe-scan.mts`
+muszą dać 0 naruszeń; `npx tsc --noEmit`, `npm test` (87/87),
+`npm run verify:docs` w `agent-env-mcp-server/`.
 8. **Wersja i dokumentacja.** Podbij `package.json` i `package-lock.json`,
 dopisz `CHANGELOG.md`, zaktualizuj ten runbook i katalog dowodów
-(`docs/proof-i18n/de/` jest wzorem).
+(`docs/proof-i18n/es/` jest wzorem), w tym `docs/proof-ui/axe-report-<kod>.md`.
 
 Kolejność ma znaczenie: typ i `LANGS` przed katalogiem (inaczej `tsc` nie zna
 klucza), katalog przed audytem (inaczej trasa pokaże angielski fallback), a
 audyt przed commitem.
+
+### Hiszpański (0.1.62) — stan po scaleniu
+
+- `scripts/i18n-es/part-01.json` … `part-18.json` (6 025 kluczy) + dwa klucze
+  interfejsu (`language.es`, `settings.languageEsNote`) − usunięty klucz
+  `role-4fsdg9` (nazwa atrybutu DOM, którą hiszpański tłumaczył na `rol`, przez
+  co axe zgłaszał `aria-allowed-attr` na `memory-fusion`) = **6 026**
+  kluczy w każdym z czterech katalogów PL/EN/DE/ES; `npx tsx scripts/i18n-build.mts`
+  wypisuje `es 6026/6026, 0 gaps`. Oba widoki (MemoryFusionView,
+  AgentDependencyGraph) zapisują teraz `.attr('role', 'button')` wprost.
+  Drugi błąd, który pokazał dopiero skan `es` w siedmiu motywach innych niż
+  `phosphor`: `scrollable-region-focusable` na trasie `training`. Dłuższa
+  hiszpańska tabela zaczęła się przewijać w kontenerze bez fokusowalnego węzła,
+  więc opakowanie w `TrainingSessionsView` ma teraz `tabIndex={0}`, tak jak
+  pozostałe przewijane tabele. Reguły i progi axe pozostały bez zmian.
+- Allowlisty: `scripts/i18n-es-allow-english.json` — 37 kluczy identycznych z EN
+  (nazwy języków i motywów, terminy techniczne, literały), uzasadnienie w
+  `docs/proof-i18n/es/english-terms.md`; `scripts/i18n-de-allow-english.json`
+  ma 75 kluczy (doszedł `language.es`, zniknął `role-4fsdg9`).
+- Dowody: `docs/proof-i18n/es/audit.md` (38 tras: 0 EN, 0 PL, 0 DE, 0 overflow),
+  `docs/proof-i18n/es/README.md`, `docs/proof-i18n/es/shots/` oraz
+  `docs/proof-ui/axe-report-es.md` (38 tras × 8 motywów, 0 naruszeń).
 
 The Git view works on `src/server/demo-git.ts`, a fixed English demo repository
 inside the agent home. It never renders a diff of the product checkout.

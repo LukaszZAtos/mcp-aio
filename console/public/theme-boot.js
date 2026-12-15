@@ -17,18 +17,20 @@ try {
   // The language is a small table here, so the tab title and the document
   // language are right on the very first frame. The catalogs take over on mount.
   var saved = localStorage.getItem('console.lang')
-  var lang = saved === 'en' || saved === 'de' ? saved : 'pl'
+  var lang = saved === 'en' || saved === 'de' || saved === 'es' ? saved : 'pl'
   document.documentElement.lang = lang
   document.documentElement.dataset.lang = lang
   var titles = {
     pl: 'MCP-AIO — Środowisko Pracy i Ewolucji Agentów AI',
     en: 'MCP-AIO — AI Agent Workspace and Evolution',
-    de: 'MCP-AIO — Arbeitsumgebung und Evolution für KI-Agenten'
+    de: 'MCP-AIO — Arbeitsumgebung und Evolution für KI-Agenten',
+    es: 'MCP-AIO — espacio de trabajo y evolución para agentes de IA'
   }
   var descriptions = {
     pl: 'Zunifikowana platforma narzędzi MCP, przestrzeni roboczej, weryfikacji dowodowej oraz samodoskonalenia agentów AI.',
     en: 'One platform for MCP tools, the workspace, evidence-based verification and AI agent self-improvement.',
-    de: 'Eine Plattform für MCP-Werkzeuge, Arbeitsumgebung, überprüfte Nachweise und die Selbstoptimierung von KI-Agenten.'
+    de: 'Eine Plattform für MCP-Werkzeuge, Arbeitsumgebung, überprüfte Nachweise und die Selbstoptimierung von KI-Agenten.',
+    es: 'Una plataforma para herramientas MCP, el espacio de trabajo, la verificación basada en pruebas y la automejora de los agentes de IA.'
   }
   document.title = titles[lang]
   var meta = document.querySelector('meta[name="description"]')
