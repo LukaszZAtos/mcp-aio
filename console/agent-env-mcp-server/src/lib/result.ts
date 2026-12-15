@@ -76,9 +76,30 @@ function markDemo(value: unknown): unknown {
   return { ...(value as Record<string, unknown>), demo: true }
 }
 
+function defaultHintFor(message: string): string | null {
+  if (/\b(not found|does not exist|no such|unknown)\b/i.test(message)) {
+    return 'Check the id with the matching list tool (for example memory_list, task_list, goal_list or agent_list), then retry with an existing id.'
+  }
+  if (/\b(permission denied|forbidden|not allowed|unauthorized|access denied)\b/i.test(message)) {
+    return 'Check the token scopes and the active profile; ask the operator to grant the missing scope or use an allowed tool.'
+  }
+  if (/\b(rate limit|too many requests|throttl)\b/i.test(message)) {
+    return 'Wait for the retry window (Retry-After or X-RateLimit-Reset), then call the tool again.'
+  }
+  if (/\b(no github token|token missing|missing token|token is required)\b/i.test(message)) {
+    return 'Set the required token in the server environment or configuration, then call the tool again; never put a token in a repository file.'
+  }
+  return null
+}
+
 export function fail(message: string, hint?: string, extraSecrets: string[] = []): ToolTextResult {
   const safeMessage = redactText(message, extraSecrets)
-  const safeHint = hint ? redactText(hint, extraSecrets) : null
+  const safeHint = hint
+    ? redactText(hint, extraSecrets)
+    : (() => {
+        const fallback = defaultHintFor(safeMessage)
+        return fallback ? redactText(fallback, extraSecrets) : null
+      })()
   const match = CODE_PREFIX.exec(safeMessage)
   if (match) {
     // The code moves into its own field and the message keeps the text callers

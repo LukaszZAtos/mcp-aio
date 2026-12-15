@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T17:58:53.921Z",
+  "generatedAt": "2026-12-15T19:42:43.346Z",
   "baseUrl": "local ephemeral port",
   "protocol": "2026-07-28",
   "profiles": [
@@ -7,8 +7,8 @@
       "id": "gateway",
       "toolCount": 3,
       "pages": 1,
-      "jsonChars": 4429,
-      "estimatedTokens": 1108,
+      "jsonChars": 4610,
+      "estimatedTokens": 1153,
       "descriptionChars": 432,
       "averageDescriptionChars": 144,
       "longestDescriptions": [
@@ -30,8 +30,8 @@
       "id": "minimal",
       "toolCount": 19,
       "pages": 1,
-      "jsonChars": 31351,
-      "estimatedTokens": 7838,
+      "jsonChars": 31751,
+      "estimatedTokens": 7938,
       "descriptionChars": 2592,
       "averageDescriptionChars": 136.4,
       "longestDescriptions": [
@@ -81,8 +81,8 @@
       "id": "coding",
       "toolCount": 40,
       "pages": 1,
-      "jsonChars": 61468,
-      "estimatedTokens": 15367,
+      "jsonChars": 62072,
+      "estimatedTokens": 15518,
       "descriptionChars": 5572,
       "averageDescriptionChars": 139.3,
       "longestDescriptions": [
@@ -132,8 +132,8 @@
       "id": "orchestrator",
       "toolCount": 50,
       "pages": 1,
-      "jsonChars": 86402,
-      "estimatedTokens": 21601,
+      "jsonChars": 86923,
+      "estimatedTokens": 21731,
       "descriptionChars": 7076,
       "averageDescriptionChars": 141.5,
       "longestDescriptions": [
@@ -183,8 +183,8 @@
       "id": "research",
       "toolCount": 173,
       "pages": 1,
-      "jsonChars": 238589,
-      "estimatedTokens": 59648,
+      "jsonChars": 238989,
+      "estimatedTokens": 59748,
       "descriptionChars": 26888,
       "averageDescriptionChars": 155.4,
       "longestDescriptions": [
@@ -234,8 +234,8 @@
       "id": "ops",
       "toolCount": 217,
       "pages": 1,
-      "jsonChars": 300834,
-      "estimatedTokens": 75209,
+      "jsonChars": 301324,
+      "estimatedTokens": 75331,
       "descriptionChars": 33113,
       "averageDescriptionChars": 152.6,
       "longestDescriptions": [
@@ -285,8 +285,8 @@
       "id": "full",
       "toolCount": 364,
       "pages": 1,
-      "jsonChars": 494979,
-      "estimatedTokens": 123745,
+      "jsonChars": 497597,
+      "estimatedTokens": 124400,
       "descriptionChars": 54289,
       "averageDescriptionChars": 149.1,
       "longestDescriptions": [
@@ -343,7 +343,7 @@
       "top1": 0.8167,
       "top3": 0.95,
       "mrr": 0.8803,
-      "averageLatencyMs": 129.92,
+      "averageLatencyMs": 119.14,
       "zeroResultQueries": 0,
       "hitsTop1": 49,
       "hitsTop3": 57
@@ -354,7 +354,7 @@
         "top1": 0.8667,
         "top3": 0.9667,
         "mrr": 0.9103,
-        "averageLatencyMs": 131.65,
+        "averageLatencyMs": 124.77,
         "zeroResultQueries": 0,
         "hitsTop1": 26,
         "hitsTop3": 29
@@ -364,7 +364,7 @@
         "top1": 0.7667,
         "top3": 0.9333,
         "mrr": 0.8503,
-        "averageLatencyMs": 128.19,
+        "averageLatencyMs": 113.51,
         "zeroResultQueries": 0,
         "hitsTop1": 23,
         "hitsTop3": 28
@@ -384,7 +384,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 220,
-        "latencyMs": 148.23,
+        "latencyMs": 142.13,
         "topTools": [
           "memory_set",
           "memory_get",
@@ -406,7 +406,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 117,
-        "latencyMs": 144.12,
+        "latencyMs": 134.46,
         "topTools": [
           "memory_search",
           "memory_delete",
@@ -428,7 +428,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 275,
-        "latencyMs": 127.86,
+        "latencyMs": 126.33,
         "topTools": [
           "memory_list",
           "memory_search",
@@ -450,7 +450,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 66,
-        "latencyMs": 126.08,
+        "latencyMs": 138.55,
         "topTools": [
           "memory_delete",
           "memory_get",
@@ -472,7 +472,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 197,
-        "latencyMs": 121.84,
+        "latencyMs": 135.55,
         "topTools": [
           "fs_read",
           "browser_inspect",
@@ -494,7 +494,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 101,
-        "latencyMs": 123.97,
+        "latencyMs": 147.93,
         "topTools": [
           "fs_grep",
           "agent_bundle_match_task",
@@ -516,7 +516,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 275,
-        "latencyMs": 168.43,
+        "latencyMs": 125.68,
         "topTools": [
           "fs_list",
           "orchestrator_claim_paths",
@@ -538,7 +538,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 186,
-        "latencyMs": 124.88,
+        "latencyMs": 130.65,
         "topTools": [
           "fs_edit",
           "agent_efficiency_fuzzy_patch",
@@ -560,7 +560,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 218,
-        "latencyMs": 116.87,
+        "latencyMs": 116.23,
         "topTools": [
           "fs_write",
           "rag_ingest_text",
@@ -582,7 +582,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 363,
-        "latencyMs": 115.31,
+        "latencyMs": 125.35,
         "topTools": [
           "git_status",
           "git_diff",
@@ -604,7 +604,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 311,
-        "latencyMs": 135.74,
+        "latencyMs": 111.72,
         "topTools": [
           "git_log",
           "process_logs",
@@ -626,7 +626,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 345,
-        "latencyMs": 122.46,
+        "latencyMs": 117.64,
         "topTools": [
           "git_diff",
           "skill_diff",
@@ -648,7 +648,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 214,
-        "latencyMs": 114.03,
+        "latencyMs": 107.91,
         "topTools": [
           "pr_create",
           "mcp_universal_registry_pull",
@@ -670,7 +670,7 @@
         "reciprocalRank": 0.5,
         "matched": 20,
         "total": 364,
-        "latencyMs": 150.07,
+        "latencyMs": 119.7,
         "topTools": [
           "pr_checks",
           "pr_status",
@@ -692,7 +692,7 @@
         "reciprocalRank": 0.3333333333333333,
         "matched": 20,
         "total": 85,
-        "latencyMs": 114.09,
+        "latencyMs": 109.72,
         "topTools": [
           "test_run",
           "sandbox_exec",
@@ -714,7 +714,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 79,
-        "latencyMs": 115.66,
+        "latencyMs": 113.16,
         "topTools": [
           "sandbox_exec",
           "sandbox_run",
@@ -736,7 +736,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 76,
-        "latencyMs": 126.49,
+        "latencyMs": 107.09,
         "topTools": [
           "test_run",
           "test_failures",
@@ -758,7 +758,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 310,
-        "latencyMs": 125.13,
+        "latencyMs": 112.7,
         "topTools": [
           "test_failures",
           "test_rerun_failed",
@@ -780,7 +780,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 363,
-        "latencyMs": 115.95,
+        "latencyMs": 179.42,
         "topTools": [
           "deploy_status",
           "pr_checks",
@@ -802,7 +802,7 @@
         "reciprocalRank": 0.3333333333333333,
         "matched": 20,
         "total": 84,
-        "latencyMs": 126.23,
+        "latencyMs": 124.59,
         "topTools": [
           "app_deploy",
           "deploy_plan",
@@ -824,7 +824,7 @@
         "reciprocalRank": 0.14285714285714285,
         "matched": 20,
         "total": 364,
-        "latencyMs": 134.16,
+        "latencyMs": 151.78,
         "topTools": [
           "token_create",
           "token_list",
@@ -846,7 +846,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 312,
-        "latencyMs": 133.56,
+        "latencyMs": 129.75,
         "topTools": [
           "cost_attribution_report",
           "budget_report",
@@ -867,8 +867,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 246,
-        "latencyMs": 126.65,
+        "total": 252,
+        "latencyMs": 108.46,
         "topTools": [
           "budget_set",
           "cost_attribution_set_budget",
@@ -890,7 +890,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 321,
-        "latencyMs": 143.34,
+        "latencyMs": 110.55,
         "topTools": [
           "trace_query",
           "trace_mine",
@@ -912,7 +912,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 59,
-        "latencyMs": 122.94,
+        "latencyMs": 118.51,
         "topTools": [
           "trace_analyze",
           "trace_optimize_prompt",
@@ -935,7 +935,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 95,
-        "latencyMs": 125.85,
+        "latencyMs": 119.95,
         "topTools": [
           "dojo_schedule_run_now",
           "dojo_compare_runs",
@@ -957,7 +957,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 364,
-        "latencyMs": 172.29,
+        "latencyMs": 123.05,
         "topTools": [
           "task_add",
           "task_list",
@@ -979,7 +979,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 211,
-        "latencyMs": 156.83,
+        "latencyMs": 108.35,
         "topTools": [
           "goal_create",
           "goal_delete",
@@ -1001,7 +1001,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 229,
-        "latencyMs": 140.71,
+        "latencyMs": 118.18,
         "topTools": [
           "rag_ingest_text",
           "rag_delete_document",
@@ -1023,7 +1023,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 75,
-        "latencyMs": 129.65,
+        "latencyMs": 127.99,
         "topTools": [
           "rag_search",
           "rag_collections",
@@ -1045,7 +1045,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 226,
-        "latencyMs": 142.81,
+        "latencyMs": 128.52,
         "topTools": [
           "memory_set",
           "memory_get",
@@ -1067,7 +1067,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 117,
-        "latencyMs": 157.88,
+        "latencyMs": 132.77,
         "topTools": [
           "memory_search",
           "memory_delete",
@@ -1089,7 +1089,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 275,
-        "latencyMs": 174.73,
+        "latencyMs": 119.61,
         "topTools": [
           "memory_list",
           "handover_list",
@@ -1111,7 +1111,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 197,
-        "latencyMs": 127.99,
+        "latencyMs": 132.14,
         "topTools": [
           "fs_read",
           "browser_inspect",
@@ -1133,7 +1133,7 @@
         "reciprocalRank": 0.2,
         "matched": 20,
         "total": 197,
-        "latencyMs": 126.66,
+        "latencyMs": 102.35,
         "topTools": [
           "agent_setup_list_profiles",
           "agent_blackboard_query",
@@ -1155,7 +1155,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 275,
-        "latencyMs": 125.94,
+        "latencyMs": 131.45,
         "topTools": [
           "fs_list",
           "orchestrator_claim_paths",
@@ -1177,7 +1177,7 @@
         "reciprocalRank": 0.5,
         "matched": 20,
         "total": 167,
-        "latencyMs": 141.3,
+        "latencyMs": 113.15,
         "topTools": [
           "agent_efficiency_fuzzy_patch",
           "fs_edit",
@@ -1199,7 +1199,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 244,
-        "latencyMs": 129.95,
+        "latencyMs": 105.95,
         "topTools": [
           "git_status",
           "env_check",
@@ -1221,7 +1221,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 272,
-        "latencyMs": 141.09,
+        "latencyMs": 110.97,
         "topTools": [
           "git_log",
           "process_logs",
@@ -1243,7 +1243,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 304,
-        "latencyMs": 130.4,
+        "latencyMs": 102.65,
         "topTools": [
           "git_diff",
           "skill_diff",
@@ -1265,7 +1265,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 214,
-        "latencyMs": 110.2,
+        "latencyMs": 106.26,
         "topTools": [
           "pr_create",
           "mcp_universal_registry_pull",
@@ -1287,7 +1287,7 @@
         "reciprocalRank": 0.5,
         "matched": 20,
         "total": 246,
-        "latencyMs": 125.08,
+        "latencyMs": 107.33,
         "topTools": [
           "pr_checks",
           "pr_status",
@@ -1309,7 +1309,7 @@
         "reciprocalRank": 0.3333333333333333,
         "matched": 20,
         "total": 85,
-        "latencyMs": 116.47,
+        "latencyMs": 108.57,
         "topTools": [
           "test_run",
           "sandbox_exec",
@@ -1331,7 +1331,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 84,
-        "latencyMs": 110.54,
+        "latencyMs": 109.9,
         "topTools": [
           "sandbox_exec",
           "sandbox_run",
@@ -1353,7 +1353,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 76,
-        "latencyMs": 114.6,
+        "latencyMs": 111.75,
         "topTools": [
           "test_run",
           "test_failures",
@@ -1375,7 +1375,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 272,
-        "latencyMs": 113.68,
+        "latencyMs": 108.8,
         "topTools": [
           "test_failures",
           "test_rerun_failed",
@@ -1397,7 +1397,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 245,
-        "latencyMs": 113.48,
+        "latencyMs": 165.67,
         "topTools": [
           "deploy_status",
           "pr_checks",
@@ -1419,7 +1419,7 @@
         "reciprocalRank": 0.3333333333333333,
         "matched": 19,
         "total": 19,
-        "latencyMs": 113.43,
+        "latencyMs": 112.6,
         "topTools": [
           "app_deploy",
           "deploy_plan",
@@ -1441,7 +1441,7 @@
         "reciprocalRank": 0.14285714285714285,
         "matched": 20,
         "total": 364,
-        "latencyMs": 122.3,
+        "latencyMs": 109.73,
         "topTools": [
           "token_create",
           "token_list",
@@ -1463,7 +1463,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 276,
-        "latencyMs": 122.99,
+        "latencyMs": 111.7,
         "topTools": [
           "cost_attribution_report",
           "cost_attribution_record",
@@ -1484,8 +1484,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 246,
-        "latencyMs": 123.61,
+        "total": 252,
+        "latencyMs": 102.24,
         "topTools": [
           "budget_set",
           "cost_attribution_set_budget",
@@ -1507,7 +1507,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 285,
-        "latencyMs": 107.14,
+        "latencyMs": 104.98,
         "topTools": [
           "trace_query",
           "trace_analyze",
@@ -1529,7 +1529,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 364,
-        "latencyMs": 142.79,
+        "latencyMs": 109.34,
         "topTools": [
           "task_add",
           "task_list",
@@ -1551,7 +1551,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 212,
-        "latencyMs": 144.83,
+        "latencyMs": 103.25,
         "topTools": [
           "goal_create",
           "goal_delete",
@@ -1573,7 +1573,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 216,
-        "latencyMs": 138.1,
+        "latencyMs": 100.05,
         "topTools": [
           "rag_ingest_text",
           "rag_index_workspace",
@@ -1595,7 +1595,7 @@
         "reciprocalRank": 0.5,
         "matched": 20,
         "total": 75,
-        "latencyMs": 130.51,
+        "latencyMs": 101.1,
         "topTools": [
           "rag_collections",
           "rag_search",
@@ -1617,7 +1617,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 32,
-        "latencyMs": 118.9,
+        "latencyMs": 105.54,
         "topTools": [
           "graph_link",
           "graph_neighbors",
@@ -1639,7 +1639,7 @@
         "reciprocalRank": 1,
         "matched": 18,
         "total": 18,
-        "latencyMs": 112.14,
+        "latencyMs": 110.64,
         "topTools": [
           "web_fetch",
           "pages_delete",
@@ -1661,7 +1661,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 27,
-        "latencyMs": 149.93,
+        "latencyMs": 125.86,
         "topTools": [
           "browser_navigate",
           "browser_open",
@@ -1683,7 +1683,7 @@
         "reciprocalRank": 1,
         "matched": 20,
         "total": 214,
-        "latencyMs": 116.34,
+        "latencyMs": 110.55,
         "topTools": [
           "secret_set",
           "secret_remove",

@@ -12,6 +12,27 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.64 - 2026-12-15
+
+### Results and errors: compact rows, cursor pagination, hints and elicitation
+
+Eleven frequently used read/list tools now return compact decision rows by
+default (`tool_search`, `memory_list`, `memory_search`, `task_list`,
+`goal_list`, `agent_list`, `orchestrator_list_task_plans`, `test_failures`,
+`outcome_query`, `pr_status`, `pr_checks`). Each row keeps stable ids plus
+name/title and status; `detail: "full"` returns the previous complete payload.
+List tools accept `cursor` and `limit`, return a top-level `nextCursor` (`null`
+on the last page) and one shared `pagination` object, and still accept legacy
+`offset`/`limit`. Errors keep their existing codes and now carry a repair
+`hint` from the shared result constructor. A modern client with the
+`elicitation` capability that omits one required read parameter gets one
+`input_required` form (`memory_get.key`, `fs_read.path`, `goal_get.goalId`,
+`handover_read.id`, `skill_read.name`); other clients keep the old validation
+error with a hint. `scripts/agent-ux-results.mts` writes the token reduction
+table and trace metrics to `docs/proof-agent-ux/results.md` and `results.json`
+(71.1% fewer tokens across the 11 measured tools), and
+`tests/agent-ux-results.test.ts` is part of `npm test`.
+
 ## 0.1.63 - 2026-12-15
 
 ### Tool surface: one description pattern, eight top-level parameters, 40 output schemas

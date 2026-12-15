@@ -7,7 +7,9 @@
  * The synonym table is language data, not agent-facing text.
  */
 
-export type ToolSearchDetail = 'names' | 'summary' | 'full'
+import { paginateItems } from '../lib/tool-results.js'
+
+export type ToolSearchDetail = 'compact' | 'names' | 'summary' | 'full'
 
 export interface SearchableTool {
   name: string
@@ -31,9 +33,9 @@ export interface ToolSearchHit {
   title: string
   group: string
   source: 'builtin' | 'bridge'
-  description: string
-  score: number
-  relevance: number
+  description?: string
+  score?: number
+  relevance?: number
   approximate?: boolean
   requiredParams?: string[]
   optionalParams?: string[]
@@ -53,6 +55,9 @@ export interface ToolSearchResult {
   hint?: string
   expandedTerms: string[]
   matches: ToolSearchHit[]
+  limit: number
+  nextCursor: string | null
+  pagination: { limit: number; total: number; returned: number; nextCursor: string | null }
 }
 
 // i18n-data: synonym clusters and stopwords used for query matching only.
@@ -303,24 +308,25 @@ function renderHit(
 ): ToolSearchHit {
   const entry = tool.entry
   const params = schemaParams(entry.inputSchema)
-  const description =
-    input.detail === 'names'
-      ? entry.description.slice(0, 110)
-      : input.detail === 'summary'
-        ? entry.description.slice(0, 260)
-        : entry.description
   const base: ToolSearchHit = {
     name: entry.name,
     tool: entry.name,
     title: entry.title,
     group: entry.group,
     source: entry.source,
-    description,
-    score: round(input.score),
-    relevance: relevanceOf(input.score),
     ...(input.approximate ? { approximate: true } : {}),
     ...(entry.bridgeServer ? { bridgeServer: entry.bridgeServer } : {}),
   }
+  if (input.detail === 'compact') return base
+  const description =
+    input.detail === 'names'
+      ? entry.description.slice(0, 110)
+      : input.detail === 'summary'
+        ? entry.description.slice(0, 260)
+        : entry.description
+  base.description = description
+  base.score = round(input.score)
+  base.relevance = relevanceOf(input.score)
   if (input.detail === 'names') return base
   base.requiredParams = params.required
   base.optionalParams = input.detail === 'full' ? params.optional : params.optional.slice(0, 12)
@@ -397,11 +403,18 @@ function approximateHit(candidates: IndexedTool[], query: { terms: QueryTerm[]; 
 
 export function searchToolCatalog(
   entries: SearchableTool[],
-  options: { query: string; group?: string | null; detail?: ToolSearchDetail; limit?: number },
+  options: {
+    query: string
+    group?: string | null
+    detail?: ToolSearchDetail
+    limit?: number
+    offset?: number
+  },
 ): ToolSearchResult {
   const query = parseQuery(options.query)
-  const detail: ToolSearchDetail = options.detail ?? 'summary'
-  const limit = Math.min(Math.max(options.limit ?? 8, 1), 20)
+  const detail: ToolSearchDetail = options.detail ?? 'compact'
+  const limit = Math.min(Math.max(options.limit ?? 8, 1), 100)
+  const offset = Math.max(0, Math.floor(options.offset ?? 0))
   const groupFilter = options.group ? options.group.trim().toLowerCase().replace(/^bridge$/, 'mcp_bridge') : null
   const candidates = entries
     .filter((entry) => !groupFilter || entry.group.toLowerCase() === groupFilter)
@@ -418,21 +431,28 @@ export function searchToolCatalog(
       hint: 'No tools are available for this group or profile. Call tool_search without group to list the allowed tools.',
       expandedTerms: query.expanded,
       matches: [],
+      limit,
+      nextCursor: null,
+      pagination: { limit, total: 0, returned: 0, nextCursor: null },
     }
   }
 
   if (query.terms.length === 0) {
     const sorted = [...candidates].sort((a, b) => a.entry.group.localeCompare(b.entry.group) || a.entry.name.localeCompare(b.entry.name))
-    const matches = sorted.slice(0, limit).map((tool) => renderHit(tool, { score: 0, detail }))
+    const page = paginateItems(sorted, { offset, limit })
+    const matches = page.items.map((tool) => renderHit(tool, { score: 0, detail }))
     return {
       query: options.query,
       group: groupFilter,
       detail,
-      total: candidates.length,
+      total: page.total,
       returned: matches.length,
       approximate: false,
       expandedTerms: query.expanded,
       matches,
+      limit: page.limit,
+      nextCursor: page.nextCursor,
+      pagination: { limit: page.limit, total: page.total, returned: page.returned, nextCursor: page.nextCursor },
     }
   }
 
@@ -454,18 +474,25 @@ export function searchToolCatalog(
       hint: fallback.hint,
       expandedTerms: query.expanded,
       matches: [fallback.hit],
+      limit,
+      nextCursor: null,
+      pagination: { limit, total: 0, returned: 1, nextCursor: null },
     }
   }
 
-  const matches = scored.slice(0, limit).map((item) => renderHit(item.tool, { score: item.score, detail }))
+  const page = paginateItems(scored, { offset, limit })
+  const matches = page.items.map((item) => renderHit(item.tool, { score: item.score, detail }))
   return {
     query: options.query,
     group: groupFilter,
     detail,
-    total: scored.length,
+    total: page.total,
     returned: matches.length,
     approximate: false,
     expandedTerms: query.expanded,
     matches,
+    limit: page.limit,
+    nextCursor: page.nextCursor,
+    pagination: { limit: page.limit, total: page.total, returned: page.returned, nextCursor: page.nextCursor },
   }
 }

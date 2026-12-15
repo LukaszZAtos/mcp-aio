@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { PullRequestError, type PullRequestService } from '../git/pull-request.js'
 import { describeError, fail, failCode, okJson } from '../lib/result.js'
+import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 
 /**
  * Roadmap A5: four tools that take a branch to a pull request without leaving
@@ -89,6 +90,7 @@ export function registerPullRequestTools(server: McpServer, pullRequests: PullRe
       inputSchema: z.object({
         number: z.number().int().min(1).optional().describe('Pull request number'),
         branch: z.string().min(1).max(200).optional().describe('Head branch (default: the current branch)'),
+        detail: detailField,
       }),
       annotations: {
         readOnlyHint: true,
@@ -99,7 +101,20 @@ export function registerPullRequestTools(server: McpServer, pullRequests: PullRe
     },
     async (args) => {
       try {
-        return okJson(await pullRequests.status(args))
+        const result = await pullRequests.status(args)
+        const detail = resolveDetail(args.detail)
+        if (detail === 'full') return okJson({ ...result, detail })
+        return okJson({
+          id: result.number,
+          number: result.number,
+          title: result.title,
+          state: result.state,
+          merged: result.merged,
+          draft: result.draft,
+          url: result.url,
+          branch: result.head.branch,
+          detail,
+        })
       } catch (error) {
         return refusal(error)
       }
@@ -115,6 +130,10 @@ export function registerPullRequestTools(server: McpServer, pullRequests: PullRe
       inputSchema: z.object({
         number: z.number().int().min(1).optional().describe('Pull request number'),
         branch: z.string().min(1).max(200).optional().describe('Head branch (default: the current branch)'),
+        detail: detailField,
+        cursor: cursorField,
+        limit: limitField,
+        offset: offsetField,
       }),
       annotations: {
         readOnlyHint: true,
@@ -125,7 +144,32 @@ export function registerPullRequestTools(server: McpServer, pullRequests: PullRe
     },
     async (args) => {
       try {
-        return okJson(await pullRequests.checks(args))
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 50, maxLimit: 500 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const detail = resolveDetail(args.detail)
+        const result = await pullRequests.checks(args)
+        const page = paginateItems(result.checks, pageArgs.window)
+        const checks =
+          detail === 'full'
+            ? page.items
+            : page.items.map((check) => ({ id: check.name, name: check.name, status: check.status, conclusion: check.conclusion }))
+        return okJson({
+          number: result.number,
+          headSha: result.headSha,
+          total: result.total,
+          green: result.green,
+          failing: result.failing,
+          pending: result.pending,
+          summary: result.summary,
+          count: page.returned,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
+          checks,
+        })
       } catch (error) {
         return refusal(error)
       }

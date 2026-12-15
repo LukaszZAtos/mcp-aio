@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 import { MESSAGES } from '../lib/messages.js'
 import type { EvalStore } from '../store/evals.js'
 import {
@@ -153,30 +154,48 @@ export function registerGoalTools(
       inputSchema: z.object({
         status: z.enum(GOAL_STATUSES).optional(),
         priority: z.enum(GOAL_PRIORITIES).optional(),
-        limit: z.number().int().min(1).max(100).optional().default(40),
+        limit: limitField,
+        cursor: cursorField,
+        offset: offsetField,
+        detail: detailField,
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 40, maxLimit: 500 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const detail = resolveDetail(args.detail)
         const [items, counts] = await Promise.all([
-          deps.goals.list({ status: args.status, priority: args.priority, limit: args.limit }),
+          deps.goals.list({ status: args.status, priority: args.priority, limit: 1_000_000 }),
           deps.goals.counts(),
         ])
+        const page = paginateItems(items, pageArgs.window)
+        const rows =
+          detail === 'full'
+            ? page.items.map((g) => ({
+                id: g.id,
+                title: g.title,
+                status: g.status,
+                priority: g.priority,
+                progressPct: g.progressPct,
+                passedCriteria: g.criteria.filter((c) => c.status === 'passed').length,
+                totalCriteria: g.criteria.length,
+                nextAction: g.nextAction,
+                tags: g.tags,
+                updatedAt: g.updatedAt,
+              }))
+            : page.items.map((g) => ({ id: g.id, title: g.title, status: g.status }))
         return okJson({
           counts,
-          goals: items.map((g) => ({
-            id: g.id,
-            title: g.title,
-            status: g.status,
-            priority: g.priority,
-            progressPct: g.progressPct,
-            passedCriteria: g.criteria.filter((c) => c.status === 'passed').length,
-            totalCriteria: g.criteria.length,
-            nextAction: g.nextAction,
-            tags: g.tags,
-            updatedAt: g.updatedAt,
-          })),
+          count: page.returned,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
+          goals: rows,
         })
       } catch (error) {
         return fail(describeError(error))

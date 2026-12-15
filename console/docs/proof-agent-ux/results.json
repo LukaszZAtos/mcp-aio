@@ -1,0 +1,261 @@
+{
+  "generatedAt": "2026-12-15T19:40:44.211Z",
+  "version": "0.6.0",
+  "method": {
+    "tokenEstimate": "ceil(UTF-8 text chars / 4)",
+    "detailDefault": "compact",
+    "detailFull": "full",
+    "data": "seeded representative fixtures through real MCP tools/HTTP; PR tools use a local fake GitHub API and real git repo"
+  },
+  "totals": {
+    "tools": 11,
+    "compactTokens": 6283,
+    "fullTokens": 21707,
+    "savedTokens": 15424,
+    "reductionPct": 71.1
+  },
+  "tools": [
+    {
+      "tool": "tool_search",
+      "calls": 1,
+      "compactChars": 2389,
+      "fullChars": 3368,
+      "compactTokens": 598,
+      "fullTokens": 842,
+      "savedTokens": 244,
+      "reductionPct": 29.1,
+      "note": "10 matches"
+    },
+    {
+      "tool": "memory_list",
+      "calls": 1,
+      "compactChars": 2475,
+      "fullChars": 5572,
+      "compactTokens": 619,
+      "fullTokens": 1393,
+      "savedTokens": 774,
+      "reductionPct": 55.6,
+      "note": "20 notes"
+    },
+    {
+      "tool": "memory_search",
+      "calls": 1,
+      "compactChars": 2819,
+      "fullChars": 9116,
+      "compactTokens": 705,
+      "fullTokens": 2279,
+      "savedTokens": 1574,
+      "reductionPct": 69.1,
+      "note": "20 hits"
+    },
+    {
+      "tool": "task_list",
+      "calls": 1,
+      "compactChars": 3221,
+      "fullChars": 11649,
+      "compactTokens": 806,
+      "fullTokens": 2913,
+      "savedTokens": 2107,
+      "reductionPct": 72.3,
+      "note": "20 tasks"
+    },
+    {
+      "tool": "goal_list",
+      "calls": 1,
+      "compactChars": 1629,
+      "fullChars": 5289,
+      "compactTokens": 408,
+      "fullTokens": 1323,
+      "savedTokens": 915,
+      "reductionPct": 69.2,
+      "note": "12 goals"
+    },
+    {
+      "tool": "agent_list",
+      "calls": 1,
+      "compactChars": 1013,
+      "fullChars": 8888,
+      "compactTokens": 254,
+      "fullTokens": 2222,
+      "savedTokens": 1968,
+      "reductionPct": 88.6,
+      "note": "6 agents"
+    },
+    {
+      "tool": "orchestrator_list_task_plans",
+      "calls": 1,
+      "compactChars": 942,
+      "fullChars": 15231,
+      "compactTokens": 236,
+      "fullTokens": 3808,
+      "savedTokens": 3572,
+      "reductionPct": 93.8,
+      "note": "8 task plans"
+    },
+    {
+      "tool": "test_failures",
+      "calls": 1,
+      "compactChars": 2215,
+      "fullChars": 6895,
+      "compactTokens": 554,
+      "fullTokens": 1724,
+      "savedTokens": 1170,
+      "reductionPct": 67.9,
+      "note": "12 failures"
+    },
+    {
+      "tool": "outcome_query",
+      "calls": 1,
+      "compactChars": 3704,
+      "fullChars": 13594,
+      "compactTokens": 926,
+      "fullTokens": 3399,
+      "savedTokens": 2473,
+      "reductionPct": 72.8,
+      "note": "20 outcomes"
+    },
+    {
+      "tool": "pr_status",
+      "calls": 1,
+      "compactChars": 252,
+      "fullChars": 849,
+      "compactTokens": 63,
+      "fullTokens": 213,
+      "savedTokens": 150,
+      "reductionPct": 70.3,
+      "note": "one PR"
+    },
+    {
+      "tool": "pr_checks",
+      "calls": 1,
+      "compactChars": 4456,
+      "fullChars": 6361,
+      "compactTokens": 1114,
+      "fullTokens": 1591,
+      "savedTokens": 477,
+      "reductionPct": 29.9,
+      "note": "32 checks"
+    }
+  ],
+  "trace": {
+    "window": "session of this benchmark run",
+    "source": "existing TraceStore analysis via GET /api/traces",
+    "totals": {
+      "calls": 100,
+      "errors": 0,
+      "throttled": 0
+    },
+    "perTool": [
+      {
+        "tool": "tool_search",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 18,
+        "p95Ms": 40,
+        "tokens": 1468,
+        "throttled": 0
+      },
+      {
+        "tool": "memory_list",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 7,
+        "p95Ms": 9,
+        "tokens": 2036,
+        "throttled": 0
+      },
+      {
+        "tool": "memory_search",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 8,
+        "p95Ms": 9,
+        "tokens": 3012,
+        "throttled": 0
+      },
+      {
+        "tool": "task_list",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 2,
+        "p95Ms": 3,
+        "tokens": 3733,
+        "throttled": 0
+      },
+      {
+        "tool": "goal_list",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 5,
+        "p95Ms": 15,
+        "tokens": 1745,
+        "throttled": 0
+      },
+      {
+        "tool": "agent_list",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 14,
+        "p95Ms": 15,
+        "tokens": 2490,
+        "throttled": 0
+      },
+      {
+        "tool": "orchestrator_list_task_plans",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 17,
+        "p95Ms": 61,
+        "tokens": 4072,
+        "throttled": 0
+      },
+      {
+        "tool": "test_failures",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 11,
+        "p95Ms": 18,
+        "tokens": 2293,
+        "throttled": 0
+      },
+      {
+        "tool": "outcome_query",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 17,
+        "p95Ms": 17,
+        "tokens": 4350,
+        "throttled": 0
+      },
+      {
+        "tool": "pr_status",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 37,
+        "p95Ms": 45,
+        "tokens": 291,
+        "throttled": 0
+      },
+      {
+        "tool": "pr_checks",
+        "calls": 2,
+        "errors": 0,
+        "errorRate": 0,
+        "p50Ms": 36,
+        "p95Ms": 38,
+        "tokens": 2725,
+        "throttled": 0
+      }
+    ]
+  }
+}

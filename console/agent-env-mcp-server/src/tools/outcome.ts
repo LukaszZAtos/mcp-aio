@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { describeError, fail, okJson } from '../lib/result.js'
+import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 import { OutcomeStore, type OutcomeStatus } from '../store/outcomes.js'
 
 const OUTCOME_VALUES = ['success', 'partial', 'failed', 'unknown'] as const
@@ -77,20 +78,67 @@ export function registerOutcomeTools(server: McpServer, store: OutcomeStore): vo
         since: z.string().max(40).optional().describe('Inclusive ISO timestamp lower bound'),
         until: z.string().max(40).optional().describe('Inclusive ISO timestamp upper bound'),
         order: z.enum(['newest', 'oldest']).default('newest'),
-        limit: z.number().int().min(1).max(500).default(20),
+        limit: limitField,
+        cursor: cursorField,
+        offset: offsetField,
+        detail: detailField,
         includeTrend: z.boolean().default(true),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 20, maxLimit: 500 },
+        )
+        if (pageArgs.error) return pageArgs.error
         const { includeTrend, ...filter } = args
-        const result = await store.query(filter)
-        if (!includeTrend) {
-          return okJson({ ...result, count: result.records.length })
+        const detail = resolveDetail(args.detail)
+        const { records: all, skippedLines } = await store.all()
+        const matched = all.filter((record) => {
+          if (filter.source && record.source !== filter.source) return false
+          if (filter.kind && record.kind !== filter.kind) return false
+          if (filter.outcome && record.outcome !== filter.outcome) return false
+          if (filter.project && record.evidence?.project !== filter.project) return false
+          if (filter.runId && record.evidence?.runId !== filter.runId) return false
+          if (filter.since && record.at < filter.since) return false
+          if (filter.until && record.at > filter.until) return false
+          return true
+        })
+        const ordered = filter.order === 'oldest' ? matched : [...matched].reverse()
+        const page = paginateItems(ordered, pageArgs.window)
+        const records =
+          detail === 'full'
+            ? page.items
+            : page.items.map((record) => ({
+                id: record.id,
+                at: record.at,
+                source: record.source,
+                kind: record.kind,
+                outcome: record.outcome,
+              }))
+        const result = {
+          records,
+          total: page.total,
+          count: page.returned,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
+          skippedLines,
+          file: store.filePath,
         }
-        const trend = await store.trend(filter)
-        return okJson({ ...result, count: result.records.length, trend })
+        if (!includeTrend) return okJson(result)
+        const trend = await store.trend({
+          source: filter.source,
+          kind: filter.kind,
+          project: filter.project,
+          since: filter.since,
+          until: filter.until,
+          order: filter.order,
+          limit: page.limit,
+        })
+        return okJson({ ...result, trend })
       } catch (error) {
         return fail(describeError(error))
       }

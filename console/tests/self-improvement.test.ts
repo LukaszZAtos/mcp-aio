@@ -14127,6 +14127,7 @@ async function runOutcomeLedgerSuite(tempRoot: string): Promise<void> {
       const queried = await invoke('outcome_query', {
         source: 'test',
         limit: 10,
+        detail: 'full',
       })
       assert.equal(queried.total, 2)
       const records = queried.records as Array<{
@@ -14146,6 +14147,7 @@ async function runOutcomeLedgerSuite(tempRoot: string): Promise<void> {
       const failureOnly = await invoke('outcome_query', {
         outcome: 'failed',
         runId: redRunId,
+        detail: 'full',
       })
       assert.equal(failureOnly.total, 1)
       const failureRecord = (
@@ -14211,6 +14213,7 @@ async function runOutcomeLedgerSuite(tempRoot: string): Promise<void> {
       const afterRestart = await invoke('outcome_query', {
         source: 'test',
         limit: 10,
+        detail: 'full',
       })
       assert.equal(afterRestart.total, 2)
       const runIds = (afterRestart.records as Array<{ evidence: { runId: string } }>).map(
@@ -16716,6 +16719,7 @@ async function runBudgetSuite(tempRoot: string): Promise<void> {
         source: 'budget',
         kind: 'budget_refusal',
         limit: 5,
+        detail: 'full',
       })
       const refusal = (
         ledger.json.records as Array<{
@@ -17755,6 +17759,7 @@ async function runOptimizationAdviceSuite(tempRoot: string): Promise<void> {
         source: 'optimization',
         kind: 'optimization_skip',
         limit: 20,
+        detail: 'full',
       })
       const skipRecords = skips.json.records as Array<{
         outcome: string
@@ -24268,7 +24273,7 @@ async function runPullRequestSuite(tempRoot: string): Promise<void> {
     assert.ok(!posted!.body.includes(token), 'the token must not be in a request body')
 
     // (6) Status: approvals, changes requested, conflicts and the last commit.
-    const status = await call('pr_status', { number: 42 })
+    const status = await call('pr_status', { number: 42, detail: 'full' })
     assert.equal(status.isError, false, status.text.slice(0, 300))
     assert.equal(status.payload.state, 'open')
     assert.equal(status.payload.merged, false)
@@ -24279,7 +24284,7 @@ async function runPullRequestSuite(tempRoot: string): Promise<void> {
     assert.equal(status.payload.url, 'https://github.com/octo/demo/pull/42')
 
     // (7) Checks: one green, one red, one pending, with a summary that says so.
-    const checks = await call('pr_checks', { branch: 'feat/a5-pr-tools' })
+    const checks = await call('pr_checks', { branch: 'feat/a5-pr-tools', detail: 'full' })
     assert.equal(checks.isError, false, checks.text.slice(0, 300))
     assert.equal(checks.payload.total, 4)
     assert.equal(checks.payload.green, false)

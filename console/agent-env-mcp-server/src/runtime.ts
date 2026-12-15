@@ -32,6 +32,7 @@ import {
   surfaceOutputSchemaFor,
   SURFACE_OUTPUT_TOOLS,
 } from './lib/tool-surface.js'
+import { maybeElicitMissingField } from './lib/elicitation.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { ProcessManager } from './runtime/processes.js'
@@ -715,8 +716,40 @@ function installPolicyGuardAndFilter(
       }
       const inner = handler
       handler = async (...callArgs: unknown[]) => {
-        const parsed = schema.safeParse(normalizeSurfaceArgs(callArgs[0] ?? {}, foldsOptions))
-        if (!parsed.success) return invalidArguments(name, parsed.error.issues)
+        const rawInput = normalizeSurfaceArgs(callArgs[0] ?? {}, foldsOptions)
+        const parsed = schema.safeParse(rawInput)
+        if (!parsed.success) {
+          const missing = [
+            ...new Set(
+              parsed.error.issues
+                .filter(
+                  (issue) =>
+                    issue.code === 'invalid_type' &&
+                    issue.path.length === 1 &&
+                    typeof issue.path[0] === 'string' &&
+                    (rawInput as Record<string, unknown>)[issue.path[0]] === undefined,
+                )
+                .map((issue) => issue.path[0] as string),
+            ),
+          ]
+          if (missing.length === 1) {
+            const elicited = await maybeElicitMissingField({
+              tool: name,
+              args: rawInput,
+              missingField: missing[0]!,
+              ctx: callArgs[1] as ServerContext | undefined,
+              home: stores.config.home,
+              profileId: options.mrtr?.profileId ?? 'stdio',
+              tokenId: options.mrtr?.tokenId ?? null,
+            })
+            if (elicited.kind === 'response') return elicited.response as unknown as ToolTextResult
+            if (elicited.kind === 'resolved') {
+              const retried = schema.safeParse(elicited.args)
+              if (retried.success) return inner(retried.data, ...callArgs.slice(1))
+            }
+          }
+          return invalidArguments(name, parsed.error.issues)
+        }
         return inner(parsed.data, ...callArgs.slice(1))
       }
     }
@@ -928,7 +961,12 @@ function installPolicyGuardAndFilter(
 
       // The same tail serves a synchronous answer and a task run.
       const finish = async (rawResult: McpToolRawResult | undefined): Promise<McpToolRawResult | undefined> => {
-        if (!rawResult || typeof rawResult !== 'object' || isGatewayMetaTool) {
+        if (
+          !rawResult ||
+          typeof rawResult !== 'object' ||
+          isGatewayMetaTool ||
+          (rawResult as { resultType?: string }).resultType === 'input_required'
+        ) {
           return rawResult
         }
         const extraSecrets = await stores.secrets.rawValues().catch(() => [])

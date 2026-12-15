@@ -17,6 +17,7 @@ import {
 import type { Config } from '../config.js'
 import { ensureDir, PathError, resolveInside, slugify } from '../lib/fsx.js'
 import { capText, describeError, fail, okJson } from '../lib/result.js'
+import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 
 interface HttpProbe {
   status: number | null
@@ -180,17 +181,37 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
     {
       title: 'List active interactive CDP browser sessions',
       description: 'Return all open interactive browser sessions (session ID, current URL, title, viewport, last activity).',
-      inputSchema: z.object({}),
+      inputSchema: z.object({
+        detail: detailField,
+        cursor: cursorField,
+        limit: limitField,
+        offset: offsetField,
+      }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async () => {
+    async (args) => {
       try {
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 20, maxLimit: 200 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const detail = resolveDetail(args.detail)
         const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
+        const page = paginateItems(sessions.listSessions(), pageArgs.window)
+        const rows =
+          detail === 'full'
+            ? page.items
+            : page.items.map((s) => ({ id: s.id, title: s.title, url: s.url }))
         return okJson({
           browserAvailable: info.available,
           browserVersion: info.version,
           browserHint: info.available ? null : info.hint,
-          sessions: sessions.listSessions(),
+          count: page.returned,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
+          sessions: rows,
         })
       } catch (error) {
         return fail(describeError(error))

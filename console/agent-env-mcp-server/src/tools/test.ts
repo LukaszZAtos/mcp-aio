@@ -8,6 +8,7 @@ import type { Config } from '../config.js'
 import { resolveInside } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { MESSAGES } from '../lib/messages.js'
+import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 import type { OutcomeStatus } from '../store/outcomes.js'
 import { OutcomeStore } from '../store/outcomes.js'
 import {
@@ -189,36 +190,68 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
         'Return the failures the last `test_run` recorded for this environment: test name, suite, file, line and message, with the counts and the run id. Read from disk, so it still answers after a restart. Fails when nothing has run yet.',
       inputSchema: z.object({
         runId: z.string().max(80).optional().describe('Require the stored run to have this id'),
+        detail: detailField,
+        cursor: cursorField,
+        limit: limitField,
+        offset: offsetField,
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 50, maxLimit: 500 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const detail = resolveDetail(args.detail)
         const stored = await readLastRun(runsDir)
         if (!stored) {
+          const empty = { items: [], offset: 0, limit: pageArgs.window.limit, total: 0, returned: 0, nextCursor: null }
           return okJson({
             ok: true,
             runId: null,
             failures: [],
             failureCount: 0,
+            count: 0,
+            returned: 0,
+            detail,
+            ...pageMeta(empty),
             next: MESSAGES.testFailuresEmptyNext,
           })
         }
         if (args.runId && args.runId !== stored.runId) {
           return fail(`The last recorded run is ${stored.runId}, not ${args.runId}. Call test_run again to record a new one.`)
         }
+        const page = paginateItems(stored.failures, pageArgs.window)
+        const failures =
+          detail === 'full'
+            ? page.items
+            : page.items.map((failure) => ({
+                id: failure.test,
+                test: failure.test,
+                status: 'failed',
+              }))
         return okJson({
           runId: stored.runId,
           at: stored.at,
-          cwd: stored.cwd,
-          runner: stored.runner,
           ok: stored.ok,
-          timedOut: stored.timedOut,
-          exitCode: stored.exitCode,
-          summary: stored.summary,
-          failures: stored.failures,
           failureCount: stored.failures.length,
-          outputTail: stored.outputTail,
+          count: page.returned,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
+          ...(detail === 'full'
+            ? {
+                cwd: stored.cwd,
+                runner: stored.runner,
+                timedOut: stored.timedOut,
+                exitCode: stored.exitCode,
+                summary: stored.summary,
+                outputTail: stored.outputTail,
+              }
+            : {}),
+          failures,
         })
       } catch (error) {
         return fail(describeError(error))

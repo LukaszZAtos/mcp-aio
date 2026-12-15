@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { describeError, fail, okJson, okJsonFreshSecret } from '../lib/result.js'
+import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 import {
   AGENT_ACTIVITY_STATES,
   AGENT_STATUSES,
@@ -138,13 +139,34 @@ export function registerAgentControlTools(
       description: 'Return every agent in the control center with status, token prefix, limits and last change time.',
       inputSchema: z.object({
         status: z.enum(AGENT_STATUSES).optional(),
+        detail: detailField,
+        cursor: cursorField,
+        limit: limitField,
+        offset: offsetField,
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 50, maxLimit: 500 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const detail = resolveDetail(args.detail)
         const agents = (await deps.agents.listAgents()).filter((agent) => !args.status || agent.status === args.status)
-        return okJson({ count: agents.length, agents: agents.map(summarizeHistory) })
+        const page = paginateItems(agents, pageArgs.window)
+        const rows =
+          detail === 'full'
+            ? page.items.map(summarizeHistory)
+            : page.items.map((agent) => ({ id: agent.id, name: agent.name, title: agent.name, status: agent.status }))
+        return okJson({
+          count: page.returned,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
+          agents: rows,
+        })
       } catch (error) {
         return fail(describeError(error))
       }

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { cursorField, offsetField, readPageWindow } from '../lib/tool-results.js'
 import { loadCatalog } from '../sources/catalog.js'
 import { entryFor, importSkillEntry } from '../sources/import.js'
 import { bridgedNativeToolName, type McpBridgeService } from '../store/bridge.js'
@@ -214,17 +215,19 @@ export function registerSourceTools(
     {
       title: 'Search available MCP tools by natural-language query',
       description:
-        'Find the right MCP tool before calling it. Accepts Polish or English commands and matches tool names, titles, groups, descriptions and parameters (with synonyms and inflection). Default detail="summary" returns invocation hints; detail="names" saves tokens; detail="full" returns the complete inputSchema and outputSchema so the next tool_dispatch call has exact arguments. If no exact match exists, returns one approximation and a hint instead of an empty list.',
+        'Find the right MCP tool before calling it. Accepts Polish or English commands and matches tool names, titles, groups, descriptions and parameters (with synonyms and inflection). Default detail="compact" returns only tool name, title and group; detail="names" adds a short description; detail="summary" adds required params and invocation hints; detail="full" returns complete inputSchema and outputSchema. Use cursor with nextCursor to page through results. If no exact match exists, returns one approximation and a hint instead of an empty list.',
       inputSchema: z.object({
         query: z.string().max(500).default('').describe('Natural-language task or keywords, e.g. "save a memory note" or "uruchom testy w sandboxie"'),
         group: z.string().max(60).optional().describe('Optional tool group filter (e.g. memory, git, deploy, mcp_bridge)'),
         detail: z
-          .enum(['names', 'summary', 'full'])
-          .default('summary')
-          .describe('names: compact list; summary: hints and required params; full: complete inputSchema and outputSchema'),
+          .enum(['compact', 'names', 'summary', 'full'])
+          .default('compact')
+          .describe('compact, names, summary or full schemas'),
         includeSchema: z.boolean().optional().describe('Compatibility alias: true is the same as detail="full"'),
         includeBridged: z.boolean().default(true).describe('Include synced external MCP Bridge tools'),
-        limit: z.number().int().min(1).max(20).default(8),
+        limit: z.number().int().min(1).max(100).default(8).describe('Page size 1-100'),
+        cursor: cursorField,
+        offset: offsetField,
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -314,11 +317,17 @@ export function registerSourceTools(
       }
 
       const detail: ToolSearchDetail = args.includeSchema ? 'full' : args.detail
+      const pageArgs = readPageWindow(
+        { cursor: args.cursor, offset: args.offset, limit: args.limit },
+        { defaultLimit: 8, maxLimit: 100 },
+      )
+      if (pageArgs.error) return pageArgs.error
       const result = searchToolCatalog(entries, {
         query: args.query,
         group: groupFilter,
         detail,
-        limit: args.limit,
+        limit: pageArgs.window.limit,
+        offset: pageArgs.window.offset,
       })
 
       return okJson({
@@ -327,6 +336,9 @@ export function registerSourceTools(
         detail: result.detail,
         total: result.total,
         returned: result.returned,
+        limit: result.limit,
+        nextCursor: result.nextCursor,
+        pagination: result.pagination,
         approximate: result.approximate,
         ...(result.hint ? { hint: result.hint } : {}),
         quarantinedServersSkipped,

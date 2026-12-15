@@ -1242,7 +1242,7 @@ zostają bez zmian — zmienia się tylko opakowanie.
 Błąd walidacji parametrów to `INVALID_ARGUMENTS`: `message` wymienia pole i
 powód (`key: Invalid input: expected string, received number`), a `hint` mówi
 `Popraw pola: key.` SDK nie odpowiada już własnym `Input validation error: …` —
-strażnik w `runtime.ts` sprawdza schemat sam i zwraca ten sam kształt.
+strażnik w `console/agent-env-mcp-server/src/runtime.ts` sprawdza schemat sam i zwraca ten sam kształt.
 
 ### Pusty stan to nie błąd
 
@@ -2649,3 +2649,39 @@ a stare płaskie argumenty są nadal przyjmowane i normalizowane. Test
 `full` i wypisuje nazwy narzędzi do poprawy, gdy opis, limit parametrów, pary
 duplikatów, adnotacje, tytuł, `outputSchema` albo zgodność `options`/płaskich
 argumentów się zepsuje; progów tych nie obniża się.
+
+## 40. Wyniki i błędy (R3)
+
+Jedenastka najczęściej używanych narzędzi czytających i listujących zwraca
+domyślnie kompaktowe wiersze decyzyjne: `tool_search`, `memory_list`,
+`memory_search`, `task_list`, `goal_list`, `agent_list`,
+`orchestrator_list_task_plans`, `test_failures`, `outcome_query`, `pr_status`
+i `pr_checks`. Wiersz ma stabilne ID oraz nazwę/tytuł i status; pełne pola wraca
+po `detail: "full"`. Współdzielony moduł `console/agent-env-mcp-server/src/lib/tool-results.ts`
+buduje kursor (`cursor`/`limit` → top-level `nextCursor`, `null` na końcu, oraz
+obiekt `pagination`), a stare `offset` i `limit` nadal działają.
+
+Każdy błąd ma kod, komunikat domenowy i `hint` z krokiem naprawy — wspólny
+konstruktor w `console/agent-env-mcp-server/src/lib/result.ts` dodaje domyślny hint dla braku rekordu, uprawnień,
+rate limitu i brakującego tokenu, a walidacja schematu nazywa pole i typ.
+Elicitation (`console/agent-env-mcp-server/src/lib/elicitation.ts`, wpięta w `console/agent-env-mcp-server/src/runtime.ts`) dla nowoczesnego
+klienta z capability `elicitation` zwraca `input_required` z jednym formularzem,
+gdy brakuje jednego parametru czytającego (`memory_get.key`, `fs_read.path`,
+`goal_get.goalId`, `handover_read.id`, `skill_read.name`); klient bez tego
+capability dostaje dotychczasowy `INVALID_ARGUMENTS` z hintem. Wyniki pompuje
+`console/scripts/agent-ux-results.mts` (run with `npx tsx scripts/agent-ux-results.mts`) do `docs/proof-agent-ux/results.md` i
+`results.json`, razem z metrykami czasu, błędów i throttlingu z istniejącego
+trace.
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/agent-ux-bench.mts
+npx tsx scripts/agent-ux-results.mts
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```

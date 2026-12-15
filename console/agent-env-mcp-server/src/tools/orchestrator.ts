@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, failForProjectError, okJson } from '../lib/result.js'
+import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 import { MESSAGES } from '../lib/messages.js'
 import type { GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
@@ -421,16 +422,34 @@ export function registerOrchestratorTools(
         'Return all workstream task plans in the Project Orchestrator along with their Peer Review sign-off statuses, SHA-256 approval receipts, and detected Dojo path/contract conflicts.',
       inputSchema: z.object({
         projectId: z.string().max(80),
+        detail: detailField,
+        cursor: cursorField,
+        limit: limitField,
+        offset: offsetField,
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 50, maxLimit: 500 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const detail = resolveDetail(args.detail)
         const reviews = await orchestrator.listTaskPlanReviews(args.projectId)
+        const page = paginateItems(reviews, pageArgs.window)
+        const rows =
+          detail === 'full'
+            ? page.items
+            : page.items.map((review) => ({ id: review.id, title: review.planTitle, status: review.status }))
         return okJson({
           projectId: args.projectId,
-          count: reviews.length,
-          peerReviews: reviews,
+          count: page.returned,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
+          peerReviews: rows,
         })
       } catch (error) {
         return fail(describeError(error))

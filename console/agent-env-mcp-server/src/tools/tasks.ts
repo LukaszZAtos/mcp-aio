@@ -5,6 +5,7 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 import { TASK_STATUSES, type TaskStore } from '../store/tasks.js'
 import type { TraceStore } from '../store/traces.js'
 
@@ -79,15 +80,36 @@ export function registerTaskTools(
       description: 'List tasks with optional status filter and summary counts.',
       inputSchema: z.object({
         status: z.enum(TASK_STATUSES).optional(),
-        limit: z.number().int().min(1).max(500).default(100),
+        limit: limitField,
+        cursor: cursorField,
+        offset: offsetField,
+        detail: detailField,
       }),
       outputSchema: outputSchemaFor('task_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
-        const [items, counts] = await Promise.all([tasks.list(args), tasks.counts()])
-        return okJson({ counts, tasks: items })
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 50, maxLimit: 500 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const detail = resolveDetail(args.detail)
+        const [items, counts] = await Promise.all([tasks.list({ status: args.status, limit: 1_000_000 }), tasks.counts()])
+        const page = paginateItems(items, pageArgs.window)
+        const rows =
+          detail === 'full'
+            ? page.items
+            : page.items.map((task) => ({ id: task.id, title: task.title, status: task.status }))
+        return okJson({
+          counts,
+          count: page.returned,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
+          tasks: rows,
+        })
       } catch (error) {
         return fail(describeError(error))
       }

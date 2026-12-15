@@ -6,6 +6,16 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import {
+  cursorField,
+  detailField,
+  limitField,
+  offsetField,
+  pageMeta,
+  paginateItems,
+  readPageWindow,
+  resolveDetail,
+} from '../lib/tool-results.js'
 import type { MemoryStore } from '../store/memory.js'
 
 export function registerMemoryTools(
@@ -79,16 +89,36 @@ export function registerMemoryTools(
       inputSchema: z.object({
         query: z.string().max(400).default(''),
         tag: z.string().max(60).optional(),
-        limit: z.number().int().min(1).max(100).default(20),
-        offset: z.number().int().min(0).default(0),
+        limit: limitField,
+        offset: offsetField,
+        cursor: cursorField,
+        detail: detailField,
       }),
       outputSchema: outputSchemaFor('memory_search'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
-        const res = await memory.search(args)
-        return okJson({ ...res, corrupt: memory.corruption() })
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 20, maxLimit: 100 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const detail = resolveDetail(args.detail)
+        const res = await memory.search({ query: args.query, tag: args.tag, limit: 1_000_000, offset: 0 })
+        const page = paginateItems(res.hits, pageArgs.window)
+        const hits =
+          detail === 'full'
+            ? page.items
+            : page.items.map((hit) => ({ id: hit.key, key: hit.key, title: hit.key, score: hit.score }))
+        return okJson({
+          hits,
+          total: page.total,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
+          corrupt: memory.corruption(),
+        })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -103,22 +133,42 @@ export function registerMemoryTools(
       inputSchema: z.object({
         prefix: z.string().max(200).optional(),
         tag: z.string().max(60).optional(),
+        detail: detailField,
+        cursor: cursorField,
+        limit: limitField,
+        offset: offsetField,
       }),
       outputSchema: outputSchemaFor('memory_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
+        const pageArgs = readPageWindow(
+          { cursor: args.cursor, offset: args.offset, limit: args.limit },
+          { defaultLimit: 50, maxLimit: 500 },
+        )
+        if (pageArgs.error) return pageArgs.error
+        const detail = resolveDetail(args.detail)
         const items = await memory.list(args)
+        const page = paginateItems(items, pageArgs.window)
+        const rows =
+          detail === 'full'
+            ? page.items.map((item) => ({
+                id: item.key,
+                key: item.key,
+                title: item.key,
+                tags: item.tags,
+                updatedAt: item.updatedAt,
+                chars: item.value.length,
+              }))
+            : page.items.map((item) => ({ id: item.key, key: item.key, title: item.key }))
         return okJson({
-          count: items.length,
+          count: page.returned,
+          returned: page.returned,
+          detail,
+          ...pageMeta(page),
           corrupt: memory.corruption(),
-          items: items.map((item) => ({
-            key: item.key,
-            tags: item.tags,
-            updatedAt: item.updatedAt,
-            chars: item.value.length,
-          })),
+          items: rows,
         })
       } catch (error) {
         return fail(describeError(error))

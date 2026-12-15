@@ -40,13 +40,7 @@ const corruptSummary = z.object({
   byStore: z.record(z.string(), z.number()),
 })
 
-const memoryHit = z.object({
-  key: z.string(),
-  tags: z.array(z.string()),
-  score: z.number(),
-  excerpt: z.string(),
-  updatedAt: z.string(),
-})
+const memoryHit = z.object({ key: z.string(), score: z.number() }).passthrough()
 
 const skillMeta = z.object({
   name: z.string(),
@@ -82,15 +76,13 @@ const skillVersion = z.object({
   createdAt: z.string(),
 })
 
-const taskRecord = z.object({
-  id: z.string(),
-  title: z.string(),
-  status: z.enum(['todo', 'doing', 'done', 'dropped']),
-  note: z.string(),
-  agent: z.string(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-})
+const taskRecord = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    status: z.enum(['todo', 'doing', 'done', 'dropped']),
+  })
+  .passthrough()
 
 const taskCounts = z.object({
   total: z.number(),
@@ -170,9 +162,7 @@ export const OUTPUT_SHAPES = {
   memory_list: {
     count: z.number(),
     corrupt: corruptSummary,
-    items: z.array(
-      z.object({ key: z.string(), tags: z.array(z.string()), updatedAt: z.string(), chars: z.number() }),
-    ),
+    items: z.array(z.object({ key: z.string() }).passthrough()),
   },
   memory_delete: { key: z.string(), deleted: z.boolean() },
   // `skill_create` answers with what the store wrote, not only the record: the
@@ -213,7 +203,7 @@ export const STRUCTURED_TOOLS = Object.keys(OUTPUT_SHAPES) as StructuredToolName
  * trim notice when the context guard had to shorten the answer.
  */
 export function outputSchemaFor(tool: StructuredToolName): z.ZodType {
-  return z.object(OUTPUT_SHAPES[tool]).or(trimNotice)
+  return z.object(OUTPUT_SHAPES[tool]).passthrough().or(trimNotice)
 }
 
 /** Field names a console can show without importing zod into the browser. */
