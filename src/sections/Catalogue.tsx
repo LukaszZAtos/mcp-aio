@@ -2,11 +2,12 @@ import { Search } from 'lucide-react'
 import { useState } from 'react'
 
 import { Bars } from '../components/charts/Bars'
+import { GroupBars } from '../components/charts/GroupBars'
 import { Container } from '../components/Container'
 import { OneServer } from '../components/diagrams/OneServer'
 import { SectionHeading } from '../components/SectionHeading'
 import { GROUP_COUNTS } from '../chart-data'
-import { PROFILES, TOOL_GROUPS, TOOL_REF, groupKey } from '../content'
+import { PROFILES, REPO, TOOL_GROUPS, TOOL_REF, groupKey } from '../content'
 import { FACTS, MEASURED } from '../facts'
 import { CLIENT_PROFILES } from '../profile-data'
 import { cx } from '../lib/cx'
@@ -15,39 +16,69 @@ const META = new Map(PROFILES.map((p) => [p.id, p]))
 const HEAD = {
   eyebrow: 'The catalogue',
   title: `${FACTS.tools} tools in ${FACTS.groups} groups`,
-  sub: 'Every group, every count, and what a client profile pays for before the task.',
-  note: `The registry lists 360 entries because three tools sit in two groups; ${FACTS.tools} is the number of distinct tools.`,
+  sub: 'Every group, every count, every client profile, and what each one pays for before the task.',
+  note: `The registry lists 367 entries because three tools sit in two groups; ${FACTS.tools} is the number of distinct tools.`,
 }
 
 const COMPARE_HEAD = {
-  title: 'The same server at three sizes',
-  sub: 'A profile picks the groups a session pays for before it reads the task.',
-  note: `Measured on ${MEASURED.ref}, ${MEASURED.date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding and full can write; minimal and research open read-only.`,
+  title: 'The same server at seven sizes',
+  sub: 'Each client profile decides how much of the catalogue a session pays for before it reads the task.',
+  note: `Measured in the R2 tool-surface run on ${MEASURED.ref}, ${MEASURED.date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding, orchestrator, ops and full can write; minimal and research open read-only.`,
 }
 
-/* Every group, bucketed by how many tools it holds. The counts are the ones in
-   src/chart-data.ts, so the shape of the catalogue is the registry's shape. */
-const BINS = [
-  { label: '1–2 tools', min: 1, max: 2 },
-  { label: '3–5 tools', min: 3, max: 5 },
-  { label: '6–10 tools', min: 6, max: 10 },
-  { label: '11–20 tools', min: 11, max: 20 },
-  { label: '21+ tools', min: 21, max: Number.POSITIVE_INFINITY },
-].map((b) => ({ ...b, groups: GROUP_COUNTS.filter((g) => g.tools >= b.min && g.tools <= b.max).length }))
+const PROFILE_ORDER = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
+type ProfileId = (typeof PROFILE_ORDER)[number]
 
-const { full, coding, gateway } = MEASURED.manifest
+const PROFILE_TONE: Record<ProfileId, 'brand' | 'proof' | 'amber' | 'faint'> = {
+  gateway: 'proof',
+  minimal: 'amber',
+  coding: 'brand',
+  orchestrator: 'brand',
+  research: 'brand',
+  ops: 'brand',
+  full: 'faint',
+}
+
+const PROFILE_COLOR: Record<ProfileId, string> = {
+  gateway: 'var(--color-proof)',
+  minimal: 'var(--color-amber)',
+  coding: 'var(--color-brand)',
+  orchestrator: 'var(--color-brand)',
+  research: 'var(--color-brand)',
+  ops: 'var(--color-brand)',
+  full: 'var(--color-faint)',
+}
+
+const { full } = MEASURED.manifest
+const coding = MEASURED.manifest.coding
 const gatewayGroups = CLIENT_PROFILES.find((p) => p.id === 'gateway')?.groups.length ?? 1
 
-const SIZE_ROWS = [
-  { id: 'full', label: 'Full catalogue', color: 'var(--color-faint)', tools: full.tools, groups: FACTS.groups, tokens: full.tokens },
-  { id: 'coding', label: 'Coding profile', color: 'var(--color-brand)', tools: coding.tools, groups: coding.groups, tokens: coding.tokens },
-  { id: 'gateway', label: 'Gateway profile', color: 'var(--color-proof)', tools: gateway.tools, groups: gatewayGroups, tokens: gateway.tokens },
-].map((r) => ({ ...r, saved: Math.round((1 - r.tokens / full.tokens) * 100) }))
+const SIZE_ROWS = PROFILE_ORDER.map((id) => {
+  const m = MEASURED.manifest[id]
+  const profile = CLIENT_PROFILES.find((p) => p.id === id)
+  return {
+    id,
+    label: META.get(id)?.label ?? id,
+    color: PROFILE_COLOR[id],
+    tools: m.tools,
+    groups: id === 'full' ? FACTS.groups : id === 'gateway' ? gatewayGroups : (profile?.groups.length ?? 0),
+    tokens: m.tokens,
+    saved: Math.round((1 - m.tokens / full.tokens) * 100),
+    tone: PROFILE_TONE[id],
+  }
+})
+
+const SELECTION_BARS = [
+  { label: 'top-1', value: MEASURED.selection.top1, display: `${MEASURED.selection.top1.toFixed(1)}%`, tone: 'brand' as const },
+  { label: 'top-3', value: MEASURED.selection.top3, display: `${MEASURED.selection.top3.toFixed(1)}%`, tone: 'proof' as const },
+  { label: 'MRR', value: MEASURED.selection.mrr * 100, display: MEASURED.selection.mrr.toFixed(3), tone: 'amber' as const },
+]
+
+const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 
 /*
-  Layout: table. Charts, tools and the profile comparison were three sections
-  that all described the same catalogue. One table carries the groups, their
-  count and its description, and the three profile sizes sit under it.
+  Layout: table. One section carries the searchable group list, the seven
+  profile sizes, the R2 tool-selection measurements, and every group as a bar.
 */
 export function Catalogue() {
   const [query, setQuery] = useState('')
@@ -121,7 +152,7 @@ export function Catalogue() {
 
         <div className="col-span-12 mt-4 flex flex-wrap items-baseline justify-between gap-2">
           <p aria-live="polite" className="t-mono text-faint">
-            {shown.length} of {FACTS.groups} groups · {toolTotal} tools
+            {shown.length} of {FACTS.groups} groups · {toolTotal} group entries
             {meta ? ` · ${meta.label.toLowerCase()} profile, ${chosen?.access === 'read' ? 'read-only' : 'write'}` : ''}
           </p>
           {filtering && (
@@ -163,15 +194,28 @@ export function Catalogue() {
             <Bars
               className="mt-4"
               titleId="manifest-chart"
-              title="Schema weight per profile, in tokens"
+              title="tools/list weight per profile, in estimated tokens"
               unit="tokens"
               log
               max={full.tokens}
-              bars={SIZE_ROWS.map((r) => ({ label: r.label.replace(' catalogue', '').replace(' profile', ''), value: r.tokens, display: r.tokens.toLocaleString('en-US'), tone: r.id === 'full' ? 'faint' : r.id === 'coding' ? 'brand' : 'proof' }))}
+              bars={SIZE_ROWS.map((r) => ({ label: r.id, value: r.tokens, display: r.tokens.toLocaleString('en-US'), tone: r.tone }))}
             />
-            <p className="mt-2 t-mono text-faint">bars on a log scale · one turn of tools/list, 4 characters per token</p>
+            <p className="mt-2 t-mono leading-[1.4] text-faint">
+              log scale · one tools/list response · source ·{' '}
+              <a
+                href={`${REPO}/blob/main/console/docs/proof-agent-ux/gateway.md`}
+                target="_blank"
+                rel="noreferrer"
+                className={LINK}
+              >
+                console/docs/proof-agent-ux/gateway.md
+              </a>{' '}
+              · {MEASURED.date}
+            </p>
             <table className="mt-4 w-full border-collapse text-left">
-              <caption className="sr-only">Tools, groups and schema tokens per turn for three client profiles, measured at {MEASURED.ref}.</caption>
+              <caption className="sr-only">
+                Tools, groups and tools/list estimated tokens per turn for all seven client profiles, measured on {MEASURED.date}.
+              </caption>
               <thead>
                 <tr className="t-mono text-faint">
                   <th scope="col" className="pb-2 pr-2 font-normal">Profile</th>
@@ -202,45 +246,53 @@ export function Catalogue() {
           </div>
 
           <div className="lg:col-span-5">
-            <h3 className="t-body font-semibold text-fg">How the 47 groups are shaped</h3>
+            <h3 className="t-body font-semibold text-fg">Choosing the right tool</h3>
+            <p className="mt-1 max-w-[52ch] t-body-sm text-muted">
+              tool_search on {MEASURED.selection.queries} realistic commands (30 Polish, 30 English), measured in the gateway profile.
+            </p>
             <Bars
-              className="mt-3"
-              titleId="group-shape"
-              title="Groups by how many tools they hold"
-              unit="groups"
-              max={Math.max(...BINS.map((b) => b.groups))}
-              bars={BINS.map((b) => ({ label: b.label, value: b.groups, display: String(b.groups), tone: 'brand' as const }))}
+              className="mt-4"
+              titleId="selection-chart"
+              title={`Tool selection quality across ${MEASURED.selection.queries} queries`}
+              max={100}
+              bars={SELECTION_BARS}
             />
-            <table className="mt-3 w-full border-collapse text-left">
-              <caption className="sr-only">Groups by number of tools, from src/chart-data.ts</caption>
+            <p className="mt-2 t-mono leading-[1.4] text-faint">
+              MRR is the mean reciprocal rank on a 0–1 scale; its bar shares the 0–100 axis. source ·{' '}
+              <a
+                href={`${REPO}/blob/main/console/docs/proof-agent-ux/surface.md`}
+                target="_blank"
+                rel="noreferrer"
+                className={LINK}
+              >
+                console/docs/proof-agent-ux/surface.md
+              </a>{' '}
+              · {MEASURED.date}
+            </p>
+            <table className="mt-4 w-full border-collapse text-left">
+              <caption className="sr-only">
+                tool_search accuracy on {MEASURED.selection.queries} queries, R2 report, measured on {MEASURED.date}.
+              </caption>
               <thead>
                 <tr className="t-mono text-faint">
-                  <th scope="col" className="pb-1.5 pr-2 font-normal">
-                    Tools per group
-                  </th>
-                  <th scope="col" className="pb-1.5 text-right font-normal">
-                    Groups
-                  </th>
+                  <th scope="col" className="pb-2 pr-2 font-normal">Measure</th>
+                  <th scope="col" className="pb-2 text-right font-normal">Result</th>
                 </tr>
               </thead>
               <tbody>
-                {BINS.map((b) => (
-                  <tr key={b.label} className="border-t border-line">
-                    <th scope="row" className="py-1.5 pr-2 text-left font-normal t-body-sm text-muted">
-                      {b.label}
-                    </th>
-                    <td className="py-1.5 text-right t-mono tabular-nums text-fg">{b.groups}</td>
+                {[
+                  { label: 'top-1 accuracy', value: `${MEASURED.selection.top1.toFixed(1)}% (${MEASURED.selection.hitsTop1} of ${MEASURED.selection.queries})` },
+                  { label: 'top-3 accuracy', value: `${MEASURED.selection.top3.toFixed(1)}% (${MEASURED.selection.hitsTop3} of ${MEASURED.selection.queries})` },
+                  { label: 'MRR', value: `${MEASURED.selection.mrr.toFixed(3)} (${MEASURED.selection.rawMrr.toFixed(4)} raw)` },
+                  { label: 'zero-result queries', value: String(MEASURED.selection.zeroResult) },
+                ].map((r) => (
+                  <tr key={r.label} className="border-t border-line">
+                    <th scope="row" className="py-2 pr-2 text-left font-normal t-body-sm text-muted">{r.label}</th>
+                    <td className="py-2 text-right t-mono tabular-nums text-fg">{r.value}</td>
                   </tr>
                 ))}
-                <tr className="border-t border-line">
-                  <th scope="row" className="py-1.5 pr-2 text-left font-normal t-body-sm text-fg">
-                    All groups
-                  </th>
-                  <td className="py-1.5 text-right t-mono tabular-nums text-brand-text">{FACTS.groups}</td>
-                </tr>
               </tbody>
             </table>
-            <p className="mt-2 t-mono leading-[1.4] text-faint">source · src/chart-data.ts ← agent-env-mcp-server/src/tools/env.ts · registry at 0.1.49</p>
 
             <h3 className="mt-8 t-body font-semibold text-fg">Two limits that hold</h3>
             <ul className="mt-4 grid gap-4">
@@ -263,7 +315,7 @@ export function Catalogue() {
               </li>
             </ul>
             <p className="mt-6 t-mono leading-[1.5] break-words text-faint">
-              source · agent-env-mcp-server/src/tools/env.ts · src/config.ts · tools/list over stdio at {MEASURED.ref} · CI
+              source · console/agent-env-mcp-server/src/tools/env.ts · src/config.ts · console/docs/proof-agent-ux/gateway.md · {MEASURED.date}
             </p>
             <p className="mt-3 t-body-sm text-muted">
               <a href={TOOL_REF} target="_blank" rel="noreferrer" className="text-brand-text underline decoration-brand/40 underline-offset-4 hover:decoration-brand">
@@ -272,6 +324,24 @@ export function Catalogue() {
               describes every tool, argument and result.
             </p>
             <p className="mt-2 t-body-sm leading-[1.4] text-faint">{HEAD.note}</p>
+          </div>
+        </div>
+
+        <div className="col-span-12 mt-12 border-t border-line pt-10">
+          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-4">
+              <h3 className="t-body font-semibold text-fg">Tools per group</h3>
+              <p className="mt-1 max-w-[46ch] t-body-sm text-muted">
+                All {FACTS.groups} groups in the registry, largest first. Three tools sit in two groups, so the bars add to 367 entries for{' '}
+                {FACTS.tools} distinct tools.
+              </p>
+            </div>
+            <div className="min-w-0 lg:col-span-8">
+              <GroupBars groups={GROUP_COUNTS} title={`Number of tools in each of the ${FACTS.groups} groups`} />
+              <p className="mt-3 t-mono leading-[1.4] text-faint">
+                source · src/chart-data.ts (generated from console/agent-env-mcp-server/src/tools/env.ts) · {MEASURED.date}
+              </p>
+            </div>
           </div>
         </div>
       </Container>

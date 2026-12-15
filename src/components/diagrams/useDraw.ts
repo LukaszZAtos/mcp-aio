@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
   `prefers-reduced-motion: reduce` the diagram is drawn before the first paint
   and nothing moves.
 */
-export function useDraw<T extends SVGSVGElement>(duration = 760) {
+export function useDraw<T extends Element>(duration = 760) {
   const ref = useRef<T>(null)
   const [drawn, setDrawn] = useState(true)
 

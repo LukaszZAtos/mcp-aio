@@ -2,14 +2,20 @@ import { Bars } from '../components/charts/Bars'
 import { Container } from '../components/Container'
 import { Fold } from '../components/Fold'
 import { SectionHeading } from '../components/SectionHeading'
-import { LANGUAGES, THEMES } from '../content'
+import { LANGUAGE_CATALOGS, LANGUAGE_KEYS, LANGUAGES, THEMES } from '../content'
+import { MEASURED } from '../facts'
 
+const KEY_ROWS = [
+  ...LANGUAGE_CATALOGS.map((l) => ({ label: `keys in ${l.id}.ts`, value: l.display })),
+  { label: 'console routes', value: '38' },
+  { label: 'Polish letters left in code', value: '14' },
+]
 
 /*
   Layout: duo. The eight themes on the left with their real accent and the four
-  contrast pairs suite 81 computes; the two languages on the right with the
-  counts, the migrated routes and the links to both catalogues. On a phone the
-  two long tables sit behind one summary line each.
+  contrast pairs suite 81 computes; the six active languages on the right with
+  the counts, the audited routes and the links to the catalog sources. On a
+  phone the long tables sit behind one summary line each.
 */
 export function Inside() {
   return (
@@ -20,7 +26,7 @@ export function Inside() {
         <SectionHeading
           id="inside-title"
           eyebrow="Inside the console"
-          title="Eight themes, two languages, one token set"
+          title="Eight themes, six languages, one token set"
           sub="No console view names a colour or a word; both come from a store."
         />
 
@@ -68,7 +74,7 @@ export function Inside() {
 
           <div className="min-w-0 lg:col-span-5">
             <h3 className="t-body font-semibold text-fg">{LANGUAGES.title}</h3>
-            <p className="mt-1 t-body-sm text-muted">One catalog per language, 3 022 keys, switched without a reload.</p>
+            <p className="mt-1 t-body-sm text-muted">One catalog per language, 6 030 keys, switched without a reload.</p>
 
             <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-4">
               {LANGUAGES.stats.map((s) => (
@@ -81,21 +87,21 @@ export function Inside() {
             </ul>
 
             <div className="mt-5 border-t border-line pt-4">
-              <h4 className="t-body-sm font-semibold text-fg">Keys in each catalogue</h4>
+              <h4 className="t-body-sm font-semibold text-fg">Keys in each active catalogue</h4>
               <Bars
                 className="mt-3"
                 titleId="keys-chart"
-                title="Translation keys in each catalogue"
+                title="Translation keys in each active catalogue"
                 unit="keys"
-                max={3022}
-                bars={[
-                  { label: 'pl', value: 3022, display: '3 022', tone: 'brand' as const },
-                  { label: 'en', value: 3022, display: '3 022', tone: 'proof' as const },
-                ]}
+                max={LANGUAGE_KEYS}
+                bars={LANGUAGE_CATALOGS.map((l) => ({ label: l.id, value: l.keys, display: l.display, tone: l.tone }))}
               />
-              <Fold title="Keys table · 5 rows">
+              <p className="mt-2 t-mono leading-[1.4] text-faint">
+                source · console/src/lib/locales/pl.ts · en.ts · de.ts · es.ts · uk.ts · fr.ts · {MEASURED.date}
+              </p>
+              <Fold title="Keys table · 8 rows">
               <table className="mt-3 w-full border-collapse text-left">
-                <caption className="sr-only">Keys per catalogue and the routes that read them</caption>
+                <caption className="sr-only">Keys per active catalogue and the routes that read them</caption>
                 <thead>
                   <tr className="t-mono text-faint">
                     <th scope="col" className="pb-1.5 pr-2 font-normal">
@@ -107,13 +113,7 @@ export function Inside() {
                   </tr>
                 </thead>
                 <tbody>
-                  {[
-                    { label: 'keys in pl.ts', value: '3 022' },
-                    { label: 'keys in en.ts', value: '3 022' },
-                    { label: 'console routes', value: '38' },
-                    { label: 'routes on the catalog', value: '20' },
-                    { label: 'Polish letters left in code', value: '4 449' },
-                  ].map((r) => (
+                  {KEY_ROWS.map((r) => (
                     <tr key={r.label} className="border-t border-line">
                       <th scope="row" className="py-1.5 pr-2 text-left font-normal t-body-sm text-muted">
                         {r.label}
@@ -124,9 +124,6 @@ export function Inside() {
                 </tbody>
               </table>
               </Fold>
-              <p className="mt-2 t-mono leading-[1.4] text-faint">
-                source · console/src/i18n/pl.ts · en.ts · docs/i18n-backlog.json · 0.1.49
-              </p>
             </div>
 
             <ul className="mt-5 grid border-t border-line">
@@ -138,10 +135,18 @@ export function Inside() {
               ))}
             </ul>
 
-            <p className="mt-3 t-mono text-faint">
+            <p className="mt-3 t-mono leading-[1.4] text-faint">
               source ·{' '}
               <a href={LANGUAGES.source.href} target="_blank" rel="noreferrer" className="underline decoration-line-strong underline-offset-4 hover:text-brand-text">
                 {LANGUAGES.source.label}
+              </a>{' '}
+              ·{' '}
+              <a href={LANGUAGES.audit.href} target="_blank" rel="noreferrer" className="underline decoration-line-strong underline-offset-4 hover:text-brand-text">
+                {LANGUAGES.audit.label}
+              </a>{' '}
+              ·{' '}
+              <a href={LANGUAGES.auditFr.href} target="_blank" rel="noreferrer" className="underline decoration-line-strong underline-offset-4 hover:text-brand-text">
+                {LANGUAGES.auditFr.label}
               </a>{' '}
               ·{' '}
               <a href={LANGUAGES.backlog.href} target="_blank" rel="noreferrer" className="underline decoration-line-strong underline-offset-4 hover:text-brand-text">
