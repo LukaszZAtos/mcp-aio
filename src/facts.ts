@@ -16,22 +16,37 @@ export const FACTS = {
 export const REPO_REF = 'main'
 
 /*
-  Measurements, each with the place it came from. `manifest` was measured on
-  852fd7f with the MCP client over stdio (`tools/list`, 4 chars per token, the
-  estimate the trace log uses), once with every group and once with the coding
-  and gateway profiles. The registry lists 360 entries in 47 groups; three tools
+  Measurements, each with the place it came from. The profile token costs and
+  tool-selection accuracy are from the R2 tool-surface run in
+  console/docs/proof-agent-ux/gateway.md and surface.md (15 Dec 2026, commit
+  a051114): estimated tokens are ceil(chars / 4) from the whole tools/list JSON.
+  The registry lists 367 entries in 49 groups because three tools
   (agent_inbox, agent_command_ack, agent_command_result) sit in two groups, so
-  the full profile answers with 357 distinct tools. `resultCap` and `embedding`
+  the full profile answers with 364 distinct tools. `resultCap` and `embedding`
   are defaults read from console/agent-env-mcp-server/src/config.ts. CI is not
   pinned here: the page says only that the suites run on every push to main.
 */
 export const MEASURED = {
-  ref: '852fd7f',
-  date: '13 Dec 2026',
+  ref: 'a051114',
+  date: '15 Dec 2026',
   manifest: {
-    full: { tools: 361, chars: 345611, tokens: 86403 },
-    coding: { tools: 40, groups: 8, chars: 31632, tokens: 7908 },
-    gateway: { tools: 3, chars: 3359, tokens: 840 },
+    gateway: { tools: 3, tokens: 1108 },
+    minimal: { tools: 19, tokens: 7838 },
+    coding: { tools: 40, groups: 8, tokens: 15367 },
+    orchestrator: { tools: 50, tokens: 21601 },
+    research: { tools: 173, tokens: 59648 },
+    ops: { tools: 217, tokens: 75209 },
+    full: { tools: 364, tokens: 123745 },
+  },
+  selection: {
+    queries: 60,
+    top1: 81.7,
+    top3: 95.0,
+    mrr: 0.880,
+    rawMrr: 0.8803,
+    hitsTop1: 49,
+    hitsTop3: 57,
+    zeroResult: 0,
   },
   resultCap: { chars: 24000, tokens: 6000 },
   window: 200000,

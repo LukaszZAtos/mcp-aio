@@ -8,6 +8,7 @@
 import { FACTS, MEASURED } from './facts'
 
 export const REPO = 'https://github.com/LukaszZAtos/mcp-aio'
+const gatewaySavedPct = Math.round((1 - MEASURED.manifest.gateway.tokens / MEASURED.manifest.full.tokens) * 100)
 export const DOCS = `${REPO}/tree/main/console/docs`
 export const TOOL_REF = `${REPO}/blob/main/console/README.md`
 export const ISSUES = `${REPO}/issues`
@@ -92,7 +93,7 @@ export const SAVINGS: { eyebrow: string; title: string; sub: string; cards: Savi
       title: 'Less model spend per finished task',
       body: `Every call is traced with its size and estimated cost, a budget tool forecasts the next 14 days, and ${FACTS.profiles} client profiles expose only the groups a session needs. The assist tools run five jobs with no key and no network at all.`,
       points: [
-        'The gateway profile keeps 3 meta-tools in context; the repo reports about 98% fewer schema tokens per turn.',
+        `The gateway profile keeps ${MEASURED.manifest.gateway.tools} meta-tools in context: ${MEASURED.manifest.gateway.tokens.toLocaleString('en-US')} tokens against ${MEASURED.manifest.full.tokens.toLocaleString('en-US')} for full, ${gatewaySavedPct}% fewer schema tokens per turn.`,
         'Profile-trimmed catalogues from gateway to full: a coding session never pays for groups it cannot call.',
         'Five local assist tools — summarize, diff review, commit message, explain error, changelog — send nothing and cost nothing.',
         'One process on your machine replaces a paid seat for memory, hosting, previews and a status page.',
@@ -134,13 +135,18 @@ export const TOOL_GROUPS: ToolGroup[] = [
   { name: 'Graph', tools: 3, body: 'Link notes into a knowledge graph, walk the neighbours and pull the context around a topic.' },
   { name: 'Governance', tools: 2, body: 'Policy status and a what-if simulator, so a rule is tested before it blocks real work.' },
   { name: 'Audit', tools: 2, body: 'A signed audit bundle of traces, outcomes, consents and receipts, with an offline verifier.' },
+  { name: 'Product', tools: 1, body: 'Five product metrics from records the server already keeps: time to first success, autonomy, cost per task, approval time and learning quality, with SLO alerts.' },
   { name: 'Sources', tools: 7, body: 'Import skills and MCP servers from GitHub, any git remote, a JSON index, skills.sh or the MCP registry, with provenance.' },
   { name: 'Tasks', tools: 4, body: 'One plan shared by every agent: todo, doing, done, dropped.' },
+  { name: 'Agent self', tools: 3, body: 'The three inbox tools a running agent calls for its own queued commands: read, acknowledge and report the result.' },
+  { name: 'Agents', tools: 19, body: 'The agent registry, tokens, activity and state, the command inbox, and swarms. The three inbox tools are shared with Agent self.' },
   { name: 'Secrets', tools: 3, body: 'API keys encrypted with AES-256-GCM, listed by name and length only.' },
   { name: 'HTTP', tools: 1, body: 'Any method with {{secret:name}} resolved in headers or body inside the process.' },
   { name: 'Web', tools: 1, body: 'Any page as text without a browser: title, text, links and status, with a size cap.' },
   { name: 'Files', tools: 6, body: 'Workspace-scoped reads, targeted edits and regex search that skips binaries and node_modules.' },
   { name: 'Git', tools: 5, body: 'Status, diff, log and branches, plus a commit tool behind the same validation as every other write.' },
+  { name: 'PR', tools: 4, body: 'Prepare a branch and commit, open a pull request, read its status and check its CI results.' },
+  { name: 'Deploy', tools: 3, body: 'Plan a deploy, run it and read its status; every plan names the commit and the target.' },
   { name: 'Test', tools: 4, body: 'Detect the runner, run the suite, parse the failures and rerun only what failed.' },
   { name: 'Outcomes', tools: 3, body: 'Record what a change actually achieved, then query and summarise outcomes per project.' },
   { name: 'Reflections', tools: 4, body: 'Grounded reflections with the evidence attached and a verification step, so a lesson is checkable.' },
@@ -167,29 +173,28 @@ export const TOOL_GROUPS: ToolGroup[] = [
   { name: 'Processes', tools: 4, body: 'Background processes that outlive the call: start, list, read logs from an offset, stop.' },
   { name: 'Orchestrator', tools: 10, body: 'Multi-agent workstreams: sync, path leases, contracts, handoffs and checkpoints.' },
   { name: 'Dojo scheduler', tools: 5, body: 'Scheduled practice runs for the agent: create, toggle, run now, delete.' },
-  { name: 'Gateway', tools: 2, body: 'tool_dispatch and code_mode_exec: three meta-tools in context instead of the whole catalogue.' },
+  { name: 'Gateway', tools: 2, body: 'tool_dispatch and code_mode_exec; the gateway profile adds tool_search as its third meta-tool.' },
   { name: 'Goals', tools: 8, body: 'Goals with create, update, verify and close, so work has a definition of done.' },
   { name: 'Optimization journal', tools: 131, body: 'The optimisation journal and its analysis tools: insights, pruning, consolidation and the record of every change.' },
   { name: 'Artifacts', tools: 4, body: 'List, read, grep and delete artifacts the agent produced.' },
-  { name: 'Product', tools: 1, body: 'Five product metrics from records the server already keeps: time to first success, autonomy, cost per task, approval time and learning quality, with SLO alerts.' },
 ]
 
 export const CHARTS = {
   eyebrow: 'The numbers, drawn',
   title: 'Every bar comes from the registry',
-  sub: `${FACTS.tools} tools are not spread evenly. One group holds 131 of them, three hold a single tool, and a client profile decides how much of the catalogue a session pays for before it reads the task. The registry counts 360 entries because three tools sit in two groups; ${FACTS.tools} is the number of distinct tools. Nothing below is drawn by hand: the bars are generated from the registry and from measurements taken in the repository.`,
+  sub: `${FACTS.tools} tools are not spread evenly. One group holds 131 of them, three hold a single tool, and a client profile decides how much of the catalogue a session pays for before it reads the task. The registry counts 367 entries because three tools sit in two groups; ${FACTS.tools} is the number of distinct tools. Nothing below is drawn by hand: the bars are generated from the registry and from measurements taken in the repository.`,
 }
 
 /*
-  The comparison. Three client profiles, each measured on the same commit over
-  stdio with `tools/list`. No competing product is named and no number about
-  one is made up: the table compares the server with itself at three sizes.
+  The comparison. Seven client profiles, each measured on the same run over
+  `tools/list`. No competing product is named and no number about one is made
+  up: the table compares the server with itself at seven sizes.
 */
 export const COMPARE = {
   eyebrow: 'Before the first turn',
-  title: 'The same server at three sizes',
+  title: 'The same server at seven sizes',
   sub: 'Tool definitions are paid on every connection, before the model reads the task. A client profile decides which groups travel with it, so a coding session does not pay for a catalogue it cannot call.',
-  note: `Measured on ${MEASURED.ref}, ${MEASURED.date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding and full can write; minimal and research open read-only.`,
+  note: `Measured on ${MEASURED.ref}, ${MEASURED.date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding, orchestrator, ops and full can write; minimal and research open read-only.`,
 }
 
 /*
@@ -202,7 +207,7 @@ export type ProfileMeta = { id: string; label: string; blurb: string }
 export const PROFILES: ProfileMeta[] = [
   { id: 'gateway', label: 'Gateway', blurb: 'Three meta-tools in context, the whole catalogue behind tool_search.' },
   { id: 'minimal', label: 'Minimal', blurb: 'Memory, skills, environment and sources. The smallest schema worth having.' },
-  { id: 'coding', label: 'Coding', blurb: 'Files, git, test, sandbox, memory, skills and artifacts, kept under 40 tools.' },
+  { id: 'coding', label: 'Coding', blurb: 'Files, git, test, sandbox, memory, skills and artifacts: 40 tools.' },
   { id: 'orchestrator', label: 'Orchestrator', blurb: 'Path leases, contracts, goals and handovers for several agents on one folder.' },
   { id: 'research', label: 'Research', blurb: 'RAG, knowledge graph, web, HTTP, prompts and sources, read-only.' },
   { id: 'ops', label: 'Ops', blurb: 'Traces, budget, workflows, automations, SQLite and the MCP bridge.' },
@@ -305,8 +310,8 @@ export type ConsoleShot = { file: string; alt: string; caption: string; w: numbe
 export const CONSOLE_SHOTS: ConsoleShot[] = [
   {
     file: 'console-overview.png',
-    alt: 'Overview in the phosphor theme: 360 registered MCP tools in 47 groups, 5 session traces with 0 errors, the agent executive summary with a 47.6% reduction, the tools-by-group table and the MCP client configuration for the coding profile.',
-    caption: 'Overview: 360 catalogue entries in 47 groups, 5 traces with 0 errors, the agent executive summary and the coding profile that keeps 40 tools in context.',
+    alt: 'Overview in the phosphor theme: the tools-by-group table, recent traces with 0 errors, the agent executive summary and the MCP client configuration for the coding profile.',
+    caption: 'Overview: the tools-by-group table, recent traces with 0 errors, the agent executive summary and the coding profile that keeps 40 tools in context.',
     w: 2880,
     h: 1800,
   },
@@ -347,7 +352,7 @@ export const BUDGET = {
   stats: [
     { value: `${FACTS.groups}`, label: 'groups you can hide', note: 'A profile exposes only the groups a session needs.' },
     { value: `${FACTS.profiles}`, label: 'client profiles', note: 'gateway, minimal, coding, orchestrator, research, ops and full.' },
-    { value: '98%', label: 'less schema per turn', note: 'The gateway profile keeps three meta-tools in context instead of the catalogue.' },
+    { value: `${gatewaySavedPct}%`, label: 'less schema per turn', note: 'The gateway profile keeps three meta-tools in context instead of the catalogue.' },
   ],
   advice: {
     title: 'What the budget tools tell the agent',
@@ -533,28 +538,44 @@ export const THEMES = {
 }
 
 /*
-  Polish and English. The key count is the pair of catalogs, the routes and the
-  migrated screens are counted in console/docs/i18n.md, and the 4 449 letters
-  across 42 files are the backlog file at 0.1.42.
+  Six active languages. The key count is checked in all six locale files on
+  main (6 030), the 38 routes are from console/docs/proof-i18n/uk/audit.md and
+  console/docs/proof-i18n/fr/audit.md, and the 14 Polish letters come from
+  console/docs/i18n-backlog.json.
 */
+export const LANGUAGE_KEYS = 6030
+
+export type LanguageCatalog = { id: string; keys: number; display: string; tone: 'brand' | 'proof' | 'amber' | 'faint' }
+
+export const LANGUAGE_CATALOGS: LanguageCatalog[] = [
+  { id: 'pl', keys: LANGUAGE_KEYS, display: '6 030', tone: 'brand' },
+  { id: 'en', keys: LANGUAGE_KEYS, display: '6 030', tone: 'proof' },
+  { id: 'de', keys: LANGUAGE_KEYS, display: '6 030', tone: 'amber' },
+  { id: 'es', keys: LANGUAGE_KEYS, display: '6 030', tone: 'proof' },
+  { id: 'uk', keys: LANGUAGE_KEYS, display: '6 030', tone: 'proof' },
+  { id: 'fr', keys: LANGUAGE_KEYS, display: '6 030', tone: 'amber' },
+]
+
 export const LANGUAGES = {
   eyebrow: 'Languages',
-  title: 'Polish by default, English on request',
-  sub: 'One catalog of 3 022 keys in each language serves the console. The switch is saved before the first paint and re-renders without a reload: the shell, the modals and every migrated view follow it, and the text the server returns follows the same choice.',
+  title: 'Polish by default, six languages in the console',
+  sub: 'One catalog of 6 030 keys in each of six languages serves the console. The switch is saved before the first paint and re-renders without a reload: the shell, the modals and every view follow it, and the text the server returns follows the same choice.',
   stats: [
-    { value: '3 022', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts is typed against it, so one side cannot gain a key alone.' },
-    { value: '38', label: 'console routes', note: 'All of them were measured at 375, 414, 600 and 730 px in 0.1.33.' },
-    { value: '20', label: 'screens migrated', note: 'Product metrics, Git, SQLite, prompts and processes, Arena, Pages, coordination, Dojo, orchestrator, cost, vault, batch runner, fleet, approvals, value booster, catalogue, workspace tasks.' },
-    { value: '4 449', label: 'Polish letters left', note: 'Across 42 files on 13 December. The backlog file records the number per file and the suite lets it fall, never rise.' },
+    { value: '6 030', label: 'keys in each catalog', note: 'pl.ts is the key list; en.ts, de.ts, es.ts, uk.ts and fr.ts each carry the same 6 030 keys.' },
+    { value: '6', label: 'active languages', note: 'pl, en, de, es, uk and fr are wired in console/src/lib/i18n.ts.' },
+    { value: '38', label: 'console routes', note: 'All 38 routes were audited in Ukrainian and French with 0 fallback strings and 0 overflow on 15 December 2026.' },
+    { value: '14', label: 'Polish letters left in code', note: 'One file, src/server/trace-prompt-optimizer.ts. The backlog lets it fall, never rise.' },
   ],
   points: [
-    { title: 'No reload', body: 'Settings → Język, a sidebar row and the login screen switch the language. App keeps it in state, sets it before the tree renders and re-renders every view.' },
-    { title: 'Server text follows too', body: 'console/src/server/i18n-server.ts resolves ?lang, then Accept-Language, then Polish, and product metrics, the AI engine and the seeded demo records answer in that language.' },
-    { title: 'Plurals and dates by Intl', body: 'plural() picks the form with Intl.PluralRules, and formatNumber, formatDate and formatRelative use pl-PL or en-GB, so a table footer and a chart axis agree.' },
-    { title: 'What is still Polish', body: 'With English selected, a view that has not moved to the catalog still reads Polish. The backlog file is the work list, and it can only shrink.' },
+    { title: 'No reload', body: 'Settings → Language, a sidebar row and the login screen switch the language. App sets it before the tree renders and re-renders every view.' },
+    { title: 'Server text follows too', body: 'console/src/server/i18n-server.ts resolves ?lang, then Accept-Language, then Polish, for pl, en, de, es, uk and fr. Seeded demo records and server text answer in that language.' },
+    { title: 'Plurals and dates by Intl', body: 'plural() picks the form with Intl.PluralRules, and formatNumber, formatDate and formatRelative use pl-PL, en-GB, de-DE, es-ES, uk-UA or fr-FR, so a table footer and a chart axis agree.' },
+    { title: 'French joins with the polite form', body: 'French (“vous”) ships as the sixth catalog in console/src/lib/locales/fr.ts, with the language switch, ?lang=fr and the 38-route audit in console/docs/proof-i18n/fr/audit.md.' },
   ],
-  source: { label: 'console/docs/i18n.md', href: `${REPO}/blob/main/console/docs/i18n.md` },
-  backlog: { label: 'docs/i18n-backlog.json', href: `${REPO}/blob/main/console/docs/i18n-backlog.json` },
+  source: { label: 'console/src/lib/i18n.ts', href: `${REPO}/blob/main/console/src/lib/i18n.ts` },
+  audit: { label: 'console/docs/proof-i18n/uk/audit.md', href: `${REPO}/blob/main/console/docs/proof-i18n/uk/audit.md` },
+  auditFr: { label: 'console/docs/proof-i18n/fr/audit.md', href: `${REPO}/blob/main/console/docs/proof-i18n/fr/audit.md` },
+  backlog: { label: 'console/docs/i18n-backlog.json', href: `${REPO}/blob/main/console/docs/i18n-backlog.json` },
 }
 
 /*
