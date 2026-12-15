@@ -344,14 +344,15 @@ Use memory_get for the full value.`,
     },
     async (args) => {
       try {
-        const wanted = (args.tags ?? []).map((tag) => tag.trim().toLowerCase()).filter(Boolean)
-        const author = args.author?.trim().toLowerCase() ?? ''
-        const all = (await store.list())
-          .filter((record) => wanted.every((tag) => record.tags.includes(tag)))
-          .filter((record) => !author || record.authors.some((item) => item.toLowerCase() === author))
-        const page = all.slice(args.offset, args.offset + args.limit)
+        const result = await store.listPage({
+          tags: args.tags,
+          author: args.author,
+          limit: args.limit,
+          offset: args.offset,
+        })
+        const page = result.records
         return okJson({
-          total: all.length,
+          total: result.total,
           count: page.length,
           offset: args.offset,
           directory: config.memoryDir,
