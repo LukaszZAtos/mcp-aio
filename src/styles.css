@@ -16,6 +16,13 @@
 @source '../src/components/Art.tsx';
 @source '../src/components/Button.tsx';
 @source '../src/components/Container.tsx';
+@source '../src/components/ConnectDocker.tsx';
+@source '../src/components/ConnectEndpoint.tsx';
+@source '../src/components/ConnectGateway.tsx';
+@source '../src/components/ConnectHosts.tsx';
+@source '../src/components/DockerCommands.tsx';
+@source '../src/components/HostConfigPanel.tsx';
+@source '../src/components/HostTabs.tsx';
 @source '../src/components/CopyButton.tsx';
 @source '../src/components/CountUp.tsx';
 @source '../src/components/Fold.tsx';
