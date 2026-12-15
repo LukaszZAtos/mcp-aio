@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto'
-import { appendFile, readFile } from 'node:fs/promises'
+import { appendFile, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { redactText } from '../lib/redact.js'
+import { loadSqlite } from './storage-index.js'
+import { TraceIndex } from './trace-index.js'
 
 /** Trace metadata is a flat object of strings and numbers; strings are filtered. */
 function redactMeta(meta: Record<string, unknown>): Record<string, unknown> {
@@ -144,6 +146,9 @@ function isTraceEvent(value: unknown): value is TraceEvent {
 export class TraceStore {
   private queue: Promise<void> = Promise.resolve()
   private writeFailures = 0
+  private index: TraceIndex | null = null
+  private indexChecked = false
+  private indexDirty = false
 
   constructor(private readonly dir: string, private readonly retention = 5000) {}
 
@@ -153,6 +158,36 @@ export class TraceStore {
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
+  }
+
+  private disableIndex(): void {
+    this.index?.close()
+    this.index = null
+  }
+
+  /** Lazily opens the derived index; failures leave the JSONL path working. */
+  private async ensureIndex(): Promise<TraceIndex | null> {
+    if (this.indexChecked) return this.index
+    this.indexChecked = true
+    const driver = await loadSqlite()
+    if (!driver) return null
+    const open = async (): Promise<TraceIndex> => {
+      await ensureDir(join(this.dir, '.index'))
+      return new TraceIndex(this.dir, driver.DatabaseSync)
+    }
+    try {
+      this.index = await open()
+      return this.index
+    } catch {
+      try {
+        await rm(join(this.dir, '.index'), { recursive: true, force: true })
+        this.index = await open()
+        return this.index
+      } catch {
+        this.index = null
+        return null
+      }
+    }
   }
 
   /** Builds the event and schedules the append. Never throws at the caller. */
@@ -173,16 +208,31 @@ export class TraceStore {
       ...(input.meta ? { meta: redactMeta(input.meta) } : {}),
     }
     this.queue = this.queue
-      .then(() => appendFile(this.file, `${JSON.stringify(event)}\n`, 'utf8'))
-      .catch(() => {
-        this.writeFailures += 1
+      .then(async () => {
+        try {
+          await appendFile(this.file, `${JSON.stringify(event)}\n`, 'utf8')
+        } catch {
+          this.writeFailures += 1
+          return
+        }
+        // The derived index catches up once, when the caller waits or reads.
+        this.indexDirty = true
       })
     return event
   }
 
-  /** Waits until every scheduled append has hit the disk. */
+  /** Waits until every scheduled append has hit the disk and the index caught up. */
   async waitForPending(): Promise<void> {
     await this.queue
+    if (!this.indexDirty) return
+    this.indexDirty = false
+    if (this.index) {
+      try {
+        await this.index.sync(this.file)
+      } catch {
+        this.disableIndex()
+      }
+    }
   }
 
   get failedWrites(): number {
@@ -208,6 +258,19 @@ export class TraceStore {
 
   async read(filter: TraceFilter = {}): Promise<TraceEvent[]> {
     await this.waitForPending()
+    const index = await this.ensureIndex()
+    if (index) {
+      try {
+        await index.sync(this.file)
+        if (index.count() > this.retention) {
+          await this.compact()
+          await index.sync(this.file)
+        }
+        return index.read(filter, this.retention)
+      } catch {
+        this.disableIndex()
+      }
+    }
     const all = await this.loadAll()
     if (all.length > this.retention) await this.compact()
     const since = filter.since ? Date.parse(filter.since) : Number.NaN
@@ -224,6 +287,20 @@ export class TraceStore {
   }
 
   async summary(): Promise<{ events: number; sessions: number; lastAt: string | null; errors: number }> {
+    await this.waitForPending()
+    const index = await this.ensureIndex()
+    if (index) {
+      try {
+        await index.sync(this.file)
+        if (index.count() > this.retention) {
+          await this.compact()
+          await index.sync(this.file)
+        }
+        return index.summary()
+      } catch {
+        this.disableIndex()
+      }
+    }
     const all = await this.read({ limit: this.retention })
     const sessions = new Set(all.map((event) => event.sessionId))
     return {
@@ -234,13 +311,20 @@ export class TraceStore {
     }
   }
 
-  /** Keeps the newest `retention` events. Called only from read(). */
+  /** Keeps the newest `retention` events. Called only from read()/summary(). */
   private async compact(): Promise<void> {
     this.queue = this.queue.then(async () => {
       const all = await this.loadAll()
       if (all.length <= this.retention) return
       const kept = all.slice(all.length - this.retention)
       await writeFileAtomic(this.file, `${kept.map((event) => JSON.stringify(event)).join('\n')}\n`)
+      if (this.index) {
+        try {
+          await this.index.rebuild(this.file)
+        } catch {
+          this.disableIndex()
+        }
+      }
     })
     await this.queue
   }
