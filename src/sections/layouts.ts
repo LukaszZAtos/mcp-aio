@@ -53,6 +53,7 @@ export const SECTIONS: SectionSpec[] = [
   { id: 'console', component: 'Console', layout: 'gallery', rhythm: 'mid', tells: 'Two real captures, the command and the thirteen views.' },
   { id: 'inside', component: 'Inside', layout: 'duo', rhythm: 'short', tells: 'Eight themes with their contrast pairs, next to six active languages.' },
   { id: 'proof', component: 'Proof', layout: 'metrics', rhythm: 'mid', tells: 'Three counted numbers, the claims the suite proves, and the limits.' },
+  { id: 'agent-ux', component: 'AgentUx', layout: 'split', rhythm: 'tall', tells: 'Six on-demand playbooks beside the 20-scenario agent UX evaluation in CI.' },
   { id: 'whats-new', component: 'Releases', layout: 'list', rhythm: 'short', tells: 'Five releases in full, the rest one click away.' },
   { id: 'install', component: 'Install', layout: 'split', rhythm: 'tall', tells: 'Three ways to get the package, then three steps to a registered server.' },
   { id: 'faq', component: 'Faq', layout: 'faq', rhythm: 'mid', tells: 'Ten questions folded into one column.' },
