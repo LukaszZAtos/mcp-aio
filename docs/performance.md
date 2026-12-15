@@ -14,7 +14,7 @@ failed jobs showed:
   CSS and the Google Fonts CSS. The fonts themselves came from a second origin
   (`fonts.gstatic.com`), after the render-blocking stylesheet.
 - The live site was deployed on 14 Dec 2026 and still served console 0.1.43
-  (357 tools), while `main` was on 0.1.63 (364 tools).
+  from before the 0.1.63 bump, while `main` was on 0.1.63.
 
 The failure was a measurement of load-chain latency, not a regression in the
 page code: the bundle size was unchanged and the hero image was already AVIF.
