@@ -19435,33 +19435,37 @@ async function assertCatalogStructuredOutputs(
   // A tool with a schema gets the badge and the preview; a tool without one
   // gets neither, and never an empty block.
   const { STRUCTURED_TOOLS } = await import('../agent-env-mcp-server/src/lib/output-schemas.js')
+  const { SURFACE_OUTPUT_TOOLS } = await import('../agent-env-mcp-server/src/lib/tool-surface.js')
+  const expectedStructured = [...STRUCTURED_TOOLS, ...SURFACE_OUTPUT_TOOLS].sort()
   const withSchema = tools.filter((tool) => hasStructuredOutput(tool))
   assert.equal(
     withSchema.length,
-    STRUCTURED_TOOLS.length,
-    `the catalogue must carry ${STRUCTURED_TOOLS.length} output schemas, got ${withSchema.length}`,
+    expectedStructured.length,
+    `the catalogue must carry ${expectedStructured.length} output schemas, got ${withSchema.length}`,
   )
   assert.deepEqual(
     withSchema.map((tool) => tool.name).sort(),
-    [...STRUCTURED_TOOLS].sort(),
-    'the catalogue must carry the schema for exactly the twenty structured tools',
+    expectedStructured,
+    'the catalogue must carry the schema for exactly the structured tools',
   )
   assert.equal(STRUCTURED_BADGE_LABEL, 'structuredContent')
   for (const tool of withSchema) {
     const preview = outputSchemaPreview(tool)
     assert.ok(preview, `${tool.name}: a tool with a schema must have a preview`)
     assert.ok(preview.includes('"properties"'), `${tool.name}: the preview must show the fields`)
-    assert.ok(preview.includes('"trimmed"'), `${tool.name}: the preview must show the trim branch`)
+    if ((STRUCTURED_TOOLS as string[]).includes(tool.name)) {
+      assert.ok(preview.includes('"trimmed"'), `${tool.name}: the original twenty previews must show the trim branch`)
+    }
   }
   const withoutSchema = tools.filter((tool) => !hasStructuredOutput(tool))
   assert.ok(withoutSchema.length > 0, 'most tools still answer with text only')
   for (const tool of withoutSchema) {
     assert.equal(outputSchemaPreview(tool), null, `${tool.name}: no schema means no preview`)
   }
-  const plainTool = tools.find((tool) => tool.name === 'fs_read')
-  assert.ok(plainTool, 'fs_read must be in the catalogue')
-  assert.equal(hasStructuredOutput(plainTool), false, 'fs_read has no output schema')
-  assert.equal(outputSchemaPreview(plainTool), null, 'fs_read must not render an empty schema block')
+  const plainTool = tools.find((tool) => tool.name === 'pr_status')
+  assert.ok(plainTool, 'pr_status must be in the catalogue')
+  assert.equal(hasStructuredOutput(plainTool), false, 'pr_status has no output schema')
+  assert.equal(outputSchemaPreview(plainTool), null, 'pr_status must not render an empty schema block')
 }
 
 async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
@@ -19471,6 +19475,7 @@ async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
   const { Client } = await import('@modelcontextprotocol/client')
   const { InMemoryTransport } = await import('@modelcontextprotocol/server')
   const { OUTPUT_SHAPES, STRUCTURED_TOOLS, trimNotice } = await import('../agent-env-mcp-server/src/lib/output-schemas.js')
+  const { SURFACE_OUTPUT_TOOLS } = await import('../agent-env-mcp-server/src/lib/tool-surface.js')
 
   const home = join(tempRoot, 'p3-structured')
   await mkdir(home, { recursive: true })
@@ -19486,11 +19491,16 @@ async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
   await client.connect(clientTransport)
 
   try {
-    // (1) Exactly the twenty tools declare a schema, and the field names match
-    // the one shared table the console reads.
+    // (1) The original twenty plus the R2 surface twenty declare a schema, and
+    // the field names match the one shared table the console reads.
     const listed = await client.listTools()
     const declared = listed.tools.filter((tool) => tool.outputSchema).map((tool) => tool.name)
-    assert.equal(declared.length, 20, `expected 20 tools with an outputSchema, got ${declared.length}`)
+    const expectedStructuredCount = STRUCTURED_TOOLS.length + SURFACE_OUTPUT_TOOLS.length
+    assert.equal(
+      declared.length,
+      expectedStructuredCount,
+      `expected ${expectedStructuredCount} tools with an outputSchema, got ${declared.length}`,
+    )
     for (const tool of STRUCTURED_TOOLS) {
       const definition = listed.tools.find((item) => item.name === tool)
       assert.ok(definition, `${tool} must be listed`)

@@ -1,13 +1,14 @@
-# Agent UX baseline (R0) and Gateway 2.0 report (R1)
+# Agent UX baseline (R0), Gateway 2.0 (R1) and tool surface (R2)
 
-This folder holds the round-zero measurement of the MCP-AIO tool surface for AI agents (R0, unchanged) and the R1 Gateway 2.0 before/after report in `gateway.md` / `gateway.json`. Every number comes from a real `tools/list` or `tools/call` on `/mcp`, served by the real Express app on a random local port.
+This folder holds the round-zero measurement of the MCP-AIO tool surface for AI agents (R0, unchanged), the current benchmark report in `gateway.md` / `gateway.json`, and the R2 tool-surface report in `surface.md`. Every number comes from a real `tools/list` or `tools/call` on `/mcp`, served by the real Express app on a random local port.
 
-R1 in one line: `tool_search` accuracy rose from 0% top-1 / 0% top-3 / MRR 0.000 (0 results for all 60 queries) to 78.3% top-1 / 95.0% top-3 / MRR 0.864 (0 zero-result queries; PL 83.3% top-1, EN 73.3% top-1). Gateway schema cost is 1,336 estimated tokens (R0: 1,097).
+Current state in one line: `tool_search` is 81.7% top-1 / 95.0% top-3 / MRR 0.880 (0 zero-result queries; PL 86.7% top-1, EN 76.7% top-1), every description is 120-350 chars with the required sections, no tool has more than 8 top-level parameters, the `outputSchema` count is 40, and `full` costs 123,745 estimated tokens (R1: 124,541; R0: 124,302). See `surface.md` for the R2 before/after tables and the 27 documented sibling pairs.
 
 - `baseline.json` — R0 full data: per-profile numbers, all 60 `tool_search` results, audit counts, duplicate pairs, lists of tools.
 - `baseline.md` — R0 tables generated from the same run.
-- `gateway.json` — R1 full data (kept separately so the R0 snapshot stays untouched).
-- `gateway.md` — R1 before/after report: accuracy, per-language rows, five top-1 examples, gateway tokens and the fresh audit.
+- `gateway.json` — current full data (kept separately so the R0 snapshot stays untouched).
+- `gateway.md` — current before/after report: accuracy, per-language rows, five top-1 examples, gateway tokens and the fresh audit.
+- `surface.md` — R2 tool-surface before/after report: descriptions, parameter folding, output schemas, duplicate-pair differences, token cost per profile and a good-description example.
 - `scripts/agent-ux-bench.mts` — the benchmark and report writer.
 - `scripts/agent-ux-bench-queries.json` — editable query set with expected tool names.
 

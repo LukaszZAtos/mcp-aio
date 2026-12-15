@@ -2633,3 +2633,19 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 39. Wzór opisu narzędzia (R2)
+
+Każde narzędzie MCP ma opis po angielsku o długości 120–350 znaków, złożony z
+czterech krótkich zdań: co robi, `When to use` (z nazwą narzędzia do użycia
+zamiast niego), `Returns` (kształt wyniku albo `outputSchema`) i `Side effects`
+(`read-only`, `write; changes state`, `write or external call` albo
+`destructive write`). Opisy buduje centralny moduł
+`agent-env-mcp-server/src/lib/tool-surface.ts` przy rejestracji narzędzia, więc
+`tools/list` i katalog `tool_search` pokazują ten sam tekst. Narzędzie może mieć
+najwyżej 8 parametrów najwyższego poziomu; nadmiar trafia do obiektu `options`,
+a stare płaskie argumenty są nadal przyjmowane i normalizowane. Test
+`tests/tool-surface.test.ts` (w `npm test`) czyta żywe `tools/list` profilu
+`full` i wypisuje nazwy narzędzi do poprawy, gdy opis, limit parametrów, pary
+duplikatów, adnotacje, tytuł, `outputSchema` albo zgodność `options`/płaskich
+argumentów się zepsuje; progów tych nie obniża się.

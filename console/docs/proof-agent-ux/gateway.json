@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T16:07:13.511Z",
+  "generatedAt": "2026-12-15T17:58:53.921Z",
   "baseUrl": "local ephemeral port",
   "protocol": "2026-07-28",
   "profiles": [
@@ -7,22 +7,22 @@
       "id": "gateway",
       "toolCount": 3,
       "pages": 1,
-      "jsonChars": 5342,
-      "estimatedTokens": 1336,
-      "descriptionChars": 1613,
-      "averageDescriptionChars": 537.7,
+      "jsonChars": 4429,
+      "estimatedTokens": 1108,
+      "descriptionChars": 432,
+      "averageDescriptionChars": 144,
       "longestDescriptions": [
         {
           "name": "code_mode_exec",
-          "chars": 631
+          "chars": 152
         },
         {
           "name": "tool_dispatch",
-          "chars": 520
+          "chars": 149
         },
         {
           "name": "tool_search",
-          "chars": 462
+          "chars": 131
         }
       ]
     },
@@ -30,50 +30,50 @@
       "id": "minimal",
       "toolCount": 19,
       "pages": 1,
-      "jsonChars": 30008,
-      "estimatedTokens": 7502,
-      "descriptionChars": 1711,
-      "averageDescriptionChars": 90.1,
+      "jsonChars": 31351,
+      "estimatedTokens": 7838,
+      "descriptionChars": 2592,
+      "averageDescriptionChars": 136.4,
       "longestDescriptions": [
         {
-          "name": "tool_search",
-          "chars": 462
+          "name": "skill_sync",
+          "chars": 149
         },
         {
-          "name": "env_overview",
-          "chars": 145
-        },
-        {
-          "name": "skill_semantic_search",
-          "chars": 136
-        },
-        {
-          "name": "env_check",
-          "chars": 99
-        },
-        {
-          "name": "source_add",
-          "chars": 78
-        },
-        {
-          "name": "skill_create",
-          "chars": 76
-        },
-        {
-          "name": "source_list",
-          "chars": 63
+          "name": "skill_import",
+          "chars": 147
         },
         {
           "name": "memory_set",
-          "chars": 62
+          "chars": 146
         },
         {
-          "name": "skill_read",
-          "chars": 60
+          "name": "skill_create",
+          "chars": 145
         },
         {
-          "name": "memory_list",
-          "chars": 59
+          "name": "source_add",
+          "chars": 145
+        },
+        {
+          "name": "source_remove",
+          "chars": 144
+        },
+        {
+          "name": "skill_delete",
+          "chars": 138
+        },
+        {
+          "name": "env_check",
+          "chars": 137
+        },
+        {
+          "name": "skill_semantic_search",
+          "chars": 137
+        },
+        {
+          "name": "memory_delete",
+          "chars": 136
         }
       ]
     },
@@ -81,50 +81,50 @@
       "id": "coding",
       "toolCount": 40,
       "pages": 1,
-      "jsonChars": 59929,
-      "estimatedTokens": 14983,
-      "descriptionChars": 5881,
-      "averageDescriptionChars": 147,
+      "jsonChars": 61468,
+      "estimatedTokens": 15367,
+      "descriptionChars": 5572,
+      "averageDescriptionChars": 139.3,
       "longestDescriptions": [
         {
-          "name": "sandbox_exec",
-          "chars": 595
-        },
-        {
-          "name": "test_run",
-          "chars": 515
-        },
-        {
-          "name": "test_detect",
-          "chars": 424
-        },
-        {
           "name": "fs_write",
-          "chars": 417
+          "chars": 225
         },
         {
-          "name": "test_rerun_failed",
-          "chars": 349
+          "name": "git_commit",
+          "chars": 151
         },
         {
-          "name": "sandbox_policy",
-          "chars": 278
+          "name": "git_branch",
+          "chars": 150
         },
         {
-          "name": "test_failures",
-          "chars": 229
-        },
-        {
-          "name": "artifact_list",
-          "chars": 191
-        },
-        {
-          "name": "artifact_read",
-          "chars": 178
+          "name": "sandbox_create",
+          "chars": 150
         },
         {
           "name": "sandbox_run",
-          "chars": 149
+          "chars": 150
+        },
+        {
+          "name": "sandbox_reset",
+          "chars": 148
+        },
+        {
+          "name": "memory_set",
+          "chars": 146
+        },
+        {
+          "name": "test_rerun_failed",
+          "chars": 146
+        },
+        {
+          "name": "fs_edit",
+          "chars": 145
+        },
+        {
+          "name": "skill_create",
+          "chars": 145
         }
       ]
     },
@@ -132,50 +132,50 @@
       "id": "orchestrator",
       "toolCount": 50,
       "pages": 1,
-      "jsonChars": 83981,
-      "estimatedTokens": 20996,
-      "descriptionChars": 6152,
-      "averageDescriptionChars": 123,
+      "jsonChars": 86402,
+      "estimatedTokens": 21601,
+      "descriptionChars": 7076,
+      "averageDescriptionChars": 141.5,
       "longestDescriptions": [
         {
           "name": "fs_write",
-          "chars": 417
+          "chars": 225
         },
         {
-          "name": "orchestrator_submit_task_plan",
-          "chars": 243
+          "name": "orchestrator_handoff",
+          "chars": 160
         },
         {
-          "name": "goal_verify",
-          "chars": 231
-        },
-        {
-          "name": "goal_create",
-          "chars": 228
-        },
-        {
-          "name": "goal_resume_brief",
-          "chars": 212
+          "name": "orchestrator_claim_paths",
+          "chars": 159
         },
         {
           "name": "orchestrator_peer_review_signoff",
-          "chars": 207
+          "chars": 158
+        },
+        {
+          "name": "orchestrator_checkpoint_workstream",
+          "chars": 153
+        },
+        {
+          "name": "orchestrator_publish_contract",
+          "chars": 153
+        },
+        {
+          "name": "orchestrator_submit_task_plan",
+          "chars": 152
         },
         {
           "name": "goal_update",
-          "chars": 193
+          "chars": 151
         },
         {
-          "name": "artifact_list",
-          "chars": 191
+          "name": "goal_create",
+          "chars": 150
         },
         {
-          "name": "orchestrator_sync",
-          "chars": 179
-        },
-        {
-          "name": "artifact_read",
-          "chars": 178
+          "name": "graph_link",
+          "chars": 148
         }
       ]
     },
@@ -183,50 +183,50 @@
       "id": "research",
       "toolCount": 173,
       "pages": 1,
-      "jsonChars": 237313,
-      "estimatedTokens": 59329,
-      "descriptionChars": 29808,
-      "averageDescriptionChars": 172.3,
+      "jsonChars": 238589,
+      "estimatedTokens": 59648,
+      "descriptionChars": 26888,
+      "averageDescriptionChars": 155.4,
       "longestDescriptions": [
         {
-          "name": "reflection_grounded_save",
-          "chars": 685
+          "name": "ephemeral_memory_sweeper_sweep",
+          "chars": 217
         },
         {
-          "name": "tool_search",
-          "chars": 462
+          "name": "ephemeral_memory_sweeper_restore",
+          "chars": 210
         },
         {
-          "name": "agent_behavior_audit_module",
-          "chars": 352
+          "name": "mcp_universal_registry_verify",
+          "chars": 208
         },
         {
-          "name": "auto_compliance_auditor_scan",
-          "chars": 330
+          "name": "dojo_intake_grounder_commit",
+          "chars": 205
         },
         {
-          "name": "mcp_universal_registry_pull",
-          "chars": 316
+          "name": "dojo_intake_grounder_list",
+          "chars": 196
         },
         {
-          "name": "dojo_skill_suggestion_analyze",
-          "chars": 313
+          "name": "mcp_universal_registry_query",
+          "chars": 196
         },
         {
-          "name": "reflection_grounded_list",
-          "chars": 311
+          "name": "ephemeral_memory_sweeper_scan",
+          "chars": 193
         },
         {
-          "name": "agent_efficiency_audit_report",
-          "chars": 307
+          "name": "dojo_intake_grounder_inject",
+          "chars": 185
         },
         {
-          "name": "reflection_verify",
-          "chars": 298
+          "name": "agent_brainstorming_upsert_board",
+          "chars": 173
         },
         {
-          "name": "agent_state_sync_status",
-          "chars": 294
+          "name": "dojo_skill_suggestion_apply",
+          "chars": 170
         }
       ]
     },
@@ -234,50 +234,50 @@
       "id": "ops",
       "toolCount": 217,
       "pages": 1,
-      "jsonChars": 305296,
-      "estimatedTokens": 76324,
-      "descriptionChars": 44098,
-      "averageDescriptionChars": 203.2,
+      "jsonChars": 300834,
+      "estimatedTokens": 75209,
+      "descriptionChars": 33113,
+      "averageDescriptionChars": 152.6,
       "longestDescriptions": [
         {
-          "name": "optimization_advice",
-          "chars": 967
+          "name": "ephemeral_memory_sweeper_sweep",
+          "chars": 217
         },
         {
-          "name": "product_metrics",
-          "chars": 844
+          "name": "ephemeral_memory_sweeper_restore",
+          "chars": 210
         },
         {
-          "name": "route_receipt",
-          "chars": 664
+          "name": "mcp_universal_registry_verify",
+          "chars": 208
         },
         {
-          "name": "model_route",
-          "chars": 663
+          "name": "dojo_intake_grounder_commit",
+          "chars": 205
         },
         {
-          "name": "budget_check",
-          "chars": 589
+          "name": "dojo_intake_grounder_list",
+          "chars": 196
         },
         {
-          "name": "route_report",
-          "chars": 542
+          "name": "mcp_universal_registry_query",
+          "chars": 196
         },
         {
-          "name": "skill_promote",
-          "chars": 539
+          "name": "ephemeral_memory_sweeper_scan",
+          "chars": 193
         },
         {
-          "name": "audit_verify",
-          "chars": 531
+          "name": "dojo_intake_grounder_inject",
+          "chars": 185
         },
         {
-          "name": "budget_forecast",
-          "chars": 528
+          "name": "agent_brainstorming_upsert_board",
+          "chars": 173
         },
         {
-          "name": "budget_set",
-          "chars": 519
+          "name": "dojo_skill_suggestion_apply",
+          "chars": 170
         }
       ]
     },
@@ -285,50 +285,50 @@
       "id": "full",
       "toolCount": 364,
       "pages": 1,
-      "jsonChars": 498164,
-      "estimatedTokens": 124541,
-      "descriptionChars": 68283,
-      "averageDescriptionChars": 187.6,
+      "jsonChars": 494979,
+      "estimatedTokens": 123745,
+      "descriptionChars": 54289,
+      "averageDescriptionChars": 149.1,
       "longestDescriptions": [
         {
-          "name": "pages_deploy",
-          "chars": 1182
+          "name": "fs_write",
+          "chars": 225
         },
         {
-          "name": "optimization_advice",
-          "chars": 967
+          "name": "ephemeral_memory_sweeper_sweep",
+          "chars": 217
         },
         {
-          "name": "product_metrics",
-          "chars": 844
+          "name": "ephemeral_memory_sweeper_restore",
+          "chars": 210
         },
         {
-          "name": "reflection_grounded_save",
-          "chars": 685
+          "name": "mcp_universal_registry_verify",
+          "chars": 208
         },
         {
-          "name": "route_receipt",
-          "chars": 664
+          "name": "dojo_intake_grounder_commit",
+          "chars": 205
         },
         {
-          "name": "model_route",
-          "chars": 663
+          "name": "dojo_intake_grounder_list",
+          "chars": 196
         },
         {
-          "name": "code_mode_exec",
-          "chars": 631
+          "name": "mcp_universal_registry_query",
+          "chars": 196
         },
         {
-          "name": "sandbox_exec",
-          "chars": 595
+          "name": "ephemeral_memory_sweeper_scan",
+          "chars": 193
         },
         {
-          "name": "budget_check",
-          "chars": 589
+          "name": "agent_rotate_token",
+          "chars": 185
         },
         {
-          "name": "route_report",
-          "chars": 542
+          "name": "dojo_intake_grounder_inject",
+          "chars": 185
         }
       ]
     }
@@ -340,33 +340,33 @@
     "method": "Each command is sent as-is as tool_search({ query, limit: 20 }) through /mcp?profile=gateway. A query is a hit at rank r when any expected tool appears at rank r (1-based) in matches[]. MRR is the mean of 1/rank (0 when no expected tool is returned). Latency is the HTTP round trip in ms; one warm-up call is excluded.",
     "overall": {
       "queries": 60,
-      "top1": 0.7833,
+      "top1": 0.8167,
       "top3": 0.95,
-      "mrr": 0.8639,
-      "averageLatencyMs": 120.47,
+      "mrr": 0.8803,
+      "averageLatencyMs": 129.92,
       "zeroResultQueries": 0,
-      "hitsTop1": 47,
+      "hitsTop1": 49,
       "hitsTop3": 57
     },
     "byLanguage": {
       "pl": {
         "queries": 30,
-        "top1": 0.8333,
+        "top1": 0.8667,
         "top3": 0.9667,
-        "mrr": 0.8944,
-        "averageLatencyMs": 117.4,
+        "mrr": 0.9103,
+        "averageLatencyMs": 131.65,
         "zeroResultQueries": 0,
-        "hitsTop1": 25,
+        "hitsTop1": 26,
         "hitsTop3": 29
       },
       "en": {
         "queries": 30,
-        "top1": 0.7333,
+        "top1": 0.7667,
         "top3": 0.9333,
-        "mrr": 0.8333,
-        "averageLatencyMs": 123.55,
+        "mrr": 0.8503,
+        "averageLatencyMs": 128.19,
         "zeroResultQueries": 0,
-        "hitsTop1": 22,
+        "hitsTop1": 23,
         "hitsTop3": 28
       }
     },
@@ -383,12 +383,12 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 130,
-        "latencyMs": 142.14,
+        "total": 220,
+        "latencyMs": 148.23,
         "topTools": [
           "memory_set",
-          "memory_delete",
           "memory_get",
+          "memory_delete",
           "memory_list",
           "memory_search"
         ]
@@ -405,14 +405,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 107,
-        "latencyMs": 111.74,
+        "total": 117,
+        "latencyMs": 144.12,
         "topTools": [
           "memory_search",
           "memory_delete",
           "memory_get",
           "memory_list",
-          "interaction_log_query"
+          "memory_set"
         ]
       },
       {
@@ -427,14 +427,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 139,
-        "latencyMs": 139.87,
+        "total": 275,
+        "latencyMs": 127.86,
         "topTools": [
           "memory_list",
+          "memory_search",
           "memory_delete",
           "memory_get",
-          "memory_search",
-          "agent_brainstorming_list_boards"
+          "memory_set"
         ]
       },
       {
@@ -449,8 +449,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 93,
-        "latencyMs": 129.65,
+        "total": 66,
+        "latencyMs": 126.08,
         "topTools": [
           "memory_delete",
           "memory_get",
@@ -471,14 +471,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 133,
-        "latencyMs": 130.38,
+        "total": 197,
+        "latencyMs": 121.84,
         "topTools": [
           "fs_read",
-          "skill_read",
           "browser_inspect",
           "artifact_read",
-          "handover_read"
+          "handover_read",
+          "skill_read"
         ]
       },
       {
@@ -493,13 +493,13 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 103,
-        "latencyMs": 196.76,
+        "total": 101,
+        "latencyMs": 123.97,
         "topTools": [
           "fs_grep",
-          "knowledge_vault_search",
-          "memory_search",
-          "rag_search",
+          "agent_bundle_match_task",
+          "agent_blackboard_query",
+          "mcp_universal_registry_query",
           "db_query"
         ]
       },
@@ -515,8 +515,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 145,
-        "latencyMs": 125.9,
+        "total": 275,
+        "latencyMs": 168.43,
         "topTools": [
           "fs_list",
           "orchestrator_claim_paths",
@@ -537,14 +537,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 136,
-        "latencyMs": 104.36,
+        "total": 186,
+        "latencyMs": 124.88,
         "topTools": [
           "fs_edit",
           "agent_efficiency_fuzzy_patch",
-          "goal_update",
           "task_update",
-          "agent_update"
+          "agent_update",
+          "goal_update"
         ]
       },
       {
@@ -559,14 +559,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 128,
-        "latencyMs": 128.21,
+        "total": 218,
+        "latencyMs": 116.87,
         "topTools": [
           "fs_write",
-          "orchestrator_claim_paths",
           "rag_ingest_text",
-          "budget_set",
-          "source_add"
+          "orchestrator_claim_paths",
+          "source_add",
+          "skill_create"
         ]
       },
       {
@@ -581,8 +581,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 128,
-        "latencyMs": 100.96,
+        "total": 363,
+        "latencyMs": 115.31,
         "topTools": [
           "git_status",
           "git_diff",
@@ -603,14 +603,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 153,
-        "latencyMs": 94.75,
+        "total": 311,
+        "latencyMs": 135.74,
         "topTools": [
           "git_log",
-          "handover_list",
           "process_logs",
+          "dojo_schedule_list",
           "cron_list",
-          "sandbox_list"
+          "eval_suite_list"
         ]
       },
       {
@@ -625,14 +625,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 129,
-        "latencyMs": 96.29,
+        "total": 345,
+        "latencyMs": 122.46,
         "topTools": [
           "git_diff",
           "skill_diff",
           "agent_get",
-          "agent_list",
-          "golden_task_save"
+          "golden_task_save",
+          "git_branch"
         ]
       },
       {
@@ -647,14 +647,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 105,
-        "latencyMs": 80.58,
+        "total": 214,
+        "latencyMs": 114.03,
         "topTools": [
           "pr_create",
-          "pr_prepare",
-          "pr_status",
-          "fs_write",
-          "budget_set"
+          "mcp_universal_registry_pull",
+          "agent_swarm_help_request",
+          "rag_ingest_text",
+          "http_request"
         ]
       },
       {
@@ -669,14 +669,14 @@
         "top3": true,
         "reciprocalRank": 0.5,
         "matched": 20,
-        "total": 133,
-        "latencyMs": 101.17,
+        "total": 364,
+        "latencyMs": 150.07,
         "topTools": [
           "pr_checks",
           "pr_status",
+          "pr_create",
           "pr_prepare",
-          "mcp_universal_registry_pull",
-          "pr_create"
+          "mcp_universal_registry_pull"
         ]
       },
       {
@@ -691,8 +691,8 @@
         "top3": true,
         "reciprocalRank": 0.3333333333333333,
         "matched": 20,
-        "total": 112,
-        "latencyMs": 107,
+        "total": 85,
+        "latencyMs": 114.09,
         "topTools": [
           "test_run",
           "sandbox_exec",
@@ -713,14 +713,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 103,
-        "latencyMs": 123.43,
+        "total": 79,
+        "latencyMs": 115.66,
         "topTools": [
           "sandbox_exec",
           "sandbox_run",
-          "sandbox_policy",
           "sandbox_vm_eval",
-          "sandbox_create"
+          "sandbox_create",
+          "sandbox_destroy"
         ]
       },
       {
@@ -735,8 +735,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 102,
-        "latencyMs": 112.18,
+        "total": 76,
+        "latencyMs": 126.49,
         "topTools": [
           "test_run",
           "test_failures",
@@ -757,14 +757,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 153,
-        "latencyMs": 116.84,
+        "total": 310,
+        "latencyMs": 125.13,
         "topTools": [
           "test_failures",
           "test_rerun_failed",
           "eval_suite_list",
-          "test_run",
-          "test_detect"
+          "test_detect",
+          "eval_suite_save"
         ]
       },
       {
@@ -779,14 +779,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 138,
-        "latencyMs": 111.95,
+        "total": 363,
+        "latencyMs": 115.95,
         "topTools": [
           "deploy_status",
-          "deploy_plan",
           "pr_checks",
-          "agent_state",
-          "agent_state_sync_broadcast"
+          "deploy_plan",
+          "env_check",
+          "deploy_run"
         ]
       },
       {
@@ -801,8 +801,8 @@
         "top3": true,
         "reciprocalRank": 0.3333333333333333,
         "matched": 20,
-        "total": 110,
-        "latencyMs": 138.18,
+        "total": 84,
+        "latencyMs": 126.23,
         "topTools": [
           "app_deploy",
           "deploy_plan",
@@ -818,19 +818,19 @@
         "expected": [
           "usage_report"
         ],
-        "rank": 6,
+        "rank": 7,
         "top1": false,
         "top3": false,
-        "reciprocalRank": 0.16666666666666666,
+        "reciprocalRank": 0.14285714285714285,
         "matched": 20,
-        "total": 148,
-        "latencyMs": 121.08,
+        "total": 364,
+        "latencyMs": 134.16,
         "topTools": [
           "token_create",
           "token_list",
           "token_revoke",
           "mcp_universal_registry_record_usage",
-          "dojo_compare_runs"
+          "agent_revoke_token"
         ]
       },
       {
@@ -845,14 +845,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 158,
-        "latencyMs": 101.26,
+        "total": 312,
+        "latencyMs": 133.56,
         "topTools": [
           "cost_attribution_report",
           "budget_report",
-          "model_price_list",
-          "reflection_list",
-          "task_list"
+          "cost_attribution_record",
+          "agent_executive_summary",
+          "reflection_list"
         ]
       },
       {
@@ -867,8 +867,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 136,
-        "latencyMs": 101.98,
+        "total": 246,
+        "latencyMs": 126.65,
         "topTools": [
           "budget_set",
           "cost_attribution_set_budget",
@@ -889,12 +889,12 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 178,
-        "latencyMs": 130.38,
+        "total": 321,
+        "latencyMs": 143.34,
         "topTools": [
           "trace_query",
-          "trace_record",
           "trace_mine",
+          "trace_record",
           "trace_analyze",
           "trace_optimize_prompt"
         ]
@@ -911,14 +911,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 77,
-        "latencyMs": 122.02,
+        "total": 59,
+        "latencyMs": 122.94,
         "topTools": [
           "trace_analyze",
           "trace_optimize_prompt",
-          "agent_insight_engine_analyze",
           "trace_query",
-          "trace_record"
+          "trace_record",
+          "agent_insight_engine_analyze"
         ]
       },
       {
@@ -929,19 +929,19 @@
           "dojo_schedule_run_now",
           "dojo_template_deploy"
         ],
-        "rank": 2,
-        "top1": false,
+        "rank": 1,
+        "top1": true,
         "top3": true,
-        "reciprocalRank": 0.5,
+        "reciprocalRank": 1,
         "matched": 20,
-        "total": 114,
-        "latencyMs": 108.16,
+        "total": 95,
+        "latencyMs": 125.85,
         "topTools": [
-          "dojo_compare_runs",
           "dojo_schedule_run_now",
+          "dojo_compare_runs",
           "skill_matrix_auto_assign_training",
-          "dojo_schedule_create",
-          "dojo_task_prioritizer_record_rl_feedback"
+          "dojo_task_prioritizer_record_rl_feedback",
+          "dojo_template_list"
         ]
       },
       {
@@ -956,14 +956,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 196,
-        "latencyMs": 109.62,
+        "total": 364,
+        "latencyMs": 172.29,
         "topTools": [
           "task_add",
           "task_list",
-          "golden_task_list",
-          "orchestrator_list_task_plans",
-          "golden_task_save"
+          "golden_task_save",
+          "task_remove",
+          "task_update"
         ]
       },
       {
@@ -978,14 +978,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 95,
-        "latencyMs": 94.3,
+        "total": 211,
+        "latencyMs": 156.83,
         "topTools": [
           "goal_create",
-          "goal_verify",
           "goal_delete",
-          "goal_list",
-          "goal_log_progress"
+          "goal_log_progress",
+          "goal_resume_brief",
+          "goal_update"
         ]
       },
       {
@@ -1000,14 +1000,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 126,
-        "latencyMs": 122.78,
+        "total": 229,
+        "latencyMs": 140.71,
         "topTools": [
           "rag_ingest_text",
           "rag_delete_document",
           "rag_collections",
-          "rag_search",
-          "roi_cache_store"
+          "rag_index_workspace",
+          "rag_search"
         ]
       },
       {
@@ -1022,13 +1022,13 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 41,
-        "latencyMs": 117.96,
+        "total": 75,
+        "latencyMs": 129.65,
         "topTools": [
           "rag_search",
           "rag_collections",
-          "rag_index_workspace",
           "rag_delete_document",
+          "rag_index_workspace",
           "rag_ingest_text"
         ]
       },
@@ -1044,12 +1044,12 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 151,
-        "latencyMs": 124.68,
+        "total": 226,
+        "latencyMs": 142.81,
         "topTools": [
           "memory_set",
-          "memory_delete",
           "memory_get",
+          "memory_delete",
           "memory_list",
           "memory_search"
         ]
@@ -1066,8 +1066,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 107,
-        "latencyMs": 194.35,
+        "total": 117,
+        "latencyMs": 157.88,
         "topTools": [
           "memory_search",
           "memory_delete",
@@ -1088,14 +1088,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 139,
-        "latencyMs": 169.11,
+        "total": 275,
+        "latencyMs": 174.73,
         "topTools": [
           "memory_list",
-          "agent_brainstorming_list_boards",
           "handover_list",
-          "model_price_list",
-          "snapshot_list"
+          "memory_search",
+          "agent_brainstorming_list_boards",
+          "agent_bundle_list"
         ]
       },
       {
@@ -1110,14 +1110,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 133,
-        "latencyMs": 112.56,
+        "total": 197,
+        "latencyMs": 127.99,
         "topTools": [
           "fs_read",
-          "skill_read",
           "browser_inspect",
           "artifact_read",
-          "handover_read"
+          "handover_read",
+          "skill_read"
         ]
       },
       {
@@ -1127,19 +1127,19 @@
         "expected": [
           "fs_grep"
         ],
-        "rank": 6,
+        "rank": 5,
         "top1": false,
         "top3": false,
-        "reciprocalRank": 0.16666666666666666,
+        "reciprocalRank": 0.2,
         "matched": 20,
-        "total": 210,
-        "latencyMs": 116.66,
+        "total": 197,
+        "latencyMs": 126.66,
         "topTools": [
           "agent_setup_list_profiles",
           "agent_blackboard_query",
-          "agent_swarm_help_request",
+          "agent_bundle_match_task",
           "agent_setup_apply_profile",
-          "agent_bundle_match_task"
+          "fs_grep"
         ]
       },
       {
@@ -1154,8 +1154,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 145,
-        "latencyMs": 128.23,
+        "total": 275,
+        "latencyMs": 125.94,
         "topTools": [
           "fs_list",
           "orchestrator_claim_paths",
@@ -1176,13 +1176,13 @@
         "top3": true,
         "reciprocalRank": 0.5,
         "matched": 20,
-        "total": 62,
-        "latencyMs": 89.97,
+        "total": 167,
+        "latencyMs": 141.3,
         "topTools": [
           "agent_efficiency_fuzzy_patch",
           "fs_edit",
-          "mcp_fleet_server_analytics",
           "task_update",
+          "mcp_fleet_server_analytics",
           "agent_update"
         ]
       },
@@ -1198,14 +1198,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 79,
-        "latencyMs": 121.41,
+        "total": 244,
+        "latencyMs": 129.95,
         "topTools": [
           "git_status",
           "env_check",
           "pr_checks",
-          "agent_state",
-          "agent_state_sync_broadcast"
+          "git_branch",
+          "git_commit"
         ]
       },
       {
@@ -1220,14 +1220,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 132,
-        "latencyMs": 188.37,
+        "total": 272,
+        "latencyMs": 141.09,
         "topTools": [
           "git_log",
-          "handover_list",
+          "process_logs",
+          "dojo_schedule_list",
           "cron_list",
-          "sandbox_list",
-          "dojo_schedule_list"
+          "eval_suite_list"
         ]
       },
       {
@@ -1242,14 +1242,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 103,
-        "latencyMs": 134.29,
+        "total": 304,
+        "latencyMs": 130.4,
         "topTools": [
           "git_diff",
           "skill_diff",
-          "agent_list",
+          "golden_task_save",
           "agent_get",
-          "agent_state_sync_broadcast"
+          "git_branch"
         ]
       },
       {
@@ -1264,14 +1264,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 105,
-        "latencyMs": 122.47,
+        "total": 214,
+        "latencyMs": 110.2,
         "topTools": [
           "pr_create",
-          "pr_prepare",
-          "pr_status",
           "mcp_universal_registry_pull",
-          "pr_checks"
+          "agent_swarm_help_request",
+          "pr_checks",
+          "pr_prepare"
         ]
       },
       {
@@ -1286,14 +1286,14 @@
         "top3": true,
         "reciprocalRank": 0.5,
         "matched": 20,
-        "total": 86,
-        "latencyMs": 95.15,
+        "total": 246,
+        "latencyMs": 125.08,
         "topTools": [
           "pr_checks",
           "pr_status",
-          "mcp_universal_registry_pull",
           "pr_create",
-          "pr_prepare"
+          "pr_prepare",
+          "mcp_universal_registry_pull"
         ]
       },
       {
@@ -1308,8 +1308,8 @@
         "top3": true,
         "reciprocalRank": 0.3333333333333333,
         "matched": 20,
-        "total": 112,
-        "latencyMs": 107.08,
+        "total": 85,
+        "latencyMs": 116.47,
         "topTools": [
           "test_run",
           "sandbox_exec",
@@ -1330,14 +1330,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 114,
-        "latencyMs": 132.15,
+        "total": 84,
+        "latencyMs": 110.54,
         "topTools": [
           "sandbox_exec",
           "sandbox_run",
+          "sandbox_vm_eval",
           "process_start",
-          "sandbox_policy",
-          "sandbox_vm_eval"
+          "sandbox_create"
         ]
       },
       {
@@ -1352,8 +1352,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 102,
-        "latencyMs": 130.07,
+        "total": 76,
+        "latencyMs": 114.6,
         "topTools": [
           "test_run",
           "test_failures",
@@ -1374,14 +1374,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 126,
-        "latencyMs": 111.02,
+        "total": 272,
+        "latencyMs": 113.68,
         "topTools": [
           "test_failures",
           "test_rerun_failed",
           "eval_suite_list",
-          "test_run",
-          "test_detect"
+          "test_detect",
+          "eval_suite_save"
         ]
       },
       {
@@ -1396,14 +1396,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 89,
-        "latencyMs": 94.41,
+        "total": 245,
+        "latencyMs": 113.48,
         "topTools": [
           "deploy_status",
           "pr_checks",
-          "agent_state",
-          "agent_state_sync_broadcast",
-          "agent_state_sync_session_reconcile"
+          "env_check",
+          "deploy_run",
+          "deploy_plan"
         ]
       },
       {
@@ -1417,9 +1417,9 @@
         "top1": false,
         "top3": true,
         "reciprocalRank": 0.3333333333333333,
-        "matched": 20,
-        "total": 25,
-        "latencyMs": 135.89,
+        "matched": 19,
+        "total": 19,
+        "latencyMs": 113.43,
         "topTools": [
           "app_deploy",
           "deploy_plan",
@@ -1435,19 +1435,19 @@
         "expected": [
           "usage_report"
         ],
-        "rank": 6,
+        "rank": 7,
         "top1": false,
         "top3": false,
-        "reciprocalRank": 0.16666666666666666,
+        "reciprocalRank": 0.14285714285714285,
         "matched": 20,
-        "total": 148,
-        "latencyMs": 121.17,
+        "total": 364,
+        "latencyMs": 122.3,
         "topTools": [
           "token_create",
           "token_list",
           "token_revoke",
           "mcp_universal_registry_record_usage",
-          "dojo_compare_runs"
+          "agent_revoke_token"
         ]
       },
       {
@@ -1462,14 +1462,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 131,
-        "latencyMs": 122.77,
+        "total": 276,
+        "latencyMs": 122.99,
         "topTools": [
           "cost_attribution_report",
           "cost_attribution_record",
           "cost_attribution_set_budget",
           "budget_report",
-          "model_price_list"
+          "reflection_list"
         ]
       },
       {
@@ -1484,8 +1484,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 136,
-        "latencyMs": 115.86,
+        "total": 246,
+        "latencyMs": 123.61,
         "topTools": [
           "budget_set",
           "cost_attribution_set_budget",
@@ -1506,12 +1506,12 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 145,
-        "latencyMs": 74.46,
+        "total": 285,
+        "latencyMs": 107.14,
         "topTools": [
           "trace_query",
-          "trace_record",
           "trace_analyze",
+          "trace_record",
           "trace_mine",
           "trace_optimize_prompt"
         ]
@@ -1528,14 +1528,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 196,
-        "latencyMs": 89.59,
+        "total": 364,
+        "latencyMs": 142.79,
         "topTools": [
           "task_add",
           "task_list",
-          "golden_task_list",
-          "orchestrator_list_task_plans",
-          "golden_task_save"
+          "golden_task_save",
+          "task_remove",
+          "task_update"
         ]
       },
       {
@@ -1550,14 +1550,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 101,
-        "latencyMs": 91.61,
+        "total": 212,
+        "latencyMs": 144.83,
         "topTools": [
           "goal_create",
-          "goal_update",
-          "goal_verify",
           "goal_delete",
-          "goal_list"
+          "goal_log_progress",
+          "goal_resume_brief",
+          "goal_update"
         ]
       },
       {
@@ -1572,8 +1572,8 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 126,
-        "latencyMs": 142.49,
+        "total": 216,
+        "latencyMs": 138.1,
         "topTools": [
           "rag_ingest_text",
           "rag_index_workspace",
@@ -1594,8 +1594,8 @@
         "top3": true,
         "reciprocalRank": 0.5,
         "matched": 20,
-        "total": 41,
-        "latencyMs": 134.81,
+        "total": 75,
+        "latencyMs": 130.51,
         "topTools": [
           "rag_collections",
           "rag_search",
@@ -1611,16 +1611,16 @@
         "expected": [
           "graph_link"
         ],
-        "rank": 2,
-        "top1": false,
+        "rank": 1,
+        "top1": true,
         "top3": true,
-        "reciprocalRank": 0.5,
+        "reciprocalRank": 1,
         "matched": 20,
-        "total": 51,
-        "latencyMs": 104.69,
+        "total": 32,
+        "latencyMs": 118.9,
         "topTools": [
-          "graph_neighbors",
           "graph_link",
+          "graph_neighbors",
           "knowledge_context",
           "ephemeral_memory_sweeper_restore",
           "ephemeral_memory_sweeper_sweep"
@@ -1637,9 +1637,9 @@
         "top1": true,
         "top3": true,
         "reciprocalRank": 1,
-        "matched": 20,
-        "total": 23,
-        "latencyMs": 114.02,
+        "matched": 18,
+        "total": 18,
+        "latencyMs": 112.14,
         "topTools": [
           "web_fetch",
           "pages_delete",
@@ -1660,14 +1660,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 43,
-        "latencyMs": 189.29,
+        "total": 27,
+        "latencyMs": 149.93,
         "topTools": [
           "browser_navigate",
           "browser_open",
-          "browser_screenshot",
           "browser_inspect",
-          "browser_sessions_list"
+          "browser_session_start",
+          "browser_screenshot"
         ]
       },
       {
@@ -1682,14 +1682,14 @@
         "top3": true,
         "reciprocalRank": 1,
         "matched": 20,
-        "total": 102,
-        "latencyMs": 97.94,
+        "total": 214,
+        "latencyMs": 116.34,
         "topTools": [
           "secret_set",
-          "secret_list",
           "secret_remove",
-          "rag_ingest_text",
-          "sandbox_create"
+          "secret_list",
+          "knowledge_vault_commit",
+          "rag_ingest_text"
         ]
       }
     ]
@@ -1701,354 +1701,13 @@
     "missingTitle": 0,
     "shortDescriptions": {
       "threshold": 120,
-      "count": 111,
-      "tools": [
-        "agent_blackboard_query",
-        "agent_bundle_assemble",
-        "agent_bundle_match_task",
-        "agent_command_ack",
-        "agent_enable",
-        "agent_get",
-        "agent_list",
-        "agent_semantic_lock_release",
-        "agent_state",
-        "ai_provider_test",
-        "app_control",
-        "app_deploy",
-        "app_list",
-        "app_logs",
-        "app_remove",
-        "artifact_delete",
-        "browser_inspect",
-        "browser_navigate",
-        "browser_open",
-        "browser_screenshot",
-        "browser_session_close",
-        "browser_sessions_list",
-        "browser_type",
-        "cron_delete",
-        "cron_list",
-        "cron_toggle",
-        "db_list",
-        "db_schema",
-        "dojo_schedule_delete",
-        "dojo_schedule_toggle",
-        "env_check",
-        "eval_suite_list",
-        "fs_delete",
-        "fs_edit",
-        "fs_grep",
-        "fs_list",
-        "fs_read",
-        "git_commit",
-        "git_log",
-        "git_status",
-        "goal_delete",
-        "handover_list",
-        "handover_read",
-        "handover_save",
-        "knowledge_vault_search",
-        "macro_tool_execute",
-        "mcp_booster_tx_commit",
-        "mcp_bridge_call",
-        "mcp_bridge_list",
-        "mcp_bridge_remove",
-        "mcp_bridge_sync",
-        "mcp_bridge_toggle",
-        "memory_delete",
-        "memory_get",
-        "memory_list",
-        "memory_search",
-        "memory_set",
-        "optimization_journal_record",
-        "policy_status",
-        "process_logs",
-        "process_stop",
-        "prompt_delete",
-        "prompt_get",
-        "prompt_list",
-        "prompt_render",
-        "prompt_save",
-        "rag_collections",
-        "rag_delete_document",
-        "rag_ingest_text",
-        "roi_cache_invalidate",
-        "sandbox_destroy",
-        "sandbox_info",
-        "sandbox_list",
-        "sandbox_reset",
-        "sandbox_vm_eval",
-        "secret_list",
-        "secret_remove",
-        "secret_set",
-        "skill_browse",
-        "skill_create",
-        "skill_delete",
-        "skill_diff",
-        "skill_import",
-        "skill_list",
-        "skill_prune_consolidate",
-        "skill_read",
-        "skill_rollback",
-        "skill_sync",
-        "source_add",
-        "source_list",
-        "source_remove",
-        "swarm_list",
-        "swarm_status",
-        "task_add",
-        "task_list",
-        "task_remove",
-        "task_update",
-        "token_list",
-        "token_revoke",
-        "trace_analyze",
-        "trace_query",
-        "trace_record",
-        "usage_report",
-        "web_fetch",
-        "webhook_delete",
-        "webhook_list",
-        "workflow_delete",
-        "workflow_get",
-        "workflow_list",
-        "workflow_run",
-        "workflow_runs"
-      ]
+      "count": 0,
+      "tools": []
     },
     "noUseOrReturnCue": {
       "rule": "\\b(when|use|call|before|after|returns?|output|result|zwraca|zwr[oó][cć]|wynik|kiedy|u[zż]yj|wywo[łl]aj|przed|po)\\b",
-      "count": 228,
-      "tools": [
-        "agent_behavior_audit_module",
-        "agent_blackboard_query",
-        "agent_blackboard_upsert",
-        "agent_brainstorming_list_boards",
-        "agent_brainstorming_serialize_to_orchestrator",
-        "agent_brainstorming_upsert_board",
-        "agent_bundle_assemble",
-        "agent_bundle_list",
-        "agent_bundle_match_task",
-        "agent_command_ack",
-        "agent_consensus_propose",
-        "agent_consensus_vote",
-        "agent_disable",
-        "agent_efficiency_checkpoint_cursor",
-        "agent_efficiency_hypothesis_ledger",
-        "agent_efficiency_json_repair",
-        "agent_efficiency_model_tier_route",
-        "agent_efficiency_symbol_skeleton",
-        "agent_enable",
-        "agent_env_dependency_doctor",
-        "agent_executive_summary",
-        "agent_handoff_capsule_create",
-        "agent_health_guardian_logs",
-        "agent_health_guardian_reset_retry",
-        "agent_health_guardian_scan",
-        "agent_insight_engine_analyze",
-        "agent_playbook_compose",
-        "agent_playbook_list",
-        "agent_presence_heartbeat",
-        "agent_rotate_token",
-        "agent_semantic_lock_acquire",
-        "agent_semantic_lock_release",
-        "agent_setup_apply_profile",
-        "agent_shared_env_pack_assemble",
-        "agent_shared_env_pack_list",
-        "agent_state_sync_broadcast",
-        "agent_swarm_help_request",
-        "agent_swarm_help_resolve",
-        "agent_swarm_toolbelt_federate",
-        "agent_task_auction_delegate",
-        "agent_update",
-        "ai_complete",
-        "ai_provider_test",
-        "app_control",
-        "app_deploy",
-        "app_logs",
-        "app_remove",
-        "audit_verify",
-        "auto_compliance_auditor_remediate",
-        "auto_compliance_auditor_scan",
-        "autonomous_swarm_analytics_report",
-        "browser_inspect",
-        "browser_screenshot",
-        "browser_session_close",
-        "browser_type",
-        "budget_set",
-        "cost_attribution_report",
-        "cost_attribution_set_budget",
-        "cost_predictor_configure_alert",
-        "cost_predictor_forecast",
-        "cron_delete",
-        "cron_toggle",
-        "db_execute",
-        "db_list",
-        "db_query",
-        "dojo_compare_runs",
-        "dojo_drift_detector_analyze",
-        "dojo_export_session_report",
-        "dojo_intake_grounder_commit",
-        "dojo_intake_grounder_inject",
-        "dojo_intake_grounder_list",
-        "dojo_schedule_delete",
-        "dojo_schedule_list",
-        "dojo_schedule_run_now",
-        "dojo_schedule_toggle",
-        "dojo_skill_suggestion_analyze",
-        "dojo_task_prioritizer_apply",
-        "dojo_task_prioritizer_evaluate",
-        "dojo_task_prioritizer_record_rl_feedback",
-        "dojo_template_deploy",
-        "dojo_template_list",
-        "dojo_template_save",
-        "env_check",
-        "ephemeral_memory_sweeper_restore",
-        "ephemeral_memory_sweeper_scan",
-        "ephemeral_memory_sweeper_sweep",
-        "eval_suite_list",
-        "eval_suite_save",
-        "fs_delete",
-        "fs_edit",
-        "fs_grep",
-        "fs_list",
-        "fs_read",
-        "git_branch",
-        "git_commit",
-        "goal_create",
-        "goal_delete",
-        "goal_log_progress",
-        "goal_resume_brief",
-        "goal_update",
-        "golden_task_list",
-        "golden_task_save",
-        "graph_link",
-        "graph_neighbors",
-        "handover_list",
-        "handover_read",
-        "handover_save",
-        "http_request",
-        "interaction_log_query",
-        "knowledge_vault_commit",
-        "knowledge_vault_get",
-        "knowledge_vault_search",
-        "knowledge_vault_verify",
-        "macro_tool_execute",
-        "mcp_booster_compact_session",
-        "mcp_booster_scan_injection",
-        "mcp_booster_semantic_route",
-        "mcp_booster_tx_rollback",
-        "mcp_booster_verify_contracts",
-        "mcp_booster_watchdog_scan",
-        "mcp_bridge_add",
-        "mcp_bridge_remove",
-        "mcp_bridge_repin",
-        "mcp_bridge_sync",
-        "mcp_bridge_toggle",
-        "mcp_fleet_disconnect_alerts",
-        "mcp_fleet_health_probe",
-        "mcp_fleet_overview_report",
-        "mcp_plugin_scaffold_generate",
-        "mcp_universal_registry_pull",
-        "mcp_universal_registry_query",
-        "mcp_universal_registry_register",
-        "mcp_universal_registry_resolve_deps",
-        "mcp_universal_registry_verify",
-        "memory_cross_pollinate",
-        "memory_delete",
-        "memory_get",
-        "memory_list",
-        "memory_search",
-        "memory_set",
-        "optimization_advice",
-        "orchestrator_autonomous_swarm",
-        "orchestrator_checkpoint_workstream",
-        "orchestrator_claim_paths",
-        "orchestrator_handoff",
-        "orchestrator_peer_review_signoff",
-        "orchestrator_publish_contract",
-        "orchestrator_status",
-        "pages_deployments",
-        "pattern_analyzer_scan",
-        "persona_modeler_list",
-        "persona_modeler_upsert_yaml",
-        "policy_simulate",
-        "policy_status",
-        "pr_create",
-        "pr_prepare",
-        "process_logs",
-        "process_stop",
-        "product_metrics",
-        "profiler_analyze",
-        "profiler_estimate_cost",
-        "prompt_delete",
-        "prompt_list",
-        "prompt_save",
-        "rag_collections",
-        "rag_delete_document",
-        "rag_index_workspace",
-        "rag_ingest_text",
-        "rag_search",
-        "reflection_list",
-        "reflection_propose",
-        "resource_notification_pause_task",
-        "resource_notification_poll",
-        "roi_business_case_report",
-        "roi_cache_lookup",
-        "sandbox_create",
-        "sandbox_destroy",
-        "sandbox_info",
-        "sandbox_reset",
-        "sandbox_run",
-        "sandbox_vm_eval",
-        "secret_remove",
-        "secret_set",
-        "skill_browse",
-        "skill_builder_sandbox_validate",
-        "skill_candidate_accept",
-        "skill_compare",
-        "skill_create",
-        "skill_delete",
-        "skill_demote",
-        "skill_diff",
-        "skill_import",
-        "skill_list",
-        "skill_matrix_add_requirement",
-        "skill_matrix_auto_assign_training",
-        "skill_matrix_evaluate",
-        "skill_promote",
-        "skill_prune_analyze",
-        "skill_prune_consolidate",
-        "skill_read",
-        "skill_rollback",
-        "skill_semantic_search",
-        "skill_sync",
-        "skills_eval_benchmark_suite",
-        "snapshot_create",
-        "snapshot_restore",
-        "snapshot_verify",
-        "source_add",
-        "source_list",
-        "source_remove",
-        "swarm_create",
-        "swarm_run",
-        "task_add",
-        "task_list",
-        "task_remove",
-        "task_update",
-        "token_create",
-        "token_list",
-        "token_revoke",
-        "trace_analyze",
-        "trace_optimize_prompt",
-        "trace_query",
-        "trace_record",
-        "web_fetch",
-        "webhook_create",
-        "webhook_delete",
-        "workflow_delete",
-        "workflow_run"
-      ]
+      "count": 0,
+      "tools": []
     },
     "annotations": {
       "perHint": {
@@ -2078,150 +1737,21 @@
     },
     "moreThan8Params": {
       "threshold": 8,
-      "count": 32,
-      "tools": [
-        {
-          "name": "mcp_universal_registry_register",
-          "params": 15
-        },
-        {
-          "name": "optimization_journal_record",
-          "params": 14
-        },
-        {
-          "name": "agent_handoff_capsule_create",
-          "params": 13
-        },
-        {
-          "name": "agent_setup_apply_profile",
-          "params": 13
-        },
-        {
-          "name": "cost_attribution_record",
-          "params": 13
-        },
-        {
-          "name": "dojo_schedule_create",
-          "params": 13
-        },
-        {
-          "name": "orchestrator_submit_task_plan",
-          "params": 13
-        },
-        {
-          "name": "agent_efficiency_hypothesis_ledger",
-          "params": 12
-        },
-        {
-          "name": "goal_update",
-          "params": 12
-        },
-        {
-          "name": "knowledge_vault_commit",
-          "params": 12
-        },
-        {
-          "name": "agent_blackboard_upsert",
-          "params": 11
-        },
-        {
-          "name": "dojo_intake_grounder_commit",
-          "params": 11
-        },
-        {
-          "name": "mcp_bridge_add",
-          "params": 11
-        },
-        {
-          "name": "skill_builder_sandbox_validate",
-          "params": 11
-        },
-        {
-          "name": "agent_bundle_assemble",
-          "params": 10
-        },
-        {
-          "name": "agent_shared_env_pack_assemble",
-          "params": 10
-        },
-        {
-          "name": "orchestrator_peer_review_signoff",
-          "params": 10
-        },
-        {
-          "name": "outcome_query",
-          "params": 10
-        },
-        {
-          "name": "outcome_record",
-          "params": 10
-        },
-        {
-          "name": "route_receipt",
-          "params": 10
-        },
-        {
-          "name": "agent_behavior_audit_module",
-          "params": 9
-        },
-        {
-          "name": "agent_create",
-          "params": 9
-        },
-        {
-          "name": "agent_presence_heartbeat",
-          "params": 9
-        },
-        {
-          "name": "agent_swarm_help_request",
-          "params": 9
-        },
-        {
-          "name": "agent_update",
-          "params": 9
-        },
-        {
-          "name": "cron_create",
-          "params": 9
-        },
-        {
-          "name": "dojo_task_prioritizer_record_rl_feedback",
-          "params": 9
-        },
-        {
-          "name": "dojo_template_save",
-          "params": 9
-        },
-        {
-          "name": "eval_suite_save",
-          "params": 9
-        },
-        {
-          "name": "goal_create",
-          "params": 9
-        },
-        {
-          "name": "mcp_plugin_scaffold_generate",
-          "params": 9
-        },
-        {
-          "name": "sandbox_exec",
-          "params": 9
-        }
-      ]
+      "count": 0,
+      "tools": []
     },
-    "outputSchemaPresent": 20,
+    "outputSchemaPresent": 40,
     "duplicatePairs": {
       "nameSimilarityThreshold": 0.8,
       "descriptionJaccardThreshold": 0.6,
-      "method": "nameSimilarity = 1 - Levenshtein(nameA, nameB) / max(lenA, lenB); descriptionJaccard = Jaccard over lowercase word tokens (length >= 3) of title + description. A pair is listed when either score reaches its threshold.",
+      "method": "nameSimilarity = 1 - Levenshtein(nameA, nameB) / max(lenA, lenB); descriptionJaccard = Jaccard over lowercase word tokens (length >= 3) of title + the tool-specific description core before the shared When to use / Returns / Side effects pattern. A pair is listed when either score reaches its threshold.",
       "count": 27,
       "pairs": [
         {
           "a": "workflow_run",
           "b": "workflow_runs",
           "nameSimilarity": 0.923,
-          "descriptionJaccard": 0.174,
+          "descriptionJaccard": 0.083,
           "reasons": [
             "name"
           ]
@@ -2230,7 +1760,7 @@
           "a": "cost_attribution_record",
           "b": "cost_attribution_report",
           "nameSimilarity": 0.913,
-          "descriptionJaccard": 0.22,
+          "descriptionJaccard": 0.217,
           "reasons": [
             "name"
           ]
@@ -2239,7 +1769,7 @@
           "a": "agent_state",
           "b": "agent_stats",
           "nameSimilarity": 0.909,
-          "descriptionJaccard": 0.15,
+          "descriptionJaccard": 0.385,
           "reasons": [
             "name"
           ]
@@ -2248,7 +1778,7 @@
           "a": "memory_get",
           "b": "memory_set",
           "nameSimilarity": 0.9,
-          "descriptionJaccard": 0.158,
+          "descriptionJaccard": 0.154,
           "reasons": [
             "name"
           ]
@@ -2257,7 +1787,7 @@
           "a": "ai_provider_list",
           "b": "ai_provider_test",
           "nameSimilarity": 0.875,
-          "descriptionJaccard": 0.103,
+          "descriptionJaccard": 0.077,
           "reasons": [
             "name"
           ]
@@ -2266,7 +1796,7 @@
           "a": "auto_compliance_auditor_scan",
           "b": "auto_compliance_auditor_status",
           "nameSimilarity": 0.867,
-          "descriptionJaccard": 0.298,
+          "descriptionJaccard": 0.185,
           "reasons": [
             "name"
           ]
@@ -2275,7 +1805,7 @@
           "a": "ephemeral_memory_sweeper_scan",
           "b": "ephemeral_memory_sweeper_sweep",
           "nameSimilarity": 0.867,
-          "descriptionJaccard": 0.298,
+          "descriptionJaccard": 0.261,
           "reasons": [
             "name"
           ]
@@ -2284,7 +1814,7 @@
           "a": "dojo_skill_suggestion_analyze",
           "b": "dojo_skill_suggestion_apply",
           "nameSimilarity": 0.862,
-          "descriptionJaccard": 0.233,
+          "descriptionJaccard": 0.435,
           "reasons": [
             "name"
           ]
@@ -2293,7 +1823,7 @@
           "a": "mcp_universal_registry_query",
           "b": "mcp_universal_registry_verify",
           "nameSimilarity": 0.862,
-          "descriptionJaccard": 0.136,
+          "descriptionJaccard": 0.16,
           "reasons": [
             "name"
           ]
@@ -2302,7 +1832,7 @@
           "a": "mcp_universal_registry_pull",
           "b": "mcp_universal_registry_query",
           "nameSimilarity": 0.857,
-          "descriptionJaccard": 0.109,
+          "descriptionJaccard": 0.172,
           "reasons": [
             "name"
           ]
@@ -2311,7 +1841,7 @@
           "a": "knowledge_vault_get",
           "b": "knowledge_vault_list",
           "nameSimilarity": 0.85,
-          "descriptionJaccard": 0.108,
+          "descriptionJaccard": 0.15,
           "reasons": [
             "name"
           ]
@@ -2320,7 +1850,7 @@
           "a": "agent_health_guardian_logs",
           "b": "agent_health_guardian_scan",
           "nameSimilarity": 0.846,
-          "descriptionJaccard": 0.176,
+          "descriptionJaccard": 0.115,
           "reasons": [
             "name"
           ]
@@ -2329,7 +1859,7 @@
           "a": "agent_brainstorming_list_boards",
           "b": "agent_brainstorming_upsert_board",
           "nameSimilarity": 0.844,
-          "descriptionJaccard": 0.387,
+          "descriptionJaccard": 0.176,
           "reasons": [
             "name"
           ]
@@ -2338,7 +1868,7 @@
           "a": "reflection_grounded_list",
           "b": "reflection_grounded_save",
           "nameSimilarity": 0.833,
-          "descriptionJaccard": 0.107,
+          "descriptionJaccard": 0,
           "reasons": [
             "name"
           ]
@@ -2347,7 +1877,7 @@
           "a": "skill_delete",
           "b": "skill_demote",
           "nameSimilarity": 0.833,
-          "descriptionJaccard": 0.105,
+          "descriptionJaccard": 0.067,
           "reasons": [
             "name"
           ]
@@ -2356,7 +1886,7 @@
           "a": "mcp_plugin_scaffold_generate",
           "b": "mcp_plugin_scaffold_templates",
           "nameSimilarity": 0.828,
-          "descriptionJaccard": 0.136,
+          "descriptionJaccard": 0.261,
           "reasons": [
             "name"
           ]
@@ -2365,7 +1895,7 @@
           "a": "agent_blackboard_query",
           "b": "agent_blackboard_upsert",
           "nameSimilarity": 0.826,
-          "descriptionJaccard": 0.294,
+          "descriptionJaccard": 0.263,
           "reasons": [
             "name"
           ]
@@ -2374,7 +1904,7 @@
           "a": "dojo_drift_detector_reanchor",
           "b": "dojo_drift_detector_report",
           "nameSimilarity": 0.821,
-          "descriptionJaccard": 0.159,
+          "descriptionJaccard": 0.111,
           "reasons": [
             "name"
           ]
@@ -2383,7 +1913,7 @@
           "a": "dojo_intake_grounder_commit",
           "b": "dojo_intake_grounder_inject",
           "nameSimilarity": 0.815,
-          "descriptionJaccard": 0.217,
+          "descriptionJaccard": 0.192,
           "reasons": [
             "name"
           ]
@@ -2392,7 +1922,7 @@
           "a": "dojo_intake_grounder_commit",
           "b": "dojo_intake_grounder_list",
           "nameSimilarity": 0.815,
-          "descriptionJaccard": 0.239,
+          "descriptionJaccard": 0.273,
           "reasons": [
             "name"
           ]
@@ -2401,7 +1931,7 @@
           "a": "dojo_intake_grounder_inject",
           "b": "dojo_intake_grounder_list",
           "nameSimilarity": 0.815,
-          "descriptionJaccard": 0.424,
+          "descriptionJaccard": 0.278,
           "reasons": [
             "name"
           ]
@@ -2410,7 +1940,7 @@
           "a": "ephemeral_memory_sweeper_restore",
           "b": "ephemeral_memory_sweeper_scan",
           "nameSimilarity": 0.813,
-          "descriptionJaccard": 0.167,
+          "descriptionJaccard": 0.095,
           "reasons": [
             "name"
           ]
@@ -2419,7 +1949,7 @@
           "a": "ephemeral_memory_sweeper_restore",
           "b": "ephemeral_memory_sweeper_sweep",
           "nameSimilarity": 0.813,
-          "descriptionJaccard": 0.282,
+          "descriptionJaccard": 0.2,
           "reasons": [
             "name"
           ]
@@ -2428,7 +1958,7 @@
           "a": "browser_session_close",
           "b": "browser_sessions_list",
           "nameSimilarity": 0.81,
-          "descriptionJaccard": 0.167,
+          "descriptionJaccard": 0.231,
           "reasons": [
             "name"
           ]
@@ -2437,7 +1967,7 @@
           "a": "mcp_universal_registry_register",
           "b": "mcp_universal_registry_verify",
           "nameSimilarity": 0.806,
-          "descriptionJaccard": 0.159,
+          "descriptionJaccard": 0.24,
           "reasons": [
             "name"
           ]
@@ -2446,7 +1976,7 @@
           "a": "dojo_schedule_create",
           "b": "dojo_schedule_delete",
           "nameSimilarity": 0.8,
-          "descriptionJaccard": 0.167,
+          "descriptionJaccard": 0.333,
           "reasons": [
             "name"
           ]
@@ -2455,7 +1985,7 @@
           "a": "mcp_bridge_add",
           "b": "mcp_bridge_call",
           "nameSimilarity": 0.8,
-          "descriptionJaccard": 0.308,
+          "descriptionJaccard": 0.25,
           "reasons": [
             "name"
           ]

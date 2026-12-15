@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Agent UX benchmark (R0 baseline + Gateway 2.0 R1 report).
+ * Agent UX benchmark (R0 baseline + current report).
  *
  * It starts the real Express app on a random local port (same start and auth
  * flow as `protocol-proof.mts`), reads `tools/list` for every client profile,
@@ -401,7 +401,11 @@ async function main(): Promise<void> {
     const tokensFor = (tool: RawTool): Set<string> => {
       let cached = tokenCache.get(tool.name)
       if (!cached) {
-        cached = wordTokens(`${tool.title ?? ''} ${tool.description ?? ''}`)
+        // R2 descriptions share the required When to use / Returns / Side
+        // effects sentences; compare the tool-specific core only, otherwise
+        // the shared template looks like duplicate purpose.
+        const core = (tool.description ?? '').split(/ When to use:/)[0] ?? ''
+        cached = wordTokens(`${tool.title ?? ''} ${core}`)
         tokenCache.set(tool.name, cached)
       }
       return cached
@@ -463,7 +467,7 @@ async function main(): Promise<void> {
         nameSimilarityThreshold: NAME_SIMILARITY_THRESHOLD,
         descriptionJaccardThreshold: DESCRIPTION_JACCARD_THRESHOLD,
         method:
-          'nameSimilarity = 1 - Levenshtein(nameA, nameB) / max(lenA, lenB); descriptionJaccard = Jaccard over lowercase word tokens (length >= 3) of title + description. A pair is listed when either score reaches its threshold.',
+          'nameSimilarity = 1 - Levenshtein(nameA, nameB) / max(lenA, lenB); descriptionJaccard = Jaccard over lowercase word tokens (length >= 3) of title + the tool-specific description core before the shared When to use / Returns / Side effects pattern. A pair is listed when either score reaches its threshold.',
         count: duplicatePairs.length,
         pairs: duplicatePairs,
       },
@@ -488,7 +492,7 @@ async function main(): Promise<void> {
 
     // --- 4. gateway.md ------------------------------------------------------
     const lines: string[] = []
-    lines.push('# Gateway 2.0 (R1): before and after', '')
+    lines.push('# Agent UX benchmark (R0 baseline to current): before and after', '')
     lines.push(`Generated ${baseline.generatedAt} by \`npx tsx scripts/agent-ux-bench.mts\`, real \`/mcp\` on a local ephemeral port, protocol ${MODERN}.`)
     lines.push('Token estimate = `ceil(chars / 4)`. JSON size = UTF-16 length of `JSON.stringify(tools)` for the whole `tools/list` result.')
     lines.push('')
@@ -518,7 +522,7 @@ async function main(): Promise<void> {
       )
     }
     lines.push('')
-    lines.push('### Five examples with a top-1 hit after R1', '')
+    lines.push('### Five examples with a top-1 hit in the current run', '')
     lines.push('| ID | Lang | Query | Expected | Rank | Top result |')
     lines.push('| --- | --- | --- | --- | ---: | --- |')
     const examples = [

@@ -24,6 +24,14 @@ import { MESSAGES } from './lib/messages.js'
 import { fail, failCode, type ToolTextResult } from './lib/result.js'
 import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
+import {
+  foldToolInputSchema,
+  normalizeSurfaceArgs,
+  schemaNeedsFold,
+  surfaceDescriptionFor,
+  surfaceOutputSchemaFor,
+  SURFACE_OUTPUT_TOOLS,
+} from './lib/tool-surface.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { ProcessManager } from './runtime/processes.js'
@@ -633,9 +641,12 @@ function installPolicyGuardAndFilter(
   },
 ): void {
   const toolGroupByName = new Map<string, string>()
+  const groupToolsByName = new Map<string, string[]>()
   for (const entry of TOOL_GROUPS) {
+    groupToolsByName.set(entry.group, entry.tools)
     for (const tool of entry.tools) if (!toolGroupByName.has(tool)) toolGroupByName.set(tool, entry.group)
   }
+  const surfaceOutputTools = new Set<string>(SURFACE_OUTPUT_TOOLS)
   const modernFields = options.requestIsModern !== false
   const exposedTools = options.allowedGroups
     ? new Set([
@@ -676,25 +687,35 @@ function installPolicyGuardAndFilter(
     const config = toolConfig as { inputSchema?: unknown } | undefined
     const realSchema = config?.inputSchema
     let sourceZodSchema: z.ZodTypeAny | null = null
+    let foldsOptions = false
     if (realSchema && typeof realSchema === 'object' && 'safeParse' in (realSchema as object)) {
       const schema = realSchema as z.ZodTypeAny
       sourceZodSchema = schema
-      // Roadmap P8: the routing header is a property of the advertised schema.
-      // A 2025 caller never sees it, and a declaration the spec would reject is
-      // dropped here, before `tools/list` could carry it.
-      const decorate = modernFields
-        ? (json: Record<string, unknown>) =>
-            withHeaderDeclarations(name, json, (message) =>
+      try {
+        const initialJson = z.toJSONSchema(schema, { unrepresentable: 'any' }) as Record<string, unknown>
+        foldsOptions = schemaNeedsFold(initialJson)
+      } catch {
+        foldsOptions = false
+      }
+      const decorate = (json: Record<string, unknown>) => {
+        // R2: fold optional/excess parameters into `options` for every caller.
+        const folded = foldToolInputSchema(json)
+        // Roadmap P8: the routing header is a property of the advertised schema.
+        // A 2025 caller never sees it, and a declaration the spec would reject is
+        // dropped here, before `tools/list` could carry it.
+        return modernFields
+          ? withHeaderDeclarations(name, folded, (message) =>
               process.stderr.write(`[agent-env-mcp] ${message}\n`),
             )
-        : undefined
+          : folded
+      }
       toolConfig = {
         ...(config as object),
         inputSchema: lenientSchema(schema, decorate),
       }
       const inner = handler
       handler = async (...callArgs: unknown[]) => {
-        const parsed = schema.safeParse(callArgs[0] ?? {})
+        const parsed = schema.safeParse(normalizeSurfaceArgs(callArgs[0] ?? {}, foldsOptions))
         if (!parsed.success) return invalidArguments(name, parsed.error.issues)
         return inner(parsed.data, ...callArgs.slice(1))
       }
@@ -727,7 +748,13 @@ function installPolicyGuardAndFilter(
         title?: string
         description?: string
         inputSchema?: unknown
-        annotations?: { readOnlyHint?: boolean }
+        outputSchema?: unknown
+        annotations?: {
+          readOnlyHint?: boolean
+          destructiveHint?: boolean
+          idempotentHint?: boolean
+          openWorldHint?: boolean
+        }
       }
       readOnlyHint = cfg.annotations?.readOnlyHint === true
       if (sourceZodSchema) {
@@ -740,28 +767,37 @@ function installPolicyGuardAndFilter(
         zodSchema = cfg.inputSchema as z.ZodTypeAny
       }
       const healedDoc = stores.mcpValueBooster.getCachedHealedDocstring(name)
-      const effectiveDescription =
-        healedDoc?.enrichedDescription ?? (typeof cfg.description === 'string' ? cfg.description : '')
+      const rawDescription = healedDoc?.enrichedDescription ?? (typeof cfg.description === 'string' ? cfg.description : '')
       // Roadmap P8: a title is a short label a person reads, so a tool without
       // one gets one built from its name instead of showing `fs_read` twice.
       const declaredTitle = typeof cfg.title === 'string' ? cfg.title.trim() : ''
       const title = declaredTitle && declaredTitle !== name ? declaredTitle : humanTitle(name)
       const group = toolGroupByName.get(name) ?? 'system'
+      const effectiveOutputSchema =
+        cfg.outputSchema ?? (surfaceOutputTools.has(name) ? surfaceOutputSchemaFor(name as never) : undefined)
+      const effectiveDescription = surfaceDescriptionFor({
+        name,
+        baseDescription: rawDescription,
+        readOnlyHint: cfg.annotations?.readOnlyHint,
+        destructiveHint: cfg.annotations?.destructiveHint,
+        openWorldHint: cfg.annotations?.openWorldHint,
+        hasOutputSchema: Boolean(effectiveOutputSchema),
+        siblings: groupToolsByName.get(group) ?? [],
+      })
       const icons = modernFields ? groupIcons(group) : undefined
-      if (healedDoc || title !== cfg.title || icons) {
-        effectiveToolConfig = {
-          ...cfg,
-          title,
-          ...(icons ? { icons } : {}),
-          ...(healedDoc ? { description: effectiveDescription } : {}),
-        }
+      effectiveToolConfig = {
+        ...cfg,
+        title,
+        description: effectiveDescription,
+        ...(icons ? { icons } : {}),
+        ...(effectiveOutputSchema ? { outputSchema: effectiveOutputSchema } : {}),
       }
       catalogEntry = {
         name,
         title,
         description: effectiveDescription,
         inputSchema: toSafeJsonSchema(cfg.inputSchema),
-        outputSchema: toSafeJsonSchema((cfg as { outputSchema?: unknown }).outputSchema),
+        outputSchema: toSafeJsonSchema(effectiveOutputSchema),
         ...(icons ? { icons } : {}),
         group,
       }
@@ -776,7 +812,9 @@ function installPolicyGuardAndFilter(
     const isWorkspaceWriteTool = name === 'fs_write' || name === 'fs_edit' || name === 'fs_delete'
     const isGatewayMetaTool = name === 'tool_dispatch' || name === 'code_mode_exec'
     const guarded = async (...callArgs: unknown[]) => {
-      const rawArgs = (callArgs[0] && typeof callArgs[0] === 'object' ? callArgs[0] : {}) as Record<string, unknown>
+      const normalizedInput = normalizeSurfaceArgs(callArgs[0], foldsOptions)
+      const guardedArgs = foldsOptions ? [normalizedInput, ...callArgs.slice(1)] : callArgs
+      const rawArgs = (normalizedInput && typeof normalizedInput === 'object' ? normalizedInput : {}) as Record<string, unknown>
       // The handler context carries the era envelope and the MRTR driver fields.
       const ctx = callArgs[1] as ServerContext | undefined
       // A confirmation already answered by the person at the client is the
@@ -923,13 +961,13 @@ function installPolicyGuardAndFilter(
         })
         options.taskJobs.run(
           record.taskId,
-          async () => ((await finish((await handler(...callArgs)) as McpToolRawResult)) ?? { content: [] }) as TaskJobToolResult,
+          async () => ((await finish((await handler(...guardedArgs)) as McpToolRawResult)) ?? { content: [] }) as TaskJobToolResult,
           record.pollIntervalMs,
         )
         return createTaskResult(record)
       }
 
-      const rawResult = (await handler(...callArgs)) as McpToolRawResult | undefined
+      const rawResult = (await handler(...guardedArgs)) as McpToolRawResult | undefined
       return finish(rawResult)
     }
 
@@ -944,7 +982,7 @@ function installPolicyGuardAndFilter(
       )
       const validatedDispatchHandler = async (rawInput: unknown, ctxInput?: unknown) => {
         const ctx = ctxInput as ServerContext | undefined
-        const inputObj = rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput) ? rawInput : {}
+        const inputObj = normalizeSurfaceArgs(rawInput, foldsOptions)
         if (zodSchema) {
           const parsed = zodSchema.safeParse(inputObj)
           if (!parsed.success) {
