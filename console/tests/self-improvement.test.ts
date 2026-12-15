@@ -137,167 +137,171 @@ function testConfig(homeDir: string): Config {
   }
 }
 
+async function testStoreContracts(tempRoot: string): Promise<void> {
+  // 1. SkillStore versioning, diffing & auditable rollback
+  {
+    const skills = new SkillStore(join(tempRoot, 'skills-only'))
+    await skills.init()
+    const v1 = await skills.save({
+      name: 'deploy-check',
+      description: 'Initial deploy checklist',
+      instructions: 'line1\nline2',
+      overwrite: true,
+      author: 'tester',
+      reason: 'initial',
+    })
+    assert.equal(v1.version.versionId, 'v1')
+
+    const v2 = await skills.save({
+      name: 'deploy-check',
+      description: 'Updated deploy checklist',
+      instructions: 'line1\nline2-edited\nline3',
+      overwrite: true,
+      author: 'tester',
+      reason: 'improved checks',
+    })
+    assert.equal(v2.version.versionId, 'v2')
+
+    const diff = await skills.diffVersions('deploy-check', 'v1', 'v2')
+    assert.ok(diff)
+    assert.ok(diff.addedLines >= 1)
+    assert.ok(diff.removedLines >= 1)
+    assert.equal(diff.descriptionChanged, true)
+
+    const rolled = await skills.rollback('deploy-check', 'v1', 'operator')
+    assert.equal(rolled.version.versionId, 'v3')
+    assert.equal(rolled.record.instructions.trim(), 'line1\nline2')
+    const versions = await skills.listVersions('deploy-check')
+    assert.equal(versions.length, 3)
+  }
+
+  // 2. PolicyStore paramsHash binding, single consumption & expiry
+  {
+    const policies = new PolicyStore(join(tempRoot, 'policies.json'), join(tempRoot, 'approvals.json'))
+    await policies.init()
+
+    const evalShell = await policies.evaluateToolCall('sandbox_exec', {
+      command: 'npm test',
+    })
+    assert.equal(evalShell.action, 'require_approval')
+
+    const req = await policies.createApprovalRequest({
+      runId: 'run_1',
+      sessionId: 'ses_policy_1',
+      agent: 'agent',
+      tool: 'sandbox_exec',
+      args: { command: 'npm test' },
+      riskLevel: 'high',
+      reason: 'Shell execution requires consent',
+    })
+    await policies.decideApproval(req.id, 'approved', 'operator')
+
+    // Mutated args must fail even with same session and tool
+    const mutated = await policies.verifyAndConsumeApproval({
+      sessionId: 'ses_policy_1',
+      tool: 'sandbox_exec',
+      args: { command: 'rm -rf /tmp/x' },
+    })
+    assert.equal(mutated.ok, false)
+
+    // Exact args succeed once
+    const exact = await policies.verifyAndConsumeApproval({
+      sessionId: 'ses_policy_1',
+      tool: 'sandbox_exec',
+      args: { command: 'npm test' },
+    })
+    assert.equal(exact.ok, true)
+
+    // Double consumption fails
+    const second = await policies.verifyAndConsumeApproval({
+      sessionId: 'ses_policy_1',
+      tool: 'sandbox_exec',
+      args: { command: 'npm test' },
+    })
+    assert.equal(second.ok, false)
+
+    // Rejected approval fails
+    const rejReq = await policies.createApprovalRequest({
+      runId: 'run_2',
+      sessionId: 'ses_policy_2',
+      agent: 'agent',
+      tool: 'sandbox_exec',
+      args: { command: 'echo ok' },
+      riskLevel: 'high',
+      reason: 'Rejection check',
+    })
+    await policies.decideApproval(rejReq.id, 'rejected', 'operator', 'Denied')
+    const rejCheck = await policies.verifyAndConsumeApproval({
+      sessionId: 'ses_policy_2',
+      tool: 'sandbox_exec',
+      args: { command: 'echo ok' },
+    })
+    assert.equal(rejCheck.ok, false)
+
+    // Expired approved grant fails
+    const { readFile, writeFile } = await import('node:fs/promises')
+    const expReq = await policies.createApprovalRequest({
+      runId: 'run_3',
+      sessionId: 'ses_policy_3',
+      agent: 'agent',
+      tool: 'sandbox_exec',
+      args: { command: 'echo ttl' },
+      riskLevel: 'high',
+      reason: 'TTL check',
+    })
+    await policies.decideApproval(expReq.id, 'approved', 'operator')
+    const approvalsPath = join(tempRoot, 'approvals.json')
+    const rawApprovals = JSON.parse(await readFile(approvalsPath, 'utf8')) as {
+      version: number
+      approvals: Array<{ id: string; expiresAt: string }>
+    }
+    const targetExp = rawApprovals.approvals.find((a) => a.id === expReq.id)
+    assert.ok(targetExp)
+    targetExp.expiresAt = new Date(Date.now() - 5_000).toISOString()
+    await writeFile(approvalsPath, JSON.stringify(rawApprovals, null, 2))
+
+    const expCheck = await policies.verifyAndConsumeApproval({
+      approvalId: expReq.id,
+      sessionId: 'ses_policy_3',
+      tool: 'sandbox_exec',
+      args: { command: 'echo ttl' },
+    })
+    assert.equal(expCheck.ok, false)
+  }
+
+  // 3. RunStore explicit transitions & idempotency
+  {
+    const runs = new RunStore(join(tempRoot, 'runs.json'))
+    await runs.init()
+
+    const first = await runs.create({
+      idempotencyKey: 'idem-abc',
+      sessionId: 'ses_run_1',
+      title: 'Test scenario',
+      prompt: 'Verify files',
+    })
+    assert.equal(first.created, true)
+    assert.equal(first.run.status, 'queued')
+
+    const dup = await runs.create({
+      idempotencyKey: 'idem-abc',
+      sessionId: 'ses_run_2',
+      title: 'Duplicate',
+      prompt: 'Verify files',
+    })
+    assert.equal(dup.created, false)
+    assert.equal(dup.run.id, first.run.id)
+
+    await runs.transition(first.run.id, 'running')
+    await runs.transition(first.run.id, 'succeeded', { finalOutput: 'done' })
+    await assert.rejects(() => runs.transition(first.run.id, 'running'))
+  }
+}
+
 async function runTests(): Promise<void> {
   const tempRoot = await mkdtemp(join(tmpdir(), 'mcp-aio-test-'))
   try {
-    // 1. SkillStore versioning, diffing & auditable rollback
-    {
-      const skills = new SkillStore(join(tempRoot, 'skills-only'))
-      await skills.init()
-      const v1 = await skills.save({
-        name: 'deploy-check',
-        description: 'Initial deploy checklist',
-        instructions: 'line1\nline2',
-        overwrite: true,
-        author: 'tester',
-        reason: 'initial',
-      })
-      assert.equal(v1.version.versionId, 'v1')
-
-      const v2 = await skills.save({
-        name: 'deploy-check',
-        description: 'Updated deploy checklist',
-        instructions: 'line1\nline2-edited\nline3',
-        overwrite: true,
-        author: 'tester',
-        reason: 'improved checks',
-      })
-      assert.equal(v2.version.versionId, 'v2')
-
-      const diff = await skills.diffVersions('deploy-check', 'v1', 'v2')
-      assert.ok(diff)
-      assert.ok(diff.addedLines >= 1)
-      assert.ok(diff.removedLines >= 1)
-      assert.equal(diff.descriptionChanged, true)
-
-      const rolled = await skills.rollback('deploy-check', 'v1', 'operator')
-      assert.equal(rolled.version.versionId, 'v3')
-      assert.equal(rolled.record.instructions.trim(), 'line1\nline2')
-      const versions = await skills.listVersions('deploy-check')
-      assert.equal(versions.length, 3)
-    }
-
-    // 2. PolicyStore paramsHash binding, single consumption & expiry
-    {
-      const policies = new PolicyStore(join(tempRoot, 'policies.json'), join(tempRoot, 'approvals.json'))
-      await policies.init()
-
-      const evalShell = await policies.evaluateToolCall('sandbox_exec', {
-        command: 'npm test',
-      })
-      assert.equal(evalShell.action, 'require_approval')
-
-      const req = await policies.createApprovalRequest({
-        runId: 'run_1',
-        sessionId: 'ses_policy_1',
-        agent: 'agent',
-        tool: 'sandbox_exec',
-        args: { command: 'npm test' },
-        riskLevel: 'high',
-        reason: 'Shell execution requires consent',
-      })
-      await policies.decideApproval(req.id, 'approved', 'operator')
-
-      // Mutated args must fail even with same session and tool
-      const mutated = await policies.verifyAndConsumeApproval({
-        sessionId: 'ses_policy_1',
-        tool: 'sandbox_exec',
-        args: { command: 'rm -rf /tmp/x' },
-      })
-      assert.equal(mutated.ok, false)
-
-      // Exact args succeed once
-      const exact = await policies.verifyAndConsumeApproval({
-        sessionId: 'ses_policy_1',
-        tool: 'sandbox_exec',
-        args: { command: 'npm test' },
-      })
-      assert.equal(exact.ok, true)
-
-      // Double consumption fails
-      const second = await policies.verifyAndConsumeApproval({
-        sessionId: 'ses_policy_1',
-        tool: 'sandbox_exec',
-        args: { command: 'npm test' },
-      })
-      assert.equal(second.ok, false)
-
-      // Rejected approval fails
-      const rejReq = await policies.createApprovalRequest({
-        runId: 'run_2',
-        sessionId: 'ses_policy_2',
-        agent: 'agent',
-        tool: 'sandbox_exec',
-        args: { command: 'echo ok' },
-        riskLevel: 'high',
-        reason: 'Rejection check',
-      })
-      await policies.decideApproval(rejReq.id, 'rejected', 'operator', 'Denied')
-      const rejCheck = await policies.verifyAndConsumeApproval({
-        sessionId: 'ses_policy_2',
-        tool: 'sandbox_exec',
-        args: { command: 'echo ok' },
-      })
-      assert.equal(rejCheck.ok, false)
-
-      // Expired approved grant fails
-      const { readFile, writeFile } = await import('node:fs/promises')
-      const expReq = await policies.createApprovalRequest({
-        runId: 'run_3',
-        sessionId: 'ses_policy_3',
-        agent: 'agent',
-        tool: 'sandbox_exec',
-        args: { command: 'echo ttl' },
-        riskLevel: 'high',
-        reason: 'TTL check',
-      })
-      await policies.decideApproval(expReq.id, 'approved', 'operator')
-      const approvalsPath = join(tempRoot, 'approvals.json')
-      const rawApprovals = JSON.parse(await readFile(approvalsPath, 'utf8')) as {
-        version: number
-        approvals: Array<{ id: string; expiresAt: string }>
-      }
-      const targetExp = rawApprovals.approvals.find((a) => a.id === expReq.id)
-      assert.ok(targetExp)
-      targetExp.expiresAt = new Date(Date.now() - 5_000).toISOString()
-      await writeFile(approvalsPath, JSON.stringify(rawApprovals, null, 2))
-
-      const expCheck = await policies.verifyAndConsumeApproval({
-        approvalId: expReq.id,
-        sessionId: 'ses_policy_3',
-        tool: 'sandbox_exec',
-        args: { command: 'echo ttl' },
-      })
-      assert.equal(expCheck.ok, false)
-    }
-
-    // 3. RunStore explicit transitions & idempotency
-    {
-      const runs = new RunStore(join(tempRoot, 'runs.json'))
-      await runs.init()
-
-      const first = await runs.create({
-        idempotencyKey: 'idem-abc',
-        sessionId: 'ses_run_1',
-        title: 'Test scenario',
-        prompt: 'Verify files',
-      })
-      assert.equal(first.created, true)
-      assert.equal(first.run.status, 'queued')
-
-      const dup = await runs.create({
-        idempotencyKey: 'idem-abc',
-        sessionId: 'ses_run_2',
-        title: 'Duplicate',
-        prompt: 'Verify files',
-      })
-      assert.equal(dup.created, false)
-      assert.equal(dup.run.id, first.run.id)
-
-      await runs.transition(first.run.id, 'running')
-      await runs.transition(first.run.id, 'succeeded', { finalOutput: 'done' })
-      await assert.rejects(() => runs.transition(first.run.id, 'running'))
-    }
+    await testStoreContracts(tempRoot)
 
     // 4. ReflectionStore evidence gating
     {
@@ -7024,6 +7028,27 @@ async function runTests(): Promise<void> {
         assert.equal(cmParsed.result.doubled, 84)
         assert.ok(cmParsed.result.foundCount >= 1)
         assert.ok(cmParsed.logs.some((l) => l.includes('chaining memory tools')))
+
+        const limited = await callMcpRpc('/mcp?profile=gateway&session=gw_s17_cm', sessionToken, 'tools/call', {
+          name: 'code_mode_exec',
+          arguments: {
+            maxCalls: 1,
+            code: `
+              const read = () => mcp.call('memory_get', { key: 'gw/cm/num' });
+              const [first, second] = await Promise.allSettled([read(), read()]);
+              const page = mcp.search('memory', { limit: 1 });
+              return { first: first.status, error: String(second.reason), total: page.total, size: page.matches.length };
+            `,
+          },
+        })
+        const limitedResult = limited.body.result as { content: Array<{ text: string }> }
+        const budget = JSON.parse(limitedResult.content[0].text)
+        assert.equal(budget.callsCount, 1)
+        assert.equal(budget.result.first, 'fulfilled')
+        assert.match(budget.result.error, /CODE_MODE_MAX_CALLS/)
+        assert.equal(budget.result.size, 1)
+        assert.ok(budget.result.total > 1)
+        assert.equal(budget.result.total, cmParsed.result.foundCount)
 
         // Zero-I/O security check: process access must be blocked
         const cmEscape = await callMcpRpc('/mcp?profile=gateway&session=gw_s17_cm', sessionToken, 'tools/call', {
@@ -19522,8 +19547,8 @@ async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
       ['handover_save', { title: 'p3 handover', summary: 'done and next' }],
       ['handover_list', {}],
       ['handover_read', { id: 'PLACEHOLDER' }],
-      ['fs_write', { path: 'p3/note.txt', content: 'hello' }],
-      ['fs_list', { path: 'p3' }],
+      ['fs_write', { scope: 'sandbox', path: 'p3/note.txt', content: 'hello' }],
+      ['fs_list', { scope: 'sandbox', path: 'p3' }],
       ['process_list', {}],
       ['sandbox_info', {}],
     ]
@@ -20379,14 +20404,26 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
     assert.equal((failedDone.result as Record<string, any>).isError, true)
 
     // (6) Cancel before the handler starts leaves no side effect.
-    const markerTask = await mcp.call(
-      'sandbox_exec',
-      { command: 'node -e "setTimeout(()=>require(\'fs\').writeFileSync(\'p5-marker.txt\',\'x\'),1200)"', scope: 'sandbox' },
-      true,
-    )
-    assert.equal(markerTask.result.resultType, 'task')
-    const cancelled = await mcp.taskRequest('tasks/cancel', { taskId: markerTask.result.taskId })
-    assert.equal(cancelled.error, undefined)
+    // Hold admission until the HTTP cancellation completes, even on a busy host.
+    const jobs = main.stores.taskJobs
+    const originalRun = jobs.run
+    const pending: Array<() => void> = []
+    jobs.run = (id, runner) => pending.push(() => originalRun.call(jobs, id, runner, 0))
+    let markerTask: Awaited<ReturnType<typeof mcp.call>>
+    try {
+      markerTask = await mcp.call(
+        'sandbox_exec',
+        { command: 'node -e "require(\'fs\').writeFileSync(\'p5-marker.txt\',\'x\')"', scope: 'sandbox' },
+        true,
+      )
+      assert.equal(markerTask.result.resultType, 'task')
+      assert.equal(pending.length, 1)
+      const cancelled = await mcp.taskRequest('tasks/cancel', { taskId: markerTask.result.taskId })
+      assert.equal(cancelled.error, undefined)
+    } finally {
+      jobs.run = originalRun
+    }
+    pending[0]!()
     const afterCancel = await mcp.taskRequest('tasks/get', { taskId: markerTask.result.taskId })
     assert.equal(afterCancel.result.status, 'cancelled')
     await new Promise((resolve) => setTimeout(resolve, 2_000))

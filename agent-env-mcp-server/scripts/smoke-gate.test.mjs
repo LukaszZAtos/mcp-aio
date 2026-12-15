@@ -28,6 +28,8 @@ function runSuite(env) {
     timeout: 120_000,
     env: {
       ...process.env,
+      // The deliberately missing server never needs a prepack rebuild.
+      npm_config_ignore_scripts: 'true',
       AGENT_ENV_MCP_BIN: '/nonexistent/agent-env-smoke/dist/index.js',
       AGENT_ENV_BROWSER: '/usr/bin/chromium',
       SMOKE_REQUIRE_REAL_BROWSER: '',

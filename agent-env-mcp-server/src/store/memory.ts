@@ -153,12 +153,30 @@ export class MemoryStore {
     return records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
+  // Keep the actual filename when a collision survives deletion of the base note.
+  private async locate(key: string) {
+    const base = this.fileFor(key)
+    const direct = await this.readFile(base)
+    if (direct?.key === key) return { path: base, record: direct }
+    const paths = (await readdir(this.dir)).filter(name => name.endsWith('.json'))
+      .map(name => join(this.dir, name)).filter(path => path !== base)
+    const matches = await mapLimit(paths, 32, async path => {
+      const record = await this.readFile(path)
+      return record?.key === key ? { path, record } : null
+    })
+    const found = matches.find(match => match !== null)
+    if (found) return found
+    if (!direct) return { path: base, record: null }
+    // '+' cannot occur in a slug, so another key cannot claim this as its base.
+    const stem = slugify(key, 'memory') + '+' + shortHash(key)
+    let path = join(this.dir, stem + '.json')
+    for (let i = 1; await this.readFile(path); i++) path = join(this.dir, stem + '+' + i + '.json')
+    return { path, record: null }
+  }
+
   async get(key: string): Promise<MemoryRecord | null> {
-    const direct = await this.readFile(this.fileFor(key))
-    if (direct && direct.key === key) return direct
-    // Slug collisions: fall back to an exact scan.
-    const all = await this.list()
-    return all.find((record) => record.key === key) ?? null
+    await this.init()
+    return (await this.locate(key)).record
   }
 
   async set(
@@ -170,8 +188,8 @@ export class MemoryStore {
   ): Promise<MemoryRecord> {
     await this.init()
     const author = context?.author.trim() || null
-    return withLock(join(this.dir, '.locks'), `note-${slugify(key, 'memory')}-${shortHash(key)}`, async () => {
-      const existing = await this.get(key)
+    return withLock(join(this.dir, '.locks'), `note-${slugify(key, 'memory')}`, async () => {
+      const { path, record: existing } = await this.locate(key)
       const now = new Date().toISOString()
       const nextValue = mode === 'append' && existing ? `${existing.value}\n${value}` : value
       const record: MemoryRecord = {
@@ -184,33 +202,19 @@ export class MemoryStore {
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       }
-      // A key whose slug collides with another key gets a hashed suffix.
-      const base = this.fileFor(key)
-      const occupant = await this.readFile(base)
-      const path = occupant && occupant.key !== key ? join(this.dir, `${slugify(key, 'memory')}-${shortHash(key)}.json`) : base
       await writeFileAtomic(path, `${JSON.stringify(record, null, 2)}\n`)
       return record
     })
   }
 
   async delete(key: string): Promise<boolean> {
-    const path = this.fileFor(key)
-    const direct = await this.readFile(path)
-    if (direct && direct.key === key) {
+    await this.init()
+    return withLock(join(this.dir, '.locks'), `note-${slugify(key, 'memory')}`, async () => {
+      const { path, record } = await this.locate(key)
+      if (!record) return false
       await removeTree(path)
       return true
-    }
-    const collided = join(this.dir, `${slugify(key, 'memory')}-${shortHash(key)}.json`)
-    const record = await this.readFile(collided)
-    if (record && record.key === key) {
-      await removeTree(collided)
-      return true
-    }
-    const found = await this.get(key)
-    if (!found) return false
-    const actual = this.fileFor(found.key)
-    await removeTree(actual)
-    return true
+    })
   }
 
   /**
@@ -300,12 +304,9 @@ export class MemoryStore {
   /** One note from an archive, written the same way memory_set writes it. */
   async importRecord(record: MemoryRecord, options: { overwrite: boolean }): Promise<'imported' | 'skipped' | 'overwritten'> {
     await this.init()
-    const existing = await this.get(record.key)
-    if (existing && !options.overwrite) return 'skipped'
-    return withLock(join(this.dir, '.locks'), `note-${slugify(record.key, 'memory')}-${shortHash(record.key)}`, async () => {
-      const base = this.fileFor(record.key)
-      const occupant = await this.readFile(base)
-      const path = occupant && occupant.key !== record.key ? join(this.dir, `${slugify(record.key, 'memory')}-${shortHash(record.key)}.json`) : base
+    return withLock(join(this.dir, '.locks'), `note-${slugify(record.key, 'memory')}`, async () => {
+      const { path, record: existing } = await this.locate(record.key)
+      if (existing && !options.overwrite) return 'skipped'
       await writeFileAtomic(path, `${JSON.stringify(record, null, 2)}\n`)
       return existing ? 'overwritten' : 'imported'
     })
