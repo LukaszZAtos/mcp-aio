@@ -2,6 +2,7 @@ import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 
 import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
+import { emitOtelSpan, type OtelConfig } from './otel.js'
 import { redactText } from './redact.js'
 import { runWithResilienceMeta } from './resilience.js'
 import { writeLog } from './structured-log.js'
@@ -105,6 +106,7 @@ export function wrapToolHandlerWithTracing(
   secrets?: SecretStore,
   requestLevel: string | null = null,
   requestIsModern = false,
+  otel?: OtelConfig,
 ): (...callArgs: unknown[]) => Promise<unknown> {
   return async (...callArgs: unknown[]) => {
     const ctx = callArgs[1] as ServerContext | undefined
@@ -139,10 +141,13 @@ export function wrapToolHandlerWithTracing(
           .map((c) => c.text!)
           .join('\n')
         const outputChars = text.length
+        const outputBytes = Buffer.byteLength(text, 'utf8')
         const tokens = Math.max(1, Math.ceil((argsText.length + outputChars) / 4))
         const isError = Boolean(result?.isError)
+        const ended = Date.now()
+        const errorText = isError ? redactText(text.slice(0, 500), extraSecrets) : undefined
 
-        traces.record({
+        const event = traces.record({
           sessionId,
           agent,
           kind: 'tool',
@@ -150,12 +155,31 @@ export function wrapToolHandlerWithTracing(
           status: isError ? 'error' : 'ok',
           durationMs,
           args: argsText,
-          error: isError ? redactText(text.slice(0, 500), extraSecrets) : undefined,
+          error: errorText,
           outputChars,
+          outputBytes,
           tokens,
           traceId: trace.traceId,
           ...(Object.keys(resilienceMeta).length > 0 ? { meta: resilienceMeta } : {}),
         })
+        if (otel?.enabled) {
+          void emitOtelSpan(
+            {
+              traceId: trace.traceId,
+              tool: name,
+              startedAtMs: started,
+              endedAtMs: ended,
+              durationMs,
+              status: event.status,
+              outputBytes,
+              outputChars,
+              sessionId,
+              agent,
+              error: errorText,
+            },
+            otel,
+          )
+        }
         writeLog({
           level: isError ? 'error' : 'info',
           msg: 'tool_call',
@@ -175,8 +199,10 @@ export function wrapToolHandlerWithTracing(
         return result
       } catch (error) {
         const durationMs = Date.now() - started
+        const ended = Date.now()
         const msg = redactText(error instanceof Error ? error.message : String(error), extraSecrets)
-        traces.record({
+        const outputBytes = Buffer.byteLength(msg, 'utf8')
+        const event = traces.record({
           sessionId,
           agent,
           kind: 'tool',
@@ -186,10 +212,29 @@ export function wrapToolHandlerWithTracing(
           args: argsText,
           error: msg.slice(0, 500),
           outputChars: msg.length,
+          outputBytes,
           tokens: Math.max(1, Math.ceil((argsText.length + msg.length) / 4)),
           traceId: trace.traceId,
           ...(Object.keys(resilienceMeta).length > 0 ? { meta: resilienceMeta } : {}),
         })
+        if (otel?.enabled) {
+          void emitOtelSpan(
+            {
+              traceId: trace.traceId,
+              tool: name,
+              startedAtMs: started,
+              endedAtMs: ended,
+              durationMs,
+              status: 'error',
+              outputBytes,
+              outputChars: msg.length,
+              sessionId,
+              agent,
+              error: msg.slice(0, 500),
+            },
+            otel,
+          )
+        }
         writeLog({
           level: 'error',
           msg: `tool_error: ${msg}`,
@@ -214,6 +259,7 @@ export function installToolTracing(
   secrets?: SecretStore,
   requestLevel: string | null = null,
   requestIsModern = false,
+  otel?: OtelConfig,
 ): void {
   const target = server as unknown as PatchableServer
   const original = target.registerTool.bind(server)
@@ -228,6 +274,7 @@ export function installToolTracing(
       secrets,
       requestLevel,
       requestIsModern,
+      otel,
     )
     return original(name, toolConfig, wrapped)
   }

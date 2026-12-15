@@ -140,6 +140,10 @@ export interface Config {
   maxOutputChars: number
   allowUnsafeCommands: boolean
   traceRetention: number
+  otelEnabled: boolean
+  otelEndpoint: string
+  otelServiceName: string
+  otelTimeoutMs: number
   dockerBin: string
   dockerTimeoutMs: number
   publicHost: string
@@ -279,6 +283,10 @@ export const config: Config = {
   maxOutputChars: intEnv('AGENT_ENV_MAX_OUTPUT_CHARS', 24_000),
   allowUnsafeCommands: boolEnv('AGENT_ENV_ALLOW_UNSAFE_COMMANDS', false),
   traceRetention: intEnv('AGENT_ENV_TRACE_RETENTION', 4000),
+  otelEnabled: boolEnv('AGENT_ENV_OTEL', false),
+  otelEndpoint: process.env.AGENT_ENV_OTEL_ENDPOINT?.trim() || 'http://127.0.0.1:4318/v1/traces',
+  otelServiceName: process.env.AGENT_ENV_OTEL_SERVICE_NAME?.trim() || 'mcp-aio',
+  otelTimeoutMs: intEnv('AGENT_ENV_OTEL_TIMEOUT_MS', 1_000),
   dockerBin: process.env.AGENT_ENV_DOCKER?.trim() || 'docker',
   dockerTimeoutMs: intEnv('AGENT_ENV_DOCKER_TIMEOUT_MS', 45_000),
   publicHost: process.env.AGENT_ENV_PUBLIC_HOST?.trim() || '127.0.0.1',

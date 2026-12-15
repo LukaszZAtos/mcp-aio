@@ -141,18 +141,50 @@ const isolatedCell = z.object({
  * only shape in which a trimmed result ever arrives: the full payload is in the
  * artifact the notice names, so no client is handed a cut JSON string.
  */
-export const trimNotice = z.object({
-  trimmed: z.literal(true),
-  reason: z.string(),
-  artifactId: z.string(),
-  resourceUri: z.string(),
-  totalChars: z.number(),
-  inlineBudgetChars: z.number(),
-  nextActions: z.object({
-    readLines: z.string(),
-    search: z.string(),
-  }),
-})
+export const trimNotice = z
+  .object({
+    trimmed: z.literal(true),
+    reason: z.string(),
+    artifactId: z.string(),
+    resourceUri: z.string(),
+    totalChars: z.number(),
+    inlineBudgetChars: z.number(),
+    nextActions: z.object({
+      readLines: z.string(),
+      search: z.string(),
+    }),
+  })
+  .passthrough()
+
+/**
+ * R8d: every read-only tool returns a JSON object (okJson or the trim notice),
+ * so this open-object schema is the truthful contract for the read-only tools
+ * that do not need a hand-written record shape. It invents no fields; the named
+ * optional keys are the envelope keys that can appear on any tool result, and
+ * additional properties stay open for the tool's own payload.
+ */
+export const readOnlyResultSchema = z
+  .object({
+    ok: z.unknown().optional(),
+    count: z.unknown().optional(),
+    trimmed: z.literal(true).optional(),
+    _untrustedContent: z
+      .object({
+        dataOnly: z.literal(true),
+        source: z.string(),
+        notice: z.string(),
+        hash: z.string().optional(),
+        contentHash: z.string().optional(),
+        hashAlgorithm: z.string().optional(),
+        fetchedAt: z.string().optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .catchall(z.unknown())
+  .describe(
+    'Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.',
+  )
 
 /** The tool name -> the fields of its result. One entry per structured tool. */
 export const OUTPUT_SHAPES = {

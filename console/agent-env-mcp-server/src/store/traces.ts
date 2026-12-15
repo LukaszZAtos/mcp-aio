@@ -16,6 +16,8 @@ export interface TraceEvent {
   args?: string
   error?: string
   outputChars?: number
+  /** UTF-8 byte size of the text result (R8d OTel span attribute). */
+  outputBytes?: number
   tokens?: number
   /** The 32 hex trace id this call ran under (roadmap P7). */
   traceId?: string
@@ -136,6 +138,7 @@ export class TraceStore {
       ...(input.args !== undefined ? { args: input.args } : {}),
       ...(input.error !== undefined ? { error: input.error } : {}),
       ...(input.outputChars !== undefined ? { outputChars: input.outputChars } : {}),
+      ...(input.outputBytes !== undefined ? { outputBytes: input.outputBytes } : {}),
       ...(input.tokens !== undefined ? { tokens: input.tokens } : {}),
       ...(input.traceId !== undefined ? { traceId: input.traceId } : {}),
       ...(input.meta !== undefined ? { meta: input.meta } : {}),

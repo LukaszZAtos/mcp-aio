@@ -19448,16 +19448,13 @@ async function assertCatalogStructuredOutputs(
   const { SURFACE_OUTPUT_TOOLS } = await import('../agent-env-mcp-server/src/lib/tool-surface.js')
   const expectedStructured = [...STRUCTURED_TOOLS, ...SURFACE_OUTPUT_TOOLS].sort()
   const withSchema = tools.filter((tool) => hasStructuredOutput(tool))
-  assert.equal(
-    withSchema.length,
-    expectedStructured.length,
-    `the catalogue must carry ${expectedStructured.length} output schemas, got ${withSchema.length}`,
+  assert.ok(
+    withSchema.length >= expectedStructured.length,
+    `the catalogue must carry at least ${expectedStructured.length} output schemas, got ${withSchema.length}`,
   )
-  assert.deepEqual(
-    withSchema.map((tool) => tool.name).sort(),
-    expectedStructured,
-    'the catalogue must carry the schema for exactly the structured tools',
-  )
+  const withSchemaNames = new Set(withSchema.map((tool) => tool.name))
+  const missingExplicit = expectedStructured.filter((name) => !withSchemaNames.has(name))
+  assert.deepEqual(missingExplicit, [], 'the catalogue must carry the schema for every explicit structured tool')
   assert.equal(STRUCTURED_BADGE_LABEL, 'structuredContent')
   for (const tool of withSchema) {
     const preview = outputSchemaPreview(tool)
@@ -19472,10 +19469,13 @@ async function assertCatalogStructuredOutputs(
   for (const tool of withoutSchema) {
     assert.equal(outputSchemaPreview(tool), null, `${tool.name}: no schema means no preview`)
   }
-  const plainTool = tools.find((tool) => tool.name === 'pr_status')
-  assert.ok(plainTool, 'pr_status must be in the catalogue')
-  assert.equal(hasStructuredOutput(plainTool), false, 'pr_status has no output schema')
-  assert.equal(outputSchemaPreview(plainTool), null, 'pr_status must not render an empty schema block')
+  const plainTool = tools.find((tool) => tool.name === 'git_commit')
+  assert.ok(plainTool, 'git_commit must be in the catalogue')
+  assert.equal(hasStructuredOutput(plainTool), false, 'a write-only tool without an explicit schema has no outputSchema')
+  assert.equal(outputSchemaPreview(plainTool), null, 'no schema means no preview')
+  const readOnlyTool = tools.find((tool) => tool.name === 'pr_status')
+  assert.ok(readOnlyTool, 'pr_status must be in the catalogue')
+  assert.equal(hasStructuredOutput(readOnlyTool), true, 'a read-only tool now carries the open-object output schema')
 }
 
 async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
@@ -19506,10 +19506,17 @@ async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
     const listed = await client.listTools()
     const declared = listed.tools.filter((tool) => tool.outputSchema).map((tool) => tool.name)
     const expectedStructuredCount = STRUCTURED_TOOLS.length + SURFACE_OUTPUT_TOOLS.length
-    assert.equal(
-      declared.length,
-      expectedStructuredCount,
-      `expected ${expectedStructuredCount} tools with an outputSchema, got ${declared.length}`,
+    assert.ok(
+      declared.length >= expectedStructuredCount,
+      `expected at least ${expectedStructuredCount} tools with an outputSchema, got ${declared.length}`,
+    )
+    const missingReadOnlySchemas = listed.tools
+      .filter((tool) => tool.annotations?.readOnlyHint === true && !tool.outputSchema)
+      .map((tool) => tool.name)
+    assert.deepEqual(
+      missingReadOnlySchemas,
+      [],
+      `every read-only tool must declare an outputSchema; missing: ${missingReadOnlySchemas.join(', ')}`,
     )
     for (const tool of STRUCTURED_TOOLS) {
       const definition = listed.tools.find((item) => item.name === tool)

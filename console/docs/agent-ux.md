@@ -122,3 +122,66 @@ npx tsx scripts/agent-ux-eval.mts
 npx tsx scripts/agent-ux-scale.mts
 npx tsx scripts/agent-ux-snapshot.mts
 ```
+
+# Kształt wyników narzędzi MCP-AIO (R8d)
+
+Ten dokument opisuje kontrakt wyniku, który widzi agent i operator. Szczegóły
+schematów są w `console/agent-env-mcp-server/src/lib/output-schemas.ts`, a
+etykiety treści zewnętrznej w `console/agent-env-mcp-server/src/lib/untrusted.ts`.
+
+## Tekst i `structuredContent`
+
+Narzędzia zwracają treść w bloku `content` typu `text` (fallback dla klientów,
+którzy nie czytają struktury). Gdy wynik jest obiektem JSON, `okJson` dodaje
+`structuredContent` z tym samym obiektem, a tekst pozostaje jego czytelną
+serializacją. Jeśli narzędzie czytające zwróci samo JSON w tekście, wrapper
+serwera przenosi ten obiekt do `structuredContent`; zwykły tekst dostaje
+kopertę `{ "text": "..." }`, a tekst nadal zostaje w `content`.
+
+Błędy mają jeden kształt: `isError: true` i tekst
+`{ "ok": false, "code": "...", "message": "...", "hint": "..." }`; wynik błędu
+nie niesie `structuredContent`.
+
+## `outputSchema`
+
+Każde narzędzie tylko czytające (`annotations.readOnlyHint: true`) deklaruje
+`outputSchema`. Narzędzia z ręcznie opisanymi rekordami korzystają z shape'ów w
+`console/agent-env-mcp-server/src/lib/output-schemas.ts` i
+`console/agent-env-mcp-server/src/lib/tool-surface.ts`. Pozostałe narzędzia
+czytające dostają prawdziwy schemat otwartego obiektu: wymienia tylko
+wspólne klucze koperty (`ok`, `count`, `trimmed`, `_untrustedContent`) jako
+opcjonalne i pozwala na dowolne pola wyniku narzędzia, więc nie wymyśla pól,
+których narzędzie nie zwraca. SDK MCP waliduje `structuredContent` względem
+`outputSchema` przy każdym wywołaniu, a test
+`console/tests/r8d-output-otel.test.ts` sprawdza pokrycie i zgodność wyników.
+Narzędzia zapisujące mogą nie mieć `outputSchema`; te, które mają, walidują się
+tak samo.
+
+## Obcięty wynik (`trimNotice`)
+
+Gdy odpowiedź nie mieści się w budżecie inline, Context Guard podmienia
+`structuredContent` na `trimNotice`: `trimmed: true`, `reason`, `artifactId`,
+`resourceUri`, `totalChars`, `inlineBudgetChars` i `nextActions` (`readLines`,
+`search`). Pełna treść jest w artefakcie, a tekst wskazuje, jak go doczytać.
+
+## Treść zewnętrzna (`_untrustedContent`)
+
+Wyniki z plików, sieci, poczty, przeglądarki, wyszukiwarki i mostków MCP są
+czyszczone z ukrytych znaków i neutralizowane, a następnie dostają znacznik
+`_untrustedContent` (w JSON tekstu i w `structuredContent`):
+
+- `dataOnly: true`, `source`, `notice` — bez zmian z R5 części 2,
+- `hash` i `contentHash` (ten sam skrót SHA-256 treści źródłowej),
+  `hashAlgorithm: "sha256"`,
+- `fetchedAt` — czas pobrania w ISO 8601.
+
+Dzięki temu dwa wyniki tego samego źródła można porównać po `hash`, a czas
+pobrania pokazuje, kiedy dane przyszły. Pola istniejące zachowują swoje nazwy i
+znaczenie; nowe są tylko dodawane.
+
+## Obserwowalność
+
+Każde wywołanie narzędzia zapisuje zdarzenie w `TraceStore` (`tool`, `status`,
+`durationMs`, `outputChars`, `outputBytes`, `traceId`) i może wysłać jeden span
+OTLP/HTTP, gdy włączysz `AGENT_ENV_OTEL=1`. Konfigurację i atrybuty spana opisuje
+sekcja „OpenTelemetry (R8d)” w `console/docs/operator-runbook.md`.

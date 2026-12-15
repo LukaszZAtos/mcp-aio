@@ -12,6 +12,36 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.67 - 2026-12-15
+
+### Predictable tool results and optional OpenTelemetry export (R8d)
+
+Every read-only tool now declares an `outputSchema` that matches what the tool
+returns. The 43 hand-written schemas stay as they were; the remaining read-only
+tools get a truthful open-object schema that lists only optional envelope keys
+(`ok`, `count`, `trimmed`, `_untrustedContent`) and allows the tool's own
+fields, with no invented fields. The MCP SDK validates `structuredContent`
+against the schema on every call, and `console/tests/r8d-output-otel.test.ts`
+(part of `npm test`) checks coverage, validates the successful read-only results
+against their schemas, and keeps the text block as the fallback. The wrapper now
+turns a JSON text result into `structuredContent` and gives plain text a
+`{ text }` envelope; error results still carry no structuredContent.
+
+The untrusted-content marker from R5 part 2 keeps `dataOnly`, `source` and
+`notice`, and adds `hash` / `contentHash` (SHA-256 of the source text),
+`hashAlgorithm` and `fetchedAt` (ISO 8601). Existing fields are unchanged; only
+new fields are added.
+
+Optional OpenTelemetry export over OTLP/HTTP JSON lives in
+`console/agent-env-mcp-server/src/lib/otel.ts`: set `AGENT_ENV_OTEL=1` and
+`AGENT_ENV_OTEL_ENDPOINT` (default `http://127.0.0.1:4318/v1/traces`). One span
+per tool call carries the tool name, start/end time, status and output bytes and
+uses the same `traceId` as the TraceStore event; the event also stores
+`outputBytes`. No new dependency is used (fetch only), a failed export only logs
+a warning, and with OTel off there is no request or timer. The operator runbook
+has the configuration and exit details, and `console/docs/agent-ux.md` describes
+the result shape. No locale files changed.
+
 ## 0.1.66 - 2026-12-15
 
 ### Task and handover continuity after a server restart (R8a)

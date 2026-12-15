@@ -2,6 +2,32 @@ import { demoMode, stripSeedEntries } from './demo.js'
 import { MESSAGES } from './messages.js'
 import { redactMessage, redactText } from './redact.js'
 
+export function attachStructuredContent<
+  T extends {
+    isError?: boolean
+    content?: Array<{ type?: string; text?: string }>
+    structuredContent?: Record<string, unknown>
+  },
+>(result: T | undefined): T | undefined {
+  if (!result || typeof result !== 'object' || result.isError || result.structuredContent !== undefined) {
+    return result
+  }
+  const text = (result.content ?? [])
+    .filter((block) => block.type === 'text' && typeof block.text === 'string')
+    .map((block) => block.text as string)
+    .join('\n')
+  if (!text) return result
+  try {
+    const parsed = JSON.parse(text) as unknown
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { ...result, structuredContent: parsed as Record<string, unknown> }
+    }
+  } catch {
+    // Plain text still gets a structured envelope below; the text stays intact.
+  }
+  return { ...result, structuredContent: { text } }
+}
+
 export interface ToolTextResult {
   [key: string]: unknown
   isError?: boolean

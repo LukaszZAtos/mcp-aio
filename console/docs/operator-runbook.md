@@ -2432,11 +2432,46 @@ a wyczyszczenie pola przywraca pełną listę. API:
 `GET /api/traces?traceId=<32 hex>` zwraca tylko wpisy tego śladu (scope
 `traces:read`). Copy jest w PL/EN/DE.
 
-### OpenTelemetry
+### OpenTelemetry (R8d)
 
-Repozytorium nie zawiera SDK OpenTelemetry, więc nie dodano eksportera OTLP.
-Format linii stderr jest gotowym strumieniem dla kolektora: `traceId` w każdej
-linii wiąże log z resztą śladu.
+Eksport OTLP/HTTP JSON jest opcjonalny i wbudowany w
+`console/agent-env-mcp-server/src/lib/otel.ts`. Nie wymaga SDK ani nowej
+zależności: span jest budowany z tego samego zdarzenia, które trafia do
+`TraceStore`, i wysyłany przez `fetch`.
+
+Włącznik i konfiguracja:
+
+- `AGENT_ENV_OTEL=1` — włącza eksport (domyślnie wyłączony: brak `fetch`, brak
+  timera i zero narzutu na wywołanie),
+- `AGENT_ENV_OTEL_ENDPOINT` — endpoint kolektora OTLP/HTTP, domyślnie
+  `http://127.0.0.1:4318/v1/traces`; można podać pełny adres `/v1/traces` albo
+  bazę, wtedy serwer dopisze `/v1/traces`,
+- `AGENT_ENV_OTEL_SERVICE_NAME` — nazwa usługi w `service.name`, domyślnie
+  `mcp-aio`,
+- `AGENT_ENV_OTEL_TIMEOUT_MS` — limit czasu pojedynczego eksportu, domyślnie
+  1000 ms.
+
+Każde wywołanie narzędzia, po zapisie zdarzenia w `TraceStore`, wysyła jeden
+span OTLP: nazwa `tools/call <nazwa narzędzia>`, czas startu i końca, status
+(`ok`/`error` -> OTLP code `1`/`2`), liczba bajtów wyniku
+(`mcp.tool.output_bytes`) oraz atrybuty `tool.name`, `mcp.tool.name`,
+`mcp.tool.status`, `mcp.tool.duration_ms`, `mcp.session_id`, `mcp.agent` (przy
+błędzie także `mcp.tool.error`). `traceId` spana jest tym samym identyfikatorem
+32 hex, który ma zdarzenie w `TraceStore` (`trace_query` / `trace_analyze`), więc
+span i ślad w konsoli można połączyć po `traceId`. Błąd eksportu (np. brak
+kolektora) trafia jako jedno ostrzeżenie na stderr i nie psuje wywołania
+narzędzia. Przy wyłączonym eksporcie `TraceStore` i logi działają bez zmian.
+
+Przykład z lokalnym kolektorem OTLP/HTTP:
+
+```sh
+cd console
+AGENT_ENV_OTEL=1 AGENT_ENV_OTEL_ENDPOINT=http://127.0.0.1:4318/v1/traces \
+  npx tsx server.ts
+```
+
+Kształt wyników narzędzi (`structuredContent`, `outputSchema`, `trimNotice`,
+`_untrustedContent` z `hash` i `fetchedAt`) opisuje `console/docs/agent-ux.md`.
 
 ### Dowód w przeglądarce
 

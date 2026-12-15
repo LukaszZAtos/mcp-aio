@@ -21,11 +21,13 @@ import {
   withHeaderDeclarations,
 } from './lib/tool-metadata.js'
 import { MESSAGES } from './lib/messages.js'
-import { fail, failCode, type ToolTextResult } from './lib/result.js'
+import { attachStructuredContent, fail, failCode, type ToolTextResult } from './lib/result.js'
+import { otelConfigFrom } from './lib/otel.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
 import { markUntrustedResult } from './lib/untrusted.js'
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
 import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
+import { readOnlyResultSchema } from './lib/output-schemas.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import {
   foldToolInputSchema,
@@ -702,6 +704,7 @@ function installPolicyGuardAndFilter(
     for (const tool of entry.tools) if (!toolGroupByName.has(tool)) toolGroupByName.set(tool, entry.group)
   }
   const surfaceOutputTools = new Set<string>(SURFACE_OUTPUT_TOOLS)
+  const otel = otelConfigFrom(stores.config)
   const modernFields = options.requestIsModern !== false
   const exposedTools = options.allowedGroups
     ? new Set([
@@ -867,7 +870,12 @@ function installPolicyGuardAndFilter(
       const group = toolGroupByName.get(name) ?? 'system'
       toolGroupForPolicy = group
       const effectiveOutputSchema =
-        cfg.outputSchema ?? (surfaceOutputTools.has(name) ? surfaceOutputSchemaFor(name as never) : undefined)
+        cfg.outputSchema ??
+        (surfaceOutputTools.has(name)
+          ? surfaceOutputSchemaFor(name as never)
+          : readOnlyHint
+            ? readOnlyResultSchema
+            : undefined)
       const effectiveDescription = surfaceDescriptionFor({
         name,
         baseDescription: rawDescription,
@@ -1062,7 +1070,8 @@ function installPolicyGuardAndFilter(
         const extraSecrets = await stores.secrets.rawValues().catch(() => [])
         // R5 part 2: third-party content is sanitised and marked as data
         // before it is cached or spilled, and the marker survives both.
-        const markedRaw = markUntrustedResult(name, rawResult)
+        const structuredRaw = attachStructuredContent(rawResult)
+        const markedRaw = (structuredRaw ? markUntrustedResult(name, structuredRaw) : rawResult ?? { content: [] }) as McpToolRawResult
         const post = await stores.contextGuard.processAfterToolCall({
           sessionId: options.sessionId,
           agent: options.agent,
@@ -1137,6 +1146,9 @@ function installPolicyGuardAndFilter(
         options.sessionId,
         options.agent,
         stores.secrets,
+        null,
+        false,
+        otel,
       )
       const validatedDispatchHandler = async (rawInput: unknown, ctxInput?: unknown) => {
         const ctx = ctxInput as ServerContext | undefined
@@ -1301,6 +1313,7 @@ export function buildMcpServerInstance(
     stores.secrets,
     options?.requestLogLevel ?? null,
     options?.requestIsModern ?? false,
+    otelConfigFrom(stores.config),
   )
   installPolicyGuardAndFilter(server, stores, {
     sessionId,

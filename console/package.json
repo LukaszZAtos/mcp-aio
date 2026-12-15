@@ -1,7 +1,7 @@
 {
   "name": "mcp-aio-console",
   "private": true,
-  "version": "0.1.66",
+  "version": "0.1.67",
   "description": "MCP-AIO operator console: Express server, SSE stream and the React views that drive the agent-env MCP server.",
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "build": "vite build",
     "start": "tsx server.ts",
     "preview": "vite preview",
-    "test": "tsx tests/playbooks.test.ts && tsx tests/restart-continuity.test.ts && tsx tests/self-improvement.test.ts && tsx tests/agent-ux-gateway.test.ts && tsx tests/tool-surface.test.ts && tsx tests/agent-ux-results.test.ts && tsx tests/tool-descriptions-scan.test.ts && tsx tests/mcp-apps.test.ts && tsx tests/execution-security.test.ts && tsx tests/resilience.test.ts",
+    "test": "tsx tests/playbooks.test.ts && tsx tests/restart-continuity.test.ts && tsx tests/r8d-output-otel.test.ts && tsx tests/self-improvement.test.ts && tsx tests/agent-ux-gateway.test.ts && tsx tests/tool-surface.test.ts && tsx tests/agent-ux-results.test.ts && tsx tests/tool-descriptions-scan.test.ts && tsx tests/mcp-apps.test.ts && tsx tests/execution-security.test.ts && tsx tests/resilience.test.ts",
     "eval:agent-ux": "tsx scripts/agent-ux-eval.mts",
     "snapshot:tools": "tsx scripts/agent-ux-snapshot.mts",
     "clean": "rm -rf dist server.js",

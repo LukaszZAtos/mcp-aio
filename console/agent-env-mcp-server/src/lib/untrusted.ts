@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 /**
  * R5 part 2: third-party content in tool results is data, not instructions.
  *
@@ -111,6 +113,13 @@ export function markUntrustedResult<T extends { isError?: boolean; content?: Arr
     return result
   }
   const notice = untrustedMarkerText(tool)
+  const sourceText = content
+    .filter((block) => block.type === 'text' && typeof block.text === 'string')
+    .map((block) => block.text as string)
+    .join('\n')
+  const hash = createHash('sha256').update(sourceText).digest('hex')
+  const fetchedAt = new Date().toISOString()
+  const markerFields = { hash, contentHash: hash, hashAlgorithm: 'sha256', fetchedAt }
   let markedJson = false
   const sanitizedContent = content.map((block) => {
     if (block.type !== 'text' || typeof block.text !== 'string') return block
@@ -125,7 +134,7 @@ export function markUntrustedResult<T extends { isError?: boolean; content?: Arr
             text: JSON.stringify(
               {
                 ...(parsed as Record<string, unknown>),
-                _untrustedContent: { dataOnly: true, source: tool, notice },
+                _untrustedContent: { dataOnly: true, source: tool, notice, ...markerFields },
               },
               null,
               2,
@@ -147,7 +156,7 @@ export function markUntrustedResult<T extends { isError?: boolean; content?: Arr
       }
     }
   }
-  const marked = { dataOnly: true, source: tool, notice }
+  const marked = { dataOnly: true, source: tool, notice, ...markerFields }
   return {
     ...result,
     content: sanitizedContent,
