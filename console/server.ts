@@ -5279,8 +5279,9 @@ export async function createMcpAioApp(
     }
   }
 
-  async function runCronJobNow(job: CronJobRecord) {
-    await stores.automations.markCronStarted(job.id)
+  async function runCronJobNow(candidate: CronJobRecord, mode: 'scheduled' | 'manual') {
+    const job = await stores.automations.claimCronJob(candidate.id, mode)
+    if (!job?.claimId) return null
     const outcome = await executeAutomationTarget({
       sourceType: 'cron',
       sourceId: job.id,
@@ -5291,7 +5292,7 @@ export async function createMcpAioApp(
       toolArgs: job.toolArgs,
       allowedToolGroups: job.allowedToolGroups,
     })
-    const execRecord = await stores.automations.recordCronFinished(job.id, outcome)
+    const execRecord = await stores.automations.recordCronFinished(job.id, job.claimId, outcome)
     hub.publish('automation_triggered', {
       sourceType: 'cron',
       sourceId: job.id,
@@ -5309,9 +5310,10 @@ export async function createMcpAioApp(
         schedulerBusy = true
         void (async () => {
           try {
+            await stores.automations.recoverInterruptedCronJobs()
             const dueJobs = await stores.automations.listDueCronJobs()
             for (const job of dueJobs) {
-              await runCronJobNow(job)
+              await runCronJobNow(job, 'scheduled')
             }
           } catch {
             // Keep scheduler resilient
@@ -5470,7 +5472,11 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 404, { error: 'Nie znaleziono zadania cron.' })
       return
     }
-    const result = await runCronJobNow(job)
+    const result = await runCronJobNow(job, 'manual')
+    if (!result) {
+      sendRedactedJson(res, 409, { error: 'Cron job is already running or no longer available.' })
+      return
+    }
     sendRedactedJson(res, 200, result)
   })
 

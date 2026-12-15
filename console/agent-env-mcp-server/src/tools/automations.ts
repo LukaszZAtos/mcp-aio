@@ -16,6 +16,10 @@ export function registerAutomationTools(
       description:
         'Return all scheduled cron jobs (intervals/expressions, next run, status) and recent automation execution history.',
       inputSchema: z.object({
+        jobId: z.string().trim().min(1).optional().describe('Only this cron job and its execution history.'),
+        status: z.enum(['ok', 'error']).optional().describe('Filter execution history by outcome.'),
+        offset: z.number().int().min(0).default(0).describe('Offset in newest-first execution history.'),
+        limit: z.number().int().min(1).max(50).default(20).describe('Maximum execution records per page.'),
         previewCron: z.string().trim().min(1).max(200).optional()
           .describe('Preview the next five runs of a five-field cron expression in server time without saving it.'),
       }),
@@ -26,7 +30,7 @@ export function registerAutomationTools(
         openWorldHint: false,
       },
     },
-    async ({ previewCron }) => {
+    async ({ previewCron, jobId, status, offset, limit }) => {
       try {
         if (previewCron) {
           const cronExpr = validateCronExpression(previewCron)
@@ -41,9 +45,14 @@ export function registerAutomationTools(
           return okJson({ cronExpr, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, runs })
         }
         const all = await automations.listAll()
+        const history = all.executions.filter(entry =>
+          (!jobId || (entry.sourceType === 'cron' && entry.sourceId === jobId)) &&
+          (!status || entry.status === status))
         return okJson({
-          cronJobs: all.cronJobs,
-          recentExecutions: all.executions.slice(0, 20),
+          cronJobs: all.cronJobs.filter(job => !jobId || job.id === jobId),
+          recentExecutions: history.slice(offset, offset + limit),
+          totalExecutions: history.length,
+          nextOffset: offset + limit < history.length ? offset + limit : null,
         })
       } catch (error) {
         return fail(describeError(error))

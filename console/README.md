@@ -104,7 +104,9 @@ Use `tool_search` with an exact name or a short English or Polish query such as 
 
 For long result lists, pass `limit` to `tool_search` and use the returned `nextOffset` as `offset` on the next request. Keep the query and filters unchanged. A null offset in the response means there are no more matches. Code Mode supports the same pattern with `mcp.search('memory', { limit: 5, offset: 0 })`. If Code Mode returns `truncated: true`, request a smaller page or return fewer fields.
 
-To check a schedule without creating a job, call `cron_list` with `{"previewCron":"0 9 * * 1-5"}`. The response includes the server time zone and the next five weekday runs at 09:00 in that zone, expressed as UTC timestamps. Omit `previewCron` to list saved jobs and recent executions.
+To check a schedule without creating a job, call `cron_list` with `{"previewCron":"0 9 * * 1-5"}`. The response includes the server time zone and the next five weekday runs at 09:00 in that zone, expressed as UTC timestamps. Omit `previewCron` to list saved jobs and recent executions. To inspect failures for one job, pass `{"jobId":"<id>","status":"error","limit":10}`. Use `nextOffset` as `offset` for older entries. The store retains the latest 200 executions across cron and webhooks.
+
+A second manual start during an active cron dispatch returns HTTP 409. If the scheduler detects that a local worker exited during dispatch, it records an error with an unknown outcome and advances the schedule. Check for side effects before retrying manually. A worker on a different host cannot be checked by local process ID.
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |

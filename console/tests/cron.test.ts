@@ -33,7 +33,7 @@ test('cron_list previews five runs without changing stored jobs', async t => {
   await server.connect(b)
   await client.connect(a)
   t.after(async () => { await client.close(); await server.close() })
-  const call = async (args: Record<string, string>) => {
+  const call = async (args: Record<string, string | number>) => {
     const response = await client.callTool({ name: 'cron_list', arguments: args })
     return { isError: response.isError, data: response.structuredContent as Record<string, unknown> | undefined }
   }
@@ -44,6 +44,22 @@ test('cron_list previews five runs without changing stored jobs', async t => {
   assert.ok(runs.every((run, i) => new Date(run).getMinutes() % 15 === 0 && (!i || run > runs[i - 1]!)))
   assert.equal((await call({ previewCron: '0 0 31 2 *' })).isError, true)
   assert.deepEqual((await call({})).data?.cronJobs, [])
+  const input = { name: 'sample', actionType: 'agent_run' as const, prompt: 'check', author: 'test' }
+  const job = await store.createCronJob(input)
+  const other = await store.createCronJob(input)
+  for (const id of [job.id, job.id, other.id]) {
+    const claim = await store.claimCronJob(id, 'manual')
+    assert.ok(claim)
+    await store.recordCronFinished(id, claim.claimId, { status: 'error', summary: 'failed', durationMs: 12 })
+  }
+  const filter = { jobId: job.id, status: 'error', limit: 1 }
+  const first = (await call(filter)).data!
+  assert.equal(first.totalExecutions, 2)
+  assert.equal(first.nextOffset, 1)
+  const last = (await call({ ...filter, offset: 1 })).data!
+  assert.equal(last.nextOffset, null)
+  assert.notDeepEqual(first.recentExecutions, last.recentExecutions)
+  assert.equal((await call({ status: 'ok' })).data?.totalExecutions, 0)
 })
 
 test('Dojo preserves due dates and rejects overflow without evicting schedules', async t => {
@@ -67,4 +83,47 @@ test('Dojo preserves due dates and rejects overflow without evicting schedules',
   await assert.rejects(store.createTask(input), /limit reached/)
   assert.equal((await store.listAll()).tasks.length, 150)
   assert.equal((await store.getTask('0'))?.nextRunAt, due)
+})
+
+test('cron claims serialize across stores and stale completions cannot replace a new run', async t => {
+  const { AutomationStore } = await import('../agent-env-mcp-server/src/store/automations.js')
+  const { mkdtemp, rm, writeFile, readFile } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = await mkdtemp(join(tmpdir(), 'cron-claim-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, 'jobs.json')
+  const a = new AutomationStore(file)
+  const b = new AutomationStore(file)
+  const input = { name: 'job', actionType: 'agent_run' as const, prompt: 'check', author: 'test', enabled: true }
+  const job = await a.createCronJob(input)
+  const id = job.id
+  assert.equal(await b.claimCronJob(id, 'scheduled'), null)
+  const due = '2024-01-01T00:00:00Z'
+  await writeFile(file, JSON.stringify({ version: 1, cronJobs: [{ ...job, nextRunAt: due }] }))
+  assert.equal((await a.toggleCronJob(id, true)).nextRunAt, due)
+  const claims = await Promise.all([a.claimCronJob(id, 'scheduled'), b.claimCronJob(id, 'manual')])
+  assert.equal(claims.filter(Boolean).length, 1)
+  assert.equal(await b.recoverInterruptedCronJobs(), 0)
+  assert.equal((await b.listDueCronJobs()).length, 0)
+  assert.ok(!JSON.stringify(await a.listAll()).includes('claimId'))
+  const saved = JSON.parse(await readFile(file, 'utf8'))
+  saved.claims[id].ownerInstance = 'previous-process'
+  await writeFile(file, JSON.stringify(saved))
+  assert.equal(await b.recoverInterruptedCronJobs(), 1)
+  assert.equal(await b.recoverInterruptedCronJobs(), 0)
+  assert.equal((await a.listAll()).executions[0]?.status, 'error')
+  assert.equal(await a.claimCronJob(id, 'scheduled'), null)
+  const next = await b.claimCronJob(id, 'manual')
+  assert.ok(next)
+  const outcome = { status: 'ok' as const, summary: 'done', durationMs: 1 }
+  assert.equal(await a.recordCronFinished(id, claims.find(Boolean)!.claimId, outcome), null)
+  assert.ok(await b.recordCronFinished(id, next.claimId, outcome))
+  assert.equal(await b.recordCronFinished(id, next.claimId, outcome), null)
+  assert.equal((await a.getCronJob(id))?.runCount, 2)
+  for (const raw of ['{', '', '{"cronJobs":false}', '{"version":2}']) {
+    await writeFile(file, raw)
+    await assert.rejects(a.createCronJob(input), /automation store/)
+    assert.equal(await readFile(file, 'utf8'), raw)
+  }
 })

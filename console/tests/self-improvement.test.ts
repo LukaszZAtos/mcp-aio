@@ -1010,7 +1010,7 @@ async function runTests(): Promise<void> {
       aioCfg.workspaceDir = aioWorkspace
 
       const { createMcpAioApp } = await import('../server.js')
-      const { app, stopBackground } = await createMcpAioApp(aioCfg, {
+      const { app, stopBackground, stores: automationStores } = await createMcpAioApp(aioCfg, {
         allowLocalBridge: true,
         disableScheduler: true,
       })
@@ -1169,6 +1169,17 @@ async function runTests(): Promise<void> {
         const cronCreateBody = (await cronCreateRes.json()) as {
           job: { id: string }
         }
+
+        const active = await automationStores.automations.claimCronJob(cronCreateBody.job.id, 'manual')
+        assert.ok(active)
+        const duplicate = await fetch(`${base}/api/automations/cron/${cronCreateBody.job.id}/run`, {
+          method: 'POST',
+          headers: authHeaders,
+        })
+        assert.equal(duplicate.status, 409)
+        await automationStores.automations.recordCronFinished(active.id, active.claimId, {
+          status: 'ok', summary: 'test run', durationMs: 1,
+        })
 
         const cronRunRes = await fetch(`${base}/api/automations/cron/${cronCreateBody.job.id}/run`, {
           method: 'POST',
@@ -13686,7 +13697,7 @@ async function runTests(): Promise<void> {
 
     process.stdout.write('ALL 87 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
-    await rm(tempRoot, { recursive: true, force: true })
+    await rm(tempRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 }
 

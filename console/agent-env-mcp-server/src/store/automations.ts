@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
@@ -62,11 +63,40 @@ export interface AutomationExecutionRecord {
   createdAt: string
 }
 
+interface CronClaim {
+  ownerPid: number
+  ownerHost: string
+  ownerInstance: string
+  claimId: string
+}
+
 interface AutomationsFile {
+  claims: Record<string, CronClaim>
   version: 1
   cronJobs: CronJobRecord[]
   webhooks: WebhookRecord[]
   executions: AutomationExecutionRecord[]
+}
+
+const cronHost = createHash('sha256').update(hostname()).digest('hex').slice(0, 16)
+const cronInstance = randomBytes(12).toString('hex')
+
+function hasLiveOwner(job: CronClaim | undefined): boolean {
+  if (!job) return false
+  // A local PID check cannot establish liveness on a different host.
+  if (job.ownerHost && job.ownerHost !== cronHost) return true
+  if (!job.ownerPid) return false
+  if (job.ownerPid === process.pid) return job.ownerInstance === cronInstance
+  try {
+    process.kill(job.ownerPid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+  }
+}
+
+function isDue(job: CronJobRecord, now: number): boolean {
+  return job.enabled && job.lastStatus !== 'running' && !!job.nextRunAt && Date.parse(job.nextRunAt) <= now
 }
 
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,48}$/
@@ -172,26 +202,31 @@ export class AutomationStore {
 
   private async load(): Promise<AutomationsFile> {
     const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+    if (raw === null) return { version: 1, cronJobs: [], webhooks: [], executions: [], claims: {} }
     try {
       const parsed = JSON.parse(raw) as Partial<AutomationsFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+          (parsed.version !== undefined && parsed.version !== 1) ||
+          [parsed.cronJobs, parsed.webhooks, parsed.executions].some(value => value !== undefined && !Array.isArray(value)) ||
+          (parsed.claims !== undefined && (!parsed.claims || typeof parsed.claims !== 'object' || Array.isArray(parsed.claims)))) {
+        throw new Error('Invalid automation data')
       }
       return {
         version: 1,
-        cronJobs: Array.isArray(parsed.cronJobs) ? parsed.cronJobs : [],
-        webhooks: Array.isArray(parsed.webhooks) ? parsed.webhooks : [],
-        executions: Array.isArray(parsed.executions) ? parsed.executions : [],
+        cronJobs: parsed.cronJobs ?? [],
+        webhooks: parsed.webhooks ?? [],
+        executions: parsed.executions ?? [],
+        claims: parsed.claims ?? {},
       }
     } catch {
-      return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+      throw new Error('Cannot read the automation store. Check the file format before writing changes.')
     }
   }
 
   private async save(data: AutomationsFile): Promise<void> {
     await ensureDir(dirname(this.filePath))
     const trimmed: AutomationsFile = {
+      claims: data.claims,
       version: 1,
       cronJobs: data.cronJobs,
       webhooks: data.webhooks,
@@ -280,6 +315,7 @@ export class AutomationStore {
       const data = await this.load()
       const job = data.cronJobs.find((j) => j.id === id)
       if (!job) throw new Error(`No cron task "${id}" found.`)
+      if (job.enabled === enabled) return job
       job.enabled = enabled
       job.nextRunAt = computeNextRunIso(job)
       job.updatedAt = new Date().toISOString()
@@ -291,6 +327,7 @@ export class AutomationStore {
   async deleteCronJob(id: string): Promise<{ deleted: boolean; id: string }> {
     return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
+      delete data.claims[id]
       const before = data.cronJobs.length
       data.cronJobs = data.cronJobs.filter((j) => j.id !== id)
       if (data.cronJobs.length === before) throw new Error(`No cron task "${id}" found.`)
@@ -301,62 +338,86 @@ export class AutomationStore {
 
   async listDueCronJobs(nowMs = Date.now()): Promise<CronJobRecord[]> {
     const data = await this.load()
-    return data.cronJobs.filter((j) => {
-      if (!j.enabled || j.lastStatus === 'running') return false
-      if (!j.nextRunAt) return false
-      return Date.parse(j.nextRunAt) <= nowMs
+    return data.cronJobs.filter(job => isDue(job, nowMs))
+  }
+
+  async recoverInterruptedCronJobs(): Promise<number> {
+    return withLock(this.lockDir, 'automations', async () => {
+      const data = await this.load()
+      let recovered = 0
+      for (const job of data.cronJobs) {
+        if (job.lastStatus !== 'running' || hasLiveOwner(data.claims[job.id])) continue
+        this.finishCron(data, job, {
+          status: 'error',
+          summary: 'Cron execution interrupted. Outcome unknown. The interrupted run was not retried.',
+          durationMs: 0,
+        })
+        recovered++
+      }
+      if (recovered) await this.save(data)
+      return recovered
     })
   }
 
-  async markCronStarted(id: string): Promise<void> {
-    await withLock(this.lockDir, 'automations', async () => {
+  async claimCronJob(id: string, mode: 'scheduled' | 'manual'): Promise<(CronJobRecord & { claimId: string }) | null> {
+    return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
       const job = data.cronJobs.find((j) => j.id === id)
-      if (!job) return
+      if (!job || job.lastStatus === 'running') return null
+      if (mode === 'scheduled' && !isDue(job, Date.now())) return null
       job.lastStatus = 'running'
+      const claimId = randomBytes(16).toString('hex')
+      data.claims[id] = { claimId, ownerHost: cronHost, ownerPid: process.pid, ownerInstance: cronInstance }
       job.updatedAt = new Date().toISOString()
       await this.save(data)
+      return { ...job, claimId }
     })
   }
 
   async recordCronFinished(
     id: string,
-    outcome: {
-      status: 'ok' | 'error'
-      summary: string
-      runId?: string | null
-      durationMs: number
-    },
+    claimId: string,
+    outcome: { status: 'ok' | 'error'; summary: string; runId?: string | null; durationMs: number },
   ): Promise<AutomationExecutionRecord | null> {
     return withLock(this.lockDir, 'automations', async () => {
       const data = await this.load()
       const job = data.cronJobs.find((j) => j.id === id)
-      if (!job) return null
-      const now = Date.now()
-      const iso = new Date(now).toISOString()
-      job.lastRunAt = iso
-      job.nextRunAt = computeNextRunIso(job, now)
-      job.lastStatus = outcome.status
-      job.lastOutput = redactText(outcome.summary).slice(0, 600)
-      job.runCount += 1
-      job.updatedAt = iso
-
-      const execRecord: AutomationExecutionRecord = {
-        id: `aex_${now.toString(36)}${randomBytes(3).toString('hex')}`,
-        sourceType: 'cron',
-        sourceId: job.id,
-        sourceName: job.name,
-        actionType: job.actionType,
-        status: outcome.status,
-        runId: outcome.runId ?? null,
-        summary: redactText(outcome.summary).slice(0, 600),
-        durationMs: outcome.durationMs,
-        createdAt: iso,
-      }
-      data.executions.unshift(execRecord)
+      const claim = data.claims[id]
+      if (!job || job.lastStatus !== 'running' || claim?.ownerInstance !== cronInstance || claim.claimId !== claimId) return null
+      const execRecord = this.finishCron(data, job, outcome)
       await this.save(data)
       return execRecord
     })
+  }
+
+  private finishCron(
+    data: AutomationsFile,
+    job: CronJobRecord,
+    outcome: { status: 'ok' | 'error'; summary: string; runId?: string | null; durationMs: number },
+  ): AutomationExecutionRecord {
+    delete data.claims[job.id]
+    const now = Date.now()
+    const iso = new Date(now).toISOString()
+    job.lastRunAt = iso
+    job.nextRunAt = computeNextRunIso(job, now)
+    job.lastStatus = outcome.status
+    job.lastOutput = redactText(outcome.summary).slice(0, 600)
+    job.runCount += 1
+    job.updatedAt = iso
+    const execRecord: AutomationExecutionRecord = {
+      id: `aex_${now.toString(36)}${randomBytes(3).toString('hex')}`,
+      sourceType: 'cron',
+      sourceId: job.id,
+      sourceName: job.name,
+      actionType: job.actionType,
+      status: outcome.status,
+      runId: outcome.runId ?? null,
+      summary: redactText(outcome.summary).slice(0, 600),
+      durationMs: outcome.durationMs,
+      createdAt: iso,
+    }
+    data.executions.unshift(execRecord)
+    return execRecord
   }
 
   async listWebhooks(): Promise<WebhookRecord[]> {
