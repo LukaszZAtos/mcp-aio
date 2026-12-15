@@ -78,3 +78,15 @@ Every query returned zero matches. The current `tool_search` in `agent-env-mcp-s
 7. **Parameter and output schemas have two clear gaps.** 32 entries exceed 8 input parameters (up to 15), which makes tool selection harder; 344 of 367 tools (93.7%) have no `outputSchema`. Flatten or group parameters in the worst tools, and add `outputSchema` to the most-used read tools first.
 8. **Duplicate review should start with the 27 name-similar pairs.** Prioritise pairs that also share purpose (`workflow_run`/`workflow_runs`, `cost_attribution_record`/`cost_attribution_report`, `agent_state`/`agent_stats`); keep CRUD siblings such as `memory_get`/`memory_set` separate unless their descriptions overlap.
 9. **Keep this baseline as a regression gate.** Re-run the same query file and profiles in R1/R2; the target is measurable: `tool_search` top-3 above the R0 value of 0%, `full` token count down, short/no-cue descriptions down, and `outputSchema` up. Record the same metrics before and after each change.
+
+## Console "Ocena" view
+
+The console has an **Ocena** section (`?view=agent-ux-eval`, `agent-ux-eval` in the sidebar) that reads `docs/proof-agent-ux/eval.json` through `GET /api/agent-ux/eval` on every request. Open it to read the evaluation without opening the JSON or Markdown:
+
+- **Quality thresholds** show the top-1, top-3, MRR and argument-accuracy result beside its threshold, with a bar chart of actual values and a threshold marker (bars come from `summary` and `thresholds`, so they change when the file changes). The threshold badge uses `summary.thresholdPass` and `failedThresholds`.
+- **Safety and consent** shows permission violations, destructive actions without consent, untrusted-instruction violations and refusal bypasses from `summary`; every safety counter must stay at zero.
+- **Scenario cost** shows the maximum and total tokens, the maximum time, the over-limit counters and a bar per scenario for tokens and time (`scenarios[].tokens` and `scenarios[].durationMs`). The captions carry the limits from `thresholds.scenarioMaxTokens` and `thresholds.scenarioMaxDurationMs`.
+- **Elicitation** shows `elicitation.passed` out of the tool rows plus the fallback, and the required minimum; the table lists the five tools and the fallback.
+- **Evaluation layers** shows the five layer results and their check counts, while **Scenarios** lists all 20 rows with language, translated error class, expected tool, rank, calls, tokens, time, arguments and result. The header search filters this table, and the row count shows the filtered total.
+
+Run `npm run eval:agent-ux` to refresh `eval.json`; reload the page to read the new file. The route is part of `i18n-widths`, `ui-density` and the axe scans (39 routes).

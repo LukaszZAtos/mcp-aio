@@ -33,7 +33,7 @@ const ROUTES = [
   'prompts', 'mcp-catalog', 'mcp-fleet', 'dojo', 'brainstorming', 'coordination-hub',
   'orchestrator', 'collaboration', 'interaction-log', 'dojo-scheduler', 'timeline', 'batches',
   'approvals', 'sandboxes', 'git', 'database', 'automations', 'skills', 'skill-matrix',
-  'training', 'heatmap', 'health', 'reflections', 'graph', 'memory-fusion', 'workspace',
+  'training', 'agent-ux-eval', 'heatmap', 'health', 'reflections', 'graph', 'memory-fusion', 'workspace',
   'cloudflare', 'access', 'optimization-journal', 'cost-attribution', 'knowledge-vault',
 ] as const
 
@@ -386,9 +386,9 @@ async function main(): Promise<void> {
         )
       }
     }
-    report.push('## axe, all 38 routes')
+    report.push('## axe, all 39 routes')
     report.push('')
-    report.push(`- ${axeTotal} violation${axeTotal === 1 ? '' : 's'} across 38 routes.`)
+    report.push(`- ${axeTotal} violation${axeTotal === 1 ? '' : 's'} across 39 routes.`)
     report.push(`- Most table rows fully visible on one screen: ${maxRows} (route \`${maxRowsRoute}\`, row height ${maxRowsHeight ?? '—'} px, 1440x900).`)
     report.push(...(axeReport.length ? axeReport : ['- No rule fired on any route.']))
     report.push('')

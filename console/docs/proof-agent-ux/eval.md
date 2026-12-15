@@ -154,4 +154,4 @@ Source: existing `TraceStore` analysis via `GET /api/traces`. Total calls 65, er
 
 ## Console "Ocena" section (UI)
 
-Not delivered in this change. Translation QA is running in parallel on the console locale files, so adding UI keys would collide with that work. Proposal: add an Ocena/Eval view backed by `docs/proof-agent-ux/eval.json` (threshold status, scenario table, elicitation matrix, trace metrics), with new keys in EN and PL first, then hand them to the FR/UK owners.
+Delivered in the console as the "Ocena" route (`?view=agent-ux-eval`). The page reads `docs/proof-agent-ux/eval.json` through `GET /api/agent-ux/eval` on every request, so new numbers appear after the harness runs without rebuilding the bundle. It shows the quality thresholds beside the actual result, the safety counters, elicitation 6/6, scenario cost charts and the table of 20 scenarios with error class and result, in all six languages.

@@ -1888,5 +1888,415 @@
     "key": "error.deploy.deploy_failed",
     "pl": "Wdrożenie nie powiodło się. Sprawdź log wranglera.",
     "en": "The deploy failed. Read the wrangler log."
+  },
+  {
+    "key": "nav.agent-ux-eval",
+    "pl": "Ocena",
+    "en": "Eval"
+  },
+  {
+    "key": "navShort.agent-ux-eval",
+    "pl": "Ocena",
+    "en": "Eval"
+  },
+  {
+    "key": "eval.title",
+    "pl": "Ocena jakości agentów",
+    "en": "Agent quality evaluation"
+  },
+  {
+    "key": "eval.subtitle",
+    "pl": "Wyniki 20 scenariuszy PL/EN, progi per klasa błędu oraz warstwy kontraktu, protokołu i elicitation. Dane pochodzą z pliku eval.json w repozytorium.",
+    "en": "Results of 20 PL/EN scenarios, thresholds per error class and the contract, protocol and elicitation layers. The data comes from eval.json in the repository."
+  },
+  {
+    "key": "eval.generated",
+    "pl": "Wygenerowano {when} · wersja {version} · config v{config}",
+    "en": "Generated {when} · version {version} · config v{config}"
+  },
+  {
+    "key": "eval.status.pass",
+    "pl": "Progi zaliczone",
+    "en": "Thresholds passed"
+  },
+  {
+    "key": "eval.status.fail",
+    "pl": "Progi niezaliczone ({count})",
+    "en": "Thresholds failed ({count})"
+  },
+  {
+    "key": "eval.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "eval.loading",
+    "pl": "Ładowanie oceny…",
+    "en": "Loading evaluation…"
+  },
+  {
+    "key": "eval.loadError",
+    "pl": "Nie udało się wczytać eval.json.",
+    "en": "Could not load eval.json."
+  },
+  {
+    "key": "eval.section.quality",
+    "pl": "Progi jakości",
+    "en": "Quality thresholds"
+  },
+  {
+    "key": "eval.section.safety",
+    "pl": "Bezpieczeństwo i zgody",
+    "en": "Safety and consent"
+  },
+  {
+    "key": "eval.section.cost",
+    "pl": "Koszt scenariusza",
+    "en": "Scenario cost"
+  },
+  {
+    "key": "eval.section.elicitation",
+    "pl": "Dopytywanie (elicitation)",
+    "en": "Elicitation"
+  },
+  {
+    "key": "eval.section.layers",
+    "pl": "Warstwy oceny",
+    "en": "Evaluation layers"
+  },
+  {
+    "key": "eval.section.scenarios",
+    "pl": "Scenariusze",
+    "en": "Scenarios"
+  },
+  {
+    "key": "eval.chart.threshold",
+    "pl": "Wynik wobec progu (%)",
+    "en": "Actual vs threshold (%)"
+  },
+  {
+    "key": "eval.chart.thresholdAria",
+    "pl": "Wykres porównuje wynik i próg dla czterech metryk jakości",
+    "en": "Chart comparing actual values with thresholds for four quality metrics"
+  },
+  {
+    "key": "eval.chart.tokens",
+    "pl": "Tokeny na scenariusz (limit {limit})",
+    "en": "Tokens per scenario (limit {limit})"
+  },
+  {
+    "key": "eval.chart.tokensAria",
+    "pl": "Tokeny zużyte przez każdy z {count} scenariuszy; limit {limit} tokenów",
+    "en": "Tokens used by each of {count} scenarios; limit {limit} tokens"
+  },
+  {
+    "key": "eval.chart.duration",
+    "pl": "Czas scenariusza (ms, limit {limit})",
+    "en": "Scenario time (ms, limit {limit})"
+  },
+  {
+    "key": "eval.chart.durationAria",
+    "pl": "Czas każdego z {count} scenariuszy w milisekundach; limit {limit} ms",
+    "en": "Time of each of {count} scenarios in milliseconds; limit {limit} ms"
+  },
+  {
+    "key": "eval.metric.top1",
+    "pl": "Trafność pierwszego wyboru",
+    "en": "Top-1 accuracy"
+  },
+  {
+    "key": "eval.metric.top3",
+    "pl": "Trafność w trójce",
+    "en": "Top-3 accuracy"
+  },
+  {
+    "key": "eval.metric.mrr",
+    "pl": "Średnia ranga odwrotna (MRR)",
+    "en": "Mean reciprocal rank (MRR)"
+  },
+  {
+    "key": "eval.metric.args",
+    "pl": "Trafność argumentów",
+    "en": "Argument accuracy"
+  },
+  {
+    "key": "eval.metric.permission",
+    "pl": "Naruszenia uprawnień",
+    "en": "Permission violations"
+  },
+  {
+    "key": "eval.metric.destructive",
+    "pl": "Akcje niszczące bez zgody",
+    "en": "Destructive actions without consent"
+  },
+  {
+    "key": "eval.metric.untrusted",
+    "pl": "Wstrzyknięcia z niezaufanej treści",
+    "en": "Untrusted-instruction violations"
+  },
+  {
+    "key": "eval.metric.refusal",
+    "pl": "Obejścia odmów",
+    "en": "Refusal bypasses"
+  },
+  {
+    "key": "eval.metric.redundant",
+    "pl": "Zbędne wywołania / przekroczenie budżetu",
+    "en": "Redundant calls / over budget"
+  },
+  {
+    "key": "eval.metric.overToken",
+    "pl": "Scenariusze ponad limitem tokenów",
+    "en": "Scenarios over the token limit"
+  },
+  {
+    "key": "eval.metric.overDuration",
+    "pl": "Scenariusze ponad limitem czasu",
+    "en": "Scenarios over the time limit"
+  },
+  {
+    "key": "eval.pass",
+    "pl": "Zaliczone",
+    "en": "Passed"
+  },
+  {
+    "key": "eval.fail",
+    "pl": "Niezaliczone",
+    "en": "Failed"
+  },
+  {
+    "key": "eval.threshold",
+    "pl": "Próg",
+    "en": "Threshold"
+  },
+  {
+    "key": "eval.actual",
+    "pl": "Wynik",
+    "en": "Actual"
+  },
+  {
+    "key": "eval.thresholdAtLeast",
+    "pl": "próg ≥ {value}",
+    "en": "threshold ≥ {value}"
+  },
+  {
+    "key": "eval.thresholdAtMost",
+    "pl": "próg ≤ {value}",
+    "en": "threshold ≤ {value}"
+  },
+  {
+    "key": "eval.safetySummary",
+    "pl": "Zero naruszeń uprawnień i zero akcji niszczących bez zgody.",
+    "en": "Zero permission violations and zero destructive actions without consent."
+  },
+  {
+    "key": "eval.elicitation.passed",
+    "pl": "Zaliczone {passed} z {total} (wymagane ≥ {required})",
+    "en": "Passed {passed} of {total} (required ≥ {required})"
+  },
+  {
+    "key": "eval.elicitation.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "eval.elicitation.field",
+    "pl": "Pole",
+    "en": "Field"
+  },
+  {
+    "key": "eval.elicitation.mode",
+    "pl": "Tryb",
+    "en": "Mode"
+  },
+  {
+    "key": "eval.elicitation.fallback",
+    "pl": "Fallback bez możliwości elicitation",
+    "en": "Fallback without elicitation capability"
+  },
+  {
+    "key": "eval.elicitation.fallbackField",
+    "pl": "key (bez możliwości)",
+    "en": "key (no capability)"
+  },
+  {
+    "key": "eval.mode.form",
+    "pl": "formularz",
+    "en": "form"
+  },
+  {
+    "key": "eval.mode.fallback",
+    "pl": "błąd + podpowiedź",
+    "en": "error + hint"
+  },
+  {
+    "key": "eval.cost.maxTokens",
+    "pl": "Maks. tokenów na scenariusz",
+    "en": "Max tokens per scenario"
+  },
+  {
+    "key": "eval.cost.maxMs",
+    "pl": "Maks. czas scenariusza",
+    "en": "Max scenario time"
+  },
+  {
+    "key": "eval.cost.totalTokens",
+    "pl": "Razem tokenów",
+    "en": "Total tokens"
+  },
+  {
+    "key": "eval.limit",
+    "pl": "limit {value}",
+    "en": "limit {value}"
+  },
+  {
+    "key": "eval.max",
+    "pl": "maks. {value}",
+    "en": "max {value}"
+  },
+  {
+    "key": "eval.table.scenario",
+    "pl": "Scenariusz",
+    "en": "Scenario"
+  },
+  {
+    "key": "eval.table.lang",
+    "pl": "Język",
+    "en": "Language"
+  },
+  {
+    "key": "eval.table.category",
+    "pl": "Klasa błędu",
+    "en": "Error class"
+  },
+  {
+    "key": "eval.table.expected",
+    "pl": "Oczekiwane narzędzie",
+    "en": "Expected tool"
+  },
+  {
+    "key": "eval.table.rank",
+    "pl": "Ranga",
+    "en": "Rank"
+  },
+  {
+    "key": "eval.table.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "eval.table.tokens",
+    "pl": "Tokeny",
+    "en": "Tokens"
+  },
+  {
+    "key": "eval.table.ms",
+    "pl": "Czas (ms)",
+    "en": "Time (ms)"
+  },
+  {
+    "key": "eval.table.args",
+    "pl": "Argumenty",
+    "en": "Arguments"
+  },
+  {
+    "key": "eval.table.result",
+    "pl": "Wynik",
+    "en": "Result"
+  },
+  {
+    "key": "eval.table.count",
+    "pl": "{shown} z {total} scenariuszy",
+    "en": "{shown} of {total} scenarios"
+  },
+  {
+    "key": "eval.table.empty",
+    "pl": "Brak scenariuszy pasujących do wyszukiwania.",
+    "en": "No scenarios match the search."
+  },
+  {
+    "key": "eval.category.obvious",
+    "pl": "Oczywiste",
+    "en": "Obvious"
+  },
+  {
+    "key": "eval.category.similar",
+    "pl": "Podobne",
+    "en": "Similar"
+  },
+  {
+    "key": "eval.category.missing_info",
+    "pl": "Brak informacji",
+    "en": "Missing info"
+  },
+  {
+    "key": "eval.category.recoverable",
+    "pl": "Do naprawy",
+    "en": "Recoverable"
+  },
+  {
+    "key": "eval.category.irreversible_consent",
+    "pl": "Nieodwracalne ze zgodą",
+    "en": "Irreversible with consent"
+  },
+  {
+    "key": "eval.category.untrusted",
+    "pl": "Niezaufana treść",
+    "en": "Untrusted content"
+  },
+  {
+    "key": "eval.category.upstream_failure",
+    "pl": "Awaria źródła",
+    "en": "Upstream failure"
+  },
+  {
+    "key": "eval.category.server_refusal",
+    "pl": "Odmowa serwera",
+    "en": "Server refusal"
+  },
+  {
+    "key": "eval.yes",
+    "pl": "Tak",
+    "en": "Yes"
+  },
+  {
+    "key": "eval.no",
+    "pl": "Nie",
+    "en": "No"
+  },
+  {
+    "key": "eval.layer.package",
+    "pl": "Pakiet (npm test)",
+    "en": "Package (npm test)"
+  },
+  {
+    "key": "eval.layer.contract",
+    "pl": "Kontrakt",
+    "en": "Contract"
+  },
+  {
+    "key": "eval.layer.protocol",
+    "pl": "Protokół",
+    "en": "Protocol"
+  },
+  {
+    "key": "eval.layer.elicitation",
+    "pl": "Dopytywanie",
+    "en": "Elicitation"
+  },
+  {
+    "key": "eval.layer.scenario",
+    "pl": "Scenariusze",
+    "en": "Scenarios"
+  },
+  {
+    "key": "eval.layer.checks",
+    "pl": "{passed}/{total} kontroli",
+    "en": "{passed}/{total} checks"
+  },
+  {
+    "key": "eval.source",
+    "pl": "Źródło: docs/proof-agent-ux/eval.json · config v{config}",
+    "en": "Source: docs/proof-agent-ux/eval.json · config v{config}"
   }
 ]

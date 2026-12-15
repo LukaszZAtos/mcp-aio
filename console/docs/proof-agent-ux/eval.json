@@ -1973,8 +1973,8 @@
     ]
   },
   "uiProposal": {
-    "delivered": false,
-    "reason": "A console view for evaluation results would add locale keys while translation QA is running in parallel. Deferred to avoid collisions; no locale files were touched.",
-    "proposal": "Add an Ocena/Eval view backed by docs/proof-agent-ux/eval.json with threshold status, scenario table, elicitation matrix and trace metrics; add keys in EN and PL first, then let the translation owners sync FR/UK."
+    "delivered": true,
+    "reason": "Translation QA is closed, so the console route ?view=agent-ux-eval reads docs/proof-agent-ux/eval.json through GET /api/agent-ux/eval and shows it in all six languages.",
+    "proposal": "Open Ocena/Eval from the sidebar to see the threshold status, scenario table and elicitation matrix read from eval.json on every request."
   }
 }

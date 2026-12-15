@@ -1005,11 +1005,11 @@ async function main(): Promise<void> {
         perTool: traceTools,
       },
       uiProposal: {
-        delivered: false,
+        delivered: true,
         reason:
-          'A console view for evaluation results would add locale keys while translation QA is running in parallel. Deferred to avoid collisions; no locale files were touched.',
+          'Translation QA is closed, so the console route ?view=agent-ux-eval reads docs/proof-agent-ux/eval.json through GET /api/agent-ux/eval and shows it in all six languages.',
         proposal:
-          'Add an Ocena/Eval view backed by docs/proof-agent-ux/eval.json with threshold status, scenario table, elicitation matrix and trace metrics; add keys in EN and PL first, then let the translation owners sync FR/UK.',
+          'Open Ocena/Eval from the sidebar to see the threshold status, scenario table and elicitation matrix read from eval.json on every request.',
       },
     }
 
@@ -1084,7 +1084,7 @@ async function main(): Promise<void> {
       '',
       '## Console "Ocena" section (UI)',
       '',
-      'Not delivered in this change. Translation QA is running in parallel on the console locale files, so adding UI keys would collide with that work. Proposal: add an Ocena/Eval view backed by `docs/proof-agent-ux/eval.json` (threshold status, scenario table, elicitation matrix, trace metrics), with new keys in EN and PL first, then hand them to the FR/UK owners.',
+      'Delivered in the console as the "Ocena" route (`?view=agent-ux-eval`). The page reads `docs/proof-agent-ux/eval.json` through `GET /api/agent-ux/eval` on every request, so new numbers appear after the harness runs without rebuilding the bundle. It shows the quality thresholds beside the actual result, the safety counters, elicitation 6/6, scenario cost charts and the table of 20 scenarios with error class and result, in all six languages.',
       '',
     ].join('\n')
 

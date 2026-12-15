@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-15T21:23:36.125Z",
-  "rows": 912,
+  "measuredAt": "2026-12-15T23:21:10.491Z",
+  "rows": 936,
   "overflow": 0,
   "polishLettersInEnglish": 0,
   "polishWordsInEnglish": 0,
@@ -32,6 +32,7 @@
     "skills",
     "skill-matrix",
     "training",
+    "agent-ux-eval",
     "heatmap",
     "health",
     "reflections",

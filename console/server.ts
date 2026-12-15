@@ -2109,6 +2109,19 @@ export async function createMcpAioApp(
     }
   })
 
+  // The agent UX evaluation is a repo report written by scripts/agent-ux-eval.mts.
+  // Read it on every request so the console shows the current numbers after a
+  // rerun without rebuilding the bundle.
+  app.get('/api/agent-ux/eval', requireScope('traces:read'), (_req, res) => {
+    try {
+      const file = resolve(__dirname, 'docs', 'proof-agent-ux', 'eval.json')
+      const report = JSON.parse(readFileSync(file, 'utf8')) as unknown
+      sendRedactedJson(res, 200, report)
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error), code: 'AGENT_UX_EVAL_UNAVAILABLE' })
+    }
+  })
+
   app.get('/api/optimization-journal', requireScope('traces:read'), async (req, res) => {
     try {
       const skillSlug = typeof req.query.skillSlug === 'string' && req.query.skillSlug.trim() ? req.query.skillSlug.trim() : undefined

@@ -13,11 +13,11 @@ npx tsx scripts/i18n-widths.mts
 `culprit` is the widest element that crosses the right edge and
 that no scroll container clips.
 
-Run of 2026-12-15T21:17:24.633Z: 38 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
+Run of 2026-12-15T23:13:47.359Z: 39 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
 
-Overflow: **0** of 912 measurements read over 0 px.
-Polish in English: **0** Polish words and **0** letters on 0 routes (38 routes read clean).
-Layout QA: **0** findings on 0 of 912 views (2736 checks: overlap, clipped label, chrome height).
+Overflow: **0** of 936 measurements read over 0 px.
+Polish in English: **0** Polish words and **0** letters on 0 routes (39 routes read clean).
+Layout QA: **0** findings on 0 of 936 views (2808 checks: overlap, clipped label, chrome height).
 
 | Route | Width | Language | Overflow px | Culprit |
 | --- | ---: | --- | ---: | --- |
@@ -129,6 +129,10 @@ Layout QA: **0** findings on 0 of 912 views (2736 checks: overlap, clipped label
 | `training` | 768 | en | 0 | — |
 | `training` | 1024 | en | 0 | — |
 | `training` | 1440 | en | 0 | — |
+| `agent-ux-eval` | 375 | en | 0 | — |
+| `agent-ux-eval` | 768 | en | 0 | — |
+| `agent-ux-eval` | 1024 | en | 0 | — |
+| `agent-ux-eval` | 1440 | en | 0 | — |
 | `heatmap` | 375 | en | 0 | — |
 | `heatmap` | 768 | en | 0 | — |
 | `heatmap` | 1024 | en | 0 | — |
@@ -281,6 +285,10 @@ Layout QA: **0** findings on 0 of 912 views (2736 checks: overlap, clipped label
 | `training` | 768 | pl | 0 | — |
 | `training` | 1024 | pl | 0 | — |
 | `training` | 1440 | pl | 0 | — |
+| `agent-ux-eval` | 375 | pl | 0 | — |
+| `agent-ux-eval` | 768 | pl | 0 | — |
+| `agent-ux-eval` | 1024 | pl | 0 | — |
+| `agent-ux-eval` | 1440 | pl | 0 | — |
 | `heatmap` | 375 | pl | 0 | — |
 | `heatmap` | 768 | pl | 0 | — |
 | `heatmap` | 1024 | pl | 0 | — |
@@ -433,6 +441,10 @@ Layout QA: **0** findings on 0 of 912 views (2736 checks: overlap, clipped label
 | `training` | 768 | de | 0 | — |
 | `training` | 1024 | de | 0 | — |
 | `training` | 1440 | de | 0 | — |
+| `agent-ux-eval` | 375 | de | 0 | — |
+| `agent-ux-eval` | 768 | de | 0 | — |
+| `agent-ux-eval` | 1024 | de | 0 | — |
+| `agent-ux-eval` | 1440 | de | 0 | — |
 | `heatmap` | 375 | de | 0 | — |
 | `heatmap` | 768 | de | 0 | — |
 | `heatmap` | 1024 | de | 0 | — |
@@ -585,6 +597,10 @@ Layout QA: **0** findings on 0 of 912 views (2736 checks: overlap, clipped label
 | `training` | 768 | es | 0 | — |
 | `training` | 1024 | es | 0 | — |
 | `training` | 1440 | es | 0 | — |
+| `agent-ux-eval` | 375 | es | 0 | — |
+| `agent-ux-eval` | 768 | es | 0 | — |
+| `agent-ux-eval` | 1024 | es | 0 | — |
+| `agent-ux-eval` | 1440 | es | 0 | — |
 | `heatmap` | 375 | es | 0 | — |
 | `heatmap` | 768 | es | 0 | — |
 | `heatmap` | 1024 | es | 0 | — |
@@ -737,6 +753,10 @@ Layout QA: **0** findings on 0 of 912 views (2736 checks: overlap, clipped label
 | `training` | 768 | uk | 0 | — |
 | `training` | 1024 | uk | 0 | — |
 | `training` | 1440 | uk | 0 | — |
+| `agent-ux-eval` | 375 | uk | 0 | — |
+| `agent-ux-eval` | 768 | uk | 0 | — |
+| `agent-ux-eval` | 1024 | uk | 0 | — |
+| `agent-ux-eval` | 1440 | uk | 0 | — |
 | `heatmap` | 375 | uk | 0 | — |
 | `heatmap` | 768 | uk | 0 | — |
 | `heatmap` | 1024 | uk | 0 | — |
@@ -889,6 +909,10 @@ Layout QA: **0** findings on 0 of 912 views (2736 checks: overlap, clipped label
 | `training` | 768 | fr | 0 | — |
 | `training` | 1024 | fr | 0 | — |
 | `training` | 1440 | fr | 0 | — |
+| `agent-ux-eval` | 375 | fr | 0 | — |
+| `agent-ux-eval` | 768 | fr | 0 | — |
+| `agent-ux-eval` | 1024 | fr | 0 | — |
+| `agent-ux-eval` | 1440 | fr | 0 | — |
 | `heatmap` | 375 | fr | 0 | — |
 | `heatmap` | 768 | fr | 0 | — |
 | `heatmap` | 1024 | fr | 0 | — |

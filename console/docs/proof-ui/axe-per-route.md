@@ -1,6 +1,6 @@
 # axe per route, console 0.1.46
 
-Two runs of the same script on the same demo data and the same 38 routes:
+Two runs of the same script on the same demo data and the same 39 routes:
 0.1.45 at `1e5ff81` and this one. `AXE_THEME=all` reads every palette, no
 rule is filtered and no route is skipped.
 
@@ -23,7 +23,7 @@ first listed these nodes. The 0.1.45 nodes per palette, route and rule are in
 | `heading-order` | 8 | 0 |
 | **Total** | **667** | **0** |
 
-## Per palette, 38 routes
+## Per palette, 39 routes
 
 | Theme | 0.1.45 nodes | 0.1.46 nodes |
 | --- | ---: | ---: |
@@ -36,7 +36,7 @@ first listed these nodes. The 0.1.45 nodes per palette, route and rule are in
 | `sand` | 86 | 0 |
 | `solarized` | 99 | 0 |
 
-## Per route, 38 routes
+## Per route, 39 routes
 
 
 `default` is the phosphor palette, the one a new operator sees first.
@@ -71,6 +71,7 @@ first listed these nodes. The 0.1.45 nodes per palette, route and rule are in
 | `skills` | 2 | 16 | `landmark-unique`, `scrollable-region-focusable` | 0 |
 | `skill-matrix` | 1 | 8 | `scrollable-region-focusable` | 0 |
 | `training` | 0 | 5 | `color-contrast` | 0 |
+| `agent-ux-eval` | 0 | 0 | — | 0 |
 | `heatmap` | 3 | 24 | `label-content-name-mismatch`, `landmark-unique` | 0 |
 | `health` | 0 | 0 | — | 0 |
 | `reflections` | 1 | 8 | `landmark-unique` | 0 |

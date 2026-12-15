@@ -14,6 +14,10 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.67 - 2026-12-15
 
+### Console "Ocena" view reads the agent UX evaluation
+
+The console adds the `agent-ux-eval` route (`?view=agent-ux-eval`, shown as "Ocena" in the sidebar): quality thresholds beside the actual result, safety counters, elicitation 6/6, scenario cost charts and the table of 20 scenarios with translated error class and result. The page reads `docs/proof-agent-ux/eval.json` through `GET /api/agent-ux/eval` on every request, so a rerun of the harness changes the page without rebuilding. All new strings are in the six catalogs, and `i18n-widths`, `ui-density` and the axe scans now cover 39 routes. The proof files `docs/proof-agent-ux/eval.{json,md}` record the UI as delivered, and `docs/proof-agent-ux/README.md` explains how to read the page.
+
 ### Predictable tool results and optional OpenTelemetry export (R8d)
 
 Every read-only tool now declares an `outputSchema` that matches what the tool
