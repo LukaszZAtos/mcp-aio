@@ -34,7 +34,7 @@ ENV NODE_ENV=production \
     HOME=/tmp
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+RUN apk add --no-cache git && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY tsconfig.json server.ts ./
 COPY agent-env-mcp-server ./agent-env-mcp-server
 COPY src ./src
