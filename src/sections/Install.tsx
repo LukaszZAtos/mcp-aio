@@ -10,7 +10,7 @@ import { DISTRIBUTION, INSTALL, TOOL_REF } from '../content'
 */
 export function Install() {
   return (
-    <section id="install" className="scroll-mt-24 band-panel rhythm-tall" aria-labelledby="install-title">
+    <section id="install" className="scroll-mt-24 band-page rhythm-tall" aria-labelledby="install-title">
       <span id="distribution" className="sr-only" />
       <Container>
         <SectionHeading
