@@ -102,6 +102,8 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 Use `tool_search` with an exact name or a short English or Polish query such as `find my notes` or `wyszukaj notatkę`. Results are ranked suggestions. Inspect the parameters with `includeSchema: true` before calling a tool.
 
+For long result lists, pass `limit` to `tool_search` and use the returned `nextOffset` as `offset` on the next request. Keep the query and filters unchanged. A null offset in the response means there are no more matches. Code Mode supports the same pattern with `mcp.search('memory', { limit: 5, offset: 0 })`. If Code Mode returns `truncated: true`, request a smaller page or return fewer fields.
+
 To check a schedule without creating a job, call `cron_list` with `{"previewCron":"0 9 * * 1-5"}`. The response includes the server time zone and the next five weekday runs at 09:00 in that zone, expressed as UTC timestamps. Omit `previewCron` to list saved jobs and recent executions.
 
 | Group | Example Tools | Purpose |

@@ -1,3 +1,4 @@
+import { searchPage, toolScorer } from '../lib/tool-search.js'
 import vm from 'node:vm'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -55,19 +56,12 @@ function formatLogArg(val: unknown): string {
   }
 }
 
-function safeCloneJson(value: unknown, maxChars: number): unknown {
-  if (value === undefined) return null
+function serializeResult(value: unknown): string {
+  if (value === undefined) return 'null'
   try {
-    const serialized = JSON.stringify(value)
-    if (serialized === undefined) return String(value)
-    if (serialized.length <= maxChars) return JSON.parse(serialized)
-    return {
-      truncated: true,
-      preview: serialized.slice(0, maxChars),
-      originalChars: serialized.length,
-    }
+    return JSON.stringify(value) ?? JSON.stringify(String(value))
   } catch {
-    return String(value).slice(0, maxChars)
+    return JSON.stringify(String(value))
   }
 }
 
@@ -222,23 +216,21 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             text: redactedText,
           }
         },
-        search: (query = '', opts?: { limit?: number }) => {
-          const q = typeof query === 'string' ? query.trim().toLowerCase() : ''
-          const limit = Math.min(Math.max(Number(opts?.limit) || 20, 1), 50)
-          const catalog = deps.listDispatchableCatalog()
-          const filtered = catalog
-            .filter((entry) => {
-              if (!q) return true
-              const hay = `${entry.name} ${entry.title} ${entry.description}`.toLowerCase()
-              return hay.includes(q)
-            })
-          const matches = filtered.slice(0, limit)
-            .map((entry) => ({
-              tool: entry.name,
-              title: entry.title,
-              description: entry.description.slice(0, 180),
-            }))
-          return { total: filtered.length, matches }
+        search: (query = '', opts?: { limit?: number; offset?: number }) => {
+          const rank = toolScorer(typeof query === 'string' ? query.slice(0, 200) : '')
+          const limit = Math.min(Math.max(Math.trunc(Number(opts?.limit) || 20), 1), 50)
+          const offset = Math.max(0, Math.trunc(Number(opts?.offset) || 0))
+          const filtered = deps.listDispatchableCatalog()
+            .map(entry => ({ entry, score: rank(entry.name, `${entry.name} ${entry.title} ${entry.description}`) }))
+            .filter(hit => hit.score > 0)
+            .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
+          const page = searchPage(filtered, offset, limit)
+          const matches = page.matches.map(({ entry }) => ({
+            tool: entry.name,
+            title: entry.title,
+            description: entry.description.slice(0, 180),
+          }))
+          return { ...page, matches }
         },
       })
 
@@ -284,16 +276,29 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         const rawResult = await Promise.race([execPromise, timeoutPromise])
         if (timer) clearTimeout(timer)
 
-        const cloned = safeCloneJson(rawResult, Math.min(deps.maxOutputChars, 40_000))
-        const finalPayload = {
-          ok: true,
-          result: cloned,
-          logs,
-          callsCount: calls.length,
-          calls,
-          durationMs: Date.now() - startedAt,
+        const serialized = serializeResult(rawResult)
+        const durationMs = Date.now() - startedAt
+        // Budget the complete envelope, including escaped characters and diagnostic logs.
+        const fits = serialized.length <= Math.min(deps.maxOutputChars, 40_000)
+        let safeText = fits ? redactText(JSON.stringify({
+          ok: true, result: JSON.parse(serialized), logs, callsCount: calls.length, calls, durationMs,
+        }), extraSecrets) : ''
+        if (!fits || safeText.length > deps.maxOutputChars) {
+          const preview = redactText(serialized, extraSecrets)
+          const summary = {
+            ok: true, truncated: true, callsCount: calls.length, durationMs,
+            result: { truncated: true, preview: '', originalChars: preview.length },
+          }
+          let length = Math.max(0, Math.min(preview.length, deps.maxOutputChars, 40_000))
+          do {
+            summary.result.preview = preview.slice(0, length)
+            safeText = JSON.stringify(summary)
+            if (safeText.length <= deps.maxOutputChars || !length) break
+            length = Math.floor(length / 2)
+          } while (length >= 0)
+          if (safeText.length > deps.maxOutputChars) safeText = '{"truncated":true}'
+          if (safeText.length > deps.maxOutputChars) safeText = '{}'
         }
-        const safeText = redactText(JSON.stringify(finalPayload, null, 2), extraSecrets).slice(0, deps.maxOutputChars)
         return {
           isError: false,
           content: [{ type: 'text' as const, text: safeText }],

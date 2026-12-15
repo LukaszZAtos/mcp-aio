@@ -1,4 +1,4 @@
-import { toolScorer } from '../lib/tool-search.js'
+import { searchPage, toolScorer } from '../lib/tool-search.js'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
@@ -218,6 +218,7 @@ export function registerSourceTools(
         query: z.string().max(200).default('').describe('Keyword matching tool name, group, description, or parameter'),
         group: z.string().max(60).optional().describe('Optional filter by tool group (e.g. memory, mcp_bridge, orchestrator)'),
         includeSchema: z.boolean().default(false).describe('Include full JSON inputSchema in results'),
+        offset: z.number().int().min(0).default(0).describe('Resume at nextOffset from the previous result.'),
         includeBridged: z.boolean().default(true).describe('Include synced external MCP Bridge tools'),
         limit: z.number().int().min(1).max(100).default(25),
       }),
@@ -266,7 +267,7 @@ export function registerSourceTools(
       }
 
       for (const [toolName, grp] of groupByTool.entries()) {
-        if (liveCatalog.length > 0 && !liveByName.has(toolName)) continue
+        if (extra?.getToolCatalog && !liveByName.has(toolName)) continue
         if (groupFilter && grp.toLowerCase() !== groupFilter) continue
         const meta = liveByName.get(toolName)
         const title = meta?.title ?? toolName
@@ -293,8 +294,9 @@ export function registerSourceTools(
       // Include dynamically promoted Macro-Tools (macro_*) registered in liveCatalog
       for (const meta of liveCatalog) {
         if (groupByTool.has(meta.name) || meta.name.startsWith('bridge_')) continue
-        const grp = meta.name.startsWith('macro_') ? 'optimization_journal' : 'other'
-        if (groupFilter && grp.toLowerCase() !== groupFilter && groupFilter !== 'macro') continue
+        const macro = meta.name.startsWith('macro_')
+        const grp = macro ? 'optimization_journal' : meta.group || 'other'
+        if (groupFilter === 'macro' ? !macro : groupFilter && grp.toLowerCase() !== groupFilter) continue
         const params = extractParams(meta.inputSchema)
         const hay = `${meta.name} ${grp} ${meta.title} ${meta.description} ${params.allParamsText}`.toLowerCase()
         const score = rank(meta.name, hay)
@@ -326,8 +328,8 @@ export function registerSourceTools(
           for (const bt of srv.tools) {
             const nativeName = bridgedNativeToolName(srv.name, srv.id, bt.name)
             const canCallViaNative =
-              Boolean(srv.exposeNativeTools) && (liveCatalog.length === 0 || liveByName.has(nativeName))
-            const canCallViaBridgeMeta = liveCatalog.length === 0 || liveByName.has('mcp_bridge_call')
+              Boolean(srv.exposeNativeTools) && (!extra.getToolCatalog || liveByName.has(nativeName))
+            const canCallViaBridgeMeta = !extra.getToolCatalog || liveByName.has('mcp_bridge_call')
             if (!canCallViaNative && !canCallViaBridgeMeta) continue
 
             const params = extractParams(bt.inputSchema)
@@ -361,10 +363,12 @@ export function registerSourceTools(
       }
 
       hits.sort((a, b) => b.score - a.score || a.tool.localeCompare(b.tool))
-      const matches = hits.slice(0, args.limit).map(({ score: _score, ...rest }) => rest)
+      const page = searchPage(hits, args.offset, args.limit)
+      const matches = page.matches.map(({ score: _score, ...rest }) => rest)
       return okJson({
         query: args.query,
-        total: hits.length,
+        total: page.total,
+        nextOffset: page.nextOffset,
         returned: matches.length,
         quarantinedServersSkipped,
         matches,
