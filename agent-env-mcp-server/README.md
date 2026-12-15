@@ -265,6 +265,7 @@ Or commit this as `.mcp.json` (this repository ships one at its root, and `mcp.e
 | `AGENT_ENV_HANDOVERS_DIR` | `$AGENT_ENV_HOME/handovers` | One handover per session |
 | `AGENT_ENV_TOKENS_FILE` | `$AGENT_ENV_HOME/tokens.json` | Token metadata (hashes only) |
 | `AGENT_ENV_TRACE_RETENTION` | `5000` | Trace events kept in the log |
+| `AGENT_ENV_STORAGE_BACKEND` | `auto` | Derived SQLite index (`auto`/`sqlite`/`json`; JSON fallback on Node 20) |
 | `AGENT_ENV_WORKSPACE_DIR` | current directory | Project the `fs_*` tools work on |
 | `AGENT_ENV_AGENT_LABEL` | `local` | Label written into every trace |
 | `AGENT_ENV_SHELL` | `bash` (`powershell.exe` on Windows) | Shell for `sandbox_exec` |

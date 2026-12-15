@@ -1,0 +1,418 @@
+{
+  "generatedAt": "2026-12-15T20:10:29.812Z",
+  "node": "v24.22.1",
+  "platform": "linux x64",
+  "thresholds": {
+    "searchP95SpeedupAt10kAnd100k": 10,
+    "concurrentWriters": 10,
+    "lostWritesAllowed": 0,
+    "memoryIndexToSourceRatioMax": 2,
+    "writeRegressionMax": 2,
+    "node20Fallback": true
+  },
+  "results": [
+    {
+      "notes": 1000,
+      "legacy": {
+        "fixtureMs": 123,
+        "rssPeakMb": 184.6,
+        "memoryJsonBytes": 405137,
+        "memoryIndexBytes": 0,
+        "memoryJsonOnly": 406365,
+        "traceJsonBytes": 252612,
+        "traceIndexBytes": 0,
+        "traceBytes": 252612,
+        "get": {
+          "p50": 0.25,
+          "p95": 0.41,
+          "max": 1.09,
+          "mean": 0.28
+        },
+        "set": {
+          "p50": 1.48,
+          "p95": 2.32,
+          "max": 6.81,
+          "mean": 1.61
+        },
+        "search": {
+          "p50": 94.8,
+          "p95": 111.92,
+          "max": 141.52,
+          "mean": 95.29
+        },
+        "searchOps": 22,
+        "listFullMs": 86.72,
+        "listPage": {
+          "p50": 84.73,
+          "p95": 91.43,
+          "max": 91.43,
+          "mean": 81.91
+        },
+        "traceRead": {
+          "p50": 2.63,
+          "p95": 4,
+          "max": 4,
+          "mean": 2.79
+        },
+        "traceSummaryMs": 2.67,
+        "traceAppend100Ms": 36.57,
+        "concurrent": {
+          "ms": 1551.83,
+          "workers": 10,
+          "writes": 100,
+          "failures": 0,
+          "stderr": []
+        },
+        "signatures": {
+          "0": "bench/deploy-66:55|bench/deploy-88:55|bench/deploy-110:55|bench/deploy-132:55|bench/deploy-154:55|bench/deploy-176:55|bench/deploy-198:55|bench/deploy-220:55|bench/deploy-242:55|bench/deploy-264:55|bench/deploy-286:55|bench/deploy-308:55|bench/deploy-330:55|bench/deploy-352:55|bench/deploy-374:55|bench/deploy-396:55|bench/deploy-418:55|bench/deploy-440:55|bench/deploy-462:55|bench/deploy-484:55",
+          "1": "",
+          "2": "bench/postgres-69:55|bench/postgres-91:55|bench/postgres-113:55|bench/postgres-135:55|bench/postgres-157:55|bench/postgres-179:55|bench/postgres-201:55|bench/postgres-223:55|bench/postgres-245:55|bench/postgres-267:55|bench/postgres-289:55|bench/postgres-311:55|bench/postgres-333:55|bench/postgres-355:55|bench/postgres-377:55|bench/postgres-399:55|bench/postgres-421:55|bench/postgres-443:55|bench/postgres-465:55|bench/postgres-487:55",
+          "3": "",
+          "4": "",
+          "5": "bench/queue-706:30|bench/queue-728:30|bench/queue-750:30|bench/queue-772:30|bench/queue-794:30",
+          "6": "",
+          "7": "",
+          "8": "bench/cache-50:40|bench/backup-150:40|bench/release-250:40|bench/browser-350:40|bench/docker-450:40|bench/metric-500:40|bench/schema-501:40|bench/backup-502:40|bench/restore-503:40|bench/browser-504:40|bench/sandbox-505:40|bench/deploy-506:40|bench/retry-507:40|bench/queue-508:40|bench/postgres-509:40|bench/deploy-550:40|bench/window-650:40|bench/queue-750:40|bench/parser-850:40|bench/vite-950:40",
+          "9": "",
+          "10": "bench/postgres-69:0|bench/postgres-91:0|bench/postgres-113:0|bench/postgres-135:0|bench/postgres-157:0|bench/postgres-179:0|bench/postgres-201:0|bench/postgres-223:0|bench/postgres-245:0|bench/postgres-267:0|bench/postgres-289:0|bench/postgres-311:0|bench/postgres-333:0|bench/postgres-355:0|bench/postgres-377:0|bench/postgres-399:0|bench/postgres-421:0|bench/postgres-443:0|bench/postgres-465:0|bench/postgres-487:0",
+          "11": "bench/deploy-66:55|bench/deploy-88:55|bench/deploy-110:55|bench/deploy-132:55|bench/deploy-154:55|bench/deploy-176:55|bench/deploy-198:55|bench/deploy-220:55|bench/deploy-242:55|bench/deploy-264:55|bench/deploy-286:55|bench/deploy-308:55|bench/deploy-330:55|bench/deploy-352:55|bench/deploy-374:55|bench/deploy-396:55|bench/deploy-418:55|bench/deploy-440:55|bench/deploy-462:55|bench/deploy-484:55",
+          "12": "",
+          "13": "bench/postgres-69:55|bench/postgres-91:55|bench/postgres-113:55|bench/postgres-135:55|bench/postgres-157:55|bench/postgres-179:55|bench/postgres-201:55|bench/postgres-223:55|bench/postgres-245:55|bench/postgres-267:55|bench/postgres-289:55|bench/postgres-311:55|bench/postgres-333:55|bench/postgres-355:55|bench/postgres-377:55|bench/postgres-399:55|bench/postgres-421:55|bench/postgres-443:55|bench/postgres-465:55|bench/postgres-487:55",
+          "14": "",
+          "15": "",
+          "16": "bench/queue-706:30|bench/queue-728:30|bench/queue-750:30|bench/queue-772:30|bench/queue-794:30",
+          "17": "",
+          "18": "",
+          "19": "bench/cache-50:40|bench/backup-150:40|bench/release-250:40|bench/browser-350:40|bench/docker-450:40|bench/metric-500:40|bench/schema-501:40|bench/backup-502:40|bench/restore-503:40|bench/browser-504:40|bench/sandbox-505:40|bench/deploy-506:40|bench/retry-507:40|bench/queue-508:40|bench/postgres-509:40|bench/deploy-550:40|bench/window-650:40|bench/queue-750:40|bench/parser-850:40|bench/vite-950:40",
+          "20": "",
+          "21": "bench/postgres-69:0|bench/postgres-91:0|bench/postgres-113:0|bench/postgres-135:0|bench/postgres-157:0|bench/postgres-179:0|bench/postgres-201:0|bench/postgres-223:0|bench/postgres-245:0|bench/postgres-267:0|bench/postgres-289:0|bench/postgres-311:0|bench/postgres-333:0|bench/postgres-355:0|bench/postgres-377:0|bench/postgres-399:0|bench/postgres-421:0|bench/postgres-443:0|bench/postgres-465:0|bench/postgres-487:0"
+        }
+      },
+      "sqlite": {
+        "fixtureMs": 195.96,
+        "rssPeakMb": 186.5,
+        "memoryJsonBytes": 1356673,
+        "memoryIndexBytes": 970752,
+        "memoryJsonOnly": 406365,
+        "traceJsonBytes": 252712,
+        "traceIndexBytes": 4697736,
+        "traceBytes": 4950448,
+        "get": {
+          "p50": 0.24,
+          "p95": 0.5,
+          "max": 0.58,
+          "mean": 0.27
+        },
+        "set": {
+          "p50": 1.86,
+          "p95": 3.09,
+          "max": 4.36,
+          "mean": 1.99
+        },
+        "search": {
+          "p50": 0.7,
+          "p95": 1.98,
+          "max": 2.47,
+          "mean": 0.91
+        },
+        "searchOps": 22,
+        "listFullMs": 3.35,
+        "listPage": {
+          "p50": 0.71,
+          "p95": 0.82,
+          "max": 0.82,
+          "mean": 0.72
+        },
+        "traceRead": {
+          "p50": 0.26,
+          "p95": 0.82,
+          "max": 0.82,
+          "mean": 0.36
+        },
+        "traceSummaryMs": 0.59,
+        "traceAppend100Ms": 51.79,
+        "concurrent": {
+          "ms": 1665.19,
+          "workers": 10,
+          "writes": 100,
+          "failures": 0,
+          "stderr": []
+        },
+        "signatures": {
+          "0": "bench/deploy-66:55|bench/deploy-88:55|bench/deploy-110:55|bench/deploy-132:55|bench/deploy-154:55|bench/deploy-176:55|bench/deploy-198:55|bench/deploy-220:55|bench/deploy-242:55|bench/deploy-264:55|bench/deploy-286:55|bench/deploy-308:55|bench/deploy-330:55|bench/deploy-352:55|bench/deploy-374:55|bench/deploy-396:55|bench/deploy-418:55|bench/deploy-440:55|bench/deploy-462:55|bench/deploy-484:55",
+          "1": "",
+          "2": "bench/postgres-69:55|bench/postgres-91:55|bench/postgres-113:55|bench/postgres-135:55|bench/postgres-157:55|bench/postgres-179:55|bench/postgres-201:55|bench/postgres-223:55|bench/postgres-245:55|bench/postgres-267:55|bench/postgres-289:55|bench/postgres-311:55|bench/postgres-333:55|bench/postgres-355:55|bench/postgres-377:55|bench/postgres-399:55|bench/postgres-421:55|bench/postgres-443:55|bench/postgres-465:55|bench/postgres-487:55",
+          "3": "",
+          "4": "",
+          "5": "bench/queue-706:30|bench/queue-728:30|bench/queue-750:30|bench/queue-772:30|bench/queue-794:30",
+          "6": "",
+          "7": "",
+          "8": "bench/cache-50:40|bench/backup-150:40|bench/release-250:40|bench/browser-350:40|bench/docker-450:40|bench/metric-500:40|bench/schema-501:40|bench/backup-502:40|bench/restore-503:40|bench/browser-504:40|bench/sandbox-505:40|bench/deploy-506:40|bench/retry-507:40|bench/queue-508:40|bench/postgres-509:40|bench/deploy-550:40|bench/window-650:40|bench/queue-750:40|bench/parser-850:40|bench/vite-950:40",
+          "9": "",
+          "10": "bench/postgres-69:0|bench/postgres-91:0|bench/postgres-113:0|bench/postgres-135:0|bench/postgres-157:0|bench/postgres-179:0|bench/postgres-201:0|bench/postgres-223:0|bench/postgres-245:0|bench/postgres-267:0|bench/postgres-289:0|bench/postgres-311:0|bench/postgres-333:0|bench/postgres-355:0|bench/postgres-377:0|bench/postgres-399:0|bench/postgres-421:0|bench/postgres-443:0|bench/postgres-465:0|bench/postgres-487:0",
+          "11": "bench/deploy-66:55|bench/deploy-88:55|bench/deploy-110:55|bench/deploy-132:55|bench/deploy-154:55|bench/deploy-176:55|bench/deploy-198:55|bench/deploy-220:55|bench/deploy-242:55|bench/deploy-264:55|bench/deploy-286:55|bench/deploy-308:55|bench/deploy-330:55|bench/deploy-352:55|bench/deploy-374:55|bench/deploy-396:55|bench/deploy-418:55|bench/deploy-440:55|bench/deploy-462:55|bench/deploy-484:55",
+          "12": "",
+          "13": "bench/postgres-69:55|bench/postgres-91:55|bench/postgres-113:55|bench/postgres-135:55|bench/postgres-157:55|bench/postgres-179:55|bench/postgres-201:55|bench/postgres-223:55|bench/postgres-245:55|bench/postgres-267:55|bench/postgres-289:55|bench/postgres-311:55|bench/postgres-333:55|bench/postgres-355:55|bench/postgres-377:55|bench/postgres-399:55|bench/postgres-421:55|bench/postgres-443:55|bench/postgres-465:55|bench/postgres-487:55",
+          "14": "",
+          "15": "",
+          "16": "bench/queue-706:30|bench/queue-728:30|bench/queue-750:30|bench/queue-772:30|bench/queue-794:30",
+          "17": "",
+          "18": "",
+          "19": "bench/cache-50:40|bench/backup-150:40|bench/release-250:40|bench/browser-350:40|bench/docker-450:40|bench/metric-500:40|bench/schema-501:40|bench/backup-502:40|bench/restore-503:40|bench/browser-504:40|bench/sandbox-505:40|bench/deploy-506:40|bench/retry-507:40|bench/queue-508:40|bench/postgres-509:40|bench/deploy-550:40|bench/window-650:40|bench/queue-750:40|bench/parser-850:40|bench/vite-950:40",
+          "20": "",
+          "21": "bench/postgres-69:0|bench/postgres-91:0|bench/postgres-113:0|bench/postgres-135:0|bench/postgres-157:0|bench/postgres-179:0|bench/postgres-201:0|bench/postgres-223:0|bench/postgres-245:0|bench/postgres-267:0|bench/postgres-289:0|bench/postgres-311:0|bench/postgres-333:0|bench/postgres-355:0|bench/postgres-377:0|bench/postgres-399:0|bench/postgres-421:0|bench/postgres-443:0|bench/postgres-465:0|bench/postgres-487:0"
+        }
+      }
+    },
+    {
+      "notes": 10000,
+      "legacy": {
+        "fixtureMs": 1338.18,
+        "rssPeakMb": 341.8,
+        "memoryJsonBytes": 4071491,
+        "memoryIndexBytes": 0,
+        "memoryJsonOnly": 4072719,
+        "traceJsonBytes": 2339387,
+        "traceIndexBytes": 0,
+        "traceBytes": 2339387,
+        "get": {
+          "p50": 0.24,
+          "p95": 0.34,
+          "max": 0.55,
+          "mean": 0.25
+        },
+        "set": {
+          "p50": 1.54,
+          "p95": 2.1,
+          "max": 3.97,
+          "mean": 1.59
+        },
+        "search": {
+          "p50": 1071.01,
+          "p95": 1138.22,
+          "max": 1138.22,
+          "mean": 1049.27
+        },
+        "searchOps": 11,
+        "listFullMs": 1003.51,
+        "listPage": {
+          "p50": 1001.94,
+          "p95": 1052.87,
+          "max": 1052.87,
+          "mean": 984.32
+        },
+        "traceRead": {
+          "p50": 18.61,
+          "p95": 20.04,
+          "max": 20.04,
+          "mean": 18.71
+        },
+        "traceSummaryMs": 19.53,
+        "traceAppend100Ms": 16.33,
+        "concurrent": {
+          "ms": 1640.48,
+          "workers": 10,
+          "writes": 100,
+          "failures": 0,
+          "stderr": []
+        },
+        "signatures": {
+          "0": "bench/deploy-66:55|bench/deploy-88:55|bench/deploy-110:55|bench/deploy-132:55|bench/deploy-154:55|bench/deploy-176:55|bench/deploy-198:55|bench/deploy-220:55|bench/deploy-242:55|bench/deploy-264:55|bench/deploy-286:55|bench/deploy-308:55|bench/deploy-330:55|bench/deploy-352:55|bench/deploy-374:55|bench/deploy-396:55|bench/deploy-418:55|bench/deploy-440:55|bench/deploy-462:55|bench/deploy-484:55",
+          "1": "",
+          "2": "bench/postgres-69:55|bench/postgres-91:55|bench/postgres-113:55|bench/postgres-135:55|bench/postgres-157:55|bench/postgres-179:55|bench/postgres-201:55|bench/postgres-223:55|bench/postgres-245:55|bench/postgres-267:55|bench/postgres-289:55|bench/postgres-311:55|bench/postgres-333:55|bench/postgres-355:55|bench/postgres-377:55|bench/postgres-399:55|bench/postgres-421:55|bench/postgres-443:55|bench/postgres-465:55|bench/postgres-487:55",
+          "3": "",
+          "4": "",
+          "5": "bench/queue-706:30|bench/queue-728:30|bench/queue-750:30|bench/queue-772:30|bench/queue-794:30|bench/queue-7020:30|bench/queue-7042:30|bench/queue-7064:30|bench/queue-7086:30|bench/queue-7108:30|bench/queue-7130:30|bench/queue-7152:30|bench/queue-7174:30|bench/queue-7196:30|bench/queue-7218:30|bench/queue-7240:30|bench/queue-7262:30|bench/queue-7284:30|bench/queue-7306:30|bench/queue-7328:30",
+          "6": "",
+          "7": "",
+          "8": "bench/cache-50:40|bench/backup-150:40|bench/release-250:40|bench/browser-350:40|bench/docker-450:40|bench/metric-500:40|bench/schema-501:40|bench/backup-502:40|bench/restore-503:40|bench/browser-504:40|bench/sandbox-505:40|bench/deploy-506:40|bench/retry-507:40|bench/queue-508:40|bench/postgres-509:40|bench/deploy-550:40|bench/window-650:40|bench/queue-750:40|bench/parser-850:40|bench/vite-950:40",
+          "9": "",
+          "10": "bench/postgres-69:0|bench/postgres-91:0|bench/postgres-113:0|bench/postgres-135:0|bench/postgres-157:0|bench/postgres-179:0|bench/postgres-201:0|bench/postgres-223:0|bench/postgres-245:0|bench/postgres-267:0|bench/postgres-289:0|bench/postgres-311:0|bench/postgres-333:0|bench/postgres-355:0|bench/postgres-377:0|bench/postgres-399:0|bench/postgres-421:0|bench/postgres-443:0|bench/postgres-465:0|bench/postgres-487:0"
+        }
+      },
+      "sqlite": {
+        "fixtureMs": 1712.78,
+        "rssPeakMb": 358.3,
+        "memoryJsonBytes": 20096915,
+        "memoryIndexBytes": 9007104,
+        "memoryJsonOnly": 4072719,
+        "traceJsonBytes": 2339687,
+        "traceIndexBytes": 8930896,
+        "traceBytes": 11270583,
+        "get": {
+          "p50": 0.25,
+          "p95": 0.32,
+          "max": 0.43,
+          "mean": 0.26
+        },
+        "set": {
+          "p50": 1.66,
+          "p95": 2.21,
+          "max": 2.42,
+          "mean": 1.69
+        },
+        "search": {
+          "p50": 11.62,
+          "p95": 18.8,
+          "max": 18.8,
+          "mean": 11.6
+        },
+        "searchOps": 11,
+        "listFullMs": 43.37,
+        "listPage": {
+          "p50": 3.7,
+          "p95": 5.5,
+          "max": 5.5,
+          "mean": 4.1
+        },
+        "traceRead": {
+          "p50": 0.29,
+          "p95": 0.71,
+          "max": 0.71,
+          "mean": 0.37
+        },
+        "traceSummaryMs": 7.82,
+        "traceAppend100Ms": 63.47,
+        "concurrent": {
+          "ms": 1692.26,
+          "workers": 10,
+          "writes": 100,
+          "failures": 0,
+          "stderr": []
+        },
+        "signatures": {
+          "0": "bench/deploy-66:55|bench/deploy-88:55|bench/deploy-110:55|bench/deploy-132:55|bench/deploy-154:55|bench/deploy-176:55|bench/deploy-198:55|bench/deploy-220:55|bench/deploy-242:55|bench/deploy-264:55|bench/deploy-286:55|bench/deploy-308:55|bench/deploy-330:55|bench/deploy-352:55|bench/deploy-374:55|bench/deploy-396:55|bench/deploy-418:55|bench/deploy-440:55|bench/deploy-462:55|bench/deploy-484:55",
+          "1": "",
+          "2": "bench/postgres-69:55|bench/postgres-91:55|bench/postgres-113:55|bench/postgres-135:55|bench/postgres-157:55|bench/postgres-179:55|bench/postgres-201:55|bench/postgres-223:55|bench/postgres-245:55|bench/postgres-267:55|bench/postgres-289:55|bench/postgres-311:55|bench/postgres-333:55|bench/postgres-355:55|bench/postgres-377:55|bench/postgres-399:55|bench/postgres-421:55|bench/postgres-443:55|bench/postgres-465:55|bench/postgres-487:55",
+          "3": "",
+          "4": "",
+          "5": "bench/queue-706:30|bench/queue-728:30|bench/queue-750:30|bench/queue-772:30|bench/queue-794:30|bench/queue-7020:30|bench/queue-7042:30|bench/queue-7064:30|bench/queue-7086:30|bench/queue-7108:30|bench/queue-7130:30|bench/queue-7152:30|bench/queue-7174:30|bench/queue-7196:30|bench/queue-7218:30|bench/queue-7240:30|bench/queue-7262:30|bench/queue-7284:30|bench/queue-7306:30|bench/queue-7328:30",
+          "6": "",
+          "7": "",
+          "8": "bench/cache-50:40|bench/backup-150:40|bench/release-250:40|bench/browser-350:40|bench/docker-450:40|bench/metric-500:40|bench/schema-501:40|bench/backup-502:40|bench/restore-503:40|bench/browser-504:40|bench/sandbox-505:40|bench/deploy-506:40|bench/retry-507:40|bench/queue-508:40|bench/postgres-509:40|bench/deploy-550:40|bench/window-650:40|bench/queue-750:40|bench/parser-850:40|bench/vite-950:40",
+          "9": "",
+          "10": "bench/postgres-69:0|bench/postgres-91:0|bench/postgres-113:0|bench/postgres-135:0|bench/postgres-157:0|bench/postgres-179:0|bench/postgres-201:0|bench/postgres-223:0|bench/postgres-245:0|bench/postgres-267:0|bench/postgres-289:0|bench/postgres-311:0|bench/postgres-333:0|bench/postgres-355:0|bench/postgres-377:0|bench/postgres-399:0|bench/postgres-421:0|bench/postgres-443:0|bench/postgres-465:0|bench/postgres-487:0"
+        }
+      }
+    },
+    {
+      "notes": 100000,
+      "legacy": {
+        "fixtureMs": 12119.56,
+        "rssPeakMb": 821.8,
+        "memoryJsonBytes": 40914857,
+        "memoryIndexBytes": 0,
+        "memoryJsonOnly": 40916085,
+        "traceJsonBytes": 23386912,
+        "traceIndexBytes": 0,
+        "traceBytes": 23386912,
+        "get": {
+          "p50": 0.2,
+          "p95": 0.28,
+          "max": 0.48,
+          "mean": 0.21
+        },
+        "set": {
+          "p50": 1.25,
+          "p95": 1.89,
+          "max": 2.54,
+          "mean": 1.35
+        },
+        "search": {
+          "p50": 9855.91,
+          "p95": 10116.37,
+          "max": 10116.37,
+          "mean": 9825.53
+        },
+        "searchOps": 5,
+        "listFullMs": 10471.93,
+        "listPage": {
+          "p50": 9658.24,
+          "p95": 10087.11,
+          "max": 10087.11,
+          "mean": 9765.62
+        },
+        "traceRead": {
+          "p50": 166.23,
+          "p95": 182.47,
+          "max": 182.47,
+          "mean": 168.87
+        },
+        "traceSummaryMs": 290.17,
+        "traceAppend100Ms": 17.29,
+        "concurrent": {
+          "ms": 1584.48,
+          "workers": 10,
+          "writes": 100,
+          "failures": 0,
+          "stderr": []
+        },
+        "signatures": {
+          "0": "bench/deploy-66:55|bench/deploy-88:55|bench/deploy-110:55|bench/deploy-132:55|bench/deploy-154:55|bench/deploy-176:55|bench/deploy-198:55|bench/deploy-220:55|bench/deploy-242:55|bench/deploy-264:55|bench/deploy-286:55|bench/deploy-308:55|bench/deploy-330:55|bench/deploy-352:55|bench/deploy-374:55|bench/deploy-396:55|bench/deploy-418:55|bench/deploy-440:55|bench/deploy-462:55|bench/deploy-484:55",
+          "1": "",
+          "2": "bench/postgres-69:55|bench/postgres-91:55|bench/postgres-113:55|bench/postgres-135:55|bench/postgres-157:55|bench/postgres-179:55|bench/postgres-201:55|bench/postgres-223:55|bench/postgres-245:55|bench/postgres-267:55|bench/postgres-289:55|bench/postgres-311:55|bench/postgres-333:55|bench/postgres-355:55|bench/postgres-377:55|bench/postgres-399:55|bench/postgres-421:55|bench/postgres-443:55|bench/postgres-465:55|bench/postgres-487:55",
+          "3": "",
+          "4": ""
+        }
+      },
+      "sqlite": {
+        "fixtureMs": 15857.94,
+        "rssPeakMb": 882.1,
+        "memoryJsonBytes": 201566145,
+        "memoryIndexBytes": 82718720,
+        "memoryJsonOnly": 40916085,
+        "traceJsonBytes": 23387412,
+        "traceIndexBytes": 94508560,
+        "traceBytes": 117895972,
+        "get": {
+          "p50": 0.22,
+          "p95": 0.34,
+          "max": 0.61,
+          "mean": 0.24
+        },
+        "set": {
+          "p50": 1.79,
+          "p95": 2.17,
+          "max": 3.17,
+          "mean": 1.83
+        },
+        "search": {
+          "p50": 111.95,
+          "p95": 175.21,
+          "max": 175.21,
+          "mean": 116.28
+        },
+        "searchOps": 5,
+        "listFullMs": 471.28,
+        "listPage": {
+          "p50": 45.5,
+          "p95": 47.87,
+          "max": 47.87,
+          "mean": 46.14
+        },
+        "traceRead": {
+          "p50": 0.24,
+          "p95": 0.42,
+          "max": 0.42,
+          "mean": 0.28
+        },
+        "traceSummaryMs": 50.81,
+        "traceAppend100Ms": 26.28,
+        "concurrent": {
+          "ms": 1572.61,
+          "workers": 10,
+          "writes": 100,
+          "failures": 0,
+          "stderr": []
+        },
+        "signatures": {
+          "0": "bench/deploy-66:55|bench/deploy-88:55|bench/deploy-110:55|bench/deploy-132:55|bench/deploy-154:55|bench/deploy-176:55|bench/deploy-198:55|bench/deploy-220:55|bench/deploy-242:55|bench/deploy-264:55|bench/deploy-286:55|bench/deploy-308:55|bench/deploy-330:55|bench/deploy-352:55|bench/deploy-374:55|bench/deploy-396:55|bench/deploy-418:55|bench/deploy-440:55|bench/deploy-462:55|bench/deploy-484:55",
+          "1": "",
+          "2": "bench/postgres-69:55|bench/postgres-91:55|bench/postgres-113:55|bench/postgres-135:55|bench/postgres-157:55|bench/postgres-179:55|bench/postgres-201:55|bench/postgres-223:55|bench/postgres-245:55|bench/postgres-267:55|bench/postgres-289:55|bench/postgres-311:55|bench/postgres-333:55|bench/postgres-355:55|bench/postgres-377:55|bench/postgres-399:55|bench/postgres-421:55|bench/postgres-443:55|bench/postgres-465:55|bench/postgres-487:55",
+          "3": "",
+          "4": ""
+        }
+      }
+    }
+  ]
+}

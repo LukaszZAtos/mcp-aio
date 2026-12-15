@@ -18,6 +18,7 @@ Everything is an environment variable. Nothing else is read: no config file and 
 | `AGENT_ENV_SECRET_KEY` | unset | string | Key material for the secret store, for containers and CI. Unset means a key generated once at `<secrets file>.key` (mode `0600`). Losing it makes stored secrets unrecoverable; `--print-config` shows `[set]`. |
 | `AGENT_ENV_TOKENS_FILE` | `$AGENT_ENV_HOME/tokens.json` | path | Token metadata; only SHA-256 hashes are stored. |
 | `AGENT_ENV_TRACE_RETENTION` | `5000` | 100–100000 | How many trace events are kept; older ones are dropped on the next read. |
+| `AGENT_ENV_STORAGE_BACKEND` | `auto` | `auto` / `sqlite` / `json` | Derived SQLite WAL/FTS5 index for memory and traces. `json` forces the JSON/JSONL path; `sqlite` requests the index but still falls back where `node:sqlite`/FTS5 is unavailable (e.g. Node 20). JSON stays the source of truth. |
 | `AGENT_ENV_AGENT_LABEL` | `local` | string | Name written into every trace event and onto every memory and skill write (`author`, `authors`), e.g. `planner`, `laptop` or `ci`. Give each agent its own label. |
 | `AGENT_ENV_WORKSPACE_DIR` | current directory | path | The project the `fs_*` tools work on. |
 | `AGENT_ENV_SHELL` | `bash`, `powershell.exe` on Windows | executable | Shell used by `sandbox_exec`. |
