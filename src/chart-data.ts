@@ -43,6 +43,7 @@ export const GROUP_COUNTS: GroupCount[] = [
   { group: 'deploy', tools: 3 },
   { group: 'graph', tools: 3 },
   { group: 'handovers', tools: 3 },
+  { group: 'mcp_apps', tools: 3 },
   { group: 'outcomes', tools: 3 },
   { group: 'promotion', tools: 3 },
   { group: 'secrets', tools: 3 },

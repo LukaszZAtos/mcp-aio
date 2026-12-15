@@ -45,7 +45,7 @@ export type SectionSpec = {
 export const SECTIONS: SectionSpec[] = [
   { id: 'hero', component: 'Hero', layout: 'hero', rhythm: 'tall', tells: 'The promise, a sample session, four numbers and the first capture.' },
   { id: 'savings', component: 'Cost', layout: 'split', rhythm: 'short', tells: 'Time, money, context and risk, then the budget tools that measure them.' },
-  { id: 'tools', component: 'Catalogue', layout: 'table', rhythm: 'tall', tells: 'All 49 groups with their counts, the seven profile sizes, the R2 tool-selection measurements and the 0.1.64 compact-result reduction.' },
+  { id: 'tools', component: 'Catalogue', layout: 'table', rhythm: 'tall', tells: 'All 50 groups with their counts, the seven profile sizes, the R2 tool-selection measurements and the 0.1.64 compact-result reduction.' },
   { id: 'knowledge', component: 'Knowledge', layout: 'figure', rhythm: 'mid', tells: 'Memory, skills and handovers, with the search bench drawn large.' },
   { id: 'ai', component: 'Ai', layout: 'duo', rhythm: 'short', tells: 'Providers on the left, the five keyless calls on the right.' },
   { id: 'hosting', component: 'Hosting', layout: 'list', rhythm: 'mid', tells: 'Docker, Pages and the audit bundle as three wide rows.' },
