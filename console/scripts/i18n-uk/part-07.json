@@ -801,6 +801,8 @@
   "przywrocono-0-workstreamow-wczesniej-wstrzymanyc-i4jhhe": "Відновлено {0} робочих потоків, які Governor призупинив або знизив у пріоритеті.",
   "language.es": "Іспанська",
   "language.uk": "Українська",
+  "language.fr": "Français",
   "settings.languageEsNote": "Іспанський інтерфейс, ввічлива форма («usted»).",
-  "settings.languageUkNote": "Український інтерфейс."
+  "settings.languageUkNote": "Український інтерфейс.",
+  "settings.languageFrNote": "Французький інтерфейс, ввічлива форма («vous»)."
 }

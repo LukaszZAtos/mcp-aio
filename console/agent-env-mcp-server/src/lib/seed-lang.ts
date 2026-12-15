@@ -10,10 +10,10 @@
 // The Polish side lives in `seed-content.ts` and in the store seeds
 // (`store/compliance-brainstorming.ts`, `store/policies.ts`).
 
-// `de`, `es` and `uk` read the English seeds: they are demo records (ids, tool
-// names, run titles) and German, Spanish and Ukrainian operators read them in
-// English, like the tool names.
-export type SeedLang = 'pl' | 'en' | 'de' | 'es' | 'uk'
+// `de`, `es`, `uk` and `fr` read the English seeds: they are demo records (ids,
+// tool names, run titles) and their operators read them in English, like the
+// tool names.
+export type SeedLang = 'pl' | 'en' | 'de' | 'es' | 'uk' | 'fr'
 
 const block = (...lines: string[]): string => lines.join('\n')
 

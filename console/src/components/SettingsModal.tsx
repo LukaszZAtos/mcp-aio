@@ -89,7 +89,9 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
                             ? t('settings.languageEsNote')
                             : entry.id === 'uk'
                               ? t('settings.languageUkNote')
-                              : t('settings.languageEnNote')}
+                              : entry.id === 'fr'
+                                ? t('settings.languageFrNote')
+                                : t('settings.languageEnNote')}
                     </span>
                   </span>
                   {active && <Check className="h-4 w-4 shrink-0 text-ph" aria-hidden="true" />}

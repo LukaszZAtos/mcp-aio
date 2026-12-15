@@ -1,6 +1,10 @@
 {
   "language.es": "Español",
+  "language.uk": "Українська",
+  "language.fr": "Français",
   "settings.languageEsNote": "Interface en espagnol, forme de politesse (« usted »).",
+  "settings.languageUkNote": "Interface en ukrainien.",
+  "settings.languageFrNote": "Interface en français, forme de politesse (« vous »).",
   "kopiuj-link-wdrozenia-iwnuoc": "Copier le lien de déploiement",
   "kopiuj-log-66rrx1": "Copier le journal",
   "kopiuj-manifest-roli-ievm0k": "Copier le manifeste de rôle",

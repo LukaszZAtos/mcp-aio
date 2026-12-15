@@ -140,6 +140,11 @@
     "en": "Українська"
   },
   {
+    "key": "language.fr",
+    "pl": "Français",
+    "en": "Français"
+  },
+  {
     "key": "nav.overview",
     "pl": "Przegląd",
     "en": "Overview"
@@ -433,6 +438,11 @@
     "key": "settings.languageUkNote",
     "pl": "Interfejs po ukraińsku.",
     "en": "Ukrainian interface."
+  },
+  {
+    "key": "settings.languageFrNote",
+    "pl": "Interfejs po francusku. Forma grzecznościowa „vous”.",
+    "en": "French interface, polite form (“vous”)."
   },
   {
     "key": "settings.languageSwitch",

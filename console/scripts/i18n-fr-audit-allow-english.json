@@ -1,0 +1,4 @@
+{
+  "phrases": ["MCP tool call", "Step limit (maxSteps)", "Token budget (maxTokenBudget)", "Time limit (maxDurationMs)", "MCP tool groups (allowedToolGroups)", "Procedure version (skillVersion)", "Inference model (model)", "AI provider (providerId)"],
+  "note": "English phrases a French screen may show verbatim. Every entry is a protocol name, a tool name, a demo record from the server or a parameter label the server builds in English (src/server/training-sessions.ts PARAM_LABELS); the reason goes in docs/proof-i18n/fr/english-terms.md."
+}

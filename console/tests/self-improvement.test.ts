@@ -32,6 +32,7 @@ import { hasStructuredOutput, outputSchemaPreview, STRUCTURED_BADGE_LABEL } from
 import { de } from '../src/lib/locales/de.js'
 import { en } from '../src/lib/locales/en.js'
 import { es } from '../src/lib/locales/es.js'
+import { fr } from '../src/lib/locales/fr.js'
 import { pl } from '../src/lib/locales/pl.js'
 import { uk } from '../src/lib/locales/uk.js'
 import {
@@ -23631,6 +23632,7 @@ async function runI18nSuite(): Promise<void> {
   const deCatalog = de as Record<string, string>
   const esCatalog = es as Record<string, string>
   const ukCatalog = uk as Record<string, string>
+  const frCatalog = fr as Record<string, string>
   const plKeys = Object.keys(plCatalog).sort()
   const enKeys = Object.keys(enCatalog).sort()
 
@@ -23707,12 +23709,13 @@ async function runI18nSuite(): Promise<void> {
   assert.equal(plural('sync.tab', 1), '1 instance', 'English plural for 1')
   assert.equal(t('nav.overview'), 'Overview', 'a switch to English returns English words')
 
-  // German, Spanish and Ukrainian carry every Polish key, the same `{slots}`,
+  // German, Spanish, Ukrainian and French carry every Polish key, the same `{slots}`,
   // no empty value and no English clone outside the allowlist.
   for (const [name, catalog, allowFile] of [
     ['de', deCatalog, 'scripts/i18n-de-allow-english.json'],
     ['es', esCatalog, 'scripts/i18n-es-allow-english.json'],
     ['uk', ukCatalog, 'scripts/i18n-uk-allow-english.json'],
+    ['fr', frCatalog, 'scripts/i18n-fr-allow-english.json'],
   ] as const) {
     assert.deepEqual(
       Object.keys(catalog).sort().filter((key) => !(key in plCatalog)),
@@ -23744,6 +23747,9 @@ async function runI18nSuite(): Promise<void> {
   setLang('es')
   assert.equal(t('nav.overview'), 'Resumen', 'a switch to Spanish returns Spanish words')
   assert.equal(plain(formatNumber(12345.5)), '12.345,5', 'es-ES number separators')
+  setLang('fr')
+  assert.equal(t('nav.overview'), 'Vue d’ensemble', 'a switch to French returns French words')
+  assert.equal(plain(formatNumber(12345.5)), '12 345,5', 'fr-FR number separators')
   setLang('de')
   assert.equal(t('nav.overview'), 'Übersicht', 'a switch to German returns German words')
   setLang('en')
@@ -23759,6 +23765,7 @@ async function runI18nSuite(): Promise<void> {
   assert.ok(boot.includes("localStorage.getItem('console.lang')"), 'the boot script reads the saved language before paint')
   assert.ok(boot.includes("'es'"), 'the boot script knows Spanish before paint')
   assert.ok(boot.includes("'uk'"), 'the boot script knows Ukrainian before paint')
+  assert.ok(boot.includes("'fr'"), 'the boot script knows French before paint')
   assert.ok(boot.includes('document.documentElement.lang = lang'), 'the boot script sets <html lang> before React mounts')
   assert.ok(html.includes('<html lang="pl"'), 'the document starts in Polish, the default language')
   assert.ok(html.includes('/theme-boot.js'), 'index.html loads the boot script in <head>')
