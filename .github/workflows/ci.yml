@@ -519,6 +519,11 @@ jobs:
     # read-only root filesystem and proves the remote /mcp endpoint: the
     # gateway profile lists 3 tools and one tool_search call returns matches.
     runs-on: ubuntu-latest
+    # The workflow default points at agent-env-mcp-server; the image and its
+    # context live under console/ at the repository root.
+    defaults:
+      run:
+        working-directory: .
     steps:
       - uses: actions/checkout@v7
       - name: Build the console image
