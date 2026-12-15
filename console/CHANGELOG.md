@@ -3,6 +3,40 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.60 - 2026-12-14
+
+### `/.well-known/*` answers JSON, not the console page (P9)
+
+A client that looked for OAuth metadata at
+`https://mcp.zielu.uk/.well-known/oauth-protected-resource` got HTTP 200 and the
+console HTML, because no route matched and the static fallback served the page.
+That reads as "this server speaks OAuth" and breaks the registry entry.
+
+Five routes now sit in front of `/mcp`:
+
+| Path | Status | Body |
+| --- | --- | --- |
+| `/.well-known/oauth-protected-resource` | 404 | `{"error":"not_found","detail":"This server does not use OAuth. Send Authorization: Bearer <token>."}` |
+| `/.well-known/oauth-authorization-server` | 404 | the same |
+| `/.well-known/mcp-server` | 200 | name, version, transport, endpoint, auth |
+| `/.well-known/mcp-registry-auth` | 200 | registry server name and version |
+| any other `/.well-known/*` | 404 | `{"error":"not_found"}` |
+
+Every answer is `application/json; charset=utf-8` with
+`Cache-Control: public, max-age=300`, needs no token and writes no error log
+line. The name and the version come from `src/facts.ts` through
+`console/src/server/well-known.ts`; nothing is typed by hand, and the console
+package version is only the fallback when the console runs outside the
+repository.
+
+`wrangler.jsonc` now names the folder the build really writes:
+`"assets": { "directory": "./dist/client" }`. The Cloudflare Vite plugin writes
+the same value into `dist/retro_terminal/wrangler.json` as `../client`, so the
+two agree.
+
+The suite gains a case for each address (status, content type, cache header and
+JSON shape) and one that `/` still answers HTML.
+
 ## 0.1.59 - 2026-12-14
 
 ### Deploys with a plan and a confirmation (A6)

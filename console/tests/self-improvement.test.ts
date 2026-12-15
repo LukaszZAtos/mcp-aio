@@ -13650,13 +13650,14 @@ async function runTests(): Promise<void> {
     await runToolMetadataSuite(tempRoot)
     await runPullRequestSuite(tempRoot)
     await runDeploySuite(tempRoot)
+    await runWellKnownSuite(tempRoot)
     const agentControlSuites = await import('./agent-control-suite.js')
     await agentControlSuites.runAgentRegistryStoreSuite(tempRoot)
     await agentControlSuites.runAgentControlToolsSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlRestSuite(tempRoot, testConfig)
     await agentControlSuites.runAgentControlViewSuite(tempRoot)
 
-    process.stdout.write('ALL 86 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 87 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -24608,5 +24609,118 @@ async function runDeploySuite(tempRoot: string): Promise<void> {
     await server.close().catch(() => undefined)
     await new Promise<void>((resolveClose) => liveApi.close(() => resolveClose()))
     await new Promise<void>((resolveClose) => githubApi.close(() => resolveClose()))
+  }
+}
+
+async function runWellKnownSuite(tempRoot: string): Promise<void> {
+  // Roadmap P9: the metadata a client reads before `/mcp`. Without these routes
+  // the static fallback answered with the console page, so a client looking for
+  // OAuth metadata got HTML and the registry entry broke. The suite boots the
+  // real server, because the page and the fallback live in `startServer`.
+  const { spawn } = await import('node:child_process')
+  const home = join(tempRoot, 'p9-well-known-home')
+  await mkdir(home, { recursive: true })
+
+  const factsText = await readFile(join(process.cwd(), '..', 'src', 'facts.ts'), 'utf8')
+  const factsVersion = /version:\s*'([^']+)'/.exec(factsText)?.[1]
+  assert.ok(factsVersion, 'src/facts.ts must quote the product version')
+
+  let child: import('node:child_process').ChildProcess | null = null
+  let base = ''
+  try {
+    for (let attempt = 0; attempt < 3 && !base; attempt += 1) {
+      const port = 5410 + Math.floor(Math.random() * 400)
+      const candidate = `http://127.0.0.1:${port}`
+      const proc = spawn('npx', ['tsx', 'server.ts'], {
+        cwd: process.cwd(),
+        env: { ...process.env, PORT: String(port), AGENT_ENV_HOME: home, NODE_ENV: 'development' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      let log = ''
+      proc.stdout?.on('data', (chunk) => (log += String(chunk)))
+      proc.stderr?.on('data', (chunk) => (log += String(chunk)))
+      const deadline = Date.now() + 60_000
+      while (Date.now() < deadline) {
+        if (proc.exitCode !== null) break
+        try {
+          const probe = await fetch(`${candidate}/.well-known/mcp-server`)
+          if (probe.status === 200) {
+            child = proc
+            base = candidate
+            break
+          }
+        } catch {
+          // The server is still starting.
+        }
+        await new Promise((resolveWait) => setTimeout(resolveWait, 500))
+      }
+      if (!base) {
+        proc.kill('SIGTERM')
+        assert.ok(!log.includes('EADDRINUSE'), `the console server did not start: ${log.slice(-400)}`)
+      }
+    }
+    assert.ok(base, 'the console server must answer on a free port')
+
+    const get = async (path: string) => {
+      const res = await fetch(`${base}${path}`)
+      const text = await res.text()
+      let json: any = null
+      try {
+        json = JSON.parse(text)
+      } catch {
+        json = null
+      }
+      return { status: res.status, type: res.headers.get('content-type') ?? '', cache: res.headers.get('cache-control') ?? '', text, json }
+    }
+
+    // (1) The two OAuth addresses answer 404 with JSON and the bearer hint.
+    for (const path of ['/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server']) {
+      const res = await get(path)
+      assert.equal(res.status, 404, `${path} must answer 404`)
+      assert.match(res.type, /^application\/json; charset=utf-8$/, `${path} must answer JSON`)
+      assert.equal(res.cache, 'public, max-age=300', `${path} must be cacheable for five minutes`)
+      assert.equal(res.json.error, 'not_found')
+      assert.match(res.json.detail, /Authorization: Bearer <token>/)
+      assert.ok(!res.text.includes('<html'), `${path} must not answer the console page`)
+    }
+
+    // (2) The server card names the transport, the endpoint and the auth scheme.
+    const card = await get('/.well-known/mcp-server')
+    assert.equal(card.status, 200)
+    assert.match(card.type, /^application\/json; charset=utf-8$/)
+    assert.equal(card.cache, 'public, max-age=300')
+    assert.deepEqual(card.json, {
+      name: 'agent-env',
+      version: factsVersion,
+      transport: 'streamable-http',
+      endpoint: '/mcp',
+      auth: 'bearer',
+    })
+
+    // (3) The registry entry carries the same version from the same file.
+    const registry = await get('/.well-known/mcp-registry-auth')
+    assert.equal(registry.status, 200)
+    assert.match(registry.type, /^application\/json; charset=utf-8$/)
+    assert.equal(registry.cache, 'public, max-age=300')
+    assert.deepEqual(registry.json, {
+      serverName: 'io.github/LukaszZAtos/agent-env-mcp-server',
+      version: factsVersion,
+    })
+
+    // (4) Any other well-known name is a JSON 404, never the page.
+    const other = await get('/.well-known/security.txt')
+    assert.equal(other.status, 404)
+    assert.match(other.type, /^application\/json; charset=utf-8$/)
+    assert.equal(other.cache, 'public, max-age=300')
+    assert.deepEqual(other.json, { error: 'not_found' })
+
+    // (5) The page still answers HTML: the new routes must not shadow it.
+    const page = await fetch(`${base}/`)
+    assert.equal(page.status, 200)
+    assert.match(page.headers.get('content-type') ?? '', /text\/html/)
+    const html = await page.text()
+    assert.match(html, /<html|<div id="root"/i, 'the console page must still render')
+  } finally {
+    child?.kill('SIGTERM')
   }
 }

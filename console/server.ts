@@ -16,6 +16,15 @@ import { type Config } from './agent-env-mcp-server/src/config.js'
 import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
 import { runDueGoldenEvaluations } from './agent-env-mcp-server/src/eval/nightly.js'
 import { renderHostConfig } from './agent-env-mcp-server/src/hostconfig.js'
+import {
+  MCP_AUTH,
+  MCP_ENDPOINT,
+  MCP_REGISTRY_NAME,
+  MCP_SERVER_NAME,
+  MCP_TRANSPORT,
+  NO_OAUTH_DETAIL,
+  readProductVersion,
+} from './src/server/well-known.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
 import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
@@ -638,6 +647,34 @@ export async function createMcpAioApp(
       unsubscribe()
     })
   })
+
+  // --- Well-known metadata (P9) ---
+  // A client asks for these before it talks to `/mcp`. Without them the static
+  // fallback answered with the console page, which reads as "this server speaks
+  // OAuth" and breaks the registry entry. Every answer is JSON, cacheable for
+  // five minutes, needs no token and writes no error log line.
+  const wellKnownVersion = readProductVersion(stores.config.version)
+  const sendWellKnown = (res: Response, status: number, body: unknown) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Cache-Control', 'public, max-age=300')
+    res.status(status).json(body)
+  }
+  const noOAuth = { error: 'not_found', detail: NO_OAUTH_DETAIL }
+  app.get('/.well-known/oauth-protected-resource', (_req, res) => sendWellKnown(res, 404, noOAuth))
+  app.get('/.well-known/oauth-authorization-server', (_req, res) => sendWellKnown(res, 404, noOAuth))
+  app.get('/.well-known/mcp-server', (_req, res) =>
+    sendWellKnown(res, 200, {
+      name: MCP_SERVER_NAME,
+      version: wellKnownVersion,
+      transport: MCP_TRANSPORT,
+      endpoint: MCP_ENDPOINT,
+      auth: MCP_AUTH,
+    }),
+  )
+  app.get('/.well-known/mcp-registry-auth', (_req, res) =>
+    sendWellKnown(res, 200, { serverName: MCP_REGISTRY_NAME, version: wellKnownVersion }),
+  )
+  app.get('/.well-known/*', (_req, res) => sendWellKnown(res, 404, { error: 'not_found' }))
 
   // --- Remote MCP Streamable HTTP Endpoint (/mcp) ---
   app.all('/mcp', async (req, res) => {

@@ -2567,3 +2567,42 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+## 38. Adresy `/.well-known/*` (P9)
+
+Klient MCP czyta metadane, zanim zagada do `/mcp`. Wcześniej żadna trasa nie
+pasowała, więc fallback statycznych zasobów oddawał stronę konsoli z kodem 200 —
+dla klienta to sygnał „ten serwer mówi po OAuth”, a wpis w rejestrze przestawał
+się zgadzać.
+
+Trasy siedzą w `console/server.ts` przed `app.all('/mcp', ...)`:
+
+| Ścieżka | Kod | Treść |
+| --- | --- | --- |
+| `/.well-known/oauth-protected-resource` | 404 | `{"error":"not_found","detail":"This server does not use OAuth. Send Authorization: Bearer <token>."}` |
+| `/.well-known/oauth-authorization-server` | 404 | to samo |
+| `/.well-known/mcp-server` | 200 | `name`, `version`, `transport`, `endpoint`, `auth` |
+| `/.well-known/mcp-registry-auth` | 200 | `serverName`, `version` |
+| inne `/.well-known/*` | 404 | `{"error":"not_found"}` |
+
+Każda odpowiedź ma `Content-Type: application/json; charset=utf-8` i
+`Cache-Control: public, max-age=300`, nie wymaga tokenu i nie zapisuje wpisu w
+logu błędów. Nazwa i wersja pochodzą z `src/facts.ts` przez
+`console/src/server/well-known.ts`; `console/package.json` jest tylko zapasem,
+gdy konsola działa poza repozytorium.
+
+`wrangler.jsonc` ma teraz `"assets": { "directory": "./dist/client" }`. Build z
+pluginem Cloudflare zapisuje ten sam folder w `dist/retro_terminal/wrangler.json`
+jako `../client`, więc konfiguracja i build są zgodne. Dowód z lokalnego serwera:
+`docs/proof-p9/well-known.md` (bez deployu, bo nie ma sekretów Cloudflare).
+
+### Bramki tej wersji
+
+```sh
+npx tsc --noEmit
+npm test
+npm run verify:docs
+npx tsx scripts/i18n-widths.mts
+AXE_THEME=all npx tsx scripts/axe-scan.mts
+npx tsx scripts/ui-density.mts
+```
