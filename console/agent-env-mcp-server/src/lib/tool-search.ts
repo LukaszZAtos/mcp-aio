@@ -1,5 +1,6 @@
 const aliases = new Map<string, string>()
 for (const group of [
+  // i18n-data: English and Polish search synonyms matched against input only.
   'memory memories note notes pamiec pamieci notatka notatke notatki',
   'set ustaw save store remember zapisz zapamietaj',
   'get read fetch retrieve odczytaj pobierz przeczytaj',
@@ -24,6 +25,7 @@ for (const group of [
   'usage consumption zuzycie zuzyl', 'token tokens tokeny tokenow',
   'trace traces slad slady', 'query zapytanie', 'ingest import zaimportuj',
   'workspace environment srodowisko srodowiska', 'status stan',
+  // i18n-data-end
 ]) {
   const words = group.split(' ')
   for (const word of words) aliases.set(word, words[0]!)
