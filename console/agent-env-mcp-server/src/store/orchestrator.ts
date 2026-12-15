@@ -198,6 +198,8 @@ export interface OrchestratorTaskPlanReview {
   authorAgentId: string
   authorAgentName: string
   authorRole: string
+  /** Session that originally submitted this plan, when known. */
+  authorSessionId?: string
   planTitle: string
   planSummary: string
   proposedSteps: TaskPlanProposedStep[]
@@ -1923,6 +1925,7 @@ export class OrchestratorStore {
       authorAgentId: string
       authorAgentName?: string
       authorRole?: string
+      authorSessionId?: string
       planTitle: string
       planSummary: string
       proposedSteps: Array<{
@@ -2050,6 +2053,22 @@ export class OrchestratorStore {
         )
         .digest('hex')
 
+      const requiredApprovalsCount = Math.max(1, Math.min(5, input.requiredApprovalsCount ?? 1))
+      const sameArray = (a: string[], b: string[]) => a.length === b.length && a.every((value, index) => value === b[index])
+      if (
+        existingReview &&
+        existingReview.planSha256 === planSha256 &&
+        existingReview.authorAgentId === cleanAuthorId &&
+        existingReview.requiredApprovalsCount === requiredApprovalsCount &&
+        sameArray(existingReview.requiredToolGroups, requiredToolGroups) &&
+        sameArray(existingReview.pinnedSkillSlugs, pinnedSkillSlugs) &&
+        sameArray(existingReview.assignedReviewerAgentIds, assignedReviewerAgentIds)
+      ) {
+        // Repeated identical plan: return the stored review unchanged. No new
+        // version, message, timestamp or duplicate record.
+        return { review: existingReview, project: this.toView(project) }
+      }
+
       const review: OrchestratorTaskPlanReview = {
         id: existingReview?.id ?? `prv_${randomBytes(4).toString('hex')}`,
         projectId: project.id,
@@ -2057,13 +2076,16 @@ export class OrchestratorStore {
         authorAgentId: cleanAuthorId,
         authorAgentName: input.authorAgentName?.trim() || ws.agentName,
         authorRole: input.authorRole?.trim() || ws.role,
+        ...(input.authorSessionId || existingReview?.authorSessionId
+          ? { authorSessionId: input.authorSessionId ?? existingReview?.authorSessionId }
+          : {}),
         planTitle: cleanTitle,
         planSummary: cleanSummary,
         proposedSteps: normalizedSteps,
         targetPaths,
         requiredToolGroups,
         pinnedSkillSlugs,
-        requiredApprovalsCount: Math.max(1, Math.min(5, input.requiredApprovalsCount ?? 1)),
+        requiredApprovalsCount,
         assignedReviewerAgentIds,
         status: 'pending_review',
         planSha256,

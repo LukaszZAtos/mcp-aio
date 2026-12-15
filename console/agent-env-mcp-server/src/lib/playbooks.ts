@@ -64,6 +64,12 @@ export const PLAYBOOKS: Playbook[] = [
           'Call it once at start. Read the main folders, counts of notes, skills, open tasks and the available tool groups.',
       },
       {
+        title: 'Check where you left off',
+        tools: ['handover_list'],
+        detail:
+          'After a restart or in a new session read agentenv://resume (and handover_list when needed) for the last plan, handover and active task with dates and session IDs.',
+      },
+      {
         title: 'Check host runtimes',
         tools: ['env_check'],
         detail: 'Find out whether the host has node, git, docker, python and a browser before planning a step that needs them.',

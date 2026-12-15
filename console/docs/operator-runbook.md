@@ -2814,3 +2814,33 @@ npm run security:scan
 ```
 
 Skrypt `console/scripts/dependency-scan.mts` zapisuje raport do `console/docs/proof-security/dependency-scan.md` i kończy się kodem 1, gdy znajdzie wynik o wadze **high**. Job `security-scan` w `.github/workflows/ci.yml` uruchamia skan i sprawdza, że raport w repozytorium zgadza się z wygenerowanym.
+
+## 42. Ciągłość zadań i handoveru po restarcie (R8a)
+
+Po restarcie serwera albo w nowej sesji agent czyta zasób MCP
+`agentenv://resume`. Zasób zwraca `lastWorkedOn` (data, identyfikator sesji,
+agent, akcja i referencja), `lastPlan` (ostatni plan z orkiestratora albo, gdy
+go nie ma, ostatnie zadanie z tablicy jako plan), `lastHandover` i `activeTask`
+(zadanie `doing`, a gdy brak, najnowsze `todo`) — z datami i identyfikatorami
+sesji. Wskaźnik jest zapisywany atomowo w `resume.json` w katalogu `AGENT_ENV_HOME` przez
+`console/agent-env-mcp-server/src/store/resume.ts`; rekordy zadań, handoverów i
+planów zostają w swoich istniejących magazynach na dysku (zapis przez
+`writeFileAtomic` i blokadę), bez stanu w pamięci procesu. Instrukcje startowe i
+playbook `first-run` mówią wprost: po restarcie sprawdź, gdzie skończyłeś.
+
+Powtórzony identyczny zapis nie tworzy duplikatu: `handover_save` dla tej samej
+sesji i treści zwraca istniejący rekord z pierwotnym `createdAt`/`updatedAt`,
+`task_add` z tym samym tytułem, notatką, statusem i agentem zwraca istniejące
+zadanie, a `orchestrator_submit_task_plan` z identycznym planem zwraca
+istniejący przegląd bez nowej wersji i wpisu wiadomości. Test
+`console/tests/restart-continuity.test.ts` (część `npm test`, bez Dockera)
+zapisuje zadanie, handover i plan przez klienta MCP, zamyka serwer i otwiera
+nowe magazyny z tego samego katalogu, a potem porównuje migawkę zasobu, czasy i
+identyfikatory oraz liczbę rekordów po powtórnym zapisie.
+
+```sh
+cd console
+npx tsx tests/restart-continuity.test.ts
+npx tsc --noEmit
+npm test
+```

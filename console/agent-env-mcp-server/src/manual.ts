@@ -3,6 +3,7 @@ import { PLAYBOOK_TITLES_LINE } from './lib/playbooks.js'
 export const MANUAL_SUMMARY = [
   'You are connected to MCP-AIO, an all-in-one persistent agent environment.',
   'Call env_overview or knowledge_context first to orient yourself across workspace files, memory notes, skills, tasks, RAG collections, workflows, and inference providers.',
+  'After a restart, read agentenv://resume.',
   'Use fs_list / fs_grep before reading large files, prefer fs_edit for targeted edits, keep secrets in SecretStore ({{secret:name}}), and respect Policy Gate approvals for high-risk mutations.',
   'On the gateway profile, call tool_search first (it accepts Polish or English), then tool_dispatch with the exact name and arguments; use detail="full" for schemas and code_mode_exec for multi-step chains.',
   PLAYBOOK_TITLES_LINE,
@@ -11,7 +12,7 @@ export const MANUAL_SUMMARY = [
 export const MANUAL = `# MCP-AIO Operator & Agent Manual
 
 ## Core Principles
-1. **Orient first**: Call \`env_overview\` or \`knowledge_context\` at session start to inspect workspace roots, open tasks, skills, memory, and handovers.
+1. **Orient first**: Call \`env_overview\` or \`knowledge_context\` at session start to inspect workspace roots, open tasks, skills, memory, and handovers. After a restart or in a new session, read \`agentenv://resume\` to see the last plan, last handover and active task with their dates and session IDs.
 2. **Protect context budget**: Narrow searches with \`fs_list\`, \`fs_grep\`, \`rag_search\`, or \`memory_search\` before reading full files.
 3. **Versioned Skills & Evolution**: Store repeatable procedures in \`skill_create\`. Every edit creates an immutable snapshot (\`v1\`, \`v2\`, ...), inspectable via \`skill_versions\`, \`skill_diff\`, and \`skill_rollback\`.
 4. **Governance & Policy Gate**: High-risk actions (\`sandbox_exec\`, mutating \`http_request\`, \`git_commit\`, SQL writes, cron jobs, external MCP bridge calls, Cloudflare Pages deploys) may require operator approval bound to the canonical parameter SHA-256 hash.

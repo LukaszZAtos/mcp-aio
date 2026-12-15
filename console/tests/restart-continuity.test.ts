@@ -1,0 +1,306 @@
+/**
+ * R8a restart continuity suite.
+ *
+ * Proves that task plans, handover notes and the "last worked on" pointer live
+ * on disk under AGENT_ENV_HOME, survive a server restart (the server is closed
+ * and new stores are opened from the same home), and that repeated identical
+ * writes do not create duplicates or change IDs/timestamps. No Docker needed.
+ *
+ * Run from console/:
+ *   npx tsx tests/restart-continuity.test.ts
+ */
+import assert from 'node:assert/strict'
+import { mkdir, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+
+function testConfig(home: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir: process.cwd(),
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    sandboxDir: join(home, 'sandbox'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+  }
+}
+
+type ToolJson = Record<string, unknown>
+
+interface OpenServer {
+  stores: Awaited<ReturnType<typeof import('../agent-env-mcp-server/src/runtime.js').createUnifiedStores>>
+  close: () => Promise<void>
+  call: (name: string, args?: Record<string, unknown>) => Promise<ToolJson>
+  readResume: () => Promise<Record<string, any>>
+}
+
+async function openServer(home: string, sessionId: string, agent: string): Promise<OpenServer> {
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+
+  const stores = await createUnifiedStores(testConfig(home))
+  const { server } = buildMcpServerInstance(stores, {
+    sessionId,
+    agent,
+    enforcePolicyGates: false,
+  })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'restart-continuity-client', version: '1.0.0' })
+  await client.connect(clientTransport)
+
+  const call = async (name: string, args: Record<string, unknown> = {}): Promise<ToolJson> => {
+    const result = (await client.callTool({ name, arguments: args })) as {
+      isError?: boolean
+      content?: Array<{ text?: string }>
+    }
+    const text = result.content?.[0]?.text ?? ''
+    if (result.isError) throw new Error(`${name} failed: ${text}`)
+    return JSON.parse(text) as ToolJson
+  }
+
+  const readResume = async (): Promise<Record<string, any>> => {
+    const result = await client.readResource({ uri: 'agentenv://resume' })
+    const text = String((result.contents[0] as { text?: string } | undefined)?.text ?? '')
+    return JSON.parse(text) as Record<string, any>
+  }
+
+  const close = async (): Promise<void> => {
+    await client.close().catch(() => undefined)
+    await server.close().catch(() => undefined)
+  }
+
+  return { stores, close, call, readResume }
+}
+
+async function main(): Promise<void> {
+  const home = join('/tmp', `restart-continuity-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(home, { recursive: true })
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  const sessionA = 'sess-restart-a'
+  const agentA = 'restart-agent-a'
+  const sessionB = 'sess-restart-b'
+  const agentB = 'restart-agent-b'
+
+  let projectId = ''
+  let taskId = ''
+  let taskCreatedAt = ''
+  let taskUpdatedAt = ''
+  let handoverId = ''
+  let handoverCreatedAt = ''
+  let handoverUpdatedAt = ''
+  let planId = ''
+  let planCreatedAt = ''
+  let planUpdatedAt = ''
+  let snapshotBefore: Record<string, any> = {}
+
+  // ---- First process: write the plan, task and handover, repeat each save. ----
+  const first = await openServer(home, sessionA, agentA)
+  try {
+    const project = await first.stores.orchestrator.createProject({
+      name: 'R8a restart continuity',
+      goal: 'Prove that work state survives a server restart',
+      createdBy: agentA,
+    })
+    projectId = project.id
+
+    const taskArgs = {
+      title: 'Ship resume resource',
+      note: 'Keep task, handover and last-worked-on pointer durable across restarts.',
+      status: 'doing',
+    }
+    const task1 = (await first.call('task_add', taskArgs)).task as Record<string, any>
+    taskId = task1.id
+    taskCreatedAt = task1.createdAt
+    taskUpdatedAt = task1.updatedAt
+    assert.equal(task1.sessionId, sessionA, 'task stores the creating session ID')
+
+    await sleep(15)
+    const taskAgain = (await first.call('task_add', taskArgs)).task as Record<string, any>
+    assert.equal(taskAgain.id, task1.id, 'repeated task_add returns the same task')
+    assert.equal(taskAgain.createdAt, task1.createdAt, 'repeated task_add keeps createdAt')
+    assert.equal(taskAgain.updatedAt, task1.updatedAt, 'repeated task_add keeps updatedAt')
+
+    await sleep(15)
+    const taskUpdated = await first.call('task_update', { id: taskId, ...taskArgs })
+    assert.equal((taskUpdated.task as Record<string, any>).updatedAt, task1.updatedAt, 'no-op task_update keeps updatedAt')
+    const taskList = await first.call('task_list', { detail: 'full' })
+    assert.equal(taskList.count, 1, 'task board has one task, no duplicate')
+
+    const handoverArgs = {
+      title: 'R8a handover',
+      summary: 'Resume resource is in place; verify restart continuity.',
+      done: ['Added resume pointer store', 'Added agentenv://resume'],
+      next: ['Run restart test', 'Push and check CI'],
+      blockers: [],
+      artifacts: ['console/agent-env-mcp-server/src/store/resume.ts'],
+    }
+    const handover1 = (await first.call('handover_save', handoverArgs)).handover as Record<string, any>
+    handoverId = handover1.id
+    handoverCreatedAt = handover1.createdAt
+    handoverUpdatedAt = handover1.updatedAt
+    assert.equal(handover1.sessionId, sessionA)
+
+    await sleep(15)
+    const handoverAgain = (await first.call('handover_save', handoverArgs)).handover as Record<string, any>
+    assert.equal(handoverAgain.id, handover1.id, 'repeated handover_save returns the same handover')
+    assert.equal(handoverAgain.createdAt, handoverCreatedAt, 'repeated handover_save keeps createdAt')
+    assert.equal(handoverAgain.updatedAt, handoverUpdatedAt, 'repeated handover_save keeps updatedAt')
+    const handoverList = await first.call('handover_list', { limit: 20 })
+    assert.equal(handoverList.count, 1, 'handover list has one entry, no duplicate')
+
+    const planArgs = {
+      projectId,
+      planTitle: 'Signed resume continuity plan',
+      planSummary: 'Persist the resume pointer and read it back after a restart.',
+      proposedSteps: [
+        { action: 'Write the durable resume pointer', toolName: 'task_add', expectedOutcome: 'Pointer and task on disk' },
+        { action: 'Read agentenv://resume after restart', toolName: 'handover_list', expectedOutcome: 'Same IDs and timestamps' },
+      ],
+      targetPaths: ['console/agent-env-mcp-server/src/store/resume.ts'],
+    }
+    const plan1 = (await first.call('orchestrator_submit_task_plan', planArgs)).review as Record<string, any>
+    planId = plan1.id
+    planCreatedAt = plan1.createdAt
+    planUpdatedAt = plan1.updatedAt
+    assert.equal(plan1.authorSessionId, sessionA, 'plan stores the submitting session ID')
+
+    await sleep(15)
+    const planAgain = (await first.call('orchestrator_submit_task_plan', planArgs)).review as Record<string, any>
+    assert.equal(planAgain.id, planId, 'repeated plan submit returns the same review')
+    assert.equal(planAgain.version, plan1.version, 'repeated plan submit keeps the version')
+    assert.equal(planAgain.createdAt, planCreatedAt, 'repeated plan submit keeps createdAt')
+    assert.equal(planAgain.updatedAt, planUpdatedAt, 'repeated plan submit keeps updatedAt')
+    assert.equal(planAgain.planSha256, plan1.planSha256)
+    assert.equal((await first.stores.orchestrator.listTaskPlanReviews(projectId)).length, 1, 'one task plan, no duplicate')
+
+    snapshotBefore = await first.readResume()
+    assert.equal(snapshotBefore.lastWorkedOn.sessionId, sessionA)
+    assert.equal(snapshotBefore.lastWorkedOn.action, 'plan_save')
+    assert.equal(snapshotBefore.lastWorkedOn.id, planId)
+    assert.equal(snapshotBefore.lastPlan.source, 'orchestrator')
+    assert.equal(snapshotBefore.lastPlan.id, planId)
+    assert.equal(snapshotBefore.lastPlan.sessionId, sessionA)
+    assert.equal(snapshotBefore.lastPlan.title, planArgs.planTitle)
+    assert.equal(snapshotBefore.lastHandover.id, handoverId)
+    assert.equal(snapshotBefore.lastHandover.sessionId, sessionA)
+    assert.equal(snapshotBefore.lastHandover.updatedAt, handoverUpdatedAt)
+    assert.equal(snapshotBefore.activeTask.id, taskId)
+    assert.equal(snapshotBefore.activeTask.status, 'doing')
+    assert.equal(snapshotBefore.activeTask.sessionId, sessionA)
+    assert.equal(snapshotBefore.activeTask.updatedAt, taskUpdatedAt)
+  } finally {
+    await first.close()
+  }
+
+  // ---- Second process: reopen the same home in a new session. ----
+  const second = await openServer(home, sessionB, agentB)
+  try {
+    const snapshotAfter = await second.readResume()
+    assert.deepEqual(snapshotAfter, snapshotBefore, 'resume snapshot is identical after the restart')
+
+    const taskListAfter = await second.call('task_list', { detail: 'full' })
+    assert.equal(taskListAfter.count, 1, 'restart keeps one task, no duplicate')
+    const taskAfter = (taskListAfter.tasks as Array<Record<string, any>>)[0]
+    assert.equal(taskAfter.id, taskId)
+    assert.equal(taskAfter.createdAt, taskCreatedAt)
+    assert.equal(taskAfter.updatedAt, taskUpdatedAt)
+    assert.equal(taskAfter.sessionId, sessionA)
+
+    const handoverListAfter = await second.call('handover_list', { limit: 20 })
+    assert.equal(handoverListAfter.count, 1, 'restart keeps one handover, no duplicate')
+    const handoverAfter = (handoverListAfter.handovers as Array<Record<string, any>>)[0]
+    assert.equal(handoverAfter.id, handoverId)
+    assert.equal(handoverAfter.createdAt, handoverCreatedAt)
+    assert.equal(handoverAfter.updatedAt, handoverUpdatedAt)
+
+    const plansAfter = await second.stores.orchestrator.listTaskPlanReviews(projectId)
+    assert.equal(plansAfter.length, 1, 'restart keeps one plan, no duplicate')
+    assert.equal(plansAfter[0].id, planId)
+    assert.equal(plansAfter[0].createdAt, planCreatedAt)
+    assert.equal(plansAfter[0].updatedAt, planUpdatedAt)
+    assert.equal(plansAfter[0].authorSessionId, sessionA)
+
+    // A resumed session can keep working without duplicating the task; the
+    // pointer moves to the new session while the record timestamps stay put.
+    const resumedUpdate = await second.call('task_update', { id: taskId, status: 'doing' })
+    assert.equal((resumedUpdate.task as Record<string, any>).id, taskId)
+    const snapshotResumed = await second.readResume()
+    assert.equal(snapshotResumed.lastWorkedOn.sessionId, sessionB)
+    assert.equal(snapshotResumed.lastWorkedOn.id, taskId)
+    assert.equal((await second.call('task_list', { detail: 'full' })).count, 1, 'resumed update adds no duplicate')
+  } finally {
+    await second.close()
+    await rm(home, { recursive: true, force: true })
+  }
+
+  process.stdout.write('RESTART CONTINUITY SUITE PASSED\n')
+}
+
+main().catch((error) => {
+  process.stderr.write(`${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`)
+  process.exit(1)
+})

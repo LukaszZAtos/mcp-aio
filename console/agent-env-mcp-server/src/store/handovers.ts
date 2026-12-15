@@ -109,6 +109,25 @@ export class HandoverStore {
           await this.quarantine(filePath, safeSession, 'invalid JSON')
         }
       }
+      const done = (input.done ?? []).filter(Boolean)
+      const next = (input.next ?? []).filter(Boolean)
+      const blockers = (input.blockers ?? []).filter(Boolean)
+      const artifacts = (input.artifacts ?? []).filter(Boolean)
+      const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((value, index) => value === b[index])
+      if (
+        existing &&
+        existing.sessionId === input.sessionId &&
+        existing.agent === input.agent &&
+        existing.title === input.title.trim() &&
+        existing.summary === input.summary.trim() &&
+        sameList(existing.done, done) &&
+        sameList(existing.next, next) &&
+        sameList(existing.blockers, blockers) &&
+        sameList(existing.artifacts, artifacts)
+      ) {
+        // Repeated identical save: keep the record, ID, createdAt and updatedAt.
+        return existing
+      }
       const now = new Date().toISOString()
       const record: HandoverRecord = {
         id: existing?.id ?? `hnd_${randomBytes(5).toString('hex')}`,
@@ -116,10 +135,10 @@ export class HandoverStore {
         agent: input.agent,
         title: input.title.trim(),
         summary: input.summary.trim(),
-        done: (input.done ?? []).filter(Boolean),
-        next: (input.next ?? []).filter(Boolean),
-        blockers: (input.blockers ?? []).filter(Boolean),
-        artifacts: (input.artifacts ?? []).filter(Boolean),
+        done,
+        next,
+        blockers,
+        artifacts,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       }

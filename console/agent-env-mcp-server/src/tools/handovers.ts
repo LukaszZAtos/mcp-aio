@@ -6,6 +6,7 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { HandoverStore } from '../store/handovers.js'
+import type { ResumeStore } from '../store/resume.js'
 import type { TraceStore } from '../store/traces.js'
 
 export function registerHandoverTools(
@@ -13,6 +14,7 @@ export function registerHandoverTools(
   handovers: HandoverStore,
   traces: TraceStore,
   context: AgentContext,
+  resume?: ResumeStore,
 ): void {
   server.registerTool(
     'handover_save',
@@ -48,6 +50,19 @@ export function registerHandoverTools(
           kind: 'session-end',
           status: 'ok',
         })
+        if (resume) {
+          await resume
+            .mark({
+              at: record.updatedAt,
+              sessionId: context.sessionId,
+              agent: context.agent,
+              action: 'handover_save',
+              kind: 'handover',
+              id: record.id,
+              title: record.title,
+            })
+            .catch(() => undefined)
+        }
         return okJson({ handover: record })
       } catch (error) {
         return fail(describeError(error))

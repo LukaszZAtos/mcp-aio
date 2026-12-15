@@ -758,9 +758,9 @@ export async function runAgentControlViewSuite(tempRoot: string): Promise<void> 
   )
 
   const pkg = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
-  assert.equal(pkg.version, '0.1.65')
+  assert.equal(pkg.version, '0.1.66')
   const changelog = await readFile(join(process.cwd(), 'CHANGELOG.md'), 'utf8')
-  assert.ok(changelog.includes('0.1.65'))
+  assert.ok(changelog.includes('0.1.66'))
   const runbook = await readFile(join(process.cwd(), 'docs', 'operator-runbook.md'), 'utf8')
   assert.ok(runbook.includes('Agent Control Center'))
   const plan = await readFile(join(process.cwd(), '..', 'docs', 'all-in-one-plan.md'), 'utf8')

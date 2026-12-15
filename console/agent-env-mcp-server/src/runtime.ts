@@ -78,6 +78,7 @@ import { PolicyStore } from './store/policies.js'
 import { PromptStore } from './store/prompts.js'
 import { RagStore } from './store/rag.js'
 import { ReflectionStore } from './store/reflections.js'
+import { ResumeStore } from './store/resume.js'
 import { RunStore } from './store/runs.js'
 import { SandboxStore } from './store/sandboxes.js'
 import { SecretStore } from './store/secrets.js'
@@ -176,6 +177,8 @@ export interface UnifiedStores {
   browserSessions: InteractiveBrowserManager
   sources: SourceStore
   tasks: TaskStore
+  /** Durable "where I left off" pointer shared across restarts. */
+  resume: ResumeStore
   secrets: SecretStore
   graph: GraphStore
   policies: PolicyStore
@@ -259,6 +262,7 @@ export async function createUnifiedStores(
   const memory = new MemoryStore(cfg.memoryDir)
   const skills = new SkillStore(cfg.skillsDir)
   const handovers = new HandoverStore(cfg.handoversDir)
+  const resume = new ResumeStore(join(cfg.home, 'resume.json'))
   const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention)
   const tokens = new TokenStore(cfg.tokensFile)
   const appStore = new AppStore(cfg.appsFile)
@@ -326,6 +330,7 @@ export async function createUnifiedStores(
     memory.init(),
     skills.init(),
     handovers.init(),
+    resume.init(),
     traces.init(),
     tokens.init(),
     appStore.init(),
@@ -415,6 +420,7 @@ export async function createUnifiedStores(
     browserSessions,
     sources,
     tasks,
+    resume,
     secrets,
     graph,
     policies,
@@ -1347,7 +1353,7 @@ export function buildMcpServerInstance(
     maxOutputChars: stores.config.maxOutputChars,
     secrets: stores.secrets,
   })
-  registerTaskTools(server, stores.tasks, stores.traces, context)
+  registerTaskTools(server, stores.tasks, stores.traces, context, stores.resume)
   registerGoalTools(
     server,
     {
@@ -1596,7 +1602,7 @@ export function buildMcpServerInstance(
     snapshots: stores.snapshots,
     context,
   })
-  registerHandoverTools(server, stores.handovers, stores.traces, context)
+  registerHandoverTools(server, stores.handovers, stores.traces, context, stores.resume)
   registerTokenTools(server, stores.tokens, stores.config)
   registerAgentControlTools(server, {
     agents: stores.agentControl,
@@ -1606,7 +1612,7 @@ export function buildMcpServerInstance(
   registerAppTools(server, stores.apps)
   registerCloudflareTools(server, stores.pages, stores.traces, stores.graph, context)
   registerBrowserTools(server, stores.config, stores.browserSessions)
-  registerOrchestratorTools(server, stores.orchestrator, stores.memory, stores.graph, context)
+  registerOrchestratorTools(server, stores.orchestrator, stores.memory, stores.graph, context, stores.resume)
   registerDojoSchedulerAndInteractionTools(
     server,
     {
@@ -1659,6 +1665,7 @@ export function buildMcpServerInstance(
     prompts: stores.prompts,
     tasks: stores.tasks,
     handovers: stores.handovers,
+    resume: stores.resume,
     orchestrator: stores.orchestrator,
     policies: stores.policies,
     goals: stores.goals,

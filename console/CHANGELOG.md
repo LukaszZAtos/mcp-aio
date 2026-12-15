@@ -12,6 +12,29 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.66 - 2026-12-15
+
+### Task and handover continuity after a server restart (R8a)
+
+The server now keeps a durable "where I left off" pointer in
+`resume.json` w katalogu `AGENT_ENV_HOME` (`console/agent-env-mcp-server/src/store/resume.ts`),
+written atomically under a lock by `task_add`, `task_update`, `handover_save`
+and `orchestrator_submit_task_plan`, with the timestamp, session ID, agent and
+the task/handover/plan reference. A new MCP resource `agentenv://resume` reads
+the durable stores and the pointer and returns the last task plan, the last
+handover, the active task (doing, otherwise todo), and the last worked-on
+marker with their dates and session IDs. Task records now carry the session ID
+that created or changed them, and task plans carry the submitting session ID.
+Repeated identical writes are idempotent: `handover_save`, `task_add`,
+`task_update` and `orchestrator_submit_task_plan` return the existing record
+with its original ID and timestamps instead of creating a duplicate or bumping
+the version. The start instructions and the `first-run` playbook now tell the
+agent to read `agentenv://resume` after a restart or in a new session. The new
+`console/tests/restart-continuity.test.ts` (in `npm test`) simulates a restart
+by closing the server and reopening the stores from the same home, then checks
+that the resume snapshot, IDs and timestamps are identical and that repeated
+saves do not duplicate records. No locale files changed.
+
 ## 0.1.65 - 2026-12-15
 
 ### Evals in CI: contract, protocol, elicitation and 20 PL/EN scenarios

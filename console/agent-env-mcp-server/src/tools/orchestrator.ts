@@ -7,6 +7,7 @@ import { cursorField, detailField, limitField, offsetField, pageMeta, paginateIt
 import { MESSAGES } from '../lib/messages.js'
 import type { GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
+import type { ResumeStore } from '../store/resume.js'
 import {
   type OrchestratorStore,
   type SharedContractKind,
@@ -19,6 +20,7 @@ export function registerOrchestratorTools(
   memory: MemoryStore,
   graph: GraphStore,
   context: AgentContext,
+  resume?: ResumeStore,
 ): void {
   server.registerTool(
     'orchestrator_sync',
@@ -361,7 +363,22 @@ export function registerOrchestratorTools(
         const res = await orchestrator.submitTaskPlanForPeerReview(args.projectId, {
           ...args,
           authorAgentId: args.authorAgentId ?? context.agent,
+          authorSessionId: context.sessionId,
         })
+        if (resume) {
+          await resume
+            .mark({
+              at: res.review.updatedAt,
+              sessionId: context.sessionId,
+              agent: context.agent,
+              action: 'plan_save',
+              kind: 'plan',
+              id: res.review.id,
+              title: res.review.planTitle,
+              status: res.review.status,
+            })
+            .catch(() => undefined)
+        }
         return okJson({
           review: res.review,
           projectId: res.project.id,

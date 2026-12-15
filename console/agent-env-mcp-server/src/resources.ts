@@ -15,6 +15,7 @@ import type { OrchestratorStore } from './store/orchestrator.js'
 import type { PolicyStore } from './store/policies.js'
 import type { PromptStore } from './store/prompts.js'
 import type { RagStore } from './store/rag.js'
+import type { ResumeMarker, ResumeStore } from './store/resume.js'
 import type { SkillStore } from './store/skills.js'
 import type { TaskStore } from './store/tasks.js'
 import type { WorkflowStore } from './store/workflows.js'
@@ -38,6 +39,7 @@ export function registerResources(
     prompts?: PromptStore
     tasks?: TaskStore
     handovers?: HandoverStore
+    resume?: ResumeStore
     orchestrator?: OrchestratorStore
     policies?: PolicyStore
     goals?: GoalStore
@@ -480,6 +482,145 @@ export function registerResources(
         },
       )
     }
+  }
+
+  if (extra?.resume && extra.tasks && extra.handovers) {
+    const resume = extra.resume
+    const tasks = extra.tasks
+    const handovers = extra.handovers
+    const orchestrator = extra.orchestrator
+    server.registerResource(
+      'resume',
+      'agentenv://resume',
+      {
+        title: 'Where you left off',
+        description:
+          'Read this after a restart or in a new session: the last task plan, the last handover and the active task with their timestamps and session IDs.',
+        mimeType: 'application/json',
+      },
+      async (uri) => {
+        const [resumeFile, taskItems, handoverItems, projects] = await Promise.all([
+          resume.read(),
+          tasks.list({ limit: 1_000_000 }),
+          handovers.list(1_000),
+          orchestrator ? orchestrator.listProjects() : Promise.resolve([]),
+        ])
+        const taskSorted = [...taskItems].sort(
+          (a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
+        )
+        const handoverSorted = [...handoverItems].sort(
+          (a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
+        )
+        const plans = projects
+          .flatMap((project) => (project.peerReviews ?? []).map((review) => ({ projectId: project.id, review })))
+          .sort(
+            (a, b) =>
+              b.review.updatedAt.localeCompare(a.review.updatedAt) ||
+              b.review.createdAt.localeCompare(a.review.createdAt) ||
+              b.review.id.localeCompare(a.review.id),
+          )
+        const latestPlan = plans[0] ?? null
+        const activeTask = taskSorted.find((task) => task.status === 'doing') ?? taskSorted.find((task) => task.status === 'todo') ?? null
+        const lastHandover = handoverSorted[0] ?? null
+        const marker = resumeFile.lastWorkedOn
+
+        const lastPlan = latestPlan
+          ? {
+              source: 'orchestrator' as const,
+              id: latestPlan.review.id,
+              projectId: latestPlan.projectId,
+              workstreamId: latestPlan.review.workstreamId,
+              title: latestPlan.review.planTitle,
+              summary: latestPlan.review.planSummary,
+              status: latestPlan.review.status,
+              agent: latestPlan.review.authorAgentId,
+              sessionId:
+                latestPlan.review.authorSessionId ??
+                (marker && marker.kind === 'plan' && marker.id === latestPlan.review.id ? marker.sessionId : null),
+              createdAt: latestPlan.review.createdAt,
+              updatedAt: latestPlan.review.updatedAt,
+              planSha256: latestPlan.review.planSha256,
+            }
+          : activeTask
+            ? {
+                source: 'task_board' as const,
+                id: activeTask.id,
+                taskId: activeTask.id,
+                title: activeTask.title,
+                summary: activeTask.note,
+                status: activeTask.status,
+                agent: activeTask.agent,
+                sessionId: activeTask.sessionId ?? null,
+                createdAt: activeTask.createdAt,
+                updatedAt: activeTask.updatedAt,
+              }
+            : null
+
+        let lastWorkedOn = marker
+        if (!lastWorkedOn) {
+          // Old homes written before the pointer existed: derive it from the
+          // newest durable record so the first restart still answers.
+          const candidates: Array<{ at: string; marker: ResumeMarker }> = []
+          if (latestPlan) {
+            candidates.push({
+              at: latestPlan.review.updatedAt,
+              marker: {
+                at: latestPlan.review.updatedAt,
+                sessionId: latestPlan.review.authorSessionId ?? 'unknown',
+                agent: latestPlan.review.authorAgentId,
+                action: 'plan_save',
+                kind: 'plan',
+                id: latestPlan.review.id,
+                title: latestPlan.review.planTitle,
+                status: latestPlan.review.status,
+              },
+            })
+          }
+          if (lastHandover) {
+            candidates.push({
+              at: lastHandover.updatedAt,
+              marker: {
+                at: lastHandover.updatedAt,
+                sessionId: lastHandover.sessionId,
+                agent: lastHandover.agent,
+                action: 'handover_save',
+                kind: 'handover',
+                id: lastHandover.id,
+                title: lastHandover.title,
+              },
+            })
+          }
+          if (activeTask) {
+            candidates.push({
+              at: activeTask.updatedAt,
+              marker: {
+                at: activeTask.updatedAt,
+                sessionId: activeTask.sessionId ?? 'unknown',
+                agent: activeTask.agent,
+                action: 'task_update',
+                kind: 'task',
+                id: activeTask.id,
+                title: activeTask.title,
+                status: activeTask.status,
+              },
+            })
+          }
+          candidates.sort((a, b) => b.at.localeCompare(a.at) || b.marker.id.localeCompare(a.marker.id))
+          lastWorkedOn = candidates[0]?.marker ?? null
+        }
+
+        const snapshot = {
+          version: 1,
+          lastWorkedOn,
+          lastPlan,
+          lastHandover,
+          activeTask,
+        }
+        return {
+          contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(snapshot, null, 2) }],
+        }
+      },
+    )
   }
 
   if (extra?.artifacts) {

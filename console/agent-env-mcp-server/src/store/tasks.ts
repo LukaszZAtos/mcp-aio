@@ -13,6 +13,8 @@ export interface TaskRecord {
   status: TaskStatus
   note: string
   agent: string
+  /** Session that last created or changed this task, when known. */
+  sessionId?: string
   createdAt: string
   updatedAt: string
 }
@@ -62,18 +64,29 @@ export class TaskStore {
     note?: string
     status?: TaskStatus
     agent?: string
+    sessionId?: string
   }): Promise<TaskRecord> {
     const title = input.title.trim()
     if (!title) throw new Error('Task title is required.')
+    const note = (input.note ?? '').trim()
+    const status = input.status ?? 'todo'
+    const agent = input.agent ?? 'agent'
     return withLock(this.lockDir, 'tasks', async () => {
       const tasks = await this.load()
+      // A repeated save of the same plan step returns the existing record: no
+      // duplicate and no changed timestamps or ID.
+      const existing = tasks.find(
+        (t) => t.title === title && t.note === note && t.status === status && t.agent === agent,
+      )
+      if (existing) return existing
       const now = new Date().toISOString()
       const record: TaskRecord = {
         id: `tsk_${randomBytes(5).toString('hex')}`,
         title,
-        status: input.status ?? 'todo',
-        note: (input.note ?? '').trim(),
-        agent: input.agent ?? 'agent',
+        status,
+        note,
+        agent,
+        ...(input.sessionId ? { sessionId: input.sessionId } : {}),
         createdAt: now,
         updatedAt: now,
       }
@@ -85,17 +98,38 @@ export class TaskStore {
 
   async update(
     id: string,
-    patch: { title?: string; status?: TaskStatus; note?: string; agent?: string },
+    patch: { title?: string; status?: TaskStatus; note?: string; agent?: string; sessionId?: string },
   ): Promise<{ task: TaskRecord; before: TaskRecord } | null> {
     return withLock(this.lockDir, 'tasks', async () => {
       const tasks = await this.load()
       const target = tasks.find((t) => t.id === id)
       if (!target) return null
       const before: TaskRecord = { ...target }
-      if (patch.title !== undefined) target.title = patch.title.trim()
-      if (patch.status !== undefined) target.status = patch.status
-      if (patch.note !== undefined) target.note = patch.note.trim()
-      if (patch.agent !== undefined) target.agent = patch.agent
+      let changed = false
+      if (patch.title !== undefined) {
+        const title = patch.title.trim()
+        if (title !== target.title) {
+          target.title = title
+          changed = true
+        }
+      }
+      if (patch.status !== undefined && patch.status !== target.status) {
+        target.status = patch.status
+        changed = true
+      }
+      if (patch.note !== undefined) {
+        const note = patch.note.trim()
+        if (note !== target.note) {
+          target.note = note
+          changed = true
+        }
+      }
+      if (patch.agent !== undefined && patch.agent !== target.agent) {
+        target.agent = patch.agent
+        changed = true
+      }
+      if (patch.sessionId && !target.sessionId) target.sessionId = patch.sessionId
+      if (!changed) return { task: { ...target }, before }
       target.updatedAt = new Date().toISOString()
       await this.persist(tasks)
       return { task: { ...target }, before }

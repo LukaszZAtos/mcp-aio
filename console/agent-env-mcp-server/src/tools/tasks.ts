@@ -6,6 +6,7 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
+import type { ResumeStore } from '../store/resume.js'
 import { TASK_STATUSES, type TaskStore } from '../store/tasks.js'
 import type { TraceStore } from '../store/traces.js'
 
@@ -14,6 +15,7 @@ export function registerTaskTools(
   tasks: TaskStore,
   _traces: TraceStore,
   context: AgentContext,
+  resume?: ResumeStore,
 ): void {
   server.registerTool(
     'task_add',
@@ -26,7 +28,7 @@ export function registerTaskTools(
         status: z.enum(TASK_STATUSES).optional().default('todo'),
       }),
       outputSchema: outputSchemaFor('task_add'),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
@@ -35,7 +37,22 @@ export function registerTaskTools(
           note: args.note,
           status: args.status,
           agent: context.agent,
+          sessionId: context.sessionId,
         })
+        if (resume) {
+          await resume
+            .mark({
+              at: task.updatedAt,
+              sessionId: context.sessionId,
+              agent: context.agent,
+              action: 'task_add',
+              kind: 'task',
+              id: task.id,
+              title: task.title,
+              status: task.status,
+            })
+            .catch(() => undefined)
+        }
         return okJson({ task })
       } catch (error) {
         return fail(describeError(error))
@@ -64,8 +81,23 @@ export function registerTaskTools(
           status: args.status,
           note: args.note,
           agent: context.agent,
+          sessionId: context.sessionId,
         })
         if (!updated) return fail(`Task "${args.id}" not found.`)
+        if (resume) {
+          await resume
+            .mark({
+              at: updated.task.updatedAt,
+              sessionId: context.sessionId,
+              agent: context.agent,
+              action: 'task_update',
+              kind: 'task',
+              id: updated.task.id,
+              title: updated.task.title,
+              status: updated.task.status,
+            })
+            .catch(() => undefined)
+        }
         return okJson({ task: updated.task, before: updated.before })
       } catch (error) {
         return fail(describeError(error))
