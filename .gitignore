@@ -22,7 +22,8 @@ console/docs/product-metrics-view.png
 console/docs/proof-i18n/shots/
 console/docs/proof-i18n/english-text/
 
-# build output of scripts/responsive-images.mjs and scripts/og-image.mjs
+# build inputs from scripts/fetch-fonts.mjs, scripts/responsive-images.mjs and scripts/og-image.mjs
+public/fonts/
 public/images/resp/
 public/og-image.png
 
