@@ -174,8 +174,12 @@ export async function executeWorkflowDefinition(params: {
           maxSteps: step.maxSteps ?? undefined,
           waitForCompletion: step.waitForCompletion !== false,
         })
-        const isErr = started.status === 'failed' || started.status === 'timed_out' || started.status === 'cancelled'
-        const outputVal = started.finalOutput || started.summary
+        const terminalError = ['failed', 'timed_out', 'cancelled'].includes(started.status)
+        const incomplete = !terminalError && started.status !== 'succeeded' && step.waitForCompletion !== false
+        const isErr = terminalError || incomplete
+        const outputVal = incomplete
+          ? `Nie potwierdzono zakończenia procesu ${started.runId} (status: ${started.status}).`
+          : started.finalOutput || started.summary
         const outcome: WorkflowStepOutcome = {
           stepId: step.id,
           title: step.title,
@@ -189,7 +193,7 @@ export async function executeWorkflowDefinition(params: {
           model: step.model ?? null,
         }
         stepResults.push(outcome)
-        stepContext[step.id] = { output: outputVal, status: outcome.status }
+        stepContext[step.id] = { output: outcome.output, status: outcome.status }
         if (isErr && !step.continueOnError) failed = true
       }
     } catch (err) {
@@ -378,7 +382,7 @@ export function registerWorkflowTools(
           invokeTool,
           startAgentRun,
         })
-        return okJson(outcome)
+        return { ...okJson(outcome), isError: outcome.status === 'failed' }
       } catch (err) {
         return fail(describeError(err))
       }

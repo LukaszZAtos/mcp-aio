@@ -44,13 +44,21 @@ export class TaskStore {
 
   private async load(): Promise<TaskRecord[]> {
     const raw = await readTextFile(this.filePath)
-    if (!raw) return []
+    if (raw === null) return []
+    let parsed: Partial<TasksFileShape> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<TasksFileShape>
-      return Array.isArray(parsed.tasks) ? parsed.tasks : []
+      parsed = JSON.parse(raw)
     } catch {
-      return []
+      throw new Error('Invalid JSON in tasks file.')
     }
+    if (
+      parsed?.version !== 1 ||
+      !Array.isArray(parsed.tasks) ||
+      !parsed.tasks.every((task) => typeof task?.id === 'string')
+    ) {
+      throw new Error('Invalid or unsupported task file.')
+    }
+    return parsed.tasks
   }
 
   private async persist(tasks: TaskRecord[]): Promise<void> {
@@ -92,7 +100,11 @@ export class TaskStore {
       const target = tasks.find((t) => t.id === id)
       if (!target) return null
       const before: TaskRecord = { ...target }
-      if (patch.title !== undefined) target.title = patch.title.trim()
+      if (patch.title !== undefined) {
+        const title = patch.title.trim()
+        if (!title) throw new Error('Task title is required.')
+        target.title = title
+      }
       if (patch.status !== undefined) target.status = patch.status
       if (patch.note !== undefined) target.note = patch.note.trim()
       if (patch.agent !== undefined) target.agent = patch.agent

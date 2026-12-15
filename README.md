@@ -270,6 +270,16 @@ All operational endpoints (except `/api/health`, `/api/auth/status`, `/api/auth/
   - `GET /api/graph`, `POST /api/graph/search`, `GET /api/memory`, `POST /api/memory`, `POST /api/rag/search`, `GET /api/workflows`, `POST /api/workflows/:id/run`
   - `GET /api/tools/catalog`, `POST /api/tools/invoke`, `GET /api/git/status`, `GET /api/sqlite/databases`, `GET /api/automations`, `GET /api/processes`, `GET /api/browser/sessions`
 
+### Recovering an interrupted snapshot restore
+
+Each restore creates a signed safety checkpoint and a private `.restore-pending-<backup-id>` directory under the snapshot directory. The journal contains previous file contents in plaintext or base64. Protect it like the live data. Keep the same snapshot path, data paths and signing secret until recovery finishes.
+
+On startup, MCP-AIO verifies the journal before undoing unfinished changes in reverse order. A missing entry or mismatched key stops initialization. Preserve the journal and the safety checkpoint, restore the original key or missing files, then restart. A successful commit renames the journal to `.restore-done-<backup-id>` before cleanup. Completed journals are never replayed.
+
+If a later edit prevents rollback, MCP-AIO preserves the conflicting data and moves the journal to `.restore-conflict-<backup-id>`. Compare the live files with the safety checkpoint before retrying. Skills removed by a successful restore, including their auxiliary files and version history, remain under `skills/.restore-archive/<backup-id>/`. These archives and conflict journals have separate lifetimes from checkpoint retention.
+
+Recovery covers process interruption. Keep independent backups for power loss, disk failure and missing data.
+
 ---
 
 ## 10. Repository Directory Structure

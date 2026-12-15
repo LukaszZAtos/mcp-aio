@@ -202,6 +202,7 @@ export async function createUnifiedStores(
   const evals = new EvalStore(cfg.evalsFile)
   const runs = new RunStore(cfg.runsFile)
   const snapshots = new SnapshotStore(cfg.snapshotsDir ?? `${cfg.home}/snapshots`, cfg.secretKey)
+  await snapshots.recoverInterruptedRestore()
   const sandboxes = new SandboxStore(cfg)
   const pagesStore = new CloudflarePagesStore(cfg.pagesDeploymentsFile)
   const pages = new CloudflarePagesService(cfg, secrets, pagesStore)

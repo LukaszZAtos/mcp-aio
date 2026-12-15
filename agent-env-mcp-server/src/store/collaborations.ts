@@ -70,6 +70,13 @@ interface CollaborationsFile {
 }
 
 const MAX_TURNS_STORED = 160
+const TERMINAL = new Set<CollaborationStatus>(['succeeded', 'failed', 'cancelled'])
+
+function pushTurn(rec: CollaborationSessionRecord, turn: Omit<CollaborationTurnEntry, 'index'>): void {
+  const index = (rec.turns.at(-1)?.index ?? 0) + 1
+  rec.turns.push({ ...turn, index })
+  if (rec.turns.length > MAX_TURNS_STORED) rec.turns = rec.turns.slice(-MAX_TURNS_STORED)
+}
 
 export class CollaborationStore {
   private readonly file: string
@@ -88,19 +95,30 @@ export class CollaborationStore {
 
   private async loadAll(): Promise<CollaborationSessionRecord[]> {
     const raw = await readTextFile(this.file)
-    if (!raw) return []
+    if (raw === null) return []
+    let parsed: Partial<CollaborationsFile> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<CollaborationsFile>
-      if (!Array.isArray(parsed.sessions)) return []
-      return parsed.sessions.filter((s): s is CollaborationSessionRecord => typeof s?.id === 'string')
+      parsed = JSON.parse(raw)
     } catch {
-      return []
+      throw new Error('Nieprawidłowy JSON w pliku sesji współpracy.')
     }
+    if (parsed?.version !== 1 || !Array.isArray(parsed.sessions) ||
+        !parsed.sessions.every(s => typeof s?.id === 'string' && Array.isArray(s.turns))) {
+      throw new Error('Nieprawidłowa struktura pliku sesji współpracy.')
+    }
+    return parsed.sessions
   }
 
   private async saveAll(sessions: CollaborationSessionRecord[]): Promise<void> {
     await this.init()
-    const payload: CollaborationsFile = { version: 1, sessions: sessions.slice(-150) }
+    let excess = sessions.length - 150
+    const retained = sessions.filter(session => {
+      if (excess <= 0 || !TERMINAL.has(session.status)) return true
+      excess--
+      return false
+    })
+    if (excess > 0) throw new Error('Osiągnięto limit 150 aktywnych sesji współpracy.')
+    const payload: CollaborationsFile = { version: 1, sessions: retained }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
@@ -171,8 +189,7 @@ export class CollaborationStore {
       if (!rec) throw new Error(`Nie znaleziono sesji współpracy ${id}.`)
       const now = turn.ts ?? new Date().toISOString()
       const cleanContent = redactText(turn.content).slice(0, 6000)
-      const entry: CollaborationTurnEntry = {
-        index: rec.turns.length + 1,
+      pushTurn(rec, {
         ts: now,
         round: turn.round,
         speaker: turn.speaker,
@@ -184,11 +201,7 @@ export class CollaborationStore {
         ...(turn.durationMs !== undefined ? { durationMs: turn.durationMs } : {}),
         ...(turn.tokens !== undefined ? { tokens: turn.tokens } : {}),
         ...(turn.approvalId ? { approvalId: turn.approvalId } : {}),
-      }
-      rec.turns.push(entry)
-      if (rec.turns.length > MAX_TURNS_STORED) {
-        rec.turns = rec.turns.slice(-MAX_TURNS_STORED)
-      }
+      })
       if (turn.tokens && turn.tokens > 0) {
         rec.tokensUsed += turn.tokens
       }
@@ -204,11 +217,13 @@ export class CollaborationStore {
       const all = await this.loadAll()
       const rec = all.find((s) => s.id === id)
       if (!rec) throw new Error(`Nie znaleziono sesji współpracy ${id}.`)
+      if (TERMINAL.has(rec.status) || rec.status === 'cancelling') {
+        throw new Error('Sesja współpracy nie przyjmuje już wiadomości.')
+      }
       const clean = redactText(message.trim()).slice(0, 2000)
       const now = new Date().toISOString()
       rec.operatorQueue.push(clean)
-      rec.turns.push({
-        index: rec.turns.length + 1,
+      pushTurn(rec, {
         ts: now,
         round: rec.currentRound || 1,
         speaker: 'operator',
@@ -249,11 +264,21 @@ export class CollaborationStore {
       const rec = all.find((s) => s.id === id)
       if (!rec) throw new Error(`Nie znaleziono sesji współpracy ${id}.`)
       const now = new Date().toISOString()
+      if (TERMINAL.has(rec.status)) {
+        if (rec.status === status || status === 'cancelling') return rec
+        throw new Error('Sesja współpracy została już zakończona.')
+      }
+      if (rec.status === 'cancelling' && status !== 'cancelled' && status !== 'cancelling') {
+        throw new Error('Trwa anulowanie sesji współpracy.')
+      }
       rec.status = status
       if (status === 'running' && !rec.startedAt) rec.startedAt = now
-      if (['succeeded', 'failed', 'cancelled'].includes(status)) rec.finishedAt = now
       if (patch?.currentRound !== undefined) rec.currentRound = patch.currentRound
       if (patch?.pendingApprovalId !== undefined) rec.pendingApprovalId = patch.pendingApprovalId
+      if (TERMINAL.has(status)) {
+        rec.finishedAt = now
+        rec.pendingApprovalId = null
+      }
       if (patch?.sharedSynthesis !== undefined) {
         rec.sharedSynthesis = patch.sharedSynthesis ? redactText(patch.sharedSynthesis) : null
       }

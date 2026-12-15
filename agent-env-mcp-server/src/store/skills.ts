@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { ensureDir, PathError, readTextFile, removeTree, resolveInside, slugify, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, PathError, readTextFile, removeTree, resolveInside, slugify, toPosix, walk } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { directFiles, type RestoreJournal } from './restore-journal.js'
 
 export interface SkillMeta {
   name: string
@@ -212,7 +213,7 @@ export class SkillStore {
     return items.sort((a, b) => a.version - b.version)
   }
 
-  private async ensureBaselineSnapshot(record: SkillRecord): Promise<SkillVersionRecord[]> {
+  private async ensureBaselineSnapshot(record: SkillRecord, files = directFiles): Promise<SkillVersionRecord[]> {
     const existing = await this.loadVersionFiles(record.slug)
     if (existing.length > 0) return existing
     const vDir = this.versionsDirFor(record.slug)
@@ -231,20 +232,15 @@ export class SkillStore {
       chars: record.instructions.length,
       createdAt: record.updatedAt || new Date().toISOString(),
     }
-    await writeFileAtomic(join(vDir, 'v0001.json'), `${JSON.stringify(snap, null, 2)}\n`)
+    await files.write(join(vDir, 'v0001.json'), `${JSON.stringify(snap, null, 2)}\n`)
     return [snap]
   }
 
   async list(): Promise<SkillMeta[]> {
     await this.init()
-    let names: string[]
-    try {
-      names = (await readdir(this.dir, { withFileTypes: true }))
-        .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-        .map((entry) => entry.name)
-    } catch {
-      return []
-    }
+    const names = (await readdir(this.dir, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map((entry) => entry.name)
     const skills: SkillMeta[] = []
     for (const slug of names) {
       const raw = await readTextFile(join(this.dir, slug, 'SKILL.md'))
@@ -319,16 +315,17 @@ export class SkillStore {
     reason?: string | undefined
     /** Optional reflection report id that motivated this skill update. */
     reflectionId?: string | undefined
-  }): Promise<{ created: boolean; record: SkillRecord; version: SkillVersionRecord }> {
+  }, journal?: RestoreJournal): Promise<{ created: boolean; record: SkillRecord; version: SkillVersionRecord }> {
     await this.init()
     const slug = slugify(input.name, 'skill')
     const author = input.author?.trim() || null
     return withLock(join(this.dir, '.locks'), `skill-${slug}`, async () => {
+      const files = journal?.filesFor(join(this.dir, '.locks'), `skill-${slug}`) ?? directFiles
       const existing = await this.read(input.name)
       if (existing && !input.overwrite) {
         throw new Error(`A skill named "${input.name}" already exists. Pass overwrite: true to replace it.`)
       }
-      const priorVersions = existing ? await this.ensureBaselineSnapshot(existing) : await this.loadVersionFiles(slug)
+      const priorVersions = existing ? await this.ensureBaselineSnapshot(existing, files) : await this.loadVersionFiles(slug)
       const dir = join(this.dir, slug)
       const updated = new Date().toISOString()
       const cleanInstructions = input.instructions.trim()
@@ -350,11 +347,11 @@ export class SkillStore {
         cleanInstructions,
         '',
       ].join('\n')
-      await writeFileAtomic(join(dir, 'SKILL.md'), frontmatter)
+      await files.write(join(dir, 'SKILL.md'), frontmatter)
 
       for (const [relPath, content] of Object.entries(input.files ?? {})) {
         if (relPath.includes('SKILL.md')) throw new PathError('Extra skill files cannot overwrite SKILL.md.')
-        await writeFileAtomic(resolveInside(dir, relPath), content)
+        await files.write(resolveInside(dir, relPath), content)
       }
 
       const nextHash = hashSkillContent(cleanDescription, cleanInstructions)
@@ -382,7 +379,7 @@ export class SkillStore {
         const vDir = this.versionsDirFor(slug)
         await ensureDir(vDir)
         const fileName = `v${String(nextNum).padStart(4, '0')}.json`
-        await writeFileAtomic(join(vDir, fileName), `${JSON.stringify(activeSnap, null, 2)}\n`)
+        await files.write(join(vDir, fileName), `${JSON.stringify(activeSnap, null, 2)}\n`)
       }
 
       const record = await this.read(input.name)
@@ -441,6 +438,26 @@ export class SkillStore {
       reason: `Przywrócenie wersji ${target.versionId}`,
     })
     return { record: saved.record, version: saved.version }
+  }
+
+  /** Keep auxiliary files and version history outside the active skill catalog. */
+  async archiveForRestore(slug: string, backupId: string, journal: RestoreJournal): Promise<void> {
+    if (!/^snap_[a-z0-9_]+$/i.test(backupId) || !slug || slug.startsWith('.') || /[\\/]/.test(slug)) {
+      throw new Error('Nieprawidłowa nazwa archiwum umiejętności.')
+    }
+    await withLock(join(this.dir, '.locks'), `skill-${slug}`, async () => {
+      const archive = join(this.dir, '.restore-archive', backupId)
+      await ensureDir(join(archive, '.versions'))
+      const versions = this.versionsDirFor(slug)
+      const archivedVersions = join(archive, '.versions', slug)
+      const files = journal.filesFor(join(this.dir, '.locks'), `skill-${slug}`)
+      try {
+        await files.rename(versions, archivedVersions)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
+      await files.rename(join(this.dir, slug), join(archive, slug))
+    })
   }
 
   async delete(name: string): Promise<boolean> {

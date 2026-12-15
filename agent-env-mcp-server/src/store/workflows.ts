@@ -152,28 +152,32 @@ export class WorkflowStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (raw === null) {
-      await this.writeFile({ version: 1, workflows: starterWorkflows(), runs: [] })
-    }
+    await withLock(this.lockDir, 'workflows', async () => {
+      if (await readTextFile(this.filePath) === null) {
+        await this.writeFile({ version: 1, workflows: starterWorkflows(), runs: [] })
+      }
+    })
   }
 
   private async readFile(): Promise<WorkflowsFile> {
     const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, workflows: starterWorkflows(), runs: [] }
+    if (raw === null) return { version: 1, workflows: starterWorkflows(), runs: [] }
+    let parsed: Partial<WorkflowsFile> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<WorkflowsFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, workflows: starterWorkflows(), runs: [] }
-      }
-      return {
-        version: 1,
-        workflows: Array.isArray(parsed.workflows) ? parsed.workflows : [],
-        runs: Array.isArray(parsed.runs) ? parsed.runs : [],
-      }
+      parsed = JSON.parse(raw)
     } catch {
-      return { version: 1, workflows: starterWorkflows(), runs: [] }
+      throw new Error('Nieprawidłowy JSON w pliku workflow.')
     }
+    if (
+      parsed?.version !== 1 ||
+      !Array.isArray(parsed.workflows) ||
+      !Array.isArray(parsed.runs) ||
+      !parsed.workflows.every(w => typeof w?.id === 'string' && Array.isArray(w.steps)) ||
+      !parsed.runs.every(r => typeof r?.id === 'string' && Array.isArray(r.stepResults))
+    ) {
+      throw new Error('Nieprawidłowa struktura lub wersja pliku workflow.')
+    }
+    return { version: 1, workflows: parsed.workflows, runs: parsed.runs }
   }
 
   private async writeFile(data: WorkflowsFile): Promise<void> {
@@ -296,7 +300,10 @@ export class WorkflowStore {
         data.runs.unshift(run)
       }
       if (data.runs.length > 120) {
-        data.runs = data.runs.slice(0, 120)
+        // Never evict active runs to make room for completed history.
+        const active = data.runs.filter(r => r.status === 'running').length
+        let remaining = Math.max(0, 120 - active)
+        data.runs = data.runs.filter(r => r.status === 'running' || remaining-- > 0)
       }
       await this.writeFile(data)
       return run

@@ -180,14 +180,16 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
               ? (toolArgs as Record<string, unknown>)
               : {}
           const callStart = Date.now()
-          const outcome = await deps.invokeGuardedTool(cleanName, safeArgs)
-          const callDuration = Date.now() - callStart
-          calls.push({
-            index: calls.length + 1,
-            tool: cleanName,
-            durationMs: callDuration,
-            isError: outcome.isError,
-          })
+          // Reserve the slot before dispatch so concurrent calls share the same budget.
+          const call = { index: calls.length + 1, tool: cleanName, durationMs: 0, isError: true }
+          calls.push(call)
+          let outcome: GatewayDispatchResult
+          try {
+            outcome = await deps.invokeGuardedTool(cleanName, safeArgs)
+            call.isError = outcome.isError
+          } finally {
+            call.durationMs = Date.now() - callStart
+          }
           const redactedText = redactText(outcome.text, extraSecrets)
           return {
             ok: !outcome.isError,
@@ -200,19 +202,19 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           const q = typeof query === 'string' ? query.trim().toLowerCase() : ''
           const limit = Math.min(Math.max(Number(opts?.limit) || 20, 1), 50)
           const catalog = deps.listDispatchableCatalog()
-          const matches = catalog
+          const filtered = catalog
             .filter((entry) => {
               if (!q) return true
               const hay = `${entry.name} ${entry.title} ${entry.description}`.toLowerCase()
               return hay.includes(q)
             })
-            .slice(0, limit)
+          const matches = filtered.slice(0, limit)
             .map((entry) => ({
               tool: entry.name,
               title: entry.title,
               description: entry.description.slice(0, 180),
             }))
-          return { total: matches.length, matches }
+          return { total: filtered.length, matches }
         },
       })
 

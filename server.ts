@@ -26,7 +26,7 @@ import {
   buildAgentExecutiveSummary,
   type DojoTemplateCategory,
 } from './agent-env-mcp-server/src/store/dojo-templates-executive.js'
-import type { CronJobRecord, WebhookRecord } from './agent-env-mcp-server/src/store/automations.js'
+import type { WebhookRecord } from './agent-env-mcp-server/src/store/automations.js'
 import {
   GOAL_CRITERION_KINDS,
   GOAL_PRIORITIES,
@@ -153,6 +153,7 @@ export async function createMcpAioApp(
   await seedInitialWorkspaceIfEmpty(stores)
 
   const hub = new ServerEventHub()
+  await stores.runs.recoverInterruptedRuns()
   const runner = new AgentRunnerManager(stores, hub)
   const batchRunner = new BatchRunnerManager(stores, runner, hub)
   const collabStore = stores.collaborations
@@ -208,7 +209,7 @@ export async function createMcpAioApp(
     const finalOutput = finalRun.finalOutput || (finalRun.steps && finalRun.steps.length > 0 ? (finalRun.steps[finalRun.steps.length - 1]?.outputExcerpt || '') : '')
     return {
       runId: finalRun.id,
-      summary: `Proces agentowy ${finalRun.id} zakończony z statusem ${finalRun.status}.`,
+      summary: `Proces agentowy ${finalRun.id}, status: ${finalRun.status}.`,
       finalOutput,
       status: finalRun.status,
     }
@@ -2995,6 +2996,7 @@ export async function createMcpAioApp(
           force: true,
         },
       )
+      if (!created.created) throw new Error(created.skippedReason)
       hub.publish('snapshot_created', {
         snapshotId: created.snapshot.id,
         milestone: 'manual_checkpoint',
@@ -3400,7 +3402,7 @@ export async function createMcpAioApp(
 
   app.post('/api/tasks', requireScope('admin'), async (req, res) => {
     const schema = z.object({
-      title: z.string().min(1).max(240),
+      title: z.string().trim().min(1).max(240),
       note: z.string().max(2000).optional(),
       status: z.enum(TASK_STATUSES).default('todo'),
     })
@@ -3422,7 +3424,7 @@ export async function createMcpAioApp(
   app.patch('/api/tasks/:id', requireScope('admin'), async (req, res) => {
     const schema = z.object({
       status: z.enum(TASK_STATUSES).optional(),
-      title: z.string().min(1).max(240).optional(),
+      title: z.string().trim().min(1).max(240).optional(),
       note: z.string().max(2000).optional(),
     })
     const parsed = schema.safeParse(req.body)
@@ -4477,8 +4479,9 @@ export async function createMcpAioApp(
     }
   }
 
-  async function runCronJobNow(job: CronJobRecord) {
-    await stores.automations.markCronStarted(job.id)
+  async function runCronJobNow(id: string, mode: 'manual' | 'scheduled') {
+    const job = await stores.automations.claimCronJob(id, mode)
+    if (!job) return null
     const outcome = await executeAutomationTarget({
       sourceType: 'cron',
       sourceId: job.id,
@@ -4499,6 +4502,11 @@ export async function createMcpAioApp(
     return { outcome, execution: execRecord }
   }
 
+  if (!options?.disableScheduler) {
+    await stores.automations.recoverInterruptedCronJobs().catch(() => {
+      console.error('Nie udało się odzyskać przerwanych zadań cron. Sprawdź plik automatyzacji.')
+    })
+  }
   let schedulerBusy = false
   const schedulerTimer = options?.disableScheduler
     ? null
@@ -4509,7 +4517,9 @@ export async function createMcpAioApp(
           try {
             const dueJobs = await stores.automations.listDueCronJobs()
             for (const job of dueJobs) {
-              await runCronJobNow(job)
+              await runCronJobNow(job.id, 'scheduled').catch(() => {
+                console.error('Błąd obsługi zaplanowanego zadania cron.')
+              })
             }
           } catch {
             // Keep scheduler resilient
@@ -4648,7 +4658,11 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 404, { error: 'Nie znaleziono zadania cron.' })
       return
     }
-    const result = await runCronJobNow(job)
+    const result = await runCronJobNow(job.id, 'manual')
+    if (!result) {
+      sendRedactedJson(res, 409, { error: 'Zadanie cron jest już wykonywane lub zostało usunięte.' })
+      return
+    }
     sendRedactedJson(res, 200, result)
   })
 

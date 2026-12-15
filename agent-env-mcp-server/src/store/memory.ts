@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import { readdir, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { directFiles, type RestoreJournal } from './restore-journal.js'
 
 export interface MemoryRecord {
   key: string
@@ -24,7 +26,9 @@ export interface MemorySearchHit {
 }
 
 function keyToFileName(key: string): string {
-  return `${Buffer.from(key, 'utf8').toString('base64url')}.json`
+  const name = `${Buffer.from(key, 'utf8').toString('base64url')}.json`
+  // Preserve existing filenames. A dot cannot occur in a base64url key.
+  return name.length <= 255 ? name : `sha256.${createHash('sha256').update(key).digest('hex')}.json`
 }
 
 export function normalizeStringList(raw: unknown, lowerCase = false): string[] {
@@ -46,13 +50,15 @@ function normalizeMemoryRecord(parsed: unknown): MemoryRecord | null {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
   const obj = parsed as Record<string, unknown>
   if (typeof obj.key !== 'string' || !obj.key.trim()) return null
+  const key = obj.key.trim().replace(/^\/+|\/+$/g, '')
+  if (!key || !Object.hasOwn(obj, 'value')) return null
   const value = typeof obj.value === 'string' ? obj.value : String(obj.value ?? '')
   const author = typeof obj.author === 'string' && obj.author.trim() ? obj.author.trim() : null
   const authors = normalizeStringList(obj.authors, false)
   if (author && !authors.includes(author)) authors.push(author)
   const now = new Date(0).toISOString()
   return {
-    key: obj.key.trim().replace(/^\/+|\/+$/g, ''),
+    key,
     value,
     tags: normalizeStringList(obj.tags, true),
     author,
@@ -80,15 +86,26 @@ export class MemoryStore {
     return cleaned
   }
 
+  private async readRecord(fileName: string): Promise<MemoryRecord | null> {
+    const raw = await readTextFile(join(this.dir, fileName))
+    if (raw === null) return null
+    let record: MemoryRecord | null
+    try {
+      record = normalizeMemoryRecord(JSON.parse(raw))
+    } catch {
+      throw new Error('Invalid JSON in memory record.')
+    }
+    if (!record || (keyToFileName(record.key) !== fileName && `${record.key.replaceAll('/', '__')}.json` !== fileName)) {
+      throw new Error('Invalid memory record or mismatched key.')
+    }
+    return record
+  }
+
   async get(key: string): Promise<MemoryRecord | null> {
     const normalized = this.normalizeKey(key)
-    const raw = await readTextFile(join(this.dir, keyToFileName(normalized)))
-    if (!raw) return null
-    try {
-      return normalizeMemoryRecord(JSON.parse(raw))
-    } catch {
-      return null
-    }
+    const record = await this.readRecord(keyToFileName(normalized))
+    if (record && record.key !== normalized) throw new Error('Memory key mismatch.')
+    return record
   }
 
   async set(
@@ -101,7 +118,7 @@ export class MemoryStore {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
 
-    return withLock(this.lockDir, `memory-${keyToFileName(normalized)}`, async () => {
+    return withLock(this.lockDir, 'memory-replace-all', async () => {
       const existing = await this.get(normalized)
       const now = new Date().toISOString()
       const author = meta?.author ?? existing?.author ?? null
@@ -135,18 +152,25 @@ export class MemoryStore {
   }
 
   async list(options?: { prefix?: string; tag?: string }): Promise<MemoryRecord[]> {
+    return this.listRecords(false, options)
+  }
+
+  async listForSnapshot(): Promise<MemoryRecord[]> {
+    return withLock(this.lockDir, 'memory-replace-all', () => this.listRecords(true))
+  }
+
+  private async listRecords(strict: boolean, options?: { prefix?: string; tag?: string }): Promise<MemoryRecord[]> {
     await ensureDir(this.dir)
-    const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
+    const entries = await readdir(this.dir, { withFileTypes: true })
     const items: MemoryRecord[] = []
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-      const raw = await readTextFile(join(this.dir, entry.name))
-      if (!raw) continue
       try {
-        const normalized = normalizeMemoryRecord(JSON.parse(raw))
-        if (normalized) items.push(normalized)
-      } catch {
-        // skip corrupt
+        const record = await this.readRecord(entry.name)
+        if (record) items.push(record)
+        else if (strict) throw new Error('Memory record disappeared during snapshot.')
+      } catch (error) {
+        if (strict) throw error
       }
     }
 
@@ -218,7 +242,7 @@ export class MemoryStore {
   async delete(key: string): Promise<boolean> {
     const normalized = this.normalizeKey(key)
     const filePath = join(this.dir, keyToFileName(normalized))
-    return withLock(this.lockDir, `memory-${keyToFileName(normalized)}`, async () => {
+    return withLock(this.lockDir, 'memory-replace-all', async () => {
       try {
         await unlink(filePath)
         return true
@@ -229,23 +253,25 @@ export class MemoryStore {
     })
   }
 
-  async replaceAll(records: MemoryRecord[]): Promise<void> {
+  async replaceAll(records: MemoryRecord[], journal?: RestoreJournal): Promise<void> {
     await ensureDir(this.dir)
     await withLock(this.lockDir, 'memory-replace-all', async () => {
-      const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
-      const targetFiles = new Set<string>()
+      const files = journal?.filesFor(this.lockDir, 'memory-replace-all') ?? directFiles
+      const entries = await readdir(this.dir, { withFileTypes: true })
+      const targetFiles = new Map<string, MemoryRecord>()
       for (const rec of records) {
         const normalized = normalizeMemoryRecord(rec)
-        if (!normalized) continue
+        if (!normalized) throw new Error('Invalid memory record in snapshot.')
         const fileName = keyToFileName(normalized.key)
-        targetFiles.add(fileName)
-        await writeFileAtomic(join(this.dir, fileName), JSON.stringify(normalized, null, 2))
+        if (targetFiles.has(fileName)) throw new Error('Duplicate memory key in snapshot.')
+        targetFiles.set(fileName, normalized)
+      }
+      for (const [fileName, normalized] of targetFiles) {
+        await files.write(join(this.dir, fileName), JSON.stringify(normalized, null, 2))
       }
       for (const entry of entries) {
         if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-        if (!targetFiles.has(entry.name)) {
-          await unlink(join(this.dir, entry.name)).catch(() => undefined)
-        }
+        if (!targetFiles.has(entry.name)) await files.unlink(join(this.dir, entry.name))
       }
     })
   }
