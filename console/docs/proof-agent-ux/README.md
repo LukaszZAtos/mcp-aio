@@ -1,9 +1,13 @@
-# Agent UX baseline (R0)
+# Agent UX baseline (R0) and Gateway 2.0 report (R1)
 
-This folder is the round-zero measurement of the MCP-AIO tool surface for AI agents. No product code changed. Every number comes from a real `tools/list` or `tools/call` on `/mcp`, served by the real Express app on a random local port.
+This folder holds the round-zero measurement of the MCP-AIO tool surface for AI agents (R0, unchanged) and the R1 Gateway 2.0 before/after report in `gateway.md` / `gateway.json`. Every number comes from a real `tools/list` or `tools/call` on `/mcp`, served by the real Express app on a random local port.
 
-- `baseline.json` — full data: per-profile numbers, all 60 `tool_search` results, audit counts, duplicate pairs, lists of tools.
-- `baseline.md` — tables generated from the same run.
+R1 in one line: `tool_search` accuracy rose from 0% top-1 / 0% top-3 / MRR 0.000 (0 results for all 60 queries) to 78.3% top-1 / 95.0% top-3 / MRR 0.864 (0 zero-result queries; PL 83.3% top-1, EN 73.3% top-1). Gateway schema cost is 1,336 estimated tokens (R0: 1,097).
+
+- `baseline.json` — R0 full data: per-profile numbers, all 60 `tool_search` results, audit counts, duplicate pairs, lists of tools.
+- `baseline.md` — R0 tables generated from the same run.
+- `gateway.json` — R1 full data (kept separately so the R0 snapshot stays untouched).
+- `gateway.md` — R1 before/after report: accuracy, per-language rows, five top-1 examples, gateway tokens and the fresh audit.
 - `scripts/agent-ux-bench.mts` — the benchmark and report writer.
 - `scripts/agent-ux-bench-queries.json` — editable query set with expected tool names.
 
@@ -22,7 +26,7 @@ npx tsx scripts/agent-ux-bench.mts
 npx tsc --noEmit
 ```
 
-The script starts the app with `createMcpAioApp` on port 0, uses a temporary home under `/tmp`, claims a session, mints a token, reads all profiles, runs the query file, and overwrites `docs/proof-agent-ux/baseline.json` and `baseline.md`. Edit `scripts/agent-ux-bench-queries.json` to change or extend the query set; keep the same schema (`id`, `lang`, `query`, `expected`).
+The script starts the app with `createMcpAioApp` on port 0, uses a temporary home under `/tmp`, claims a session, mints a token, reads all profiles, runs the query file (R1 uses `limit: 20`), keeps `docs/proof-agent-ux/baseline.json` and `baseline.md` as the R0 snapshot, and writes `gateway.json` and `gateway.md` with the current run plus a before/after comparison against `baseline.json`. Edit `scripts/agent-ux-bench-queries.json` to change or extend the query set; keep the same schema (`id`, `lang`, `query`, `expected`).
 
 ## Main numbers
 

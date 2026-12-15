@@ -10,12 +10,14 @@ import { bridgedNativeToolName, type McpBridgeService } from '../store/bridge.js
 import type { SkillStore } from '../store/skills.js'
 import type { SourceStore } from '../store/sources.js'
 import { TOOL_GROUPS } from './env.js'
+import { searchToolCatalog, type SearchableTool, type ToolSearchDetail } from './tool-search.js'
 
 export interface RegisteredToolCatalogEntry {
   name: string
   title: string
   description: string
   inputSchema?: Record<string, unknown>
+  outputSchema?: Record<string, unknown>
   /** Roadmap P8: the icon set of this tool's group, absent on the 2025 era. */
   icons?: Array<{ src: string; mimeType?: string; sizes?: string[]; theme?: 'light' | 'dark' }>
   /** Roadmap P8: the group this tool belongs to, the key behind the icon. */
@@ -210,129 +212,75 @@ export function registerSourceTools(
   server.registerTool(
     'tool_search',
     {
-      title: 'Search available MCP tools by keyword and schema',
+      title: 'Search available MCP tools by natural-language query',
       description:
-        'Search built-in MCP tool groups, descriptions, parameter keys, and synced external MCP Bridge servers. Returns compact invocation hints by default to save tokens, or full JSON schemas when includeSchema=true.',
+        'Find the right MCP tool before calling it. Accepts Polish or English commands and matches tool names, titles, groups, descriptions and parameters (with synonyms and inflection). Default detail="summary" returns invocation hints; detail="names" saves tokens; detail="full" returns the complete inputSchema and outputSchema so the next tool_dispatch call has exact arguments. If no exact match exists, returns one approximation and a hint instead of an empty list.',
       inputSchema: z.object({
-        query: z.string().max(200).default('').describe('Keyword matching tool name, group, description, or parameter'),
-        group: z.string().max(60).optional().describe('Optional filter by tool group (e.g. memory, mcp_bridge, orchestrator)'),
-        includeSchema: z.boolean().default(false).describe('Include full JSON inputSchema in results'),
+        query: z.string().max(500).default('').describe('Natural-language task or keywords, e.g. "save a memory note" or "uruchom testy w sandboxie"'),
+        group: z.string().max(60).optional().describe('Optional tool group filter (e.g. memory, git, deploy, mcp_bridge)'),
+        detail: z
+          .enum(['names', 'summary', 'full'])
+          .default('summary')
+          .describe('names: compact list; summary: hints and required params; full: complete inputSchema and outputSchema'),
+        includeSchema: z.boolean().optional().describe('Compatibility alias: true is the same as detail="full"'),
         includeBridged: z.boolean().default(true).describe('Include synced external MCP Bridge tools'),
-        limit: z.number().int().min(1).max(100).default(25),
+        limit: z.number().int().min(1).max(20).default(8),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
-      const q = args.query.trim().toLowerCase()
-      const groupFilter = args.group?.trim().toLowerCase() || null
       const liveCatalog = extra?.getToolCatalog ? extra.getToolCatalog() : []
       const liveByName = new Map(liveCatalog.map((item) => [item.name, item]))
-
       const groupByTool = new Map<string, string>()
       for (const g of TOOL_GROUPS) {
         for (const t of g.tools) groupByTool.set(t, g.group)
       }
 
-      interface SearchHit {
-        tool: string
-        group: string
-        source: 'builtin' | 'bridge'
-        title: string
-        description: string
-        requiredParams: string[]
-        optionalParams: string[]
-        callHint: string
-        bridgeServer?: { id: string; name: string; remoteToolName: string; nativeMounted: boolean }
-        inputSchema?: Record<string, unknown>
-        score: number
-      }
-
-      const hits: SearchHit[] = []
-
-      const extractParams = (schema?: Record<string, unknown>) => {
-        const props =
-          schema && typeof schema.properties === 'object' && schema.properties && !Array.isArray(schema.properties)
-            ? Object.keys(schema.properties as Record<string, unknown>)
-            : []
-        const reqSet = new Set(
-          Array.isArray(schema?.required) ? schema!.required.filter((x): x is string => typeof x === 'string') : [],
+      const rawGroup = args.group?.trim().toLowerCase() || null
+      const groupFilter = rawGroup === 'bridge' ? 'mcp_bridge' : rawGroup
+      const knownGroups = new Set(TOOL_GROUPS.map((group) => group.group))
+      knownGroups.add('mcp_bridge')
+      knownGroups.add('macro')
+      if (groupFilter && !knownGroups.has(groupFilter)) {
+        return fail(
+          `Unknown tool group "${groupFilter}".`,
+          `Use one of: ${[...knownGroups].sort().join(', ')}. Omit group to search all groups.`,
         )
-        return {
-          requiredParams: props.filter((p) => reqSet.has(p)),
-          optionalParams: props.filter((p) => !reqSet.has(p)),
-          allParamsText: props.join(' ').toLowerCase(),
-        }
       }
 
+      const entries: SearchableTool[] = []
       for (const [toolName, grp] of groupByTool.entries()) {
         if (liveCatalog.length > 0 && !liveByName.has(toolName)) continue
-        if (groupFilter && grp.toLowerCase() !== groupFilter) continue
         const meta = liveByName.get(toolName)
-        const title = meta?.title ?? toolName
-        const description = meta?.description ?? ''
-        const params = extractParams(meta?.inputSchema)
-        const hay = `${toolName} ${grp} ${title} ${description} ${params.allParamsText}`.toLowerCase()
-        if (q && !hay.includes(q)) continue
-
-        const score =
-          !q
-            ? 1
-            : toolName.toLowerCase() === q
-              ? 100
-              : toolName.toLowerCase().includes(q)
-                ? 50
-                : grp.toLowerCase().includes(q)
-                  ? 30
-                  : 10
-
-        hits.push({
-          tool: toolName,
+        entries.push({
+          name: toolName,
+          title: meta?.title ?? toolName,
+          description: meta?.description ?? '',
           group: grp,
           source: 'builtin',
-          title,
-          description: description.slice(0, 260),
-          requiredParams: params.requiredParams,
-          optionalParams: params.optionalParams.slice(0, 8),
-          callHint: `${toolName}({ ${params.requiredParams.map((p) => `${p}: ...`).join(', ')} })`,
-          ...(args.includeSchema && meta?.inputSchema ? { inputSchema: meta.inputSchema } : {}),
-          score,
+          inputSchema: meta?.inputSchema,
+          outputSchema: meta?.outputSchema,
         })
       }
 
-      // Include dynamically promoted Macro-Tools (macro_*) registered in liveCatalog
+      // Dynamically promoted Macro-Tools (macro_*) live outside TOOL_GROUPS.
       for (const meta of liveCatalog) {
         if (groupByTool.has(meta.name) || meta.name.startsWith('bridge_')) continue
         const grp = meta.name.startsWith('macro_') ? 'optimization_journal' : 'other'
         if (groupFilter && grp.toLowerCase() !== groupFilter && groupFilter !== 'macro') continue
-        const params = extractParams(meta.inputSchema)
-        const hay = `${meta.name} ${grp} ${meta.title} ${meta.description} ${params.allParamsText}`.toLowerCase()
-        if (q && !hay.includes(q)) continue
-
-        const score =
-          !q
-            ? 15
-            : meta.name.toLowerCase() === q
-              ? 100
-              : meta.name.toLowerCase().includes(q)
-                ? 60
-                : 20
-
-        hits.push({
-          tool: meta.name,
+        entries.push({
+          name: meta.name,
+          title: meta.title,
+          description: meta.description,
           group: grp,
           source: 'builtin',
-          title: meta.title,
-          description: meta.description.slice(0, 260),
-          requiredParams: params.requiredParams,
-          optionalParams: params.optionalParams.slice(0, 8),
-          callHint: `${meta.name}({ ${params.requiredParams.map((p) => `${p}: ...`).join(', ')} })`,
-          ...(args.includeSchema && meta.inputSchema ? { inputSchema: meta.inputSchema } : {}),
-          score,
+          inputSchema: meta.inputSchema,
+          outputSchema: meta.outputSchema,
         })
       }
 
       let quarantinedServersSkipped = 0
-      if (args.includeBridged && extra?.bridge && (!groupFilter || groupFilter === 'mcp_bridge' || groupFilter === 'bridge')) {
+      if (args.includeBridged && extra?.bridge && (!groupFilter || groupFilter === 'mcp_bridge')) {
         const servers = await extra.bridge.list()
         for (const srv of servers) {
           if (!srv.enabled) continue
@@ -346,44 +294,43 @@ export function registerSourceTools(
               Boolean(srv.exposeNativeTools) && (liveCatalog.length === 0 || liveByName.has(nativeName))
             const canCallViaBridgeMeta = liveCatalog.length === 0 || liveByName.has('mcp_bridge_call')
             if (!canCallViaNative && !canCallViaBridgeMeta) continue
-
-            const params = extractParams(bt.inputSchema)
-            const hay = `${bt.name} ${nativeName} ${srv.name} ${bt.description} ${params.allParamsText}`.toLowerCase()
-            if (q && !hay.includes(q)) continue
-
             const nativeMounted = canCallViaNative
-            hits.push({
-              tool: nativeMounted ? nativeName : bt.name,
+            entries.push({
+              name: nativeMounted ? nativeName : bt.name,
+              title: `${srv.name}: ${bt.name}`,
+              description: bt.description || 'External bridged MCP tool',
               group: 'mcp_bridge',
               source: 'bridge',
-              title: `${srv.name}: ${bt.name}`,
-              description: (bt.description || 'External bridged MCP tool').slice(0, 260),
-              requiredParams: params.requiredParams,
-              optionalParams: params.optionalParams.slice(0, 8),
-              callHint: nativeMounted
-                ? `${nativeName}({ ${params.requiredParams.map((p) => `${p}: ...`).join(', ')} })`
-                : `mcp_bridge_call({ serverId: "${srv.id}", toolName: "${bt.name}", arguments: { ... } })`,
+              inputSchema: bt.inputSchema,
               bridgeServer: {
                 id: srv.id,
                 name: srv.name,
                 remoteToolName: bt.name,
                 nativeMounted,
               },
-              ...(args.includeSchema && bt.inputSchema ? { inputSchema: bt.inputSchema } : {}),
-              score: q && bt.name.toLowerCase().includes(q) ? 45 : 15,
             })
           }
         }
       }
 
-      hits.sort((a, b) => b.score - a.score || a.tool.localeCompare(b.tool))
-      const matches = hits.slice(0, args.limit).map(({ score: _score, ...rest }) => rest)
+      const detail: ToolSearchDetail = args.includeSchema ? 'full' : args.detail
+      const result = searchToolCatalog(entries, {
+        query: args.query,
+        group: groupFilter,
+        detail,
+        limit: args.limit,
+      })
+
       return okJson({
         query: args.query,
-        total: hits.length,
-        returned: matches.length,
+        group: result.group,
+        detail: result.detail,
+        total: result.total,
+        returned: result.returned,
+        approximate: result.approximate,
+        ...(result.hint ? { hint: result.hint } : {}),
         quarantinedServersSkipped,
-        matches,
+        matches: result.matches,
       })
     },
   )

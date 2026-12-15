@@ -18,6 +18,7 @@ export const MESSAGES = {
     if (required.length > 0) {
       parts.push(`Required and missing: ${required.join(', ')}.`)
     }
+    parts.push('Check the field type and the allowed values in the message above.')
     parts.push('Every field is described in the tool schema (tools/list).')
     return parts.join(' ')
   },

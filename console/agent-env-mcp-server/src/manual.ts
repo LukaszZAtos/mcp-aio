@@ -2,6 +2,7 @@ export const MANUAL_SUMMARY = [
   'You are connected to MCP-AIO, an all-in-one persistent agent environment.',
   'Call env_overview or knowledge_context first to orient yourself across workspace files, memory notes, skills, tasks, RAG collections, workflows, and inference providers.',
   'Use fs_list / fs_grep before reading large files, prefer fs_edit for targeted edits, keep secrets in SecretStore ({{secret:name}}), and respect Policy Gate approvals for high-risk mutations.',
+  'On the gateway profile, call tool_search first (it accepts Polish or English), then tool_dispatch with the exact name and arguments; use detail="full" for schemas and code_mode_exec for multi-step chains.',
 ].join(' ')
 
 export const MANUAL = `# MCP-AIO Operator & Agent Manual
@@ -13,4 +14,9 @@ export const MANUAL = `# MCP-AIO Operator & Agent Manual
 4. **Governance & Policy Gate**: High-risk actions (\`sandbox_exec\`, mutating \`http_request\`, \`git_commit\`, SQL writes, cron jobs, external MCP bridge calls, Cloudflare Pages deploys) may require operator approval bound to the canonical parameter SHA-256 hash.
 5. **Secrets**: Store credentials with \`secret_set\` and reference them via \`{{secret:name}}\` so secrets never leak into logs or transcripts.
 6. **Handovers & Traces**: Record off-tool milestones with \`trace_record\`, diagnose bottlenecks with \`trace_analyze\`, and finish sessions with \`handover_save\`.
+
+## Gateway profile (3 meta-tools)
+1. **Search first.** Call \`tool_search({ query: "save a memory note", detail: "summary" })\` to get the exact tool name, group and required parameters (Polish queries work too). Use \`detail: "full"\` when you need the complete \`inputSchema\` or \`outputSchema\`.
+2. **Dispatch next.** Call \`tool_dispatch({ tool: "memory_set", args: { key: "release/notes", value: "..." } })\`. Arguments are validated against the schema: \`INVALID_ARGUMENTS\` names the field, type and allowed values. A gated action returns \`input_required\` (MRTR) or \`APPROVAL_REQUIRED\` while it waits for consent; it does not report success.
+3. **Chain in code mode.** Use \`code_mode_exec\` for several calls in one turn and return only the fields you need: \`const r = await mcp.call("memory_search", { query: "release" }); return r.data.items.map(i => i.key);\`. The sandbox also exposes \`mcp.search(query)\`; approval, budget and Token Policy Ceiling are enforced on every \`mcp.call\`.
 `
