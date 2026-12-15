@@ -7047,7 +7047,10 @@ async function runTests(): Promise<void> {
           headers: adminHeaders,
           body: JSON.stringify({
             label: 'gateway-memory-only-token',
-            scopes: ['mcp:call'],
+            // R5 part 2: a standing write scope keeps progressive elevation
+            // out of this fixture, so the test still exercises the profile
+            // policy ceiling on code_mode_exec.
+            scopes: ['mcp:call', 'memory:write'],
             mcpProfile: 'gateway',
             mcpAllowedGroups: ['environment', 'memory'],
           }),

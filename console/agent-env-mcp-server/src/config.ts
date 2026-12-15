@@ -75,6 +75,8 @@ export interface Config {
   consentsFile: string
   irreversibleGuard: boolean
   accessMode: 'read' | 'write'
+  /** R5 part 2: AGENT_ENV_READONLY=1 hides every non-read-only tool and refuses its calls. */
+  readOnly: boolean
   minRoutingTokens: number
   routingOverheadUsd: number
   workflowsFile: string
@@ -198,6 +200,7 @@ export const config: Config = {
   consentsFile: resolve(process.env.AGENT_ENV_CONSENTS_FILE?.trim() || join(home, 'consents', 'consents.jsonl')),
   irreversibleGuard: boolEnv('AGENT_ENV_IRREVERSIBLE_GUARD', true),
   accessMode: process.env.AGENT_ENV_ACCESS?.trim().toLowerCase() === 'read' ? 'read' : 'write',
+  readOnly: boolEnv('AGENT_ENV_READONLY', false),
   minRoutingTokens: intEnv('AGENT_ENV_MIN_ROUTING_TOKENS', 1_000),
   routingOverheadUsd: Number.parseFloat(process.env.AGENT_ENV_ROUTING_OVERHEAD_USD?.trim() || '0.00002') || 0.00002,
   workflowsFile: resolve(process.env.AGENT_ENV_WORKFLOWS_FILE?.trim() || join(home, 'workflows.json')),

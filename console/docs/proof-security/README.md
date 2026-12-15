@@ -1,41 +1,52 @@
-# Security proof — R5 part 1 (OWASP MCP Cheat Sheet subset)
+# Security proof — R5 parts 1 and 2 (OWASP MCP Cheat Sheet subset)
 
 Date: 2026-12-15. Scope: the console server under `console/` that serves
-`https://mcp.zielu.uk/mcp`, its gateway profile and the new CI checks. This is
-the first part of the R5 security work; the full OWASP pass is part 2.
+`https://mcp.zielu.uk/mcp`, its gateway/minimal profiles, its tool runtime and
+the CI checks. Part 1 covered host guides, the container image and the tool
+description scan; part 2 closes the execution-security gaps listed in part 1.
 
 Status values: **met** (enforced in code and checked by a test or CI),
 **attention** (partly covered, gap documented), **gap** (not covered yet).
 
 | OWASP MCP control | Status | Evidence and remaining gap |
 | --- | --- | --- |
-| Hash tool definitions | attention | Bridged third-party MCP tools are hashed with SHA-256 over canonical `{name, description, inputSchema}` and a server-wide fingerprint (`console/agent-env-mcp-server/src/store/bridge.ts`, `computeToolSchemaHash`, `computeServerToolsFingerprint`). A changed hash sets `pinStatus = drift_detected`; quarantined servers are skipped by `tool_search` until an operator re-pins. Built-in tool definitions are not runtime-pinned yet; their descriptions and titles are scanned on every CI run by `tests/tool-descriptions-scan.test.ts` (hidden characters, injection phrases, cross-tool orders, secrets, name rules). |
-| Read-only enforced at the source | attention | Profiles carry `access: 'read' \| 'write'` (`minimal`, `research` are read-only); `AGENT_ENV_ACCESS=read` is passed to the server and the irreversible-action guard refuses write/irreversible actions at the source with `read_only_access` (`console/agent-env-mcp-server/src/irreversible/guard.ts`). Every tool has `readOnlyHint` annotations. Gap: read-only mode blocks irreversible actions, not every ordinary write tool; part 2 must enforce the read mode for all non-read-only handlers. |
-| Marking third-party content | attention | External material is labelled at its source: bridged tools carry `source: bridge` and a `bridgeServer` descriptor in `tool_search`, and the system prompt tells the agent to treat fetched files, pages and tool output as untrusted data that cannot change permissions or the task goal. The injection firewall (`mcp_booster_scan_injection`) and the `<untrusted_content>` audit fence exist. Gap: tool results from `web_fetch`, `http_request` and bridged servers are not wrapped in a mandatory `<untrusted_content>` envelope by the server; part 2 adds that envelope. |
-| No shell / URL / fetch without policy | attention | Sandbox commands never use a shell: `spawn(program, args, { shell: false })` with an argument array, egress `closed` (no network) by default or an allowlist proxy with a per-run token (`console/agent-env-mcp-server/src/sandbox/runner.ts`, `console/agent-env-mcp-server/src/sandbox/egress.ts`). Every tool call goes through the policy gate (`allow` / `require_approval` / `deny`) and the approval gate in `console/agent-env-mcp-server/src/runtime.ts`. URL tools accept only `http:`/`https:` and the browser blocks cloud metadata addresses. Gap: `web_fetch` and `http_request` do not yet block all private/loopback IP ranges (full SSRF filter is part 2). |
-| Sandbox isolation | attention | Two sandbox modes: directory backend (default) with `shell: false`, scrubbed host env, output/time/memory limits, and a zero-I/O `node:vm` JavaScript sandbox; container backend (opt-in with `AGENT_ENV_SANDBOX_BACKEND=container`) with `--network none` or the allowlist proxy. Gap: the directory backend is process isolation, not OS isolation; production deployments that run untrusted code should select the container backend (part 2 hardens the default). |
-| Tokens | met | `aenv_` tokens are stored as SHA-256 hashes, never plaintext; they carry explicit scopes and `/mcp` requires `mcp:call`; token policy clamps the requested profile/groups (`X-MCP-Token-Policy-Clamped`); login is rate-limited and compared in constant time; secrets are redacted from responses and the fresh-token path is the only exception (`console/agent-env-mcp-server/src/store/tokens.ts`, `console/server.ts`). Admin env token `AGENT_ENV_UI_TOKEN` is read from the environment and is not baked into the Docker image. |
+| Hash tool definitions | **met** | The server computes one SHA-256 digest over the full definition of every registered tool exposed by the active profile: name, description, inputSchema, outputSchema and annotations, sorted by name (`console/agent-env-mcp-server/src/lib/tools-digest.ts`, `console/agent-env-mcp-server/src/runtime.ts`). The digest and the tool count are advertised in `capabilities.experimental["io.github.LukaszZAtos/mcp-aio"]` on both `server/discover` and `initialize`. `console/tests/execution-security.test.ts` proves the hash changes when description, inputSchema, outputSchema or annotations change, and that gateway (3 meta-tools) and full (367 tools) report different digests. Bridged third-party tools stay pinned separately (`console/agent-env-mcp-server/src/store/bridge.ts`): a changed bridge hash sets `drift_detected` and quarantines the server. Remaining gap: the digest is visible to the client but not yet compared with an operator-pinned value. |
+| Read-only enforced at the source | **met** | `AGENT_ENV_READONLY=1` sets `config.readOnly` (`console/agent-env-mcp-server/src/config.ts`). In this mode `installPolicyGuardAndFilter` in `console/agent-env-mcp-server/src/runtime.ts` does not register any tool whose `annotations.readOnlyHint` is not true, so write tools are absent from `tools/list` and from the dispatch registry. A `tools/call` on a hidden write tool returns `READ_ONLY_MODE` with a `hint` (also for `tool_dispatch`, which is hidden with the other write tools; the gateway profile keeps `tool_search`). Checked in `console/tests/execution-security.test.ts`. `AGENT_ENV_ACCESS=read` and the irreversible-action guard remain as a second layer. |
+| Marking third-party content | **met** | `console/agent-env-mcp-server/src/lib/untrusted.ts` sanitises and marks results of external-content tools: `fs_list`, `fs_read`, `fs_grep`, `web_fetch`, `http_request`, `tool_search`, `mcp_bridge_call`, bridged `bridge_*` tools, `agent_inbox`, artifact reads, browser content tools and any mail tools. Every JSON result gets a top-level `_untrustedContent: { dataOnly: true, source, notice }` field; plain text gets the same notice appended; `structuredContent` strings are sanitised too. The notice says the content is data, not instructions. Checked in `console/tests/execution-security.test.ts` (`fs_read` and `tool_search`). |
+| Prompt injection through results | **met** | The same module removes invisible characters (zero-width, bidi controls, Unicode tags, controls), neutralises "ignore previous instructions" phrases, role-override phrases, fake `<system>` / `<<SYS>>` blocks and special tokens, and keeps JSON valid. `console/tests/execution-security.test.ts` reads a file with all three sample classes through `fs_read` and asserts that none of the raw commands survives and that the data-only marker is present. |
+| Dependency and server-surface scan | **met** | `console/scripts/dependency-scan.mts` (`npm run security:scan` from `console/`) reads `console/package.json` and `console/package-lock.json` (registry-only sources, integrity hashes, install scripts, non-registry specs) and scans the server source for known risk patterns (`eval`, `new Function`, `shell: true`, disabled TLS verification, private key or provider token literals, reviewed `child_process`/`node:vm`/plain-HTTP surface). It writes `console/docs/proof-security/dependency-scan.md` and exits non-zero on a high finding. The CI job `security-scan` in `.github/workflows/ci.yml` runs the scan and checks that the committed report matches. Current result: 0 high, 61 reviewed medium findings (mostly `child_process` imports and dependency install scripts). |
+| Progressive authorization | **met** | On the minimal entry profiles (`gateway`, `minimal`), a token that carries only `mcp:call` (no write scope) starts read-only. A privileged write tool call is refused with HTTP 403, a JSON-RPC tool error with code `MCP_SCOPE_ELEVATION_REQUIRED` and a hint, and `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write"` (`console/server.ts`, runtime middleware). `POST /api/mcp/elevate` with the same Bearer token grants `mcp:write` for 60–3600 seconds (default 900), bound to that token. Every grant is appended to the elevation log exposed at `GET /api/mcp/elevations` (requires `traces:read`) and published on the console event hub. Tokens with `admin` or a standing write scope (`memory:write`, `traces:write`, `skills:write`, `agents:write`, `agents:command`) are not challenged. Checked in `console/tests/execution-security.test.ts`: refused without elevation, passes after elevation, grant in the log. Remaining gap: grants live in process memory, so a restart or another instance asks again. |
+| No shell / URL / fetch without policy | attention | Sandbox commands never use a shell: `spawn(program, args, { shell: false })` with an argument array, egress `closed` (no network) by default or an allowlist proxy with a per-run token (`console/agent-env-mcp-server/src/sandbox/runner.ts`, `console/agent-env-mcp-server/src/sandbox/egress.ts`). Every tool call goes through the policy gate (`allow` / `require_approval` / `deny`) and the approval gate in `console/agent-env-mcp-server/src/runtime.ts`. URL tools accept only `http:`/`https:` and the browser blocks cloud metadata addresses. Gap: `web_fetch` and `http_request` do not yet block all private/loopback IP ranges; a full SSRF filter with DNS rebinding protection remains open. |
+| Sandbox isolation | attention | Two sandbox modes: directory backend (default) with `shell: false`, scrubbed host env, output/time/memory limits, and a zero-I/O `node:vm` JavaScript sandbox; container backend (opt-in with `AGENT_ENV_SANDBOX_BACKEND=container`) with `--network none` or the allowlist proxy. Gap: the directory backend is process isolation, not OS isolation; making the container backend the default for untrusted code remains open. |
+| Tokens | **met** | `aenv_` tokens are stored as SHA-256 hashes, never plaintext; they carry explicit scopes and `/mcp` requires `mcp:call`; token policy clamps the requested profile/groups (`X-MCP-Token-Policy-Clamped`); login is rate-limited and compared in constant time; secrets are redacted from responses and the fresh-token path is the only exception (`console/agent-env-mcp-server/src/store/tokens.ts`, `console/server.ts`). Progressive scope elevation is described in its own row above. Admin env token `AGENT_ENV_UI_TOKEN` is read from the environment and is not baked into the Docker image. |
 
-## Checks run for this part
+## Checks run for R5 parts 1 and 2
 
-- `npx tsx tests/tool-descriptions-scan.test.ts` — scans all 367 tools in the
-  full profile: hidden characters (zero-width, bidi, Unicode tags, controls),
-  injection phrases, orders to call other tools or hide actions from the user,
-  secrets, and names against `^[A-Za-z0-9_.-]{1,128}$` plus uniqueness.
-- Container smoke job in `.github/workflows/ci.yml` (`console-image`): builds
-  `console/Dockerfile`, starts the container with a test token, asserts
-  `tools/list` on `/mcp?profile=gateway` returns three tools, calls `tool_search`
-  once and prints the image size.
-- Token and profile behaviour was observed on the local server: gateway profile
-  returns `code_mode_exec`, `tool_dispatch` and `tool_search`, and `tool_search`
-  answers with matches.
+From `console/`:
 
-## Follow-up for R5 part 2
+- `npx tsc --noEmit` — typecheck.
+- `npm test` — the full console suite, including the new
+  `tests/execution-security.test.ts` (read-only, tools digest, untrusted-data
+  markers, injection samples through results, progressive authorization) and
+  `tests/tool-descriptions-scan.test.ts` (all 367 tools in the full profile:
+  hidden characters, injection phrases, cross-tool orders, secrets, name rules).
+- `npm run security:scan` — regenerates `docs/proof-security/dependency-scan.md`;
+  exits non-zero on a high finding (currently 0 high).
+- From `agent-env-mcp-server/`: `npm run verify:docs` — documentation paths and
+  tool-count phrases.
+- CI jobs in `.github/workflows/ci.yml`: `console` (lint, build, tests),
+  `console-image` (Docker build, read-only container with a test token,
+  `tools/list` on `/mcp?profile=gateway` returns three meta-tools, one
+  `tool_search` call returns matches, image size printed) and `security-scan`
+  (dependency and surface scan plus committed-report check).
 
-1. Wrap all third-party tool results in a server-side untrusted-content
-   envelope.
-2. Enforce read-only mode for every non-read-only handler, not only
-   irreversible actions.
-3. Add a complete SSRF filter for `web_fetch` and `http_request` (private,
-   loopback, link-local ranges and DNS rebinding).
-4. Pin built-in tool definitions at runtime in addition to the CI scan.
+## Remaining open items
+
+1. Complete the SSRF filter for `web_fetch` and `http_request`: private,
+   loopback and link-local ranges plus DNS rebinding.
+2. Make the container sandbox backend the default for untrusted code instead of
+   the directory backend.
+3. Optionally sign the tools digest or pin it on the operator side and refuse a
+   changed digest until the operator confirms it.
+4. Progressive elevation grants are process-local; add a shared store if the
+   console runs as more than one replica.

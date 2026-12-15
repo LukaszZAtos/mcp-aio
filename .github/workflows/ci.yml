@@ -548,6 +548,30 @@ jobs:
       - name: Run the end-to-end suite
         run: npm test
 
+  security-scan:
+    name: Dependency and surface scan
+    # R5 part 2: `mcp-scan` style gate. Scans package-lock.json (registry
+    # sources, integrity hashes, install scripts) and the server source for
+    # known risk patterns; fails on high findings and checks that the
+    # committed report matches the generated one.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci --ignore-scripts
+      - name: Run the dependency and surface scan
+        run: npm run security:scan
+      - name: Check the committed report is up to date
+        run: git diff --exit-code -- docs/proof-security/dependency-scan.md
+
   console-image:
     name: Console container image
     # Builds console/Dockerfile, starts the container with a test token on a

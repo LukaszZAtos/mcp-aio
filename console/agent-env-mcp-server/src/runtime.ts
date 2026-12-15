@@ -22,6 +22,8 @@ import {
 } from './lib/tool-metadata.js'
 import { MESSAGES } from './lib/messages.js'
 import { fail, failCode, type ToolTextResult } from './lib/result.js'
+import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
+import { markUntrustedResult } from './lib/untrusted.js'
 import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import {
@@ -662,6 +664,14 @@ function installPolicyGuardAndFilter(
     handlerRegistry?: Map<string, (...callArgs: unknown[]) => unknown>
     exposedCatalogRegistry?: RegisteredToolCatalogEntry[]
     dispatchCatalogRegistry?: RegisteredToolCatalogEntry[]
+    /** R5 part 2: read-only mode (AGENT_ENV_READONLY=1). */
+    readOnly?: boolean
+    /** Names of tools hidden and refused in read-only mode, with their hint. */
+    readOnlyRefusals?: Map<string, string>
+    /** readOnlyHint of every known tool; the progressive-auth gate reads it. */
+    toolReadOnlyRegistry?: Map<string, boolean>
+    /** Canonical definitions of the registered tools, hashed into toolsDigest. */
+    toolDefinitionRegistry?: ToolDefinitionForDigest[]
     /**
      * Roadmap P8: the 2026-07-28 fields (`icons`, `x-mcp-header`) are only
      * emitted for a caller that speaks that revision. `undefined` keeps them,
@@ -868,8 +878,36 @@ function installPolicyGuardAndFilter(
         ...(icons ? { icons } : {}),
         group,
       }
+    }
+
+    options.toolReadOnlyRegistry?.set(name, readOnlyHint)
+    // R5 part 2: read-only mode is enforced at the source. A tool that is not
+    // annotated readOnlyHint=true is never registered, so it cannot appear in
+    // tools/list or be reached through tool_dispatch/code_mode_exec. Its name
+    // is kept in readOnlyRefusals so tools/call answers with READ_ONLY_MODE and
+    // a hint instead of a bare "not found".
+    if (options.readOnly && !readOnlyHint) {
+      const hint =
+        'The server runs in read-only mode (AGENT_ENV_READONLY=1). Use a tool from tools/list whose annotations.readOnlyHint is true, or ask the operator to turn read-only mode off.'
+      options.readOnlyRefusals?.set(name, hint)
+      if (isDispatchable && options.handlerRegistry) {
+        options.handlerRegistry.set(name, async () =>
+          failCode('READ_ONLY_MODE', `Tool "${name}" is disabled because the server runs in read-only mode (AGENT_ENV_READONLY=1).`, hint),
+        )
+      }
+      return undefined
+    }
+    if (catalogEntry) {
       if (isExposed) {
         options.exposedCatalogRegistry?.push(catalogEntry)
+        const cfgForDigest = toolConfig && typeof toolConfig === 'object' ? (toolConfig as { annotations?: Record<string, unknown> }) : null
+        options.toolDefinitionRegistry?.push({
+          name,
+          description: catalogEntry.description,
+          inputSchema: catalogEntry.inputSchema ?? {},
+          outputSchema: catalogEntry.outputSchema,
+          annotations: cfgForDigest?.annotations ?? {},
+        })
       }
       if (isDispatchable) {
         options.dispatchCatalogRegistry?.push(catalogEntry)
@@ -1004,17 +1042,20 @@ function installPolicyGuardAndFilter(
           return rawResult
         }
         const extraSecrets = await stores.secrets.rawValues().catch(() => [])
+        // R5 part 2: third-party content is sanitised and marked as data
+        // before it is cached or spilled, and the marker survives both.
+        const markedRaw = markUntrustedResult(name, rawResult)
         const post = await stores.contextGuard.processAfterToolCall({
           sessionId: options.sessionId,
           agent: options.agent,
           tool: name,
           args: rawArgs,
           readOnlyHint,
-          result: rawResult,
+          result: markedRaw,
           extraSecrets,
           maxInlineOverrideChars: options.maxInlineOutputChars,
         })
-        return post.result
+        return markUntrustedResult(name, post.result)
       }
 
       // Roadmap P5: only a client that opted in, on the modern era, and only a
@@ -1113,6 +1154,16 @@ export function buildMcpServerInstance(
     requestIsModern?: boolean
     /** True only when this exchange declared the MCP Apps extension. */
     mcpApps?: boolean
+    /** R5 part 2: read-only mode (default: stores.config.readOnly). */
+    readOnly?: boolean
+    /** Optional progressive-authorization gate for privileged write calls. */
+    authorizeWrite?: (tool: string) => {
+      allowed: boolean
+      code?: string
+      message?: string
+      hint?: string
+      requiredScope?: string
+    }
   },
 ): {
   server: McpServer
@@ -1164,6 +1215,10 @@ export function buildMcpServerInstance(
   const handlerRegistry = new Map<string, (...callArgs: unknown[]) => unknown>()
   const exposedCatalogRegistry: RegisteredToolCatalogEntry[] = []
   const dispatchCatalogRegistry: RegisteredToolCatalogEntry[] = []
+  const readOnly = options?.readOnly ?? stores.config.readOnly
+  const readOnlyRefusals = new Map<string, string>()
+  const toolReadOnlyRegistry = new Map<string, boolean>()
+  const toolDefinitionRegistry: ToolDefinitionForDigest[] = []
   // A task paused for input can be resumed by `tasks/update` on any instance
   // that shares the home: the stored call runs through the same guarded
   // handler the original request used, without the creation-time context.
@@ -1219,6 +1274,10 @@ export function buildMcpServerInstance(
     exposedCatalogRegistry,
     dispatchCatalogRegistry,
     requestIsModern: options?.requestIsModern,
+    readOnly,
+    readOnlyRefusals,
+    toolReadOnlyRegistry,
+    toolDefinitionRegistry,
   })
 
   const invokeGuardedTool = async (
@@ -1629,6 +1688,62 @@ export function buildMcpServerInstance(
   installDeterministicListings(server)
   // MCP Apps: keep `_meta.ui` only for a host that declared the extension.
   installMcpAppsToolMeta(server, { mcpApps: options?.mcpApps })
+
+  // R5 part 2: advertise one SHA-256 digest of the whole registered tool
+  // definition set (description + inputSchema + outputSchema + annotations)
+  // and the tool count. `capabilities.experimental` is copied as-is by both
+  // `initialize` and `server/discover`, so every client sees the same values.
+  const toolsDigest = computeToolsDigest(toolDefinitionRegistry)
+  server.server.registerCapabilities({
+    experimental: {
+      [TOOLS_DIGEST_EXTENSION_ID]: {
+        toolsDigest,
+        toolsCount: toolDefinitionRegistry.length,
+        hashAlgorithm: 'sha256',
+        definitionFields: ['name', 'description', 'inputSchema', 'outputSchema', 'annotations'],
+      },
+    },
+  })
+
+  // R5 part 2: one middleware guards every `tools/call`:
+  // - read-only mode refuses a hidden write tool with READ_ONLY_MODE + hint;
+  // - progressive authorization asks the host callback before a write tool.
+  server.server.use('tools/call', async (request, ctx, next) => {
+    const params = (request.params ?? {}) as { name?: unknown; arguments?: unknown }
+    const name = typeof params.name === 'string' ? params.name : null
+    if (name && readOnlyRefusals.has(name)) {
+      const hint = readOnlyRefusals.get(name) ?? ''
+      return failCode(
+        'READ_ONLY_MODE',
+        `Tool "${name}" is disabled because the server runs in read-only mode (AGENT_ENV_READONLY=1).`,
+        hint,
+      )
+    }
+    if (name && options?.authorizeWrite) {
+      const args = (params.arguments && typeof params.arguments === 'object' ? params.arguments : {}) as Record<string, unknown>
+      let target: string | null = name
+      if (name === 'tool_dispatch' && typeof args.tool === 'string') target = args.tool
+      let isWrite = false
+      if (name === 'code_mode_exec') {
+        isWrite = true
+      } else if (target && toolReadOnlyRegistry.has(target)) {
+        isWrite = toolReadOnlyRegistry.get(target) === false
+      }
+      // tool_dispatch with a target outside this profile's ceiling is left to
+      // the handler, which answers with its own policy-ceiling error.
+      if (isWrite) {
+        const decision = options.authorizeWrite(target ?? name)
+        if (!decision.allowed) {
+          return failCode(
+            decision.code ?? 'MCP_SCOPE_ELEVATION_REQUIRED',
+            decision.message ?? `Tool "${target ?? name}" is a privileged write operation and the token has no write scope.`,
+            decision.hint ?? 'Call POST /api/mcp/elevate with the same Bearer token, then retry the call.',
+          )
+        }
+      }
+    }
+    return next(request, ctx)
+  })
 
   return {
     server,

@@ -1,5 +1,5 @@
 import 'dotenv/config'
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
@@ -342,6 +342,50 @@ export async function createMcpAioApp(
   }
   const externalMcpSessions = new Map<string, ExternalMcpSessionSummary>()
 
+  // R5 part 2: progressive authorization. A token whose scopes carry no write
+  // capability starts with read access only. The first privileged (write) tool
+  // call is refused with MCP_SCOPE_ELEVATION_REQUIRED, a 403 and a
+  // `WWW-Authenticate: Bearer ... scope="mcp:write"` challenge. The caller
+  // grants the scope for a short window with POST /api/mcp/elevate; every grant
+  // is kept in the elevation log below and exposed at GET /api/mcp/elevations.
+  const WRITE_SCOPE = 'mcp:write' as const
+  const STANDING_WRITE_SCOPES = new Set(['memory:write', 'traces:write', 'skills:write', 'agents:write', 'agents:command'])
+  interface ScopeElevation {
+    callerKey: string
+    tokenId: string | null
+    label: string
+    role: string
+    scope: typeof WRITE_SCOPE
+    grantedAt: string
+    expiresAt: number
+    ttlSeconds: number
+    source: string
+  }
+  const scopeElevations = new Map<string, ScopeElevation>()
+  const elevationLog: Array<ScopeElevation & { id: string; expiresAtIso: string }> = []
+
+  function bearerHash(req: Request): string {
+    const header = req.headers.authorization
+    const raw = header && header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
+    return createHash('sha256').update(raw, 'utf8').digest('hex').slice(0, 24)
+  }
+
+  function hasStandingWriteGrant(caller: AuthenticatedCaller): boolean {
+    if (hasScope(caller, 'admin')) return true
+    return caller.scopes.some((scope) => STANDING_WRITE_SCOPES.has(scope))
+  }
+
+  function activeElevation(req: Request): ScopeElevation | null {
+    const key = bearerHash(req)
+    const grant = scopeElevations.get(key)
+    if (!grant) return null
+    if (grant.expiresAt <= Date.now()) {
+      scopeElevations.delete(key)
+      return null
+    }
+    return grant
+  }
+
   async function readClaimedAuth(): Promise<OperatorAuthRecord | null> {
     const raw = await readTextFile(operatorAuthFile)
     if (!raw) return null
@@ -678,6 +722,86 @@ export async function createMcpAioApp(
   app.get('/.well-known/*', (_req, res) => sendWellKnown(res, 404, { error: 'not_found' }))
 
   // --- Remote MCP Streamable HTTP Endpoint (/mcp) ---
+  // R5 part 2: explicit escalation endpoint for progressive authorization.
+  app.post('/api/mcp/elevate', async (req, res) => {
+    try {
+      const caller = await extractCaller(req)
+      if (!caller) {
+        res.status(401).json({ ok: false, error: 'Provide Authorization: Bearer <aenv_token>.' })
+        return
+      }
+      if (!hasScope(caller, 'mcp:call')) {
+        res.status(403).json({ ok: false, error: 'Token lacks the "mcp:call" scope for /mcp.' })
+        return
+      }
+      const requestedTtl =
+        req.body && typeof req.body === 'object' && typeof (req.body as { ttlSeconds?: unknown }).ttlSeconds === 'number'
+          ? Math.floor((req.body as { ttlSeconds: number }).ttlSeconds)
+          : 900
+      const ttlSeconds = Math.min(Math.max(requestedTtl, 60), 3600)
+      const key = bearerHash(req)
+      const now = Date.now()
+      const entry: ScopeElevation = {
+        callerKey: key,
+        tokenId: caller.tokenId ?? null,
+        label: caller.label,
+        role: caller.role,
+        scope: WRITE_SCOPE,
+        grantedAt: new Date(now).toISOString(),
+        expiresAt: now + ttlSeconds * 1000,
+        ttlSeconds,
+        source: 'POST /api/mcp/elevate',
+      }
+      scopeElevations.set(key, entry)
+      elevationLog.unshift({
+        ...entry,
+        id: `elev_${randomBytes(5).toString('hex')}`,
+        expiresAtIso: new Date(entry.expiresAt).toISOString(),
+      })
+      if (elevationLog.length > 100) elevationLog.length = 100
+      hub.publish('mcp_scope_elevated', {
+        scope: entry.scope,
+        label: entry.label,
+        tokenId: entry.tokenId,
+        expiresAt: entry.expiresAt,
+      })
+      res
+        .status(200)
+        .setHeader('WWW-Authenticate', `Bearer scope="${WRITE_SCOPE}", expires_in="${ttlSeconds}"`)
+        .json({
+          ok: true,
+          scope: entry.scope,
+          ttlSeconds,
+          grantedAt: entry.grantedAt,
+          expiresAt: new Date(entry.expiresAt).toISOString(),
+          hint: `Call the privileged tool again within ${ttlSeconds} seconds. The grant is bound to this Bearer token.`,
+        })
+    } catch (error) {
+      res.status(500).json({ ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/mcp/elevations', requireScope('traces:read'), async (_req, res) => {
+    const now = Date.now()
+    const active = [...scopeElevations.values()]
+      .filter((entry) => entry.expiresAt > now)
+      .map((entry) => ({
+        tokenId: entry.tokenId,
+        label: entry.label,
+        role: entry.role,
+        scope: entry.scope,
+        grantedAt: entry.grantedAt,
+        expiresAt: new Date(entry.expiresAt).toISOString(),
+        ttlSeconds: entry.ttlSeconds,
+      }))
+    sendRedactedJson(res, 200, {
+      ok: true,
+      activeCount: active.length,
+      active,
+      log: elevationLog,
+    })
+  })
+
   app.all('/mcp', async (req, res) => {
     try {
       const caller = await extractCaller(req)
@@ -783,6 +907,7 @@ export async function createMcpAioApp(
       // the SDK; this endpoint keeps owning auth, profile clamping and telemetry.
       let registeredToolsCount = 0
       let lastServer: { close: () => Promise<void> } | null = null
+      let scopeChallengeHeader: string | null = null
       const mcpHandler = createMcpHandler(
         () => {
           const built = buildMcpServerInstance(stores, {
@@ -799,6 +924,26 @@ export async function createMcpAioApp(
             requestLogLevel,
             requestIsModern,
             mcpApps,
+            // R5 part 2: AGENT_ENV_READONLY=1 hides and refuses every write tool.
+            readOnly: stores.config.readOnly,
+            // R5 part 2: progressive authorization for privileged write tools.
+            authorizeWrite: (tool) => {
+              // Progressive authorization guards the minimal entry profiles.
+              // The full/coding profiles keep their existing scope policy.
+              if (enforcedProfile.profileId !== 'gateway' && enforcedProfile.profileId !== 'minimal') {
+                return { allowed: true }
+              }
+              if (hasStandingWriteGrant(caller)) return { allowed: true }
+              if (activeElevation(req)) return { allowed: true }
+              scopeChallengeHeader = `Bearer error="insufficient_scope", scope="${WRITE_SCOPE}", error_description="Call POST /api/mcp/elevate with this Bearer token before a privileged write tool."`
+              return {
+                allowed: false,
+                code: 'MCP_SCOPE_ELEVATION_REQUIRED',
+                message: `Tool "${tool}" is a privileged write operation and this token starts with read access only.`,
+                hint: 'Call POST /api/mcp/elevate with the same Bearer token to grant scope mcp:write (default 900 seconds), then retry the same call. The grant is logged and bound to this token.',
+                requiredScope: WRITE_SCOPE,
+              }
+            },
             onApprovalRequired: (approvalId, tool, reason) => {
               approvalTriggered = true
               hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
@@ -838,10 +983,13 @@ export async function createMcpAioApp(
       })
 
       const webRes = await mcpHandler.fetch(webReq, hasBody ? { parsedBody: req.body } : undefined)
-      res.status(webRes.status)
+      res.status(scopeChallengeHeader ? 403 : webRes.status)
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value)
       })
+      if (scopeChallengeHeader) {
+        res.setHeader('WWW-Authenticate', scopeChallengeHeader)
+      }
       const estimatedTokens = registeredToolsCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA
       res.setHeader('X-MCP-Session-Id', sessionId)
       res.setHeader('X-MCP-Profile', enforcedProfile.profileId)

@@ -52,6 +52,7 @@ export interface RealtimeEvent {
     | 'dojo_schedule_updated'
     | 'interaction_log_updated'
     | 'mcp_session_activity'
+    | 'mcp_scope_elevated'
     | 'goals_updated'
     | 'context_guard_updated'
     | 'optimization_journal_updated'

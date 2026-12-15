@@ -1,0 +1,240 @@
+/**
+ * R5 part 2: dependency and server-surface scan in the style of `mcp-scan`.
+ *
+ * Reads the console dependency tree from package.json/package-lock.json and
+ * scans the server source for known risk patterns. Writes the report to
+ * docs/proof-security/dependency-scan.md and exits non-zero on a high finding.
+ *
+ * Run from console/:
+ *   npm run security:scan
+ */
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+const reportPath = join(consoleRoot, 'docs', 'proof-security', 'dependency-scan.md')
+
+interface Finding {
+  severity: 'high' | 'medium' | 'info'
+  rule: string
+  location: string
+  detail: string
+}
+
+interface SourceFile {
+  path: string
+  text: string
+}
+
+const SOURCE_EXTENSIONS = /\.(?:ts|mts|cts|js|mjs|cjs)$/
+
+async function walkSource(dir: string, out: SourceFile[]): Promise<void> {
+  let entries
+  try {
+    entries = await readdir(dir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) await walkSource(full, out)
+    else if (entry.isFile() && SOURCE_EXTENSIONS.test(entry.name)) {
+      out.push({ path: relative(consoleRoot, full).replaceAll('\\', '/'), text: await readFile(full, 'utf8') })
+    }
+  }
+}
+
+const HIGH_RULES: Array<{ rule: string; re: RegExp; detail: string }> = [
+  { rule: 'dynamic-code-eval', re: /\beval\s*\(|new\s+Function\s*\(/, detail: 'Dynamic code evaluation in server source.' },
+  { rule: 'shell-true', re: /shell\s*:\s*true\b/, detail: 'Child process started through a shell.' },
+  { rule: 'tls-verification-disabled', re: /rejectUnauthorized\s*:\s*false\b|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]?0/, detail: 'TLS certificate verification is disabled.' },
+  { rule: 'private-key-literal', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/, detail: 'Private key material appears in source.' },
+  { rule: 'provider-token-literal', re: /\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{24,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,})\b/, detail: 'Provider token literal appears in source.' },
+]
+
+const MEDIUM_RULES: Array<{ rule: string; re: RegExp; detail: string }> = [
+  { rule: 'child-process-use', re: /from\s+['"]node:child_process['"]/, detail: 'Process execution (reviewed: argv arrays, shell off in sandbox runners).' },
+  { rule: 'vm-sandbox-use', re: /\.runIn(?:New|This)?Context\s*\(/, detail: 'node:vm context is used for the JavaScript sandbox.' },
+  { rule: 'plain-http-url', re: /['"`]http:\/\/[^\s'"`]+/, detail: 'Plain HTTP URL literal in source; check localhost-only use.' },
+]
+
+function lineNumbers(text: string, re: RegExp): number[] {
+  const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`)
+  const lines: number[] = []
+  let match: RegExpExecArray | null
+  while ((match = global.exec(text)) !== null) {
+    lines.push(text.slice(0, match.index).split('\n').length)
+    if (match[0].length === 0) global.lastIndex += 1
+    if (lines.length >= 12) break
+  }
+  return lines
+}
+
+async function main(): Promise<void> {
+  const findings: Finding[] = []
+  const pkg = JSON.parse(await readFile(join(consoleRoot, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>
+    devDependencies?: Record<string, string>
+  }
+  const lock = JSON.parse(await readFile(join(consoleRoot, 'package-lock.json'), 'utf8')) as {
+    lockfileVersion?: number
+    packages?: Record<string, { version?: string; resolved?: string; integrity?: string; hasInstallScript?: boolean; dev?: boolean }>
+  }
+  const packages = lock.packages ?? {}
+  const packageNames = Object.keys(packages).filter((key) => key !== '')
+  const directDeps = Object.entries(pkg.dependencies ?? {})
+  const devDeps = Object.entries(pkg.devDependencies ?? {})
+
+  const REGISTRY = /^https:\/\/registry\.npmjs\.org\//
+  let integrityPresent = 0
+  for (const name of packageNames) {
+    const meta = packages[name]!
+    if (!name.startsWith('node_modules/')) continue
+    if (meta.resolved && !REGISTRY.test(meta.resolved)) {
+      findings.push({ severity: 'high', rule: 'dependency-non-registry-source', location: name, detail: `Resolved from ${meta.resolved}` })
+    }
+    if (meta.integrity) integrityPresent += 1
+    else if (meta.resolved) {
+      findings.push({ severity: 'medium', rule: 'dependency-missing-integrity', location: name, detail: 'Lockfile entry has no integrity hash.' })
+    }
+    if (meta.hasInstallScript) {
+      findings.push({ severity: 'medium', rule: 'dependency-install-script', location: name, detail: 'Package runs an install lifecycle script; review or allowlist it.' })
+    }
+  }
+  for (const [name, spec] of [...directDeps, ...devDeps]) {
+    if (/^(?:git\+|git:|https?:|file:|link:|workspace:)/.test(spec) || /^[^~^0-9]/.test(spec)) {
+      findings.push({ severity: 'high', rule: 'dependency-non-registry-spec', location: `package.json ${name}`, detail: `Specifier "${spec}" is not a registry version range.` })
+    }
+  }
+
+  const sourceFiles: SourceFile[] = []
+  await walkSource(join(consoleRoot, 'agent-env-mcp-server', 'src'), sourceFiles)
+  await walkSource(join(consoleRoot, 'scripts'), sourceFiles)
+  try {
+    const serverText = await readFile(join(consoleRoot, 'server.ts'), 'utf8')
+    sourceFiles.push({ path: 'server.ts', text: serverText })
+  } catch {
+    // server.ts is optional for the scan
+  }
+  // The scanner itself names the risky patterns in its rules, so it is not
+  // part of the server surface it scans.
+  const scanIndex = sourceFiles.findIndex((file) => file.path === 'scripts/dependency-scan.mts')
+  if (scanIndex >= 0) sourceFiles.splice(scanIndex, 1)
+
+  let totalLines = 0
+  let toolRegistrations = 0
+  let fetchCalls = 0
+  let shellFalse = 0
+  const childProcessFiles = new Set<string>()
+  for (const file of sourceFiles) {
+    totalLines += file.text.split('\n').length
+    toolRegistrations += lineNumbers(file.text, /server\.registerTool\s*\(/).length
+    fetchCalls += lineNumbers(file.text, /\bfetch\s*\(/).length
+    shellFalse += lineNumbers(file.text, /shell\s*:\s*false\b/).length
+    for (const rule of HIGH_RULES) {
+      const lines = lineNumbers(file.text, rule.re)
+      if (lines.length > 0) {
+        // jwt-like or documentation mentions of eval in strings still fail the gate on purpose.
+        findings.push({
+          severity: 'high',
+          rule: rule.rule,
+          location: `${file.path}:${lines.join(',')}`,
+          detail: rule.detail,
+        })
+      }
+    }
+    for (const rule of MEDIUM_RULES) {
+      const lines = lineNumbers(file.text, rule.re)
+      if (lines.length > 0) {
+        if (rule.rule === 'child-process-use') childProcessFiles.add(file.path)
+        findings.push({
+          severity: 'medium',
+          rule: rule.rule,
+          location: `${file.path}:${lines.slice(0, 6).join(',')}${lines.length > 6 ? ',…' : ''}`,
+          detail: rule.detail,
+        })
+      }
+    }
+  }
+
+  const high = findings.filter((finding) => finding.severity === 'high')
+  const medium = findings.filter((finding) => finding.severity === 'medium')
+  const byRule = (list: Finding[]): Finding[] => list.sort((a, b) => a.rule.localeCompare(b.rule) || a.location.localeCompare(b.location))
+
+  const lines: string[] = []
+  lines.push('# Dependency and server-surface scan (R5 part 2)')
+  lines.push('')
+  lines.push('Generated by `cd console && npm run security:scan` (`console/scripts/dependency-scan.mts`).')
+  lines.push('The scan reads `console/package.json` and `console/package-lock.json` and scans the')
+  lines.push('server source under `console/server.ts`, `console/agent-env-mcp-server/src` and `console/scripts`.')
+  lines.push('The CI job `security-scan` runs this script and fails on any **high** finding.')
+  lines.push('')
+  lines.push('## Summary')
+  lines.push('')
+  lines.push('| Metric | Value |')
+  lines.push('| --- | --- |')
+  lines.push(`| High findings | ${high.length} |`)
+  lines.push(`| Medium findings | ${medium.length} |`)
+  lines.push(`| Direct dependencies | ${directDeps.length} |`)
+  lines.push(`| Dev dependencies | ${devDeps.length} |`)
+  lines.push(`| Lockfile packages | ${packageNames.length} |`)
+  lines.push(`| Packages with integrity hash | ${integrityPresent} |`)
+  lines.push(`| Source files scanned | ${sourceFiles.length} |`)
+  lines.push(`| Source lines scanned | ${totalLines} |`)
+  lines.push(`| \`server.registerTool(\` registrations | ${toolRegistrations} |`)
+  lines.push(`| \`fetch(\` call sites | ${fetchCalls} |`)
+  lines.push(`| \`shell: false\` occurrences | ${shellFalse} |`)
+  lines.push(`| Files importing \`node:child_process\` | ${childProcessFiles.size} |`)
+  lines.push('')
+  lines.push('## High findings')
+  lines.push('')
+  if (high.length === 0) {
+    lines.push('None. No dynamic code evaluation, `shell: true`, disabled TLS verification,')
+    lines.push('private key / provider token literal, or non-registry dependency was found.')
+  } else {
+    lines.push('| Rule | Location | Detail |')
+    lines.push('| --- | --- | --- |')
+    for (const finding of byRule(high)) lines.push(`| ${finding.rule} | \`${finding.location}\` | ${finding.detail} |`)
+  }
+  lines.push('')
+  lines.push('## Medium findings (reviewed, do not fail the gate)')
+  lines.push('')
+  if (medium.length === 0) {
+    lines.push('None.')
+  } else {
+    lines.push('| Rule | Location | Detail |')
+    lines.push('| --- | --- | --- |')
+    for (const finding of byRule(medium)) lines.push(`| ${finding.rule} | \`${finding.location}\` | ${finding.detail} |`)
+  }
+  lines.push('')
+  lines.push('## Dependency notes')
+  lines.push('')
+  const installScripts = packageNames.filter((name) => packages[name]?.hasInstallScript && name.startsWith('node_modules/'))
+  lines.push(`- Registry-only resolution: every resolved URL in the lockfile points to \`https://registry.npmjs.org/\`${high.some((f) => f.rule === 'dependency-non-registry-source') ? ' (FAIL)' : ''}.`)
+  lines.push(`- Install lifecycle scripts are declared by: ${installScripts.length > 0 ? installScripts.map((name) => `\`${name}\``).join(', ') : 'none'}. They are listed as medium findings above; CI installs with the committed lockfile.`)
+  lines.push(`- Lockfile version: ${lock.lockfileVersion ?? 'unknown'}; integrity hash present on ${integrityPresent} of ${packageNames.filter((name) => name.startsWith('node_modules/')).length} installed package entries.`)
+  lines.push('')
+  lines.push('## How to read this report')
+  lines.push('')
+  lines.push('- **High** findings fail `npm run security:scan` and the CI job `security-scan`.')
+  lines.push('- **Medium** findings are expected, reviewed patterns: sandbox process execution with')
+  lines.push('  `shell: false`, the `node:vm` JavaScript sandbox, plain HTTP literals in local')
+  lines.push('  examples, and declared dependency install scripts. They are listed so a reviewer')
+  lines.push('  can see the server attack surface in one place.')
+  lines.push('- The server-surface counts are a quick metric: any large jump in `fetch(` call')
+  lines.push('  sites, child-process files or `registerTool` count should be checked in review.')
+  lines.push('')
+
+  await writeFile(reportPath, `${lines.join('\n')}`, 'utf8')
+  console.log(
+    `security:scan high=${high.length} medium=${medium.length} files=${sourceFiles.length} packages=${packageNames.length} report=${relative(consoleRoot, reportPath)}`,
+  )
+  if (high.length > 0) {
+    for (const finding of high) console.error(`HIGH ${finding.rule} ${finding.location}: ${finding.detail}`)
+    process.exitCode = 1
+  }
+}
+
+await main()
