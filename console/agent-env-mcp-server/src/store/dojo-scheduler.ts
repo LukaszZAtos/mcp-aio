@@ -65,6 +65,8 @@ interface DojoSchedulesFile {
 
 const DEFAULT_DOJO_TOOL_GROUPS = ['environment', 'files', 'memory', 'skills', 'orchestrator', 'traces']
 
+const MAX_SCHEDULED_TASKS = 150
+
 export class DojoScheduleStore {
   constructor(private readonly filePath: string) {}
 
@@ -102,7 +104,7 @@ export class DojoScheduleStore {
     await this.init()
     const trimmed: DojoSchedulesFile = {
       version: 1,
-      tasks: data.tasks.slice(-150),
+      tasks: data.tasks,
       executions: data.executions.slice(-400),
     }
     await writeFileAtomic(this.filePath, `${JSON.stringify(trimmed, null, 2)}\n`)
@@ -160,6 +162,9 @@ export class DojoScheduleStore {
 
     return withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()
+      if (data.tasks.length >= MAX_SCHEDULED_TASKS) {
+        throw new Error(`Dojo schedule limit reached (${MAX_SCHEDULED_TASKS}). Remove a task before adding another.`)
+      }
       const task: DojoScheduledTaskRecord = {
         id: `dsched_${nowMs.toString(36)}${randomBytes(3).toString('hex')}`,
         name: redactText(input.name.trim()).slice(0, 120),
@@ -224,6 +229,7 @@ export class DojoScheduleStore {
       if (!task) throw new Error(`No Dojo schedule task "${id}" found.`)
 
       const nowMs = Date.now()
+      const { enabled, cronExpr, intervalMinutes } = task
       if (patch.enabled !== undefined) task.enabled = patch.enabled
       if (validatedCron !== undefined) task.cronExpr = validatedCron
       if (patch.intervalMinutes !== undefined) {
@@ -238,17 +244,9 @@ export class DojoScheduleStore {
 
       if (patch.nextRunAt !== undefined) {
         task.nextRunAt = patch.nextRunAt
-      } else {
-        task.nextRunAt = task.enabled
-          ? computeNextRunIso(
-              {
-                intervalMinutes: task.intervalMinutes,
-                cronExpr: task.cronExpr,
-                enabled: true,
-              },
-              nowMs,
-            )
-          : null
+      } else if (enabled !== task.enabled || cronExpr !== task.cronExpr ||
+                 (!task.cronExpr && intervalMinutes !== task.intervalMinutes)) {
+        task.nextRunAt = computeNextRunIso(task, nowMs)
       }
 
       task.updatedAt = new Date(nowMs).toISOString()

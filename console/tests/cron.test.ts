@@ -45,3 +45,26 @@ test('cron_list previews five runs without changing stored jobs', async t => {
   assert.equal((await call({ previewCron: '0 0 31 2 *' })).isError, true)
   assert.deepEqual((await call({})).data?.cronJobs, [])
 })
+
+test('Dojo preserves due dates and rejects overflow without evicting schedules', async t => {
+  const { DojoScheduleStore } = await import('../agent-env-mcp-server/src/store/dojo-scheduler.js')
+  const { mkdtemp, rm, writeFile } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = await mkdtemp(join(tmpdir(), 'dojo-limit-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, 'schedules.json')
+  const store = new DojoScheduleStore(file)
+  const input = { name: 'scheduled', prompt: 'check', registeredByAgent: 'test' }
+  const due = '2024-01-01T00:00:00.000Z'
+  const first = await store.createTask({ ...input, enabled: true, nextRunAtOverride: due })
+  assert.equal((await store.updateTask(first.id, { prompt: 'edited', enabled: true })).nextRunAt, due)
+  assert.equal((await store.updateTask(first.id, { enabled: false })).nextRunAt, null)
+  const tasks = Array.from({ length: 149 }, (_, i) => ({ ...first, id: String(i) }))
+  await writeFile(file, JSON.stringify({ version: 1, tasks, executions: [] }))
+  const results = await Promise.allSettled([store.createTask(input), store.createTask(input)])
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
+  await assert.rejects(store.createTask(input), /limit reached/)
+  assert.equal((await store.listAll()).tasks.length, 150)
+  assert.equal((await store.getTask('0'))?.nextRunAt, due)
+})
