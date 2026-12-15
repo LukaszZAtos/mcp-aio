@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { AgentUx } from '../sections/AgentUx'
 import { Ai } from '../sections/Ai'
 import { Catalogue } from '../sections/Catalogue'
+import { Connect } from '../sections/Connect'
 import { Console } from '../sections/Console'
 import { Control } from '../sections/Control'
 import { Cost } from '../sections/Cost'
@@ -35,6 +36,7 @@ const RENDER: Record<string, () => ReactElement> = {
   'agent-ux': AgentUx,
   'whats-new': Releases,
   install: Install,
+  connect: Connect,
   faq: Faq,
   cta: Cta,
 }

@@ -7,7 +7,7 @@ import { FAQ, ISSUES } from '../content'
 /* Layout: faq. Ten questions folded into one column on a rule, no card. */
 export function Faq() {
   return (
-    <section id="faq" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="faq-title">
+    <section id="faq" className="scroll-mt-24 band-page rhythm-mid" aria-labelledby="faq-title">
       <Container>
         <SectionHeading
           id="faq-title"

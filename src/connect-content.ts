@@ -1,5 +1,7 @@
 import { HOSTS_A } from './connect-hosts-a'
 import { HOSTS_B } from './connect-hosts-b'
+import { HOSTS_C } from './connect-hosts-c'
+import { HOSTS_D } from './connect-hosts-d'
 import { REPO } from './content'
 
 /*
@@ -28,4 +30,4 @@ export const HOSTS_DOCS = {
   readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
 }
 
-export const HOSTS = [...HOSTS_A, ...HOSTS_B]
+export const HOSTS = [...HOSTS_A, ...HOSTS_B, ...HOSTS_C, ...HOSTS_D]
