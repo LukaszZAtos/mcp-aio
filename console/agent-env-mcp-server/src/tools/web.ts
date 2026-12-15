@@ -3,7 +3,8 @@ import { z } from 'zod'
 
 import { extractLinks, extractTitle, htmlToText, normalizeUrl } from '../browser/engine.js'
 import type { Config } from '../config.js'
-import { capText, describeError, fail, okJson } from '../lib/result.js'
+import { capText, describeError, fail, failCode, okJson } from '../lib/result.js'
+import { fetchGuarded, SsrfBlockedError } from '../lib/ssrf.js'
 
 export function registerWebTools(server: McpServer, config: Config): void {
   server.registerTool(
@@ -21,14 +22,16 @@ export function registerWebTools(server: McpServer, config: Config): void {
     async (args) => {
       try {
         const url = normalizeUrl(args.url)
-        const response = await fetch(url, {
-          redirect: 'follow',
-          headers: { 'user-agent': `${config.name}/${config.version} web_fetch` },
-          signal: AbortSignal.timeout(config.fetchTimeoutMs),
-        })
-        const contentType = response.headers.get('content-type') ?? ''
-        const buf = await response.arrayBuffer()
-        const limited = Buffer.from(buf).subarray(0, config.webMaxBytes).toString('utf8')
+        const { response, finalUrl, headers, body } = await fetchGuarded(
+          url,
+          {
+            headers: { 'user-agent': `${config.name}/${config.version} web_fetch` },
+            timeoutMs: config.fetchTimeoutMs,
+          },
+          { allowLocal: config.ssrfAllowLocal },
+        )
+        const contentType = headers['content-type'] ?? ''
+        const limited = body.subarray(0, config.webMaxBytes).toString('utf8')
         const isHtml = contentType.includes('html') || /<html[\s>]/i.test(limited)
         const textSource = isHtml ? htmlToText(limited) : limited
         const capped = capText(textSource, args.maxChars)
@@ -37,14 +40,21 @@ export function registerWebTools(server: McpServer, config: Config): void {
           ok: response.ok,
           status: response.status,
           url,
-          finalUrl: response.url,
+          finalUrl,
           contentType,
           title: isHtml ? extractTitle(limited) : null,
           text: capped.text,
           truncated: capped.truncated,
-          links: isHtml && args.includeLinks ? extractLinks(limited, response.url, 40) : [],
+          links: isHtml && args.includeLinks ? extractLinks(limited, finalUrl, 40) : [],
         })
       } catch (error) {
+        if (error instanceof SsrfBlockedError) {
+          return failCode(
+            'SSRF_BLOCKED',
+            error.message,
+            'Use a public http(s) URL. Private, loopback and link-local targets are blocked; set AGENT_ENV_SSRF_ALLOW_LOCAL=1 only for local tests.',
+          )
+        }
         return fail(describeError(error))
       }
     },

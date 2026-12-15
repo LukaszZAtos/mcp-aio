@@ -51,6 +51,12 @@ export interface TraceAnalysis {
     tokens: number
     averageTokens: number
     errorTokens: number
+    /** R8c resilience metrics, derived from trace event `meta`. */
+    timeouts: number
+    retries: number
+    circuitOpens: number
+    circuitBlocked: number
+    idempotentReplays: number
   }
   tools: Array<{
     tool: string
@@ -61,6 +67,12 @@ export interface TraceAnalysis {
     p95Ms: number
     tokens: number
     averageTokens: number
+    /** R8c resilience metrics per tool. */
+    timeouts: number
+    retries: number
+    circuitOpens: number
+    circuitBlocked: number
+    idempotentReplays: number
   }>
   sessions: Array<{
     sessionId: string
@@ -195,9 +207,19 @@ export class TraceStore {
     const toolEvents = events.filter((e) => e.kind === 'tool')
     const durations = toolEvents.map((e) => e.durationMs ?? 0)
     const calls = toolEvents.length
-    const errors = toolEvents.filter((e) => e.status === 'error').length
+    const failureOf = (e: TraceEvent): boolean => e.status === 'error' || e.meta?.failure === true
+    const isTimeoutOf = (e: TraceEvent): boolean => e.meta?.timeout === true
+    const retriesOf = (e: TraceEvent): number => {
+      const n = Number(e.meta?.retries ?? 0)
+      return Number.isFinite(n) && n > 0 ? n : 0
+    }
+    const circuitOpenedOf = (e: TraceEvent): boolean => e.meta?.circuitOpened === true
+    const circuitBlockedOf = (e: TraceEvent): boolean => e.meta?.circuitBlocked === true
+    const idempotentReplayOf = (e: TraceEvent): boolean => e.meta?.idempotentReplay === true
+    const errors = toolEvents.filter(failureOf).length
+    const sum = (list: TraceEvent[], fn: (e: TraceEvent) => number): number => list.reduce((acc, e) => acc + fn(e), 0)
     const totalTokens = toolEvents.reduce((sum, e) => sum + (e.tokens ?? 0), 0)
-    const errorTokens = toolEvents.filter((e) => e.status === 'error').reduce((sum, e) => sum + (e.tokens ?? 0), 0)
+    const errorTokens = toolEvents.filter(failureOf).reduce((s, e) => s + (e.tokens ?? 0), 0)
 
     const byTool = new Map<string, TraceEvent[]>()
     for (const e of toolEvents) {
@@ -210,7 +232,7 @@ export class TraceStore {
     const tools = Array.from(byTool.entries())
       .map(([tool, list]) => {
         const durs = list.map((x) => x.durationMs ?? 0)
-        const errs = list.filter((x) => x.status === 'error').length
+        const errs = list.filter(failureOf).length
         const toks = list.reduce((s, x) => s + (x.tokens ?? 0), 0)
         return {
           tool,
@@ -221,6 +243,11 @@ export class TraceStore {
           p95Ms: percentile(durs, 95),
           tokens: toks,
           averageTokens: list.length > 0 ? Math.round(toks / list.length) : 0,
+          timeouts: list.filter(isTimeoutOf).length,
+          retries: sum(list, retriesOf),
+          circuitOpens: list.filter(circuitOpenedOf).length,
+          circuitBlocked: list.filter(circuitBlockedOf).length,
+          idempotentReplays: list.filter(idempotentReplayOf).length,
         }
       })
       .sort((a, b) => b.calls - a.calls)
@@ -314,6 +341,11 @@ export class TraceStore {
         tokens: totalTokens,
         averageTokens: calls > 0 ? Math.round(totalTokens / calls) : 0,
         errorTokens,
+        timeouts: toolEvents.filter(isTimeoutOf).length,
+        retries: sum(toolEvents, retriesOf),
+        circuitOpens: toolEvents.filter(circuitOpenedOf).length,
+        circuitBlocked: toolEvents.filter(circuitBlockedOf).length,
+        idempotentReplays: toolEvents.filter(idempotentReplayOf).length,
       },
       tools,
       sessions,

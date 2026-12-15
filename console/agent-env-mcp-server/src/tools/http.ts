@@ -2,7 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
-import { capText, describeError, fail, okJson } from '../lib/result.js'
+import { capText, describeError, fail, failCode, okJson } from '../lib/result.js'
+import { fetchGuarded, SsrfBlockedError } from '../lib/ssrf.js'
 import type { SecretStore } from '../store/secrets.js'
 
 export function registerHttpTools(server: McpServer, secrets: SecretStore, config: Config): void {
@@ -26,9 +27,14 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
         const resolvedUrl = await secrets.resolvePlaceholders(args.url)
         usedSecrets.push(...resolvedUrl.usedSecrets)
 
-        const parsedUrl = new URL(resolvedUrl.resolved)
+        let parsedUrl: URL
+        try {
+          parsedUrl = new URL(resolvedUrl.resolved)
+        } catch {
+          return failCode('SSRF_BLOCKED', 'SSRF_BLOCKED: the URL is not valid.', 'Provide a full http:// or https:// URL with a public host.')
+        }
         if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-          return fail('Only http:// and https:// URLs are supported.')
+          return failCode('SSRF_BLOCKED', 'SSRF_BLOCKED: only http:// and https:// URLs are supported.', 'Use an http:// or https:// URL.')
         }
 
         const resolvedHeaders: Record<string, string> = {}
@@ -46,19 +52,18 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
         }
 
         const started = Date.now()
-        const response = await fetch(parsedUrl.toString(), {
-          method: args.method,
-          headers: resolvedHeaders,
-          body: args.method === 'GET' || args.method === 'HEAD' ? undefined : resolvedBody,
-          signal: AbortSignal.timeout(args.timeoutMs ?? config.fetchTimeoutMs),
-        })
-        const rawText = await response.text()
+        const { response, finalUrl, headers: responseHeaders, body } = await fetchGuarded(
+          parsedUrl.toString(),
+          {
+            method: args.method,
+            headers: resolvedHeaders,
+            body: resolvedBody,
+            timeoutMs: args.timeoutMs ?? config.fetchTimeoutMs,
+          },
+          { allowLocal: config.ssrfAllowLocal },
+        )
+        const rawText = body.toString('utf8')
         const capped = capText(rawText, config.maxOutputChars)
-
-        const responseHeaders: Record<string, string> = {}
-        response.headers.forEach((value, key) => {
-          responseHeaders[key] = value
-        })
 
         return okJson(
           {
@@ -66,7 +71,7 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
             status: response.status,
             statusText: response.statusText,
             durationMs: Date.now() - started,
-            url: response.url,
+            url: finalUrl,
             headers: responseHeaders,
             body: capped.text,
             truncated: capped.truncated,
@@ -75,6 +80,14 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
           usedSecrets,
         )
       } catch (error) {
+        if (error instanceof SsrfBlockedError) {
+          return failCode(
+            'SSRF_BLOCKED',
+            error.message,
+            'Use a public http(s) URL. Private, loopback and link-local targets are blocked; set AGENT_ENV_SSRF_ALLOW_LOCAL=1 only for local tests.',
+            usedSecrets,
+          )
+        }
         return fail(describeError(error), undefined, usedSecrets)
       }
     },

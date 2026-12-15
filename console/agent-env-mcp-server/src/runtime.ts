@@ -24,6 +24,7 @@ import { MESSAGES } from './lib/messages.js'
 import { fail, failCode, type ToolTextResult } from './lib/result.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
 import { markUntrustedResult } from './lib/untrusted.js'
+import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
 import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import {
@@ -685,8 +686,15 @@ function installPolicyGuardAndFilter(
      * 2025 exchange so that era sees exactly what it saw before.
      */
     requestIsModern?: boolean
+    /** R8c: idempotency key for a write call (HTTP Idempotency-Key header). */
+    idempotencyKey?: string | null
+    /** R8c: caller identity for idempotency deduplication. */
+    callerId?: string | null
+    /** R8c: shared execution policy; defaults to the service for this home. */
+    resilience?: ResilienceService
   },
 ): void {
+  const resilience = options.resilience ?? getResilienceService(stores.config)
   const toolGroupByName = new Map<string, string>()
   const groupToolsByName = new Map<string, string[]>()
   for (const entry of TOOL_GROUPS) {
@@ -823,6 +831,8 @@ function installPolicyGuardAndFilter(
     let catalogEntry: RegisteredToolCatalogEntry | null = null
     let zodSchema: z.ZodTypeAny | null = null
     let readOnlyHint = false
+    let idempotentHint = false
+    let toolGroupForPolicy = 'system'
     let effectiveToolConfig: unknown = toolConfig
     if (toolConfig && typeof toolConfig === 'object') {
       const cfg = toolConfig as {
@@ -838,6 +848,7 @@ function installPolicyGuardAndFilter(
         }
       }
       readOnlyHint = cfg.annotations?.readOnlyHint === true
+      idempotentHint = cfg.annotations?.idempotentHint === true
       if (sourceZodSchema) {
         zodSchema = sourceZodSchema
       } else if (
@@ -854,6 +865,7 @@ function installPolicyGuardAndFilter(
       const declaredTitle = typeof cfg.title === 'string' ? cfg.title.trim() : ''
       const title = declaredTitle && declaredTitle !== name ? declaredTitle : humanTitle(name)
       const group = toolGroupByName.get(name) ?? 'system'
+      toolGroupForPolicy = group
       const effectiveOutputSchema =
         cfg.outputSchema ?? (surfaceOutputTools.has(name) ? surfaceOutputSchemaFor(name as never) : undefined)
       const effectiveDescription = surfaceDescriptionFor({
@@ -1068,6 +1080,33 @@ function installPolicyGuardAndFilter(
       // really long tool gets a task. Everything above (consent, MRTR, policy,
       // loop and cache) has already answered, so a task never starts on a call
       // that should have been refused or confirmed first.
+      // R8c: one execution wrapper for every tool. It enforces the time
+      // budget, the per-dependency circuit breaker, safe retries (read-only or
+      // idempotent tools only) and write idempotency, then records the policy
+      // facts in the trace meta through the slot the tracing wrapper opened.
+      const invokeWithResilience = async (): Promise<McpToolRawResult> => {
+        const outcome = await resilience.execute(
+          {
+            tool: name,
+            group: toolGroupForPolicy,
+            readOnlyHint,
+            idempotentHint,
+            idempotencyKey: options.idempotencyKey ?? null,
+            callerId: options.callerId ?? options.mrtr?.tokenId ?? options.agent,
+            args: rawArgs,
+          },
+          async (signal) =>
+            (await runWithExecutionSignal(signal, async () => await handler(...guardedArgs))) as McpToolRawResult,
+        )
+        const slot = resilienceMetaSlot()
+        if (slot) Object.assign(slot, outcome.meta)
+        return outcome.result as McpToolRawResult
+      }
+
+      // Roadmap P5: only a client that opted in, on the modern era, and only a
+      // really long tool gets a task. Everything above (consent, MRTR, policy,
+      // loop and cache) has already answered, so a task never starts on a call
+      // that should have been refused or confirmed first.
       const taskTtl = options.taskJobs && isModernRequest(ctx) && clientSupportsTasks(ctx) ? taskTtlFor(name) : null
       if (taskTtl !== null && options.taskJobs) {
         const record = await options.taskJobs.create({
@@ -1080,13 +1119,13 @@ function installPolicyGuardAndFilter(
         })
         options.taskJobs.run(
           record.taskId,
-          async () => ((await finish((await handler(...guardedArgs)) as McpToolRawResult)) ?? { content: [] }) as TaskJobToolResult,
+          async () => ((await finish(await invokeWithResilience())) ?? { content: [] }) as TaskJobToolResult,
           record.pollIntervalMs,
         )
         return createTaskResult(record)
       }
 
-      const rawResult = (await handler(...guardedArgs)) as McpToolRawResult | undefined
+      const rawResult = await invokeWithResilience()
       return finish(rawResult)
     }
 
@@ -1170,6 +1209,10 @@ export function buildMcpServerInstance(
       hint?: string
       requiredScope?: string
     }
+    /** R8c: idempotency key for a write call (HTTP Idempotency-Key header). */
+    idempotencyKey?: string | null
+    /** R8c: caller identity for idempotency deduplication. */
+    callerId?: string | null
   },
 ): {
   server: McpServer
@@ -1284,6 +1327,8 @@ export function buildMcpServerInstance(
     readOnlyRefusals,
     toolReadOnlyRegistry,
     toolDefinitionRegistry,
+    idempotencyKey: options?.idempotencyKey ?? null,
+    callerId: options?.callerId ?? null,
   })
 
   const invokeGuardedTool = async (

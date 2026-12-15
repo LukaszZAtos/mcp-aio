@@ -14,6 +14,33 @@ function boolEnv(name: string, fallback: boolean): boolean {
   return raw === '1' || raw === 'true' || raw === 'yes'
 }
 
+function parseTimeoutOverrides(raw: string | undefined): Record<string, number> {
+  const text = raw?.trim()
+  if (!text) return {}
+  const out: Record<string, number> = {}
+  const add = (key: string, value: number): void => {
+    const name = key.trim()
+    if (!name || !Number.isFinite(value) || value < 50) return
+    out[name] = Math.min(600_000, Math.floor(value))
+  }
+  try {
+    const parsed = JSON.parse(text) as unknown
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        if (typeof value === 'number') add(key, value)
+      }
+      return out
+    }
+  } catch {
+    // Fall through to the comma-separated form: web_fetch=5000,web=8000.
+  }
+  for (const part of text.split(',')) {
+    const [key, value] = part.split('=')
+    if (key && value) add(key, Number(value.trim()))
+  }
+  return out
+}
+
 function listEnv(name: string, fallback: string[]): string[] {
   const raw = process.env[name]?.trim()
   if (!raw) return fallback
@@ -120,6 +147,16 @@ export interface Config {
   browserTimeoutMs: number
   requiredTools: string[]
   fetchTimeoutMs: number
+  /** R8c: central per-call time budget and resilience policy. */
+  toolTimeoutMs: number
+  toolTimeoutOverrides: Record<string, number>
+  retryMaxAttempts: number
+  retryBaseMs: number
+  circuitFailureThreshold: number
+  circuitCooldownMs: number
+  idempotencyTtlMs: number
+  /** R8c: test-only switch to allow loopback/private targets for SSRF guard. */
+  ssrfAllowLocal: boolean
   webMaxBytes: number
   sourceMaxSkills: number
   sourceMaxFiles: number
@@ -249,6 +286,14 @@ export const config: Config = {
   browserTimeoutMs: intEnv('AGENT_ENV_BROWSER_TIMEOUT_MS', 20_000),
   requiredTools: listEnv('AGENT_ENV_REQUIRED_TOOLS', ['node', 'npm', 'git']),
   fetchTimeoutMs: intEnv('AGENT_ENV_FETCH_TIMEOUT_MS', 15_000),
+  toolTimeoutMs: intEnv('AGENT_ENV_TOOL_TIMEOUT_MS', 15_000),
+  toolTimeoutOverrides: parseTimeoutOverrides(process.env.AGENT_ENV_TOOL_TIMEOUT_OVERRIDES),
+  retryMaxAttempts: intEnv('AGENT_ENV_RETRY_MAX_ATTEMPTS', 2),
+  retryBaseMs: intEnv('AGENT_ENV_RETRY_BASE_MS', 250),
+  circuitFailureThreshold: intEnv('AGENT_ENV_CIRCUIT_FAILURE_THRESHOLD', 3),
+  circuitCooldownMs: intEnv('AGENT_ENV_CIRCUIT_COOLDOWN_MS', 30_000),
+  idempotencyTtlMs: intEnv('AGENT_ENV_IDEMPOTENCY_TTL_MS', 600_000),
+  ssrfAllowLocal: boolEnv('AGENT_ENV_SSRF_ALLOW_LOCAL', false),
   webMaxBytes: intEnv('AGENT_ENV_WEB_MAX_BYTES', 512_000),
   sourceMaxSkills: intEnv('AGENT_ENV_SOURCE_MAX_SKILLS', 60),
   sourceMaxFiles: intEnv('AGENT_ENV_SOURCE_MAX_FILES', 20),

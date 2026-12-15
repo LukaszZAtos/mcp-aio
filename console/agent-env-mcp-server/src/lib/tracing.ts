@@ -3,6 +3,7 @@ import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
 import { redactText } from './redact.js'
+import { runWithResilienceMeta } from './resilience.js'
 import { writeLog } from './structured-log.js'
 import {
   isLogLevel,
@@ -125,8 +126,11 @@ export function wrapToolHandlerWithTracing(
         argsText = '{}'
       }
 
+      // R8c: the runtime fills this holder with attempts, timeout, circuit and
+      // idempotency data; it lands in the trace event `meta` below.
+      const resilienceMeta: Record<string, unknown> = {}
       try {
-        const result = (await handler(...callArgs)) as
+        const result = (await runWithResilienceMeta(resilienceMeta, async () => handler(...callArgs))) as
           | { isError?: boolean; content?: Array<{ type?: string; text?: string }> }
           | undefined
         const durationMs = Date.now() - started
@@ -150,6 +154,7 @@ export function wrapToolHandlerWithTracing(
           outputChars,
           tokens,
           traceId: trace.traceId,
+          ...(Object.keys(resilienceMeta).length > 0 ? { meta: resilienceMeta } : {}),
         })
         writeLog({
           level: isError ? 'error' : 'info',
@@ -183,6 +188,7 @@ export function wrapToolHandlerWithTracing(
           outputChars: msg.length,
           tokens: Math.max(1, Math.ceil((argsText.length + msg.length) / 4)),
           traceId: trace.traceId,
+          ...(Object.keys(resilienceMeta).length > 0 ? { meta: resilienceMeta } : {}),
         })
         writeLog({
           level: 'error',

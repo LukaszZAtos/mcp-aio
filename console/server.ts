@@ -65,6 +65,7 @@ import { nodeRef, type GraphEntityKind, type GraphRelation } from './agent-env-m
 import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.js'
 import { TASK_STATUSES, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
+import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
 import {
   CURSOR_TOOL_LIMIT,
   enforceTokenMcpPolicy,
@@ -802,6 +803,45 @@ export async function createMcpAioApp(
     })
   })
 
+  // R8c: resilience settings, circuit breaker state and per-tool reliability
+  // metrics from TraceStore (calls, errors, timeouts, retries, circuit opens,
+  // idempotent replays).
+  app.get('/api/mcp/resilience', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const service = getResilienceService(stores.config)
+      const analysis = await stores.traces.analyze({ limit: 1000 })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        settings: service.getSettings(),
+        circuits: service.circuitSnapshot(),
+        idempotencyEntries: service.idempotencySize(),
+        totals: {
+          calls: analysis.totals.calls,
+          errors: analysis.totals.errors,
+          timeouts: analysis.totals.timeouts,
+          retries: analysis.totals.retries,
+          circuitOpens: analysis.totals.circuitOpens,
+          circuitBlocked: analysis.totals.circuitBlocked,
+          idempotentReplays: analysis.totals.idempotentReplays,
+        },
+        tools: analysis.tools.map((tool) => ({
+          tool: tool.tool,
+          calls: tool.calls,
+          errors: tool.errors,
+          timeouts: tool.timeouts,
+          retries: tool.retries,
+          circuitOpens: tool.circuitOpens,
+          circuitBlocked: tool.circuitBlocked,
+          idempotentReplays: tool.idempotentReplays,
+          errorRate: tool.errorRate,
+          p95Ms: tool.p95Ms,
+        })),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.all('/mcp', async (req, res) => {
     try {
       const caller = await extractCaller(req)
@@ -908,6 +948,13 @@ export async function createMcpAioApp(
       let registeredToolsCount = 0
       let lastServer: { close: () => Promise<void> } | null = null
       let scopeChallengeHeader: string | null = null
+      // R8c: optional write idempotency key from the HTTP header.
+      const rawIdempotencyHeader = req.headers['idempotency-key'] ?? req.headers['x-idempotency-key']
+      const idempotencyKey =
+        typeof rawIdempotencyHeader === 'string' && /^[A-Za-z0-9._:-]{1,200}$/.test(rawIdempotencyHeader.trim())
+          ? rawIdempotencyHeader.trim()
+          : null
+      const resilienceCallerId = caller.tokenId ?? `tok_${bearerHash(req)}`
       const mcpHandler = createMcpHandler(
         () => {
           const built = buildMcpServerInstance(stores, {
@@ -924,6 +971,9 @@ export async function createMcpAioApp(
             requestLogLevel,
             requestIsModern,
             mcpApps,
+            // R8c: idempotency key (HTTP header) and stable caller identity.
+            idempotencyKey,
+            callerId: resilienceCallerId,
             // R5 part 2: AGENT_ENV_READONLY=1 hides and refuses every write tool.
             readOnly: stores.config.readOnly,
             // R5 part 2: progressive authorization for privileged write tools.

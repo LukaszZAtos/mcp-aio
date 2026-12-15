@@ -35,6 +35,30 @@ by closing the server and reopening the stores from the same home, then checks
 that the resume snapshot, IDs and timestamps are identical and that repeated
 saves do not duplicate records. No locale files changed.
 
+### R8c: resilient tool calls — time budget, circuit breaker, safe retry, idempotency, SSRF guard
+
+Every tool call now runs through one execution policy in
+`agent-env-mcp-server/src/lib/resilience.ts`. The time budget defaults to
+15 seconds (`AGENT_ENV_TOOL_TIMEOUT_MS`) and can be overridden per tool or group
+with `AGENT_ENV_TOOL_TIMEOUT_OVERRIDES` (`web_fetch=5000,web=8000` or JSON). A
+call that exceeds the budget ends with `TIMEOUT` and a hint instead of hanging
+the client. External dependencies (`web`, `http`, `browser`, `deploy`, `bridge`,
+`mail`) have a circuit breaker: after the failure threshold it opens with
+`CIRCUIT_OPEN` and a wait hint, then allows one half-open probe after the
+cooldown. Only read-only or idempotent tools are retried, with exponential
+backoff, a capped attempt count and `Retry-After` support; write tools are not
+retried automatically. A write call with the `Idempotency-Key` header is
+deduplicated per caller and key: the same key and arguments return the first
+result, different arguments return `IDEMPOTENCY_CONFLICT`. `TraceStore.analyze`
+and the new `GET /api/mcp/resilience` endpoint expose calls, errors, timeouts,
+retries, circuit opens and idempotent replays per tool, and trace events carry
+the same facts in `meta`. `web_fetch` and `http_request` now block private,
+loopback, link-local and reserved addresses (literal IPs and DNS results) and
+re-check every redirect hop; full DNS pinning is still open. New
+`tests/resilience.test.ts` covers timeout, circuit open/half-open/close, no
+retry for writes, idempotent replay and conflict, SSRF blocking and metrics,
+using only a local fake HTTP server. No locale files were touched.
+
 ## 0.1.65 - 2026-12-15
 
 ### Evals in CI: contract, protocol, elicitation and 20 PL/EN scenarios

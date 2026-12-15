@@ -2844,3 +2844,77 @@ npx tsx tests/restart-continuity.test.ts
 npx tsc --noEmit
 npm test
 ```
+
+## 43. Odporność wywołań: budżet czasu, circuit breaker, retry i idempotencja (R8c)
+
+Wszystkie wywołania narzędzi przechodzą przez jedną politykę wykonania w `console/agent-env-mcp-server/src/lib/resilience.ts`. Kod błędów jest stały i ma `hint`: `TIMEOUT`, `CIRCUIT_OPEN`, `UPSTREAM_UNAVAILABLE`, `IDEMPOTENCY_CONFLICT`, `SSRF_BLOCKED`.
+
+### Limity i jak je zmieniać
+
+| Zmienna | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `AGENT_ENV_TOOL_TIMEOUT_MS` | `15000` | Budżet czasu jednego wywołania narzędzia w milisekundach. |
+| `AGENT_ENV_TOOL_TIMEOUT_OVERRIDES` | pusty | Nadpisanie per narzędzie lub grupa: `web_fetch=5000,web=8000` albo JSON `{"web_fetch":5000,"web":8000}`. |
+| `AGENT_ENV_RETRY_MAX_ATTEMPTS` | `2` | Maksymalna liczba prób dla narzędzia read-only lub idempotentnego. |
+| `AGENT_ENV_RETRY_BASE_MS` | `250` | Podstawa backoffu (rośnie x2, z jitterem); `Retry-After` ma pierwszeństwo. |
+| `AGENT_ENV_CIRCUIT_FAILURE_THRESHOLD` | `3` | Ile kolejnych błędów otwiera obwód danej zależności. |
+| `AGENT_ENV_CIRCUIT_COOLDOWN_MS` | `30000` | Po ilu ms obwód otwarty dopuszcza jedną próbę half-open. |
+| `AGENT_ENV_IDEMPOTENCY_TTL_MS` | `600000` | Jak długo pamiętany jest wynik klucza idempotencji (domyślnie 10 minut). |
+| `AGENT_ENV_SSRF_ALLOW_LOCAL` | `0` | Tylko do testów: pozwala `web_fetch`/`http_request` łączyć się z loopback i siecią prywatną. Na produkcji zostaw `0`. |
+
+Budżet czasu obejmuje wykonanie handlera narzędzia. Przekroczenie zwraca `TIMEOUT` z hintem, przerywa sygnał `AbortSignal` przekazany do `web_fetch`/`http_request` i nie czeka na odpowiedź upstreamu. Nadpisanie per narzędzie ma pierwszeństwo przed nadpisaniem grupy, a grupa przed wartością globalną.
+
+### Circuit breaker
+
+Obwód jest liczony osobno dla zależności: `web` (`web_fetch`), `http` (`http_request`), `browser` (`browser_*`), `deploy` (`deploy_*`, `pr_*`), `bridge` (`mcp_bridge_call`, `bridge_*`) i `mail` (`mail_*`, `email_*`, `imap_*`, `gmail_*`).
+
+- Po `AGENT_ENV_CIRCUIT_FAILURE_THRESHOLD` kolejnych nieudanych wywołaniach (błąd narzędzia, wyjątek, `ok:false` z HTTP 429/5xx, timeout) obwód przechodzi w stan `open` i przez `AGENT_ENV_CIRCUIT_COOLDOWN_MS` odrzuca wywołania kodem `CIRCUIT_OPEN` z hintem „poczekaj N s”.
+- Po cooldownie pierwsze wywołanie dostaje jedną próbę `half-open`. Sukces zamyka obwód (`closed`) i zeruje licznik błędów. Błąd otwiera go znowu na kolejny cooldown.
+- W czasie próby half-open równoległe wywołania tej samej zależności są odrzucane.
+- Retry w ramach jednego wywołania nie otwiera obwodu, jeśli kolejna próba się uda; obwód liczy wynik końcowy wywołania.
+
+### Retry
+
+Retry działają tylko dla narzędzi z `annotations.readOnlyHint: true` albo `idempotentHint: true`. Liczba prób to maksymalnie `AGENT_ENV_RETRY_MAX_ATTEMPTS`, odstęp rośnie wykładniczo od `AGENT_ENV_RETRY_BASE_MS` z jitterem. Odpowiedź HTTP 429 z nagłówkiem `Retry-After` czeka tyle, ile każe nagłówek (w granicach pozostałego budżetu czasu). Narzędzia zapisujące (`readOnlyHint: false` i `idempotentHint: false`, np. `http_request` POST) nie są ponawiane automatycznie — wywołanie upstream następuje najwyżej raz.
+
+### Idempotencja zapisów
+
+Klucz idempotencji to nagłówek HTTP `Idempotency-Key` (albo `X-Idempotency-Key`) przy `tools/call` na `/mcp`. Nagłówek działa dla narzędzi zapisujących (`readOnlyHint: false`). To rozwiązanie własne konsoli, nie standard MCP.
+
+- Deduplikacja liczy się per tożsamość wywołującego (token lub sesja) + narzędzie + klucz.
+- Powtórka z tym samym kluczem i tymi samymi argumentami zwraca pierwszy wynik z pamięci i nie wykonuje akcji drugi raz (także gdy pierwsze wywołanie jeszcze trwa — drugie czeka na ten sam wynik).
+- Ten sam klucz z innymi argumentami zwraca błąd `IDEMPOTENCY_CONFLICT` z hintem.
+- Klucz i skrót argumentów trafiają do `meta` zdarzenia w `TraceStore`; powtórka ma `meta.idempotentReplay: true`.
+- Wpisy żyją w pamięci procesu przez `AGENT_ENV_IDEMPOTENCY_TTL_MS`. Restart procesu lub inna replika nie pamięta klucza. Nie zapisujemy samych argumentów, tylko ich skrót SHA-256.
+
+Przykład:
+
+```sh
+curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=gateway' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H "Authorization: Bearer $AENV_TOKEN" \
+  -H 'MCP-Protocol-Version: 2026-07-28' \
+  -H 'Mcp-Method: tools/call' \
+  -H 'Mcp-Name: tool_dispatch' \
+  -H 'Mcp-Param-Tool: task_add' \
+  -H 'Idempotency-Key: task-import-2026-12-15-001' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"tool_dispatch","arguments":{"tool":"task_add","args":{"title":"Import danych"}},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}'
+```
+
+### Metryki i jak je czytać
+
+Każde wywołanie narzędzia zapisuje zdarzenie w `TraceStore` (`console/agent-env-mcp-server/src/store/traces.ts`) z `meta`: `timeoutMs`, `attempts`, `retries`, `failure`, `timeout`, `circuitState`, `circuitOpened`, `circuitBlocked`, `dependency`, `idempotencyKey`, `argsHash`, `idempotentReplay`.
+
+`TraceStore.analyze()` zwraca w `totals` i w każdym wpisie `tools[]` pola: `calls`, `errors`, `timeouts`, `retries`, `circuitOpens`, `circuitBlocked`, `idempotentReplays`. Te same dane są w `GET /api/traces?tool=...`. Dodatkowo `GET /api/mcp/resilience` (wymaga `traces:read`) zwraca aktualne ustawienia, stan obwodów, liczbę wpisów idempotencji oraz metryki per narzędzie:
+
+```sh
+curl -fsS 'http://127.0.0.1:3000/api/mcp/resilience' \
+  -H "Authorization: Bearer $ADMIN_SESSION_TOKEN"
+```
+
+Pola w odpowiedzi: `settings` (limity), `circuits` (stan `closed`/`open`/`half-open`, `opens`, `consecutiveFailures`, `lastError`), `totals` i `tools` (liczniki wywołań, błędów, timeoutów, retry, otwarć obwodu, powtórek idempotentnych). `errors` liczy także odpowiedzi `ok:false` z HTTP 429/5xx i timeouty, nie tylko wyjątki.
+
+### Filtr SSRF dla `web_fetch` i `http_request`
+
+`console/agent-env-mcp-server/src/lib/ssrf.ts` sprawdza każdy adres URL przed połączeniem: blokuje loopback, sieci prywatne, link-local (w tym `169.254.169.254`), multicast, adresy zarezerwowane i IPv4 w formie IPv6 (np. `::ffff:127.0.0.1`), zarówno dla literalnego IP, jak i dla wyników DNS. Przekierowania są obsługiwane ręcznie i każdy skok jest sprawdzany ponownie. Pełne przypięcie rozwiązania DNS do połączenia (ochrona przed zaawansowanym DNS rebindingiem) zostaje otwarte.
