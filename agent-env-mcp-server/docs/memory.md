@@ -134,9 +134,14 @@ npm run bench:memory                 # the older search-only benchmark
 
 The fixtures are written into a temporary directory and removed afterwards, so
 they never touch real memory. `bench:storage` uses the real `MemoryStore` and
+<<<<<<< Updated upstream
 `TraceStore`; the JSON side runs with `AGENT_ENV_STORAGE_BACKEND=json`. Results
 from the reference run are saved in `proof/storage-bench-before.json` and
 `proof/storage-bench-after.json`; pass `--out <file>` to write a new run.
+=======
+`TraceStore`; the JSON side runs with `AGENT_ENV_STORAGE_BACKEND=json`. Pass
+`--out <file>` to save the raw JSON results.
+>>>>>>> Stashed changes
 
 Measured on the development VM (Linux x86-64, Node 24.22.1, shared runner,
 1000/10000/100000 notes; timings are noisy on a shared runner):
