@@ -675,8 +675,10 @@ function installPolicyGuardAndFilter(
     }
     const config = toolConfig as { inputSchema?: unknown } | undefined
     const realSchema = config?.inputSchema
+    let sourceZodSchema: z.ZodTypeAny | null = null
     if (realSchema && typeof realSchema === 'object' && 'safeParse' in (realSchema as object)) {
       const schema = realSchema as z.ZodTypeAny
+      sourceZodSchema = schema
       // Roadmap P8: the routing header is a property of the advertised schema.
       // A 2025 caller never sees it, and a declaration the spec would reject is
       // dropped here, before `tools/list` could carry it.
@@ -728,7 +730,9 @@ function installPolicyGuardAndFilter(
         annotations?: { readOnlyHint?: boolean }
       }
       readOnlyHint = cfg.annotations?.readOnlyHint === true
-      if (
+      if (sourceZodSchema) {
+        zodSchema = sourceZodSchema
+      } else if (
         cfg.inputSchema &&
         typeof cfg.inputSchema === 'object' &&
         ('_zod' in cfg.inputSchema || '_def' in cfg.inputSchema)
@@ -757,6 +761,7 @@ function installPolicyGuardAndFilter(
         title,
         description: effectiveDescription,
         inputSchema: toSafeJsonSchema(cfg.inputSchema),
+        outputSchema: toSafeJsonSchema((cfg as { outputSchema?: unknown }).outputSchema),
         ...(icons ? { icons } : {}),
         group,
       }
@@ -937,7 +942,8 @@ function installPolicyGuardAndFilter(
         options.agent,
         stores.secrets,
       )
-      const validatedDispatchHandler = async (rawInput: unknown) => {
+      const validatedDispatchHandler = async (rawInput: unknown, ctxInput?: unknown) => {
+        const ctx = ctxInput as ServerContext | undefined
         const inputObj = rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput) ? rawInput : {}
         if (zodSchema) {
           const parsed = zodSchema.safeParse(inputObj)
@@ -957,12 +963,12 @@ function installPolicyGuardAndFilter(
             return failCode(
               'INVALID_ARGUMENTS',
               MESSAGES.invalidArgumentsTitle(name, detail),
-              MESSAGES.invalidArgumentsHint(fields, missing),
+              `${MESSAGES.invalidArgumentsHint(fields, missing)} Check each field type and the allowed values in the message above.`,
             )
           }
-          return tracedGuarded(parsed.data)
+          return tracedGuarded(parsed.data, ctx)
         }
-        return tracedGuarded(inputObj)
+        return tracedGuarded(inputObj, ctx)
       }
       options.handlerRegistry.set(name, validatedDispatchHandler)
     }
@@ -1106,10 +1112,15 @@ export function buildMcpServerInstance(
   const invokeGuardedTool = async (
     toolName: string,
     toolArgs: Record<string, unknown>,
+    ctx?: ServerContext,
   ): Promise<{
     isError: boolean
     content: Array<{ type: 'text'; text: string }>
     text: string
+    resultType?: string
+    inputRequests?: Record<string, unknown>
+    requestState?: string
+    structuredContent?: Record<string, unknown>
   }> => {
     const fn = handlerRegistry.get(toolName)
     if (!fn) {
@@ -1120,15 +1131,27 @@ export function buildMcpServerInstance(
         text: msg,
       }
     }
-    const raw = (await fn(toolArgs)) as {
+    const raw = (await fn(toolArgs, ctx)) as {
       isError?: boolean
       content?: Array<{ type: string; text?: string }>
+      resultType?: string
+      inputRequests?: Record<string, unknown>
+      requestState?: string
+      structuredContent?: Record<string, unknown>
     }
     const content = (raw?.content ?? [])
       .filter((c) => c.type === 'text' && typeof c.text === 'string')
       .map((c) => ({ type: 'text' as const, text: c.text! }))
     const text = content.map((c) => c.text).join('\n')
-    return { isError: Boolean(raw?.isError), content, text }
+    return {
+      isError: Boolean(raw?.isError),
+      content,
+      text,
+      ...(raw?.resultType ? { resultType: raw.resultType } : {}),
+      ...(raw?.inputRequests ? { inputRequests: raw.inputRequests } : {}),
+      ...(raw?.requestState ? { requestState: raw.requestState } : {}),
+      ...(raw?.structuredContent ? { structuredContent: raw.structuredContent } : {}),
+    }
   }
 
   const invokeLocalTool = async (

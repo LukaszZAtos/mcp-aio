@@ -1,12 +1,13 @@
 #!/usr/bin/env tsx
 /**
- * R0 baseline: measures the agent-facing tool surface of MCP-AIO.
+ * Agent UX benchmark (R0 baseline + Gateway 2.0 R1 report).
  *
  * It starts the real Express app on a random local port (same start and auth
  * flow as `protocol-proof.mts`), reads `tools/list` for every client profile,
  * runs `tool_search` from the `gateway` profile against the query file, audits
- * descriptions/annotations/duplicates on the full list, and writes
- * `docs/proof-agent-ux/baseline.json` and `baseline.md`.
+ * descriptions/annotations/duplicates on the full list, keeps the R0 snapshot
+ * in `docs/proof-agent-ux/baseline.json` and `baseline.md`, and writes the
+ * current run plus before/after comparison to `gateway.json` and `gateway.md`.
  *
  * Run from `console/`:
  *   npx tsx scripts/agent-ux-bench.mts
@@ -272,7 +273,7 @@ async function main(): Promise<void> {
         const response = await rpc(
           'gateway',
           'tools/call',
-          { name: 'tool_search', arguments: { query: entry.query, limit: 25 } },
+          { name: 'tool_search', arguments: { query: entry.query, limit: 20 } },
           'tool_search',
         )
         const result = (response.payload.result ?? {}) as {
@@ -323,10 +324,10 @@ async function main(): Promise<void> {
     })
     const toolSearch = {
       profile: 'gateway',
-      limit: 25,
+      limit: 20,
       queryFile: 'scripts/agent-ux-bench-queries.json',
       method:
-        'Each command is sent as-is as tool_search({ query, limit: 25 }) through /mcp?profile=gateway. A query is a hit at rank r when any expected tool appears at rank r (1-based) in matches[]. MRR is the mean of 1/rank (0 when no expected tool is returned). Latency is the HTTP round trip in ms; one warm-up call is excluded.',
+        'Each command is sent as-is as tool_search({ query, limit: 20 }) through /mcp?profile=gateway. A query is a hit at rank r when any expected tool appears at rank r (1-based) in matches[]. MRR is the mean of 1/rank (0 when no expected tool is returned). Latency is the HTTP round trip in ms; one warm-up call is excluded.',
       overall: summarize(results),
       byLanguage: {
         pl: summarize(results.filter((row) => row.lang === 'pl')),
@@ -480,13 +481,56 @@ async function main(): Promise<void> {
       audit,
     }
     await mkdir(proofDir, { recursive: true })
-    await writeFile(join(proofDir, 'baseline.json'), `${JSON.stringify(baseline, null, 2)}\n`, 'utf8')
+    // R0 snapshot stays untouched in baseline.json; R1 and later runs write gateway.json/md.
+    const beforeRaw = await readFile(join(proofDir, 'baseline.json'), 'utf8').catch(() => null)
+    const beforeBaseline = beforeRaw ? (JSON.parse(beforeRaw) as Record<string, any>) : null
+    await writeFile(join(proofDir, 'gateway.json'), `${JSON.stringify(baseline, null, 2)}\n`, 'utf8')
 
-    // --- 4. baseline.md -----------------------------------------------------
+    // --- 4. gateway.md ------------------------------------------------------
     const lines: string[] = []
-    lines.push('# Agent UX baseline (R0)', '')
+    lines.push('# Gateway 2.0 (R1): before and after', '')
     lines.push(`Generated ${baseline.generatedAt} by \`npx tsx scripts/agent-ux-bench.mts\`, real \`/mcp\` on a local ephemeral port, protocol ${MODERN}.`)
     lines.push('Token estimate = `ceil(chars / 4)`. JSON size = UTF-16 length of `JSON.stringify(tools)` for the whole `tools/list` result.')
+    lines.push('')
+    const beforeSearch = beforeBaseline?.toolSearch as Record<string, any> | undefined
+    const beforeGateway = (beforeBaseline?.profiles as Array<Record<string, any>> | undefined)?.find((profile) => profile.id === 'gateway')
+    const currentGateway = profiles.find((profile) => profile.id === 'gateway')
+    const pct = (value: number | undefined): string => (value === undefined ? '—' : `${(value * 100).toFixed(1)}%`)
+    lines.push('## Before / after (gateway profile)', '')
+    lines.push('| Metric | R0 before | R1 after |')
+    lines.push('| --- | ---: | ---: |')
+    lines.push(`| Gateway \`tools/list\` tools | ${beforeGateway?.toolCount ?? '—'} | ${currentGateway?.toolCount ?? '—'} |`)
+    lines.push(`| Gateway \`tools/list\` est. tokens | ${beforeGateway?.estimatedTokens ?? '—'} | ${currentGateway?.estimatedTokens ?? '—'} |`)
+    lines.push(`| Top-1 (all 60) | ${pct(beforeSearch?.overall?.top1)} (${beforeSearch?.overall?.hitsTop1 ?? '—'}) | ${pct(toolSearch.overall.top1)} (${toolSearch.overall.hitsTop1}) |`)
+    lines.push(`| Top-3 (all 60) | ${pct(beforeSearch?.overall?.top3)} (${beforeSearch?.overall?.hitsTop3 ?? '—'}) | ${pct(toolSearch.overall.top3)} (${toolSearch.overall.hitsTop3}) |`)
+    lines.push(`| MRR (all 60) | ${beforeSearch?.overall?.mrr ?? '—'} | ${toolSearch.overall.mrr} |`)
+    lines.push(`| Avg latency (ms) | ${beforeSearch?.overall?.averageLatencyMs ?? '—'} | ${toolSearch.overall.averageLatencyMs} |`)
+    lines.push(`| Zero-result queries | ${beforeSearch?.overall?.zeroResultQueries ?? '—'} | ${toolSearch.overall.zeroResultQueries} |`)
+    lines.push('')
+    lines.push('### Per language', '')
+    lines.push('| Language | Queries | Top-1 before | Top-1 after | Top-3 before | Top-3 after | MRR before | MRR after | Avg ms before | Avg ms after |')
+    lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+    for (const lang of ['pl', 'en'] as const) {
+      const beforeLang = beforeSearch?.byLanguage?.[lang]
+      const afterLang = toolSearch.byLanguage[lang]
+      lines.push(
+        `| ${lang} | ${afterLang.queries} | ${pct(beforeLang?.top1)} | ${pct(afterLang.top1)} | ${pct(beforeLang?.top3)} | ${pct(afterLang.top3)} | ${beforeLang?.mrr ?? '—'} | ${afterLang.mrr} | ${beforeLang?.averageLatencyMs ?? '—'} | ${afterLang.averageLatencyMs} |`,
+      )
+    }
+    lines.push('')
+    lines.push('### Five examples with a top-1 hit after R1', '')
+    lines.push('| ID | Lang | Query | Expected | Rank | Top result |')
+    lines.push('| --- | --- | --- | --- | ---: | --- |')
+    const examples = [
+      ...results.filter((row) => row.lang === 'pl' && row.top1).slice(0, 3),
+      ...results.filter((row) => row.lang === 'en' && row.top1).slice(0, 2),
+    ]
+    for (const row of examples) {
+      lines.push(
+        `| ${row.id} | ${row.lang} | ${escapeCell(row.query)} | ${row.expected.map((name) => `\`${name}\``).join(', ')} | 1 | \`${row.topTools[0] ?? '—'}\` |`,
+      )
+    }
+    lines.push('')
     lines.push('', '## Tools list per profile', '')
     lines.push('| Profile | Tools | Pages | JSON chars | Est. tokens | Sum of description chars | Avg description chars |')
     lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: |')
@@ -580,9 +624,9 @@ async function main(): Promise<void> {
     if (noCueTools.length === 0) lines.push('None.')
     else lines.push(noCueTools.map((name) => `\`${name}\``).join(', '))
     lines.push('')
-    await writeFile(join(proofDir, 'baseline.md'), `${lines.join('\n')}\n`, 'utf8')
-    console.log(`WROTE ${join(proofDir, 'baseline.json')}`)
-    console.log(`WROTE ${join(proofDir, 'baseline.md')}`)
+    await writeFile(join(proofDir, 'gateway.md'), `${lines.join('\n')}\n`, 'utf8')
+    console.log(`WROTE ${join(proofDir, 'gateway.json')}`)
+    console.log(`WROTE ${join(proofDir, 'gateway.md')}`)
   } finally {
     await stopBackground()
     server.closeAllConnections?.()

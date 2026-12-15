@@ -1,0 +1,370 @@
+/**
+ * R1 Gateway 2.0 suite: natural-language tool_search accuracy, detail modes,
+ * group filter, non-empty fallback, tool_dispatch validation/approval, and
+ * code_mode_exec bindings.
+ *
+ * Run from console/:
+ *   npx tsx tests/agent-ux-gateway.test.ts
+ */
+import assert from 'node:assert/strict'
+import { mkdir, readFile, rm } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+
+const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+const MODERN = '2026-07-28'
+
+interface QueryEntry {
+  id: string
+  lang: string
+  query: string
+  expected: string[]
+}
+
+interface SearchHit {
+  name?: string
+  tool?: string
+  title?: string
+  group?: string
+  description?: string
+  score?: number
+  relevance?: number
+  approximate?: boolean
+  inputSchema?: Record<string, unknown>
+  outputSchema?: Record<string, unknown>
+}
+
+interface SearchPayload {
+  total: number
+  returned: number
+  approximate: boolean
+  hint?: string
+  matches: SearchHit[]
+}
+
+function homeConfig(home: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir: consoleRoot,
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    sandboxDir: join(home, 'sandbox'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+  }
+}
+
+function payloadOf(contentType: string, text: string): Record<string, unknown> {
+  if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, unknown>
+  const data = text
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .filter(Boolean)
+  return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, unknown>
+}
+
+async function main(): Promise<void> {
+  const home = join('/tmp', `agent-ux-gateway-test-${Date.now()}`)
+  await mkdir(home, { recursive: true })
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(homeConfig(home), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((done) => server.once('listening', () => done()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'agent-ux-gateway-password' }),
+    })
+    assert.equal(claim.status, 201, 'auth claim must succeed')
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const minted = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify({
+        label: 'agent-ux-gateway-test',
+        role: 'admin',
+        scopes: ['mcp:call', 'memory:read', 'memory:write', 'traces:read'],
+      }),
+    })
+    const mintedBody = (await minted.json()) as { token?: string; error?: string }
+    assert.ok(mintedBody.token, `token mint failed: ${mintedBody.error ?? minted.status}`)
+    const token = mintedBody.token
+
+    const rpc = async (
+      method: string,
+      params: Record<string, unknown> = {},
+      toolName?: string,
+      extraHeaders: Record<string, string> = {},
+    ): Promise<{ status: number; payload: Record<string, unknown> }> => {
+      const response = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          'MCP-Protocol-Version': MODERN,
+          'Mcp-Method': method,
+          ...(toolName ? { 'Mcp-Name': toolName } : {}),
+          ...extraHeaders,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method,
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'agent-ux-gateway-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      const text = await response.text()
+      return { status: response.status, payload: payloadOf(response.headers.get('content-type') ?? '', text) }
+    }
+
+    const call = async (
+      name: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; text: string; json: Record<string, any> }> => {
+      const headers: Record<string, string> = {}
+      if (typeof args.group === 'string') headers['Mcp-Param-Group'] = args.group
+      if (typeof args.tool === 'string') headers['Mcp-Param-Tool'] = args.tool
+      const response = await rpc('tools/call', { name, arguments: args }, name, headers)
+      assert.equal(response.status, 200, `${name} must answer HTTP 200`)
+      const result = (response.payload.result ?? {}) as {
+        isError?: boolean
+        content?: Array<{ type?: string; text?: string }>
+      }
+      const text = (result.content ?? [])
+        .map((item) => (item?.type === 'text' ? item.text ?? '' : ''))
+        .join('\n')
+      let json: Record<string, any> = {}
+      try {
+        json = JSON.parse(text) as Record<string, any>
+      } catch {
+        json = {}
+      }
+      return { isError: Boolean(result.isError), text, json }
+    }
+
+    // 1. The gateway still exposes exactly three meta-tools.
+    const list = await rpc('tools/list')
+    const toolNames = (((list.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools ?? [])
+      .map((tool) => tool.name)
+      .sort()
+    assert.deepEqual(toolNames, ['code_mode_exec', 'tool_dispatch', 'tool_search'])
+
+    // 2. Search accuracy on the shared query file.
+    const queryFile = JSON.parse(
+      await readFile(join(consoleRoot, 'scripts', 'agent-ux-bench-queries.json'), 'utf8'),
+    ) as { queries: QueryEntry[] }
+    let top1 = 0
+    let top3 = 0
+    let mrr = 0
+    const misses: string[] = []
+    for (const entry of queryFile.queries) {
+      const result = await call('tool_search', { query: entry.query, limit: 20 })
+      assert.equal(result.isError, false, `tool_search failed for ${entry.id}: ${result.text}`)
+      const payload = result.json as unknown as SearchPayload
+      const ranked = (payload.matches ?? []).map((match) => match.name ?? match.tool ?? '')
+      const index = ranked.findIndex((name) => entry.expected.includes(name))
+      const rank = index >= 0 ? index + 1 : null
+      if (rank === 1) top1 += 1
+      if (rank !== null && rank <= 3) top3 += 1
+      if (rank !== null) mrr += 1 / rank
+      else misses.push(`${entry.id} (${entry.query})`)
+    }
+    const total = queryFile.queries.length
+    const top3Rate = top3 / total
+    const mrRate = mrr / total
+    assert.ok(
+      top3Rate >= 0.7,
+      `tool_search top-3 must be >= 70%, got ${(top3Rate * 100).toFixed(1)}% (${top3}/${total}); misses: ${misses.join(', ')}`,
+    )
+    assert.ok(
+      mrRate >= 0.5,
+      `tool_search MRR must be >= 0.5, got ${mrRate.toFixed(3)}; misses: ${misses.join(', ')}`,
+    )
+    console.log(
+      `PASS gateway search accuracy: top1=${((top1 / total) * 100).toFixed(1)}% top3=${((top3 / total) * 100).toFixed(1)}% mrr=${mrRate.toFixed(3)}`,
+    )
+
+    // 3. detail=full returns full inputSchema and outputSchema.
+    const full = await call('tool_search', {
+      query: 'zapisz notatkę do pamięci o konwencji commitów',
+      detail: 'full',
+      limit: 5,
+    })
+    assert.equal(full.isError, false, full.text)
+    const fullPayload = full.json as unknown as SearchPayload
+    const memorySet = fullPayload.matches.find((match) => (match.name ?? match.tool) === 'memory_set')
+    assert.ok(memorySet, `detail=full must find memory_set, got ${fullPayload.matches.map((m) => m.name).join(', ')}`)
+    assert.ok(memorySet.inputSchema && typeof memorySet.inputSchema === 'object', 'full must include inputSchema')
+    assert.ok(memorySet.outputSchema && typeof memorySet.outputSchema === 'object', 'full must include outputSchema')
+    assert.equal(typeof memorySet.title, 'string')
+    assert.equal(memorySet.group, 'memory')
+    assert.ok(typeof memorySet.description === 'string' && memorySet.description.length > 0)
+    assert.equal(typeof memorySet.score, 'number')
+    assert.equal(typeof memorySet.relevance, 'number')
+    assert.ok((memorySet.relevance ?? 0) > 0 && (memorySet.relevance ?? 0) <= 1)
+
+    // 4. group filters the result set.
+    const grouped = await call('tool_search', { query: 'zapisz notatkę do pamięci', group: 'memory', limit: 10 })
+    assert.equal(grouped.isError, false, grouped.text)
+    const groupedPayload = grouped.json as unknown as SearchPayload
+    assert.ok(groupedPayload.matches.length > 0, 'group=memory must return matches')
+    assert.ok(
+      groupedPayload.matches.every((match) => match.group === 'memory'),
+      'group=memory must not return tools from another group',
+    )
+    const unknownGroup = await call('tool_search', { query: 'memory', group: 'no_such_group' })
+    assert.equal(unknownGroup.isError, true)
+    assert.match(unknownGroup.text, /Unknown tool group/)
+    assert.match(unknownGroup.text, /hint/)
+
+    // 5. A query with no hits returns one approximation, never an empty list.
+    const fallback = await call('tool_search', { query: 'xyzzyqwerty quuxfoobar zzz', detail: 'summary' })
+    assert.equal(fallback.isError, false, fallback.text)
+    const fallbackPayload = fallback.json as unknown as SearchPayload
+    assert.ok(fallbackPayload.matches.length >= 1, 'no-hit query must return an approximation')
+    assert.equal(fallbackPayload.approximate, true)
+    assert.equal(typeof fallbackPayload.hint, 'string')
+    assert.match(fallbackPayload.hint ?? '', /approximation|guess/i)
+    assert.equal(fallbackPayload.matches[0]?.approximate, true)
+
+    // 6. Unknown tool in dispatch fails with a hint that names the closest tools.
+    const unknownTool = await call('tool_dispatch', { tool: 'memory_st', args: {} })
+    assert.equal(unknownTool.isError, true)
+    assert.equal(unknownTool.json.code, 'TOOL_ERROR')
+    assert.match(unknownTool.text, /tool_search/)
+    assert.match(unknownTool.text, /memory_set|memory_search|memory_get/)
+
+    // 7. Invalid arguments in dispatch name the field and the fix.
+    const invalidArgs = await call('tool_dispatch', { tool: 'memory_set', args: { key: 123 } })
+    assert.equal(invalidArgs.isError, true)
+    assert.equal(invalidArgs.json.code, 'INVALID_ARGUMENTS')
+    assert.match(String(invalidArgs.json.message), /key/)
+    assert.match(String(invalidArgs.json.message), /string|number|type/i)
+    assert.match(String(invalidArgs.json.hint), /Fix these fields: key/)
+    assert.match(String(invalidArgs.json.hint), /type|allowed values/i)
+
+    // 8. Approval-gated tool via dispatch reports waiting consent, not success.
+    const gated = await call('tool_dispatch', { tool: 'memory_delete', args: { key: 'does/not/exist' } })
+    assert.equal(gated.isError, true)
+    assert.match(gated.text, /APPROVAL_REQUIRED|MRTR/)
+    assert.match(gated.text, /awaits|approval|input_required/i)
+
+    // 9. Code mode exposes mcp.call and mcp.search, and returns only filtered fields.
+    const code = await call('code_mode_exec', {
+      code: `
+        const set = await mcp.call('memory_set', { key: 'gateway/r1/code', value: '42' });
+        const hits = mcp.search('zapisz notatkę do pamięci');
+        return { setOk: set.ok, names: hits.matches.slice(0, 3).map((m) => m.tool), searchApproximate: hits.approximate };
+      `,
+    })
+    assert.equal(code.isError, false, code.text)
+    const codePayload = code.json as {
+      ok: boolean
+      callsCount: number
+      result: { setOk: boolean; names: string[]; searchApproximate: boolean }
+    }
+    assert.equal(codePayload.ok, true)
+    assert.equal(codePayload.callsCount, 1)
+    assert.equal(codePayload.result.setOk, true)
+    assert.ok(codePayload.result.names.includes('memory_set'), `mcp.search must find memory_set, got ${codePayload.result.names.join(', ')}`)
+    assert.equal(codePayload.result.searchApproximate, false)
+
+    // 10. Code mode keeps the approval gate: an unapproved call is reported as waiting, not as success.
+    const codeGate = await call('code_mode_exec', {
+      code: `const r = await mcp.call('memory_delete', { key: 'gateway/r1/code' }); return { ok: r.ok, code: r.data?.code ?? null, hint: r.data?.hint ?? null };`,
+    })
+    assert.equal(codeGate.isError, false, codeGate.text)
+    const codeGatePayload = codeGate.json as {
+      ok: boolean
+      result: { ok: boolean; code: string | null; hint: string | null }
+    }
+    assert.equal(codeGatePayload.ok, true)
+    assert.equal(codeGatePayload.result.ok, false, 'code mode must not report an unapproved call as ok')
+    assert.equal(codeGatePayload.result.code, 'APPROVAL_REQUIRED')
+    assert.match(String(codeGatePayload.result.hint ?? ''), /awaits a decision|approval/i)
+
+    console.log('ALL GATEWAY 2.0 TESTS PASSED')
+  } finally {
+    await stopBackground()
+    server.closeAllConnections?.()
+    await new Promise<void>((done) => server.close(() => done()))
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
+await main()

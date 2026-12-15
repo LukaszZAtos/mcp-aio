@@ -1,12 +1,12 @@
-import { searchPage, toolScorer } from '../lib/tool-search.js'
 import vm from 'node:vm'
-import type { McpServer } from '@modelcontextprotocol/server'
+import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { SecretStore } from '../store/secrets.js'
 import type { RegisteredToolCatalogEntry } from './sources.js'
+import { searchToolCatalog } from './tool-search.js'
 
 const RECURSIVE_GATEWAY_TOOLS = new Set(['tool_dispatch', 'code_mode_exec'])
 
@@ -27,10 +27,14 @@ export interface GatewayDispatchResult {
   isError: boolean
   content: Array<{ type: 'text'; text: string }>
   text: string
+  resultType?: string
+  inputRequests?: Record<string, unknown>
+  requestState?: string
+  structuredContent?: Record<string, unknown>
 }
 
 export interface GatewayToolsDeps {
-  invokeGuardedTool: (tool: string, args: Record<string, unknown>) => Promise<GatewayDispatchResult>
+  invokeGuardedTool: (tool: string, args: Record<string, unknown>, ctx?: ServerContext) => Promise<GatewayDispatchResult>
   isToolDispatchable: (tool: string) => boolean
   listDispatchableCatalog: () => RegisteredToolCatalogEntry[]
   maxOutputChars: number
@@ -71,7 +75,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
     {
       title: 'Dynamically invoke any permitted MCP tool by name',
       description:
-        'Progressive Disclosure gateway dispatcher. Use tool_search first to discover tool names and parameters, then call tool_dispatch({ tool, args }). Enforces full Policy Gate / Approval Gate, Orchestrator write leases, secret redaction, tracing, and Token Policy Ceiling.',
+        'Progressive Disclosure gateway dispatcher. First call tool_search to get the exact tool name and parameters (detail="full" gives full schemas), then call tool_dispatch({ tool, args }). Arguments are validated against the tool schema; an invalid call returns INVALID_ARGUMENTS with the field, type and allowed values to fix. Enforces the Policy Gate, Approval Gate (returns input_required in the modern era or APPROVAL_REQUIRED when waiting), Orchestrator write leases, secret redaction, tracing and Token Policy Ceiling.',
       inputSchema: z.object({
         tool: z.string().min(1).max(120).describe('Exact MCP tool name (built-in or native bridge_*)'),
         args: z
@@ -87,23 +91,39 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         openWorldHint: true,
       },
     },
-    async (args) => {
+    async (args, ctx) => {
       const targetName = args.tool.trim()
       if (RECURSIVE_GATEWAY_TOOLS.has(targetName)) {
         return fail(`Recursive call of gateway meta-tool "${targetName}" is prohibited.`)
       }
       if (!deps.isToolDispatchable(targetName)) {
-        return fail(
-          `Tool "${targetName}" is unavailable or blocked by the profile or the Token Policy Ceiling.`,
-          'Use tool_search to list the tools allowed for the current session and token.',
-        )
+        const names = deps
+          .listDispatchableCatalog()
+          .map((entry) => entry.name)
+          .filter((name) => name !== 'tool_dispatch' && name !== 'code_mode_exec')
+        const scored = names
+          .map((name) => ({ name, distance: editDistance(targetName, name) }))
+          .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name))
+          .slice(0, 3)
+          .map((item) => item.name)
+        const hint = scored.length
+          ? `Use tool_search to find the exact name, e.g. the closest allowed tools are: ${scored.join(', ')}. Check the profile and the Token Policy Ceiling if the tool exists but is blocked.`
+          : 'Use tool_search to list the tools allowed for the current session and token.'
+        return fail(`Tool "${targetName}" is unknown, unavailable or blocked by the profile / Token Policy Ceiling.`, hint)
       }
       try {
         const safeArgs =
           args.args && typeof args.args === 'object' && !Array.isArray(args.args)
             ? (args.args as Record<string, unknown>)
             : {}
-        const result = await deps.invokeGuardedTool(targetName, safeArgs)
+        const result = await deps.invokeGuardedTool(targetName, safeArgs, ctx)
+        if (result.resultType === 'input_required') {
+          return {
+            resultType: 'input_required',
+            ...(result.inputRequests ? { inputRequests: result.inputRequests } : {}),
+            ...(result.requestState ? { requestState: result.requestState } : {}),
+          } as unknown as ReturnType<typeof okJson>
+        }
         return {
           isError: result.isError,
           content: result.content.length > 0 ? result.content : [{ type: 'text' as const, text: result.text || '{}' }],
@@ -119,7 +139,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
     {
       title: 'Execute multi-step MCP logic inside a Zero-I/O JS Code Mode sandbox',
       description:
-        'Anthropic/Cloudflare Code Mode: run an async JavaScript snippet inside an isolated Zero-I/O V8 node:vm sandbox with injected mcp.call(tool, args) and mcp.search(query). Chain multiple MCP tool calls, filter/aggregate intermediate data inside the sandbox, and return only the final computed result to save ~85% context tokens. Every mcp.call enforces full Approval Gate, Orchestrator leases, tracing, and Token Policy Ceiling.',
+        'Anthropic/Cloudflare Code Mode: run an async JavaScript snippet inside an isolated Zero-I/O V8 node:vm sandbox with injected mcp.call(tool, args) and mcp.search(query). Chain calls and return only the fields you need, e.g. `const r = await mcp.call("memory_search", { query: "release" }); return r.data.items.map(i => i.key);` or `const hits = mcp.search("save a memory note"); return hits.matches.map(m => m.name);`. Every mcp.call enforces the Policy Gate, Approval Gate (an unapproved tool stops the script with MRTR/APPROVAL_REQUIRED, never a fake success), Orchestrator leases, tracing, Token Policy Ceiling and budget limits.',
       inputSchema: z.object({
         code: z
           .string()
@@ -138,7 +158,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         openWorldHint: true,
       },
     },
-    async (args) => {
+    async (args, ctx) => {
       const startedAt = Date.now()
       const code = args.code
       for (const rule of FORBIDDEN_CODE_PATTERNS) {
@@ -203,7 +223,12 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           calls.push(call)
           let outcome: GatewayDispatchResult
           try {
-            outcome = await deps.invokeGuardedTool(cleanName, safeArgs)
+            outcome = await deps.invokeGuardedTool(cleanName, safeArgs, ctx)
+            if (outcome.resultType === 'input_required') {
+              throw new Error(
+                `MRTR_APPROVAL_REQUIRED: tool "${cleanName}" awaits operator approval before it can run. Nothing was executed. Confirm through the client elicitation and call it again, or use tool_dispatch directly.`,
+              )
+            }
             call.isError = outcome.isError
           } finally {
             call.durationMs = Date.now() - callStart
@@ -217,20 +242,33 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           }
         },
         search: (query = '', opts?: { limit?: number; offset?: number }) => {
-          const rank = toolScorer(typeof query === 'string' ? query.slice(0, 200) : '')
-          const limit = Math.min(Math.max(Math.trunc(Number(opts?.limit) || 20), 1), 50)
-          const offset = Math.max(0, Math.trunc(Number(opts?.offset) || 0))
-          const filtered = deps.listDispatchableCatalog()
-            .map(entry => ({ entry, score: rank(entry.name, `${entry.name} ${entry.title} ${entry.description}`) }))
-            .filter(hit => hit.score > 0)
-            .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
-          const page = searchPage(filtered, offset, limit)
-          const matches = page.matches.map(({ entry }) => ({
-            tool: entry.name,
-            title: entry.title,
-            description: entry.description.slice(0, 180),
-          }))
-          return { ...page, matches }
+          const limit = Math.min(Math.max(Number(opts?.limit) || 20, 1), 50)
+          const catalog = deps.listDispatchableCatalog()
+          const result = searchToolCatalog(
+            catalog.map((entry) => ({
+              name: entry.name,
+              title: entry.title,
+              description: entry.description,
+              group: entry.group ?? 'system',
+              source: 'builtin' as const,
+              inputSchema: entry.inputSchema,
+              outputSchema: entry.outputSchema,
+            })),
+            { query: typeof query === 'string' ? query.slice(0, 200) : '', detail: 'names', limit, offset: opts?.offset },
+          )
+          return {
+            total: result.total,
+            nextOffset: result.nextOffset,
+            approximate: result.approximate,
+            ...(result.hint ? { hint: result.hint } : {}),
+            matches: result.matches.map((match) => ({
+              tool: match.name,
+              title: match.title,
+              group: match.group,
+              description: match.description,
+              score: match.score,
+            })),
+          }
         },
       })
 
@@ -321,4 +359,20 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
       }
     },
   )
+}
+
+function editDistance(a: string, b: string): number {
+  if (a === b) return 0
+  if (!a.length) return b.length
+  if (!b.length) return a.length
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i]
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      current[j] = Math.min(current[j - 1]! + 1, previous[j]! + 1, previous[j - 1]! + cost)
+    }
+    previous = current
+  }
+  return previous[b.length]!
 }
