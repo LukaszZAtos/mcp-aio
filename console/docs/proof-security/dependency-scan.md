@@ -15,8 +15,8 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 12 |
 | Lockfile packages | 386 |
 | Packages with integrity hash | 380 |
-| Source files scanned | 208 |
-| Source lines scanned | 115223 |
+| Source files scanned | 210 |
+| Source lines scanned | 116080 |
 | `server.registerTool(` registrations | 235 |
 | `fetch(` call sites | 65 |
 | `shell: false` occurrences | 12 |
@@ -70,7 +70,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `agent-env-mcp-server/src/ui/server.ts:62` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-control-audit.mts:17` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-bench.mts:149` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-eval.mts:265,273` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-eval.mts:274,282` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-results.mts:143,222,230` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
