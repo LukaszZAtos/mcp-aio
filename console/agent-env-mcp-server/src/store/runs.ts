@@ -125,6 +125,11 @@ export class RunStore {
     return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, Math.max(1, Math.min(limit, 200)))
   }
 
+  async getMany(ids: ReadonlySet<string>): Promise<AgentRunRecord[]> {
+    if (!ids.size) return []
+    return (await this.loadAll()).filter(run => ids.has(run.id))
+  }
+
   async get(id: string): Promise<AgentRunRecord | null> {
     const all = await this.loadAll()
     return all.find((r) => r.id === id) ?? null

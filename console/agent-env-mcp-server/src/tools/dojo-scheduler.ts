@@ -27,16 +27,27 @@ export function registerDojoSchedulerAndInteractionTools(
         'List recurring cron/interval background Dojo tasks registered by agents or operators, optionally filtered by Project Orchestrator projectId.',
       inputSchema: z.object({
         projectId: z.string().max(80).optional(),
+        taskId: z.string().trim().min(1).max(100).optional(),
+        status: z.enum(['started', 'succeeded', 'failed', 'skipped_paused', 'skipped_budget']).optional()
+          .describe('Only include executions with this status.'),
+        offset: z.number().int().min(0).default(0),
+        limit: z.number().int().min(1).max(50).default(25),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
-        const res = await deps.dojoScheduler.listAll(args.projectId)
+        const res = await deps.dojoScheduler.listAll(args.projectId, 400)
+        const tasks = res.tasks.filter(task => !args.taskId || task.id === args.taskId)
+        const history = res.executions.filter(entry =>
+          (!args.taskId || entry.taskId === args.taskId) && (!args.status || entry.status === args.status))
+        const end = args.offset + args.limit
         return okJson({
-          tasksCount: res.tasks.length,
-          tasks: res.tasks,
-          recentExecutions: res.executions.slice(0, 25),
+          tasksCount: tasks.length,
+          tasks,
+          recentExecutions: history.slice(args.offset, end),
+          totalExecutions: history.length,
+          nextOffset: end < history.length ? end : null,
         })
       } catch (error) {
         return fail(describeError(error))
@@ -69,6 +80,8 @@ export function registerDojoSchedulerAndInteractionTools(
         workstreamId: z.string().max(80).nullable().optional(),
         priority: z.enum(['critical', 'high', 'normal', 'low']).default('normal'),
         enabled: z.boolean().default(true),
+        catchUpMissedRuns: z.boolean().default(true)
+          .describe('Run once after restart if overdue. Set false to skip runs due before scheduler startup.'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },

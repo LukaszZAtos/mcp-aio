@@ -80,23 +80,18 @@ export class DojoScheduleStore {
 
   private async load(): Promise<DojoSchedulesFile> {
     const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, tasks: [], executions: [] }
+    if (raw === null) return { version: 1, tasks: [], executions: [] }
     try {
-      const parsed = JSON.parse(raw) as Partial<DojoSchedulesFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, tasks: [], executions: [] }
+      const data = JSON.parse(raw) as Partial<DojoSchedulesFile>
+      if (!data || typeof data !== 'object' || Array.isArray(data) ||
+          (data.version !== undefined && data.version !== 1) ||
+          [data.tasks, data.executions].some(rows => rows !== undefined &&
+            (!Array.isArray(rows) || rows.some(row => typeof row?.id !== 'string')))) {
+        throw new Error('Invalid schedule records')
       }
-      return {
-        version: 1,
-        tasks: Array.isArray(parsed.tasks)
-          ? parsed.tasks.filter((t): t is DojoScheduledTaskRecord => typeof t?.id === 'string')
-          : [],
-        executions: Array.isArray(parsed.executions)
-          ? parsed.executions.filter((e): e is DojoScheduleExecutionRecord => typeof e?.id === 'string')
-          : [],
-      }
+      return { version: 1, tasks: data.tasks ?? [], executions: data.executions ?? [] }
     } catch {
-      return { version: 1, tasks: [], executions: [] }
+      throw new Error('Cannot read the Dojo schedule store. Check the file format before writing changes.')
     }
   }
 
@@ -110,7 +105,7 @@ export class DojoScheduleStore {
     await writeFileAtomic(this.filePath, `${JSON.stringify(trimmed, null, 2)}\n`)
   }
 
-  async listAll(projectIdFilter?: string): Promise<{
+  async listAll(projectIdFilter?: string, historyLimit = 100): Promise<{
     tasks: DojoScheduledTaskRecord[]
     executions: DojoScheduleExecutionRecord[]
   }> {
@@ -121,7 +116,7 @@ export class DojoScheduleStore {
     const executions = filter ? data.executions.filter((e) => e.projectId === filter) : data.executions
     return {
       tasks: [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-      executions: [...executions].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100),
+      executions: [...executions].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, historyLimit),
     }
   }
 
@@ -207,6 +202,7 @@ export class DojoScheduleStore {
     id: string,
     patch: {
       enabled?: boolean
+      catchUpMissedRuns?: boolean
       cronExpr?: string | null
       intervalMinutes?: number
       priority?: WorkstreamPriority
@@ -230,6 +226,7 @@ export class DojoScheduleStore {
 
       const nowMs = Date.now()
       const { enabled, cronExpr, intervalMinutes } = task
+      if (patch.catchUpMissedRuns !== undefined) task.catchUpMissedRuns = patch.catchUpMissedRuns
       if (patch.enabled !== undefined) task.enabled = patch.enabled
       if (validatedCron !== undefined) task.cronExpr = validatedCron
       if (patch.intervalMinutes !== undefined) {
@@ -277,11 +274,25 @@ export class DojoScheduleStore {
     })
   }
 
-  async markTaskStarted(taskId: string, nowMs = Date.now()): Promise<DojoScheduledTaskRecord | null> {
+  async markTaskStarted(
+    taskId: string,
+    nowMs = Date.now(),
+    options: { onlyDue?: boolean; projectId?: string; schedulerStartedAt?: number } = {},
+  ): Promise<DojoScheduledTaskRecord | null> {
     return withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()
       const task = data.tasks.find((t) => t.id === taskId)
-      if (!task) return null
+      if (!task || task.lastStatus === 'running') return null
+      if (options.projectId && (!task.enabled || task.projectId !== options.projectId)) return null
+      if (options.onlyDue && (!task.enabled || !task.nextRunAt || !(Date.parse(task.nextRunAt) <= nowMs))) return null
+      if (options.onlyDue && options.schedulerStartedAt !== undefined && task.catchUpMissedRuns === false &&
+          task.nextRunAt && Date.parse(task.nextRunAt) < options.schedulerStartedAt) {
+        task.nextRunAt = computeNextRunIso(task, nowMs)
+        task.updatedAt = new Date(nowMs).toISOString()
+        await this.save(data)
+        return null
+      }
+      task.lastRunId = null
       const iso = new Date(nowMs).toISOString()
       task.lastStatus = 'running'
       task.lastRunAt = iso
@@ -361,17 +372,19 @@ export class DojoScheduleStore {
       summary: string
       durationMs: number
     },
-  ): Promise<void> {
-    await withLock(this.lockDir, 'dojo-scheduler', async () => {
+  ): Promise<boolean> {
+    return withLock(this.lockDir, 'dojo-scheduler', async () => {
       const data = await this.load()
       const nowIso = new Date().toISOString()
       const exec = data.executions.find((e) => e.runId === runId)
+      const task = data.tasks.find(t => t.lastRunId === runId && t.lastStatus === 'running')
+      if (exec && exec.status !== 'started') return false
+      if (!exec && !task) return false
       if (exec) {
         exec.status = outcome.status
         exec.summary = redactText(outcome.summary).slice(0, 800)
         exec.durationMs = Math.max(0, Math.round(outcome.durationMs))
       }
-      const task = data.tasks.find((t) => t.lastRunId === runId)
       if (task) {
         task.lastStatus = outcome.status
         if (outcome.status === 'succeeded') {
@@ -384,6 +397,7 @@ export class DojoScheduleStore {
         task.updatedAt = nowIso
       }
       await this.save(data)
+      return true
     })
   }
 }

@@ -2812,6 +2812,7 @@ export async function createMcpAioApp(
   app.patch('/api/dojo-scheduler/tasks/:id', requireScope('admin'), async (req, res) => {
     const schema = z.object({
       enabled: z.boolean().optional(),
+      catchUpMissedRuns: z.boolean().optional(),
       cronExpr: z.string().max(60).optional().nullable(),
       intervalMinutes: z.number().int().min(1).max(10_080).optional(),
       priority: z.enum(['critical', 'high', 'normal', 'low']).optional(),

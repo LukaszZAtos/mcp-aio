@@ -108,6 +108,8 @@ To check a schedule without creating a job, call `cron_list` with `{"previewCron
 
 A second manual start during an active cron dispatch returns HTTP 409. If the scheduler detects that a local worker exited during dispatch, it records an error with an unknown outcome and advances the schedule. Check for side effects before retrying manually. A worker on a different host cannot be checked by local process ID.
 
+For Dojo tasks, `dojo_schedule_create` accepts `catchUpMissedRuns`. By default the scheduler runs an overdue task once after startup. Set it to `false` to skip earlier deadlines and schedule the next run. Manual starts remain available. Use `dojo_schedule_list` with `{"taskId":"<id>","status":"failed","limit":10}` to page through failures using `nextOffset` as the next `offset`. The history retains up to 400 executions across tasks.
+
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
 | `orchestrator` | `orchestrator_sync`, `orchestrator_claim_paths`, `orchestrator_publish_contract`, `orchestrator_handoff`, `orchestrator_checkpoint_workstream`, `orchestrator_status`, `orchestrator_resource_status` | Multi-agent project coordination, exclusive write-path leases, contracts, handoffs, and dependency/resource monitoring |
