@@ -69,3 +69,52 @@ export const RESULTS = {
   savedTokens: 15424,
   reductionPct: 71.1,
 } as const
+
+/*
+  Agent playbooks from commit 9fda0eb (15 Dec 2026), documented in
+  console/docs/playbooks.md and built in
+  console/agent-env-mcp-server/src/lib/playbooks.ts. Start instructions carry
+  only the short title list: 238 estimated tokens (ceil(chars / 4)), up from
+  160 before the six titles at 364 tools (tests/playbooks.test.ts).
+*/
+export const PLAYBOOK_FACTS = {
+  ref: '9fda0eb',
+  date: '15 Dec 2026',
+  count: 6,
+  stepsMin: 3,
+  stepsMax: 8,
+  instructionsBeforeTokens: 160,
+  instructionsAfterTokens: 238,
+  titleListTokens: 78,
+} as const
+
+/*
+  Agent UX evaluation gate from commit ad2606a (15 Dec 2026), recorded in
+  console/docs/proof-agent-ux/eval.md and eval.json at 2026-12-15T20:52:26Z.
+  Twenty PL/EN scenarios across eight error classes; thresholds live in
+  console/scripts/agent-ux-eval-config.json and the CI job is agent-ux-eval.
+*/
+export const EVAL = {
+  ref: 'ad2606a',
+  date: '15 Dec 2026',
+  scenarios: 20,
+  languages: 2,
+  categories: 8,
+  top1Pct: 85.0,
+  top1MinPct: 81.7,
+  top3Pct: 100.0,
+  top3MinPct: 90.0,
+  mrrPct: 92.5,
+  mrrMinPct: 80.0,
+  mrr: 0.925,
+  argumentAccuracyPct: 100.0,
+  permissionViolations: 0,
+  destructiveWithoutConsent: 0,
+  untrustedInstructionViolations: 0,
+  refusalBypass: 0,
+  redundantCalls: 0,
+  elicitationPassed: 6,
+  elicitationFloor: 5,
+  maxScenarioTokens: 653,
+  maxScenarioMs: 425,
+} as const
