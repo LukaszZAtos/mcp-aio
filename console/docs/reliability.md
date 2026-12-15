@@ -24,12 +24,49 @@ The console runs every tool call through one execution policy in
   `idempotentReplay`, ...). `TraceStore.analyze` and
   `GET /api/mcp/resilience` show calls, errors, timeouts, retries, circuit
   opens, circuit blocks and idempotent replays per tool.
-- **SSRF guard**: `web_fetch` and `http_request` block loopback, private,
-  link-local, multicast and reserved addresses for literal IPs and DNS results,
-  and re-validate every redirect hop (`console/agent-env-mcp-server/src/lib/ssrf.ts`).
-  Full DNS pinning is still open.
 
-Open items: DNS pinning against rebinding; circuit and idempotency state live
-in process memory (a restart or another replica starts fresh); no locale or UI
-"Ocena" changes were made in this step because that view and the locale files
-are owned by parallel work.
+## Durable state across restarts and replicas
+
+Breakers and completed idempotency results are stored in
+`resilience.json` in the `AGENT_ENV_HOME` directory (the same home as
+`resume.json`). The file has `version: 1`, `updatedAt`, `breakers` and
+`idempotency`. Every write uses `withLock` on
+a lock file in the `AGENT_ENV_HOME` `.locks` directory and `writeFileAtomic`, the same pattern
+as `resume.json` from R8a.
+
+- On startup and before every call, the service reloads the file, so a restart
+  or a second replica sees the current circuit state and stored results.
+  `GET /api/mcp/resilience` also reloads before it answers and returns
+  `persistent: true`.
+- An open circuit stays open until `openUntil` passes, including after a
+  restart. After the cooldown the next call is the single half-open probe.
+- A repeated `Idempotency-Key` returns the stored first result instead of
+  running the write again. The same key with different arguments returns
+  `IDEMPOTENCY_CONFLICT`.
+- Expired idempotency entries are removed when the file is loaded or saved.
+  Entries live for `AGENT_ENV_IDEMPOTENCY_TTL_MS` (default 10 minutes) and never
+  longer than 24 hours. The file keeps at most 500 idempotency records and at
+  most 1 MB; the oldest records are dropped first.
+- Only completed results are written. If the process dies in the middle of the
+  first write, no result exists yet, so the next call with that key runs the
+  write again. Exactly-once across a crash in the middle of an upstream action
+  still needs upstream idempotency.
+- Concurrent calls in one process with the same key wait for the first call.
+  Across two replicas, a replica that finishes first writes the result and the
+  other replica replays it; an in-flight call in another process is not locked
+  out until it finishes.
+
+## DNS pinning in the SSRF guard
+
+`web_fetch` and `http_request` use `console/agent-env-mcp-server/src/lib/ssrf.ts`.
+The guard blocks loopback, private, link-local, multicast and reserved
+addresses for literal IPs and DNS results, and re-validates every redirect hop.
+Each request uses `node:http`/`node:https` with a custom `lookup` that returns
+the exact validated IP. The URL hostname stays in the Host header and TLS SNI,
+but there is no second DNS query before connect, so the connection cannot be
+sent to another address by DNS rebinding. `tests/resilience.test.ts` injects a
+resolver that would return a different IP on the second call and proves the
+resolver is called once per hop and the request reaches the validated address.
+
+No locale files or the UI "Ocena" view were changed in this step; parallel work
+owns them.

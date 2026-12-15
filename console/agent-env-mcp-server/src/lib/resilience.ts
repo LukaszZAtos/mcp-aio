@@ -1,7 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
+import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
+import { ensureDir, readTextFile, writeFileAtomic } from './fsx.js'
+import { withLock } from './lock.js'
 import { describeError, failCode, type ToolTextResult } from './result.js'
 
 /**
@@ -67,6 +70,34 @@ interface IdempotencyEntry {
   result?: ResilientToolResult
   createdAt: number
 }
+
+interface PersistedBreaker {
+  state: 'closed' | 'open' | 'half-open'
+  consecutiveFailures: number
+  opens: number
+  openUntil: number | null
+  lastError: string | null
+}
+
+interface PersistedIdempotencyEntry {
+  argsHash: string
+  result: ResilientToolResult
+  createdAt: number
+}
+
+interface PersistedResilienceState {
+  version: 1
+  updatedAt: string
+  breakers: Record<string, PersistedBreaker>
+  idempotency: Record<string, PersistedIdempotencyEntry>
+}
+
+/** Max idempotency records kept in AGENT_ENV_HOME/resilience.json. */
+const MAX_PERSISTED_IDEMPOTENCY_ENTRIES = 500
+/** Max serialized size of resilience.json; oldest records are dropped first. */
+const MAX_PERSISTED_STATE_BYTES = 1_000_000
+/** Hard retention ceiling for expired idempotency records (24 h). */
+const HARD_IDEMPOTENCY_RETENTION_MS = 24 * 60 * 60 * 1000
 
 export interface ResilientCallSpec {
   tool: string
@@ -224,8 +255,207 @@ export function resilienceSettingsFromConfig(config: Config): ResilienceSettings
 export class ResilienceService {
   private readonly breakers = new Map<string, BreakerState>()
   private readonly idempotency = new Map<string, IdempotencyEntry>()
+  private readonly stateFile: string
+  private readonly lockDir: string
+  private loaded = false
+  private loadPromise: Promise<void> | null = null
 
-  constructor(private readonly settings: ResilienceSettings) {}
+  constructor(
+    private readonly settings: ResilienceSettings,
+    stateFile?: string,
+  ) {
+    this.stateFile = stateFile ?? join('/tmp', 'agent-env-resilience-memory.json')
+    this.lockDir = join(dirname(this.stateFile), '.locks')
+  }
+
+  getStateFile(): string {
+    return this.stateFile
+  }
+
+  private entryExpired(entry: { createdAt: number }, now: number): boolean {
+    const ttl = Math.min(this.settings.idempotencyTtlMs, HARD_IDEMPOTENCY_RETENTION_MS)
+    return now - entry.createdAt > ttl
+  }
+
+  private validBreaker(raw: unknown): PersistedBreaker | null {
+    if (!raw || typeof raw !== 'object') return null
+    const obj = raw as Record<string, unknown>
+    const state = obj.state === 'open' || obj.state === 'half-open' || obj.state === 'closed' ? obj.state : null
+    if (!state) return null
+    return {
+      state,
+      consecutiveFailures: typeof obj.consecutiveFailures === 'number' && Number.isFinite(obj.consecutiveFailures) ? Math.max(0, obj.consecutiveFailures) : 0,
+      opens: typeof obj.opens === 'number' && Number.isFinite(obj.opens) ? Math.max(0, obj.opens) : 0,
+      openUntil: typeof obj.openUntil === 'number' && Number.isFinite(obj.openUntil) ? obj.openUntil : null,
+      lastError: typeof obj.lastError === 'string' ? obj.lastError.slice(0, 200) : null,
+    }
+  }
+
+  private validIdempotencyEntry(raw: unknown): PersistedIdempotencyEntry | null {
+    if (!raw || typeof raw !== 'object') return null
+    const obj = raw as Record<string, unknown>
+    if (typeof obj.argsHash !== 'string' || typeof obj.createdAt !== 'number' || !Number.isFinite(obj.createdAt)) return null
+    const result = obj.result
+    if (!result || typeof result !== 'object' || Array.isArray(result)) return null
+    const content = (result as { content?: unknown }).content
+    if (!Array.isArray(content)) return null
+    return { argsHash: obj.argsHash, result: result as ResilientToolResult, createdAt: obj.createdAt }
+  }
+
+  private async readPersisted(): Promise<PersistedResilienceState> {
+    const empty: PersistedResilienceState = { version: 1, updatedAt: new Date().toISOString(), breakers: {}, idempotency: {} }
+    const raw = await readTextFile(this.stateFile)
+    if (!raw) return empty
+    try {
+      if (raw.length > MAX_PERSISTED_STATE_BYTES * 2) return empty
+      const parsed = JSON.parse(raw) as Record<string, unknown>
+      const breakers: Record<string, PersistedBreaker> = {}
+      if (parsed.breakers && typeof parsed.breakers === 'object' && !Array.isArray(parsed.breakers)) {
+        for (const [dep, value] of Object.entries(parsed.breakers as Record<string, unknown>)) {
+          const valid = this.validBreaker(value)
+          if (valid) breakers[dep] = valid
+        }
+      }
+      const idempotency: Record<string, PersistedIdempotencyEntry> = {}
+      if (parsed.idempotency && typeof parsed.idempotency === 'object' && !Array.isArray(parsed.idempotency)) {
+        for (const [key, value] of Object.entries(parsed.idempotency as Record<string, unknown>)) {
+          const valid = this.validIdempotencyEntry(value)
+          if (valid) idempotency[key] = valid
+        }
+      }
+      return { version: 1, updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(), breakers, idempotency }
+    } catch {
+      return empty
+    }
+  }
+
+  private mergePersisted(state: PersistedResilienceState): boolean {
+    const now = Date.now()
+    let pruned = false
+    for (const [dep, persisted] of Object.entries(state.breakers)) {
+      const local = this.breakers.get(dep)
+      // Keep a live in-process half-open probe guard; everything else comes from disk.
+      if (local && local.state === 'half-open' && local.probeInFlight) continue
+      this.breakers.set(dep, {
+        state: persisted.state,
+        consecutiveFailures: persisted.consecutiveFailures,
+        opens: persisted.opens,
+        openUntil: persisted.openUntil,
+        probeInFlight: false,
+        lastError: persisted.lastError,
+      })
+    }
+    for (const [key, persisted] of Object.entries(state.idempotency)) {
+      if (this.entryExpired(persisted, now)) {
+        pruned = true
+        const local = this.idempotency.get(key)
+        if (!local) continue
+        if (local.state === 'done') this.idempotency.delete(key)
+        continue
+      }
+      const local = this.idempotency.get(key)
+      if (local && local.state === 'pending') continue
+      if (local && local.state === 'done' && local.createdAt >= persisted.createdAt) continue
+      this.idempotency.set(key, {
+        argsHash: persisted.argsHash,
+        state: 'done',
+        result: persisted.result,
+        createdAt: persisted.createdAt,
+      })
+    }
+    for (const [key, local] of this.idempotency.entries()) {
+      if (local.state === 'done' && this.entryExpired(local, now)) {
+        this.idempotency.delete(key)
+        pruned = true
+      }
+    }
+    return pruned
+  }
+
+  /** Public refresh for status endpoints and second replicas: reload shared state from disk. */
+  async refreshState(): Promise<void> {
+    const state = await this.readPersisted()
+    this.mergePersisted(state)
+    this.loaded = true
+  }
+
+  private async ensureLoaded(): Promise<void> {
+    if (this.loaded) return
+    if (!this.loadPromise) {
+      this.loadPromise = this.refreshState().finally(() => {
+        this.loadPromise = null
+      })
+    }
+    await this.loadPromise
+  }
+
+  private serializeState(now: number): string {
+    const breakers: Record<string, PersistedBreaker> = {}
+    for (const [dep, b] of this.breakers.entries()) {
+      breakers[dep] = {
+        state: b.state,
+        consecutiveFailures: b.consecutiveFailures,
+        opens: b.opens,
+        openUntil: b.openUntil,
+        lastError: b.lastError,
+      }
+    }
+    const allEntries = [...this.idempotency.entries()]
+      .filter(([, entry]) => entry.state === 'done' && entry.result && !this.entryExpired(entry, now))
+      .sort((a, b) => b[1].createdAt - a[1].createdAt)
+      .slice(0, MAX_PERSISTED_IDEMPOTENCY_ENTRIES)
+    const idempotency: Record<string, PersistedIdempotencyEntry> = {}
+    for (const [key, entry] of allEntries) {
+      idempotency[key] = { argsHash: entry.argsHash, result: entry.result!, createdAt: entry.createdAt }
+    }
+    let payload: PersistedResilienceState = { version: 1, updatedAt: new Date(now).toISOString(), breakers, idempotency }
+    let text = JSON.stringify(payload)
+    const keysByAge = Object.keys(idempotency).sort((a, b) => idempotency[b]!.createdAt - idempotency[a]!.createdAt)
+    while (Buffer.byteLength(text, 'utf8') > MAX_PERSISTED_STATE_BYTES && keysByAge.length > 0) {
+      const oldest = keysByAge.pop()
+      if (oldest) delete idempotency[oldest]
+      payload = { ...payload, idempotency }
+      text = JSON.stringify(payload)
+    }
+    return text
+  }
+
+  /** Atomic write with a file lock, same pattern as resume.json from R8a. */
+  private async persistState(): Promise<void> {
+    await ensureDir(dirname(this.stateFile))
+    await withLock(this.lockDir, 'resilience', async () => {
+      const text = this.serializeState(Date.now())
+      await writeFileAtomic(this.stateFile, `${text}\n`)
+    })
+  }
+
+  /** Reload shared state, mutate it, write it back, then mirror the latest state locally. */
+  private async mutatePersisted(mutator: (state: PersistedResilienceState) => void): Promise<void> {
+    await ensureDir(dirname(this.stateFile))
+    await withLock(this.lockDir, 'resilience', async () => {
+      const state = await this.readPersisted()
+      mutator(state)
+      const now = Date.now()
+      for (const [key, entry] of Object.entries(state.idempotency)) {
+        if (this.entryExpired(entry, now)) delete state.idempotency[key]
+      }
+      for (const [dep, b] of this.breakers.entries()) {
+        state.breakers[dep] = {
+          state: b.state,
+          consecutiveFailures: b.consecutiveFailures,
+          opens: b.opens,
+          openUntil: b.openUntil,
+          lastError: b.lastError,
+        }
+      }
+      for (const [key, entry] of this.idempotency.entries()) {
+        if (entry.state === 'done' && entry.result && !this.entryExpired(entry, now)) {
+          state.idempotency[key] = { argsHash: entry.argsHash, result: entry.result, createdAt: entry.createdAt }
+        }
+      }
+      await writeFileAtomic(this.stateFile, `${this.serializeState(now)}\n`)
+    })
+  }
 
   getSettings(): ResilienceSettings {
     return { ...this.settings, timeoutOverrides: { ...this.settings.timeoutOverrides } }
@@ -276,35 +506,41 @@ export class ResilienceService {
     return { allowed: true, state: 'half-open', probe: true }
   }
 
-  recordCircuitSuccess(dep: string): void {
+  async recordCircuitSuccess(dep: string): Promise<void> {
     const b = this.breaker(dep)
     b.state = 'closed'
     b.consecutiveFailures = 0
     b.openUntil = null
     b.probeInFlight = false
     b.lastError = null
+    await this.mutatePersisted(() => undefined)
   }
 
-  recordCircuitFailure(dep: string, errorText?: string): { opened: boolean; state: 'closed' | 'open' | 'half-open' } {
+  async recordCircuitFailure(dep: string, errorText?: string): Promise<{ opened: boolean; state: 'closed' | 'open' | 'half-open' }> {
     const b = this.breaker(dep)
     if (errorText) b.lastError = errorText.slice(0, 200)
+    let result: { opened: boolean; state: 'closed' | 'open' | 'half-open' }
     if (b.state === 'half-open') {
       b.state = 'open'
       b.consecutiveFailures += 1
       b.openUntil = Date.now() + this.settings.circuitCooldownMs
       b.probeInFlight = false
       b.opens += 1
-      return { opened: true, state: 'open' }
+      result = { opened: true, state: 'open' }
+    } else {
+      b.consecutiveFailures += 1
+      if (b.consecutiveFailures >= this.settings.circuitFailureThreshold) {
+        b.state = 'open'
+        b.openUntil = Date.now() + this.settings.circuitCooldownMs
+        b.probeInFlight = false
+        b.opens += 1
+        result = { opened: true, state: 'open' }
+      } else {
+        result = { opened: false, state: b.state }
+      }
     }
-    b.consecutiveFailures += 1
-    if (b.consecutiveFailures >= this.settings.circuitFailureThreshold) {
-      b.state = 'open'
-      b.openUntil = Date.now() + this.settings.circuitCooldownMs
-      b.probeInFlight = false
-      b.opens += 1
-      return { opened: true, state: 'open' }
-    }
-    return { opened: false, state: b.state }
+    await this.mutatePersisted(() => undefined)
+    return result
   }
 
   circuitSnapshot(): CircuitSnapshot[] {
@@ -331,16 +567,16 @@ export class ResilienceService {
     return this.idempotency.size
   }
 
-  private timeoutOutcome(
+  private async timeoutOutcome(
     spec: ResilientCallSpec,
     budgetMs: number,
     meta: Record<string, unknown>,
     attempts: number,
     retries: number,
     dependency: string | null,
-  ): ResilientCallOutcome {
+  ): Promise<ResilientCallOutcome> {
     if (dependency) {
-      const opened = this.recordCircuitFailure(dependency, 'timeout')
+      const opened = await this.recordCircuitFailure(dependency, 'timeout')
       if (opened.opened) meta.circuitOpened = true
     }
     meta.timeout = true
@@ -358,6 +594,8 @@ export class ResilienceService {
   }
 
   async execute(spec: ResilientCallSpec, invoke: (signal: AbortSignal) => Promise<ResilientToolResult>): Promise<ResilientCallOutcome> {
+    await this.ensureLoaded()
+    await this.refreshState()
     const meta: Record<string, unknown> = {}
     const budgetMs = spec.timeoutMs ?? this.timeoutFor(spec.tool, spec.group)
     const deadline = Date.now() + budgetMs
@@ -413,13 +651,14 @@ export class ResilienceService {
       this.idempotency.set(idempotencyComposite, pending)
     }
 
-    const finishPending = (result: ResilientToolResult, succeeded: boolean): void => {
+    const finishPending = async (result: ResilientToolResult, succeeded: boolean): Promise<void> => {
       if (!idempotencyComposite || !pending || pendingSettled) return
       pendingSettled = true
       if (succeeded) {
         pending.state = 'done'
         pending.result = result
         pending.promise = undefined
+        await this.mutatePersisted(() => undefined)
       } else {
         this.idempotency.delete(idempotencyComposite)
       }
@@ -430,6 +669,9 @@ export class ResilienceService {
       if (dependency) {
         const decision = this.checkCircuit(dependency)
         meta.circuitState = decision.state
+        if (decision.allowed && decision.probe) {
+          await this.mutatePersisted(() => undefined)
+        }
         if (!decision.allowed) {
           meta.circuitBlocked = true
           const waitSec = Math.max(1, Math.ceil((decision.retryAfterMs ?? 0) / 1000))
@@ -454,7 +696,7 @@ export class ResilienceService {
         attempts = attempt
         const remaining = deadline - Date.now()
         if (remaining <= 0) {
-          finishPending(lastResult ?? { content: [] }, false)
+          await finishPending(lastResult ?? { content: [] }, false)
           return this.timeoutOutcome(spec, budgetMs, meta, attempts, retries, dependency)
         }
         const controller = new AbortController()
@@ -481,7 +723,7 @@ export class ResilienceService {
         if (timer) clearTimeout(timer)
         if (race.kind === 'timeout' || timedOut || Date.now() >= deadline) {
           invokePromise.catch(() => undefined)
-          finishPending(lastResult ?? { content: [] }, false)
+          await finishPending(lastResult ?? { content: [] }, false)
           return this.timeoutOutcome(spec, budgetMs, meta, attempts, retries, dependency)
         }
 
@@ -498,10 +740,10 @@ export class ResilienceService {
         lastResult = result
         const cls = classifyResult(result)
         if (!cls.failed) {
-          if (dependency) this.recordCircuitSuccess(dependency)
+          if (dependency) await this.recordCircuitSuccess(dependency)
           meta.attempts = attempts
           meta.retries = retries
-          finishPending(result, true)
+          await finishPending(result, true)
           return { result, meta }
         }
         meta.failure = true
@@ -518,11 +760,11 @@ export class ResilienceService {
       meta.attempts = attempts
       meta.retries = retries
       if (dependency) {
-        const opened = this.recordCircuitFailure(dependency, resultText(finalResult).slice(0, 180))
+        const opened = await this.recordCircuitFailure(dependency, resultText(finalResult).slice(0, 180))
         if (opened.opened) meta.circuitOpened = true
         meta.circuitState = opened.state
       }
-      finishPending(finalResult, false)
+      await finishPending(finalResult, false)
       return { result: finalResult, meta }
     }
 
@@ -533,7 +775,7 @@ export class ResilienceService {
     }
     if (pending && resolvePending && outcome.meta.failure) {
       // finishPending already ran for the common paths; this guards an unexpected exit.
-      finishPending(outcome.result, false)
+      await finishPending(outcome.result, false)
     }
     return outcome
   }
@@ -545,7 +787,7 @@ export function getResilienceService(config: Config): ResilienceService {
   const key = config.home
   let service = services.get(key)
   if (!service) {
-    service = new ResilienceService(resilienceSettingsFromConfig(config))
+    service = new ResilienceService(resilienceSettingsFromConfig(config), join(config.home, 'resilience.json'))
     services.set(key, service)
   }
   return service

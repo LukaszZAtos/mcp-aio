@@ -2894,7 +2894,7 @@ Wszystkie wywołania narzędzi przechodzą przez jedną politykę wykonania w `c
 | `AGENT_ENV_RETRY_BASE_MS` | `250` | Podstawa backoffu (rośnie x2, z jitterem); `Retry-After` ma pierwszeństwo. |
 | `AGENT_ENV_CIRCUIT_FAILURE_THRESHOLD` | `3` | Ile kolejnych błędów otwiera obwód danej zależności. |
 | `AGENT_ENV_CIRCUIT_COOLDOWN_MS` | `30000` | Po ilu ms obwód otwarty dopuszcza jedną próbę half-open. |
-| `AGENT_ENV_IDEMPOTENCY_TTL_MS` | `600000` | Jak długo pamiętany jest wynik klucza idempotencji (domyślnie 10 minut). |
+| `AGENT_ENV_IDEMPOTENCY_TTL_MS` | `600000` | Jak długo ważny jest wynik klucza idempotencji (domyślnie 10 minut). Wpisy wygasłe są czyszczone przy odczycie i zapisie pliku; wpis nigdy nie żyje dłużej niż 24 h. |
 | `AGENT_ENV_SSRF_ALLOW_LOCAL` | `0` | Tylko do testów: pozwala `web_fetch`/`http_request` łączyć się z loopback i siecią prywatną. Na produkcji zostaw `0`. |
 
 Budżet czasu obejmuje wykonanie handlera narzędzia. Przekroczenie zwraca `TIMEOUT` z hintem, przerywa sygnał `AbortSignal` przekazany do `web_fetch`/`http_request` i nie czeka na odpowiedź upstreamu. Nadpisanie per narzędzie ma pierwszeństwo przed nadpisaniem grupy, a grupa przed wartością globalną.
@@ -2937,6 +2937,17 @@ curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=gateway' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"tool_dispatch","arguments":{"tool":"task_add","args":{"title":"Import danych"}},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}'
 ```
 
+### Stan trwały po restarcie i w drugiej replice
+
+Obwody i wyniki zakończonych akcji idempotentnych są zapisywane w `$AGENT_ENV_HOME/resilience.json` (`version: 1`, sekcje `breakers` i `idempotency`). Zapis idzie przez blokadę `$AGENT_ENV_HOME/.locks/resilience.lock` i zapis atomowy (`writeFileAtomic`), tak jak `resume.json` z R8a.
+
+- Po restarcie i przed każdym wywołaniem usługa wczytuje plik z dysku. Otwarty obwód zostaje otwarty do końca `openUntil`; po cooldownie pierwsze wywołanie dostaje jedną próbę half-open.
+- Powtórka z tym samym `Idempotency-Key` po restarcie zwraca zapisany pierwszy wynik i nie wykonuje akcji drugi raz. Ten sam klucz z innymi argumentami nadal daje `IDEMPOTENCY_CONFLICT`.
+- Wpisy przeterminowane są usuwane przy wczytaniu i zapisie. Plik trzyma maksymalnie 500 wpisów idempotencji i nie przekracza 1 MB; przy przekroczeniu usuwane są najstarsze wpisy. Wpis nigdy nie żyje dłużej niż 24 h.
+- `GET /api/mcp/resilience` przeładowuje plik przed odpowiedzią i zwraca `persistent: true` oraz aktualne `circuits` i `idempotencyEntries`, więc pokazuje stan także po restarcie i z drugiej repliki.
+- Zapisują się tylko wyniki zakończone. Jeśli proces zginie w trakcie pierwszej akcji, wyniku jeszcze nie ma i następne wywołanie z tym kluczem wykona akcję ponownie; gwarancja exactly-once w trakcie awarii wymaga idempotencji po stronie usługi zewnętrznej.
+- Dwie repliki widzą wspólny plik: replika, która skończy pierwsza, zapisuje wynik, a druga go odtwarza. Wywołanie w toku w innym procesie nie jest zablokowane do zakończenia.
+
 ### Metryki i jak je czytać
 
 Każde wywołanie narzędzia zapisuje zdarzenie w `TraceStore` (`console/agent-env-mcp-server/src/store/traces.ts`) z `meta`: `timeoutMs`, `attempts`, `retries`, `failure`, `timeout`, `circuitState`, `circuitOpened`, `circuitBlocked`, `dependency`, `idempotencyKey`, `argsHash`, `idempotentReplay`.
@@ -2952,4 +2963,4 @@ Pola w odpowiedzi: `settings` (limity), `circuits` (stan `closed`/`open`/`half-o
 
 ### Filtr SSRF dla `web_fetch` i `http_request`
 
-`console/agent-env-mcp-server/src/lib/ssrf.ts` sprawdza każdy adres URL przed połączeniem: blokuje loopback, sieci prywatne, link-local (w tym `169.254.169.254`), multicast, adresy zarezerwowane i IPv4 w formie IPv6 (np. `::ffff:127.0.0.1`), zarówno dla literalnego IP, jak i dla wyników DNS. Przekierowania są obsługiwane ręcznie i każdy skok jest sprawdzany ponownie. Pełne przypięcie rozwiązania DNS do połączenia (ochrona przed zaawansowanym DNS rebindingiem) zostaje otwarte.
+`console/agent-env-mcp-server/src/lib/ssrf.ts` sprawdza każdy adres URL przed połączeniem: blokuje loopback, sieci prywatne, link-local (w tym `169.254.169.254`), multicast, adresy zarezerwowane i IPv4 w formie IPv6 (np. `::ffff:127.0.0.1`), zarówno dla literalnego IP, jak i dla wyników DNS. Przekierowania są obsługiwane ręcznie i każdy skok jest sprawdzany ponownie. Połączenie idzie do dokładnie tego adresu IP, który przeszedł walidację: `lookup` w `node:http`/`node:https` zwraca zapamiętane IP, więc drugie zapytanie DNS nie może zmienić celu połączenia (ochrona przed DNS rebindingiem). Nazwa hosta zostaje w nagłówku `Host` i w SNI TLS.

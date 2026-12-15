@@ -19,13 +19,15 @@
  *   npx tsx tests/resilience.test.ts
  */
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
-import { isPrivateOrReservedIp, validateOutboundUrl, SsrfBlockedError } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { isPrivateOrReservedIp, validateOutboundUrl, SsrfBlockedError, fetchGuarded } from '../agent-env-mcp-server/src/lib/ssrf.js'
+import { ResilienceService, resetResilienceService } from '../agent-env-mcp-server/src/lib/resilience.js'
 
 const MODERN = '2026-07-28'
 
@@ -231,6 +233,11 @@ async function startFakeUpstream(): Promise<FakeUpstream> {
       res.end('<html><head><title>OK</title></head><body>hello resilience</body></html>')
       return
     }
+    if (url.pathname === '/redirect') {
+      res.writeHead(302, { location: '/ok' })
+      res.end()
+      return
+    }
     if (url.pathname === '/hang') {
       // Never answer; the client time budget must stop the wait.
       return
@@ -356,11 +363,324 @@ async function testSsrfIntegration(upstream: FakeUpstream): Promise<void> {
   console.log('PASS SSRF integration: web_fetch and http_request refuse private targets with hint')
 }
 
+async function testDnsPinning(upstream: FakeUpstream): Promise<void> {
+  const port = new URL(upstream.base).port
+  const url = `http://rebind.test:${port}/ok`
+  let resolveCalls = 0
+  let okHits = upstream.state.okHits
+  const result = await fetchGuarded(
+    url,
+    { timeoutMs: 1_500 },
+    {
+      allowLocal: true,
+      resolveHost: async () => {
+        resolveCalls += 1
+        // A rebinding resolver would return a different (unreachable) answer on
+        // the second query. Pinning must make that second query unnecessary.
+        return [{ address: resolveCalls === 1 ? '127.0.0.1' : '203.0.113.10', family: 4 }]
+      },
+    },
+  )
+  assert.equal(result.response.status, 200)
+  assert.ok(result.body.toString('utf8').includes('hello resilience'))
+  assert.equal(resolveCalls, 1, 'the validated DNS answer must be reused for the connection (no second lookup)')
+  assert.equal(upstream.state.okHits, okHits + 1, 'the request must reach the validated local address')
+
+  // Redirects validate and pin each hop separately.
+  let redirectCalls = 0
+  const redirected = await fetchGuarded(
+    `http://rebind.test:${port}/redirect`,
+    { timeoutMs: 1_500 },
+    {
+      allowLocal: true,
+      resolveHost: async () => {
+        redirectCalls += 1
+        return [{ address: redirectCalls <= 2 ? '127.0.0.1' : '203.0.113.10', family: 4 }]
+      },
+    },
+  )
+  assert.equal(redirected.response.status, 200)
+  assert.equal(redirected.finalUrl, `http://rebind.test:${port}/ok`)
+  assert.equal(redirectCalls, 2, 'each redirect hop resolves once and pins the validated IP')
+  console.log('PASS DNS pinning: validated IP is pinned to the connection and a second lookup never happens')
+}
+
+function runChild(script: string, args: string[]): Promise<{ code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const tsxBin = join(process.cwd(), 'node_modules', '.bin', 'tsx')
+    const child = spawn(tsxBin, [script, ...args], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk) => {
+      stdout += String(chunk)
+    })
+    child.stderr.on('data', (chunk) => {
+      stderr += String(chunk)
+    })
+    child.on('error', reject)
+    child.on('exit', (code, signal) => resolve({ code, signal, stdout, stderr }))
+  })
+}
+
+async function testRestartAfterKill(): Promise<void> {
+  const home = join('/tmp', `resilience-restart-kill-${Date.now()}`)
+  await mkdir(home, { recursive: true })
+  const stateFile = join(home, 'resilience.json')
+  const settings = {
+    defaultTimeoutMs: 1_000,
+    timeoutOverrides: {},
+    retryMaxAttempts: 1,
+    retryBaseMs: 10,
+    circuitFailureThreshold: 2,
+    circuitCooldownMs: 1_500,
+    idempotencyTtlMs: 60_000,
+  }
+  try {
+    const childScript = join(process.cwd(), 'tests', 'fixtures', 'resilience-restart-child.ts')
+    const exit = await runChild(childScript, [home])
+    assert.ok(exit.signal === 'SIGKILL' || exit.code === 137, `the child must die abruptly (code: ${exit.code}, signal: ${exit.signal}, stderr: ${exit.stderr})`)
+    const rawState = await readFile(stateFile, 'utf8')
+    const persisted = JSON.parse(rawState) as {
+      breakers: Record<string, { state: string; openUntil: number }>
+      idempotency: Record<string, { argsHash: string; createdAt: number }>
+    }
+    assert.equal(persisted.breakers.web?.state, 'open', 'the open circuit must be on disk before the restart')
+    assert.ok(persisted.idempotency['tester:task_add:restart-key-1'], 'the idempotent write result must be on disk')
+
+    // Fresh service = restarted process or a second replica reading the same AGENT_ENV_HOME.
+    const restarted = new ResilienceService(settings, stateFile)
+    let invocations = 0
+    const blocked = await restarted.execute(
+      { tool: 'web_fetch', readOnlyHint: true, idempotentHint: true, args: { url: 'http://example.test/' } },
+      async () => {
+        invocations += 1
+        return { content: [{ type: 'text', text: '{"ok":true}' }] }
+      },
+    )
+    assert.equal(blocked.meta.circuitBlocked, true, `the circuit must stay open after restart: ${JSON.stringify(blocked.result)}`)
+    assert.ok((blocked.result.content?.[0]?.text ?? '').includes('CIRCUIT_OPEN'))
+    assert.equal(invocations, 0, 'an open circuit must not call the upstream after restart')
+
+    const replay = await restarted.execute(
+      {
+        tool: 'task_add',
+        readOnlyHint: false,
+        idempotentHint: false,
+        idempotencyKey: 'restart-key-1',
+        callerId: 'tester',
+        args: { title: 'persisted' },
+      },
+      async () => {
+        invocations += 1
+        return { content: [{ type: 'text', text: '{"id":999}' }] }
+      },
+    )
+    assert.equal(replay.meta.idempotentReplay, true, 'the same key after restart must replay the stored result')
+    assert.ok((replay.result.content?.[0]?.text ?? '').includes('41'))
+    assert.equal(invocations, 0, 'the replay after restart must not execute the write again')
+
+    const conflict = await restarted.execute(
+      {
+        tool: 'task_add',
+        readOnlyHint: false,
+        idempotentHint: false,
+        idempotencyKey: 'restart-key-1',
+        callerId: 'tester',
+        args: { title: 'different' },
+      },
+      async () => {
+        invocations += 1
+        return { content: [{ type: 'text', text: '{"id":1000}' }] }
+      },
+    )
+    assert.equal(conflict.result.isError, true)
+    assert.ok((conflict.result.content?.[0]?.text ?? '').includes('IDEMPOTENCY_CONFLICT'))
+    assert.equal(invocations, 0)
+
+    // A second replica (another service instance, same file) sees the same entries.
+    const replica = new ResilienceService(settings, stateFile)
+    const replicaReplay = await replica.execute(
+      {
+        tool: 'task_add',
+        readOnlyHint: false,
+        idempotentHint: false,
+        idempotencyKey: 'restart-key-1',
+        callerId: 'tester',
+        args: { title: 'persisted' },
+      },
+      async () => {
+        invocations += 1
+        return { content: [{ type: 'text', text: '{"id":1001}' }] }
+      },
+    )
+    assert.equal(replicaReplay.meta.idempotentReplay, true, 'a second replica must replay the stored result')
+    assert.ok((replicaReplay.result.content?.[0]?.text ?? '').includes('41'))
+    assert.equal(invocations, 0)
+
+    // The open circuit stays open until the cooldown ends, then one probe closes it.
+    const openUntil = persisted.breakers.web!.openUntil
+    const waitMs = Math.max(0, openUntil - Date.now()) + 80
+    await new Promise((resolve) => setTimeout(resolve, waitMs))
+    const probe = await restarted.execute(
+      { tool: 'web_fetch', readOnlyHint: true, idempotentHint: true, args: { url: 'http://example.test/' } },
+      async () => {
+        invocations += 1
+        return { content: [{ type: 'text', text: '{"ok":true}' }] }
+      },
+    )
+    assert.equal(probe.meta.circuitState, 'half-open', 'the first call after the cooldown is the half-open probe')
+    assert.equal(invocations, 1)
+    const snapshot = restarted.circuitSnapshot().find((entry) => entry.dependency === 'web')
+    assert.equal(snapshot?.state, 'closed', 'a successful probe must close the persisted circuit')
+
+    // Stale entries are cleaned and the file is capped (500 records, 1 MB).
+    const current = JSON.parse(await readFile(stateFile, 'utf8')) as {
+      version: number
+      breakers: Record<string, unknown>
+      idempotency: Record<string, { argsHash: string; result: { content: Array<{ type: string; text: string }> }; createdAt: number }>
+    }
+    current.idempotency['old:task_add:stale'] = {
+      argsHash: 'oldhash',
+      result: { content: [{ type: 'text', text: '{"id":1}' }] },
+      createdAt: Date.now() - 25 * 60 * 60 * 1000,
+    }
+    const filler = 'x'.repeat(2_200)
+    for (let i = 0; i < 540; i += 1) {
+      current.idempotency[`filler:task_add:k${i}`] = {
+        argsHash: `h${i}`,
+        result: { content: [{ type: 'text', text: filler }] },
+        createdAt: Date.now() - i * 1000,
+      }
+    }
+    await writeFile(stateFile, JSON.stringify(current))
+    const capService = new ResilienceService(settings, stateFile)
+    await capService.refreshState()
+    assert.ok(!capService.circuitSnapshot().find((entry) => entry.dependency === 'web')?.state.includes('open'))
+    const after = await capService.execute(
+      {
+        tool: 'task_add',
+        readOnlyHint: false,
+        idempotentHint: false,
+        idempotencyKey: 'after-cleanup',
+        callerId: 'tester',
+        args: { title: 'cap' },
+      },
+      async () => ({ content: [{ type: 'text', text: '{"id":777}' }] }),
+    )
+    assert.equal(after.meta.failure, undefined)
+    const savedText = await readFile(stateFile, 'utf8')
+    const saved = JSON.parse(savedText) as { idempotency: Record<string, unknown> }
+    assert.ok(!('old:task_add:stale' in saved.idempotency), 'entries older than the retention ceiling must be removed')
+    assert.ok(Object.keys(saved.idempotency).length <= 500, 'the state file must keep at most 500 idempotency entries')
+    assert.ok((await stat(stateFile)).size <= 1_000_000, 'the state file must stay under 1 MB')
+    console.log('PASS restart persistence: SIGKILL -> open circuit and idempotency replay survive; second replica reads the same file; stale entries pruned and file capped')
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
+async function testAppRestart(upstream: FakeUpstream): Promise<void> {
+  upstream.state.failMode = true
+  const home = join('/tmp', `resilience-app-restart-${Date.now()}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const overrides: Partial<Config> = {
+    toolTimeoutMs: 1_500,
+    toolTimeoutOverrides: { web_fetch: 1_200, http_request: 400 },
+    retryMaxAttempts: 1,
+    retryBaseMs: 20,
+    circuitFailureThreshold: 2,
+    circuitCooldownMs: 900,
+    idempotencyTtlMs: 60_000,
+  }
+  try {
+    const beforeCreates = upstream.state.createCount
+    const app1 = await startApp(testConfig(home, workspace, overrides), { allowHttp: true })
+    let apiToken = ''
+    try {
+      const sessionToken = await claimAdmin(app1.base, 'resilience-restart-app-password')
+      const minted = await fetch(`${app1.base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ label: 'resilience-restart-token', role: 'admin', scopes: ['admin'] }),
+      })
+      assert.equal(minted.status, 201, 'persistent admin API token must be minted')
+      apiToken = ((await minted.json()) as { token: string }).token
+      const call = rpcClient(app1.base, apiToken)
+      const body = JSON.stringify({ name: 'restart-alpha' })
+      const first = await call(
+        'http_request',
+        { method: 'POST', url: `${upstream.base}/create`, body },
+        { 'Idempotency-Key': 'app-restart-key-1' },
+      )
+      assert.equal(first.isError, false, `restart setup write failed: ${first.text}`)
+      assert.equal((JSON.parse(String(first.json.body)) as { id: number }).id, beforeCreates + 1)
+      assert.equal(upstream.state.createCount, beforeCreates + 1)
+      const f1 = await call('web_fetch', { url: `${upstream.base}/fail` })
+      assert.equal(f1.json.status, 503)
+      const f2 = await call('web_fetch', { url: `${upstream.base}/fail` })
+      assert.equal(f2.json.status, 503)
+    } finally {
+      await app1.close()
+    }
+    resetResilienceService(home)
+
+    // Restart from the same AGENT_ENV_HOME: a new service loads resilience.json.
+    const app2 = await startApp(testConfig(home, workspace, overrides), { allowHttp: true })
+    try {
+      const token = apiToken
+      const call = rpcClient(app2.base, token)
+      const stateRes = await fetch(`${app2.base}/api/mcp/resilience`, { headers: { Authorization: `Bearer ${token}` } })
+      assert.equal(stateRes.status, 200)
+      const state = (await stateRes.json()) as {
+        persistent: boolean
+        circuits: Array<{ dependency: string; state: string; opens: number }>
+        idempotencyEntries: number
+      }
+      assert.equal(state.persistent, true)
+      assert.ok(state.idempotencyEntries >= 1, 'GET /api/mcp/resilience must show persisted idempotency entries after restart')
+      const webAfterRestart = state.circuits.find((entry) => entry.dependency === 'web')
+      assert.equal(webAfterRestart?.state, 'open', 'GET /api/mcp/resilience must show the open circuit after restart')
+
+      const replay = await call(
+        'http_request',
+        { method: 'POST', url: `${upstream.base}/create`, body: JSON.stringify({ name: 'restart-alpha' }) },
+        { 'Idempotency-Key': 'app-restart-key-1' },
+      )
+      assert.equal(replay.isError, false, `replay after restart failed: ${replay.text}`)
+      assert.equal((JSON.parse(String(replay.json.body)) as { id: number }).id, beforeCreates + 1)
+      assert.equal(upstream.state.createCount, beforeCreates + 1, 'replay after restart must not create a second resource')
+
+      const blocked = await call('web_fetch', { url: `${upstream.base}/ok` })
+      assert.equal(blocked.isError, true)
+      assert.equal(blocked.json.code, 'CIRCUIT_OPEN')
+
+      await new Promise((resolve) => setTimeout(resolve, 1_050))
+      upstream.state.failMode = false
+      const probe = await call('web_fetch', { url: `${upstream.base}/ok` })
+      assert.equal(probe.isError, false, `half-open probe after restart failed: ${probe.text}`)
+      assert.equal(probe.json.status, 200)
+      const stateRes2 = await fetch(`${app2.base}/api/mcp/resilience`, { headers: { Authorization: `Bearer ${token}` } })
+      const state2 = (await stateRes2.json()) as { circuits: Array<{ dependency: string; state: string }> }
+      assert.equal(state2.circuits.find((entry) => entry.dependency === 'web')?.state, 'closed')
+    } finally {
+      await app2.close()
+    }
+    console.log('PASS app restart: /api/mcp/resilience shows persisted circuit and idempotency after restart; replay does not duplicate')
+  } finally {
+    upstream.state.failMode = false
+    resetResilienceService(home)
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 async function main(): Promise<void> {
   testSsrfHelper()
   const upstream = await startFakeUpstream()
   try {
     await testSsrfIntegration(upstream)
+    await testDnsPinning(upstream)
+    await testRestartAfterKill()
 
     const home = join('/tmp', `resilience-main-${Date.now()}`)
     const workspace = join(home, 'workspace')
@@ -501,6 +821,7 @@ async function main(): Promise<void> {
       await app.close()
       await rm(home, { recursive: true, force: true })
     }
+    await testAppRestart(upstream)
   } finally {
     await upstream.close()
   }

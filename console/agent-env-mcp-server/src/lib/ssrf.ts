@@ -1,4 +1,6 @@
 import { lookup } from 'node:dns/promises'
+import { request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 
 import { combineWithBudgetSignal } from './resilience.js'
@@ -9,8 +11,9 @@ import { combineWithBudgetSignal } from './resilience.js'
  * Blocks loopback, private, link-local (including 169.254.169.254 cloud
  * metadata), unique-local, multicast and reserved addresses for both literal
  * IPs and DNS results. Redirects are followed manually and every hop is
- * validated again, which limits simple DNS rebinding; full IP pinning of the
- * connection is still open.
+ * validated again. The validated IP is pinned to the connection through a
+ * custom lookup, so no second DNS query can send the request to another
+ * address (DNS rebinding protection).
  */
 
 export class SsrfBlockedError extends Error {
@@ -112,6 +115,8 @@ export interface OutboundUrlCheck {
 export interface SsrfOptions {
   /** Test-only switch: allow loopback/private targets (local fake servers). */
   allowLocal?: boolean
+  /** Test hook: replace DNS resolution; production uses node:dns/promises lookup. */
+  resolveHost?: (host: string) => Promise<Array<{ address: string; family: number }>>
 }
 
 function checkAddress(address: string, host: string, opts: SsrfOptions): void {
@@ -147,7 +152,9 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
   }
   let results: Array<{ address: string; family: number }>
   try {
-    results = await lookup(host, { all: true, verbatim: true })
+    results = opts.resolveHost
+      ? await opts.resolveHost(host)
+      : await lookup(host, { all: true, verbatim: true })
   } catch {
     throw new SsrfBlockedError(`host "${host}" could not be resolved.`)
   }
@@ -166,9 +173,72 @@ export interface GuardedFetchResult {
   body: Buffer
 }
 
+interface RawPinnedResponse {
+  status: number
+  statusText: string
+  headers: Record<string, string>
+  body: Buffer
+}
+
+/**
+ * One HTTP(S) request to a hostname while connecting to the pinned IP that
+ * passed SSRF validation. The URL hostname stays in the request (Host header,
+ * TLS SNI and certificate check), but node's DNS lookup is replaced by a
+ * constant answer, so the connection cannot be re-routed by a second query.
+ */
+function requestPinned(url: URL, pinnedAddress: string, init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal }): Promise<RawPinnedResponse> {
+  return new Promise((resolve, reject) => {
+    const family = isIP(pinnedAddress) === 6 ? 6 : 4
+    const lookupPinned = (hostname: string, options: unknown, callback: (...args: unknown[]) => void): void => {
+      void hostname
+      if (options && typeof options === 'object' && (options as { all?: boolean }).all === true) {
+        callback(null, [{ address: pinnedAddress, family }])
+        return
+      }
+      callback(null, pinnedAddress, family)
+    }
+    const headers: Record<string, string> = { ...(init.headers ?? {}) }
+    const requestFn = url.protocol === 'https:' ? httpsRequest : httpRequest
+    const req = requestFn(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname.replace(/^\[|\]$/g, ''),
+        port: url.port || undefined,
+        path: `${url.pathname}${url.search}`,
+        method: init.method,
+        headers,
+        lookup: lookupPinned as never,
+        signal: init.signal,
+      },
+      (res) => {
+        const chunks: Buffer[] = []
+        res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)))
+        res.on('error', reject)
+        res.on('end', () => {
+          const responseHeaders: Record<string, string> = {}
+          for (const [key, value] of Object.entries(res.headers)) {
+            if (Array.isArray(value)) responseHeaders[key.toLowerCase()] = value.join(', ')
+            else if (typeof value === 'string') responseHeaders[key.toLowerCase()] = value
+          }
+          resolve({
+            status: res.statusCode ?? 0,
+            statusText: res.statusMessage ?? '',
+            headers: responseHeaders,
+            body: Buffer.concat(chunks),
+          })
+        })
+      },
+    )
+    req.on('error', reject)
+    if (init.body !== undefined && init.method !== 'GET' && init.method !== 'HEAD') req.write(init.body)
+    req.end()
+  })
+}
+
 /**
  * Fetch a URL with SSRF checks on every redirect hop and the shared tool time
- * budget on the request. The body is read inside the same guarded request.
+ * budget on the request. Each hop pins the first validated IP address to the
+ * connection. The body is read inside the same guarded request.
  */
 export async function fetchGuarded(
   rawUrl: string,
@@ -180,33 +250,33 @@ export async function fetchGuarded(
   let method = (init.method ?? 'GET').toUpperCase()
   let body = init.body
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
-    await validateOutboundUrl(currentUrl, opts)
+    const checked = await validateOutboundUrl(currentUrl, opts)
+    const pinnedAddress = checked.addresses[0]!
     const signal = combineWithBudgetSignal(init.timeoutMs)
-    const response = await fetch(currentUrl, {
+    const raw = await requestPinned(checked.url, pinnedAddress, {
       method,
       headers: init.headers,
       body: method === 'GET' || method === 'HEAD' ? undefined : body,
-      redirect: 'manual',
       signal,
     })
-    if (REDIRECT_STATUS.has(response.status)) {
-      const location = response.headers.get('location')
+    if (REDIRECT_STATUS.has(raw.status)) {
+      const location = raw.headers.location
       if (!location) throw new SsrfBlockedError('redirect response has no Location header.')
       if (hop === maxRedirects) throw new SsrfBlockedError('too many redirects.')
       const next = new URL(location, currentUrl).toString()
-      if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === 'POST')) {
+      if (raw.status === 303 || ((raw.status === 301 || raw.status === 302) && method === 'POST')) {
         method = 'GET'
         body = undefined
       }
       currentUrl = next
       continue
     }
-    const headers: Record<string, string> = {}
-    response.headers.forEach((value, key) => {
-      headers[key] = value
+    const response = new Response(raw.body.length > 0 ? new Uint8Array(raw.body) : null, {
+      status: raw.status,
+      statusText: raw.statusText,
+      headers: raw.headers,
     })
-    const buf = Buffer.from(await response.arrayBuffer())
-    return { response, finalUrl: currentUrl, headers, body: buf }
+    return { response, finalUrl: currentUrl, headers: raw.headers, body: raw.body }
   }
   throw new SsrfBlockedError('too many redirects.')
 }

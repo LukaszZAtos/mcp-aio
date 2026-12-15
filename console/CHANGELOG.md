@@ -46,6 +46,28 @@ a warning, and with OTel off there is no request or timer. The operator runbook
 has the configuration and exit details, and `console/docs/agent-ux.md` describes
 the result shape. No locale files changed.
 
+### R8c follow-up: durable resilience state and pinned outbound IPs
+
+Circuit breaker state and completed idempotency entries now live in
+`AGENT_ENV_HOME/resilience.json`, written atomically under a file lock like
+`resume.json` from R8a. After a restart or in a second replica, an open circuit
+stays open until the end of its cooldown, a repeated `Idempotency-Key` returns
+the first stored result without running the write again, and a repeated key
+with different arguments still answers `IDEMPOTENCY_CONFLICT`.
+`GET /api/mcp/resilience` reloads the shared file before it answers and reports
+`persistent: true`. Expired idempotency records are removed, the file keeps at
+most 500 records and stays under 1 MB (oldest records dropped first), and a
+record never outlives 24 hours. `web_fetch` and `http_request` now send each
+request to the exact IP that passed SSRF validation through a pinned lookup:
+no second DNS query can move the connection to another address, which closes
+DNS rebinding; redirects validate and pin each hop separately. The resilience
+suite spawns a child process, kills it with SIGKILL after a write and an open
+circuit, starts a fresh service from the same home, and checks the circuit,
+the idempotent replay, the second replica view, cleanup and the file caps. An
+app-level restart test checks `/api/mcp/resilience` and replay after restart.
+A resolver-injection test proves the validated address is used without a
+second lookup. No locale files or UI "Ocena" files were touched.
+
 ## 0.1.66 - 2026-12-15
 
 ### Task and handover continuity after a server restart (R8a)

@@ -809,9 +809,12 @@ export async function createMcpAioApp(
   app.get('/api/mcp/resilience', requireScope('traces:read'), async (_req, res) => {
     try {
       const service = getResilienceService(stores.config)
+      // Show the shared on-disk state, including after a restart or from another replica.
+      await service.refreshState()
       const analysis = await stores.traces.analyze({ limit: 1000 })
       sendRedactedJson(res, 200, {
         ok: true,
+        persistent: true,
         settings: service.getSettings(),
         circuits: service.circuitSnapshot(),
         idempotencyEntries: service.idempotencySize(),
