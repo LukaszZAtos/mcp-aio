@@ -24618,6 +24618,7 @@ async function runWellKnownSuite(tempRoot: string): Promise<void> {
   // OAuth metadata got HTML and the registry entry broke. The suite boots the
   // real server, because the page and the fallback live in `startServer`.
   const { spawn } = await import('node:child_process')
+  const { closeSync, openSync } = await import('node:fs')
   const home = join(tempRoot, 'p9-well-known-home')
   await mkdir(home, { recursive: true })
 
@@ -24626,19 +24627,37 @@ async function runWellKnownSuite(tempRoot: string): Promise<void> {
   assert.ok(factsVersion, 'src/facts.ts must quote the product version')
 
   let child: import('node:child_process').ChildProcess | null = null
+  let stopChild: (() => void) | null = null
   let base = ''
   try {
     for (let attempt = 0; attempt < 3 && !base; attempt += 1) {
       const port = 5410 + Math.floor(Math.random() * 400)
       const candidate = `http://127.0.0.1:${port}`
+      const logFile = join(tempRoot, `p9-server-${port}.log`)
+      const logFd = openSync(logFile, 'w')
+      // Detached with its own process group: `npx` starts a child, and a SIGTERM
+      // to `npx` alone would leave that child holding the CI step open.
       const proc = spawn('npx', ['tsx', 'server.ts'], {
         cwd: process.cwd(),
         env: { ...process.env, PORT: String(port), AGENT_ENV_HOME: home, NODE_ENV: 'development' },
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['ignore', logFd, logFd],
+        detached: true,
       })
-      let log = ''
-      proc.stdout?.on('data', (chunk) => (log += String(chunk)))
-      proc.stderr?.on('data', (chunk) => (log += String(chunk)))
+      closeSync(logFd)
+      const stop = () => {
+        if (proc.pid) {
+          try {
+            process.kill(-proc.pid, 'SIGKILL')
+          } catch {
+            // The group is already gone.
+          }
+        }
+        try {
+          proc.kill('SIGKILL')
+        } catch {
+          // The process is already gone.
+        }
+      }
       const deadline = Date.now() + 60_000
       while (Date.now() < deadline) {
         if (proc.exitCode !== null) break
@@ -24646,6 +24665,7 @@ async function runWellKnownSuite(tempRoot: string): Promise<void> {
           const probe = await fetch(`${candidate}/.well-known/mcp-server`)
           if (probe.status === 200) {
             child = proc
+            stopChild = stop
             base = candidate
             break
           }
@@ -24655,7 +24675,8 @@ async function runWellKnownSuite(tempRoot: string): Promise<void> {
         await new Promise((resolveWait) => setTimeout(resolveWait, 500))
       }
       if (!base) {
-        proc.kill('SIGTERM')
+        stop()
+        const log = await readFile(logFile, 'utf8').catch(() => '')
         assert.ok(!log.includes('EADDRINUSE'), `the console server did not start: ${log.slice(-400)}`)
       }
     }
@@ -24721,6 +24742,7 @@ async function runWellKnownSuite(tempRoot: string): Promise<void> {
     const html = await page.text()
     assert.match(html, /<html|<div id="root"/i, 'the console page must still render')
   } finally {
-    child?.kill('SIGTERM')
+    stopChild?.()
+    child?.unref()
   }
 }
