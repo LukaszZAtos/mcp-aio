@@ -9271,9 +9271,9 @@ async function runTests(): Promise<void> {
           assert.ok(typeof searchInvokeBody.traceId === 'string' && searchInvokeBody.traceId.startsWith('trc_'))
           const parsedSearch = JSON.parse(searchInvokeBody.output) as {
             quarantinedServersSkipped: number
-            matches: Array<{ tool: string; group: string }>
+            matches: Array<{ name?: string; tool?: string; group: string }>
           }
-          assert.ok(parsedSearch.matches.some((m) => m.tool === 'macro_suite28_inspect'))
+          assert.ok(parsedSearch.matches.some((m) => (m.name ?? m.tool) === 'macro_suite28_inspect'))
           assert.equal(typeof parsedSearch.quarantinedServersSkipped, 'number')
 
           // 28c. Verify POST /api/tools/invoke returns structured approvalRequiredId when bypassApprovalGate is false on a require_approval tool

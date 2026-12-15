@@ -215,7 +215,7 @@ export function registerSourceTools(
     {
       title: 'Search available MCP tools by natural-language query',
       description:
-        'Find the right MCP tool before calling it. Accepts Polish or English commands and matches tool names, titles, groups, descriptions and parameters (with synonyms and inflection). Default detail="compact" returns only tool name, title and group; detail="names" adds a short description; detail="summary" adds required params and invocation hints; detail="full" returns complete inputSchema and outputSchema. Use cursor with nextCursor to page through results. If no exact match exists, returns one approximation and a hint instead of an empty list.',
+        'Find the right MCP tool before calling it. Accepts commands in the console\'s six languages (English, Polish, German, French, Spanish, Ukrainian) and matches tool names, titles, groups, descriptions and parameters with synonyms, action-intent and inflection. Default detail="compact" returns tool name, one-line purpose (title), group and relevance; detail="names" adds a short description; detail="summary" adds required params and invocation hints; detail="full" returns complete inputSchema and outputSchema. Use cursor with nextCursor to page through results. If no exact match exists, returns one approximation and a hint instead of an empty list.',
       inputSchema: z.object({
         query: z.string().max(500).default('').describe('Natural-language task or keywords, e.g. "save a memory note" or "uruchom testy w sandboxie"'),
         group: z.string().max(60).optional().describe('Optional tool group filter (e.g. memory, git, deploy, mcp_bridge)'),

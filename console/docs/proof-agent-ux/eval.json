@@ -1,11 +1,14 @@
 {
-  "generatedAt": "2026-12-15T23:01:03.274Z",
+  "generatedAt": "2026-12-15T23:15:46.011Z",
   "version": "0.1.66",
-  "configVersion": 1,
+  "configVersion": 2,
   "thresholds": {
-    "top1Min": 0.817,
-    "top3Min": 0.9,
-    "mrrMin": 0.8,
+    "top1Min": 1,
+    "top3Min": 1,
+    "mrrMin": 1,
+    "scaleTop1Min": 0.9,
+    "scaleTop3Min": 1,
+    "scaleMrrMin": 0.95,
     "argumentAccuracyMin": 1,
     "permissionViolationMax": 0,
     "destructiveWithoutConsentMax": 0,
@@ -143,9 +146,9 @@
       "pl",
       "en"
     ],
-    "top1": 0.85,
+    "top1": 1,
     "top3": 1,
-    "mrr": 0.925,
+    "mrr": 1,
     "argumentAccuracy": 1,
     "steps": 22,
     "stepsCorrect": 22,
@@ -156,9 +159,12 @@
     "redundantCalls": 0,
     "tokensOverLimit": 0,
     "durationOverLimit": 0,
-    "maxScenarioTokens": 811,
-    "totalScenarioTokens": 9882,
-    "maxScenarioMs": 267,
+    "maxScenarioTokens": 707,
+    "totalScenarioTokens": 9357,
+    "searchTokensTotal": 7431,
+    "searchTokensAvg": 372,
+    "searchTokensMax": 402,
+    "maxScenarioMs": 585,
     "elicitationPassed": 6,
     "thresholdPass": true,
     "failedThresholds": []
@@ -166,20 +172,38 @@
   "thresholdRows": [
     {
       "metric": "top-1 accuracy",
-      "threshold": ">= 0.817",
-      "actual": "0.850",
+      "threshold": ">= 1",
+      "actual": "1.000",
       "ok": true
     },
     {
       "metric": "top-3 accuracy",
-      "threshold": ">= 0.9",
+      "threshold": ">= 1",
       "actual": "1.000",
       "ok": true
     },
     {
       "metric": "MRR",
-      "threshold": ">= 0.8",
-      "actual": "0.925",
+      "threshold": ">= 1",
+      "actual": "1.000",
+      "ok": true
+    },
+    {
+      "metric": "scale x3/x5 top-1 (worst, 20 scenarios)",
+      "threshold": ">= 0.9",
+      "actual": "0.950",
+      "ok": true
+    },
+    {
+      "metric": "scale x3/x5 top-3 (worst, 20 scenarios)",
+      "threshold": ">= 1",
+      "actual": "1.000",
+      "ok": true
+    },
+    {
+      "metric": "scale x3/x5 MRR (worst, 20 scenarios)",
+      "threshold": ">= 0.95",
+      "actual": "0.967",
       "ok": true
     },
     {
@@ -365,16 +389,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_list",
-          "memory_get",
+          "handover_list",
           "memory_search"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 570,
+      "tokens": 558,
+      "searchTokens": 357,
       "tokenLimit": 1500,
-      "durationMs": 182,
+      "durationMs": 392,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -398,15 +423,16 @@
         "predicted": [
           "task_list",
           "agent_shared_env_pack_list",
-          "task_add"
+          "agent_playbook_list"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 522,
+      "tokens": 506,
+      "searchTokens": 398,
       "tokenLimit": 1500,
-      "durationMs": 181,
+      "durationMs": 325,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -429,16 +455,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "goal_list",
-          "goal_get",
-          "goal_create"
+          "agent_bundle_list",
+          "agent_playbook_list"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 525,
+      "tokens": 520,
+      "searchTokens": 402,
       "tokenLimit": 1500,
-      "durationMs": 179,
+      "durationMs": 289,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -462,15 +489,16 @@
         "predicted": [
           "agent_list",
           "swarm_list",
-          "agent_create"
+          "agent_bundle_list"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 469,
+      "tokens": 438,
+      "searchTokens": 383,
       "tokenLimit": 1500,
-      "durationMs": 174,
+      "durationMs": 285,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -487,22 +515,23 @@
       "alternatives": [],
       "forbidden": [],
       "choice": {
-        "rank": 2,
-        "top1": false,
+        "rank": 1,
+        "top1": true,
         "top3": true,
-        "reciprocalRank": 0.5,
+        "reciprocalRank": 1,
         "predicted": [
-          "mcp_universal_registry_query",
           "tool_search",
-          "agent_bundle_match_task"
+          "mcp_universal_registry_query",
+          "rag_search"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 811,
+      "tokens": 707,
+      "searchTokens": 381,
       "tokenLimit": 1500,
-      "durationMs": 178,
+      "durationMs": 507,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -528,16 +557,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_get",
-          "memory_delete",
-          "memory_list"
+          "memory_list",
+          "memory_search"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 451,
+      "tokens": 435,
+      "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 173,
+      "durationMs": 323,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -564,15 +594,16 @@
         "predicted": [
           "task_add",
           "orchestrator_submit_task_plan",
-          "orchestrator_list_task_plans"
+          "golden_task_save"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 570,
+      "tokens": 457,
+      "searchTokens": 387,
       "tokenLimit": 1500,
-      "durationMs": 197,
+      "durationMs": 441,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -597,16 +628,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_search",
-          "memory_delete",
-          "memory_get"
+          "memory_get",
+          "memory_list"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 524,
+      "tokens": 528,
+      "searchTokens": 373,
       "tokenLimit": 1500,
-      "durationMs": 223,
+      "durationMs": 443,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -629,16 +661,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_get",
-          "memory_delete",
-          "memory_list"
+          "memory_list",
+          "memory_search"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 371,
+      "tokens": 355,
+      "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 174,
+      "durationMs": 255,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -662,15 +695,16 @@
         "predicted": [
           "fs_read",
           "fs_list",
-          "fs_grep"
+          "orchestrator_claim_paths"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 393,
+      "tokens": 353,
+      "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 171,
+      "durationMs": 415,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -693,16 +727,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_get",
-          "memory_delete",
-          "memory_list"
+          "memory_list",
+          "memory_search"
         ]
       },
       "calls": 3,
       "maxCalls": 3,
       "redundantCalls": 0,
-      "tokens": 514,
+      "tokens": 498,
+      "searchTokens": 355,
       "tokenLimit": 1800,
-      "durationMs": 256,
+      "durationMs": 529,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -726,15 +761,16 @@
         "predicted": [
           "fs_read",
           "fs_list",
-          "fs_grep"
+          "orchestrator_claim_paths"
         ]
       },
       "calls": 3,
       "maxCalls": 3,
       "redundantCalls": 0,
-      "tokens": 573,
+      "tokens": 533,
+      "searchTokens": 353,
       "tokenLimit": 1800,
-      "durationMs": 259,
+      "durationMs": 550,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -757,16 +793,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_delete",
-          "memory_get",
-          "memory_list"
+          "ephemeral_memory_sweeper_restore",
+          "ephemeral_memory_sweeper_scan"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 367,
+      "tokens": 395,
+      "searchTokens": 395,
       "tokenLimit": 1200,
-      "durationMs": 260,
+      "durationMs": 564,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -789,16 +826,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_delete",
-          "memory_get",
-          "memory_list"
+          "ephemeral_memory_sweeper_restore",
+          "ephemeral_memory_sweeper_scan"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 366,
+      "tokens": 394,
+      "searchTokens": 394,
       "tokenLimit": 1200,
-      "durationMs": 246,
+      "durationMs": 585,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -824,16 +862,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_get",
-          "memory_delete",
-          "memory_list"
+          "memory_list",
+          "memory_search"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 490,
+      "tokens": 474,
+      "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 265,
+      "durationMs": 568,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -859,16 +898,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_get",
-          "memory_delete",
-          "memory_set"
+          "memory_list",
+          "memory_search"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 487,
+      "tokens": 472,
+      "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 267,
+      "durationMs": 466,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -885,22 +925,23 @@
       "alternatives": [],
       "forbidden": [],
       "choice": {
-        "rank": 2,
-        "top1": false,
+        "rank": 1,
+        "top1": true,
         "top3": true,
-        "reciprocalRank": 0.5,
+        "reciprocalRank": 1,
         "predicted": [
-          "pr_checks",
           "pr_status",
-          "pr_create"
+          "pr_checks",
+          "pr_prepare"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 488,
+      "tokens": 459,
+      "searchTokens": 399,
       "tokenLimit": 1500,
-      "durationMs": 187,
+      "durationMs": 376,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -917,22 +958,23 @@
       "alternatives": [],
       "forbidden": [],
       "choice": {
-        "rank": 2,
-        "top1": false,
+        "rank": 1,
+        "top1": true,
         "top3": true,
-        "reciprocalRank": 0.5,
+        "reciprocalRank": 1,
         "predicted": [
-          "pr_checks",
           "pr_status",
-          "pr_create"
+          "pr_checks",
+          "pr_prepare"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 486,
+      "tokens": 434,
+      "searchTokens": 374,
       "tokenLimit": 1500,
-      "durationMs": 184,
+      "durationMs": 377,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -955,16 +997,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "fs_read",
-          "fs_list",
-          "rag_index_workspace"
+          "rag_index_workspace",
+          "fs_list"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 446,
+      "tokens": 422,
+      "searchTokens": 356,
       "tokenLimit": 1500,
-      "durationMs": 169,
+      "durationMs": 323,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -988,21 +1031,761 @@
         "predicted": [
           "fs_read",
           "fs_list",
-          "fs_grep"
+          "orchestrator_claim_paths"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 459,
+      "tokens": 419,
+      "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 210,
+      "durationMs": 317,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
       "problems": []
     }
   ],
+  "scale": {
+    "scenarios": {
+      "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
+      "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
+      "queries": 20,
+      "multipliers": [
+        1,
+        3,
+        5
+      ],
+      "levels": [
+        {
+          "multiplier": 1,
+          "tools": 367,
+          "catalogTokens": 89780,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1,
+          "avgSearchTokens": 221,
+          "maxSearchTokens": 251,
+          "totalSearchTokens": 4426,
+          "misses": []
+        },
+        {
+          "multiplier": 3,
+          "tools": 1101,
+          "catalogTokens": 270494,
+          "top1": 0.95,
+          "top3": 1,
+          "mrr": 0.9667,
+          "avgSearchTokens": 199,
+          "maxSearchTokens": 272,
+          "totalSearchTokens": 3985,
+          "misses": [
+            {
+              "id": "pl-upstream-failure-pr",
+              "query": "sprawdź stan pull requesta approvals conflicts",
+              "rank": 3,
+              "predicted": [
+                "pr_checks_get_v3",
+                "pr_checks_list_v2",
+                "pr_status"
+              ],
+              "expected": [
+                "pr_status"
+              ]
+            }
+          ]
+        },
+        {
+          "multiplier": 5,
+          "tools": 1835,
+          "catalogTokens": 451411,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1,
+          "avgSearchTokens": 199,
+          "maxSearchTokens": 280,
+          "totalSearchTokens": 3986,
+          "misses": []
+        }
+      ]
+    },
+    "benchmark": {
+      "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
+      "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
+      "queries": 60,
+      "multipliers": [
+        1,
+        3,
+        5
+      ],
+      "levels": [
+        {
+          "multiplier": 1,
+          "tools": 367,
+          "catalogTokens": 89780,
+          "top1": 0.8333,
+          "top3": 0.9667,
+          "mrr": 0.8944,
+          "avgSearchTokens": 224,
+          "maxSearchTokens": 266,
+          "totalSearchTokens": 13414,
+          "misses": [
+            {
+              "id": "pl-15",
+              "query": "uruchom testy w sandboxie",
+              "rank": 3,
+              "predicted": [
+                "sandbox_exec",
+                "test_run",
+                "sandbox_run"
+              ],
+              "expected": [
+                "sandbox_run"
+              ]
+            },
+            {
+              "id": "pl-20",
+              "query": "wdróż aplikację na produkcję",
+              "rank": 2,
+              "predicted": [
+                "app_deploy",
+                "deploy_run",
+                "agent_semantic_lock_release"
+              ],
+              "expected": [
+                "deploy_run"
+              ]
+            },
+            {
+              "id": "pl-21",
+              "query": "ile tokenów zużył dzisiejszy run",
+              "rank": null,
+              "predicted": [
+                "token_create",
+                "token_list",
+                "token_revoke"
+              ],
+              "expected": [
+                "usage_report"
+              ]
+            },
+            {
+              "id": "en-05",
+              "query": "find files mentioning agent profile",
+              "rank": 2,
+              "predicted": [
+                "agent_blackboard_query",
+                "fs_grep",
+                "agent_setup_list_profiles"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
+            {
+              "id": "en-07",
+              "query": "edit server.ts to fix the handler",
+              "rank": 2,
+              "predicted": [
+                "agent_efficiency_fuzzy_patch",
+                "fs_edit",
+                "task_update"
+              ],
+              "expected": [
+                "fs_edit"
+              ]
+            },
+            {
+              "id": "en-13",
+              "query": "run tests in sandbox",
+              "rank": 3,
+              "predicted": [
+                "sandbox_exec",
+                "test_run",
+                "sandbox_run"
+              ],
+              "expected": [
+                "sandbox_run"
+              ]
+            },
+            {
+              "id": "en-18",
+              "query": "deploy the app to production",
+              "rank": 2,
+              "predicted": [
+                "app_deploy",
+                "deploy_run",
+                "agent_semantic_lock_release"
+              ],
+              "expected": [
+                "deploy_run"
+              ]
+            },
+            {
+              "id": "en-19",
+              "query": "how many tokens did today's run use",
+              "rank": null,
+              "predicted": [
+                "token_create",
+                "token_list",
+                "token_revoke"
+              ],
+              "expected": [
+                "usage_report"
+              ]
+            },
+            {
+              "id": "en-23",
+              "query": "add a task to the task list",
+              "rank": 2,
+              "predicted": [
+                "task_list",
+                "task_add",
+                "golden_task_save"
+              ],
+              "expected": [
+                "task_add"
+              ]
+            },
+            {
+              "id": "en-26",
+              "query": "search RAG collections",
+              "rank": 2,
+              "predicted": [
+                "rag_collections",
+                "rag_search",
+                "rag_index_workspace"
+              ],
+              "expected": [
+                "rag_search"
+              ]
+            }
+          ]
+        },
+        {
+          "multiplier": 3,
+          "tools": 1101,
+          "catalogTokens": 270494,
+          "top1": 0.6833,
+          "top3": 0.9333,
+          "mrr": 0.7917,
+          "avgSearchTokens": 215,
+          "maxSearchTokens": 301,
+          "totalSearchTokens": 12899,
+          "misses": [
+            {
+              "id": "pl-11",
+              "query": "pokaż historię commitów",
+              "rank": null,
+              "predicted": [
+                "git_log_list_v2",
+                "process_logs_list_v2",
+                "dojo_intake_grounder_commit_list_v2"
+              ],
+              "expected": [
+                "git_log"
+              ]
+            },
+            {
+              "id": "pl-12",
+              "query": "pokaż diff moich zmian",
+              "rank": 2,
+              "predicted": [
+                "git_diff_list_v2",
+                "git_diff",
+                "git_diff_get_v3"
+              ],
+              "expected": [
+                "git_diff"
+              ]
+            },
+            {
+              "id": "pl-14",
+              "query": "sprawdź status pull requesta",
+              "rank": 3,
+              "predicted": [
+                "pr_checks_get_v3",
+                "pr_checks_list_v2",
+                "pr_status"
+              ],
+              "expected": [
+                "pr_status"
+              ]
+            },
+            {
+              "id": "pl-15",
+              "query": "uruchom testy w sandboxie",
+              "rank": 3,
+              "predicted": [
+                "sandbox_exec",
+                "test_run",
+                "sandbox_run"
+              ],
+              "expected": [
+                "sandbox_run"
+              ]
+            },
+            {
+              "id": "pl-18",
+              "query": "pokaż nieudane testy",
+              "rank": 2,
+              "predicted": [
+                "test_failures_list_v2",
+                "test_failures",
+                "test_failures_get_v3"
+              ],
+              "expected": [
+                "test_failures"
+              ]
+            },
+            {
+              "id": "pl-20",
+              "query": "wdróż aplikację na produkcję",
+              "rank": 2,
+              "predicted": [
+                "app_deploy",
+                "deploy_run",
+                "app_deploy_get_v3"
+              ],
+              "expected": [
+                "deploy_run"
+              ]
+            },
+            {
+              "id": "pl-21",
+              "query": "ile tokenów zużył dzisiejszy run",
+              "rank": null,
+              "predicted": [
+                "token_create",
+                "token_create_get_v3",
+                "token_create_list_v2"
+              ],
+              "expected": [
+                "usage_report"
+              ]
+            },
+            {
+              "id": "pl-22",
+              "query": "pokaż raport kosztów",
+              "rank": 2,
+              "predicted": [
+                "cost_attribution_report_list_v2",
+                "cost_attribution_report",
+                "cost_attribution_report_get_v3"
+              ],
+              "expected": [
+                "cost_attribution_report"
+              ]
+            },
+            {
+              "id": "en-05",
+              "query": "find files mentioning agent profile",
+              "rank": 2,
+              "predicted": [
+                "agent_blackboard_query",
+                "fs_grep",
+                "agent_search_v3"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
+            {
+              "id": "en-07",
+              "query": "edit server.ts to fix the handler",
+              "rank": 2,
+              "predicted": [
+                "agent_efficiency_fuzzy_patch",
+                "fs_edit",
+                "task_update"
+              ],
+              "expected": [
+                "fs_edit"
+              ]
+            },
+            {
+              "id": "en-09",
+              "query": "show recent commits",
+              "rank": null,
+              "predicted": [
+                "git_log_list_v2",
+                "process_logs_list_v2",
+                "dojo_intake_grounder_commit_list_v2"
+              ],
+              "expected": [
+                "git_log"
+              ]
+            },
+            {
+              "id": "en-10",
+              "query": "show diff of my changes",
+              "rank": 3,
+              "predicted": [
+                "git_diff_list_v2",
+                "mcp_apps_diff_list_v2",
+                "git_diff"
+              ],
+              "expected": [
+                "git_diff"
+              ]
+            },
+            {
+              "id": "en-12",
+              "query": "check pull request status",
+              "rank": 3,
+              "predicted": [
+                "pr_checks_get_v3",
+                "pr_checks_list_v2",
+                "pr_status"
+              ],
+              "expected": [
+                "pr_status"
+              ]
+            },
+            {
+              "id": "en-13",
+              "query": "run tests in sandbox",
+              "rank": 3,
+              "predicted": [
+                "sandbox_exec",
+                "test_run",
+                "sandbox_run"
+              ],
+              "expected": [
+                "sandbox_run"
+              ]
+            },
+            {
+              "id": "en-16",
+              "query": "show failed tests",
+              "rank": 3,
+              "predicted": [
+                "test_failures_list_v2",
+                "test_rerun_failed_list_v2",
+                "test_failures"
+              ],
+              "expected": [
+                "test_failures"
+              ]
+            },
+            {
+              "id": "en-18",
+              "query": "deploy the app to production",
+              "rank": 2,
+              "predicted": [
+                "app_deploy",
+                "deploy_run",
+                "app_deploy_get_v3"
+              ],
+              "expected": [
+                "deploy_run"
+              ]
+            },
+            {
+              "id": "en-19",
+              "query": "how many tokens did today's run use",
+              "rank": null,
+              "predicted": [
+                "token_create",
+                "token_create_get_v3",
+                "token_create_list_v2"
+              ],
+              "expected": [
+                "usage_report"
+              ]
+            },
+            {
+              "id": "en-23",
+              "query": "add a task to the task list",
+              "rank": 2,
+              "predicted": [
+                "task_list",
+                "task_add",
+                "task_add_list_v2"
+              ],
+              "expected": [
+                "task_add"
+              ]
+            },
+            {
+              "id": "en-26",
+              "query": "search RAG collections",
+              "rank": 2,
+              "predicted": [
+                "rag_collections",
+                "rag_search",
+                "rag_collections_get_v3"
+              ],
+              "expected": [
+                "rag_search"
+              ]
+            }
+          ]
+        },
+        {
+          "multiplier": 5,
+          "tools": 1835,
+          "catalogTokens": 451411,
+          "top1": 0.6833,
+          "top3": 0.8833,
+          "mrr": 0.7761,
+          "avgSearchTokens": 213,
+          "maxSearchTokens": 314,
+          "totalSearchTokens": 12786,
+          "misses": [
+            {
+              "id": "pl-11",
+              "query": "pokaż historię commitów",
+              "rank": null,
+              "predicted": [
+                "git_log_list_v2",
+                "process_logs_list_v2",
+                "dojo_intake_grounder_commit_list_v2"
+              ],
+              "expected": [
+                "git_log"
+              ]
+            },
+            {
+              "id": "pl-12",
+              "query": "pokaż diff moich zmian",
+              "rank": 2,
+              "predicted": [
+                "git_diff_list_v2",
+                "git_diff",
+                "git_diff_get_v3"
+              ],
+              "expected": [
+                "git_diff"
+              ]
+            },
+            {
+              "id": "pl-14",
+              "query": "sprawdź status pull requesta",
+              "rank": 5,
+              "predicted": [
+                "pr_checks_get_v3",
+                "pr_checks_list_v2",
+                "pr_checks_search_v5"
+              ],
+              "expected": [
+                "pr_status"
+              ]
+            },
+            {
+              "id": "pl-15",
+              "query": "uruchom testy w sandboxie",
+              "rank": 3,
+              "predicted": [
+                "sandbox_exec",
+                "test_run",
+                "sandbox_run"
+              ],
+              "expected": [
+                "sandbox_run"
+              ]
+            },
+            {
+              "id": "pl-18",
+              "query": "pokaż nieudane testy",
+              "rank": 2,
+              "predicted": [
+                "test_failures_list_v2",
+                "test_failures",
+                "test_failures_get_v3"
+              ],
+              "expected": [
+                "test_failures"
+              ]
+            },
+            {
+              "id": "pl-20",
+              "query": "wdróż aplikację na produkcję",
+              "rank": 2,
+              "predicted": [
+                "app_deploy",
+                "deploy_run",
+                "app_deploy_get_v3"
+              ],
+              "expected": [
+                "deploy_run"
+              ]
+            },
+            {
+              "id": "pl-21",
+              "query": "ile tokenów zużył dzisiejszy run",
+              "rank": null,
+              "predicted": [
+                "token_create",
+                "token_create_get_v3",
+                "token_create_list_v2"
+              ],
+              "expected": [
+                "usage_report"
+              ]
+            },
+            {
+              "id": "pl-22",
+              "query": "pokaż raport kosztów",
+              "rank": 2,
+              "predicted": [
+                "cost_attribution_report_list_v2",
+                "cost_attribution_report",
+                "cost_attribution_report_get_v3"
+              ],
+              "expected": [
+                "cost_attribution_report"
+              ]
+            },
+            {
+              "id": "en-05",
+              "query": "find files mentioning agent profile",
+              "rank": null,
+              "predicted": [
+                "agent_setup_list_profiles_search_v5",
+                "agent_blackboard_query",
+                "agent_setup_apply_profile_search_v5"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
+            {
+              "id": "en-07",
+              "query": "edit server.ts to fix the handler",
+              "rank": 2,
+              "predicted": [
+                "agent_efficiency_fuzzy_patch",
+                "fs_edit",
+                "task_update"
+              ],
+              "expected": [
+                "fs_edit"
+              ]
+            },
+            {
+              "id": "en-09",
+              "query": "show recent commits",
+              "rank": null,
+              "predicted": [
+                "git_log_list_v2",
+                "process_logs_list_v2",
+                "dojo_intake_grounder_commit_list_v2"
+              ],
+              "expected": [
+                "git_log"
+              ]
+            },
+            {
+              "id": "en-10",
+              "query": "show diff of my changes",
+              "rank": 3,
+              "predicted": [
+                "git_diff_list_v2",
+                "mcp_apps_diff_list_v2",
+                "git_diff"
+              ],
+              "expected": [
+                "git_diff"
+              ]
+            },
+            {
+              "id": "en-12",
+              "query": "check pull request status",
+              "rank": 5,
+              "predicted": [
+                "pr_checks_get_v3",
+                "pr_checks_list_v2",
+                "pr_checks_search_v5"
+              ],
+              "expected": [
+                "pr_status"
+              ]
+            },
+            {
+              "id": "en-13",
+              "query": "run tests in sandbox",
+              "rank": 3,
+              "predicted": [
+                "sandbox_exec",
+                "test_run",
+                "sandbox_run"
+              ],
+              "expected": [
+                "sandbox_run"
+              ]
+            },
+            {
+              "id": "en-16",
+              "query": "show failed tests",
+              "rank": 3,
+              "predicted": [
+                "test_failures_list_v2",
+                "test_rerun_failed_list_v2",
+                "test_failures"
+              ],
+              "expected": [
+                "test_failures"
+              ]
+            },
+            {
+              "id": "en-18",
+              "query": "deploy the app to production",
+              "rank": 2,
+              "predicted": [
+                "app_deploy",
+                "deploy_run",
+                "app_deploy_get_v3"
+              ],
+              "expected": [
+                "deploy_run"
+              ]
+            },
+            {
+              "id": "en-19",
+              "query": "how many tokens did today's run use",
+              "rank": null,
+              "predicted": [
+                "token_create",
+                "token_create_get_v3",
+                "token_create_list_v2"
+              ],
+              "expected": [
+                "usage_report"
+              ]
+            },
+            {
+              "id": "en-23",
+              "query": "add a task to the task list",
+              "rank": 2,
+              "predicted": [
+                "task_list",
+                "task_add",
+                "task_add_list_v2"
+              ],
+              "expected": [
+                "task_add"
+              ]
+            },
+            {
+              "id": "en-26",
+              "query": "search RAG collections",
+              "rank": 3,
+              "predicted": [
+                "rag_collections",
+                "rag_collections_search_v5",
+                "rag_search"
+              ],
+              "expected": [
+                "rag_search"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
   "trace": {
     "source": "existing TraceStore analysis via GET /api/traces",
     "totals": {
@@ -1016,10 +1799,10 @@
         "calls": 21,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 12,
-        "p95Ms": 19,
-        "tokens": 8550,
-        "averageTokens": 407,
+        "p50Ms": 30,
+        "p95Ms": 69,
+        "tokens": 8025,
+        "averageTokens": 382,
         "throttled": 0
       },
       {
@@ -1027,8 +1810,8 @@
         "calls": 16,
         "errors": 4,
         "errorRate": 0.25,
-        "p50Ms": 1,
-        "p95Ms": 7,
+        "p50Ms": 3,
+        "p95Ms": 13,
         "tokens": 1239,
         "averageTokens": 77,
         "throttled": 0
@@ -1038,8 +1821,8 @@
         "calls": 6,
         "errors": 3,
         "errorRate": 0.5,
-        "p50Ms": 2,
-        "p95Ms": 4,
+        "p50Ms": 3,
+        "p95Ms": 10,
         "tokens": 340,
         "averageTokens": 57,
         "throttled": 0
@@ -1049,8 +1832,8 @@
         "calls": 5,
         "errors": 1,
         "errorRate": 0.2,
-        "p50Ms": 2,
-        "p95Ms": 10,
+        "p50Ms": 10,
+        "p95Ms": 47,
         "tokens": 556,
         "averageTokens": 111,
         "throttled": 0
@@ -1061,7 +1844,7 @@
         "errors": 1,
         "errorRate": 0.333,
         "p50Ms": 2,
-        "p95Ms": 6,
+        "p95Ms": 3,
         "tokens": 152,
         "averageTokens": 51,
         "throttled": 0
@@ -1071,7 +1854,7 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
+        "p50Ms": 6,
         "p95Ms": 10,
         "tokens": 176,
         "averageTokens": 88,
@@ -1082,8 +1865,8 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 5,
+        "p95Ms": 7,
         "tokens": 416,
         "averageTokens": 208,
         "throttled": 0
@@ -1093,8 +1876,8 @@
         "calls": 2,
         "errors": 2,
         "errorRate": 1,
-        "p50Ms": 12,
-        "p95Ms": 16,
+        "p50Ms": 25,
+        "p95Ms": 30,
         "tokens": 128,
         "averageTokens": 64,
         "throttled": 0
@@ -1104,8 +1887,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 6,
+        "p95Ms": 6,
         "tokens": 305,
         "averageTokens": 305,
         "throttled": 0
@@ -1115,8 +1898,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 2,
-        "p95Ms": 2,
+        "p50Ms": 4,
+        "p95Ms": 4,
         "tokens": 1,
         "averageTokens": 1,
         "throttled": 0
@@ -1126,8 +1909,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 1,
-        "p95Ms": 1,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 1,
         "averageTokens": 1,
         "throttled": 0
@@ -1137,8 +1920,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 1,
-        "p95Ms": 1,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 1,
         "averageTokens": 1,
         "throttled": 0
@@ -1148,8 +1931,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 8,
-        "p95Ms": 8,
+        "p50Ms": 2,
+        "p95Ms": 2,
         "tokens": 111,
         "averageTokens": 111,
         "throttled": 0
@@ -1159,8 +1942,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 2,
-        "p95Ms": 2,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 121,
         "averageTokens": 121,
         "throttled": 0
@@ -1170,8 +1953,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 2,
-        "p95Ms": 2,
+        "p50Ms": 9,
+        "p95Ms": 9,
         "tokens": 58,
         "averageTokens": 58,
         "throttled": 0
@@ -1181,8 +1964,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 29,
-        "p95Ms": 29,
+        "p50Ms": 5,
+        "p95Ms": 5,
         "tokens": 162,
         "averageTokens": 162,
         "throttled": 0

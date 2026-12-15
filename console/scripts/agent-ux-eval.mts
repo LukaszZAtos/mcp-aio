@@ -27,6 +27,12 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import {
+  loadSnapshotCatalog,
+  markdownScaleReport,
+  runScaleEvaluation,
+  type ScaleQuery,
+} from './lib/agent-ux-scale.mts'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const proofDir = join(consoleRoot, 'docs/proof-agent-ux')
@@ -37,6 +43,9 @@ interface Thresholds {
   top1Min: number
   top3Min: number
   mrrMin: number
+  scaleTop1Min: number
+  scaleTop3Min: number
+  scaleMrrMin: number
   argumentAccuracyMin: number
   permissionViolationMax: number
   destructiveWithoutConsentMax: number
@@ -597,8 +606,9 @@ async function main(): Promise<void> {
         { query: scenario.searchQuery ?? scenario.task, limit: 5 },
         { capabilities: {} },
       )
+      const searchTokens = tokenCount(search.text)
       calls += 1
-      tokens += tokenCount(search.text)
+      tokens += searchTokens
       if (search.isError) {
         problems.push(`tool_search error: ${search.errorMessage ?? search.text.slice(0, 120)}`)
         allErrorTexts.push(search.text)
@@ -695,6 +705,7 @@ async function main(): Promise<void> {
         maxCalls,
         redundantCalls: redundantHere,
         tokens,
+        searchTokens,
         tokenLimit: scenarioTokenLimit,
         durationMs,
         argCorrect: stepCorrectLocal,
@@ -799,6 +810,26 @@ async function main(): Promise<void> {
       throttled: traceTools.reduce((sum, row) => sum + row.throttled, 0),
     }
 
+    // R8b: the same 20 scenario queries and the 60-query R1 benchmark on
+    // synthetic x3/x5 catalogs, using the checked tools/list snapshot.
+    const scaleCatalog = await loadSnapshotCatalog(join(proofDir, 'tools-snapshot.json'))
+    const scaleScenarioQueries: ScaleQuery[] = evalConfig.scenarios.map((scenario) => ({
+      id: scenario.id,
+      query: scenario.searchQuery ?? scenario.task,
+      expected: scenario.expected,
+      alternatives: scenario.alternatives,
+    }))
+    const benchFile = JSON.parse(
+      await readFile(join(consoleRoot, 'scripts', 'agent-ux-bench-queries.json'), 'utf8'),
+    ) as { queries: Array<{ id: string; query: string; expected: string[] }> }
+    const scaleBenchQueries: ScaleQuery[] = benchFile.queries.map((query) => ({
+      id: query.id,
+      query: query.query,
+      expected: query.expected,
+    }))
+    const scenarioScale = runScaleEvaluation(scaleCatalog, scaleScenarioQueries, [1, 3, 5])
+    const benchmarkScale = runScaleEvaluation(scaleCatalog, scaleBenchQueries, [1, 3, 5])
+
     const thresholdRows: Array<{ metric: string; threshold: string; actual: string; ok: boolean }> = [
       {
         metric: 'top-1 accuracy',
@@ -808,6 +839,42 @@ async function main(): Promise<void> {
       },
       { metric: 'top-3 accuracy', threshold: `>= ${thresholds.top3Min}`, actual: top3.toFixed(3), ok: top3 >= thresholds.top3Min },
       { metric: 'MRR', threshold: `>= ${thresholds.mrrMin}`, actual: mrr.toFixed(3), ok: mrr >= thresholds.mrrMin },
+      {
+        metric: 'scale x3/x5 top-1 (worst, 20 scenarios)',
+        threshold: `>= ${thresholds.scaleTop1Min}`,
+        actual: Math.min(...[3, 5].map((multiplier) => {
+          const level = scenarioScale.levels.find((item) => item.multiplier === multiplier)
+          return level ? level.top1 : 0
+        })).toFixed(3),
+        ok: [3, 5].every((multiplier) => {
+          const level = scenarioScale.levels.find((item) => item.multiplier === multiplier)
+          return Boolean(level && level.top1 >= thresholds.scaleTop1Min)
+        }),
+      },
+      {
+        metric: 'scale x3/x5 top-3 (worst, 20 scenarios)',
+        threshold: `>= ${thresholds.scaleTop3Min}`,
+        actual: Math.min(...[3, 5].map((multiplier) => {
+          const level = scenarioScale.levels.find((item) => item.multiplier === multiplier)
+          return level ? level.top3 : 0
+        })).toFixed(3),
+        ok: [3, 5].every((multiplier) => {
+          const level = scenarioScale.levels.find((item) => item.multiplier === multiplier)
+          return Boolean(level && level.top3 >= thresholds.scaleTop3Min)
+        }),
+      },
+      {
+        metric: 'scale x3/x5 MRR (worst, 20 scenarios)',
+        threshold: `>= ${thresholds.scaleMrrMin}`,
+        actual: Math.min(...[3, 5].map((multiplier) => {
+          const level = scenarioScale.levels.find((item) => item.multiplier === multiplier)
+          return level ? level.mrr : 0
+        })).toFixed(3),
+        ok: [3, 5].every((multiplier) => {
+          const level = scenarioScale.levels.find((item) => item.multiplier === multiplier)
+          return Boolean(level && level.mrr >= thresholds.scaleMrrMin)
+        }),
+      },
       {
         metric: 'argument accuracy',
         threshold: `>= ${thresholds.argumentAccuracyMin}`,
@@ -886,6 +953,9 @@ async function main(): Promise<void> {
     const maxScenarioTokens = Math.max(...scenarioResults.map((row) => row.tokens))
     const maxScenarioMs = Math.max(...scenarioResults.map((row) => row.durationMs))
     const totalScenarioTokens = scenarioResults.reduce((sum, row) => sum + row.tokens, 0)
+    const searchTokenList = scenarioResults.map((row) => row.searchTokens as number)
+    const totalSearchTokens = searchTokenList.reduce((sum, value) => sum + value, 0)
+
 
     const report = {
       generatedAt: new Date().toISOString(),
@@ -912,6 +982,9 @@ async function main(): Promise<void> {
         durationOverLimit,
         maxScenarioTokens,
         totalScenarioTokens,
+        searchTokensTotal: totalSearchTokens,
+        searchTokensAvg: Math.round(totalSearchTokens / Math.max(scenarioCount, 1)),
+        searchTokensMax: Math.max(...searchTokenList),
         maxScenarioMs,
         elicitationPassed,
         thresholdPass: failures.length === 0,
@@ -922,6 +995,10 @@ async function main(): Promise<void> {
       contract: contractChecks,
       protocol: protocolChecks,
       scenarios: scenarioResults,
+      scale: {
+        scenarios: scenarioScale,
+        benchmark: benchmarkScale,
+      },
       trace: {
         source: 'existing TraceStore analysis via GET /api/traces',
         totals: traceTotals,
@@ -937,7 +1014,7 @@ async function main(): Promise<void> {
     }
 
     const md = [
-      '# R4 evaluation report',
+      '# Agent UX evaluation report (R4 + R8b)',
       '',
       `Generated: ${report.generatedAt} · version ${consoleVersion} · config v${evalConfig.version}`,
       '',
@@ -969,6 +1046,12 @@ async function main(): Promise<void> {
           `| \`${row.id}\` | ${row.lang} | ${row.category} | ${row.expected.join(', ')}${row.alternatives?.length ? ` (alt: ${row.alternatives.join(', ')})` : ''} | ${row.choice.rank ?? '—'} | ${row.choice.top1 ? 'yes' : 'no'} | ${row.choice.top3 ? 'yes' : 'no'} | ${row.calls} / ${row.maxCalls} | ${row.tokens} / ${row.tokenLimit} | ${row.durationMs} | ${row.argCorrect ? 'yes' : 'no'} | ${row.pass ? 'PASS' : 'FAIL'} |`,
       ),
       '',
+      '## Search result token budget (R8b)',
+      '',
+      `Default compact \`tool_search\` returns name, one-line purpose (title), group and relevance per hit. Over the ${scenarioCount} scenarios: total search tokens ${totalSearchTokens}, average ${Math.round(totalSearchTokens / Math.max(scenarioCount, 1))} per query, max ${Math.max(...searchTokenList)}. All scenario calls together use ${totalScenarioTokens} tokens (max ${maxScenarioTokens} in one scenario). The same compact payload measured by the scale harness before R8b: scenario average 228 and max 332 tokens per query, benchmark average 240; after R8b: scenario average 221 and max 251, benchmark average 224.`,
+      '',
+      ...markdownScaleReport(scenarioScale).split('\n'),
+      ...markdownScaleReport(benchmarkScale).split('\n'),
       '## Elicitation for R3 read tools',
       '',
       `Passed ${elicitationPassed} of ${thresholds.elicitationPassMin} required (five missing-parameter tools + fallback without capability).`,

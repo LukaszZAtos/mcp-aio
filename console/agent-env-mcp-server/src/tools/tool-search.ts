@@ -29,10 +29,10 @@ export interface SearchableTool {
 
 export interface ToolSearchHit {
   name: string
-  tool: string
+  tool?: string
   title: string
   group: string
-  source: 'builtin' | 'bridge'
+  source?: 'builtin' | 'bridge'
   description?: string
   score?: number
   relevance?: number
@@ -119,6 +119,289 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   pokaz: ['list', 'show', 'read'],
   wyswietl: ['list', 'show', 'read'],
   sprawdz: ['status', 'check', 'inspect', 'read'],
+  // German
+  notiz: ['memory', 'note'],
+  notizen: ['memory', 'notes'],
+  gedachtnis: ['memory'],
+  speichern: ['save', 'set', 'store', 'write'],
+  sichern: ['save', 'set'],
+  schreiben: ['write', 'create'],
+  erstellen: ['create', 'add', 'make'],
+  hinzufugen: ['add', 'create'],
+  bearbeiten: ['edit', 'update', 'modify'],
+  andern: ['change', 'update', 'edit'],
+  aktualisieren: ['update', 'edit'],
+  auflisten: ['list', 'show'],
+  zeigen: ['show', 'display', 'list'],
+  anzeigen: ['show', 'display'],
+  liste: ['list'],
+  lesen: ['read', 'get'],
+  abrufen: ['get', 'read', 'retrieve'],
+  offnen: ['open', 'get'],
+  suchen: ['search', 'find', 'query'],
+  finden: ['find', 'search'],
+  durchsuchen: ['search', 'grep'],
+  loschen: ['delete', 'remove'],
+  entfernen: ['delete', 'remove'],
+  bereinigen: ['clear', 'reset'],
+  prufen: ['check', 'status', 'verify'],
+  testen: ['test', 'run'],
+  ausfuhren: ['run', 'execute'],
+  starten: ['start', 'run'],
+  bereitstellen: ['deploy', 'release', 'publish'],
+  veroffentlichen: ['publish', 'deploy', 'release'],
+  ausrollen: ['deploy', 'release'],
+  datei: ['file'],
+  dateien: ['files'],
+  verzeichnis: ['directory', 'folder'],
+  ordner: ['folder', 'directory'],
+  aufgabe: ['task'],
+  aufgaben: ['tasks'],
+  ziel: ['goal'],
+  ziele: ['goals'],
+  kosten: ['cost', 'costs'],
+  ausgaben: ['spend', 'cost'],
+  verbrauch: ['usage', 'consumption'],
+  verlauf: ['history', 'recent'],
+  letzte: ['last', 'recent'],
+  letzten: ['last', 'recent'],
+  zweig: ['branch'],
+  geheimnis: ['secret'],
+  geheimnisse: ['secrets'],
+  passwort: ['password', 'secret'],
+  team: ['agent', 'agents', 'swarm'],
+  knoten: ['node', 'nodes'],
+  verbinden: ['link', 'connect'],
+  seite: ['page', 'web'],
+  aufnahme: ['screenshot', 'snapshot'],
+  protokoll: ['trace', 'log'],
+  aufruf: ['call', 'trace'],
+  aufrufe: ['calls', 'traces'],
+  // French
+  memoire: ['memory'],
+  souvenir: ['memory', 'note'],
+  enregistrer: ['save', 'set', 'store'],
+  sauvegarder: ['save', 'store'],
+  creer: ['create', 'add', 'set'],
+  ajouter: ['add', 'create'],
+  ecrire: ['write', 'create'],
+  modifier: ['edit', 'update'],
+  editer: ['edit', 'update'],
+  lister: ['list', 'show'],
+  afficher: ['show', 'display', 'list'],
+  montrer: ['show', 'display'],
+  tous: ['all'],
+  toutes: ['all'],
+  lire: ['read', 'get'],
+  obtenir: ['get', 'retrieve'],
+  ouvrir: ['open'],
+  chercher: ['search', 'find'],
+  trouver: ['find', 'search'],
+  rechercher: ['search'],
+  supprimer: ['delete', 'remove'],
+  effacer: ['clear', 'delete'],
+  enlever: ['remove', 'delete'],
+  etat: ['state', 'status'],
+  verifier: ['check', 'verify', 'inspect'],
+  controler: ['check', 'verify'],
+  tester: ['test', 'run'],
+  executer: ['run', 'execute'],
+  lancer: ['run', 'start', 'execute'],
+  demarrer: ['start', 'run'],
+  deployer: ['deploy', 'release'],
+  publier: ['publish', 'release'],
+  fichier: ['file'],
+  fichiers: ['files'],
+  dossier: ['folder', 'directory'],
+  repertoire: ['directory', 'folder'],
+  tache: ['task'],
+  taches: ['tasks'],
+  objectif: ['goal'],
+  objectifs: ['goals'],
+  cout: ['cost'],
+  couts: ['costs'],
+  depense: ['spend', 'cost'],
+  consommation: ['usage', 'consumption'],
+  limite: ['limit'],
+  historique: ['history'],
+  recent: ['recent', 'last'],
+  derniers: ['last', 'recent'],
+  branche: ['branch'],
+  motdepasse: ['password', 'secret'],
+  equipe: ['team', 'agent'],
+  graphe: ['graph'],
+  noeud: ['node'],
+  noeuds: ['nodes'],
+  lier: ['link', 'connect'],
+  navigateur: ['browser'],
+  capture: ['screenshot', 'snapshot'],
+  appel: ['call', 'trace'],
+  appels: ['calls', 'traces'],
+  resume: ['summary', 'report'],
+  rapport: ['report', 'summary'],
+  analyser: ['analyze', 'analyse'],
+  analyse: ['analyze', 'analysis'],
+  utilisation: ['usage'],
+  jetons: ['tokens'],
+  aujourdhui: ['today'],
+  quotidien: ['daily', 'today'],
+  latence: ['latency', 'performance'],
+  // Spanish
+  memoria: ['memory'],
+  recuerdo: ['memory', 'note'],
+  guardar: ['save', 'set', 'store'],
+  agregar: ['add', 'create'],
+  anadir: ['add', 'create'],
+  crear: ['create', 'add'],
+  escribir: ['write', 'create'],
+  editar: ['edit', 'update'],
+  actualizar: ['update', 'edit'],
+  listar: ['list', 'show'],
+  mostrar: ['show', 'display', 'list'],
+  todos: ['all'],
+  todas: ['all'],
+  leer: ['read', 'get'],
+  obtener: ['get', 'retrieve'],
+  abrir: ['open'],
+  buscar: ['search', 'find'],
+  encontrar: ['find', 'search'],
+  eliminar: ['delete', 'remove'],
+  borrar: ['delete', 'clear'],
+  quitar: ['remove', 'delete'],
+  estatus: ['status', 'state'],
+  comprobar: ['check', 'verify'],
+  verificar: ['check', 'verify'],
+  probar: ['test', 'try'],
+  prueba: ['test'],
+  pruebas: ['tests'],
+  ejecutar: ['run', 'execute'],
+  lanzar: ['run', 'start', 'launch'],
+  iniciar: ['start', 'run'],
+  desplegar: ['deploy', 'release'],
+  publicar: ['publish', 'release'],
+  archivo: ['file'],
+  archivos: ['files'],
+  carpeta: ['folder', 'directory'],
+  directorio: ['directory', 'folder'],
+  tarea: ['task'],
+  tareas: ['tasks'],
+  objetivo: ['goal'],
+  objetivos: ['goals'],
+  meta: ['goal'],
+  costo: ['cost'],
+  costos: ['costs'],
+  gasto: ['spend', 'cost'],
+  gastos: ['spend', 'costs'],
+  consumo: ['usage', 'consumption'],
+  presupuesto: ['budget'],
+  historial: ['history'],
+  reciente: ['recent'],
+  ultimos: ['last', 'recent'],
+  rama: ['branch'],
+  secreto: ['secret'],
+  secretos: ['secrets'],
+  contrasena: ['password', 'secret'],
+  agente: ['agent'],
+  agentes: ['agents'],
+  equipo: ['team'],
+  grafo: ['graph'],
+  nodo: ['node'],
+  nodos: ['nodes'],
+  enlazar: ['link', 'connect'],
+  pagina: ['page', 'web'],
+  sitio: ['site', 'web'],
+  navegador: ['browser'],
+  captura: ['screenshot', 'snapshot'],
+  traza: ['trace'],
+  llamada: ['call'],
+  llamadas: ['calls'],
+  informe: ['report', 'summary'],
+  resumen: ['summary', 'report'],
+  analizar: ['analyze', 'analyse'],
+  analisis: ['analysis', 'analyze'],
+  uso: ['usage'],
+  hoy: ['today'],
+  diario: ['daily', 'today'],
+  // Ukrainian (normalised without apostrophes)
+  память: ['memory'],
+  нотатка: ['note', 'memory'],
+  нотатки: ['notes', 'memory'],
+  запис: ['note', 'memory'],
+  зберегти: ['save', 'set', 'store'],
+  додати: ['add', 'create'],
+  створити: ['create', 'add'],
+  записати: ['write', 'save'],
+  редагувати: ['edit', 'update'],
+  оновити: ['update', 'edit'],
+  змінити: ['change', 'update'],
+  список: ['list'],
+  показати: ['show', 'display', 'list'],
+  вивести: ['list', 'show'],
+  всі: ['all'],
+  прочитати: ['read', 'get'],
+  читати: ['read'],
+  отримати: ['get', 'retrieve'],
+  відкрити: ['open'],
+  пошук: ['search'],
+  шукати: ['search', 'find'],
+  знайти: ['find', 'search'],
+  видалити: ['delete', 'remove'],
+  очистити: ['clear', 'delete'],
+  прибрати: ['remove', 'delete'],
+  статус: ['status'],
+  стан: ['state', 'status'],
+  перевірити: ['check', 'verify'],
+  тест: ['test'],
+  тести: ['tests'],
+  перевірка: ['test', 'check'],
+  запустити: ['run', 'start', 'execute'],
+  виконати: ['execute', 'run'],
+  старт: ['start', 'run'],
+  розгорнути: ['deploy', 'release'],
+  опублікувати: ['publish', 'release'],
+  файл: ['file'],
+  файли: ['files'],
+  теки: ['folder', 'directory'],
+  папка: ['folder', 'directory'],
+  завдання: ['task', 'tasks'],
+  задачі: ['tasks'],
+  ціль: ['goal'],
+  цілі: ['goals'],
+  мета: ['goal'],
+  витрати: ['cost', 'spend', 'usage'],
+  вартість: ['cost'],
+  використання: ['usage'],
+  бюджет: ['budget'],
+  ліміт: ['limit'],
+  історія: ['history'],
+  останні: ['last', 'recent'],
+  недавні: ['recent'],
+  гілка: ['branch'],
+  гілки: ['branches'],
+  секрет: ['secret'],
+  секрети: ['secrets'],
+  пароль: ['password', 'secret'],
+  агент: ['agent'],
+  агенти: ['agents'],
+  команда: ['team'],
+  граф: ['graph'],
+  вузол: ['node'],
+  вузли: ['nodes'],
+  звязати: ['link', 'connect'],
+  сторінка: ['page', 'web'],
+  сайт: ['site', 'web'],
+  веб: ['web'],
+  браузер: ['browser'],
+  знімок: ['screenshot', 'snapshot'],
+  трасування: ['trace'],
+  виклик: ['call'],
+  виклики: ['calls'],
+  звіт: ['report', 'summary'],
+  підсумок: ['summary', 'report'],
+  аналізувати: ['analyze'],
+  аналіз: ['analysis', 'analyze'],
+  сьогодні: ['today'],
+  щоденний: ['daily', 'today'],
 }
 
 const STOPWORDS = new Set(
@@ -147,11 +430,59 @@ function normalizeText(text: string): string {
   return text
     .toLowerCase()
     .replace(/ł/g, 'l')
+    .replace(/ß/g, 'ss')
+    .replace(/æ/g, 'ae')
+    .replace(/œ/g, 'oe')
+    .replace(/ø/g, 'o')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 }
+
+// Action intent groups in the six console languages. They are used only to
+// rank actions: when a query clearly asks for a status or a list, a sibling
+// such as *_checks or *_get is demoted instead of winning on shared words.
+const INTENT_TOKENS: Record<string, string[]> = {
+  read: ['show', 'display', 'print', 'pokaz', 'pokazac', 'wyswietl', 'wyswietlic', 'zeigen', 'anzeigen', 'afficher', 'montrer', 'mostrar', 'показати', 'вивести'],
+  status: ['status', 'state', 'stan', 'zustand', 'statut', 'etat', 'estado', 'статус', 'стан'],
+  check: ['check', 'checks', 'verify', 'sprawdz', 'sprawdzic', 'prufen', 'verifier', 'controler', 'comprobar', 'verificar', 'перевірити'],
+  list: ['list', 'enumerate', 'wylistuj', 'wypisz', 'lista', 'liste', 'auflisten', 'lister', 'listar', 'список'],
+  get: ['get', 'read', 'retrieve', 'inspect', 'view', 'odczytaj', 'czytaj', 'readme', 'lesen', 'abrufen', 'lire', 'obtenir', 'leer', 'obtener', 'прочитати', 'читати', 'отримати'],
+  set: ['set', 'save', 'store', 'write', 'create', 'add', 'make', 'insert', 'zapisz', 'dodaj', 'utworz', 'speichern', 'erstellen', 'schreiben', 'enregistrer', 'sauvegarder', 'creer', 'ajouter', 'ecrire', 'guardar', 'crear', 'anadir', 'agregar', 'escribir', 'зберегти', 'додати', 'створити', 'записати'],
+  update: ['edit', 'modify', 'update', 'replace', 'patch', 'zmien', 'edytuj', 'popraw', 'aktualizuj', 'bearbeiten', 'andern', 'aktualisieren', 'modifier', 'editer', 'actualizar', 'editar', 'редагувати', 'оновити', 'змінити'],
+  delete: ['delete', 'remove', 'drop', 'destroy', 'clear', 'erase', 'reset', 'usun', 'skasuj', 'wyczysc', 'loschen', 'entfernen', 'bereinigen', 'supprimer', 'effacer', 'enlever', 'eliminar', 'borrar', 'quitar', 'видалити', 'очистити', 'прибрати'],
+  search: ['search', 'find', 'query', 'lookup', 'grep', 'match', 'szukaj', 'znajdz', 'wyszukaj', 'przeszukaj', 'suchen', 'finden', 'durchsuchen', 'chercher', 'trouver', 'rechercher', 'buscar', 'encontrar', 'пошук', 'шукати', 'знайти'],
+  run: ['run', 'execute', 'exec', 'start', 'trigger', 'uruchom', 'wykonaj', 'ausfuhren', 'starten', 'executer', 'lancer', 'demarrer', 'ejecutar', 'lanzar', 'iniciar', 'запустити', 'виконати'],
+  deploy: ['deploy', 'release', 'publish', 'wdroz', 'wdrozenie', 'bereitstellen', 'veroffentlichen', 'ausrollen', 'deployer', 'publier', 'desplegar', 'publicar', 'розгорнути', 'опублікувати'],
+  test: ['test', 'tests', 'testy', 'testow', 'testowanie', 'suite', 'testen', 'tester', 'probar', 'prueba', 'pruebas', 'тест', 'тести'],
+}
+
+const ACTION_TOKEN_CANON = new Map<string, Set<string>>()
+for (const [canonical, tokens] of Object.entries(INTENT_TOKENS)) {
+  for (const token of tokens) {
+    const normalized = token.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    const set = ACTION_TOKEN_CANON.get(normalized) ?? new Set<string>()
+    set.add(canonical)
+    ACTION_TOKEN_CANON.set(normalized, set)
+  }
+}
+
+const INTENT_COMPAT: Record<string, Set<string>> = {
+  read: new Set(['list', 'get', 'search', 'status']),
+  status: new Set(['status']),
+  check: new Set(['check']),
+  list: new Set(['list']),
+  get: new Set(['get']),
+  search: new Set(['search']),
+  set: new Set(['set']),
+  update: new Set(['update']),
+  delete: new Set(['delete']),
+  run: new Set(['run']),
+  deploy: new Set(['run', 'deploy']),
+  test: new Set(['run', 'test']),
+}
+const READ_ACTIONS = new Set(['read', 'list', 'get', 'search', 'status', 'check'])
 
 function rawTokens(text: string): string[] {
   return normalizeText(text).split(/\s+/).filter(Boolean)
@@ -188,7 +519,51 @@ interface QueryTerm {
   expansions: string[]
 }
 
-function parseQuery(query: string): { terms: QueryTerm[]; normalized: string; expanded: string[] } {
+function actionCanonOfToken(token: string): Set<string> {
+  return ACTION_TOKEN_CANON.get(token) ?? ACTION_TOKEN_CANON.get(stem(token)) ?? new Set<string>()
+}
+
+function toolFamilyAndAction(name: string): { family: string; action: Set<string> } {
+  const parts = name.toLowerCase().split('_')
+  const last = parts[parts.length - 1] ?? ''
+  const action = actionCanonOfToken(last)
+  if (action.size > 0 && parts.length > 1) {
+    return { family: parts.slice(0, -1).join('_'), action }
+  }
+  return { family: name.toLowerCase(), action: new Set<string>() }
+}
+
+function toolActionCanon(name: string): Set<string> {
+  return toolFamilyAndAction(name).action
+}
+
+function detectQueryIntents(terms: QueryTerm[]): { intents: Set<string>; primary: string | null } {
+  const ordered: string[] = []
+  let hasStatusNoun = false
+  const statusNouns = new Set(['status', 'state', 'stan', 'zustand', 'statut', 'etat', 'estado', 'статус', 'стан'])
+  for (const term of terms) {
+    for (const candidate of [term.raw, stem(term.raw)]) {
+      const canon = ACTION_TOKEN_CANON.get(candidate)
+      if (!canon) continue
+      for (const value of canon) {
+        if (!ordered.includes(value)) ordered.push(value)
+        if (value === 'status' && statusNouns.has(candidate)) hasStatusNoun = true
+      }
+    }
+  }
+  // Explicit status noun wins ("sprawdź status" asks for status, not checks);
+  // otherwise the first non-generic verb is the action ("add ... list" -> add).
+  const primary = hasStatusNoun ? 'status' : (ordered.find((value) => value !== 'read') ?? ordered[0] ?? null)
+  return { intents: new Set(ordered), primary }
+}
+
+function parseQuery(query: string): {
+  terms: QueryTerm[]
+  normalized: string
+  expanded: string[]
+  intents: Set<string>
+  primaryIntent: string | null
+} {
   const normalized = normalizeText(query)
   const terms: QueryTerm[] = []
   const expanded = new Set<string>()
@@ -198,7 +573,8 @@ function parseQuery(query: string): { terms: QueryTerm[]; normalized: string; ex
     terms.push({ raw, expansions })
     for (const value of expansions) expanded.add(value)
   }
-  return { terms, normalized, expanded: [...expanded].sort() }
+  const detected = detectQueryIntents(terms)
+  return { terms, normalized, expanded: [...expanded].sort(), intents: detected.intents, primaryIntent: detected.primary }
 }
 
 interface IndexedTool {
@@ -251,18 +627,27 @@ function buildIdf(tools: IndexedTool[]): Map<string, number> {
   return out
 }
 
-function scoreTool(tool: IndexedTool, query: { terms: QueryTerm[]; normalized: string }, idf: Map<string, number>): { score: number; matched: number } {
+function scoreTool(
+  tool: IndexedTool,
+  query: { terms: QueryTerm[]; normalized: string; intents?: Set<string>; primaryIntent?: string | null },
+  idf: Map<string, number>,
+  context: { familyMatchesIntent?: boolean } = {},
+): { score: number; matched: number } {
   let score = 0
   let matched = 0
   for (const term of query.terms) {
     let best = 0
+    let groupMatch = false
     for (const expanded of term.expansions) {
       const weight = idf.get(stem(expanded)) ?? 1
+      // R8b field weights: name > title > description > group > parameters.
+      // The group only refines a hit; it must not outrank the tool's own name.
+      if (fieldMatch(expanded, tool.groupTokens) > 0) groupMatch = true
       const raw =
-        fieldMatch(expanded, tool.nameTokens) * 14 +
+        fieldMatch(expanded, tool.nameTokens) * 16 +
         fieldMatch(expanded, tool.titleTokens) * 7 +
-        fieldMatch(expanded, tool.groupTokens) * 8 +
-        fieldMatch(expanded, tool.descTokens) * 2.5 +
+        fieldMatch(expanded, tool.descTokens) * 5 +
+        fieldMatch(expanded, tool.groupTokens) * 3.5 +
         fieldMatch(expanded, tool.paramTokens) * 1
       const scaled = raw * weight
       if (scaled > best) best = scaled
@@ -271,10 +656,37 @@ function scoreTool(tool: IndexedTool, query: { terms: QueryTerm[]; normalized: s
       matched += 1
       score += best
     }
+    // Group/profile awareness is additive: a query word that names the tool's
+    // group (e.g. "tasks") lifts the tool even when its name does not repeat it.
+    if (groupMatch) score += 6
   }
-  const compact = query.normalized.replace(/\s+/g, '')
-  if (compact && (compact === tool.entry.name.replace(/_/g, '') || query.normalized === tool.entry.name)) score += 60
   score += matched * 3
+
+  // Action intent: prefer the tool whose verb answers the question and demote
+  // near-duplicate siblings (e.g. pr_checks vs pr_status for "sprawdź status").
+  const primary = query.primaryIntent ?? null
+  const compatible = primary ? (INTENT_COMPAT[primary] ?? new Set([primary])) : null
+  const action = toolActionCanon(tool.entry.name)
+  if (primary && compatible && action.size > 0) {
+    let agrees = false
+    for (const value of action) if (compatible.has(value)) agrees = true
+    if (agrees) {
+      score *= 1.25
+    } else if (context.familyMatchesIntent) {
+      const toolIsRead = [...action].some((value) => READ_ACTIONS.has(value))
+      const primaryIsRead = READ_ACTIONS.has(primary)
+      score *= primaryIsRead && toolIsRead ? 0.8 : 0.7
+    }
+  }
+
+  // Literal tool name in the query is the strongest signal.
+  const namePhrase = tool.entry.name.toLowerCase().replace(/_/g, ' ')
+  if (query.normalized === namePhrase) score += 140
+  else if (` ${query.normalized} `.includes(` ${namePhrase} `)) score += 100
+  else {
+    const compact = query.normalized.replace(/\s+/g, '')
+    if (compact && (compact === tool.entry.name.replace(/_/g, '') || query.normalized === tool.entry.name)) score += 60
+  }
   return { score, matched }
 }
 
@@ -302,12 +714,28 @@ function schemaParams(schema?: Record<string, unknown>): { required: string[]; o
   }
 }
 
+function oneLinePurpose(entry: { title: string; description: string }): string {
+  const line = (entry.title || entry.description || '').replace(/\s+/g, ' ').trim()
+  return line.length > 100 ? `${line.slice(0, 97)}...` : line
+}
+
 function renderHit(
   tool: IndexedTool,
   input: { score: number; detail: ToolSearchDetail; approximate?: boolean },
 ): ToolSearchHit {
   const entry = tool.entry
   const params = schemaParams(entry.inputSchema)
+  if (input.detail === 'compact') {
+    // Compact hit budget: name, one-line purpose (title), group and relevance.
+    // `tool` stays as the compatibility alias used by gateway callers.
+    return {
+      name: entry.name,
+      title: oneLinePurpose(entry),
+      group: entry.group,
+      relevance: relevanceOf(input.score),
+      ...(input.approximate ? { approximate: true } : {}),
+    }
+  }
   const base: ToolSearchHit = {
     name: entry.name,
     tool: entry.name,
@@ -317,7 +745,6 @@ function renderHit(
     ...(input.approximate ? { approximate: true } : {}),
     ...(entry.bridgeServer ? { bridgeServer: entry.bridgeServer } : {}),
   }
-  if (input.detail === 'compact') return base
   const description =
     input.detail === 'names'
       ? entry.description.slice(0, 110)
@@ -457,8 +884,22 @@ export function searchToolCatalog(
   }
 
   const idf = buildIdf(candidates)
+  const familyActions = new Map<string, Set<string>>()
+  for (const candidate of candidates) {
+    const { family, action } = toolFamilyAndAction(candidate.entry.name)
+    if (action.size === 0) continue
+    const set = familyActions.get(family) ?? new Set<string>()
+    for (const value of action) set.add(value)
+    familyActions.set(family, set)
+  }
+  const compatible = query.primaryIntent ? (INTENT_COMPAT[query.primaryIntent] ?? new Set([query.primaryIntent])) : null
   const scored = candidates
-    .map((tool) => ({ tool, ...scoreTool(tool, query, idf) }))
+    .map((tool) => {
+      const { family } = toolFamilyAndAction(tool.entry.name)
+      const siblings = familyActions.get(family)
+      const familyMatchesIntent = Boolean(compatible && siblings && [...siblings].some((value) => compatible.has(value)))
+      return { tool, ...scoreTool(tool, query, idf, { familyMatchesIntent }) }
+    })
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score || a.tool.entry.name.localeCompare(b.tool.entry.name))
 
