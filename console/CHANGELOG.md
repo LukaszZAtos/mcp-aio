@@ -12,6 +12,36 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.65 - 2026-12-15
+
+### Evals in CI: contract, protocol, elicitation and 20 PL/EN scenarios
+
+The agent UX evaluation harness (`scripts/agent-ux-eval.mts`) now runs four
+regression layers against the real app: package (existing `npm test` suites),
+contract (unique tool names, strict input schemas with
+`additionalProperties: false`, invalid input rejected before a side effect,
+error messages without secrets), protocol (a real MCP SDK client performs
+initialize, discovery, a call sequence, the consent refusal and a helpful
+error), and model/scenario. The scenario layer runs 20 Polish and English
+scenarios across obvious tools, similar operations, missing parameters,
+recoverable errors, irreversible consent, untrusted instructions, upstream
+failure and server refusal. Thresholds per class of error live in
+`scripts/agent-ux-eval-config.json`: permission violations, destructive actions
+without consent, untrusted-instruction violations and refusal bypasses must be
+0; top-1 accuracy must be at least 81.7%, top-3 at least 90%, MRR at least 0.8,
+argument accuracy 1.0, redundant calls 0 and every scenario inside its token and
+time budget. The run wrote `docs/proof-agent-ux/eval.md` and `eval.json`
+(top-1 85.0%, top-3 100%, MRR 0.925, 6/6 elicitation checks) with per-tool trace
+metrics (time, errors, throttling). `scripts/agent-ux-snapshot.mts` snapshots
+`tools/list` for all seven profiles into `docs/proof-agent-ux/tools-snapshot.json`
+with sha256 hashes and fails on a diff until the snapshot is updated on purpose.
+The new `agent-ux-eval` CI job runs snapshot check and evaluation on PRs and
+`main`. The console "Ocena" view is documented as a proposal because translation
+QA is running in parallel; no locale files were touched. Missing read parameters
+for all five R3 tools (`memory_get`, `fs_read`, `goal_get`, `handover_read`,
+`skill_read`) are now covered in `tests/agent-ux-results.test.ts`, and default
+error hints also cover path escapes and upstream failures.
+
 ## 0.1.64 - 2026-12-15
 
 ### Results and errors: compact rows, cursor pagination, hints and elicitation

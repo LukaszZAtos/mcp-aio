@@ -495,6 +495,33 @@ function annotateSchemaConstraints(node: unknown): void {
   }
 }
 
+function makeObjectSchemasStrict(node: unknown): void {
+  if (!node || typeof node !== 'object') return
+  const record = node as Record<string, unknown>
+  if (
+    record.type === 'object' &&
+    record.properties &&
+    typeof record.properties === 'object' &&
+    !Array.isArray(record.properties) &&
+    record.additionalProperties === undefined
+  ) {
+    record.additionalProperties = false
+  }
+  for (const key of ['properties', 'patternProperties', '$defs', 'definitions']) {
+    const group = record[key]
+    if (group && typeof group === 'object' && !Array.isArray(group)) {
+      for (const child of Object.values(group as Record<string, unknown>)) makeObjectSchemasStrict(child)
+    }
+  }
+  for (const key of ['items', 'additionalProperties', 'not', 'if', 'then', 'else', 'contains']) {
+    makeObjectSchemasStrict(record[key])
+  }
+  for (const key of ['anyOf', 'oneOf', 'allOf', 'prefixItems']) {
+    const list = record[key]
+    if (Array.isArray(list)) list.forEach((entry) => makeObjectSchemasStrict(entry))
+  }
+}
+
 function annotatedJsonSchema(
   schema: z.ZodTypeAny,
   io: 'input' | 'output',
@@ -701,6 +728,8 @@ function installPolicyGuardAndFilter(
       const decorate = (json: Record<string, unknown>) => {
         // R2: fold optional/excess parameters into `options` for every caller.
         const folded = foldToolInputSchema(json)
+        // R4 contract: an advertised object input schema closes unknown keys.
+        makeObjectSchemasStrict(folded)
         // Roadmap P8: the routing header is a property of the advertised schema.
         // A 2025 caller never sees it, and a declaration the spec would reject is
         // dropped here, before `tools/list` could carry it.
@@ -825,11 +854,13 @@ function installPolicyGuardAndFilter(
         ...(icons ? { icons } : {}),
         ...(effectiveOutputSchema ? { outputSchema: effectiveOutputSchema } : {}),
       }
+      const catalogInputSchema = toSafeJsonSchema(cfg.inputSchema)
+      if (catalogInputSchema) makeObjectSchemasStrict(catalogInputSchema)
       catalogEntry = {
         name,
         title,
         description: effectiveDescription,
-        inputSchema: toSafeJsonSchema(cfg.inputSchema),
+        inputSchema: catalogInputSchema,
         outputSchema: toSafeJsonSchema(effectiveOutputSchema),
         ...(icons ? { icons } : {}),
         group,

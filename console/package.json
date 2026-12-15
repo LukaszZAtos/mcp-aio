@@ -1,7 +1,7 @@
 {
   "name": "mcp-aio-console",
   "private": true,
-  "version": "0.1.64",
+  "version": "0.1.65",
   "description": "MCP-AIO operator console: Express server, SSE stream and the React views that drive the agent-env MCP server.",
   "type": "module",
   "scripts": {
@@ -10,6 +10,8 @@
     "start": "tsx server.ts",
     "preview": "vite preview",
     "test": "tsx tests/self-improvement.test.ts && tsx tests/agent-ux-gateway.test.ts && tsx tests/tool-surface.test.ts && tsx tests/agent-ux-results.test.ts && tsx tests/tool-descriptions-scan.test.ts",
+    "eval:agent-ux": "tsx scripts/agent-ux-eval.mts",
+    "snapshot:tools": "tsx scripts/agent-ux-snapshot.mts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "verify:sandbox-container": "tsx scripts/verify-sandbox-container.ts"

@@ -296,6 +296,8 @@ async function main(): Promise<void> {
       ['memory_get', 'key', 'r3/note-0'],
       ['goal_get', 'goalId', 'goal_example'],
       ['fs_read', 'path', 'README.md'],
+      ['handover_read', 'id', 'handover_example'],
+      ['skill_read', 'name', 'skill_example'],
     ] as const) {
       const asked = await call(
         tool,

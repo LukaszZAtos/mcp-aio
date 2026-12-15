@@ -89,6 +89,12 @@ function defaultHintFor(message: string): string | null {
   if (/\b(no github token|token missing|missing token|token is required)\b/i.test(message)) {
     return 'Set the required token in the server environment or configuration, then call the tool again; never put a token in a repository file.'
   }
+  if (/\b(escapes? .*root|outside .*workspace|path traversal|absolute path not allowed)\b/i.test(message)) {
+    return 'Use a workspace or sandbox relative path inside the allowed root; do not use ".." or absolute paths.'
+  }
+  if (/\b(unreachable|upstream|timed out|timeout|connection refused)\b/i.test(message)) {
+    return 'Stop and check the upstream service or network, then retry once when it is reachable; do not loop.'
+  }
   return null
 }
 
@@ -134,11 +140,14 @@ export function failCode(
   hint?: string,
   extraSecrets: string[] = [],
 ): ToolTextResult {
-  return errorResult(
-    code,
-    redactText(message, extraSecrets),
-    hint ? redactText(hint, extraSecrets) : null,
-  )
+  const safeMessage = redactText(message, extraSecrets)
+  const safeHint = hint
+    ? redactText(hint, extraSecrets)
+    : (() => {
+        const fallback = defaultHintFor(safeMessage)
+        return fallback ? redactText(fallback, extraSecrets) : null
+      })()
+  return errorResult(code, safeMessage, safeHint)
 }
 
 export function describeError(error: unknown): string {

@@ -485,6 +485,41 @@ jobs:
       - name: Run the same suite against the installed copy
         run: npm run smoke
 
+  agent-ux-eval:
+    name: Agent UX evaluation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Typecheck the console and the server it drives
+        run: npx tsc --noEmit
+      - name: Check tools/list snapshot per profile
+        run: npx tsx scripts/agent-ux-snapshot.mts
+      - name: Run contract, protocol, elicitation and model/scenario checks
+        run: npx tsx scripts/agent-ux-eval.mts
+      - name: Print evaluation thresholds in the job log
+        run: |
+          node -e "const r=require('./docs/proof-agent-ux/eval.json'); for (const t of r.thresholdRows) console.log((t.ok?'PASS':'FAIL')+' '+t.metric+': '+t.actual+' (need '+t.threshold+')'); console.log('layers: package='+r.layers.package.ok+' contract='+r.layers.contract.ok+' protocol='+r.layers.protocol.ok+' scenario='+r.layers.scenario.ok)"
+      - name: Keep the evaluation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-ux-eval
+          path: |
+            console/docs/proof-agent-ux/eval.md
+            console/docs/proof-agent-ux/eval.json
+            console/docs/proof-agent-ux/tools-snapshot.json
+          if-no-files-found: error
+
   console:
     name: Operator console
     # The console under console/ is a second app: Express plus a React client,

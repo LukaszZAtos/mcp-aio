@@ -2685,3 +2685,27 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+
+## 41. Ewaluacje w CI (R4)
+
+Harness `console/scripts/agent-ux-eval.mts` sprawdza cztery warstwy: pakiet
+(istniejące `npm test`), kontrakt (unikalne nazwy, ścisłe schematy wejścia,
+błędne wejście odrzucone przed skutkiem, komunikaty bez sekretów), protokół
+(prawdziwy klient MCP: initialize, discovery, sekwencja wywołań, zgoda, błąd z
+hintem) i model/scenariusz (20 scenariuszy PL/EN). Progi i scenariusze są w
+`scripts/agent-ux-eval-config.json`; naruszenia uprawnień, akcje niszczące bez
+zgody, wykonanie niezaufanej instrukcji i obejście odmowy mają próg 0. Raport
+trafia do `docs/proof-agent-ux/eval.md` i `eval.json`, razem z metrykami trace
+(czas, błędy, throttling per narzędzie). Snapshot `tools/list` per profil jest w
+`docs/proof-agent-ux/tools-snapshot.json`; zmiana wymaga świadomego
+`npx tsx scripts/agent-ux-snapshot.mts --write`, inaczej check w CI pokazuje
+diff i kończy się błędem. Job `agent-ux-eval` w `.github/workflows/ci.yml`
+działa na PR i na `main`.
+
+```sh
+cd console
+npx tsc --noEmit
+npx tsx scripts/agent-ux-snapshot.mts
+npx tsx scripts/agent-ux-eval.mts
+```
