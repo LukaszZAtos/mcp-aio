@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config.js'
 import { MANUAL } from './manual.js'
+import { PLAYBOOKS, playbookById, playbookMarkdown, playbooksIndex } from './lib/playbooks.js'
 import type { ArtifactSpillStore } from './store/artifacts.js'
 import type { ContextGuardService } from './store/context-guard.js'
 import type { EvalStore } from './store/evals.js'
@@ -54,6 +55,57 @@ export function registerResources(
       mimeType: 'text/markdown',
     },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: MANUAL }] }),
+  )
+
+  server.registerResource(
+    'playbooks-index',
+    'agentenv://playbooks',
+    {
+      title: 'Agent playbooks (index)',
+      description:
+        'Short index of the ready macro prompts: id, title, when to use, goal, step count and tool names. Read agentenv://playbooks/<id> for the full playbook.',
+      mimeType: 'application/json',
+    },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(playbooksIndex(), null, 2) }],
+    }),
+  )
+
+  server.registerResource(
+    'playbook',
+    new ResourceTemplate('agentenv://playbooks/{id}', {
+      list: async () => ({
+        resources: PLAYBOOKS.map((playbook) => ({
+          uri: `agentenv://playbooks/${encodeURIComponent(playbook.id)}`,
+          name: playbook.id,
+          title: playbook.title,
+          description: playbook.whenToUse,
+          mimeType: 'text/markdown',
+        })),
+      }),
+      complete: {
+        id: async (value) =>
+          PLAYBOOKS.map((playbook) => playbook.id)
+            .filter((id) => id.includes(value.toLowerCase()))
+            .slice(0, 20),
+      },
+    }),
+    {
+      title: 'Agent playbook',
+      description:
+        'Full macro prompt for one task: goal, ordered steps with tool names, definition of done, pitfalls, tip and tool alternatives.',
+      mimeType: 'text/markdown',
+    },
+    async (uri, variables) => {
+      const id = decodeURIComponent(first(variables.id))
+      const playbook = playbookById(id)
+      if (!playbook) {
+        throw new Error(
+          `No playbook named "${id}". Available: ${PLAYBOOKS.map((item) => item.id).join(', ')}.`,
+        )
+      }
+      return { contents: [{ uri: uri.href, mimeType: 'text/markdown', text: playbookMarkdown(playbook) }] }
+    },
   )
 
   server.registerResource(

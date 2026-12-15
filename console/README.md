@@ -22,6 +22,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 9. [REST API & SSE Streaming Overview](#9-rest-api--sse-streaming-overview)
 10. [Repository Directory Structure](#10-repository-directory-structure)
 11. [Automated Tests & Verification](#11-automated-tests--verification)
+12. [Agent Playbooks](#12-agent-playbooks)
 
 ---
 
@@ -375,3 +376,47 @@ What the suite therefore does not prove, and what stays a manual check:
 - a real reply from OpenAI, Anthropic, Gemini, Ollama or another provider — the model-backed runner, reflections and semantic embeddings stay off until a key is set, and the console reports them as “not configured” instead of failing;
 - a real Cloudflare Pages deploy or DNS change — those need `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
 - a real Docker container for `app_*` — that needs a running Docker daemon.
+
+---
+
+## 12. Agent Playbooks
+
+The MCP server ships ready-made macro prompts ("playbooks") for common tasks,
+so an agent knows which tools to call and in what order. The start
+instructions (`server/discover` / `initialize`) carry only the short title list
+with resource URIs — the full body is read on demand, which keeps the context
+small.
+
+- `first-run` — **Pierwsze uruchomienie**: orient with `env_overview`,
+  `env_check`, `fs_list`, `knowledge_context`, then plan with `task_add` and
+  finish with `handover_save`.
+- `fix-test` — **Napraw test**: `test_detect`, `test_run`, `test_failures`,
+  `fs_grep`, `fs_read`, `fs_edit`, `test_rerun_failed`, `test_run`.
+- `research-rag` — **Research z RAG**: `rag_collections`,
+  `rag_index_workspace`, `rag_search`, `fs_read`, `web_fetch`,
+  `mcp_booster_scan_injection`, `memory_set`.
+- `deploy` — **Deploy**: `deploy_plan`, `git_status`, `git_diff`, `deploy_run`
+  with `confirm: true` and `planId`, `deploy_status`.
+- `triage-pr-issue` — **Triage PR/issue**: `git_status`, `git_diff`,
+  `pr_prepare`, `pr_status`, `pr_checks`, `test_run`, `task_add`.
+- `security-owasp` — **Audyt bezpieczeństwa/OWASP**: `policy_status`,
+  `sandbox_policy`, `secret_list`, `fs_grep`, `mcp_booster_scan_injection`,
+  `audit_bundle`, `audit_verify`, `memory_set`.
+
+Each playbook states the goal, 3–8 ordered steps with tool names, the
+definition of done, common pitfalls, one tip and which tool replaces which
+(for example `tool_search` before `tool_dispatch`, or `fs_edit` instead of
+`fs_write`).
+
+Read them on demand:
+
+- `agentenv://playbooks` — JSON index (id, title, goal, step count, tool names).
+- `agentenv://playbooks/<id>` — full Markdown playbook, e.g.
+  `agentenv://playbooks/fix-test`.
+- `agentenv://manual` — the manual section "Playbooks (start here for common
+  tasks)".
+
+Tests: `tests/playbooks.test.ts` (part of `npm test`) verifies that at least
+six playbooks exist, every mentioned tool name resolves to `TOOL_GROUPS`, the
+start instructions stay within a token budget, and a real MCP client reads the
+index and every playbook. Full guide: [docs/playbooks.md](docs/playbooks.md).

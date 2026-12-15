@@ -1,8 +1,11 @@
+import { PLAYBOOK_TITLES_LINE } from './lib/playbooks.js'
+
 export const MANUAL_SUMMARY = [
   'You are connected to MCP-AIO, an all-in-one persistent agent environment.',
   'Call env_overview or knowledge_context first to orient yourself across workspace files, memory notes, skills, tasks, RAG collections, workflows, and inference providers.',
   'Use fs_list / fs_grep before reading large files, prefer fs_edit for targeted edits, keep secrets in SecretStore ({{secret:name}}), and respect Policy Gate approvals for high-risk mutations.',
   'On the gateway profile, call tool_search first (it accepts Polish or English), then tool_dispatch with the exact name and arguments; use detail="full" for schemas and code_mode_exec for multi-step chains.',
+  PLAYBOOK_TITLES_LINE,
 ].join(' ')
 
 export const MANUAL = `# MCP-AIO Operator & Agent Manual
@@ -14,6 +17,20 @@ export const MANUAL = `# MCP-AIO Operator & Agent Manual
 4. **Governance & Policy Gate**: High-risk actions (\`sandbox_exec\`, mutating \`http_request\`, \`git_commit\`, SQL writes, cron jobs, external MCP bridge calls, Cloudflare Pages deploys) may require operator approval bound to the canonical parameter SHA-256 hash.
 5. **Secrets**: Store credentials with \`secret_set\` and reference them via \`{{secret:name}}\` so secrets never leak into logs or transcripts.
 6. **Handovers & Traces**: Record off-tool milestones with \`trace_record\`, diagnose bottlenecks with \`trace_analyze\`, and finish sessions with \`handover_save\`.
+
+## Playbooks (start here for common tasks)
+The start instructions carry only the short title list. The full macro prompt is one resource read away, so the whole set never fills the context.
+
+1. **first-run - First run**: orient in a new environment, write a plan, save what matters.
+2. **fix-test - Fix a failing test**: detect the runner, run, read failures, edit, rerun only the failures, confirm green.
+3. **research-rag - Research with RAG**: collections, index, search, verify citations, scan fetched text, save findings.
+4. **deploy - Deploy**: \`deploy_plan\`, clean tree, \`deploy_run\` with confirm and planId, \`deploy_status\`.
+5. **triage-pr-issue - Triage PR/issue**: branch state, \`pr_prepare\`, \`pr_status\`, \`pr_checks\`, local test, next step.
+6. **security-owasp - Security / OWASP audit**: \`policy_status\`, \`sandbox_policy\`, \`secret_list\`, \`fs_grep\`, injection scan, \`audit_bundle\`, \`audit_verify\`, report.
+
+- Index (titles, goals, tool names): resource \`agentenv://playbooks\`.
+- Full playbook: resource \`agentenv://playbooks/{id}\` (for example \`agentenv://playbooks/fix-test\`).
+- Each playbook states the goal, 3-8 ordered steps with tool names, the definition of done, common pitfalls, one tip, and which tool to use instead of which.
 
 ## Gateway profile (3 meta-tools)
 1. **Search first.** Call \`tool_search({ query: "save a memory note", detail: "summary" })\` to get the exact tool name, group and required parameters (Polish queries work too). Use \`detail: "full"\` when you need the complete \`inputSchema\` or \`outputSchema\`.
