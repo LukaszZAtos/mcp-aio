@@ -1020,7 +1020,10 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
                           {action}
                         </span>
                       </div>
-                      <p className="text-xs text-muted-ink truncate mt-0.5 font-mono tabular-nums">
+                      <p
+                        title={`${grp} · ~${tool.estimatedSchemaTokens ?? 0} tok${tool.isHealed ? ' · WHEN/PARAMS/RECOVERY' : ''}${tool.stats ? __t('0-wyw-1-ms-fi7i41', { 0: tool.stats.calls, 1: tool.stats.p50Ms }) : ''}`}
+                        className="text-xs text-muted-ink truncate mt-0.5 font-mono tabular-nums"
+                      >
                         {grp} · ~{tool.estimatedSchemaTokens ?? 0} tok
                         {tool.isHealed ? ' · WHEN/PARAMS/RECOVERY' : ''}
                         {tool.stats ? __t('0-wyw-1-ms-fi7i41', { 0: tool.stats.calls, 1: tool.stats.p50Ms }) : ''}

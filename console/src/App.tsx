@@ -755,9 +755,9 @@ export default function App() {
             aria-haspopup="dialog"
             className="flex w-full cursor-pointer items-center justify-between gap-2 border-2 border-ph px-2 py-1.5 uppercase text-ph hover:bg-ph hover:text-ph-ink hover:[text-shadow:none]"
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('app.themeButton', { theme: themeName(theme) })}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{t('app.themeButton', { theme: themeName(theme) })}</span>
             </span>
             <span aria-hidden="true">›</span>
           </button>
@@ -778,21 +778,21 @@ export default function App() {
             <span aria-hidden="true">›</span>
           </button>
 
-          <div className="flex items-center justify-between gap-2 border-t border-ph-faint pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ph-faint pt-2">
             <button
               type="button"
               onClick={cyclePhosphor}
               title={t('app.phosphorTitle')}
-              className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-2 py-1.5 uppercase text-ph-dim hover:border-ph hover:text-ph"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-2 border-ph-faint px-2 py-1.5 uppercase text-ph-dim hover:border-ph hover:text-ph"
             >
               <span aria-hidden="true">◉</span>
-              <span>{t('app.phosphorButton', { colour: phosphor })}</span>
+              <span className="min-w-0">{t('app.phosphorButton', { colour: phosphor })}</span>
             </button>
 
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex cursor-pointer items-center gap-1.5 border-2 border-ph-faint px-2 py-1.5 text-ph-dim hover:border-ph hover:text-ph"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-2 border-ph-faint px-2 py-1.5 text-ph-dim hover:border-ph hover:text-ph"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>{t('app.logout')}</span>
@@ -806,7 +806,7 @@ export default function App() {
         {/* 1-row Top Bar: Breadcrumb + 1 Contextual Primary Action */}
         <header className="route-header flex h-14 shrink-0 items-center justify-between gap-4 border-b-2 border-ph-faint bg-glass-2/70 px-4 sm:px-6">
           <span className="route-scanlines" aria-hidden="true" />
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -816,13 +816,18 @@ export default function App() {
               <Menu className="h-4 w-4" />
             </button>
             <div className="flex min-w-0 items-center gap-2 text-body">
-              <span className="hidden shrink-0 text-ph-dim sm:inline">MCP-AIO</span>
-              <span className="hidden shrink-0 text-ph-faint sm:inline" aria-hidden="true">/</span>
-              <h1 className="shrink-0 whitespace-nowrap text-h1 uppercase tracking-wide">{t(currentNav.labelKey)}</h1>
+              <span className="hidden shrink-0 text-ph-dim xl:inline">MCP-AIO</span>
+              <span className="hidden shrink-0 text-ph-faint xl:inline" aria-hidden="true">/</span>
+              <h1
+                title={t(currentNav.labelKey)}
+                className="min-w-0 truncate whitespace-nowrap text-h1 uppercase tracking-wide"
+              >
+                {t(currentNav.labelKey)}
+              </h1>
               <span className="leader hidden sm:block" aria-hidden="true" />
               {/* One search for the lists and tables of the current route. Esc
                   clears it, and a cleared box leaves no `q=` in the URL. */}
-              <div className="relative hidden shrink-0 items-center md:flex">
+              <div className="relative hidden shrink-0 items-center xl:flex">
                 <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-ph-dim" aria-hidden="true" />
                 <input
                   type="search"

@@ -321,8 +321,8 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-surface border border-line rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
+      <div className="bg-surface border border-line rounded-lg p-5 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-accent text-on-accent flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" />
@@ -550,8 +550,8 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             <div className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 flex flex-col space-y-4">
               {selectedPattern ? (
                 <>
-                  <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
+                    <div className="min-w-0 flex-1">
                       <div className="text-xs font-mono text-accent">
                         <span>{selectedPattern.proposedMacro.macroName}</span>
                         <span aria-hidden="true"> · </span>

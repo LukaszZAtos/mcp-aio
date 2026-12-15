@@ -347,25 +347,25 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           {/* Executive Summary KPI Bar */}
           <div className="grid grid-cols-2 gap-x-3 rounded-md border border-line bg-raised px-2 text-micro leading-[14px]">
             <div className="flex min-w-0 items-baseline gap-1">
-              <span className="truncate text-micro text-muted-ink">{__t('srednia-redukcja-tokenow-3lkady')}</span>
+              <span title={__t('srednia-redukcja-tokenow-3lkady')} className="truncate text-micro text-muted-ink">{__t('srednia-redukcja-tokenow-3lkady')}</span>
               <span className="shrink-0 text-micro font-bold font-mono tabular-nums text-ok">
                 -{execSummary.teamSummary.avgTokenReductionPct}%
               </span>
             </div>
             <div className="flex min-w-0 items-baseline gap-1">
-              <span className="truncate text-micro text-muted-ink">{__t('srednia-redukcja-latencji-ozt6n5')}</span>
+              <span title={__t('srednia-redukcja-latencji-ozt6n5')} className="truncate text-micro text-muted-ink">{__t('srednia-redukcja-latencji-ozt6n5')}</span>
               <span className="shrink-0 text-micro font-bold font-mono tabular-nums text-ok">
                 -{execSummary.teamSummary.avgLatencyReductionPct}%
               </span>
             </div>
             <div className="flex min-w-0 items-baseline gap-1">
-              <span className="truncate text-micro text-muted-ink">{__t('wzrost-skutecznosci-success-lift-44qg9s')}</span>
+              <span title={__t('wzrost-skutecznosci-success-lift-44qg9s')} className="truncate text-micro text-muted-ink">{__t('wzrost-skutecznosci-success-lift-44qg9s')}</span>
               <span className="shrink-0 text-micro font-bold font-mono tabular-nums text-accent">
                 +{execSummary.teamSummary.avgSuccessRateLiftPct}%
               </span>
             </div>
             <div className="flex min-w-0 items-baseline gap-1">
-              <span className="truncate text-micro text-muted-ink">{__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')}</span>
+              <span title={__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')} className="truncate text-micro text-muted-ink">{__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')}</span>
               <span className="shrink-0 text-micro font-bold font-mono tabular-nums text-ink">
                 {execSummary.teamSummary.estimatedTeamTokensSavedPer100Runs.toLocaleString('pl-PL')} tok
               </span>

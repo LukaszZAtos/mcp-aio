@@ -5,12 +5,17 @@
  * this machine has no Chromium libraries, so the numbers that matter live in CI.
  * This script boots the built console on a free port with an `AGENT_ENV_HOME`
  * outside the repository, signs in with the UI token, walks every navigation
- * section at 375, 768, 1440 and 2560 pixels in English and Polish, and records:
+ * section at 375, 768, 1024 and 1440 pixels in all six languages, and records:
  *
  *   - `document.documentElement.scrollWidth - window.innerWidth` per section,
  *   - the widest element that crosses the right edge, with a CSS path,
  *   - a screenshot per section, language and width,
- *   - the Polish letters and Polish-only words still visible in English.
+ *   - the Polish letters and Polish-only words still visible in English,
+ *   - layout defects the eye sees and the old overflow check missed: visible
+ *     controls that overlap, localized headings/labels/buttons clipped with an
+ *     ellipsis while the English text fits and there is no `title`, and
+ *     sidebar/header controls that change height or wrap lines compared with
+ *     English.
  *
  *   npx tsx scripts/i18n-widths.mts
  *   npx tsx scripts/i18n-widths.mts --widths=375,1440 --langs=en --routes=dojo,graph
@@ -79,7 +84,7 @@ const ROUTES: Route[] = [
   { id: 'knowledge-vault', file: 'src/views/CostAttributionVaultView.tsx' },
 ]
 
-const ALL_WIDTHS = [375, 768, 1440, 2560] as const
+const ALL_WIDTHS = [375, 768, 1024, 1440] as const
 const ALL_LANGS = ['en', 'pl', 'de', 'es', 'uk', 'fr'] as const
 
 const LETTERS = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g
@@ -176,7 +181,137 @@ interface Measurement {
   polishWords: number
   polishSample: string
   shot: string
+  layoutIssues: string[]
 }
+
+interface QaControl {
+  path: string
+  text: string
+  h: number
+  lines: number
+  clipX: boolean
+  clipY: boolean
+  chrome: boolean
+}
+
+interface QaLabel {
+  path: string
+  text: string
+  clipped: boolean
+  hasTitle: boolean
+}
+
+interface QaView {
+  controls: QaControl[]
+  labels: QaLabel[]
+  overlaps: Array<{ a: string; b: string }>
+}
+
+const QA_SOURCE = `(() => {
+  const visible = (el) => {
+    if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false
+    const r = el.getBoundingClientRect()
+    // Off-screen elements (the closed mobile drawer sits at a negative x) are
+    // not on screen; a 1px border sliver does not count.
+    if (r.width <= 0 || r.height <= 0 || r.right <= 1 || r.left < -1 || r.left >= window.innerWidth) return false
+    // Below the desktop breakpoint the navigation lives in a closed drawer.
+    if (window.innerWidth < 1024 && el.closest('aside')) return false
+    return true
+  }
+  // The rectangle a person actually sees: the element box cut by every
+  // ancestor that scrolls or clips. A nav button scrolled behind the sidebar
+  // footer is clipped by the nav, so it does not count as an overlap.
+  const shownRect = (el) => {
+    const r = el.getBoundingClientRect()
+    let left = r.left, top = r.top, right = r.right, bottom = r.bottom
+    let n = el.parentElement
+    while (n && n !== document.documentElement) {
+      const s = getComputedStyle(n)
+      const nr = n.getBoundingClientRect()
+      const cx = s.overflowX !== 'visible'
+      const cy = s.overflowY !== 'visible'
+      if (cx) { left = Math.max(left, nr.left); right = Math.min(right, nr.right) }
+      if (cy) { top = Math.max(top, nr.top); bottom = Math.min(bottom, nr.bottom) }
+      n = n.parentElement
+    }
+    return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
+  }
+  const pathOf = (el) => {
+    const parts = []
+    let n = el
+    while (n && n !== document.body && parts.length < 8) {
+      const p = n.parentElement
+      if (!p) break
+      parts.unshift(Array.prototype.indexOf.call(p.children, n))
+      n = p
+    }
+    return parts.join('.')
+  }
+  const textOf = (el) => (el.innerText || el.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim()
+  const textLines = (el) => {
+    const range = document.createRange()
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let lines = 0, lastTop = -999
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      if (!node.textContent || !node.textContent.trim()) continue
+      range.selectNodeContents(node)
+      for (const rect of Array.from(range.getClientRects())) {
+        if (rect.width < 1 || rect.height < 1) continue
+        if (Math.abs(rect.top - lastTop) > 4) { lines += 1; lastTop = rect.top }
+      }
+    }
+    return lines
+  }
+  const controls = []
+  const controlEls = Array.from(document.body.querySelectorAll('button,a,input,select,textarea,[role="button"],[role="tab"],[role="radio"]'))
+    .filter((el) => !el.closest('svg') && visible(el))
+    .filter((el) => shownRect(el).width > 0 && shownRect(el).height > 0)
+  for (const el of controlEls) {
+    const s = getComputedStyle(el)
+    const r = el.getBoundingClientRect()
+    const tag = el.tagName.toLowerCase()
+    const isInput = tag === 'input' || tag === 'textarea' || tag === 'select'
+    controls.push({
+      path: pathOf(el),
+      text: isInput ? (el.getAttribute('aria-label') || el.getAttribute('placeholder') || '') : textOf(el).slice(0, 70),
+      h: Math.round(r.height),
+      lines: isInput ? 1 : textLines(el),
+      clipX: el.scrollWidth - el.clientWidth > 1 && (s.overflowX === 'hidden' || s.overflowX === 'clip'),
+      clipY: el.scrollHeight - el.clientHeight > 1 && (s.overflowY === 'hidden' || s.overflowY === 'clip'),
+      chrome: Boolean(el.closest('aside, header')),
+    })
+  }
+  const overlaps = []
+  const rects = controlEls.map((el) => shownRect(el))
+  for (let i = 0; i < controlEls.length; i++) {
+    const a = controlEls[i], ra = rects[i]
+    for (let j = i + 1; j < controlEls.length; j++) {
+      const b = controlEls[j], rb = rects[j]
+      if (a.contains(b) || b.contains(a)) continue
+      const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
+      const iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
+      if (ix > 3 && iy > 3) overlaps.push({ a: pathOf(a) + ' [' + textOf(a).slice(0, 40) + ']', b: pathOf(b) + ' [' + textOf(b).slice(0, 40) + ']' })
+    }
+  }
+  const labels = []
+  for (const el of Array.from(document.body.querySelectorAll('h1,h2,h3,h4,label,th,td,p,span,button,a,strong,div,li,summary'))) {
+    if (el.closest('svg,script,style,noscript,template,[data-i18n-skip]')) continue
+    if (!visible(el)) continue
+    const s = getComputedStyle(el)
+    const text = textOf(el)
+    if (!text) continue
+    const clipped = s.textOverflow === 'ellipsis' && (s.overflowX === 'hidden' || s.overflowX === 'clip') && el.scrollWidth - el.clientWidth > 1
+    let hasTitle = false
+    let n = el
+    for (let hops = 0; n && hops < 4; hops += 1) {
+      if (n.hasAttribute && n.hasAttribute('title')) { hasTitle = true; break }
+      n = n.parentElement
+    }
+    labels.push({ path: pathOf(el), text: text.slice(0, 80), clipped, hasTitle })
+  }
+  return { controls, labels, overlaps }
+})()`
 
 function pickStrings(flag: string, fallback: readonly string[]): string[] {
   const arg = process.argv.find((value) => value.startsWith(flag))
@@ -405,7 +540,7 @@ function renderTable(rows: Measurement[], notes: string[]): string {
   const lines: string[] = []
   lines.push('# Console widths, measured in Chromium', '')
   lines.push(
-    'Every navigation section of the operator console, at four widths and in five',
+    'Every navigation section of the operator console, at four widths and in six',
     'languages, rendered in real Chromium. The run boots the built console on a free',
     'port with an `AGENT_ENV_HOME` outside the repository and signs in with the UI',
     'token. It repeats with:',
@@ -447,6 +582,26 @@ function renderTable(rows: Measurement[], notes: string[]): string {
     }
     lines.push('')
   }
+  const layoutRows = rows.filter((row) => row.layoutIssues.length > 0)
+  lines.push('## Layout QA', '')
+  lines.push(
+    'Each view is also checked against English for three defects: two visible',
+    'controls overlapping, a localized label or heading cut with an ellipsis where',
+    'the English text fits (and no `title` tooltip exists), and a sidebar or header',
+    'control that grows in height because the translation wraps to more lines.',
+    'Overlap uses the rectangle cut by clipping ancestors, so a nav item scrolled',
+    'behind the sidebar footer does not count.',
+    '',
+  )
+  if (layoutRows.length === 0) {
+    lines.push('None. No overlap, no language-specific ellipsis clip, no chrome height growth.', '')
+  } else {
+    lines.push('| Route | Width | Language | Finding |', '| --- | ---: | --- | --- |')
+    for (const row of layoutRows) {
+      for (const issue of row.layoutIssues) lines.push(`| \`${row.route}\` | ${row.width} | ${row.lang} | ${issue.replace(/\|/g, '\\|')} |`)
+    }
+    lines.push('')
+  }
   lines.push('Screenshots: `docs/proof-i18n/shots/<route>-<lang>-<width>.png`.', '')
   return lines.join('\n')
 }
@@ -466,6 +621,9 @@ async function main(): Promise<void> {
   let browser: Browser | null = null
   const rows: Measurement[] = []
   const notes: string[] = []
+  // English is the layout baseline for the other five languages. Each entry
+  // holds the controls and ellipsis candidates of one route and width.
+  const baseline = new Map<string, QaView>()
 
   try {
     const tsx = process.platform === 'win32' ? 'tsx.cmd' : 'tsx'
@@ -534,6 +692,41 @@ async function main(): Promise<void> {
           await page.waitForTimeout(180)
 
           const measured = (await page.evaluate(MEASURE_SOURCE)) as PageMeasurement
+          const qa = (await page.evaluate(QA_SOURCE)) as QaView
+          const layoutIssues: string[] = []
+          const key = `${route.id}:${width}`
+          if (lang === 'en') baseline.set(key, qa)
+          else {
+            const en = baseline.get(key)
+            if (en) {
+              const enControl = new Map(en.controls.map((c) => [c.path, c]))
+              const enLabel = new Map(en.labels.map((l) => [l.path, l]))
+              for (const c of qa.controls) {
+                const e = enControl.get(c.path)
+                if (!e || !c.chrome || !e.chrome) continue
+                if (c.lines > e.lines && c.h - e.h >= 8) {
+                  layoutIssues.push(`control grows ${e.h}->${c.h}px (${e.lines}->${c.lines} lines): ${c.text}`)
+                }
+              }
+              for (const l of qa.labels) {
+                const e = enLabel.get(l.path)
+                if (!e || !l.clipped || l.hasTitle || e.clipped) continue
+                // Data that is the same string in every language (tool names,
+                // ids) is not a translation defect.
+                if (e.text === l.text) continue
+                layoutIssues.push(`text clipped with ellipsis (EN fits): ${l.text}`)
+              }
+            }
+            for (const o of qa.overlaps) {
+              const seen = en ? en.overlaps.some((eo) =>
+                (eo.a === o.a && eo.b === o.b) || (eo.a === o.b && eo.b === o.a),
+              ) : false
+              if (!seen) layoutIssues.push(`controls overlap: ${o.a} || ${o.b}`)
+            }
+          }
+          if (lang === 'en' && qa.overlaps.length > 0) {
+            for (const o of qa.overlaps) layoutIssues.push(`controls overlap: ${o.a} || ${o.b}`)
+          }
           const strings = (await page.evaluate(STRINGS_SOURCE)) as { text: string; attributes: string }
           const readable = `${strings.text}\n${strings.attributes}`
           if (lang === 'en') writeFileSync(join(stringsDir, `${route.id}-${width}.txt`), readable)
@@ -551,6 +744,7 @@ async function main(): Promise<void> {
               (readable.match(POLISH_WORDS) ?? []).length + (readable.match(CATALOG_POLISH_WORDS) ?? []).length,
             polishSample: polishSample(readable),
             shot: `shots/${route.id}-${lang}-${width}.png`,
+            layoutIssues,
           })
           const row = rows[rows.length - 1]!
           process.stdout.write(
@@ -568,6 +762,8 @@ async function main(): Promise<void> {
   }
 
   const overflow = rows.filter((row) => row.overflow > 0)
+  const layoutRows = rows.filter((row) => row.layoutIssues.length > 0)
+  const layoutTotal = layoutRows.reduce((sum, row) => sum + row.layoutIssues.length, 0)
   const englishRows = rows.filter((row) => row.lang === 'en')
   const polishLettersInEnglish = englishRows.reduce((sum, row) => sum + row.polishLetters, 0)
   const polishWordsInEnglish = englishRows.reduce((sum, row) => sum + row.polishWords, 0)
@@ -579,12 +775,14 @@ async function main(): Promise<void> {
     `Overflow: **${overflow.length}** of ${rows.length} measurements read over 0 px.`,
     `Polish in English: **${polishWordsInEnglish}** Polish words and **${polishLettersInEnglish}** letters on ${dirtyRoutes.length} routes` +
       ` (${cleanRoutes.length} routes read clean).`,
+    `Layout QA: **${layoutTotal}** findings on ${layoutRows.length} of ${rows.length} views` +
+      ` (${rows.length * 3} checks: overlap, clipped label, chrome height).`,
   )
 
   writeFileSync(tablePath, renderTable(rows, notes))
   writeFileSync(
     observedPath,
-    `${JSON.stringify({ measuredAt: new Date().toISOString(), rows: rows.length, overflow: overflow.length, polishLettersInEnglish, polishWordsInEnglish, cleanRoutes, dirtyRoutes }, null, 2)}\n`,
+    `${JSON.stringify({ measuredAt: new Date().toISOString(), rows: rows.length, overflow: overflow.length, polishLettersInEnglish, polishWordsInEnglish, cleanRoutes, dirtyRoutes, layoutFindings: layoutTotal, layoutRows: layoutRows.length, layout: layoutRows.map((row) => ({ lang: row.lang, route: row.route, width: row.width, issues: row.layoutIssues })) }, null, 2)}\n`,
   )
   process.stdout.write(`\nWrote ${tablePath} and ${rows.length} screenshots under ${shotsDir}\n`)
 
@@ -593,6 +791,12 @@ async function main(): Promise<void> {
   if (overflow.length > 0) {
     for (const row of overflow) {
       problems.push(`overflow ${row.overflow}px at ${row.route} ${row.width}px ${row.lang}: ${row.culprit}`)
+    }
+  }
+
+  if (layoutRows.length > 0) {
+    for (const row of layoutRows) {
+      for (const issue of row.layoutIssues) problems.push(`layout QA at ${row.route} ${row.width}px ${row.lang}: ${issue}`)
     }
   }
 
@@ -610,7 +814,7 @@ async function main(): Promise<void> {
     process.stderr.write(`\nWidth proof failed:\n- ${problems.join('\n- ')}\n`)
     process.exitCode = 1
   } else {
-    process.stdout.write('\nWidth proof passed: no overflow, no new Polish in English.\n')
+    process.stdout.write('\nWidth proof passed: no overflow, no new Polish in English, no layout QA findings.\n')
   }
 }
 

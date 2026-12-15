@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-15T19:14:38.370Z",
+  "measuredAt": "2026-12-15T21:23:36.125Z",
   "rows": 912,
   "overflow": 0,
   "polishLettersInEnglish": 0,
@@ -44,5 +44,8 @@
     "cost-attribution",
     "knowledge-vault"
   ],
-  "dirtyRoutes": []
+  "dirtyRoutes": [],
+  "layoutFindings": 0,
+  "layoutRows": 0,
+  "layout": []
 }

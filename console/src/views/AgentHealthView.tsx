@@ -353,7 +353,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <span className="font-mono text-xs tabular-nums text-muted-ink">
                   {profile.uniqueSkillsUsed} {__t('unikalnych-v8xedt')}{' '}</span>
               </div>
-              <p className="mt-2 truncate font-mono text-xs tabular-nums text-muted-ink">
+              <p className="mt-2 break-words font-mono text-xs tabular-nums text-muted-ink">
                 {profile.skillUsage[0]
                   ? `Top: ${profile.skillUsage[0].skill} (${profile.skillUsage[0].count}×)`
                   : __t('brak-zarejestrowanych-uzyc-skilli-87h683')}
@@ -445,7 +445,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                       className="inline-block h-2 w-2 rounded-full"
                       style={{ backgroundColor: s.color }}
                     />
-                    <span className="max-w-[140px] truncate font-mono">{s.label}</span>
+                    <span title={s.label} className="max-w-[200px] truncate font-mono">{s.label}</span>
                   </span>
                 ))}
               </div>

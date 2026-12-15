@@ -17,7 +17,7 @@
   "app.themeButton": "Thème : {theme}",
   "app.phosphorTitle": "Changer le phosphore (C)",
   "app.phosphorButton": "Phosphore : {colour}",
-  "app.logout": "Se déconnecter",
+  "app.logout": "Quitter",
   "app.streamOn": "Connecté",
   "app.streamOff": "Déconnecté",
   "app.stream": "Flux : {state}",

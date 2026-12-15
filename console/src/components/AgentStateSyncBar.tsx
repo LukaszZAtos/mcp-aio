@@ -240,7 +240,7 @@ export function AgentStateSyncBar({
         <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-ok/20 text-ink">
           rev #{rev}
         </span>
-        <span className="hidden lg:inline font-mono text-xs text-ink">
+        <span className="hidden xl:inline font-mono text-xs text-ink">
           {t('sync.sessionsTabs', { sessions: sessionsCount, tabs: tabsCount })}
         </span>
       </button>

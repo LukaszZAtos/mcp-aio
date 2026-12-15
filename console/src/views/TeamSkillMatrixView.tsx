@@ -755,7 +755,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                     })
                   }
                   disabled={trainingBusyKey !== null}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed text-center"
                 >
                   <GraduationCap className="w-3.5 h-3.5" />
                   <span>
@@ -770,7 +770,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                 <button
                   type="button"
                   onClick={() => onNavigate('training', inspectedSkill.slug)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium border border-line hover:bg-raised text-ink cursor-pointer whitespace-nowrap shrink-0"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium border border-line hover:bg-raised text-ink cursor-pointer text-center"
                 >
                   <span>{__t('otworz-historie-w-sesjach-treningowych-leqawo')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />

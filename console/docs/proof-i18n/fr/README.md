@@ -51,7 +51,7 @@ i18n build: 6030 keys (378 hand-written, 5652 extracted), de 6030/6030, es 6030/
 | `npm test` | 87/87 (`ALL 87 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED`) |
 | `npm run verify:docs` (`agent-env-mcp-server/`) | wszystkie linki, kotwice i liczby zgodne z rejestrem (29 plików) |
 | `npx tsx scripts/i18n-fr-audit.mts` | 38 tras: 0 english, 0 polish, 0 german, 0 spanish, 0 overflow — `audit.md` |
-| `npx tsx scripts/i18n-widths.mts` | 38 tras × 4 szerokości × 6 języków = 912 przypadków, 0 overflow, 0 polskich słów i liter w EN — `../widths.md` |
+| `npx tsx scripts/i18n-widths.mts` | 38 tras × 4 szerokości (375/768/1024/1440) × 6 języków = 912 przypadków, 0 overflow, 0 polskich słów i liter w EN, 0 ustaleń Layout QA — `../widths.md` |
 | `AXE_LANG=fr AXE_THEME=all npx tsx scripts/axe-scan.mts` | 0 naruszeń, 38 tras × 8 motywów, FR — `docs/proof-ui/axe-report-fr.md` |
 | `AXE_THEME=all npx tsx scripts/axe-scan.mts` | 0 naruszeń, 38 tras × 8 motywów, EN — `docs/proof-ui/axe-report.md` |
 | `npx tsx scripts/ui-density.mts` | 8 kart na pierwszym ekranie, 0 przyciętych etykiet nawigacji, 0 naruszeń axe — `docs/proof-ui/density-first-screen.md` |

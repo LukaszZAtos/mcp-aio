@@ -475,6 +475,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
             <button
               key={item.step}
               type="button"
+              title={`${item.title} — ${item.sub}`}
               onClick={() => setActiveStep(item.step)}
               className={`flex items-center gap-2.5 rounded-md px-3 py-2.5 text-left transition-colors ${
                 active
@@ -483,7 +484,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
               }`}
             >
               <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-accent' : 'text-muted-ink'}`} />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-semibold">{item.title}</div>
                 <div className="truncate font-mono text-xs text-muted-ink tabular-nums">
                   {item.sub}

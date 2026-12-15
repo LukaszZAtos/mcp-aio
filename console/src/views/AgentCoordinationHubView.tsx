@@ -1735,7 +1735,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     onClick={() =>
                       void handleCopyText('fingerprint', manifest.manifestFingerprintSha256)
                     }
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-accent/30 text-xs text-ink hover:bg-accent/10 cursor-pointer"
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded border border-accent/30 text-xs text-ink hover:bg-accent/10 cursor-pointer"
                   >
                     {copiedKey === 'fingerprint' ? __t('skopiowano-sha-256-gpd8xd') : __t('kopiuj-sha-256-0kyxm9')}
                   </button>
