@@ -1,0 +1,2106 @@
+{
+  "generatedAt": "2026-12-15T14:58:51.493Z",
+  "baseUrl": "local ephemeral port",
+  "protocol": "2026-07-28",
+  "profiles": [
+    {
+      "id": "gateway",
+      "toolCount": 3,
+      "pages": 1,
+      "jsonChars": 4385,
+      "estimatedTokens": 1097,
+      "descriptionChars": 900,
+      "averageDescriptionChars": 300,
+      "longestDescriptions": [
+        {
+          "name": "code_mode_exec",
+          "chars": 425
+        },
+        {
+          "name": "tool_dispatch",
+          "chars": 267
+        },
+        {
+          "name": "tool_search",
+          "chars": 208
+        }
+      ]
+    },
+    {
+      "id": "minimal",
+      "toolCount": 19,
+      "pages": 1,
+      "jsonChars": 29518,
+      "estimatedTokens": 7380,
+      "descriptionChars": 1457,
+      "averageDescriptionChars": 76.7,
+      "longestDescriptions": [
+        {
+          "name": "tool_search",
+          "chars": 208
+        },
+        {
+          "name": "env_overview",
+          "chars": 145
+        },
+        {
+          "name": "skill_semantic_search",
+          "chars": 136
+        },
+        {
+          "name": "env_check",
+          "chars": 99
+        },
+        {
+          "name": "source_add",
+          "chars": 78
+        },
+        {
+          "name": "skill_create",
+          "chars": 76
+        },
+        {
+          "name": "source_list",
+          "chars": 63
+        },
+        {
+          "name": "memory_set",
+          "chars": 62
+        },
+        {
+          "name": "skill_read",
+          "chars": 60
+        },
+        {
+          "name": "memory_list",
+          "chars": 59
+        }
+      ]
+    },
+    {
+      "id": "coding",
+      "toolCount": 40,
+      "pages": 1,
+      "jsonChars": 59929,
+      "estimatedTokens": 14983,
+      "descriptionChars": 5881,
+      "averageDescriptionChars": 147,
+      "longestDescriptions": [
+        {
+          "name": "sandbox_exec",
+          "chars": 595
+        },
+        {
+          "name": "test_run",
+          "chars": 515
+        },
+        {
+          "name": "test_detect",
+          "chars": 424
+        },
+        {
+          "name": "fs_write",
+          "chars": 417
+        },
+        {
+          "name": "test_rerun_failed",
+          "chars": 349
+        },
+        {
+          "name": "sandbox_policy",
+          "chars": 278
+        },
+        {
+          "name": "test_failures",
+          "chars": 229
+        },
+        {
+          "name": "artifact_list",
+          "chars": 191
+        },
+        {
+          "name": "artifact_read",
+          "chars": 178
+        },
+        {
+          "name": "sandbox_run",
+          "chars": 149
+        }
+      ]
+    },
+    {
+      "id": "orchestrator",
+      "toolCount": 50,
+      "pages": 1,
+      "jsonChars": 83981,
+      "estimatedTokens": 20996,
+      "descriptionChars": 6152,
+      "averageDescriptionChars": 123,
+      "longestDescriptions": [
+        {
+          "name": "fs_write",
+          "chars": 417
+        },
+        {
+          "name": "orchestrator_submit_task_plan",
+          "chars": 243
+        },
+        {
+          "name": "goal_verify",
+          "chars": 231
+        },
+        {
+          "name": "goal_create",
+          "chars": 228
+        },
+        {
+          "name": "goal_resume_brief",
+          "chars": 212
+        },
+        {
+          "name": "orchestrator_peer_review_signoff",
+          "chars": 207
+        },
+        {
+          "name": "goal_update",
+          "chars": 193
+        },
+        {
+          "name": "artifact_list",
+          "chars": 191
+        },
+        {
+          "name": "orchestrator_sync",
+          "chars": 179
+        },
+        {
+          "name": "artifact_read",
+          "chars": 178
+        }
+      ]
+    },
+    {
+      "id": "research",
+      "toolCount": 173,
+      "pages": 1,
+      "jsonChars": 236823,
+      "estimatedTokens": 59206,
+      "descriptionChars": 29554,
+      "averageDescriptionChars": 170.8,
+      "longestDescriptions": [
+        {
+          "name": "reflection_grounded_save",
+          "chars": 685
+        },
+        {
+          "name": "agent_behavior_audit_module",
+          "chars": 352
+        },
+        {
+          "name": "auto_compliance_auditor_scan",
+          "chars": 330
+        },
+        {
+          "name": "mcp_universal_registry_pull",
+          "chars": 316
+        },
+        {
+          "name": "dojo_skill_suggestion_analyze",
+          "chars": 313
+        },
+        {
+          "name": "reflection_grounded_list",
+          "chars": 311
+        },
+        {
+          "name": "agent_efficiency_audit_report",
+          "chars": 307
+        },
+        {
+          "name": "reflection_verify",
+          "chars": 298
+        },
+        {
+          "name": "agent_state_sync_status",
+          "chars": 294
+        },
+        {
+          "name": "mcp_booster_report",
+          "chars": 294
+        }
+      ]
+    },
+    {
+      "id": "ops",
+      "toolCount": 217,
+      "pages": 1,
+      "jsonChars": 305296,
+      "estimatedTokens": 76324,
+      "descriptionChars": 44098,
+      "averageDescriptionChars": 203.2,
+      "longestDescriptions": [
+        {
+          "name": "optimization_advice",
+          "chars": 967
+        },
+        {
+          "name": "product_metrics",
+          "chars": 844
+        },
+        {
+          "name": "route_receipt",
+          "chars": 664
+        },
+        {
+          "name": "model_route",
+          "chars": 663
+        },
+        {
+          "name": "budget_check",
+          "chars": 589
+        },
+        {
+          "name": "route_report",
+          "chars": 542
+        },
+        {
+          "name": "skill_promote",
+          "chars": 539
+        },
+        {
+          "name": "audit_verify",
+          "chars": 531
+        },
+        {
+          "name": "budget_forecast",
+          "chars": 528
+        },
+        {
+          "name": "budget_set",
+          "chars": 519
+        }
+      ]
+    },
+    {
+      "id": "full",
+      "toolCount": 364,
+      "pages": 1,
+      "jsonChars": 497207,
+      "estimatedTokens": 124302,
+      "descriptionChars": 67570,
+      "averageDescriptionChars": 185.6,
+      "longestDescriptions": [
+        {
+          "name": "pages_deploy",
+          "chars": 1182
+        },
+        {
+          "name": "optimization_advice",
+          "chars": 967
+        },
+        {
+          "name": "product_metrics",
+          "chars": 844
+        },
+        {
+          "name": "reflection_grounded_save",
+          "chars": 685
+        },
+        {
+          "name": "route_receipt",
+          "chars": 664
+        },
+        {
+          "name": "model_route",
+          "chars": 663
+        },
+        {
+          "name": "sandbox_exec",
+          "chars": 595
+        },
+        {
+          "name": "budget_check",
+          "chars": 589
+        },
+        {
+          "name": "route_report",
+          "chars": 542
+        },
+        {
+          "name": "skill_promote",
+          "chars": 539
+        }
+      ]
+    }
+  ],
+  "toolSearch": {
+    "profile": "gateway",
+    "limit": 25,
+    "queryFile": "scripts/agent-ux-bench-queries.json",
+    "method": "Each command is sent as-is as tool_search({ query, limit: 25 }) through /mcp?profile=gateway. A query is a hit at rank r when any expected tool appears at rank r (1-based) in matches[]. MRR is the mean of 1/rank (0 when no expected tool is returned). Latency is the HTTP round trip in ms; one warm-up call is excluded.",
+    "overall": {
+      "queries": 60,
+      "top1": 0,
+      "top3": 0,
+      "mrr": 0,
+      "averageLatencyMs": 90.66,
+      "zeroResultQueries": 60,
+      "hitsTop1": 0,
+      "hitsTop3": 0
+    },
+    "byLanguage": {
+      "pl": {
+        "queries": 30,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "averageLatencyMs": 94.2,
+        "zeroResultQueries": 30,
+        "hitsTop1": 0,
+        "hitsTop3": 0
+      },
+      "en": {
+        "queries": 30,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "averageLatencyMs": 87.11,
+        "zeroResultQueries": 30,
+        "hitsTop1": 0,
+        "hitsTop3": 0
+      }
+    },
+    "results": [
+      {
+        "id": "pl-01",
+        "lang": "pl",
+        "query": "zapisz notatkę do pamięci o konwencji commitów",
+        "expected": [
+          "memory_set"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 95.62,
+        "topTools": []
+      },
+      {
+        "id": "pl-02",
+        "lang": "pl",
+        "query": "znajdź podobne wpisy w pamięci o wdrożeniu",
+        "expected": [
+          "memory_search"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 99.5,
+        "topTools": []
+      },
+      {
+        "id": "pl-03",
+        "lang": "pl",
+        "query": "wylistuj wszystkie notatki z pamięci",
+        "expected": [
+          "memory_list"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 67.46,
+        "topTools": []
+      },
+      {
+        "id": "pl-04",
+        "lang": "pl",
+        "query": "usuń notatkę o starym hashu z pamięci",
+        "expected": [
+          "memory_delete"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 100.4,
+        "topTools": []
+      },
+      {
+        "id": "pl-05",
+        "lang": "pl",
+        "query": "odczytaj plik README projektu",
+        "expected": [
+          "fs_read"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 162.44,
+        "topTools": []
+      },
+      {
+        "id": "pl-06",
+        "lang": "pl",
+        "query": "wyszukaj w plikach gdzie używane jest createMcpAioApp",
+        "expected": [
+          "fs_grep"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 92,
+        "topTools": []
+      },
+      {
+        "id": "pl-07",
+        "lang": "pl",
+        "query": "wypisz pliki w katalogu console",
+        "expected": [
+          "fs_list"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 86.16,
+        "topTools": []
+      },
+      {
+        "id": "pl-08",
+        "lang": "pl",
+        "query": "edytuj plik server.ts i popraw błąd",
+        "expected": [
+          "fs_edit"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 82.13,
+        "topTools": []
+      },
+      {
+        "id": "pl-09",
+        "lang": "pl",
+        "query": "zapisz nowy plik konfiguracyjny",
+        "expected": [
+          "fs_write"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 109.34,
+        "topTools": []
+      },
+      {
+        "id": "pl-10",
+        "lang": "pl",
+        "query": "sprawdź status repozytorium git",
+        "expected": [
+          "git_status"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 112.04,
+        "topTools": []
+      },
+      {
+        "id": "pl-11",
+        "lang": "pl",
+        "query": "pokaż historię commitów",
+        "expected": [
+          "git_log"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 127.3,
+        "topTools": []
+      },
+      {
+        "id": "pl-12",
+        "lang": "pl",
+        "query": "pokaż diff moich zmian",
+        "expected": [
+          "git_diff"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 164.35,
+        "topTools": []
+      },
+      {
+        "id": "pl-13",
+        "lang": "pl",
+        "query": "utwórz PR z moich zmian",
+        "expected": [
+          "pr_create"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 134.89,
+        "topTools": []
+      },
+      {
+        "id": "pl-14",
+        "lang": "pl",
+        "query": "sprawdź status pull requesta",
+        "expected": [
+          "pr_status"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 68.41,
+        "topTools": []
+      },
+      {
+        "id": "pl-15",
+        "lang": "pl",
+        "query": "uruchom testy w sandboxie",
+        "expected": [
+          "sandbox_run"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 89.68,
+        "topTools": []
+      },
+      {
+        "id": "pl-16",
+        "lang": "pl",
+        "query": "wykonaj polecenie w sandboxie",
+        "expected": [
+          "sandbox_exec"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 81.62,
+        "topTools": []
+      },
+      {
+        "id": "pl-17",
+        "lang": "pl",
+        "query": "uruchom testy projektu",
+        "expected": [
+          "test_run"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 71.15,
+        "topTools": []
+      },
+      {
+        "id": "pl-18",
+        "lang": "pl",
+        "query": "pokaż nieudane testy",
+        "expected": [
+          "test_failures"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 83.82,
+        "topTools": []
+      },
+      {
+        "id": "pl-19",
+        "lang": "pl",
+        "query": "sprawdź status deploymentu",
+        "expected": [
+          "deploy_status"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 96.22,
+        "topTools": []
+      },
+      {
+        "id": "pl-20",
+        "lang": "pl",
+        "query": "wdróż aplikację na produkcję",
+        "expected": [
+          "deploy_run"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 68.29,
+        "topTools": []
+      },
+      {
+        "id": "pl-21",
+        "lang": "pl",
+        "query": "ile tokenów zużył dzisiejszy run",
+        "expected": [
+          "usage_report"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 85.9,
+        "topTools": []
+      },
+      {
+        "id": "pl-22",
+        "lang": "pl",
+        "query": "pokaż raport kosztów",
+        "expected": [
+          "cost_attribution_report"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 94.04,
+        "topTools": []
+      },
+      {
+        "id": "pl-23",
+        "lang": "pl",
+        "query": "ustaw miesięczny budżet",
+        "expected": [
+          "budget_set"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 65.32,
+        "topTools": []
+      },
+      {
+        "id": "pl-24",
+        "lang": "pl",
+        "query": "pokaż trace dla ostatniego wywołania",
+        "expected": [
+          "trace_query"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 91.64,
+        "topTools": []
+      },
+      {
+        "id": "pl-25",
+        "lang": "pl",
+        "query": "przeanalizuj trace wydajności",
+        "expected": [
+          "trace_analyze"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 94.61,
+        "topTools": []
+      },
+      {
+        "id": "pl-26",
+        "lang": "pl",
+        "query": "zagraj w dojo",
+        "expected": [
+          "dojo_schedule_run_now",
+          "dojo_template_deploy"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 60.67,
+        "topTools": []
+      },
+      {
+        "id": "pl-27",
+        "lang": "pl",
+        "query": "dodaj zadanie do listy zadań",
+        "expected": [
+          "task_add"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 96.21,
+        "topTools": []
+      },
+      {
+        "id": "pl-28",
+        "lang": "pl",
+        "query": "utwórz nowy cel",
+        "expected": [
+          "goal_create"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 95.55,
+        "topTools": []
+      },
+      {
+        "id": "pl-29",
+        "lang": "pl",
+        "query": "dodaj dokument do bazy RAG",
+        "expected": [
+          "rag_ingest_text"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 61.59,
+        "topTools": []
+      },
+      {
+        "id": "pl-30",
+        "lang": "pl",
+        "query": "przeszukaj bazę RAG",
+        "expected": [
+          "rag_search"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 87.74,
+        "topTools": []
+      },
+      {
+        "id": "en-01",
+        "lang": "en",
+        "query": "save a memory note about the release process",
+        "expected": [
+          "memory_set"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 115.41,
+        "topTools": []
+      },
+      {
+        "id": "en-02",
+        "lang": "en",
+        "query": "search memory for deployment notes",
+        "expected": [
+          "memory_search"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 95.63,
+        "topTools": []
+      },
+      {
+        "id": "en-03",
+        "lang": "en",
+        "query": "list all memories",
+        "expected": [
+          "memory_list"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 81.53,
+        "topTools": []
+      },
+      {
+        "id": "en-04",
+        "lang": "en",
+        "query": "read the README file",
+        "expected": [
+          "fs_read"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 62.3,
+        "topTools": []
+      },
+      {
+        "id": "en-05",
+        "lang": "en",
+        "query": "find files mentioning agent profile",
+        "expected": [
+          "fs_grep"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 83.35,
+        "topTools": []
+      },
+      {
+        "id": "en-06",
+        "lang": "en",
+        "query": "list files in console directory",
+        "expected": [
+          "fs_list"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 151,
+        "topTools": []
+      },
+      {
+        "id": "en-07",
+        "lang": "en",
+        "query": "edit server.ts to fix the handler",
+        "expected": [
+          "fs_edit"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 108.89,
+        "topTools": []
+      },
+      {
+        "id": "en-08",
+        "lang": "en",
+        "query": "check git status",
+        "expected": [
+          "git_status"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 133.69,
+        "topTools": []
+      },
+      {
+        "id": "en-09",
+        "lang": "en",
+        "query": "show recent commits",
+        "expected": [
+          "git_log"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 86.06,
+        "topTools": []
+      },
+      {
+        "id": "en-10",
+        "lang": "en",
+        "query": "show diff of my changes",
+        "expected": [
+          "git_diff"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 59.13,
+        "topTools": []
+      },
+      {
+        "id": "en-11",
+        "lang": "en",
+        "query": "create a pull request from my changes",
+        "expected": [
+          "pr_create"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 94.33,
+        "topTools": []
+      },
+      {
+        "id": "en-12",
+        "lang": "en",
+        "query": "check pull request status",
+        "expected": [
+          "pr_status"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 72.25,
+        "topTools": []
+      },
+      {
+        "id": "en-13",
+        "lang": "en",
+        "query": "run tests in sandbox",
+        "expected": [
+          "sandbox_run"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 58.84,
+        "topTools": []
+      },
+      {
+        "id": "en-14",
+        "lang": "en",
+        "query": "execute command in sandbox",
+        "expected": [
+          "sandbox_exec"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 75.35,
+        "topTools": []
+      },
+      {
+        "id": "en-15",
+        "lang": "en",
+        "query": "run the test suite",
+        "expected": [
+          "test_run"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 72.64,
+        "topTools": []
+      },
+      {
+        "id": "en-16",
+        "lang": "en",
+        "query": "show failed tests",
+        "expected": [
+          "test_failures"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 56.64,
+        "topTools": []
+      },
+      {
+        "id": "en-17",
+        "lang": "en",
+        "query": "check deployment status",
+        "expected": [
+          "deploy_status"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 77.75,
+        "topTools": []
+      },
+      {
+        "id": "en-18",
+        "lang": "en",
+        "query": "deploy the app to production",
+        "expected": [
+          "deploy_run"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 74.45,
+        "topTools": []
+      },
+      {
+        "id": "en-19",
+        "lang": "en",
+        "query": "how many tokens did today's run use",
+        "expected": [
+          "usage_report"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 73.09,
+        "topTools": []
+      },
+      {
+        "id": "en-20",
+        "lang": "en",
+        "query": "show cost attribution report",
+        "expected": [
+          "cost_attribution_report"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 97.36,
+        "topTools": []
+      },
+      {
+        "id": "en-21",
+        "lang": "en",
+        "query": "set monthly budget",
+        "expected": [
+          "budget_set"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 87.23,
+        "topTools": []
+      },
+      {
+        "id": "en-22",
+        "lang": "en",
+        "query": "show trace for the last call",
+        "expected": [
+          "trace_query"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 60.48,
+        "topTools": []
+      },
+      {
+        "id": "en-23",
+        "lang": "en",
+        "query": "add a task to the task list",
+        "expected": [
+          "task_add"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 78.09,
+        "topTools": []
+      },
+      {
+        "id": "en-24",
+        "lang": "en",
+        "query": "create a new goal",
+        "expected": [
+          "goal_create"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 106.79,
+        "topTools": []
+      },
+      {
+        "id": "en-25",
+        "lang": "en",
+        "query": "ingest text into RAG index",
+        "expected": [
+          "rag_ingest_text"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 78.13,
+        "topTools": []
+      },
+      {
+        "id": "en-26",
+        "lang": "en",
+        "query": "search RAG collections",
+        "expected": [
+          "rag_search"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 85.92,
+        "topTools": []
+      },
+      {
+        "id": "en-27",
+        "lang": "en",
+        "query": "link two knowledge graph nodes",
+        "expected": [
+          "graph_link"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 90.29,
+        "topTools": []
+      },
+      {
+        "id": "en-28",
+        "lang": "en",
+        "query": "fetch a web page",
+        "expected": [
+          "web_fetch"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 63.77,
+        "topTools": []
+      },
+      {
+        "id": "en-29",
+        "lang": "en",
+        "query": "open page in browser",
+        "expected": [
+          "browser_navigate"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 163.27,
+        "topTools": []
+      },
+      {
+        "id": "en-30",
+        "lang": "en",
+        "query": "store a secret",
+        "expected": [
+          "secret_set"
+        ],
+        "rank": null,
+        "top1": false,
+        "top3": false,
+        "reciprocalRank": 0,
+        "matched": 0,
+        "total": 0,
+        "latencyMs": 69.6,
+        "topTools": []
+      }
+    ]
+  },
+  "audit": {
+    "profile": "full",
+    "toolCount": 364,
+    "missingDescription": 0,
+    "missingTitle": 0,
+    "shortDescriptions": {
+      "threshold": 120,
+      "count": 111,
+      "tools": [
+        "agent_blackboard_query",
+        "agent_bundle_assemble",
+        "agent_bundle_match_task",
+        "agent_command_ack",
+        "agent_enable",
+        "agent_get",
+        "agent_list",
+        "agent_semantic_lock_release",
+        "agent_state",
+        "ai_provider_test",
+        "app_control",
+        "app_deploy",
+        "app_list",
+        "app_logs",
+        "app_remove",
+        "artifact_delete",
+        "browser_inspect",
+        "browser_navigate",
+        "browser_open",
+        "browser_screenshot",
+        "browser_session_close",
+        "browser_sessions_list",
+        "browser_type",
+        "cron_delete",
+        "cron_list",
+        "cron_toggle",
+        "db_list",
+        "db_schema",
+        "dojo_schedule_delete",
+        "dojo_schedule_toggle",
+        "env_check",
+        "eval_suite_list",
+        "fs_delete",
+        "fs_edit",
+        "fs_grep",
+        "fs_list",
+        "fs_read",
+        "git_commit",
+        "git_log",
+        "git_status",
+        "goal_delete",
+        "handover_list",
+        "handover_read",
+        "handover_save",
+        "knowledge_vault_search",
+        "macro_tool_execute",
+        "mcp_booster_tx_commit",
+        "mcp_bridge_call",
+        "mcp_bridge_list",
+        "mcp_bridge_remove",
+        "mcp_bridge_sync",
+        "mcp_bridge_toggle",
+        "memory_delete",
+        "memory_get",
+        "memory_list",
+        "memory_search",
+        "memory_set",
+        "optimization_journal_record",
+        "policy_status",
+        "process_logs",
+        "process_stop",
+        "prompt_delete",
+        "prompt_get",
+        "prompt_list",
+        "prompt_render",
+        "prompt_save",
+        "rag_collections",
+        "rag_delete_document",
+        "rag_ingest_text",
+        "roi_cache_invalidate",
+        "sandbox_destroy",
+        "sandbox_info",
+        "sandbox_list",
+        "sandbox_reset",
+        "sandbox_vm_eval",
+        "secret_list",
+        "secret_remove",
+        "secret_set",
+        "skill_browse",
+        "skill_create",
+        "skill_delete",
+        "skill_diff",
+        "skill_import",
+        "skill_list",
+        "skill_prune_consolidate",
+        "skill_read",
+        "skill_rollback",
+        "skill_sync",
+        "source_add",
+        "source_list",
+        "source_remove",
+        "swarm_list",
+        "swarm_status",
+        "task_add",
+        "task_list",
+        "task_remove",
+        "task_update",
+        "token_list",
+        "token_revoke",
+        "trace_analyze",
+        "trace_query",
+        "trace_record",
+        "usage_report",
+        "web_fetch",
+        "webhook_delete",
+        "webhook_list",
+        "workflow_delete",
+        "workflow_get",
+        "workflow_list",
+        "workflow_run",
+        "workflow_runs"
+      ]
+    },
+    "noUseOrReturnCue": {
+      "rule": "\\b(when|use|call|before|after|returns?|output|result|zwraca|zwr[oó][cć]|wynik|kiedy|u[zż]yj|wywo[łl]aj|przed|po)\\b",
+      "count": 228,
+      "tools": [
+        "agent_behavior_audit_module",
+        "agent_blackboard_query",
+        "agent_blackboard_upsert",
+        "agent_brainstorming_list_boards",
+        "agent_brainstorming_serialize_to_orchestrator",
+        "agent_brainstorming_upsert_board",
+        "agent_bundle_assemble",
+        "agent_bundle_list",
+        "agent_bundle_match_task",
+        "agent_command_ack",
+        "agent_consensus_propose",
+        "agent_consensus_vote",
+        "agent_disable",
+        "agent_efficiency_checkpoint_cursor",
+        "agent_efficiency_hypothesis_ledger",
+        "agent_efficiency_json_repair",
+        "agent_efficiency_model_tier_route",
+        "agent_efficiency_symbol_skeleton",
+        "agent_enable",
+        "agent_env_dependency_doctor",
+        "agent_executive_summary",
+        "agent_handoff_capsule_create",
+        "agent_health_guardian_logs",
+        "agent_health_guardian_reset_retry",
+        "agent_health_guardian_scan",
+        "agent_insight_engine_analyze",
+        "agent_playbook_compose",
+        "agent_playbook_list",
+        "agent_presence_heartbeat",
+        "agent_rotate_token",
+        "agent_semantic_lock_acquire",
+        "agent_semantic_lock_release",
+        "agent_setup_apply_profile",
+        "agent_shared_env_pack_assemble",
+        "agent_shared_env_pack_list",
+        "agent_state_sync_broadcast",
+        "agent_swarm_help_request",
+        "agent_swarm_help_resolve",
+        "agent_swarm_toolbelt_federate",
+        "agent_task_auction_delegate",
+        "agent_update",
+        "ai_complete",
+        "ai_provider_test",
+        "app_control",
+        "app_deploy",
+        "app_logs",
+        "app_remove",
+        "audit_verify",
+        "auto_compliance_auditor_remediate",
+        "auto_compliance_auditor_scan",
+        "autonomous_swarm_analytics_report",
+        "browser_inspect",
+        "browser_screenshot",
+        "browser_session_close",
+        "browser_type",
+        "budget_set",
+        "cost_attribution_report",
+        "cost_attribution_set_budget",
+        "cost_predictor_configure_alert",
+        "cost_predictor_forecast",
+        "cron_delete",
+        "cron_toggle",
+        "db_execute",
+        "db_list",
+        "db_query",
+        "dojo_compare_runs",
+        "dojo_drift_detector_analyze",
+        "dojo_export_session_report",
+        "dojo_intake_grounder_commit",
+        "dojo_intake_grounder_inject",
+        "dojo_intake_grounder_list",
+        "dojo_schedule_delete",
+        "dojo_schedule_list",
+        "dojo_schedule_run_now",
+        "dojo_schedule_toggle",
+        "dojo_skill_suggestion_analyze",
+        "dojo_task_prioritizer_apply",
+        "dojo_task_prioritizer_evaluate",
+        "dojo_task_prioritizer_record_rl_feedback",
+        "dojo_template_deploy",
+        "dojo_template_list",
+        "dojo_template_save",
+        "env_check",
+        "ephemeral_memory_sweeper_restore",
+        "ephemeral_memory_sweeper_scan",
+        "ephemeral_memory_sweeper_sweep",
+        "eval_suite_list",
+        "eval_suite_save",
+        "fs_delete",
+        "fs_edit",
+        "fs_grep",
+        "fs_list",
+        "fs_read",
+        "git_branch",
+        "git_commit",
+        "goal_create",
+        "goal_delete",
+        "goal_log_progress",
+        "goal_resume_brief",
+        "goal_update",
+        "golden_task_list",
+        "golden_task_save",
+        "graph_link",
+        "graph_neighbors",
+        "handover_list",
+        "handover_read",
+        "handover_save",
+        "http_request",
+        "interaction_log_query",
+        "knowledge_vault_commit",
+        "knowledge_vault_get",
+        "knowledge_vault_search",
+        "knowledge_vault_verify",
+        "macro_tool_execute",
+        "mcp_booster_compact_session",
+        "mcp_booster_scan_injection",
+        "mcp_booster_semantic_route",
+        "mcp_booster_tx_rollback",
+        "mcp_booster_verify_contracts",
+        "mcp_booster_watchdog_scan",
+        "mcp_bridge_add",
+        "mcp_bridge_remove",
+        "mcp_bridge_repin",
+        "mcp_bridge_sync",
+        "mcp_bridge_toggle",
+        "mcp_fleet_disconnect_alerts",
+        "mcp_fleet_health_probe",
+        "mcp_fleet_overview_report",
+        "mcp_plugin_scaffold_generate",
+        "mcp_universal_registry_pull",
+        "mcp_universal_registry_query",
+        "mcp_universal_registry_register",
+        "mcp_universal_registry_resolve_deps",
+        "mcp_universal_registry_verify",
+        "memory_cross_pollinate",
+        "memory_delete",
+        "memory_get",
+        "memory_list",
+        "memory_search",
+        "memory_set",
+        "optimization_advice",
+        "orchestrator_autonomous_swarm",
+        "orchestrator_checkpoint_workstream",
+        "orchestrator_claim_paths",
+        "orchestrator_handoff",
+        "orchestrator_peer_review_signoff",
+        "orchestrator_publish_contract",
+        "orchestrator_status",
+        "pages_deployments",
+        "pattern_analyzer_scan",
+        "persona_modeler_list",
+        "persona_modeler_upsert_yaml",
+        "policy_simulate",
+        "policy_status",
+        "pr_create",
+        "pr_prepare",
+        "process_logs",
+        "process_stop",
+        "product_metrics",
+        "profiler_analyze",
+        "profiler_estimate_cost",
+        "prompt_delete",
+        "prompt_list",
+        "prompt_save",
+        "rag_collections",
+        "rag_delete_document",
+        "rag_index_workspace",
+        "rag_ingest_text",
+        "rag_search",
+        "reflection_list",
+        "reflection_propose",
+        "resource_notification_pause_task",
+        "resource_notification_poll",
+        "roi_business_case_report",
+        "roi_cache_lookup",
+        "sandbox_create",
+        "sandbox_destroy",
+        "sandbox_info",
+        "sandbox_reset",
+        "sandbox_run",
+        "sandbox_vm_eval",
+        "secret_remove",
+        "secret_set",
+        "skill_browse",
+        "skill_builder_sandbox_validate",
+        "skill_candidate_accept",
+        "skill_compare",
+        "skill_create",
+        "skill_delete",
+        "skill_demote",
+        "skill_diff",
+        "skill_import",
+        "skill_list",
+        "skill_matrix_add_requirement",
+        "skill_matrix_auto_assign_training",
+        "skill_matrix_evaluate",
+        "skill_promote",
+        "skill_prune_analyze",
+        "skill_prune_consolidate",
+        "skill_read",
+        "skill_rollback",
+        "skill_semantic_search",
+        "skill_sync",
+        "skills_eval_benchmark_suite",
+        "snapshot_create",
+        "snapshot_restore",
+        "snapshot_verify",
+        "source_add",
+        "source_list",
+        "source_remove",
+        "swarm_create",
+        "swarm_run",
+        "task_add",
+        "task_list",
+        "task_remove",
+        "task_update",
+        "token_create",
+        "token_list",
+        "token_revoke",
+        "trace_analyze",
+        "trace_optimize_prompt",
+        "trace_query",
+        "trace_record",
+        "web_fetch",
+        "webhook_create",
+        "webhook_delete",
+        "workflow_delete",
+        "workflow_run"
+      ]
+    },
+    "annotations": {
+      "perHint": {
+        "readOnlyHint": {
+          "true": 161,
+          "false": 203,
+          "missing": 0
+        },
+        "destructiveHint": {
+          "true": 28,
+          "false": 336,
+          "missing": 0
+        },
+        "idempotentHint": {
+          "true": 264,
+          "false": 100,
+          "missing": 0
+        },
+        "openWorldHint": {
+          "true": 31,
+          "false": 333,
+          "missing": 0
+        }
+      },
+      "missingAnyHint": 0,
+      "missingWholeAnnotationsObject": 0
+    },
+    "moreThan8Params": {
+      "threshold": 8,
+      "count": 32,
+      "tools": [
+        {
+          "name": "mcp_universal_registry_register",
+          "params": 15
+        },
+        {
+          "name": "optimization_journal_record",
+          "params": 14
+        },
+        {
+          "name": "agent_handoff_capsule_create",
+          "params": 13
+        },
+        {
+          "name": "agent_setup_apply_profile",
+          "params": 13
+        },
+        {
+          "name": "cost_attribution_record",
+          "params": 13
+        },
+        {
+          "name": "dojo_schedule_create",
+          "params": 13
+        },
+        {
+          "name": "orchestrator_submit_task_plan",
+          "params": 13
+        },
+        {
+          "name": "agent_efficiency_hypothesis_ledger",
+          "params": 12
+        },
+        {
+          "name": "goal_update",
+          "params": 12
+        },
+        {
+          "name": "knowledge_vault_commit",
+          "params": 12
+        },
+        {
+          "name": "agent_blackboard_upsert",
+          "params": 11
+        },
+        {
+          "name": "dojo_intake_grounder_commit",
+          "params": 11
+        },
+        {
+          "name": "mcp_bridge_add",
+          "params": 11
+        },
+        {
+          "name": "skill_builder_sandbox_validate",
+          "params": 11
+        },
+        {
+          "name": "agent_bundle_assemble",
+          "params": 10
+        },
+        {
+          "name": "agent_shared_env_pack_assemble",
+          "params": 10
+        },
+        {
+          "name": "orchestrator_peer_review_signoff",
+          "params": 10
+        },
+        {
+          "name": "outcome_query",
+          "params": 10
+        },
+        {
+          "name": "outcome_record",
+          "params": 10
+        },
+        {
+          "name": "route_receipt",
+          "params": 10
+        },
+        {
+          "name": "agent_behavior_audit_module",
+          "params": 9
+        },
+        {
+          "name": "agent_create",
+          "params": 9
+        },
+        {
+          "name": "agent_presence_heartbeat",
+          "params": 9
+        },
+        {
+          "name": "agent_swarm_help_request",
+          "params": 9
+        },
+        {
+          "name": "agent_update",
+          "params": 9
+        },
+        {
+          "name": "cron_create",
+          "params": 9
+        },
+        {
+          "name": "dojo_task_prioritizer_record_rl_feedback",
+          "params": 9
+        },
+        {
+          "name": "dojo_template_save",
+          "params": 9
+        },
+        {
+          "name": "eval_suite_save",
+          "params": 9
+        },
+        {
+          "name": "goal_create",
+          "params": 9
+        },
+        {
+          "name": "mcp_plugin_scaffold_generate",
+          "params": 9
+        },
+        {
+          "name": "sandbox_exec",
+          "params": 9
+        }
+      ]
+    },
+    "outputSchemaPresent": 20,
+    "duplicatePairs": {
+      "nameSimilarityThreshold": 0.8,
+      "descriptionJaccardThreshold": 0.6,
+      "method": "nameSimilarity = 1 - Levenshtein(nameA, nameB) / max(lenA, lenB); descriptionJaccard = Jaccard over lowercase word tokens (length >= 3) of title + description. A pair is listed when either score reaches its threshold.",
+      "count": 27,
+      "pairs": [
+        {
+          "a": "workflow_run",
+          "b": "workflow_runs",
+          "nameSimilarity": 0.923,
+          "descriptionJaccard": 0.174,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "cost_attribution_record",
+          "b": "cost_attribution_report",
+          "nameSimilarity": 0.913,
+          "descriptionJaccard": 0.22,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "agent_state",
+          "b": "agent_stats",
+          "nameSimilarity": 0.909,
+          "descriptionJaccard": 0.15,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "memory_get",
+          "b": "memory_set",
+          "nameSimilarity": 0.9,
+          "descriptionJaccard": 0.158,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "ai_provider_list",
+          "b": "ai_provider_test",
+          "nameSimilarity": 0.875,
+          "descriptionJaccard": 0.103,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "auto_compliance_auditor_scan",
+          "b": "auto_compliance_auditor_status",
+          "nameSimilarity": 0.867,
+          "descriptionJaccard": 0.298,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "ephemeral_memory_sweeper_scan",
+          "b": "ephemeral_memory_sweeper_sweep",
+          "nameSimilarity": 0.867,
+          "descriptionJaccard": 0.298,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "dojo_skill_suggestion_analyze",
+          "b": "dojo_skill_suggestion_apply",
+          "nameSimilarity": 0.862,
+          "descriptionJaccard": 0.233,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "mcp_universal_registry_query",
+          "b": "mcp_universal_registry_verify",
+          "nameSimilarity": 0.862,
+          "descriptionJaccard": 0.136,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "mcp_universal_registry_pull",
+          "b": "mcp_universal_registry_query",
+          "nameSimilarity": 0.857,
+          "descriptionJaccard": 0.109,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "knowledge_vault_get",
+          "b": "knowledge_vault_list",
+          "nameSimilarity": 0.85,
+          "descriptionJaccard": 0.108,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "agent_health_guardian_logs",
+          "b": "agent_health_guardian_scan",
+          "nameSimilarity": 0.846,
+          "descriptionJaccard": 0.176,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "agent_brainstorming_list_boards",
+          "b": "agent_brainstorming_upsert_board",
+          "nameSimilarity": 0.844,
+          "descriptionJaccard": 0.387,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "reflection_grounded_list",
+          "b": "reflection_grounded_save",
+          "nameSimilarity": 0.833,
+          "descriptionJaccard": 0.107,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "skill_delete",
+          "b": "skill_demote",
+          "nameSimilarity": 0.833,
+          "descriptionJaccard": 0.105,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "mcp_plugin_scaffold_generate",
+          "b": "mcp_plugin_scaffold_templates",
+          "nameSimilarity": 0.828,
+          "descriptionJaccard": 0.136,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "agent_blackboard_query",
+          "b": "agent_blackboard_upsert",
+          "nameSimilarity": 0.826,
+          "descriptionJaccard": 0.294,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "dojo_drift_detector_reanchor",
+          "b": "dojo_drift_detector_report",
+          "nameSimilarity": 0.821,
+          "descriptionJaccard": 0.159,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "dojo_intake_grounder_commit",
+          "b": "dojo_intake_grounder_inject",
+          "nameSimilarity": 0.815,
+          "descriptionJaccard": 0.217,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "dojo_intake_grounder_commit",
+          "b": "dojo_intake_grounder_list",
+          "nameSimilarity": 0.815,
+          "descriptionJaccard": 0.239,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "dojo_intake_grounder_inject",
+          "b": "dojo_intake_grounder_list",
+          "nameSimilarity": 0.815,
+          "descriptionJaccard": 0.424,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "ephemeral_memory_sweeper_restore",
+          "b": "ephemeral_memory_sweeper_scan",
+          "nameSimilarity": 0.813,
+          "descriptionJaccard": 0.167,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "ephemeral_memory_sweeper_restore",
+          "b": "ephemeral_memory_sweeper_sweep",
+          "nameSimilarity": 0.813,
+          "descriptionJaccard": 0.282,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "browser_session_close",
+          "b": "browser_sessions_list",
+          "nameSimilarity": 0.81,
+          "descriptionJaccard": 0.167,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "mcp_universal_registry_register",
+          "b": "mcp_universal_registry_verify",
+          "nameSimilarity": 0.806,
+          "descriptionJaccard": 0.159,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "dojo_schedule_create",
+          "b": "dojo_schedule_delete",
+          "nameSimilarity": 0.8,
+          "descriptionJaccard": 0.167,
+          "reasons": [
+            "name"
+          ]
+        },
+        {
+          "a": "mcp_bridge_add",
+          "b": "mcp_bridge_call",
+          "nameSimilarity": 0.8,
+          "descriptionJaccard": 0.308,
+          "reasons": [
+            "name"
+          ]
+        }
+      ]
+    }
+  }
+}
