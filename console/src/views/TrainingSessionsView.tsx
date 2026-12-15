@@ -389,7 +389,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 {__t('zastosowane-korekty-parametrow-m3tyt4')}</span>
               <span className="text-lg font-bold font-mono tabular-nums">
                 {totalTweaksCount} {__t('zmian-9ecxw0')}{' '}</span>
-              <span className="text-xs font-mono text-muted-ink truncate block">
+              <span className="text-xs font-mono text-muted-ink break-words block">
                 {__t('kroki-483se1')}{' '}{data.totals.parameterTweakCounts.maxSteps} {__t('budzet-men2t0')}{' '}{data.totals.parameterTweakCounts.maxTokenBudget} {__t('grupy-0gmjdt')}{' '}{data.totals.parameterTweakCounts.allowedToolGroups}
               </span>
             </div>
