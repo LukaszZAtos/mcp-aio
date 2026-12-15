@@ -94,49 +94,94 @@ uses:
   no commits, no public buckets. Values stored with `secret_set` are *not* in
   the memory directory, so a memory export never contains a secret.
 
+## Derived index (SQLite WAL + FTS5)
+
+Notes and traces stay in their plain files; SQLite is only a **derived index**
+that can be deleted at any time and is rebuilt from those files:
+
+- `<memory>/.index/memory.sqlite` — records, tags, and an FTS5 trigram index
+  over keys, tags and authors. Values are matched by SQLite `instr`, so the
+  index stays near the size of the JSON source instead of tripling it.
+- `<traces>/.index/traces.sqlite` — one row per trace event with expression
+  indexes for the filters and retention compaction.
+
+On Node 22.13+ / 24 with `node:sqlite` and FTS5 trigram support, the index is
+used automatically after the first read. The first read builds it if missing
+(one-time cost: about 0.1 s for 1k, 1.6 s for 10k, 13 s for 100k notes on the
+machine below). On Node 20, or if the builtin or FTS5 is unavailable, the stores
+fall back to the JSON/JSONL path without failing. Set
+`AGENT_ENV_STORAGE_BACKEND=json` to force the JSON path, or `=sqlite` to request
+the index explicitly (it still falls back when unavailable).
+
+Ranking and snippets are still computed in JS from the candidate records, so
+hits, scores, ordering and `memory_list` output match the JSON path. The index
+checks the source directory mtime on each read and re-reads only files whose
+mtime/size changed, so another process using the repo's atomic write helper
+(including the console's server copy) is visible on the next read. If you edit
+files in place while the server is stopped, delete `.index/` to force a clean
+rebuild. Migration needs no rewrite: existing JSON files are the backup; an
+optional `cp -a memory memory.bak` before first start is enough. A corrupt or
+unreadable index is discarded and rebuilt once, and a failed index operation
+degrades to JSON for that process.
+
 ## The benchmark
 
 ```sh
-npm run bench:memory          # 10 000 notes, 30 searches
-npm run bench:memory -- 1000  # a smaller store
+npm run bench:storage                # 1k, 10k, 100k notes: JSON vs hybrid
+npm run bench:storage -- 10000       # one size
+npm run bench:memory                 # the older search-only benchmark
 ```
 
-The fixture is written into a temporary directory and removed afterwards, so it
-never touches real memory. It goes through `MemoryStore.search`, the same path
-the tool uses.
+The fixtures are written into a temporary directory and removed afterwards, so
+they never touch real memory. `bench:storage` uses the real `MemoryStore` and
+`TraceStore`; the JSON side runs with `AGENT_ENV_STORAGE_BACKEND=json`. Pass
+`--out <file>` to save the raw JSON results.
 
-Measured on the development machine used for this release (Linux x86-64, Node
-24, ext4, 32 concurrent reads):
+Measured on the development VM (Linux x86-64, Node 24.22.1, shared runner,
+1000/10000/100000 notes; timings are noisy on a shared runner):
 
-| Notes | p50 | p95 | Searches/sec |
-| --- | --- | --- | --- |
-| 1 000 | 97 ms | 163 ms | 10.1 |
-| 10 000 | 1 010 ms | 1 153 ms | 1.0 |
+| Notes | JSON search p50 / p95 | Hybrid search p50 / p95 | p95 speedup | `memory_list` page p50 (JSON → hybrid) | Memory index / source | Trace index / source |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 000 | 98 ms / 137 ms | 2.3 ms / 4.7 ms | 29× | 88 ms → 3.2 ms | 2.36× | 2.08× |
+| 10 000 | 1 418 ms / 1 984 ms | 31 ms / 45 ms | 44× | 2 213 ms → 5.0 ms | 1.98× | 1.81× |
+| 100 000 | 11 749 ms / 16 931 ms | 323 ms / 407 ms | 42× | 11 220 ms → 94 ms | 1.86× | 1.82× |
+
+Other numbers from the same run:
+
+- Trace read p50 at 100k: **186 ms JSON → 8.8 ms hybrid**; summary follows the
+  same index.
+- Ten writer processes × ten notes: **0 failed, 0 lost, 100/100 stored** at every
+  size, on both backends.
+- Write diagnostics (not an activation gate): set p50 was 2.29 → 5.55 ms (1k),
+  3.99 → 3.11 ms (10k), 2.38 → 4.51 ms (100k); trace append of 100 events was
+  noisy on both paths (tens of milliseconds).
+- Index size is about 2× or less at 10k/100k; 1k is dominated by fixed SQLite
+  page overhead, hence the 2.36× / 2.08× figures. The size check allows
+  ≤2.05× at 10k/100k and ≤2.5× at 1k.
 
 What that means in practice:
 
-- Up to about a thousand notes a search is faster than a round trip to a model,
-  and there is nothing to tune.
-- At ten thousand it is about a second, because a search reads and parses every
-  note: the directory is the source of truth and there is no index to go stale.
-  Narrow the query with `tags` and it stays cheap.
-- Writing is not the problem — ten thousand notes were written in 851 ms — and
-  `memory_list` pays the same read cost, which is why it returns previews.
+- At ten thousand notes a search drops from about a second to tens of
+  milliseconds; at one hundred thousand from ten seconds to a few hundred
+  milliseconds.
+- `memory_search` and `memory_list` keep their JSON ranking and output. The
+  index is not a second source of truth: deleting `.index/` and letting the
+  first read rebuild it is always safe.
+- Writes still update the JSON file first; the SQLite update adds a small
+  constant cost and never drops a concurrent writer.
 
 There is **no vector index** yet, and that is deliberate: ranking fixes
-relevance at the sizes a session reaches, an index would be a second source of
-truth to keep correct, and the numbers above say the cost is linear and
-predictable rather than catastrophic. Semantic recall is a separate decision
-that needs an embedding provider, and it is tracked in the roadmap rather than
-half-built here.
+relevance at the sizes a session reaches, and semantic recall is a separate
+decision that needs an embedding provider. This index only removes the linear
+file-read cost; it does not change what matches.
 
 ## What is not included
 
 - No semantic or fuzzy matching: a typo does not match, a synonym does not
   match. Exact words, case-insensitively.
-- No incremental index and no cache between calls, so another process writing a
-  note is visible on the next search — which is the property that makes a shared
-  store trustworthy.
+- No cross-process cache coherency guarantee for in-place edits that preserve
+  the directory mtime; use atomic writes (the repo convention) or remove
+  `.index/` after offline edits.
 - No partial import: a note is written whole or skipped whole.
 
 ## What the tests prove
@@ -146,9 +191,13 @@ mentions it and reports `matched: ["key"]`; a hit's snippet stays at or under
 200 characters and is not the whole note; a two-word query needs both words
 (`deploy backoff` hits, `deploy kubernetes` does not); `memory_export` refuses a
 path outside the workspace, and the archive it does write is read back by the
-system `tar` (`manifest.json` plus `notes/…`, with the manifest's note count
+system `tar` (`manifest.json` plus `notes/…` with the manifest's note count
 matching the result); `memory_import` restores the notes into a store that never
 had them; a second import skips what exists until `overwrite: true` replaces it;
 and a plain text file passed as an archive is refused with "not a gzip archive".
-The benchmark itself is run by hand, because timings on a shared CI runner are
-not a gate.
+`scripts/storage-index.test.mjs` additionally checks hybrid-vs-JSON search,
+list and page parity, external atomic writes, deletion, corrupt-index rebuild,
+10 concurrent writer processes, trace read/summary/analyze/compaction parity,
+and the Node 20 JSON fallback (CI runs the suite on Node 20, 22 and 24). The
+benchmark itself is run by hand, because timings on a shared CI runner are not
+a gate.
