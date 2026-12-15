@@ -5,7 +5,7 @@
   the mcp-aio repository. Change this file first; components only lay it out.
 */
 
-import { FACTS, MEASURED } from './facts'
+import { FACTS, MEASURED, RESULTS } from './facts'
 
 export const REPO = 'https://github.com/LukaszZAtos/mcp-aio'
 const gatewaySavedPct = Math.round((1 - MEASURED.manifest.gateway.tokens / MEASURED.manifest.full.tokens) * 100)
@@ -195,6 +195,53 @@ export const COMPARE = {
   title: 'The same server at seven sizes',
   sub: 'Tool definitions are paid on every connection, before the model reads the task. A client profile decides which groups travel with it, so a coding session does not pay for a catalogue it cannot call.',
   note: `Measured on ${MEASURED.ref}, ${MEASURED.date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding, orchestrator, ops and full can write; minimal and research open read-only.`,
+}
+
+/*
+  Results and errors in 0.1.64. Every number comes from
+  console/docs/proof-agent-ux/results.md and results.json (15 Dec 2026, commit
+  8fa860b); the API names and the elicitation list come from CHANGELOG.md and
+  console/docs/operator-runbook.md section 40.
+*/
+export const RESULTS_FEATURE = {
+  eyebrow: 'Results and errors · 0.1.64',
+  title: 'Compact results, clearer errors',
+  sub: `${RESULTS.tools} frequently used read and list tools return compact decision rows by default. Result tokens fall ${RESULTS.reductionPct.toFixed(1)}%, from ${RESULTS.fullTokens.toLocaleString('en-US')} to ${RESULTS.compactTokens.toLocaleString('en-US')}, and detail: "full" still returns the complete payload.`,
+  stat: {
+    value: `${RESULTS.reductionPct.toFixed(1)}%`,
+    label: 'fewer result tokens',
+    note: `${RESULTS.fullTokens.toLocaleString('en-US')} → ${RESULTS.compactTokens.toLocaleString('en-US')} tokens across ${RESULTS.tools} read/list tools.`,
+  },
+  points: [
+    {
+      title: 'Compact rows by default, full on request',
+      body: 'Eleven read/list tools keep stable ids plus name/title and status in each row; detail: "full" returns the previous complete payload.',
+    },
+    {
+      title: 'Errors carry a hint',
+      body: 'Every error keeps its code and adds a hint with the repair step; schema validation names the field, type and allowed values.',
+    },
+    {
+      title: 'Elicitation asks for one missing parameter',
+      body: 'A client with the elicitation capability that omits one required read parameter gets one input_required form (memory_get.key, fs_read.path, goal_get.goalId, handover_read.id, skill_read.name); other clients keep the INVALID_ARGUMENTS error with a hint.',
+    },
+    {
+      title: 'Cursor pagination',
+      body: 'List tools accept cursor and limit and return a top-level nextCursor (null on the last page) plus one shared pagination object; legacy offset and limit still work.',
+    },
+  ],
+  sourceMd: {
+    label: 'console/docs/proof-agent-ux/results.md',
+    href: `${REPO}/blob/main/console/docs/proof-agent-ux/results.md`,
+  },
+  sourceJson: {
+    label: 'console/docs/proof-agent-ux/results.json',
+    href: `${REPO}/blob/main/console/docs/proof-agent-ux/results.json`,
+  },
+  sourceRunbook: {
+    label: 'console/docs/operator-runbook.md §40',
+    href: `${REPO}/blob/main/console/docs/operator-runbook.md`,
+  },
 }
 
 /*
