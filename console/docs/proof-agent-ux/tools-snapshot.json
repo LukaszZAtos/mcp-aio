@@ -31953,8 +31953,8 @@
       ]
     },
     "full": {
-      "count": 364,
-      "hash": "1ef3e986bbe5e40b00f1d438086a1566e1dfd8cef7d035c9688cf4641905cfeb",
+      "count": 367,
+      "hash": "2edcb2ab71f77578da9956eebc112dbff99ce9d8d5a6e102aa28066d3ff240fd",
       "tools": [
         {
           "name": "agent_activity",
@@ -32871,6 +32871,7 @@
                         "gateway",
                         "goals",
                         "optimization_journal",
+                        "mcp_apps",
                         "artifacts"
                       ],
                       "type": "string"
@@ -35328,6 +35329,7 @@
                         "gateway",
                         "goals",
                         "optimization_journal",
+                        "mcp_apps",
                         "artifacts"
                       ],
                       "type": "string"
@@ -41911,6 +41913,567 @@
             "idempotentHint": false,
             "openWorldHint": false,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "mcp_apps_budget",
+          "title": "Show budget and cost envelopes in an interactive view",
+          "description": "Read every budget. When to use: read data; not other tasks (use mcp_apps_status). Returns: outputSchema. Side effects: read-only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "ref": {
+                "description": "Filter envelopes by reference id, such as a task or agent id Maximum length: 120.",
+                "maxLength": 120,
+                "type": "string"
+              },
+              "scope": {
+                "description": "Filter envelopes by scope: task, agent, run or project",
+                "enum": [
+                  "task",
+                  "agent",
+                  "run",
+                  "project"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "properties": {
+              "envelopes": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "calls": {
+                      "type": "number"
+                    },
+                    "degradeAtPct": {
+                      "type": "number"
+                    },
+                    "hardStopPct": {
+                      "type": "number"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "limitTokens": {
+                      "type": "number"
+                    },
+                    "limitUsd": {
+                      "type": "number"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "ref": {
+                      "type": "string"
+                    },
+                    "remainingTokens": {
+                      "type": "number"
+                    },
+                    "remainingUsd": {
+                      "type": "number"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "spendTokens": {
+                      "type": "number"
+                    },
+                    "spendUsd": {
+                      "type": "number"
+                    },
+                    "state": {
+                      "enum": [
+                        "ok",
+                        "degrade",
+                        "stop"
+                      ],
+                      "type": "string"
+                    },
+                    "usedPct": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "scope",
+                    "ref",
+                    "note",
+                    "limitUsd",
+                    "limitTokens",
+                    "degradeAtPct",
+                    "hardStopPct",
+                    "spendUsd",
+                    "spendTokens",
+                    "usedPct",
+                    "remainingUsd",
+                    "remainingTokens",
+                    "calls",
+                    "state"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "generatedAt": {
+                "type": "string"
+              },
+              "journal": {
+                "additionalProperties": false,
+                "properties": {
+                  "recent": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "envelopeId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "limitUsd": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "spendUsd": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "at",
+                        "type",
+                        "envelopeId",
+                        "reason",
+                        "spendUsd",
+                        "limitUsd"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "skippedLines": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "total",
+                  "skippedLines",
+                  "recent"
+                ],
+                "type": "object"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "total": {
+                "type": "number"
+              },
+              "totals": {
+                "additionalProperties": false,
+                "properties": {
+                  "calls": {
+                    "type": "number"
+                  },
+                  "limitUsd": {
+                    "type": "number"
+                  },
+                  "remainingUsd": {
+                    "type": "number"
+                  },
+                  "spendUsd": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "limitUsd",
+                  "spendUsd",
+                  "remainingUsd",
+                  "calls"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "ok",
+              "generatedAt",
+              "total",
+              "envelopes",
+              "totals",
+              "journal"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "mcp_apps_diff",
+          "title": "Preview a workspace diff in an interactive view",
+          "description": "Read a read-only unified. When to use: read data; not other tasks (use mcp_apps_status). Returns: outputSchema. Side effects: read-only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "description": "Workspace-relative file path to diff against Git HEAD, for example README.md Minimum length: 1. Maximum length: 400.",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
+              "staged": {
+                "default": false,
+                "description": "Diff the staged index (git diff --cached) instead of the working tree",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "properties": {
+              "diff": {
+                "type": "string"
+              },
+              "generatedAt": {
+                "type": "string"
+              },
+              "hunks": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "header": {
+                      "type": "string"
+                    },
+                    "lines": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "add",
+                              "del",
+                              "context"
+                            ],
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "header",
+                    "lines"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "isRepo": {
+                "type": "boolean"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "originalChars": {
+                "type": "number"
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "staged": {
+                "type": "boolean"
+              },
+              "stats": {
+                "additionalProperties": false,
+                "properties": {
+                  "additions": {
+                    "type": "number"
+                  },
+                  "deletions": {
+                    "type": "number"
+                  },
+                  "files": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "files",
+                  "additions",
+                  "deletions"
+                ],
+                "type": "object"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok",
+              "generatedAt",
+              "isRepo",
+              "path",
+              "staged",
+              "truncated",
+              "originalChars",
+              "stats",
+              "hunks",
+              "diff"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "mcp_apps_status",
+          "title": "Show MCP-AIO server status in an interactive view",
+          "description": "Read the server name. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "properties": {
+              "generatedAt": {
+                "type": "string"
+              },
+              "lastEval": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "createdAt": {
+                        "type": "string"
+                      },
+                      "durationMs": {
+                        "type": "number"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "passed": {
+                        "type": "boolean"
+                      },
+                      "passedAssertions": {
+                        "type": "number"
+                      },
+                      "suiteId": {
+                        "type": "string"
+                      },
+                      "suiteName": {
+                        "type": "string"
+                      },
+                      "tokensUsed": {
+                        "type": "number"
+                      },
+                      "totalAssertions": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "suiteId",
+                      "suiteName",
+                      "passed",
+                      "passedAssertions",
+                      "totalAssertions",
+                      "tokensUsed",
+                      "durationMs",
+                      "createdAt"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastTrace": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "durationMs": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "tool": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ts": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "ts",
+                      "kind",
+                      "status",
+                      "tool",
+                      "durationMs"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "server": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "version"
+                ],
+                "type": "object"
+              },
+              "tools": {
+                "additionalProperties": false,
+                "properties": {
+                  "groups": {
+                    "type": "number"
+                  },
+                  "profiles": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "access": {
+                          "enum": [
+                            "read",
+                            "write"
+                          ],
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "toolCount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "toolCount",
+                        "access"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "total",
+                  "groups",
+                  "profiles"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "ok",
+              "generatedAt",
+              "server",
+              "tools",
+              "lastEval",
+              "lastTrace"
+            ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {
