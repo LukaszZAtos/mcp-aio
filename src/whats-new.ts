@@ -17,6 +17,16 @@ export const WHATS_NEW = {
   sub: `The page follows the repository. These are the notes for ${FACTS.version} back to 0.1.20, shipped from 12 to 15 December 2026, in the words of the changelog the console keeps.`,
   releases: [
     {
+      version: '0.1.65',
+      title: 'Evals in CI: contract, protocol, elicitation and 20 PL/EN scenarios',
+      body: 'The agent UX evaluation harness runs four regression layers against the real app — package, contract, protocol and model/scenario — plus 20 Polish and English scenarios and a tools/list snapshot for all seven profiles. The run recorded top-1 85.0%, top-3 100%, MRR 0.925 and 6/6 elicitation checks; the agent-ux-eval CI job runs the snapshot check and evaluation on pulls and main.',
+    },
+    {
+      version: '0.1.64',
+      title: 'Results and errors: compact rows, cursor pagination, hints and elicitation',
+      body: 'Eleven frequently used read/list tools return compact decision rows by default; detail: "full" returns the previous full payload and cuts result tokens by 71.1% (21,707 → 6,283 across the 11 measured tools). List tools accept cursor and limit, return nextCursor and pagination, and still accept legacy offset and limit. Errors keep their code and add a repair hint; a client with the elicitation capability gets one input_required form for one missing read parameter, while other clients keep the validation error with a hint.',
+    },
+    {
       version: '0.1.63',
       title: 'The tool surface: one description pattern, eight top-level parameters, 40 output schemas',
       body: 'Every one of the 364 tools has a 120–350 character description with When to use, Returns and Side effects, at most 8 top-level parameters behind options, and 20 more tools with an outputSchema. All 27 name-similar pairs stay distinct, with both descriptions naming the sibling and the difference.',
@@ -165,7 +175,7 @@ export const WHATS_NEW = {
       { title: 'An empty state is not an error', body: 'No test run, no failures, no claims: those answer ok: true with an empty list and the step to take next. Only a real failure is an error.' },
       { title: 'Limits before the call', body: 'Minimum length, item count and required fields sit in the schema the client receives, so a bad call is visible before it is sent.' },
     ],
-    honest: 'The console UI ships Polish (default), English, German, Spanish, Ukrainian and French. Only the text an agent reads is English in every language.',
+    honest: 'The console UI ships Polish (default), English, German, Spanish, Ukrainian and French with 6 030 keys each. Only the text an agent reads is English in every language.',
     source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
   },
 }

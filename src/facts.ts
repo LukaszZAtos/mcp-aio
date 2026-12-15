@@ -16,10 +16,11 @@ export const FACTS = {
 export const REPO_REF = 'main'
 
 /*
-  Measurements, each with the place it came from. The profile token costs and
-  tool-selection accuracy are from the R2 tool-surface run in
-  console/docs/proof-agent-ux/gateway.md and surface.md (15 Dec 2026, commit
-  a051114): estimated tokens are ceil(chars / 4) from the whole tools/list JSON.
+  Measurements, each with the place it came from. The profile token costs are
+  from console/docs/proof-agent-ux/gateway.md and gateway.json (15 Dec 2026,
+  commit 8fa860b): estimated tokens are ceil(chars / 4) from the whole
+  tools/list JSON. Tool-selection accuracy is the R2 run in
+  console/docs/proof-agent-ux/surface.md (15 Dec 2026, commit a051114).
   The registry lists 367 entries in 49 groups because three tools
   (agent_inbox, agent_command_ack, agent_command_result) sit in two groups, so
   the full profile answers with 364 distinct tools. `resultCap` and `embedding`
@@ -27,18 +28,19 @@ export const REPO_REF = 'main'
   pinned here: the page says only that the suites run on every push to main.
 */
 export const MEASURED = {
-  ref: 'a051114',
+  ref: '8fa860b',
   date: '15 Dec 2026',
   manifest: {
-    gateway: { tools: 3, tokens: 1108 },
-    minimal: { tools: 19, tokens: 7838 },
-    coding: { tools: 40, groups: 8, tokens: 15367 },
-    orchestrator: { tools: 50, tokens: 21601 },
-    research: { tools: 173, tokens: 59648 },
-    ops: { tools: 217, tokens: 75209 },
-    full: { tools: 364, tokens: 123745 },
+    gateway: { tools: 3, tokens: 1153 },
+    minimal: { tools: 19, tokens: 7938 },
+    coding: { tools: 40, groups: 8, tokens: 15518 },
+    orchestrator: { tools: 50, tokens: 21731 },
+    research: { tools: 173, tokens: 59748 },
+    ops: { tools: 217, tokens: 75331 },
+    full: { tools: 364, tokens: 124400 },
   },
   selection: {
+    ref: 'a051114',
     queries: 60,
     top1: 81.7,
     top3: 95.0,
@@ -50,4 +52,20 @@ export const MEASURED = {
   },
   resultCap: { chars: 24000, tokens: 6000 },
   window: 200000,
+} as const
+
+/*
+  Compact results and errors in 0.1.64, from
+  console/docs/proof-agent-ux/results.md and results.json (15 Dec 2026, commit
+  8fa860b). Eleven read/list tools were called twice on the same seeded data,
+  once with the default compact rows and once with detail: "full".
+*/
+export const RESULTS = {
+  ref: '8fa860b',
+  date: '15 Dec 2026',
+  tools: 11,
+  compactTokens: 6283,
+  fullTokens: 21707,
+  savedTokens: 15424,
+  reductionPct: 71.1,
 } as const
