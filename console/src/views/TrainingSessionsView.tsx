@@ -1073,7 +1073,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                     {__t('porownanie-konfiguracji-uruchomieniowej-przed-i-ixoqwd')}</span>
                 </div>
 
-                <div className="overflow-x-auto border border-line rounded-lg">
+                <div tabIndex={0} className="overflow-x-auto border border-line rounded-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-line bg-raised text-xs font-mono text-muted-ink">

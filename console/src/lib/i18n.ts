@@ -1,8 +1,8 @@
 // One place for every word the console shows.
 //
-// The console ships three catalogs with the same key shape: `locales/pl.ts` is
-// the source of truth (Polish is the default), `locales/en.ts` and
-// `locales/de.ts` must cover every key. Components call `t()` with a catalog key
+// The console ships four catalogs with the same key shape: `locales/pl.ts` is
+// the source of truth (Polish is the default), `locales/en.ts`,
+// `locales/de.ts` and `locales/es.ts` must cover every key. Components call `t()` with a catalog key
 // and never join sentences by hand; a sentence with a value is one key with a
 // `{name}` slot, so each language keeps its own word order.
 //
@@ -18,21 +18,22 @@
 
 import { de } from './locales/de'
 import { en } from './locales/en'
+import { es } from './locales/es'
 import { pl } from './locales/pl'
 
-export type Lang = 'pl' | 'en' | 'de'
+export type Lang = 'pl' | 'en' | 'de' | 'es'
 
 export type CatalogKey = keyof typeof pl
 
 // The name of a language is a catalog string (`language.pl`), so the switch reads
 // the same source as the rest of the interface, in every language.
-export const LANGS: ReadonlyArray<{ id: Lang }> = [{ id: 'pl' }, { id: 'en' }, { id: 'de' }]
+export const LANGS: ReadonlyArray<{ id: Lang }> = [{ id: 'pl' }, { id: 'en' }, { id: 'de' }, { id: 'es' }]
 
 export const DEFAULT_LANG: Lang = 'pl'
 
 const STORAGE_KEY = 'console.lang'
 
-export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en, de }
+export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en, de, es }
 
 // Read once at load, not in a component: a module-level label table
 // (`const STATUSES = [{ label: __t('…') }]`) is built while the modules load,
@@ -41,7 +42,7 @@ export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en, de }
 let currentLang: Lang = readLang()
 
 function isLang(value: unknown): value is Lang {
-  return value === 'pl' || value === 'en' || value === 'de'
+  return value === 'pl' || value === 'en' || value === 'de' || value === 'es'
 }
 
 export function readLang(): Lang {
@@ -85,10 +86,11 @@ export function setLang(lang: Lang): void {
   currentLang = lang
 }
 
-/** `pl-PL`, `en-GB` or `de-DE`, for `Intl`. */
+/** `pl-PL`, `en-GB`, `de-DE` or `es-ES`, for `Intl`. */
 export function localeId(lang: Lang = currentLang): string {
   if (lang === 'pl') return 'pl-PL'
   if (lang === 'de') return 'de-DE'
+  if (lang === 'es') return 'es-ES'
   return 'en-GB'
 }
 
@@ -133,6 +135,8 @@ export const __t = tr
  */
 export function plural(base: string, count: number, params?: TParams): string {
   const category = new Intl.PluralRules(localeId()).select(count)
+  // Polish has one/few/many/other; the build copies `.few`/`.many` from `.other`
+  // for the other languages, so this lookup is safe in every catalog.
   const catalog = CATALOGS[currentLang] as Record<string, string>
   const key = `${base}.${category}`
   const text =

@@ -229,7 +229,7 @@ export function AgentDependencyGraph({
         .attr('class', 'dep-node')
         .attr('data-ws-id', node.ws.id)
         .attr('tabindex', '0')
-        .attr(__t('role-4fsdg9'), 'button')
+        .attr('role', 'button')
         .attr('aria-label', __t('wezel-zaleznosci-0-1-blg820', { 0: node.ws.agentName, 1: node.ws.agentId }))
         .style('cursor', 'pointer')
         .on('click', () => setSelectedWsId(node.ws.id))
