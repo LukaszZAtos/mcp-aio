@@ -7,8 +7,8 @@ import { Container } from '../components/Container'
 import { OneServer } from '../components/diagrams/OneServer'
 import { SectionHeading } from '../components/SectionHeading'
 import { GROUP_COUNTS } from '../chart-data'
-import { PROFILES, REPO, TOOL_GROUPS, TOOL_REF, groupKey } from '../content'
-import { FACTS, MEASURED } from '../facts'
+import { PROFILES, REPO, RESULTS_FEATURE, TOOL_GROUPS, TOOL_REF, groupKey } from '../content'
+import { FACTS, MEASURED, RESULTS } from '../facts'
 import { CLIENT_PROFILES } from '../profile-data'
 import { cx } from '../lib/cx'
 
@@ -23,7 +23,7 @@ const HEAD = {
 const COMPARE_HEAD = {
   title: 'The same server at seven sizes',
   sub: 'Each client profile decides how much of the catalogue a session pays for before it reads the task.',
-  note: `Measured in the R2 tool-surface run on ${MEASURED.ref}, ${MEASURED.date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding, orchestrator, ops and full can write; minimal and research open read-only.`,
+  note: `Measured from a live tools/list on ${MEASURED.ref}, ${MEASURED.date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding, orchestrator, ops and full can write; minimal and research open read-only.`,
 }
 
 const PROFILE_ORDER = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
@@ -324,6 +324,78 @@ export function Catalogue() {
               describes every tool, argument and result.
             </p>
             <p className="mt-2 t-body-sm leading-[1.4] text-faint">{HEAD.note}</p>
+          </div>
+        </div>
+
+        <div className="col-span-12 mt-12 grid gap-x-10 gap-y-8 border-t border-line pt-10 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-7">
+            <h3 className="t-body font-semibold text-fg">{RESULTS_FEATURE.title}</h3>
+            <p className="mt-1 max-w-[56ch] t-body-sm text-muted">{RESULTS_FEATURE.sub}</p>
+            <ul className="mt-4 grid border-t border-line">
+              {RESULTS_FEATURE.points.map((p) => (
+                <li key={p.title} className="border-b border-line py-2.5">
+                  <p className="t-body-sm font-semibold text-fg">{p.title}</p>
+                  <p className="mt-0.5 t-body-sm leading-[1.4] text-muted">{p.body}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 t-mono leading-[1.5] break-words text-faint">
+              source ·{' '}
+              <a href={RESULTS_FEATURE.sourceMd.href} target="_blank" rel="noreferrer" className={LINK}>
+                {RESULTS_FEATURE.sourceMd.label}
+              </a>{' '}
+              ·{' '}
+              <a href={RESULTS_FEATURE.sourceJson.href} target="_blank" rel="noreferrer" className={LINK}>
+                {RESULTS_FEATURE.sourceJson.label}
+              </a>{' '}
+              ·{' '}
+              <a href={RESULTS_FEATURE.sourceRunbook.href} target="_blank" rel="noreferrer" className={LINK}>
+                {RESULTS_FEATURE.sourceRunbook.label}
+              </a>{' '}
+              · {RESULTS.date}
+            </p>
+          </div>
+          <div className="min-w-0 lg:col-span-5">
+            <p className="t-mono text-brand-text">{RESULTS_FEATURE.eyebrow}</p>
+            <div className="mt-2 flex items-baseline gap-3">
+              <p className="t-h2 text-brand-text">{RESULTS_FEATURE.stat.value}</p>
+              <p className="t-body-sm text-fg">{RESULTS_FEATURE.stat.label}</p>
+            </div>
+            <p className="mt-1 t-mono text-faint">{RESULTS_FEATURE.stat.note}</p>
+            <Bars
+              className="mt-4"
+              titleId="results-tokens-chart"
+              title={`Result tokens across ${RESULTS.tools} read/list tools: full payload vs compact default`}
+              unit="tokens"
+              max={RESULTS.fullTokens}
+              bars={[
+                { label: 'Full', value: RESULTS.fullTokens, display: RESULTS.fullTokens.toLocaleString('en-US'), tone: 'faint' },
+                { label: 'Compact', value: RESULTS.compactTokens, display: RESULTS.compactTokens.toLocaleString('en-US'), tone: 'proof' },
+              ]}
+            />
+            <p className="mt-2 t-mono leading-[1.4] text-faint">
+              estimated tokens, ceil(chars / 4) · source · console/docs/proof-agent-ux/results.md · results.json · {RESULTS.date}
+            </p>
+            <table className="mt-4 w-full border-collapse text-left">
+              <caption className="sr-only">
+                Result tokens for the {RESULTS.tools} measured read/list tools, full payload vs compact default, measured on {RESULTS.date}.
+              </caption>
+              <tbody>
+                {[
+                  { label: 'Read/list tools measured', value: String(RESULTS.tools) },
+                  { label: 'Full payload tokens', value: RESULTS.fullTokens.toLocaleString('en-US') },
+                  { label: 'Compact default tokens', value: RESULTS.compactTokens.toLocaleString('en-US') },
+                  { label: 'Tokens saved', value: `${RESULTS.reductionPct.toFixed(1)}% (${RESULTS.savedTokens.toLocaleString('en-US')})` },
+                ].map((r) => (
+                  <tr key={r.label} className="border-t border-line">
+                    <th scope="row" className="py-2 pr-2 text-left font-normal t-body-sm text-muted">
+                      {r.label}
+                    </th>
+                    <td className="py-2 text-right t-mono tabular-nums text-fg">{r.value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 

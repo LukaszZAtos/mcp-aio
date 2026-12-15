@@ -81,7 +81,7 @@ export function Inside() {
                 <li key={s.label}>
                   <p className="t-h3 text-brand-text">{s.value}</p>
                   <p className="mt-0.5 t-body-sm text-fg">{s.label}</p>
-                  <p className="mt-0.5 t-body-sm leading-[1.35] text-faint">{s.note}</p>
+                  <p className="mt-0.5 t-body-sm leading-[1.35] break-words text-faint">{s.note}</p>
                 </li>
               ))}
             </ul>
