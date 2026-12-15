@@ -11,11 +11,12 @@ const recent = WHATS_NEW.releases.slice(0, OPEN)
 const older = WHATS_NEW.releases.slice(OPEN)
 
 /*
-  Layout: list. The five newest releases as ruled rows with their note, and the
-  eighteen before them folded behind one summary. Every version keeps its
-  title, and the changelog link stays. On a phone the five notes fold as well.
+  Layout: list. The newest releases as ruled rows with their note, and the
+  rest folded behind one summary. Every version keeps its title, and the
+  changelog link stays. On a phone the notes fold as well.
 */
 export function Releases() {
+  const sub = `${recent.length} releases in full; the other ${older.length} behind one click.`
   return (
     <section id="whats-new" className="scroll-mt-24 band-page rhythm-short" aria-labelledby="whats-new-title">
       <Container>
@@ -23,11 +24,11 @@ export function Releases() {
           id="whats-new-title"
           eyebrow={WHATS_NEW.eyebrow}
           title="What changed, version by version"
-          sub="Five releases in full; the other eighteen behind one click."
+          sub={sub}
         />
 
         <div className="col-span-12 mt-10 grid gap-x-12 gap-y-8 lg:grid-cols-12">
-          <Fold title="Five releases in full">
+          <Fold title={`${recent.length} releases in full`}>
           <ol className="lg:col-span-7">
             {recent.map((r) => (
               <li key={r.version} className="grid gap-x-6 gap-y-1 border-t border-line py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)]">

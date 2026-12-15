@@ -1,3 +1,4 @@
+import { FACTS } from '../../facts'
 import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from './useDraw'
 
 /*
@@ -23,7 +24,7 @@ export function AgentLoop({ className }: { className?: string }) {
         >
           <title id="loop-title">How the agent works, in one loop</title>
           <desc id="loop-desc">
-            The model plans one call and sends it to the MCP server, which holds 357 tools in 47 groups. The server
+            The model plans one call and sends it to the MCP server, which holds {FACTS.tools} tools in {FACTS.groups} groups. The server
             reads and writes the environment — files, memory, skills, sandbox, hosting and sources. The capped,
             traced result returns to the model and the next turn starts.
           </desc>
@@ -40,7 +41,7 @@ export function AgentLoop({ className }: { className?: string }) {
           {/* The four boxes. */}
           {[
             { ...node(16, 96), title: 'Model', lines: ['plans one call'] },
-            { ...node(172, 96), title: 'MCP tools', lines: ['357 tools in 47 groups'] },
+            { ...node(172, 96), title: 'MCP tools', lines: [`${FACTS.tools} tools in ${FACTS.groups} groups`] },
             { ...node(328, 132), title: 'Environment', lines: ['files, memory, skills,', 'sandbox, hosting, sources'] },
             { ...node(520, 96), title: 'Result', lines: ['capped, traced, stored'] },
           ].map((b) => (
@@ -101,7 +102,7 @@ export function AgentLoop({ className }: { className?: string }) {
       </div>
       <figcaption className="mt-2.5 t-body-sm text-faint">
         One turn, drawn from the server&apos;s own flow: the model asks, the server acts inside the environment, the
-        answer comes back capped. Tools and groups from <span className="t-mono">src/facts.ts</span> at 0.1.49.
+        answer comes back capped. Tools and groups from <span className="t-mono">src/facts.ts</span> at {FACTS.version}.
       </figcaption>
     </figure>
   )

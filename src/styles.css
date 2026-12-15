@@ -12,6 +12,7 @@
 @source '../src/pages/Home.tsx';
 @source '../src/pages/NotFound.tsx';
 @source '../src/sections';
+@source '../src/components/charts';
 @source '../src/components/Art.tsx';
 @source '../src/components/Button.tsx';
 @source '../src/components/Container.tsx';

@@ -38,7 +38,7 @@ export function Proof() {
         <div className="col-span-12 mt-10 grid gap-x-10 gap-y-6 border-t border-line pt-6 lg:grid-cols-12">
           <figure className="min-w-0 lg:col-span-7">
             <SuiteMatrix count={FACTS.suites} titleId="suite-matrix" />
-            <figcaption className="mt-2 t-mono text-faint">one dot per suite · {FACTS.suites} dots</figcaption>
+            <figcaption className="mt-2 t-mono text-faint">one dot per suite · {FACTS.suites} dots · source · console/tests/self-improvement.test.ts · 15 Dec 2026</figcaption>
           </figure>
           <div className="min-w-0 lg:col-span-5">
             <table className="w-full border-collapse text-left">
@@ -73,7 +73,7 @@ export function Proof() {
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 t-mono leading-[1.4] text-faint">source · src/facts.ts · checked against 0.1.49 on every push</p>
+            <p className="mt-2 t-mono leading-[1.4] text-faint">source · src/facts.ts · checked against {FACTS.version} on every push</p>
           </div>
         </div>
 

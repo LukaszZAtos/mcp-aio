@@ -14,8 +14,33 @@ export const WHATS_NEW_LINK = { label: "What's new", href: '/#whats-new' }
 export const WHATS_NEW = {
   eyebrow: `Releases · v${FACTS.version}`,
   title: 'What changed, version by version',
-  sub: `The page follows the repository. These are the notes for ${FACTS.version} back to 0.1.20, shipped on 12 and 13 December 2026, in the words of the changelog the console keeps.`,
+  sub: `The page follows the repository. These are the notes for ${FACTS.version} back to 0.1.20, shipped from 12 to 15 December 2026, in the words of the changelog the console keeps.`,
   releases: [
+    {
+      version: '0.1.63',
+      title: 'The tool surface: one description pattern, eight top-level parameters, 40 output schemas',
+      body: 'Every one of the 364 tools has a 120–350 character description with When to use, Returns and Side effects, at most 8 top-level parameters behind options, and 20 more tools with an outputSchema. All 27 name-similar pairs stay distinct, with both descriptions naming the sibling and the difference.',
+    },
+    {
+      version: '0.1.62',
+      title: 'Spanish joins the console as the fourth language',
+      body: 'Spanish arrives in the polite form (usted), with the language switch, ?lang=es, Accept-Language on the server, and 38 routes audited for overflow and fallback text.',
+    },
+    {
+      version: '0.1.61',
+      title: 'deploy_run builds the folder the wrangler config uploads',
+      body: 'deploy_run now runs the build in the folder that produces ./dist/client instead of always in console/.',
+    },
+    {
+      version: '0.1.60',
+      title: '/.well-known/* answers JSON, not the console page',
+      body: 'Five /.well-known routes now answer server metadata or 404 JSON without a token, and wrangler.jsonc points assets to ./dist/client.',
+    },
+    {
+      version: '0.1.59',
+      title: 'Deploys with a plan and a confirmation',
+      body: 'Three deploy tools — deploy_plan, deploy_run and deploy_status — ship the console to Cloudflare Workers after a plan and an explicit confirmation.',
+    },
     {
       version: '0.1.42',
       title: 'The four largest views speak English',
@@ -140,7 +165,7 @@ export const WHATS_NEW = {
       { title: 'An empty state is not an error', body: 'No test run, no failures, no claims: those answer ok: true with an empty list and the step to take next. Only a real failure is an error.' },
       { title: 'Limits before the call', body: 'Minimum length, item count and required fields sit in the schema the client receives, so a bad call is visible before it is sent.' },
     ],
-    honest: 'The console UI keeps its Polish default and switches to English. Only the text an agent reads is English in both languages.',
+    honest: 'The console UI ships Polish (default), English, German, Spanish, Ukrainian and French. Only the text an agent reads is English in every language.',
     source: { label: 'console/CHANGELOG.md', href: `${REPO}/blob/main/console/CHANGELOG.md` },
   },
 }
