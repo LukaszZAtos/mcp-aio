@@ -10,5 +10,6 @@
   "theme.solarized.name",
   "theme.pastel.name",
   "ui.pathPlaceholder",
-  "ui.secretPlaceholder"
+  "ui.secretPlaceholder",
+  "command-npm-test-workdir-sandbox-fsv8li"
 ]
