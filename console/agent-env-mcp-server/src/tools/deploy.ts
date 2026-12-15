@@ -43,7 +43,7 @@ export function registerDeployTools(server: McpServer, deployments: DeploymentSe
     {
       title: 'Build and deploy the console to Cloudflare',
       description:
-        'Run npm run build in console/, then wrangler deploy with the plan you just made. Needs confirm: true and a plan from deploy_plan that is under 10 minutes old and made on the same commit. Refuses a dirty tree, a missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID, and never passes --force, never deletes a deployment and never touches DNS or domains. Writes the result to the deploy history in AGENT_ENV_HOME.',
+        'Run npm run build in the folder that produces the assets folder wrangler.jsonc uploads (the repository root for ./dist/client), then wrangler deploy with the plan you just made. Needs confirm: true and a plan from deploy_plan that is under 10 minutes old and made on the same commit. Refuses a dirty tree, a missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID, and never passes --force, never deletes a deployment and never touches DNS or domains. Writes the result to the deploy history in AGENT_ENV_HOME.',
       inputSchema: z.object({
         // Optional on purpose: a missing flag must come back as CONFIRM_REQUIRED
         // with a hint, not as a generic schema error.

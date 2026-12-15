@@ -236,7 +236,30 @@ export class DeploymentService {
     return this.config.deployUrl.replace(/\/+$/, '')
   }
 
+  /**
+   * The folder `npm run build` runs in: the one that produces the assets
+   * directory `wrangler.jsonc` uploads. In this repository that is the root
+   * (`./dist/client`), not `console/`; a repository whose assets sit under
+   * `console/` still builds in `console/`.
+   */
   private async buildDir(): Promise<string> {
+    const assets = (await this.wranglerInfo()).assetsDirectory
+    if (assets) {
+      let dir = resolve(this.root, assets)
+      for (let depth = 0; depth < 4; depth += 1) {
+        try {
+          const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as {
+            scripts?: Record<string, string>
+          }
+          if (pkg.scripts?.build) return dir
+        } catch {
+          // No package here; climb one level.
+        }
+        const parent = dirname(dir)
+        if (parent === dir || parent.length < this.root.length) break
+        dir = parent
+      }
+    }
     const nested = join(this.root, 'console')
     try {
       await stat(join(nested, 'package.json'))

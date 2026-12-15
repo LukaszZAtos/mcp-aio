@@ -11,7 +11,7 @@ P8 icon set already ships.
 | Tool | Writes | What it does |
 | --- | --- | --- |
 | `deploy_plan` | no | Branch, commit, three last commits, clean tree, the three versions, CI runs, `wrangler.jsonc` assets folder, which secrets are set, `wrangler deploy --dry-run` |
-| `deploy_run` | yes | `npm run build` in `console/`, then `wrangler deploy`; needs `confirm: true` and a fresh plan |
+| `deploy_run` | yes | `npm run build` in the folder that produces the assets folder `wrangler.jsonc` uploads (the repository root for `./dist/client`), then `wrangler deploy`; needs `confirm: true` and a fresh plan |
 | `deploy_status` | no | The last deploys and the version the live site answers now |
 
 ## Step 1: read the plan

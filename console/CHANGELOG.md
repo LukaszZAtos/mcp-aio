@@ -3,6 +3,15 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### `deploy_run` builds the folder the wrangler config uploads
+
+`wrangler.jsonc` uploads `./dist/client`, which the root `npm run build` writes,
+so `deploy_run` now runs the build in the folder that produces that assets
+directory instead of always `console/`. A repository whose assets live under
+`console/` still builds there.
+
 ## 0.1.60 - 2026-12-14
 
 ### `/.well-known/*` answers JSON, not the console page (P9)
