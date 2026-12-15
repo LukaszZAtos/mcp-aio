@@ -1,8 +1,10 @@
-import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readdir, rm, stat } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 
 import { ensureDir, readTextFile, removeTree, shortHash, slugify, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { MemoryIndex } from './memory-index.js'
+import { loadSqlite } from './storage-index.js'
 
 export interface MemoryRecord {
   key: string
@@ -101,10 +103,72 @@ async function mapLimit<T, R>(items: T[], limit: number, read: (item: T) => Prom
 
 /** One JSON file per key under the memory directory. Small and greppable. */
 export class MemoryStore {
+  private index: MemoryIndex | null = null
+  private indexChecked = false
+
   constructor(private readonly dir: string) {}
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
+  }
+
+  private disableIndex(): void {
+    this.index?.close()
+    this.index = null
+  }
+
+  /** Lazily opens the derived index; any failure leaves the JSON path intact. */
+  private async ensureIndex(): Promise<MemoryIndex | null> {
+    if (this.indexChecked) return this.index
+    this.indexChecked = true
+    const driver = await loadSqlite()
+    if (!driver) return null
+    const open = async (): Promise<MemoryIndex> => {
+      await ensureDir(join(this.dir, '.index'))
+      const index = new MemoryIndex(this.dir, driver.DatabaseSync)
+      try {
+        await index.syncFromFiles((path) => this.readFile(path))
+        return index
+      } catch (error) {
+        index.close()
+        throw error
+      }
+    }
+    try {
+      this.index = await open()
+      return this.index
+    } catch {
+      try {
+        // The index is disposable: drop a corrupt database and rebuild once.
+        await rm(join(this.dir, '.index'), { recursive: true, force: true })
+        this.index = await open()
+        return this.index
+      } catch {
+        this.index = null
+        return null
+      }
+    }
+  }
+
+  private async updateIndex(record: MemoryRecord, path: string): Promise<void> {
+    if (!this.index) return
+    try {
+      const info = await stat(path)
+      const dirInfo = await stat(this.dir)
+      await this.index.upsert(record, { fileName: basename(path), mtimeMs: info.mtimeMs, size: info.size }, dirInfo.mtimeMs)
+    } catch {
+      this.disableIndex()
+    }
+  }
+
+  private async removeFromIndex(key: string): Promise<void> {
+    if (!this.index) return
+    try {
+      const dirInfo = await stat(this.dir)
+      await this.index.removeByKey(key, dirInfo.mtimeMs)
+    } catch {
+      this.disableIndex()
+    }
   }
 
   private fileFor(key: string): string {
@@ -135,8 +199,8 @@ export class MemoryStore {
     }
   }
 
-  /** Every record, newest first. Corrupt files are skipped instead of failing the call. */
-  async list(): Promise<MemoryRecord[]> {
+  /** JSON fallback: reads every note file. */
+  private async listLegacy(): Promise<MemoryRecord[]> {
     await this.init()
     let names: string[]
     try {
@@ -151,6 +215,49 @@ export class MemoryStore {
       (record): record is MemoryRecord => record !== null,
     )
     return records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }
+
+  /** Every record, newest first. Corrupt files are skipped instead of failing the call. */
+  async list(): Promise<MemoryRecord[]> {
+    await this.init()
+    const index = await this.ensureIndex()
+    if (index) {
+      try {
+        await index.syncFromFiles((path) => this.readFile(path))
+        return index.list()
+      } catch {
+        this.disableIndex()
+      }
+    }
+    return this.listLegacy()
+  }
+
+  /** One page for tools: the index counts and filters in SQL without reading the rest. */
+  async listPage(options: { tags?: string[]; author?: string; limit?: number; offset?: number } = {}): Promise<{
+    total: number
+    records: MemoryRecord[]
+  }> {
+    await this.init()
+    const index = await this.ensureIndex()
+    if (index) {
+      try {
+        await index.syncFromFiles((path) => this.readFile(path))
+        return index.page(options)
+      } catch {
+        this.disableIndex()
+      }
+    }
+    const wanted = normalizeTags(options.tags)
+    const author = options.author?.trim().toLowerCase() ?? ''
+    const all = await this.listLegacy()
+    const matched = all.filter((record) => {
+      if (wanted.length > 0 && !wanted.every((tag) => record.tags.includes(tag))) return false
+      if (author && !record.authors.some((item) => item.toLowerCase() === author)) return false
+      return true
+    })
+    const offset = Math.max(0, options.offset ?? 0)
+    const end = options.limit === undefined ? undefined : offset + Math.max(0, options.limit)
+    return { total: matched.length, records: matched.slice(offset, end) }
   }
 
   async get(key: string): Promise<MemoryRecord | null> {
@@ -189,6 +296,7 @@ export class MemoryStore {
       const occupant = await this.readFile(base)
       const path = occupant && occupant.key !== key ? join(this.dir, `${slugify(key, 'memory')}-${shortHash(key)}.json`) : base
       await writeFileAtomic(path, `${JSON.stringify(record, null, 2)}\n`)
+      await this.updateIndex(record, path)
       return record
     })
   }
@@ -198,18 +306,21 @@ export class MemoryStore {
     const direct = await this.readFile(path)
     if (direct && direct.key === key) {
       await removeTree(path)
+      await this.removeFromIndex(key)
       return true
     }
     const collided = join(this.dir, `${slugify(key, 'memory')}-${shortHash(key)}.json`)
     const record = await this.readFile(collided)
     if (record && record.key === key) {
       await removeTree(collided)
+      await this.removeFromIndex(key)
       return true
     }
     const found = await this.get(key)
     if (!found) return false
     const actual = this.fileFor(found.key)
     await removeTree(actual)
+    await this.removeFromIndex(key)
     return true
   }
 
@@ -222,11 +333,48 @@ export class MemoryStore {
     total: number
     hits: MemoryHit[]
   }> {
+    await this.init()
     const needle = options.query.trim().toLowerCase()
     const terms = needle.split(/\s+/).filter(Boolean)
     const wanted = normalizeTags(options.tags)
     const author = options.author?.trim().toLowerCase() ?? ''
-    const all = await this.list()
+    let index = await this.ensureIndex()
+    if (index) {
+      try {
+        await index.syncFromFiles((path) => this.readFile(path))
+      } catch {
+        this.disableIndex()
+        index = null
+      }
+    }
+    if (index && terms.length === 0) {
+      try {
+        const page = index.page({ tags: options.tags, author: options.author, limit: options.limit, offset: options.offset })
+        return {
+          total: page.total,
+          hits: page.records.map((record) => ({
+            key: record.key,
+            tags: record.tags,
+            author: record.author,
+            updatedAt: record.updatedAt,
+            snippet: snippetFor(record, terms),
+            score: 0,
+            matched: [],
+          })),
+        }
+      } catch {
+        this.disableIndex()
+      }
+    }
+    let all: MemoryRecord[] | null = null
+    if (index) {
+      try {
+        all = index.candidates({ query: options.query, tags: options.tags, author: options.author })
+      } catch {
+        this.disableIndex()
+      }
+    }
+    if (all === null) all = await this.listLegacy()
     const hits: MemoryHit[] = []
 
     for (const record of all) {
@@ -307,6 +455,7 @@ export class MemoryStore {
       const occupant = await this.readFile(base)
       const path = occupant && occupant.key !== record.key ? join(this.dir, `${slugify(record.key, 'memory')}-${shortHash(record.key)}.json`) : base
       await writeFileAtomic(path, `${JSON.stringify(record, null, 2)}\n`)
+      await this.updateIndex(record, path)
       return existing ? 'overwritten' : 'imported'
     })
   }
