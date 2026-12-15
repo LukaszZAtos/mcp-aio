@@ -80,7 +80,7 @@ const ROUTES: Route[] = [
 ]
 
 const ALL_WIDTHS = [375, 768, 1440, 2560] as const
-const ALL_LANGS = ['en', 'pl', 'de', 'es'] as const
+const ALL_LANGS = ['en', 'pl', 'de', 'es', 'uk'] as const
 
 const LETTERS = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g
 
@@ -405,7 +405,7 @@ function renderTable(rows: Measurement[], notes: string[]): string {
   const lines: string[] = []
   lines.push('# Console widths, measured in Chromium', '')
   lines.push(
-    'Every navigation section of the operator console, at four widths and in four',
+    'Every navigation section of the operator console, at four widths and in five',
     'languages, rendered in real Chromium. The run boots the built console on a free',
     'port with an `AGENT_ENV_HOME` outside the repository and signs in with the UI',
     'token. It repeats with:',

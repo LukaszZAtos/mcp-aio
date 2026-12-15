@@ -1,0 +1,14 @@
+$ npx tsx scripts/i18n-build.mts
+i18n build: 6028 keys (376 hand-written, 5652 extracted), de 6028/6028, es 6028/6028, uk 6028/6028, 0 gaps
+
+$ npx tsx scripts/i18n-uk-parts.mts
+uk parts: 9 file(s), 6028 / 6028 keys translated, 0 pending
+  part-01.json: 500
+  part-02.json: 500
+  part-03.json: 500
+  part-04.json: 500
+  part-05.json: 500
+  part-06.json: 500
+  part-07.json: 804
+  part-08.json: 1200
+  part-09.json: 1024

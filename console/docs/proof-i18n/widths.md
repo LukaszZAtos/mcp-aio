@@ -1,6 +1,6 @@
 # Console widths, measured in Chromium
 
-Every navigation section of the operator console, at four widths and in four
+Every navigation section of the operator console, at four widths and in five
 languages, rendered in real Chromium. The run boots the built console on a free
 port with an `AGENT_ENV_HOME` outside the repository and signs in with the UI
 token. It repeats with:
@@ -13,9 +13,9 @@ npx tsx scripts/i18n-widths.mts
 `culprit` is the widest element that crosses the right edge and
 that no scroll container clips.
 
-Run of 2026-12-15T15:37:32.835Z: 38 routes x 375/768/1440/2560 px x en/pl/de/es in Chromium 141.0.7390.37.
+Run of 2026-12-15T17:55:54.403Z: 38 routes x 375/768/1440/2560 px x en/pl/de/es/uk in Chromium 141.0.7390.37.
 
-Overflow: **0** of 608 measurements read over 0 px.
+Overflow: **0** of 760 measurements read over 0 px.
 Polish in English: **0** Polish words and **0** letters on 0 routes (38 routes read clean).
 
 | Route | Width | Language | Overflow px | Culprit |
@@ -628,6 +628,158 @@ Polish in English: **0** Polish words and **0** letters on 0 routes (38 routes r
 | `knowledge-vault` | 768 | es | 0 | — |
 | `knowledge-vault` | 1440 | es | 0 | — |
 | `knowledge-vault` | 2560 | es | 0 | — |
+| `overview` | 375 | uk | 0 | — |
+| `overview` | 768 | uk | 0 | — |
+| `overview` | 1440 | uk | 0 | — |
+| `overview` | 2560 | uk | 0 | — |
+| `product` | 375 | uk | 0 | — |
+| `product` | 768 | uk | 0 | — |
+| `product` | 1440 | uk | 0 | — |
+| `product` | 2560 | uk | 0 | — |
+| `agent-efficiency` | 375 | uk | 0 | — |
+| `agent-efficiency` | 768 | uk | 0 | — |
+| `agent-efficiency` | 1440 | uk | 0 | — |
+| `agent-efficiency` | 2560 | uk | 0 | — |
+| `agent-setup` | 375 | uk | 0 | — |
+| `agent-setup` | 768 | uk | 0 | — |
+| `agent-setup` | 1440 | uk | 0 | — |
+| `agent-setup` | 2560 | uk | 0 | — |
+| `agents` | 375 | uk | 0 | — |
+| `agents` | 768 | uk | 0 | — |
+| `agents` | 1440 | uk | 0 | — |
+| `agents` | 2560 | uk | 0 | — |
+| `inference` | 375 | uk | 0 | — |
+| `inference` | 768 | uk | 0 | — |
+| `inference` | 1440 | uk | 0 | — |
+| `inference` | 2560 | uk | 0 | — |
+| `workflows` | 375 | uk | 0 | — |
+| `workflows` | 768 | uk | 0 | — |
+| `workflows` | 1440 | uk | 0 | — |
+| `workflows` | 2560 | uk | 0 | — |
+| `prompts` | 375 | uk | 0 | — |
+| `prompts` | 768 | uk | 0 | — |
+| `prompts` | 1440 | uk | 0 | — |
+| `prompts` | 2560 | uk | 0 | — |
+| `mcp-catalog` | 375 | uk | 0 | — |
+| `mcp-catalog` | 768 | uk | 0 | — |
+| `mcp-catalog` | 1440 | uk | 0 | — |
+| `mcp-catalog` | 2560 | uk | 0 | — |
+| `mcp-fleet` | 375 | uk | 0 | — |
+| `mcp-fleet` | 768 | uk | 0 | — |
+| `mcp-fleet` | 1440 | uk | 0 | — |
+| `mcp-fleet` | 2560 | uk | 0 | — |
+| `dojo` | 375 | uk | 0 | — |
+| `dojo` | 768 | uk | 0 | — |
+| `dojo` | 1440 | uk | 0 | — |
+| `dojo` | 2560 | uk | 0 | — |
+| `brainstorming` | 375 | uk | 0 | — |
+| `brainstorming` | 768 | uk | 0 | — |
+| `brainstorming` | 1440 | uk | 0 | — |
+| `brainstorming` | 2560 | uk | 0 | — |
+| `coordination-hub` | 375 | uk | 0 | — |
+| `coordination-hub` | 768 | uk | 0 | — |
+| `coordination-hub` | 1440 | uk | 0 | — |
+| `coordination-hub` | 2560 | uk | 0 | — |
+| `orchestrator` | 375 | uk | 0 | — |
+| `orchestrator` | 768 | uk | 0 | — |
+| `orchestrator` | 1440 | uk | 0 | — |
+| `orchestrator` | 2560 | uk | 0 | — |
+| `collaboration` | 375 | uk | 0 | — |
+| `collaboration` | 768 | uk | 0 | — |
+| `collaboration` | 1440 | uk | 0 | — |
+| `collaboration` | 2560 | uk | 0 | — |
+| `interaction-log` | 375 | uk | 0 | — |
+| `interaction-log` | 768 | uk | 0 | — |
+| `interaction-log` | 1440 | uk | 0 | — |
+| `interaction-log` | 2560 | uk | 0 | — |
+| `dojo-scheduler` | 375 | uk | 0 | — |
+| `dojo-scheduler` | 768 | uk | 0 | — |
+| `dojo-scheduler` | 1440 | uk | 0 | — |
+| `dojo-scheduler` | 2560 | uk | 0 | — |
+| `timeline` | 375 | uk | 0 | — |
+| `timeline` | 768 | uk | 0 | — |
+| `timeline` | 1440 | uk | 0 | — |
+| `timeline` | 2560 | uk | 0 | — |
+| `batches` | 375 | uk | 0 | — |
+| `batches` | 768 | uk | 0 | — |
+| `batches` | 1440 | uk | 0 | — |
+| `batches` | 2560 | uk | 0 | — |
+| `approvals` | 375 | uk | 0 | — |
+| `approvals` | 768 | uk | 0 | — |
+| `approvals` | 1440 | uk | 0 | — |
+| `approvals` | 2560 | uk | 0 | — |
+| `sandboxes` | 375 | uk | 0 | — |
+| `sandboxes` | 768 | uk | 0 | — |
+| `sandboxes` | 1440 | uk | 0 | — |
+| `sandboxes` | 2560 | uk | 0 | — |
+| `git` | 375 | uk | 0 | — |
+| `git` | 768 | uk | 0 | — |
+| `git` | 1440 | uk | 0 | — |
+| `git` | 2560 | uk | 0 | — |
+| `database` | 375 | uk | 0 | — |
+| `database` | 768 | uk | 0 | — |
+| `database` | 1440 | uk | 0 | — |
+| `database` | 2560 | uk | 0 | — |
+| `automations` | 375 | uk | 0 | — |
+| `automations` | 768 | uk | 0 | — |
+| `automations` | 1440 | uk | 0 | — |
+| `automations` | 2560 | uk | 0 | — |
+| `skills` | 375 | uk | 0 | — |
+| `skills` | 768 | uk | 0 | — |
+| `skills` | 1440 | uk | 0 | — |
+| `skills` | 2560 | uk | 0 | — |
+| `skill-matrix` | 375 | uk | 0 | — |
+| `skill-matrix` | 768 | uk | 0 | — |
+| `skill-matrix` | 1440 | uk | 0 | — |
+| `skill-matrix` | 2560 | uk | 0 | — |
+| `training` | 375 | uk | 0 | — |
+| `training` | 768 | uk | 0 | — |
+| `training` | 1440 | uk | 0 | — |
+| `training` | 2560 | uk | 0 | — |
+| `heatmap` | 375 | uk | 0 | — |
+| `heatmap` | 768 | uk | 0 | — |
+| `heatmap` | 1440 | uk | 0 | — |
+| `heatmap` | 2560 | uk | 0 | — |
+| `health` | 375 | uk | 0 | — |
+| `health` | 768 | uk | 0 | — |
+| `health` | 1440 | uk | 0 | — |
+| `health` | 2560 | uk | 0 | — |
+| `reflections` | 375 | uk | 0 | — |
+| `reflections` | 768 | uk | 0 | — |
+| `reflections` | 1440 | uk | 0 | — |
+| `reflections` | 2560 | uk | 0 | — |
+| `graph` | 375 | uk | 0 | — |
+| `graph` | 768 | uk | 0 | — |
+| `graph` | 1440 | uk | 0 | — |
+| `graph` | 2560 | uk | 0 | — |
+| `memory-fusion` | 375 | uk | 0 | — |
+| `memory-fusion` | 768 | uk | 0 | — |
+| `memory-fusion` | 1440 | uk | 0 | — |
+| `memory-fusion` | 2560 | uk | 0 | — |
+| `workspace` | 375 | uk | 0 | — |
+| `workspace` | 768 | uk | 0 | — |
+| `workspace` | 1440 | uk | 0 | — |
+| `workspace` | 2560 | uk | 0 | — |
+| `cloudflare` | 375 | uk | 0 | — |
+| `cloudflare` | 768 | uk | 0 | — |
+| `cloudflare` | 1440 | uk | 0 | — |
+| `cloudflare` | 2560 | uk | 0 | — |
+| `access` | 375 | uk | 0 | — |
+| `access` | 768 | uk | 0 | — |
+| `access` | 1440 | uk | 0 | — |
+| `access` | 2560 | uk | 0 | — |
+| `optimization-journal` | 375 | uk | 0 | — |
+| `optimization-journal` | 768 | uk | 0 | — |
+| `optimization-journal` | 1440 | uk | 0 | — |
+| `optimization-journal` | 2560 | uk | 0 | — |
+| `cost-attribution` | 375 | uk | 0 | — |
+| `cost-attribution` | 768 | uk | 0 | — |
+| `cost-attribution` | 1440 | uk | 0 | — |
+| `cost-attribution` | 2560 | uk | 0 | — |
+| `knowledge-vault` | 375 | uk | 0 | — |
+| `knowledge-vault` | 768 | uk | 0 | — |
+| `knowledge-vault` | 1440 | uk | 0 | — |
+| `knowledge-vault` | 2560 | uk | 0 | — |
 
 ## Polish text still visible in English
 

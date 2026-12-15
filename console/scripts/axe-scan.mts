@@ -33,7 +33,7 @@ const themeName = process.env.AXE_THEME ?? 'phosphor'
 // different `lang`, so a German screen is held to the same bar as an English one.
 const lang = process.env.AXE_LANG ?? 'en'
 const langSuffix = lang === 'en' ? '' : `-${lang}`
-const langLabel = lang === 'de' ? 'German' : lang === 'es' ? 'Spanish' : lang
+const langLabel = lang === 'de' ? 'German' : lang === 'es' ? 'Spanish' : lang === 'uk' ? 'Ukrainian' : lang
 const axeSource = readFileSync(join(consoleRoot, 'node_modules/axe-core/axe.min.js'), 'utf8')
 
 interface AxeNode {

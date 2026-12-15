@@ -135,6 +135,11 @@
     "en": "Español"
   },
   {
+    "key": "language.uk",
+    "pl": "Українська",
+    "en": "Українська"
+  },
+  {
     "key": "nav.overview",
     "pl": "Przegląd",
     "en": "Overview"
@@ -423,6 +428,11 @@
     "key": "settings.languageEsNote",
     "pl": "Interfejs po hiszpańsku. Forma grzecznościowa „usted”.",
     "en": "Spanish interface, polite form (“usted”)."
+  },
+  {
+    "key": "settings.languageUkNote",
+    "pl": "Interfejs po ukraińsku.",
+    "en": "Ukrainian interface."
   },
   {
     "key": "settings.languageSwitch",

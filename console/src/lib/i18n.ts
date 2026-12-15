@@ -1,8 +1,8 @@
 // One place for every word the console shows.
 //
-// The console ships four catalogs with the same key shape: `locales/pl.ts` is
+// The console ships five catalogs with the same key shape: `locales/pl.ts` is
 // the source of truth (Polish is the default), `locales/en.ts`,
-// `locales/de.ts` and `locales/es.ts` must cover every key. Components call `t()` with a catalog key
+// `locales/de.ts`, `locales/es.ts` and `locales/uk.ts` must cover every key. Components call `t()` with a catalog key
 // and never join sentences by hand; a sentence with a value is one key with a
 // `{name}` slot, so each language keeps its own word order.
 //
@@ -20,20 +20,21 @@ import { de } from './locales/de'
 import { en } from './locales/en'
 import { es } from './locales/es'
 import { pl } from './locales/pl'
+import { uk } from './locales/uk'
 
-export type Lang = 'pl' | 'en' | 'de' | 'es'
+export type Lang = 'pl' | 'en' | 'de' | 'es' | 'uk'
 
 export type CatalogKey = keyof typeof pl
 
 // The name of a language is a catalog string (`language.pl`), so the switch reads
 // the same source as the rest of the interface, in every language.
-export const LANGS: ReadonlyArray<{ id: Lang }> = [{ id: 'pl' }, { id: 'en' }, { id: 'de' }, { id: 'es' }]
+export const LANGS: ReadonlyArray<{ id: Lang }> = [{ id: 'pl' }, { id: 'en' }, { id: 'de' }, { id: 'es' }, { id: 'uk' }]
 
 export const DEFAULT_LANG: Lang = 'pl'
 
 const STORAGE_KEY = 'console.lang'
 
-export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en, de, es }
+export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en, de, es, uk }
 
 // Read once at load, not in a component: a module-level label table
 // (`const STATUSES = [{ label: __t('…') }]`) is built while the modules load,
@@ -42,7 +43,7 @@ export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en, de, 
 let currentLang: Lang = readLang()
 
 function isLang(value: unknown): value is Lang {
-  return value === 'pl' || value === 'en' || value === 'de' || value === 'es'
+  return value === 'pl' || value === 'en' || value === 'de' || value === 'es' || value === 'uk'
 }
 
 export function readLang(): Lang {
@@ -86,11 +87,12 @@ export function setLang(lang: Lang): void {
   currentLang = lang
 }
 
-/** `pl-PL`, `en-GB`, `de-DE` or `es-ES`, for `Intl`. */
+/** `pl-PL`, `en-GB`, `de-DE`, `es-ES` or `uk-UA`, for `Intl`. */
 export function localeId(lang: Lang = currentLang): string {
   if (lang === 'pl') return 'pl-PL'
   if (lang === 'de') return 'de-DE'
   if (lang === 'es') return 'es-ES'
+  if (lang === 'uk') return 'uk-UA'
   return 'en-GB'
 }
 

@@ -800,5 +800,7 @@
   "przywrocone-kotwice-instrukcji-poczatkowej-tskxxu": "Якорі початкової інструкції відновлено",
   "przywrocono-0-workstreamow-wczesniej-wstrzymanyc-i4jhhe": "Відновлено {0} робочих потоків, які Governor призупинив або знизив у пріоритеті.",
   "language.es": "Іспанська",
-  "settings.languageEsNote": "Іспанський інтерфейс, ввічлива форма («usted»)."
+  "language.uk": "Українська",
+  "settings.languageEsNote": "Іспанський інтерфейс, ввічлива форма («usted»).",
+  "settings.languageUkNote": "Український інтерфейс."
 }
