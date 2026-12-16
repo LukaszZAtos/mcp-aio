@@ -1,0 +1,42 @@
+name: apply-site
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply pending site patch
+        run: |
+          set -e
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/site.patch.gz -o /tmp/site.patch.gz
+          gunzip -c /tmp/site.patch.gz > /tmp/site.patch
+          applied=0
+          for i in 1 2 3; do
+            git fetch origin main
+            git checkout -B site-apply origin/main
+            if git am --3way /tmp/site.patch; then
+              if git push origin HEAD:main; then applied=1; break; fi
+            else
+              git am --abort || true
+            fi
+            sleep 5
+          done
+          test "$applied" = "1"
+          git fetch origin main
+          git checkout -B site-cleanup origin/main
+          git rm -f .github/workflows/apply-site.yml
+          git commit -m "chore: remove temporary site apply workflow"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git rebase origin/main || true
+            sleep 5
+          done
+          exit 1
