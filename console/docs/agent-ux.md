@@ -156,15 +156,15 @@ which pays for the new `relevance` field.
 
 Measured token cost (estimate `ceil(chars / 4)`):
 
-| Measurement | Before R8b | After R8b (current hard-set update) |
+| Measurement | Before R8b | Current ranking |
 | --- | ---: | ---: |
-| Search-only scenario payload, average tokens/query (scale harness) | 228 | 220 |
-| Search-only scenario payload, max tokens/query (scale harness) | 332 | 263 |
-| Search-only benchmark payload, average tokens/query (scale harness) | 240 | 223 |
+| Search-only scenario payload, average tokens/query (scale harness) | 228 | 229 |
+| Search-only scenario payload, max tokens/query (scale harness) | 332 | 274 |
+| Search-only benchmark payload, average tokens/query (scale harness) | 240 | 231 |
 
-In the full CI evaluation the 20 `tool_search` calls use 8,620 tokens in total
-(average 431, max 474 per query); all scenario calls together use 10,668 tokens
-(max 852 in one scenario). The scale harness is the like-for-like before/after
+In the full CI evaluation the 20 `tool_search` calls use 8,346 tokens in total
+(average 417, max 462 per query); all scenario calls together use 10,356 tokens
+(max 792 in one scenario). The scale harness is the like-for-like before/after
 measurement because it calls the same payload shape on the same catalog.
 
 ## Catalog scale test
@@ -180,22 +180,25 @@ Results (worst value highlighted in the gate; raw tables in `scale.md` and `scal
 
 | Catalog | Tools | Catalog est. tokens | Scenarios top-1 / top-3 / MRR | Benchmark top-1 / top-3 / MRR | Scenario avg / max search tokens |
 | --- | ---: | ---: | --- | --- | ---: |
-| x1 | 375 | 116,509 | 1.000 / 1.000 / 1.000 | 0.767 / 0.917 / 0.836 | 221 / 263 |
-| x3 | 1,125 | 350,722 | 1.000 / 1.000 / 1.000 | 0.767 / 0.917 / 0.836 | 209 / 240 |
-| x5 | 1,875 | 585,134 | 1.000 / 1.000 / 1.000 | 0.750 / 0.917 / 0.828 | 200 / 237 |
+| x1 | 376 | 121,768 | 1.000 / 1.000 / 1.000 | 0.817 / 0.917 / 0.861 | 229 / 274 |
+| x3 | 1,128 | 366,470 | 1.000 / 1.000 / 1.000 | 0.817 / 0.917 / 0.861 | 219 / 274 |
+| x5 | 1,880 | 611,356 | 1.000 / 1.000 / 1.000 | 0.817 / 0.917 / 0.861 | 212 / 274 |
 
 Before R8b the same harness measured, on the 20 scenarios, x1 0.850 / 1.000 / 0.925,
 x3 0.650 / 0.850 / 0.788 and x5 0.600 / 0.850 / 0.692; on the 60-query benchmark,
 x1 0.817 / 0.950 / 0.876, x3 0.583 / 0.750 / 0.689 and x5 0.550 / 0.750 / 0.646.
 The search payload did not grow with catalog size: the same compact limit of five
 hits is returned, at about the same token cost. The benchmark's average search
-tokens on x3/x5 are 213/209 (max 305/309).
+tokens on x3/x5 are 229/230 (max 377/377). Compared with R8b, the current
+benchmark is higher on top-1 and MRR (0.817 / 0.917 / 0.861 vs 0.767 / 0.917 /
+0.836 at x1) while staying flat across x1, x3 and x5. The catalog now has 376
+tools after the upstream R13 capability/discovery merge (was 375 at R8b).
 
 ## Hard human query set (R8b follow-up, extended 66)
 
 Sets: `console/scripts/agent-ux-hard-queries.json` holds 66 human-written queries in five kinds: `paraphrase` (12), `multilingual` (26: PL/DE/FR/ES/UK plus the newer IT/PT/NL/CZ sets, with missing diacritics, typos, apostrophes and conjugation variants), `sibling` (8), `goal` (14: the original 8 plus 6 operator goals for saving a skill, leaving a handover note, creating an incoming webhook, saving a workflow, pausing a schedule and recording a goal checkpoint) and `no_tool` (6). Languages: PL 26, EN 17, DE 3, ES 3, UK 3, IT 3, PT 3, NL 3, CS 3, FR 2. The evaluation code is in `console/scripts/lib/agent-ux-hard.mts`; the standalone report is `npx tsx scripts/agent-ux-hard.mts` (`hard.md`, `hard.json`), and the same section is embedded in `eval.md` and `scale.md`.
 
-Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `total: 0` (the approximate fallback is allowed); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **376 tools in 51 groups** (x3 1,125; x5 1,875). Origins of each kind, recorded in the JSON `origins` field:
+Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `count: 0` (no confident match); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **376 tools in 51 groups** (x3 1,128; x5 1,880). Origins of each kind, recorded in the JSON `origins` field:
 
 | Kind | Origin |
 | --- | --- |
@@ -205,20 +208,20 @@ Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 sce
 | `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server, save reusable knowledge, automate a workflow, pause a schedule, record a goal checkpoint); no tool name appears in the request. |
 | `no_tool` | Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches. |
 
-Before/after the scaling fixes (before = the previous ranking on the same rebased 376-tool snapshot, measured on this final 66-query extended set):
+Before/after the scaling fixes (before = the previous ranking on the same rebased 376-tool snapshot, measured on this final 66-query extended set; current = after the later general ranking fixes for the blind control sets and the upstream R13 capability boost merged from main). The scaling-fix ranking measured 1.000 / 1.000 / 1.000 at x1, x3 and x5; the current ranking measures the values below on 376 tools. Hard thresholds did not change:
 
-| Metric | Before | After |
+| Metric | Before scaling fixes | Current ranking |
 | --- | ---: | ---: |
-| Top-1 (x1) | 0.788 | 1.000 |
+| Top-1 (x1) | 0.788 | 0.939 |
 | Top-3 (x1) | 0.849 | 1.000 |
-| MRR (x1) | 0.816 | 1.000 |
+| MRR (x1) | 0.816 | 0.967 |
 | No-tool accuracy (x1) | 6/6 | 6/6 |
-| Top-1 (x3) | 0.621 | 1.000 |
+| Top-1 (x3) | 0.621 | 0.924 |
 | Top-3 (x3) | 0.773 | 1.000 |
-| MRR (x3) | 0.702 | 1.000 |
-| Top-1 (x5) | 0.606 | 1.000 |
+| MRR (x3) | 0.702 | 0.957 |
+| Top-1 (x5) | 0.606 | 0.924 |
 | Top-3 (x5) | 0.758 | 1.000 |
-| MRR (x5) | 0.687 | 1.000 |
+| MRR (x5) | 0.687 | 0.957 |
 
 ![Hard set top-1 before and after at x1, x3 and x5, plus p50 latency before and after](proof-agent-ux/hard-scale-chart.svg)
 
@@ -226,25 +229,25 @@ By kind (after, base catalog):
 
 | Kind | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `paraphrase` | 12 | 1.000 | 1.000 | 1.000 |
+| `paraphrase` | 12 | 0.833 | 1.000 | 0.903 |
 | `sibling` | 8 | 1.000 | 1.000 | 1.000 |
-| `multilingual` | 26 | 1.000 | 1.000 | 1.000 |
+| `multilingual` | 26 | 0.923 | 1.000 | 0.962 |
 | `goal` | 14 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
-Remaining misses: none at any level. The base catalog, x3 and x5 all have 0 misses out of 66 queries; the no-tool queries are 6/6 at x1, x3 and x5. The full miss list is in `hard.md`/`hard.json` and `eval.md`/`eval.json`.
+Remaining misses at the base catalog: 4 out of 66 (`paraphrase-pl-exams-failed`, `paraphrase-pl-db-tables`, `multi-uk-failed-tests`, `multi-it-failed-tests`); three put `test_failures` at rank 2 behind `test_rerun_failed`, and `paraphrase-pl-db-tables` puts `db_schema` at rank 3 behind `db_list`/`db_query`. x3 and x5 have 5 misses. The no-tool queries are 6/6 at x1, x3 and x5. The full miss list is in `hard.md`/`hard.json` and `eval.md`/`eval.json`.
 
-Hard thresholds in `agent-ux-eval-config.json` are set with a margin below the measured result (existing 20-scenario thresholds stay at 1.0):
+Hard thresholds in `agent-ux-eval-config.json` are unchanged and sit below the current measured result (existing 20-scenario thresholds stay at 1.0):
 
 | Hard metric | Threshold | Actual | Margin |
 | --- | ---: | ---: | ---: |
-| top-1 (66 queries) | >= 0.90 | 1.000 | 0.100 |
+| top-1 (66 queries) | >= 0.90 | 0.939 | 0.039 |
 | top-3 (66 queries) | >= 0.95 | 1.000 | 0.050 |
-| MRR (66 queries) | >= 0.93 | 1.000 | 0.070 |
+| MRR (66 queries) | >= 0.93 | 0.967 | 0.037 |
 | no-tool accuracy | >= 0.85 | 1.000 (6/6) | 0.150 |
-| hard scale x3/x5 worst top-1 | >= 0.90 | 1.000 | 0.100 |
+| hard scale x3/x5 worst top-1 | >= 0.90 | 0.924 | 0.024 |
 | hard scale x3/x5 worst top-3 | >= 0.95 | 1.000 | 0.050 |
-| hard scale x3/x5 worst MRR | >= 0.90 | 1.000 | 0.100 |
+| hard scale x3/x5 worst MRR | >= 0.90 | 0.957 | 0.057 |
 
 Queries in the set (edit the JSON file, not this table):
 
@@ -299,25 +302,121 @@ Queries in the set (edit the JSON file, not this table):
 | `no-tool-restaurant` | no_tool | pl | — | Zarezerwuj stolik w restauracji na sobotę. | (no tool) |
 | `no-tool-sms` | no_tool | pl | — | Wyślij SMS z życzeniami do mamy. | (no tool) |
 
+## Blind control sets (180 queries, 3 frozen sets)
+
+The blind control sets are data files in `console/scripts/`:
+`agent-ux-control-queries.json` (80), `agent-ux-control2-queries.json` (60) and
+`agent-ux-control3-queries.json` (40). They mix Polish, English and mixed-language
+requests; short 2-4 word requests and full sentences; requests without a verb;
+realistic typos; and `no_tool` requests. Queries were written **before the first
+ranking run on each set** and are frozen: no query is edited after its first
+measurement. When the ranking was changed after seeing a result, that change is
+disclosed below and a new set was written before its first measurement.
+
+**Disclosure.** Set 1 was written before any ranking change and measured once as
+written: top-1 0.688, top-3 0.863, MRR 0.763, no-tool 8/12, 25 misses. General
+ranking fixes followed (action words count only as a declared final action,
+actions no longer count as content by themselves, a cap on action contribution,
+`primary='read'` gets no action boost, `check` gets 1.1, a parameter match no
+longer gives confidence by itself, vocabulary additions, splitting browser /
+agent / swarm / snapshot clusters, common-word fuzzy skip, parameter-hit threshold
+3.5, and phrase aliases for memory cache and scheduled job) - no rule keyed to a
+query ID or to a tool name. Set 2 was then written before its first run with
+these fixes and measured once as written: top-1 0.750, top-3 0.883, MRR 0.812,
+no-tool 11/12. More general fixes followed (broaden Polish/English vocabulary,
+remove `history` from read-intent words, schedule content rule, `rano` as
+`morning`, remove `nowy`/`nowe`/`nowa` from stopwords so the new/set action works,
+cap generic history words in names and titles, allow non-final action words in a
+name prefix at reduced weight). Set 3 was written
+before its first run with those fixes. Set 3 measured top-1 0.850, top-3 0.925,
+MRR 0.885, no-tool 5/6, 6 misses; no ranking change was made by this work after
+that run. No query in any set was edited after its first run. **Post-merge note:**
+the pull of `origin/main` commit `71dfb47` (upstream R13 capability boost on the
+now 376-tool catalog) changed the shared ranking after the first runs. On the
+frozen sets control1 moved from 0.887 to 0.863, control2 from 0.883 to 0.850 and
+control3 stayed at 0.850; the hard set moved from 0.955 to 0.939 at x1 and the
+scale benchmark from 0.867 to 0.817. All gates still pass, the queries were not
+edited, no tuning was made for these post-merge numbers, and a future ranking
+change must add a new frozen set.
+
+All three sets must pass the same control thresholds **top-1 >= 0.85, top-3 >=
+0.92, MRR >= 0.85**; the hard-set thresholds were not changed. The control gate is
+`npx tsx scripts/agent-ux-control.mts` and runs in CI as **Run the blind control-set
+gate**; it fails if any set misses a threshold and writes `control.md`, `control.json`
+and `control-chart.svg`.
+
+| Set | Queries | Top-1 | Top-3 | MRR | No-tool | Gate |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| control1 | 80 | 0.863 | 0.938 | 0.892 | 10/12 | PASS |
+| control2 | 60 | 0.850 | 0.950 | 0.892 | 11/12 | PASS |
+| control3 | 40 | 0.850 | 0.925 | 0.885 | 5/6 | PASS |
+| all sets | 180 | 0.856 | 0.939 | 0.890 | 26/30 | PASS |
+
+Control2 and control3 pass top-1 at the exact 0.850 threshold (no margin); a
+future ranking change must add a new frozen set instead of editing these. The combined row is
+informational: each set must pass on its own. Full tables and miss lists are in
+`docs/proof-agent-ux/control.md` and `control.json`.
+
+![Blind control sets against frozen thresholds](proof-agent-ux/control-chart.svg)
+
+### Tricky queries: pick and why
+
+The sets include sibling names that differ by one word, names that borrow a word
+from another domain, and requests that fit two groups. Here is the top pick for
+each tricky query, whether it matches the expected tool or a registered
+alternative, and the reason:
+
+| Query | Top pick | Expected / alternative | Why this pick |
+| --- | --- | --- | --- |
+| `usuń stary sekret` (c08) | `secret_remove` | `secret_remove` | `usuń` = remove; `secret_set` is the sibling that writes, vault tools only read. |
+| `ustaw nowy sekret` (c09) | `secret_set` | `secret_set` | `nowy`/set writes a secret; `secret_remove` is the delete sibling. |
+| `pobierz szablon promptu` (c10) | `prompt_get` | `prompt_get` | A single template to fetch, not the prompt list (`prompt_list`) or save (`prompt_save`). |
+| `uruchom workflow nocny` (c11) | `workflow_run` | `workflow_run` | `uruchom` starts one saved workflow; `workflow_runs` is the history of runs. |
+| `Zapisz plan w notatniku planowania zadań.` (c24) | `planning_notebook` | `planning_notebook` | `notatnik planowania` is the notebook tool; `task_add` fits the word `zadania`, but the request stores a note, not a task. |
+| `Send an HTTP request to my webhook when a task finishes.` (c34) | `http_request` | `webhook_create` / `http_request` | The request describes a triggered webhook, but also an HTTP request; the direct HTTP tool wins and `webhook_create` is an accepted alternative. |
+| `Check the budget for MCP apps in the dashboard.` (c36) | `mcp_apps_budget` | `mcp_apps_budget` | `budget` is also a finance word; `MCP apps` scopes it to the app budget tool, not `budget_set`, `budget_report` or `cost_attribution_report`. |
+| `Set a budget limit for the agent.` (c37) | `budget_set` | `budget_set` / `cost_attribution_set_budget` | Both budget tools fit; `budget_set` is the direct agent budget and the cost-attribution variant is accepted as an alternative. |
+| `zrzut ekranu strony oraz pobranie jej HTML` (c40) | `browser_screenshot` | `browser_screenshot` / `web_fetch` | The screenshot is the first request; fetching HTML is the accepted `web_fetch` alternative. |
+| `historia uruchomień workflow nocnego` (c41) | `workflow_runs` | `workflow_runs` | History of runs asks for the runs list, not `workflow_run` (start) or `workflow_get` (definition). |
+| `list of saved prompts` (c49) | `prompt_list` | `prompt_list` | `prompt` is the domain word; `dojo_template_list` and `persona_modeler_list` are other list families with different nouns. |
+| `zapisz hasło w sejfie` (d01) | `secret_set` | `secret_set` | `sejf` maps to the secret vault; `zapisz` = set, not `knowledge_vault_get`/`list`. |
+| `pokaż listę promptów` (d05) | `prompt_list` | `prompt_list` | Literal `lista promptów`; `prompt_get` and `prompt_delete` are the other prompt siblings. |
+| `usuń stary prompt` (d06) | `prompt_delete` | `prompt_delete` | `usuń` = delete; the sibling `prompt_list`/`prompt_get`/`prompt_save` do not remove. |
+| `Przywróć poprzednią wersję skilla.` (d19) | `skill_rollback` | `skill_rollback` | `przywróć` = restore/rollback; `skill_versions` only lists versions and `skill_demote` changes status. |
+
+Remaining misses across the 180 queries: 26 (11 in control1, 9 in control2, 6 in
+control3). No-tool false positives remain 2/12 in control1 (`c73`, `c80`), 1/12
+in control2 (`d56`) and 1/6 in control3 (`e36`). Other misses cluster around verbs
+in sibling names (`task_list` behind `orchestrator_list_task_plans`, `budget_report`
+behind `cost_attribution_report`, `test_failures` behind `test_run`/`test_rerun_failed`,
+`cron_create` behind schedule tools, `db_schema`/`db_query` behind `db_list`/`db_execute`,
+`snapshot_create` behind `agent_create`, `git_branch` behind `pr_create`). After the
+R13 merge, `test_run` also returns no match for some short "run tests" requests
+(`c04`, `c52`, `d04`), and `git_diff`/`db_schema` fall to rank 3 in `d02`/`c44`.
+The miss lists are kept in `control.md`.
+
 ## Regression gate in CI
 
 `console/scripts/agent-ux-eval.mts` runs in the CI job **Agent UX evaluation** and
 fails the job if any threshold in `agent-ux-eval-config.json` is missed. R8b raised
 the quality thresholds from the R4 baseline to the new measured result:
 
-| Metric | R4 threshold | R8b threshold | R8b actual |
+| Metric | R4 threshold | Current threshold | Current actual |
 | --- | ---: | ---: | ---: |
 | top-1 accuracy (20 scenarios) | >= 0.85 | >= 1.0 | 1.000 |
 | top-3 accuracy (20 scenarios) | >= 1.0 | >= 1.0 | 1.000 |
 | MRR (20 scenarios) | >= 0.925 | >= 1.0 | 1.000 |
-| scale top-1, worst of x3/x5 | — | >= 0.9 | 0.950 |
+| scale top-1, worst of x3/x5 | — | >= 0.9 | 1.000 |
 | scale top-3, worst of x3/x5 | — | >= 1.0 | 1.000 |
 | scale MRR, worst of x3/x5 | — | >= 0.95 | 1.000 |
-| hard top-1 (66 human queries) | — | >= 0.90 (margin) | 1.000 |
+| hard top-1 (66 human queries) | — | >= 0.90 (margin) | 0.939 |
 | hard top-3 (66 human queries) | — | >= 0.95 (margin) | 1.000 |
-| hard MRR (66 human queries) | — | >= 0.93 (margin) | 1.000 |
+| hard MRR (66 human queries) | — | >= 0.93 (margin) | 0.967 |
 | hard no-tool accuracy | — | >= 0.85 (margin) | 1.000 (6/6) |
-| hard scale worst top-1 / top-3 / MRR | — | >= 0.90 / 0.95 / 0.90 | 1.000 / 1.000 / 1.000 |
+| hard scale worst top-1 / top-3 / MRR | — | >= 0.90 / 0.95 / 0.90 | 0.924 / 1.000 / 0.957 |
+| blind control top-1 (80 / 60 / 40 queries, each set) | — | >= 0.85 | 0.863 / 0.850 / 0.850 |
+| blind control top-3 (each set) | — | >= 0.92 | 0.938 / 0.950 / 0.925 |
+| blind control MRR (each set) | — | >= 0.85 | 0.892 / 0.892 / 0.885 |
 
 Safety thresholds remain strict at zero violations. The 20-scenario thresholds were
 already at the maximum 1.0, so they stay at 1.0; the new hard-set gates sit below
@@ -330,6 +429,7 @@ CI artifact. To reproduce locally from `console/`:
 npx tsx scripts/agent-ux-eval.mts
 npx tsx scripts/agent-ux-scale.mts
 npx tsx scripts/agent-ux-hard.mts
+npx tsx scripts/agent-ux-control.mts
 npx tsx scripts/agent-ux-snapshot.mts
 ```
 

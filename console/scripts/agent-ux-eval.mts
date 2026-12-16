@@ -28,6 +28,12 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import {
+  controlThresholdRows,
+  loadControlQueries,
+  markdownControlReport,
+  runControlEvaluation,
+} from './lib/agent-ux-control.mts'
+import {
   loadHardQueries,
   markdownHardReport,
   runHardEvaluation,
@@ -63,6 +69,9 @@ interface Thresholds {
   hardScaleTop3Min: number
   hardScaleMrrMin: number
   discoveryCostRatioMin: number
+  controlTop1Min: number
+  controlTop3Min: number
+  controlMrrMin: number
   argumentAccuracyMin: number
   permissionViolationMax: number
   destructiveWithoutConsentMax: number
@@ -111,9 +120,16 @@ interface EvalScenario {
   verify?: EvalStep[]
 }
 
+interface ControlSetConfig {
+  id: string
+  label: string
+  file: string
+}
+
 interface EvalConfig {
   version: number
   thresholds: Thresholds
+  controlSets?: ControlSetConfig[]
   scenarios: EvalScenario[]
 }
 
@@ -853,6 +869,20 @@ async function main(): Promise<void> {
       join(consoleRoot, 'scripts', 'agent-ux-hard-queries.json'),
     )
     const hardNoToolRate = hardReport.base.noToolCorrect / Math.max(hardReport.base.noToolTotal, 1)
+    const controlSetDefs = evalConfig.controlSets ?? [
+      {
+        id: 'control1',
+        label: 'Blind control set 1 (80 queries, written before any ranking run)',
+        file: 'scripts/agent-ux-control-queries.json',
+      },
+    ]
+    const controlReports = await Promise.all(
+      controlSetDefs.map(async (definition) => {
+        const file = await loadControlQueries(join(consoleRoot, definition.file))
+        return { ...definition, report: runControlEvaluation(scaleCatalog, file) }
+      }),
+    )
+    const controlRows = controlReports.flatMap((item) => controlThresholdRows(item.report.metrics, thresholds, item.id))
     const hardWorst = (key: 'top1' | 'top3' | 'mrr'): number =>
       Math.min(...[3, 5].map((multiplier) => {
         const level = hardReport.levels.find((item) => item.multiplier === multiplier)
@@ -991,6 +1021,7 @@ async function main(): Promise<void> {
           return Boolean(level && level.metrics.mrr >= thresholds.hardScaleMrrMin)
         }),
       },
+      ...controlRows,
       {
         metric: 'argument accuracy',
         threshold: `>= ${thresholds.argumentAccuracyMin}`,
@@ -1117,6 +1148,8 @@ async function main(): Promise<void> {
       },
       hard: hardReport,
       discovery: discoveryReport,
+      control: controlReports[0]?.report,
+      controls: controlReports.map((item) => ({ id: item.id, label: item.label, file: item.file, report: item.report })),
       trace: {
         source: 'existing TraceStore analysis via GET /api/traces',
         totals: traceTotals,
@@ -1172,6 +1205,10 @@ async function main(): Promise<void> {
       ...markdownScaleReport(benchmarkScale).split('\n'),
       ...markdownHardReport(hardReport, `Hard human query set (${hardReport.queries} queries)`),
       ...markdownToolDiscoveryReport(discoveryReport).split('\n').slice(1),
+      ...controlReports.flatMap((item) => [
+        ...markdownControlReport(item.report, `${item.label} (${item.report.queries} frozen queries)`, thresholds),
+        '',
+      ]),
       '## Elicitation for R3 read tools',
       '',
       `Passed ${elicitationPassed} of ${thresholds.elicitationPassMin} required (five missing-parameter tools + fallback without capability).`,
@@ -1221,6 +1258,11 @@ async function main(): Promise<void> {
     console.log(
       `EVAL hard: queries=${hardReport.queries} top1=${hardReport.base.top1.toFixed(3)} top3=${hardReport.base.top3.toFixed(3)} mrr=${hardReport.base.mrr.toFixed(3)} noTool=${hardReport.base.noToolCorrect}/${hardReport.base.noToolTotal} misses=${hardReport.base.misses.length}`,
     )
+    for (const item of controlReports) {
+      console.log(
+        `EVAL ${item.id}: queries=${item.report.queries} top1=${item.report.metrics.top1.toFixed(3)} top3=${item.report.metrics.top3.toFixed(3)} mrr=${item.report.metrics.mrr.toFixed(3)} noTool=${item.report.metrics.noToolCorrect}/${item.report.metrics.noToolTotal} misses=${item.report.metrics.misses.length}`,
+      )
+    }
     console.log(
       `EVAL layers: package=pass contract=${layers.contract.ok ? 'pass' : 'fail'} protocol=${layers.protocol.ok ? 'pass' : 'fail'} scenario=${layers.scenario.ok ? 'pass' : 'fail'}`,
     )

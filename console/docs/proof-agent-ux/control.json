@@ -1,0 +1,3433 @@
+{
+  "generatedAt": "2026-12-16T07:30:47.754Z",
+  "tools": 376,
+  "thresholds": {
+    "controlTop1Min": 0.85,
+    "controlTop3Min": 0.92,
+    "controlMrrMin": 0.85
+  },
+  "frozenRule": "Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead.",
+  "disclosure": "Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. No query in any set was edited after its first run. All sets must pass the same thresholds.",
+  "combined": {
+    "queries": 180,
+    "top1": 0.8556,
+    "top3": 0.9389,
+    "mrr": 0.8905,
+    "noToolCorrect": 26,
+    "noToolTotal": 30,
+    "misses": 26
+  },
+  "sets": [
+    {
+      "id": "control1",
+      "label": "Blind control set 1 (80 queries, written before any ranking run)",
+      "file": "scripts/agent-ux-control-queries.json",
+      "thresholdRows": [
+        {
+          "metric": "control control1 top-1 (80 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.863",
+          "ok": true
+        },
+        {
+          "metric": "control control1 top-3 (80 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.938",
+          "ok": true
+        },
+        {
+          "metric": "control control1 MRR (80 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.892",
+          "ok": true
+        }
+      ],
+      "note": "Blind control set: all 80 queries were written on 2026-12-16 before the first ranking run on this set. The queries are frozen after the first measurement; to change wording, add a new set instead. Mix: PL/EN/mixed language, short and full sentences, typos, no-verb requests and out-of-scope (no_tool) requests, plus tricky sibling/cross-domain/two-group cases.",
+      "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+      "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+      "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+      "queries": 80,
+      "origins": {
+        "short": "Short 2-4 word requests written by hand before the first control run.",
+        "sentence": "Full-sentence requests written by hand before the first control run.",
+        "no_verb": "Noun-phrase requests without a verb written by hand before the first control run.",
+        "typo": "Requests with realistic Polish or English spelling mistakes written by hand.",
+        "mixed_language": "Requests that switch language inside one query (PL/EN, PL/DE, EN/ES, PL/UK, EN/FR).",
+        "no_tool": "Out-of-scope everyday requests that have no matching tool in the catalog."
+      },
+      "queriesList": [
+        {
+          "id": "c01",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "zapisz notatkę w pamięci",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c02",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "odczytaj plik konfiguracyjny",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c03",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "edytuj plik readme",
+          "expected": [
+            "fs_edit"
+          ]
+        },
+        {
+          "id": "c04",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "uruchom testy jednostkowe",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c05",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "wyczyść pamięć podręczną",
+          "expected": [
+            "roi_cache_invalidate"
+          ]
+        },
+        {
+          "id": "c06",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "pokaż historię commitów",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c07",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "utwórz nową gałąź",
+          "expected": [
+            "git_branch"
+          ]
+        },
+        {
+          "id": "c08",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short",
+            "tricky",
+            "sibling_pair"
+          ],
+          "query": "usuń stary sekret",
+          "expected": [
+            "secret_remove"
+          ]
+        },
+        {
+          "id": "c09",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short",
+            "tricky",
+            "sibling_pair"
+          ],
+          "query": "ustaw nowy sekret",
+          "expected": [
+            "secret_set"
+          ]
+        },
+        {
+          "id": "c10",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short",
+            "tricky",
+            "sibling_pair"
+          ],
+          "query": "pobierz szablon promptu",
+          "expected": [
+            "prompt_get"
+          ]
+        },
+        {
+          "id": "c11",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short",
+            "tricky",
+            "sibling_pair"
+          ],
+          "query": "uruchom workflow nocny",
+          "expected": [
+            "workflow_run"
+          ]
+        },
+        {
+          "id": "c12",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "zapisz nowy prompt",
+          "expected": [
+            "prompt_save"
+          ]
+        },
+        {
+          "id": "c13",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "read config file",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c14",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "write readme file",
+          "expected": [
+            "fs_write"
+          ]
+        },
+        {
+          "id": "c15",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "list memory notes",
+          "expected": [
+            "memory_list"
+          ]
+        },
+        {
+          "id": "c16",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "delete memory note",
+          "expected": [
+            "memory_delete"
+          ]
+        },
+        {
+          "id": "c17",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "start background process",
+          "expected": [
+            "process_start"
+          ]
+        },
+        {
+          "id": "c18",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "stop running process",
+          "expected": [
+            "process_stop"
+          ]
+        },
+        {
+          "id": "c19",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Pokaż wszystkie logi działającego procesu budowania.",
+          "expected": [
+            "process_logs"
+          ]
+        },
+        {
+          "id": "c20",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Uruchom zapytanie SQL na bazie projektowej i zwróć wynik.",
+          "expected": [
+            "db_query"
+          ]
+        },
+        {
+          "id": "c21",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Pokaż strukturę tabel w bazie danych.",
+          "expected": [
+            "db_schema"
+          ]
+        },
+        {
+          "id": "c22",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Utwórz nową maszynę w sandboxie do testów.",
+          "expected": [
+            "sandbox_create"
+          ]
+        },
+        {
+          "id": "c23",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Wykonaj polecenie powłoki w izolowanym sandboxie.",
+          "expected": [
+            "sandbox_exec"
+          ]
+        },
+        {
+          "id": "c24",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence",
+            "tricky",
+            "cross_domain_name"
+          ],
+          "query": "Zapisz plan w notatniku planowania zadań.",
+          "expected": [
+            "planning_notebook"
+          ]
+        },
+        {
+          "id": "c25",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Utwórz kopię zapasową całego stanu agenta przed migracją.",
+          "expected": [
+            "snapshot_create"
+          ]
+        },
+        {
+          "id": "c26",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Przywróć ostatni zapisany stan z kopii zapasowej.",
+          "expected": [
+            "snapshot_restore"
+          ]
+        },
+        {
+          "id": "c27",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Pokaż wszystkie zadania z ich statusem i terminami.",
+          "expected": [
+            "task_list"
+          ]
+        },
+        {
+          "id": "c28",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Utwórz pull request z bieżącej gałęzi do głównej.",
+          "expected": [
+            "pr_create"
+          ]
+        },
+        {
+          "id": "c29",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Save a note in long-term memory about the preferred report format.",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c30",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Find where this function is called across the whole repository.",
+          "expected": [
+            "symbol_search"
+          ]
+        },
+        {
+          "id": "c31",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Run only the tests that failed in the previous run.",
+          "expected": [
+            "test_rerun_failed"
+          ]
+        },
+        {
+          "id": "c32",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Show which tests failed and include the error output.",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c33",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Schedule a daily cost report at eight in the morning.",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c34",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence",
+            "tricky",
+            "two_groups"
+          ],
+          "query": "Send an HTTP request to my webhook when a task finishes.",
+          "expected": [
+            "webhook_create"
+          ],
+          "alternatives": [
+            "http_request"
+          ]
+        },
+        {
+          "id": "c35",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Show the current budget status and how much remains.",
+          "expected": [
+            "budget_status"
+          ]
+        },
+        {
+          "id": "c36",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence",
+            "tricky",
+            "cross_domain_name"
+          ],
+          "query": "Check the budget for MCP apps in the dashboard.",
+          "expected": [
+            "mcp_apps_budget"
+          ]
+        },
+        {
+          "id": "c37",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence",
+            "tricky",
+            "two_groups"
+          ],
+          "query": "Set a budget limit for the agent.",
+          "expected": [
+            "budget_set"
+          ],
+          "alternatives": [
+            "cost_attribution_set_budget"
+          ]
+        },
+        {
+          "id": "c38",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Compare the current skill version with the previous one.",
+          "expected": [
+            "skill_compare"
+          ]
+        },
+        {
+          "id": "c39",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "lista aktywnych agentów",
+          "expected": [
+            "agent_list"
+          ]
+        },
+        {
+          "id": "c40",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb",
+            "tricky",
+            "two_groups"
+          ],
+          "query": "zrzut ekranu strony oraz pobranie jej HTML",
+          "expected": [
+            "browser_screenshot"
+          ],
+          "alternatives": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "c41",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb",
+            "tricky",
+            "sibling_pair"
+          ],
+          "query": "historia uruchomień workflow nocnego",
+          "expected": [
+            "workflow_runs"
+          ]
+        },
+        {
+          "id": "c42",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "ostatnie logi procesu",
+          "expected": [
+            "process_logs"
+          ]
+        },
+        {
+          "id": "c43",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "raport kosztów agenta",
+          "expected": [
+            "budget_report"
+          ]
+        },
+        {
+          "id": "c44",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "schemat bazy danych",
+          "expected": [
+            "db_schema"
+          ]
+        },
+        {
+          "id": "c45",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "list of connected MCP servers",
+          "expected": [
+            "mcp_bridge_list"
+          ]
+        },
+        {
+          "id": "c46",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "new task in the project plan",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c47",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "status of the latest deployment",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "c48",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "failed tests report",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c49",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb",
+            "tricky",
+            "sibling_pair"
+          ],
+          "query": "list of saved prompts",
+          "expected": [
+            "prompt_list"
+          ]
+        },
+        {
+          "id": "c50",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "screenshot of the login page",
+          "expected": [
+            "browser_screenshot"
+          ]
+        },
+        {
+          "id": "c51",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "zapsz notatkę w pamięci",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c52",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "uruchm testy jednostkowe",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c53",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "ustw nowy sekret",
+          "expected": [
+            "secret_set"
+          ]
+        },
+        {
+          "id": "c54",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "zaplanuj codzienny raprot kosztów",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c55",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "pokaż logi procesó",
+          "expected": [
+            "process_logs"
+          ]
+        },
+        {
+          "id": "c56",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "lits memory notes",
+          "expected": [
+            "memory_list"
+          ]
+        },
+        {
+          "id": "c57",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "craete new task",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c58",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "delte memory note",
+          "expected": [
+            "memory_delete"
+          ]
+        },
+        {
+          "id": "c59",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "show deplyment status",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "c60",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "rerun faild tests",
+          "expected": [
+            "test_rerun_failed"
+          ]
+        },
+        {
+          "id": "c61",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "pl_en"
+          ],
+          "query": "pokaż status deployment w produkcji",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "c62",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_pl"
+          ],
+          "query": "list wszystkie zapisane prompty",
+          "expected": [
+            "prompt_list"
+          ]
+        },
+        {
+          "id": "c63",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_pl"
+          ],
+          "query": "read plik konfiguracyjny z workspace",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c64",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_pl"
+          ],
+          "query": "create nowy snapshot stanu",
+          "expected": [
+            "snapshot_create"
+          ]
+        },
+        {
+          "id": "c65",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "pl_de"
+          ],
+          "query": "pokaż ostatnie logi Prozess",
+          "expected": [
+            "process_logs"
+          ]
+        },
+        {
+          "id": "c66",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_es"
+          ],
+          "query": "search memory notas sobre despliegue",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c67",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "pl_uk"
+          ],
+          "query": "zapisz нотатку w pamięci",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c68",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_fr"
+          ],
+          "query": "show budget solde actuel",
+          "expected": [
+            "budget_status"
+          ]
+        },
+        {
+          "id": "c69",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "zamów pizzę z ananasem",
+          "expected": []
+        },
+        {
+          "id": "c70",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "jaka jest dziś pogoda w Warszawie",
+          "expected": []
+        },
+        {
+          "id": "c71",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "włącz muzykę w salonie",
+          "expected": []
+        },
+        {
+          "id": "c72",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "ustaw budzik na szóstą rano",
+          "expected": []
+        },
+        {
+          "id": "c73",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "sprawdź korki na drodze do pracy",
+          "expected": []
+        },
+        {
+          "id": "c74",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "kup bilety do kina na piątek",
+          "expected": []
+        },
+        {
+          "id": "c75",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "order a taxi to the airport",
+          "expected": []
+        },
+        {
+          "id": "c76",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "check the weather in London",
+          "expected": []
+        },
+        {
+          "id": "c77",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "book a hotel room in Lisbon",
+          "expected": []
+        },
+        {
+          "id": "c78",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "turn on the lights in the kitchen",
+          "expected": []
+        },
+        {
+          "id": "c79",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "buy concert tickets for Friday",
+          "expected": []
+        },
+        {
+          "id": "c80",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "find a cheap flight to Rome",
+          "expected": []
+        }
+      ],
+      "metrics": {
+        "total": 80,
+        "top1": 0.8625,
+        "top3": 0.9375,
+        "mrr": 0.8917,
+        "noToolTotal": 12,
+        "noToolCorrect": 10,
+        "avgSearchTokens": 222,
+        "maxSearchTokens": 380,
+        "misses": [
+          {
+            "id": "c04",
+            "lang": "pl",
+            "kind": "short",
+            "query": "uruchom testy jednostkowe",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c07",
+            "lang": "pl",
+            "kind": "short",
+            "query": "utwórz nową gałąź",
+            "rank": 2,
+            "predicted": [
+              "pr_create",
+              "git_branch",
+              "rag_ingest_text"
+            ],
+            "expected": [
+              "git_branch"
+            ]
+          },
+          {
+            "id": "c20",
+            "lang": "pl",
+            "kind": "sentence",
+            "query": "Uruchom zapytanie SQL na bazie projektowej i zwróć wynik.",
+            "rank": 3,
+            "predicted": [
+              "db_execute",
+              "db_schema",
+              "db_query"
+            ],
+            "expected": [
+              "db_query"
+            ]
+          },
+          {
+            "id": "c25",
+            "lang": "pl",
+            "kind": "sentence",
+            "query": "Utwórz kopię zapasową całego stanu agenta przed migracją.",
+            "rank": 3,
+            "predicted": [
+              "agent_create",
+              "agent_efficiency_checkpoint_cursor",
+              "snapshot_create"
+            ],
+            "expected": [
+              "snapshot_create"
+            ]
+          },
+          {
+            "id": "c27",
+            "lang": "pl",
+            "kind": "sentence",
+            "query": "Pokaż wszystkie zadania z ich statusem i terminami.",
+            "rank": 2,
+            "predicted": [
+              "orchestrator_list_task_plans",
+              "task_list",
+              "agent_setup_list_profiles"
+            ],
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "c43",
+            "lang": "pl",
+            "kind": "no_verb",
+            "query": "raport kosztów agenta",
+            "rank": 3,
+            "predicted": [
+              "cost_attribution_report",
+              "agent_executive_summary",
+              "budget_report"
+            ],
+            "expected": [
+              "budget_report"
+            ]
+          },
+          {
+            "id": "c44",
+            "lang": "pl",
+            "kind": "no_verb",
+            "query": "schemat bazy danych",
+            "rank": 3,
+            "predicted": [
+              "db_list",
+              "db_query",
+              "db_schema"
+            ],
+            "expected": [
+              "db_schema"
+            ]
+          },
+          {
+            "id": "c52",
+            "lang": "pl",
+            "kind": "typo",
+            "query": "uruchm testy jednostkowe",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c54",
+            "lang": "pl",
+            "kind": "typo",
+            "query": "zaplanuj codzienny raprot kosztów",
+            "rank": null,
+            "predicted": [
+              "cost_attribution_report",
+              "budget_report",
+              "token_savings_report"
+            ],
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "c73",
+            "lang": "pl",
+            "kind": "no_tool",
+            "query": "sprawdź korki na drodze do pracy",
+            "rank": null,
+            "predicted": [
+              "agent_state_sync_status",
+              "agent_state_sync_broadcast",
+              "agent_state_sync_session_reconcile"
+            ],
+            "expected": [],
+            "note": "confident match returned for an out-of-scope request"
+          },
+          {
+            "id": "c80",
+            "lang": "en",
+            "kind": "no_tool",
+            "query": "find a cheap flight to Rome",
+            "rank": null,
+            "predicted": [
+              "fs_grep",
+              "artifact_grep",
+              "tool_search"
+            ],
+            "expected": [],
+            "note": "confident match returned for an out-of-scope request"
+          }
+        ],
+        "byKind": {
+          "short": {
+            "total": 18,
+            "top1": 0.8889,
+            "top3": 0.9444,
+            "mrr": 0.9167
+          },
+          "sentence": {
+            "total": 20,
+            "top1": 0.85,
+            "top3": 1,
+            "mrr": 0.9083
+          },
+          "no_verb": {
+            "total": 12,
+            "top1": 0.8333,
+            "top3": 1,
+            "mrr": 0.8889
+          },
+          "typo": {
+            "total": 10,
+            "top1": 0.8,
+            "top3": 0.8,
+            "mrr": 0.8
+          },
+          "mixed_language": {
+            "total": 8,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_tool": {
+            "total": 12,
+            "top1": 0.8333,
+            "top3": 0.8333,
+            "mrr": 0.8333
+          }
+        },
+        "byLang": {
+          "pl": {
+            "total": 39,
+            "top1": 0.7436,
+            "top3": 0.8974,
+            "mrr": 0.8034
+          },
+          "en": {
+            "total": 33,
+            "top1": 0.9697,
+            "top3": 0.9697,
+            "mrr": 0.9697
+          },
+          "mixed": {
+            "total": 8,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byTag": {
+          "short": {
+            "total": 18,
+            "top1": 0.8889,
+            "top3": 0.9444,
+            "mrr": 0.9167
+          },
+          "tricky": {
+            "total": 11,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "sibling_pair": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "sentence": {
+            "total": 20,
+            "top1": 0.85,
+            "top3": 1,
+            "mrr": 0.9083
+          },
+          "cross_domain_name": {
+            "total": 2,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "two_groups": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_verb": {
+            "total": 12,
+            "top1": 0.8333,
+            "top3": 1,
+            "mrr": 0.8889
+          },
+          "typo": {
+            "total": 10,
+            "top1": 0.8,
+            "top3": 0.8,
+            "mrr": 0.8
+          },
+          "code_switching": {
+            "total": 8,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "pl_en": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "en_pl": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "pl_de": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "en_es": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "pl_uk": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "en_fr": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_tool": {
+            "total": 12,
+            "top1": 0.8333,
+            "top3": 0.8333,
+            "mrr": 0.8333
+          }
+        },
+        "tricky": [
+          {
+            "id": "c08",
+            "lang": "pl",
+            "kind": "short",
+            "tags": [
+              "short",
+              "tricky",
+              "sibling_pair"
+            ],
+            "query": "usuń stary sekret",
+            "expected": [
+              "secret_remove"
+            ],
+            "alternatives": [],
+            "picked": [
+              "secret_remove",
+              "secret_set",
+              "secret_list"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c09",
+            "lang": "pl",
+            "kind": "short",
+            "tags": [
+              "short",
+              "tricky",
+              "sibling_pair"
+            ],
+            "query": "ustaw nowy sekret",
+            "expected": [
+              "secret_set"
+            ],
+            "alternatives": [],
+            "picked": [
+              "secret_set",
+              "secret_list",
+              "secret_remove"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c10",
+            "lang": "pl",
+            "kind": "short",
+            "tags": [
+              "short",
+              "tricky",
+              "sibling_pair"
+            ],
+            "query": "pobierz szablon promptu",
+            "expected": [
+              "prompt_get"
+            ],
+            "alternatives": [],
+            "picked": [
+              "prompt_get",
+              "prompt_list",
+              "prompt_save"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c11",
+            "lang": "pl",
+            "kind": "short",
+            "tags": [
+              "short",
+              "tricky",
+              "sibling_pair"
+            ],
+            "query": "uruchom workflow nocny",
+            "expected": [
+              "workflow_run"
+            ],
+            "alternatives": [],
+            "picked": [
+              "workflow_run",
+              "workflow_runs",
+              "webhook_list"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c24",
+            "lang": "pl",
+            "kind": "sentence",
+            "tags": [
+              "sentence",
+              "tricky",
+              "cross_domain_name"
+            ],
+            "query": "Zapisz plan w notatniku planowania zadań.",
+            "expected": [
+              "planning_notebook"
+            ],
+            "alternatives": [],
+            "picked": [
+              "planning_notebook",
+              "task_add",
+              "orchestrator_list_task_plans"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c34",
+            "lang": "en",
+            "kind": "sentence",
+            "tags": [
+              "sentence",
+              "tricky",
+              "two_groups"
+            ],
+            "query": "Send an HTTP request to my webhook when a task finishes.",
+            "expected": [
+              "webhook_create"
+            ],
+            "alternatives": [
+              "http_request"
+            ],
+            "picked": [
+              "http_request",
+              "profiler_estimate_cost",
+              "pr_create"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c36",
+            "lang": "en",
+            "kind": "sentence",
+            "tags": [
+              "sentence",
+              "tricky",
+              "cross_domain_name"
+            ],
+            "query": "Check the budget for MCP apps in the dashboard.",
+            "expected": [
+              "mcp_apps_budget"
+            ],
+            "alternatives": [],
+            "picked": [
+              "mcp_apps_budget",
+              "mcp_apps_status",
+              "mcp_apps_diff"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c37",
+            "lang": "en",
+            "kind": "sentence",
+            "tags": [
+              "sentence",
+              "tricky",
+              "two_groups"
+            ],
+            "query": "Set a budget limit for the agent.",
+            "expected": [
+              "budget_set"
+            ],
+            "alternatives": [
+              "cost_attribution_set_budget"
+            ],
+            "picked": [
+              "budget_set",
+              "cost_attribution_set_budget",
+              "budget_report"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c40",
+            "lang": "pl",
+            "kind": "no_verb",
+            "tags": [
+              "no_verb",
+              "tricky",
+              "two_groups"
+            ],
+            "query": "zrzut ekranu strony oraz pobranie jej HTML",
+            "expected": [
+              "browser_screenshot"
+            ],
+            "alternatives": [
+              "web_fetch"
+            ],
+            "picked": [
+              "browser_screenshot",
+              "web_fetch",
+              "browser_open"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c41",
+            "lang": "pl",
+            "kind": "no_verb",
+            "tags": [
+              "no_verb",
+              "tricky",
+              "sibling_pair"
+            ],
+            "query": "historia uruchomień workflow nocnego",
+            "expected": [
+              "workflow_runs"
+            ],
+            "alternatives": [],
+            "picked": [
+              "workflow_runs",
+              "workflow_get",
+              "workflow_run"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "c49",
+            "lang": "en",
+            "kind": "no_verb",
+            "tags": [
+              "no_verb",
+              "tricky",
+              "sibling_pair"
+            ],
+            "query": "list of saved prompts",
+            "expected": [
+              "prompt_list"
+            ],
+            "alternatives": [],
+            "picked": [
+              "prompt_list",
+              "dojo_template_list",
+              "prompt_save"
+            ],
+            "rank": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "control2",
+      "label": "Blind control set 2 (60 queries, written before fixes for set 1)",
+      "file": "scripts/agent-ux-control2-queries.json",
+      "thresholdRows": [
+        {
+          "metric": "control control2 top-1 (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.850",
+          "ok": true
+        },
+        {
+          "metric": "control control2 top-3 (60 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.950",
+          "ok": true
+        },
+        {
+          "metric": "control control2 MRR (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.892",
+          "ok": true
+        }
+      ],
+      "note": "Second blind control set, written on 2026-12-16 before any ranking change that followed the first control run. The first 80-query set stays frozen and unchanged; this set checks that general fixes for the causes found on set 1 do not overfit set 1. Frozen after its first measurement.",
+      "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+      "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+      "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+      "queries": 60,
+      "origins": {
+        "short": "Short requests written before the first run of this second set.",
+        "sentence": "Full-sentence requests written before the first run of this second set.",
+        "no_verb": "Noun-phrase requests without a verb, written before the first run.",
+        "typo": "Requests with realistic Polish or English spelling mistakes.",
+        "mixed_language": "Requests that switch language inside one query.",
+        "no_tool": "Out-of-scope everyday requests with no matching catalog tool."
+      },
+      "queriesList": [
+        {
+          "id": "d01",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short",
+            "tricky",
+            "sibling_pair"
+          ],
+          "query": "zapisz hasło w sejfie",
+          "expected": [
+            "secret_set"
+          ]
+        },
+        {
+          "id": "d02",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "pokaż różnice w plikach",
+          "expected": [
+            "git_diff"
+          ]
+        },
+        {
+          "id": "d03",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "sprawdź status repozytorium",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "d04",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "uruchom testy integracyjne",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "d05",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short",
+            "tricky",
+            "sibling_pair"
+          ],
+          "query": "pokaż listę promptów",
+          "expected": [
+            "prompt_list"
+          ]
+        },
+        {
+          "id": "d06",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short",
+            "tricky",
+            "sibling_pair"
+          ],
+          "query": "usuń stary prompt",
+          "expected": [
+            "prompt_delete"
+          ]
+        },
+        {
+          "id": "d07",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "pokaż listę procesów",
+          "expected": [
+            "process_list"
+          ]
+        },
+        {
+          "id": "d08",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "list browser sessions",
+          "expected": [
+            "browser_sessions_list"
+          ]
+        },
+        {
+          "id": "d09",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "open new browser session",
+          "expected": [
+            "browser_session_start"
+          ]
+        },
+        {
+          "id": "d10",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "close browser session",
+          "expected": [
+            "browser_session_close"
+          ]
+        },
+        {
+          "id": "d11",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "search memory notes",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "d12",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "list active goals",
+          "expected": [
+            "goal_list"
+          ]
+        },
+        {
+          "id": "d13",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Zapisz w pamięci krótką informację o spotkaniu z klientem.",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "d14",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Sprawdź, jakie testy zakończyły się błędem w ostatnim przebiegu.",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "d15",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Pokaż historię ostatnich wdrożeń na produkcję.",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "d16",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Zaplanuj automatyczne uruchamianie testów każdego dnia rano.",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "d17",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Zaproś nowego członka zespołu i nadaj mu dostęp do agenta.",
+          "expected": [
+            "agent_create"
+          ]
+        },
+        {
+          "id": "d18",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Odczytaj ostatnią notatkę przekazania od poprzedniego agenta.",
+          "expected": [
+            "handover_read"
+          ]
+        },
+        {
+          "id": "d19",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence",
+            "tricky",
+            "cross_domain_name"
+          ],
+          "query": "Przywróć poprzednią wersję skilla.",
+          "expected": [
+            "skill_rollback"
+          ]
+        },
+        {
+          "id": "d20",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Save a handover note for the next session.",
+          "expected": [
+            "handover_save"
+          ]
+        },
+        {
+          "id": "d21",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "List all registered MCP bridge servers.",
+          "expected": [
+            "mcp_bridge_list"
+          ]
+        },
+        {
+          "id": "d22",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Create a new saved workflow from these steps.",
+          "expected": [
+            "workflow_save"
+          ]
+        },
+        {
+          "id": "d23",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Run the deployment plan and report the result.",
+          "expected": [
+            "deploy_run"
+          ]
+        },
+        {
+          "id": "d24",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Check the pull request and show the test results.",
+          "expected": [
+            "pr_checks"
+          ]
+        },
+        {
+          "id": "d25",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Search the knowledge vault for the budget policy.",
+          "expected": [
+            "knowledge_vault_search"
+          ]
+        },
+        {
+          "id": "d26",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Show the sandbox policy for this workspace.",
+          "expected": [
+            "sandbox_policy"
+          ]
+        },
+        {
+          "id": "d27",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "lista zapisanych workflow",
+          "expected": [
+            "workflow_list"
+          ]
+        },
+        {
+          "id": "d28",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "ostatnie wdrożenie na produkcję",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "d29",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "nowy cel na ten tydzień",
+          "expected": [
+            "goal_create"
+          ]
+        },
+        {
+          "id": "d30",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "podsumowanie zużycia tokenów",
+          "expected": [
+            "usage_report"
+          ]
+        },
+        {
+          "id": "d31",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "last five commits",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "d32",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "outcome summary for this week",
+          "expected": [
+            "outcome_summary"
+          ]
+        },
+        {
+          "id": "d33",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "trace of recent tool calls",
+          "expected": [
+            "trace_query"
+          ]
+        },
+        {
+          "id": "d34",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "list of sandbox cells",
+          "expected": [
+            "sandbox_list"
+          ]
+        },
+        {
+          "id": "d35",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "utwrz nowy cel",
+          "expected": [
+            "goal_create"
+          ]
+        },
+        {
+          "id": "d36",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "wypisz wszyskie prompty",
+          "expected": [
+            "prompt_list"
+          ]
+        },
+        {
+          "id": "d37",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "uruchom ponownie nieudne testy",
+          "expected": [
+            "test_rerun_failed"
+          ]
+        },
+        {
+          "id": "d38",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "wyswietl rapot kosztow",
+          "expected": [
+            "budget_report"
+          ]
+        },
+        {
+          "id": "d39",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "list saved wokrflows",
+          "expected": [
+            "workflow_list"
+          ]
+        },
+        {
+          "id": "d40",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "delete old memory ntoe",
+          "expected": [
+            "memory_delete"
+          ]
+        },
+        {
+          "id": "d41",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "show skill verisons",
+          "expected": [
+            "skill_versions"
+          ]
+        },
+        {
+          "id": "d42",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "restore latest snapsho",
+          "expected": [
+            "snapshot_restore"
+          ]
+        },
+        {
+          "id": "d43",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "pl_en"
+          ],
+          "query": "pokaż latest deployment status",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "d44",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_pl"
+          ],
+          "query": "create nowy cel projektu",
+          "expected": [
+            "goal_create"
+          ]
+        },
+        {
+          "id": "d45",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_pl"
+          ],
+          "query": "list zapisanych workflow",
+          "expected": [
+            "workflow_list"
+          ]
+        },
+        {
+          "id": "d46",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "pl_en"
+          ],
+          "query": "pokaż trace ostatnich wywołań",
+          "expected": [
+            "trace_query"
+          ]
+        },
+        {
+          "id": "d47",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_es"
+          ],
+          "query": "search memory notas del proyecto",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "d48",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "pl_en"
+          ],
+          "query": "save handover notatkę dla next session",
+          "expected": [
+            "handover_save"
+          ]
+        },
+        {
+          "id": "d49",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "zamów taksówkę na lotnisko",
+          "expected": []
+        },
+        {
+          "id": "d50",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "sprawdź kurs euro w banku",
+          "expected": []
+        },
+        {
+          "id": "d51",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "zagraj w piłkę nożną",
+          "expected": []
+        },
+        {
+          "id": "d52",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "kup kwiaty dla mamy",
+          "expected": []
+        },
+        {
+          "id": "d53",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "włącz klimatyzację w biurze",
+          "expected": []
+        },
+        {
+          "id": "d54",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "sprawdź rozkład pociągów do Gdańska",
+          "expected": []
+        },
+        {
+          "id": "d55",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "order groceries online",
+          "expected": []
+        },
+        {
+          "id": "d56",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "show me the football scores",
+          "expected": []
+        },
+        {
+          "id": "d57",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "set an alarm for seven",
+          "expected": []
+        },
+        {
+          "id": "d58",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "play music in the living room",
+          "expected": []
+        },
+        {
+          "id": "d59",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "check traffic to the airport",
+          "expected": []
+        },
+        {
+          "id": "d60",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "book tickets for a movie",
+          "expected": []
+        }
+      ],
+      "metrics": {
+        "total": 60,
+        "top1": 0.85,
+        "top3": 0.95,
+        "mrr": 0.8922,
+        "noToolTotal": 12,
+        "noToolCorrect": 11,
+        "avgSearchTokens": 216,
+        "maxSearchTokens": 306,
+        "misses": [
+          {
+            "id": "d02",
+            "lang": "pl",
+            "kind": "short",
+            "query": "pokaż różnice w plikach",
+            "rank": 3,
+            "predicted": [
+              "fs_list",
+              "fs_read",
+              "git_diff"
+            ],
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "d04",
+            "lang": "pl",
+            "kind": "short",
+            "query": "uruchom testy integracyjne",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "d09",
+            "lang": "en",
+            "kind": "short",
+            "query": "open new browser session",
+            "rank": 5,
+            "predicted": [
+              "browser_session_close",
+              "browser_sessions_list",
+              "browser_open"
+            ],
+            "expected": [
+              "browser_session_start"
+            ]
+          },
+          {
+            "id": "d14",
+            "lang": "pl",
+            "kind": "sentence",
+            "query": "Sprawdź, jakie testy zakończyły się błędem w ostatnim przebiegu.",
+            "rank": 3,
+            "predicted": [
+              "test_rerun_failed",
+              "test_run",
+              "test_failures"
+            ],
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "d16",
+            "lang": "pl",
+            "kind": "sentence",
+            "query": "Zaplanuj automatyczne uruchamianie testów każdego dnia rano.",
+            "rank": 3,
+            "predicted": [
+              "dojo_schedule_create",
+              "dojo_schedule_run_now",
+              "cron_create"
+            ],
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "d18",
+            "lang": "pl",
+            "kind": "sentence",
+            "query": "Odczytaj ostatnią notatkę przekazania od poprzedniego agenta.",
+            "rank": 2,
+            "predicted": [
+              "agent_get",
+              "handover_read",
+              "memory_get"
+            ],
+            "expected": [
+              "handover_read"
+            ]
+          },
+          {
+            "id": "d33",
+            "lang": "en",
+            "kind": "no_verb",
+            "query": "trace of recent tool calls",
+            "rank": 2,
+            "predicted": [
+              "trace_record",
+              "trace_query",
+              "trace_analyze"
+            ],
+            "expected": [
+              "trace_query"
+            ]
+          },
+          {
+            "id": "d38",
+            "lang": "pl",
+            "kind": "typo",
+            "query": "wyswietl rapot kosztow",
+            "rank": 3,
+            "predicted": [
+              "cost_attribution_report",
+              "token_savings_report",
+              "budget_report"
+            ],
+            "expected": [
+              "budget_report"
+            ]
+          },
+          {
+            "id": "d56",
+            "lang": "en",
+            "kind": "no_tool",
+            "query": "show me the football scores",
+            "rank": null,
+            "predicted": [
+              "ai_provider_list",
+              "agent_setup_list_profiles",
+              "orchestrator_list_task_plans"
+            ],
+            "expected": [],
+            "note": "confident match returned for an out-of-scope request"
+          }
+        ],
+        "byKind": {
+          "short": {
+            "total": 12,
+            "top1": 0.75,
+            "top3": 0.8333,
+            "mrr": 0.7944
+          },
+          "sentence": {
+            "total": 14,
+            "top1": 0.7857,
+            "top3": 1,
+            "mrr": 0.869
+          },
+          "no_verb": {
+            "total": 8,
+            "top1": 0.875,
+            "top3": 1,
+            "mrr": 0.9375
+          },
+          "typo": {
+            "total": 8,
+            "top1": 0.875,
+            "top3": 1,
+            "mrr": 0.9167
+          },
+          "mixed_language": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_tool": {
+            "total": 12,
+            "top1": 0.9167,
+            "top3": 0.9167,
+            "mrr": 0.9167
+          }
+        },
+        "byLang": {
+          "pl": {
+            "total": 28,
+            "top1": 0.7857,
+            "top3": 0.9643,
+            "mrr": 0.8512
+          },
+          "en": {
+            "total": 26,
+            "top1": 0.8846,
+            "top3": 0.9231,
+            "mrr": 0.9115
+          },
+          "mixed": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byTag": {
+          "short": {
+            "total": 12,
+            "top1": 0.75,
+            "top3": 0.8333,
+            "mrr": 0.7944
+          },
+          "tricky": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "sibling_pair": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "sentence": {
+            "total": 14,
+            "top1": 0.7857,
+            "top3": 1,
+            "mrr": 0.869
+          },
+          "cross_domain_name": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_verb": {
+            "total": 8,
+            "top1": 0.875,
+            "top3": 1,
+            "mrr": 0.9375
+          },
+          "typo": {
+            "total": 8,
+            "top1": 0.875,
+            "top3": 1,
+            "mrr": 0.9167
+          },
+          "code_switching": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "pl_en": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "en_pl": {
+            "total": 2,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "en_es": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_tool": {
+            "total": 12,
+            "top1": 0.9167,
+            "top3": 0.9167,
+            "mrr": 0.9167
+          }
+        },
+        "tricky": [
+          {
+            "id": "d01",
+            "lang": "pl",
+            "kind": "short",
+            "tags": [
+              "short",
+              "tricky",
+              "sibling_pair"
+            ],
+            "query": "zapisz hasło w sejfie",
+            "expected": [
+              "secret_set"
+            ],
+            "alternatives": [],
+            "picked": [
+              "secret_set",
+              "knowledge_vault_get",
+              "knowledge_vault_list"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "d05",
+            "lang": "pl",
+            "kind": "short",
+            "tags": [
+              "short",
+              "tricky",
+              "sibling_pair"
+            ],
+            "query": "pokaż listę promptów",
+            "expected": [
+              "prompt_list"
+            ],
+            "alternatives": [],
+            "picked": [
+              "prompt_list",
+              "dojo_template_list",
+              "prompt_render"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "d06",
+            "lang": "pl",
+            "kind": "short",
+            "tags": [
+              "short",
+              "tricky",
+              "sibling_pair"
+            ],
+            "query": "usuń stary prompt",
+            "expected": [
+              "prompt_delete"
+            ],
+            "alternatives": [],
+            "picked": [
+              "prompt_delete",
+              "prompt_render",
+              "dojo_template_list"
+            ],
+            "rank": 1
+          },
+          {
+            "id": "d19",
+            "lang": "pl",
+            "kind": "sentence",
+            "tags": [
+              "sentence",
+              "tricky",
+              "cross_domain_name"
+            ],
+            "query": "Przywróć poprzednią wersję skilla.",
+            "expected": [
+              "skill_rollback"
+            ],
+            "alternatives": [],
+            "picked": [
+              "skill_rollback",
+              "skill_versions",
+              "skill_demote"
+            ],
+            "rank": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "control3",
+      "label": "Blind control set 3 (40 queries, written before fixes for set 2)",
+      "file": "scripts/agent-ux-control3-queries.json",
+      "thresholdRows": [
+        {
+          "metric": "control control3 top-1 (40 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.850",
+          "ok": true
+        },
+        {
+          "metric": "control control3 top-3 (40 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.925",
+          "ok": true
+        },
+        {
+          "metric": "control control3 MRR (40 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.885",
+          "ok": true
+        }
+      ],
+      "note": "Third blind control set, written on 2026-12-16 before the first run on these queries, after general ranking fixes triggered by sets 1 and 2. Sets 1 and 2 stay frozen and unchanged. This set is frozen after its first measurement.",
+      "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+      "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+      "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+      "queries": 40,
+      "origins": {
+        "short": "Short requests written before the first run of this third set.",
+        "sentence": "Full-sentence requests written before the first run of this third set.",
+        "no_verb": "Noun-phrase requests without a verb, written before the first run.",
+        "typo": "Requests with realistic Polish or English spelling mistakes.",
+        "mixed_language": "Requests that switch language inside one query.",
+        "no_tool": "Out-of-scope everyday requests with no matching catalog tool."
+      },
+      "queriesList": [
+        {
+          "id": "e01",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "zapisz notatkę o wdrożeniu",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "e02",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "pokaż listę skilli",
+          "expected": [
+            "skill_list"
+          ]
+        },
+        {
+          "id": "e03",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "utwórz nowe zadanie",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "e04",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "pokaż tabele w bazie",
+          "expected": [
+            "db_schema"
+          ]
+        },
+        {
+          "id": "e05",
+          "lang": "pl",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "usuń stary wpis z pamięci",
+          "expected": [
+            "memory_delete"
+          ]
+        },
+        {
+          "id": "e06",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "list available skills",
+          "expected": [
+            "skill_list"
+          ]
+        },
+        {
+          "id": "e07",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "read memory note",
+          "expected": [
+            "memory_get"
+          ]
+        },
+        {
+          "id": "e08",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "run saved workflow",
+          "expected": [
+            "workflow_run"
+          ]
+        },
+        {
+          "id": "e09",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "show recent deployments",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "e10",
+          "lang": "en",
+          "kind": "short",
+          "tags": [
+            "short"
+          ],
+          "query": "show graph neighbors",
+          "expected": [
+            "graph_neighbors"
+          ]
+        },
+        {
+          "id": "e11",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Zapisz w pamięci, że wdrożenie odbędzie się w piątek.",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "e12",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Pokaż wszystkie otwarte zadania i ich status.",
+          "expected": [
+            "task_list"
+          ]
+        },
+        {
+          "id": "e13",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Sprawdź, które testy nie przeszły w ostatnim uruchomieniu.",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "e14",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Zaplanuj codzienne uruchomienie workflow o świcie.",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "e15",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Pokaż ostatnie commity i ich autorów.",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "e16",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Fetch the text content from this URL.",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "e17",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "List the available MCP servers connected through the bridge.",
+          "expected": [
+            "mcp_bridge_list"
+          ]
+        },
+        {
+          "id": "e18",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Pause the scheduled cron job until Monday.",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "e19",
+          "lang": "en",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Show the deployment status for the latest release.",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "e20",
+          "lang": "pl",
+          "kind": "sentence",
+          "tags": [
+            "sentence"
+          ],
+          "query": "Zapisz tę odpowiedź jako nową umiejętność.",
+          "expected": [
+            "skill_create"
+          ]
+        },
+        {
+          "id": "e21",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "lista promptów systemowych",
+          "expected": [
+            "prompt_list"
+          ]
+        },
+        {
+          "id": "e22",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "status ostatniego wdrożenia",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "e23",
+          "lang": "pl",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "historia commitów w repozytorium",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "e24",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "list of saved workflows",
+          "expected": [
+            "workflow_list"
+          ]
+        },
+        {
+          "id": "e25",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "current budget envelope",
+          "expected": [
+            "budget_status"
+          ]
+        },
+        {
+          "id": "e26",
+          "lang": "en",
+          "kind": "no_verb",
+          "tags": [
+            "no_verb"
+          ],
+          "query": "last failed test run",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "e27",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "pokaż lsite promptów",
+          "expected": [
+            "prompt_list"
+          ]
+        },
+        {
+          "id": "e28",
+          "lang": "pl",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "zapisz notatkie w pamięci",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "e29",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "craete a new goal",
+          "expected": [
+            "goal_create"
+          ]
+        },
+        {
+          "id": "e30",
+          "lang": "en",
+          "kind": "typo",
+          "tags": [
+            "typo"
+          ],
+          "query": "show memory ntes",
+          "expected": [
+            "memory_list"
+          ]
+        },
+        {
+          "id": "e31",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "pl_en"
+          ],
+          "query": "pokaż status ostatniego deploymentu",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "e32",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_pl"
+          ],
+          "query": "create nowy task w planie",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "e33",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_pl"
+          ],
+          "query": "list wszystkich skilli",
+          "expected": [
+            "skill_list"
+          ]
+        },
+        {
+          "id": "e34",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "tags": [
+            "code_switching",
+            "en_es"
+          ],
+          "query": "search memory notas do projeto",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "e35",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "zamów sushi na kolację",
+          "expected": []
+        },
+        {
+          "id": "e36",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "sprawdź cenę biletu do muzeum",
+          "expected": []
+        },
+        {
+          "id": "e37",
+          "lang": "pl",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "włącz radio w kuchni",
+          "expected": []
+        },
+        {
+          "id": "e38",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "book a dentist appointment",
+          "expected": []
+        },
+        {
+          "id": "e39",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "buy a new phone online",
+          "expected": []
+        },
+        {
+          "id": "e40",
+          "lang": "en",
+          "kind": "no_tool",
+          "tags": [
+            "no_tool"
+          ],
+          "query": "order flowers for my mother",
+          "expected": []
+        }
+      ],
+      "metrics": {
+        "total": 40,
+        "top1": 0.85,
+        "top3": 0.925,
+        "mrr": 0.8854,
+        "noToolTotal": 6,
+        "noToolCorrect": 5,
+        "avgSearchTokens": 211,
+        "maxSearchTokens": 293,
+        "misses": [
+          {
+            "id": "e04",
+            "lang": "pl",
+            "kind": "short",
+            "query": "pokaż tabele w bazie",
+            "rank": 3,
+            "predicted": [
+              "db_list",
+              "db_query",
+              "db_schema"
+            ],
+            "expected": [
+              "db_schema"
+            ]
+          },
+          {
+            "id": "e12",
+            "lang": "pl",
+            "kind": "sentence",
+            "query": "Pokaż wszystkie otwarte zadania i ich status.",
+            "rank": 2,
+            "predicted": [
+              "orchestrator_list_task_plans",
+              "task_list",
+              "agent_setup_list_profiles"
+            ],
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "e13",
+            "lang": "pl",
+            "kind": "sentence",
+            "query": "Sprawdź, które testy nie przeszły w ostatnim uruchomieniu.",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "e25",
+            "lang": "en",
+            "kind": "no_verb",
+            "query": "current budget envelope",
+            "rank": 4,
+            "predicted": [
+              "budget_set",
+              "budget_check",
+              "budget_report"
+            ],
+            "expected": [
+              "budget_status"
+            ]
+          },
+          {
+            "id": "e26",
+            "lang": "en",
+            "kind": "no_verb",
+            "query": "last failed test run",
+            "rank": 3,
+            "predicted": [
+              "test_run",
+              "test_rerun_failed",
+              "test_failures"
+            ],
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "e36",
+            "lang": "pl",
+            "kind": "no_tool",
+            "query": "sprawdź cenę biletu do muzeum",
+            "rank": null,
+            "predicted": [
+              "goal_verify",
+              "goal_log_progress",
+              "goal_resume_brief"
+            ],
+            "expected": [],
+            "note": "confident match returned for an out-of-scope request"
+          }
+        ],
+        "byKind": {
+          "short": {
+            "total": 10,
+            "top1": 0.9,
+            "top3": 1,
+            "mrr": 0.9333
+          },
+          "sentence": {
+            "total": 10,
+            "top1": 0.8,
+            "top3": 0.9,
+            "mrr": 0.85
+          },
+          "no_verb": {
+            "total": 6,
+            "top1": 0.6667,
+            "top3": 0.8333,
+            "mrr": 0.7639
+          },
+          "typo": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "mixed_language": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_tool": {
+            "total": 6,
+            "top1": 0.8333,
+            "top3": 0.8333,
+            "mrr": 0.8333
+          }
+        },
+        "byLang": {
+          "pl": {
+            "total": 19,
+            "top1": 0.7895,
+            "top3": 0.8947,
+            "mrr": 0.8333
+          },
+          "en": {
+            "total": 17,
+            "top1": 0.8824,
+            "top3": 0.9412,
+            "mrr": 0.9167
+          },
+          "mixed": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byTag": {
+          "short": {
+            "total": 10,
+            "top1": 0.9,
+            "top3": 1,
+            "mrr": 0.9333
+          },
+          "sentence": {
+            "total": 10,
+            "top1": 0.8,
+            "top3": 0.9,
+            "mrr": 0.85
+          },
+          "no_verb": {
+            "total": 6,
+            "top1": 0.6667,
+            "top3": 0.8333,
+            "mrr": 0.7639
+          },
+          "typo": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "code_switching": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "pl_en": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "en_pl": {
+            "total": 2,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "en_es": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_tool": {
+            "total": 6,
+            "top1": 0.8333,
+            "top3": 0.8333,
+            "mrr": 0.8333
+          }
+        },
+        "tricky": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="title desc">
+<title id="title">Blind control sets against their frozen thresholds</title>
+<desc id="desc">Left: top-1, top-3 and MRR for 3 blind control sets, with a line at each threshold. Right: table of set sizes and values. Base catalog: 376 tools.</desc>
+<rect width="960" height="430" fill="#ffffff"/>
+<style>
+  .t { font: 600 17px Arial, sans-serif; fill: #14213d; }
+  .s { font: 11px Arial, sans-serif; fill: #4a5568; }
+  .l { font: 11px Arial, sans-serif; fill: #1f2937; }
+  .v { font: 700 11px Arial, sans-serif; fill: #1f2937; }
+  .axis { stroke: #cbd5e1; stroke-width: 1; }
+  .grid { stroke: #e2e8f0; stroke-width: 1; stroke-dasharray: 3 3; }
+  .actual { fill: #0f766e; }
+  .mark { stroke: #b45309; stroke-width: 2; stroke-dasharray: 4 2; }
+</style>
+<text class="t" x="24" y="30">Blind control sets (180 frozen queries, 376 tools)</text>
+<text class="s" x="24" y="50">Queries written before their first run; dashed line = control threshold (0.85 / 0.92 / 0.85)</text>
+<line class="axis" x1="42" y1="330" x2="500" y2="330"/>
+<line class="axis" x1="42" y1="100" x2="500" y2="100"/>
+<line class="grid" x1="42" y1="215" x2="500" y2="215"/>
+<text class="s" x="8" y="334">0.0</text>
+<text class="s" x="8" y="219">0.5</text>
+<text class="s" x="8" y="104">1.0</text>
+<rect class="actual" x="58" y="131.6" width="30" height="198.4" rx="3"/>
+<line class="mark" x1="55" y1="134.5" x2="91" y2="134.5"/>
+<text class="v" x="57" y="124.6">0.863</text>
+<text class="l" x="73" y="348" text-anchor="middle">Top-1</text>
+<rect class="actual" x="100" y="114.4" width="30" height="215.6" rx="3"/>
+<line class="mark" x1="97" y1="118.4" x2="133" y2="118.4"/>
+<text class="v" x="99" y="107.4">0.938</text>
+<text class="l" x="115" y="348" text-anchor="middle">Top-3</text>
+<rect class="actual" x="142" y="124.9" width="30" height="205.1" rx="3"/>
+<line class="mark" x1="139" y1="134.5" x2="175" y2="134.5"/>
+<text class="v" x="141" y="117.9">0.892</text>
+<text class="l" x="157" y="348" text-anchor="middle">MRR</text>
+<text class="l" x="118" y="366" text-anchor="middle">control1 (80)</text>
+<rect class="actual" x="206" y="134.5" width="30" height="195.5" rx="3"/>
+<line class="mark" x1="203" y1="134.5" x2="239" y2="134.5"/>
+<text class="v" x="205" y="127.5">0.850</text>
+<text class="l" x="221" y="348" text-anchor="middle">Top-1</text>
+<rect class="actual" x="248" y="111.5" width="30" height="218.5" rx="3"/>
+<line class="mark" x1="245" y1="118.4" x2="281" y2="118.4"/>
+<text class="v" x="247" y="104.5">0.950</text>
+<text class="l" x="263" y="348" text-anchor="middle">Top-3</text>
+<rect class="actual" x="290" y="124.8" width="30" height="205.2" rx="3"/>
+<line class="mark" x1="287" y1="134.5" x2="323" y2="134.5"/>
+<text class="v" x="289" y="117.8">0.892</text>
+<text class="l" x="305" y="348" text-anchor="middle">MRR</text>
+<text class="l" x="266" y="366" text-anchor="middle">control2 (60)</text>
+<rect class="actual" x="354" y="134.5" width="30" height="195.5" rx="3"/>
+<line class="mark" x1="351" y1="134.5" x2="387" y2="134.5"/>
+<text class="v" x="353" y="127.5">0.850</text>
+<text class="l" x="369" y="348" text-anchor="middle">Top-1</text>
+<rect class="actual" x="396" y="117.3" width="30" height="212.8" rx="3"/>
+<line class="mark" x1="393" y1="118.4" x2="429" y2="118.4"/>
+<text class="v" x="395" y="110.3">0.925</text>
+<text class="l" x="411" y="348" text-anchor="middle">Top-3</text>
+<rect class="actual" x="438" y="126.4" width="30" height="203.6" rx="3"/>
+<line class="mark" x1="435" y1="134.5" x2="471" y2="134.5"/>
+<text class="v" x="437" y="119.4">0.885</text>
+<text class="l" x="453" y="348" text-anchor="middle">MRR</text>
+<text class="l" x="414" y="366" text-anchor="middle">control3 (40)</text>
+<line class="axis" x1="516" y1="24" x2="516" y2="400"/>
+<text class="t" x="540" y="30">Per set</text>
+<text class="s" x="540" y="50">Sizes and top-1 / top-3 / MRR</text>
+<text class="v" x="560" y="78">Set</text><text class="v" x="660" y="78">N</text><text class="v" x="730" y="78">Top-1 / Top-3 / MRR</text><text class="v" x="900" y="78">Gate</text>
+<text class="l" x="560" y="98">control1</text>
+<text class="l" x="660" y="98">80</text>
+<text class="l" x="730" y="98">0.863 / 0.938 / 0.892</text>
+<text class="v" x="900" y="98" fill="#0f766e">PASS</text>
+<text class="l" x="560" y="132">control2</text>
+<text class="l" x="660" y="132">60</text>
+<text class="l" x="730" y="132">0.850 / 0.950 / 0.892</text>
+<text class="v" x="900" y="132" fill="#0f766e">PASS</text>
+<text class="l" x="560" y="166">control3</text>
+<text class="l" x="660" y="166">40</text>
+<text class="l" x="730" y="166">0.850 / 0.925 / 0.885</text>
+<text class="v" x="900" y="166" fill="#0f766e">PASS</text>
+<text class="l" x="560" y="210">all</text><text class="l" x="660" y="210">180</text><text class="l" x="730" y="210">0.856 / 0.939 / 0.890</text>
+<text class="s" x="24" y="405">No-tool accuracy: 26/30. Source: console/docs/proof-agent-ux/control.json and control-chart.svg.</text>
+</svg>

@@ -506,6 +506,8 @@ jobs:
         run: npx tsx scripts/agent-ux-snapshot.mts
       - name: Run contract, protocol, elicitation and model/scenario checks
         run: npx tsx scripts/agent-ux-eval.mts
+      - name: Run the blind control-set gate
+        run: npx tsx scripts/agent-ux-control.mts
       - name: Print evaluation thresholds in the job log
         run: |
           node -e "const r=require('./docs/proof-agent-ux/eval.json'); for (const t of r.thresholdRows) console.log((t.ok?'PASS':'FAIL')+' '+t.metric+': '+t.actual+' (need '+t.threshold+')'); console.log('layers: package='+r.layers.package.ok+' contract='+r.layers.contract.ok+' protocol='+r.layers.protocol.ok+' scenario='+r.layers.scenario.ok)"
@@ -517,6 +519,9 @@ jobs:
           path: |
             console/docs/proof-agent-ux/eval.md
             console/docs/proof-agent-ux/eval.json
+            console/docs/proof-agent-ux/control.md
+            console/docs/proof-agent-ux/control.json
+            console/docs/proof-agent-ux/control-chart.svg
             console/docs/proof-agent-ux/tools-snapshot.json
           if-no-files-found: error
 

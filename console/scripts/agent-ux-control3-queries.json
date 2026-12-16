@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "note": "Third blind control set, written on 2026-12-16 before the first run on these queries, after general ranking fixes triggered by sets 1 and 2. Sets 1 and 2 stay frozen and unchanged. This set is frozen after its first measurement.",
+  "origins": {
+    "short": "Short requests written before the first run of this third set.",
+    "sentence": "Full-sentence requests written before the first run of this third set.",
+    "no_verb": "Noun-phrase requests without a verb, written before the first run.",
+    "typo": "Requests with realistic Polish or English spelling mistakes.",
+    "mixed_language": "Requests that switch language inside one query.",
+    "no_tool": "Out-of-scope everyday requests with no matching catalog tool."
+  },
+  "queries": [
+    {"id":"e01","lang":"pl","kind":"short","tags":["short"],"query":"zapisz notatkę o wdrożeniu","expected":["memory_set"]},
+    {"id":"e02","lang":"pl","kind":"short","tags":["short"],"query":"pokaż listę skilli","expected":["skill_list"]},
+    {"id":"e03","lang":"pl","kind":"short","tags":["short"],"query":"utwórz nowe zadanie","expected":["task_add"]},
+    {"id":"e04","lang":"pl","kind":"short","tags":["short"],"query":"pokaż tabele w bazie","expected":["db_schema"]},
+    {"id":"e05","lang":"pl","kind":"short","tags":["short"],"query":"usuń stary wpis z pamięci","expected":["memory_delete"]},
+    {"id":"e06","lang":"en","kind":"short","tags":["short"],"query":"list available skills","expected":["skill_list"]},
+    {"id":"e07","lang":"en","kind":"short","tags":["short"],"query":"read memory note","expected":["memory_get"]},
+    {"id":"e08","lang":"en","kind":"short","tags":["short"],"query":"run saved workflow","expected":["workflow_run"]},
+    {"id":"e09","lang":"en","kind":"short","tags":["short"],"query":"show recent deployments","expected":["deploy_status"]},
+    {"id":"e10","lang":"en","kind":"short","tags":["short"],"query":"show graph neighbors","expected":["graph_neighbors"]},
+
+    {"id":"e11","lang":"pl","kind":"sentence","tags":["sentence"],"query":"Zapisz w pamięci, że wdrożenie odbędzie się w piątek.","expected":["memory_set"]},
+    {"id":"e12","lang":"pl","kind":"sentence","tags":["sentence"],"query":"Pokaż wszystkie otwarte zadania i ich status.","expected":["task_list"]},
+    {"id":"e13","lang":"pl","kind":"sentence","tags":["sentence"],"query":"Sprawdź, które testy nie przeszły w ostatnim uruchomieniu.","expected":["test_failures"]},
+    {"id":"e14","lang":"pl","kind":"sentence","tags":["sentence"],"query":"Zaplanuj codzienne uruchomienie workflow o świcie.","expected":["cron_create"]},
+    {"id":"e15","lang":"pl","kind":"sentence","tags":["sentence"],"query":"Pokaż ostatnie commity i ich autorów.","expected":["git_log"]},
+    {"id":"e16","lang":"en","kind":"sentence","tags":["sentence"],"query":"Fetch the text content from this URL.","expected":["web_fetch"]},
+    {"id":"e17","lang":"en","kind":"sentence","tags":["sentence"],"query":"List the available MCP servers connected through the bridge.","expected":["mcp_bridge_list"]},
+    {"id":"e18","lang":"en","kind":"sentence","tags":["sentence"],"query":"Pause the scheduled cron job until Monday.","expected":["cron_toggle"]},
+    {"id":"e19","lang":"en","kind":"sentence","tags":["sentence"],"query":"Show the deployment status for the latest release.","expected":["deploy_status"]},
+    {"id":"e20","lang":"pl","kind":"sentence","tags":["sentence"],"query":"Zapisz tę odpowiedź jako nową umiejętność.","expected":["skill_create"]},
+
+    {"id":"e21","lang":"pl","kind":"no_verb","tags":["no_verb"],"query":"lista promptów systemowych","expected":["prompt_list"]},
+    {"id":"e22","lang":"pl","kind":"no_verb","tags":["no_verb"],"query":"status ostatniego wdrożenia","expected":["deploy_status"]},
+    {"id":"e23","lang":"pl","kind":"no_verb","tags":["no_verb"],"query":"historia commitów w repozytorium","expected":["git_log"]},
+    {"id":"e24","lang":"en","kind":"no_verb","tags":["no_verb"],"query":"list of saved workflows","expected":["workflow_list"]},
+    {"id":"e25","lang":"en","kind":"no_verb","tags":["no_verb"],"query":"current budget envelope","expected":["budget_status"]},
+    {"id":"e26","lang":"en","kind":"no_verb","tags":["no_verb"],"query":"last failed test run","expected":["test_failures"]},
+
+    {"id":"e27","lang":"pl","kind":"typo","tags":["typo"],"query":"pokaż lsite promptów","expected":["prompt_list"]},
+    {"id":"e28","lang":"pl","kind":"typo","tags":["typo"],"query":"zapisz notatkie w pamięci","expected":["memory_set"]},
+    {"id":"e29","lang":"en","kind":"typo","tags":["typo"],"query":"craete a new goal","expected":["goal_create"]},
+    {"id":"e30","lang":"en","kind":"typo","tags":["typo"],"query":"show memory ntes","expected":["memory_list"]},
+
+    {"id":"e31","lang":"mixed","kind":"mixed_language","tags":["code_switching","pl_en"],"query":"pokaż status ostatniego deploymentu","expected":["deploy_status"]},
+    {"id":"e32","lang":"mixed","kind":"mixed_language","tags":["code_switching","en_pl"],"query":"create nowy task w planie","expected":["task_add"]},
+    {"id":"e33","lang":"mixed","kind":"mixed_language","tags":["code_switching","en_pl"],"query":"list wszystkich skilli","expected":["skill_list"]},
+    {"id":"e34","lang":"mixed","kind":"mixed_language","tags":["code_switching","en_es"],"query":"search memory notas do projeto","expected":["memory_search"]},
+
+    {"id":"e35","lang":"pl","kind":"no_tool","tags":["no_tool"],"query":"zamów sushi na kolację","expected":[]},
+    {"id":"e36","lang":"pl","kind":"no_tool","tags":["no_tool"],"query":"sprawdź cenę biletu do muzeum","expected":[]},
+    {"id":"e37","lang":"pl","kind":"no_tool","tags":["no_tool"],"query":"włącz radio w kuchni","expected":[]},
+    {"id":"e38","lang":"en","kind":"no_tool","tags":["no_tool"],"query":"book a dentist appointment","expected":[]},
+    {"id":"e39","lang":"en","kind":"no_tool","tags":["no_tool"],"query":"buy a new phone online","expected":[]},
+    {"id":"e40","lang":"en","kind":"no_tool","tags":["no_tool"],"query":"order flowers for my mother","expected":[]}
+  ]
+}
