@@ -662,9 +662,11 @@ jobs:
             if (profiles.stdioEntryPath !== "/app/dist-server/stdio.mjs") {
               console.error("unexpected stdio entry:", profiles.stdioEntryPath); process.exit(1);
             }
-            fs.accessSync(profiles.stdioEntryPath);
             console.log("runtime assets: eval scenarios=" + evalReport.scenarios.length + ", stdio=" + profiles.stdioEntryPath);
           '
+          docker exec mcp-aio-console-smoke test -r /app/dist-server/stdio.mjs
+          docker exec mcp-aio-console-smoke test -r /app/dist-server/routing/prices.json
+          docker exec mcp-aio-console-smoke test -d /app/dist-server/golden/tasks
           curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=gateway' \
             -H 'Content-Type: application/json' \
             -H 'Accept: application/json, text/event-stream' \

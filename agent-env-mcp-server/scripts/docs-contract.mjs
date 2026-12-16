@@ -12,7 +12,7 @@ import { existsSync } from 'node:fs'
 import { readdirSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 
-export const DEFAULT_IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', '.wrangler', '.agent-env'])
+export const DEFAULT_IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'dist-server', '.wrangler', '.agent-env'])
 
 /** Every Markdown file under the root, except build output and user state. */
 export function collectMarkdown(root, dir = root, out = []) {
@@ -131,7 +131,7 @@ const FILE_EXTENSIONS = new Set([
 
 /** Build output and user state are not files this repository keeps. */
 function isGeneratedPath(path) {
-  return /(^|\/)(node_modules|dist|\.agent-env|\.wrangler)\//.test(`${path}/`)
+  return /(^|\/)(node_modules|dist|dist-server|\.agent-env|\.wrangler)\//.test(`${path}/`)
 }
 
 /**
