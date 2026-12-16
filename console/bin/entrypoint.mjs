@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+// Container entrypoint: `doctor` and `config` run the bundled stdio CLI,
+// everything else starts the bundled console and /mcp server. Keeps one
+// command per operation:
+//   docker run --rm mcp-aio-console:ci doctor
+//   docker run --rm mcp-aio-console:ci config claude-code
+import { spawn } from 'node:child_process'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const args = process.argv.slice(2)
+const cli = args[0] === 'doctor' || args[0] === 'config'
+const child = cli
+  ? spawn(process.execPath, [join(root, 'dist-server', 'stdio.mjs'), ...args], { cwd: root, stdio: 'inherit', env: process.env })
+  : spawn(process.execPath, ['--enable-source-maps', join(root, 'dist-server', 'server.mjs'), ...args], {
+      cwd: root,
+      stdio: 'inherit',
+      env: process.env,
+    })
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => child.kill(signal))
+}
+child.on('error', (error) => {
+  process.stderr.write(`${error.message}\n`)
+  process.exit(1)
+})
+child.on('exit', (code, signal) => {
+  if (signal) {
+    process.kill(process.pid, signal)
+    return
+  }
+  process.exit(code ?? 1)
+})

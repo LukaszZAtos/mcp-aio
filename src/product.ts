@@ -6,6 +6,6 @@
   repository the committed value stays, and `bun run check:repo` prints the gap.
 */
 export const PRODUCT = {
-  version: '0.1.71',
+  version: '0.1.72',
   checked: '16 Dec 2026',
 } as const

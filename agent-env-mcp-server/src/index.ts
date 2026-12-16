@@ -5,6 +5,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
 import { AppsManager } from './apps/manager.js'
 import { config } from './config.js'
+import { hostListText, renderConfigSnippet } from './config-snippets.js'
+import { formatDoctorReport, runDoctor } from './doctor.js'
 import { CloudflareDns } from './dns/cloudflare.js'
 import { checkToolchain } from './env/toolchain.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
@@ -73,6 +75,10 @@ Usage:
   agent-env-mcp --check             this machine's browser, Docker and toolchains: what runs,
                                     what is missing, how to fix it (--json for machines)
   agent-env-mcp --print-config      print the resolved roots and limits, then exit
+  agent-env-mcp doctor [url]         first-run diagnostics: Node, AGENT_ENV_HOME, state
+                                    files, read-only mode, port, token, /mcp and tools/list
+  agent-env-mcp config <host>       ready host snippet (JSON/TOML) for claude-desktop,
+                                    claude-code, cursor, vscode, zed, continue, gemini-cli
   agent-env-mcp --print-host-config print a ready-to-paste host registration
                                     add a host: claude-code, claude-desktop, cursor,
                                     vscode, json, all (default all)
@@ -218,7 +224,7 @@ interface ParsedArgs {
   positionals: string[]
 }
 
-const VALUE_FLAGS = new Set(['port', 'host', 'scopes', 'role', 'expires-days', 'print-host-config', 'token-create', 'token-revoke'])
+const VALUE_FLAGS = new Set(['port', 'host', 'scopes', 'role', 'expires-days', 'print-host-config', 'token-create', 'token-revoke', 'config'])
 
 function parseArgs(argv: string[]): ParsedArgs {
   const flags = new Map<string, string>()
@@ -578,10 +584,44 @@ async function serveMcp(): Promise<void> {
   process.on('SIGTERM', () => void shutdown('SIGTERM'))
 }
 
+async function runConfigCommand(args: string[]): Promise<number> {
+  const started = Date.now()
+  const host = args.find((arg) => !arg.startsWith('--') && arg !== 'config') ?? ''
+  const snippet = host ? renderConfigSnippet(host, fileURLToPath(import.meta.url)) : null
+  if (!snippet) {
+    if (host) out(`Unknown host "${host}". ${hostListText()}`)
+    else out(hostListText())
+    return 1
+  }
+  process.stdout.write(snippet)
+  process.stderr.write(`config ${host} rendered in ${Date.now() - started} ms\n`)
+  return 0
+}
+
+async function runDoctorCommand(args: string[]): Promise<number> {
+  const urlIndex = args.indexOf('--url')
+  const url =
+    (urlIndex >= 0 ? args[urlIndex + 1] : undefined) ??
+    args.find((arg) => !arg.startsWith('--') && arg !== 'doctor') ??
+    undefined
+  const report = await runDoctor({ url })
+  process.stdout.write(formatDoctorReport(report))
+  return report.exitCode
+}
+
 async function bootstrap(): Promise<void> {
   // Everything the server prints from here on is filtered for stored secrets.
   installStderrRedaction()
-  const { flags } = parseArgs(process.argv.slice(2))
+  const argv = process.argv.slice(2)
+  if (argv[0] === 'doctor') {
+    process.exitCode = await runDoctorCommand(argv.slice(1))
+    return
+  }
+  if (argv[0] === 'config') {
+    process.exitCode = await runConfigCommand(argv.slice(1))
+    return
+  }
+  const { flags } = parseArgs(argv)
 
   if (flags.has('help') || flags.has('h')) {
     process.stdout.write(HELP)
@@ -589,6 +629,11 @@ async function bootstrap(): Promise<void> {
   }
   if (flags.has('version') || flags.has('v')) {
     process.stdout.write(`${config.name} ${config.version}\n`)
+    return
+  }
+  if (flags.has('config')) {
+    const host = flags.get('config')
+    process.exitCode = await runConfigCommand(host && host !== 'true' ? [host] : [])
     return
   }
   if (flags.has('check') || flags.has('doctor')) {

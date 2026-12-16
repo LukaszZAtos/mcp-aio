@@ -14,14 +14,34 @@ header).
 - Profile lock: a token can be locked to a profile or a group list. The server
   then clamps the requested profile and sends `X-MCP-Token-Policy-Clamped: true`.
 
-| Host | File | Config format | Notes |
+| Host | File | Config format | Notes | Local generator |
+| --- | --- | --- | --- | --- |
+| Claude Code | [claude-code.md](claude-code.md) | `.mcp.json` (`mcpServers`), `claude mcp add` | Requires `"type": "http"`; `${AENV_TOKEN}` expansion works in `headers`. | `config claude-code` |
+| Cursor | [cursor.md](cursor.md) | `.cursor/mcp.json` (`mcpServers`) | Remote entry uses `url` and `headers`; `${env:AENV_TOKEN}` interpolation. | `config cursor` |
+| Codex | [codex.md](codex.md) | `~/.codex/config.toml` (`[mcp_servers.mcp-aio]`) | Streamable HTTP with `bearer_token_env_var = "AENV_TOKEN"`. | — |
+| Windsurf | [windsurf.md](windsurf.md) | `mcp_config.json` (`mcpServers`) | Uses `serverUrl` and `headers`; `${env:AENV_TOKEN}` interpolation. | — |
+| VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; input variable or `${AENV_TOKEN}`. | `config vscode` |
+| Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; `url` is SSE. Use alias `mcp-aio` (no underscore). | `config gemini-cli` |
+
+### Local stdio config generator
+
+`npx agent-env-mcp-server config <host>` prints a ready local `stdio` snippet
+for the hosts in the table below. The generator is documented in
+[doctor.md](../doctor.md), together with `npx agent-env-mcp-server doctor`.
+Every snippet is pure JSON named `agent-env`, runs `node` on the built entry
+point `agent-env-mcp-server/dist/index.js`, and sets `AGENT_ENV_HOME` and
+`AGENT_ENV_WORKSPACE_DIR` to the resolved paths. An unknown host prints the
+list of all seven available hosts.
+
+| Host | Generator command | Where it goes | Top-level key |
 | --- | --- | --- | --- |
-| Claude Code | [claude-code.md](claude-code.md) | `.mcp.json` (`mcpServers`), `claude mcp add` | Requires `"type": "http"`; `${AENV_TOKEN}` expansion works in `headers`. |
-| Cursor | [cursor.md](cursor.md) | `.cursor/mcp.json` (`mcpServers`) | Remote entry uses `url` and `headers`; `${env:AENV_TOKEN}` interpolation. |
-| Codex | [codex.md](codex.md) | `~/.codex/config.toml` (`[mcp_servers.mcp-aio]`) | Streamable HTTP with `bearer_token_env_var = "AENV_TOKEN"`. |
-| Windsurf | [windsurf.md](windsurf.md) | `mcp_config.json` (`mcpServers`) | Uses `serverUrl` and `headers`; `${env:AENV_TOKEN}` interpolation. |
-| VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; input variable or `${AENV_TOKEN}`. |
-| Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; `url` is SSE. Use alias `mcp-aio` (no underscore). |
+| Claude Desktop | `npx agent-env-mcp-server config claude-desktop` | `claude_desktop_config.json` | `mcpServers` |
+| Claude Code | `npx agent-env-mcp-server config claude-code` | `.mcp.json` | `mcpServers` |
+| Cursor | `npx agent-env-mcp-server config cursor` | `.cursor/mcp.json` | `mcpServers` |
+| VS Code | `npx agent-env-mcp-server config vscode` | `.vscode/mcp.json` | `servers` |
+| Zed | `npx agent-env-mcp-server config zed` | Zed `settings.json` | `context_servers` |
+| Continue | `npx agent-env-mcp-server config continue` | `~/.continue/config.json` | `mcpServers` |
+| Gemini CLI | `npx agent-env-mcp-server config gemini-cli` | `.gemini/settings.json` | `mcpServers` |
 
 ## Authentication: OAuth 2.1 or an operator Bearer token
 
@@ -86,7 +106,11 @@ not want a browser consent step.
 ## Check the connection
 
 After you save the config, the host should show `mcp-aio` with three tools. From a
-shell you can check the same endpoint and profile before you start the host:
+shell you can check the same endpoint and profile before you start the host.
+For a local install, `npx agent-env-mcp-server doctor [url]` does these checks
+in one command (Node, `AGENT_ENV_HOME`, state files, read-only mode, port, token,
+`/mcp` reachability and `tools/list` count and time); see
+[doctor.md](../doctor.md).
 
 ```sh
 export AENV_TOKEN='aenv_...'

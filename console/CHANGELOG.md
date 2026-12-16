@@ -12,6 +12,31 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.72 - 2026-12-16
+
+### First-run diagnostics and host config generator
+
+`npx agent-env-mcp-server doctor [url]` checks Node, `AGENT_ENV_HOME` write
+access, the read-only switch, state files, the local port, token permissions,
+`/mcp` reachability and `tools/list` count and response time. Each check is one
+`ok`, `warn` or `fail` line, the last line gives one next action, and the exit
+code is `0` without failures and `1` on any `fail`. It works offline: an
+unreachable `/mcp` is a `warn` with the reason.
+
+`npx agent-env-mcp-server config <host>` prints a ready JSON snippet named
+`agent-env` with the built entry point, `AGENT_ENV_HOME` and
+`AGENT_ENV_WORKSPACE_DIR` for seven hosts: Claude Desktop, Claude Code, Cursor,
+VS Code, Zed, Continue and Gemini CLI. An unknown host lists all seven. Both
+commands finish under 3 s on an empty directory (doctor 19 ms inside, about
+0.38 s wall; config 0-1 ms inside, about 0.26-0.33 s wall). The console image
+runs the CLI through `console/bin/entrypoint.mjs`, so
+`docker run --rm mcp-aio-console:ci doctor` is one command. Docs:
+`console/docs/doctor.md`, a paragraph in `console/README.md`, and generator
+columns in `console/docs/hosts/README.md`. Tests in
+`agent-env-mcp-server/scripts/doctor-config.test.mjs` cover empty, corrupt,
+read-only and live-server doctor runs, all seven hosts as valid JSON, and
+offline timings.
+
 ## 0.1.71 - 2026-12-16
 
 ### Capability map and three keyless tools (R11)

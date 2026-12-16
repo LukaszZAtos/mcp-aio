@@ -1,0 +1,217 @@
+# doctor and host config generator
+
+The first ten minutes after install should not need a host to tell you that
+something is broken. `npx agent-env-mcp-server doctor` checks the local install
+and, when a server is reachable, `/mcp`; `npx agent-env-mcp-server config <host>`
+prints a ready local `stdio` snippet.
+
+Both commands are offline-safe. `doctor` makes one HTTP request to the `/mcp`
+URL and reports `warn` with the reason when nothing answers; `config` makes no
+network request at all. On an empty directory both finish in well under 3 s
+(node startup included).
+
+## doctor
+
+```sh
+npx agent-env-mcp-server doctor [url]
+# or, from a built checkout:
+node agent-env-mcp-server/dist/index.js doctor [url]
+```
+
+The URL comes from the positional argument, then `--url <url>`, then
+`AGENT_ENV_MCP_URL` (or `MCP_URL`), then `http://127.0.0.1:${PORT:-3000}/mcp`.
+The token comes from `AENV_TOKEN` (or `AGENT_ENV_TOKEN`), is sent as a Bearer
+header and is checked against the hashes in `tokens.json`; the secret is never
+printed.
+
+Every check is one line and starts with `ok`, `warn` or `fail`:
+
+| Line | What it checks |
+| --- | --- |
+| `node` | Node.js version, requires `>=20`; older is `fail`. |
+| `home` | `AGENT_ENV_HOME` exists, is a directory and accepts a write probe. Missing is `warn`, not writable is `fail`. |
+| `readonly` | `AGENT_ENV_READONLY=1` is a `warn` (read-only mode hides write tools), unset is `ok`. |
+| `state files` | Known JSON state files (`tokens.json`, `apps.json`, `tasks.json`, `inbox.json`, `sources.json`, `secrets.json`, `oauth-clients.json`, `oauth-state.json`, `policies.json`, `approvals.json`) are read and parsed; missing files on a fresh home are `warn`, broken JSON or a `tokens.json` without a `tokens` array is `fail`. |
+| `port` | The port of a local `/mcp` URL can be bound; in use is `warn`, an invalid or unbindable port is `fail`, remote hosts are skipped with `warn`. |
+| `token` | The token is present (missing is `warn`), has the `aenv_` shape, is active in `tokens.json`, and has the `mcp:call` (or `admin`) scope. |
+| `mcp endpoint` | One `tools/list` POST to `/mcp`: reachable is `ok`, unreachable/auth-rejected is `warn`, another HTTP error is `fail`. |
+| `tools/list` | The reply contains `result.tools`; the line gives the tool count and the round-trip time in ms. |
+| `timing` | Total time spent inside the doctor checks. |
+
+The last line is one sentence starting with `Next:`. Exit code is `0` when there
+is no `fail`, even with `warn` lines, and `1` when any check is `fail`.
+
+### Good environment
+
+A local console is running on port 3000 with a valid token in `AENV_TOKEN` and
+a state directory that already exists:
+
+```text
+ok   node: 24.22.1 (requires >=20)
+ok   home: /home/me/.agent-env exists and is writable
+ok   readonly: AGENT_ENV_READONLY unset (read-write mode)
+ok   state files: 2 valid (tokens.json, apps.json)
+warn port: 3000 is already in use (the server may already be running)
+ok   token: "doctor-test" active (role=agent, scopes=mcp:call)
+ok   mcp endpoint: http://127.0.0.1:3000/mcp reachable (HTTP 200, 14 ms)
+ok   tools/list: 3 tools in 14 ms
+ok   timing: doctor finished in 24 ms
+Next: add the server to your host with "npx agent-env-mcp-server config <host>".
+```
+
+### Bad environments
+
+Empty directory, offline, no token, no server:
+
+```text
+ok   node: 24.22.1 (requires >=20)
+ok   home: /tmp/agent-env-doctor exists and is writable
+ok   readonly: AGENT_ENV_READONLY unset (read-write mode)
+warn state files: none yet in /tmp/agent-env-doctor (fresh install)
+ok   port: 3000 is free on 127.0.0.1
+warn token: AENV_TOKEN not set; /mcp auth was not checked
+warn mcp endpoint: http://127.0.0.1:3000/mcp not reachable (ECONNREFUSED, 10 ms)
+warn tools/list: skipped: /mcp not reachable (ECONNREFUSED)
+ok   timing: doctor finished in 19 ms
+Next: start the MCP server (or pass its URL as "doctor <url>"), then run doctor again.
+```
+
+Exit code `0` (only `warn`). Wall time from a shell, including Node startup:
+about 0.38 s.
+
+Corrupt `tokens.json`:
+
+```text
+ok   node: 24.22.1 (requires >=20)
+ok   home: /tmp/agent-env-doctor-corrupt exists and is writable
+ok   readonly: AGENT_ENV_READONLY unset (read-write mode)
+fail state files: 1 invalid: tokens.json (invalid JSON)
+ok   port: 3000 is free on 127.0.0.1
+warn token: AENV_TOKEN not set; /mcp auth was not checked
+warn mcp endpoint: http://127.0.0.1:3000/mcp not reachable (ECONNREFUSED, 9 ms)
+warn tools/list: skipped: /mcp not reachable (ECONNREFUSED)
+ok   timing: doctor finished in 18 ms
+Next: repair or remove the corrupt state file in /tmp/agent-env-doctor-corrupt (move it aside to start fresh).
+```
+
+Exit code `1`.
+
+Read-only `AGENT_ENV_HOME`:
+
+```text
+fail home: /tmp/agent-env-doctor-readonly is not writable: EACCES
+```
+
+Exit code `1`, with `Next: fix the permissions on AGENT_ENV_HOME (<path>) so the
+server can write its state.`
+
+## config &lt;host&gt;
+
+```sh
+npx agent-env-mcp-server config <host>
+node agent-env-mcp-server/dist/index.js config <host>
+```
+
+The command prints one ready-to-paste local `stdio` snippet to stdout. The
+server name is `agent-env`; the command is `node` with the absolute path to the
+built entry point (`agent-env-mcp-server/dist/index.js` in a checkout, or
+`dist-server/stdio.mjs` in the console container, which bundles the same CLI),
+and the environment sets `AGENT_ENV_HOME` and `AGENT_ENV_WORKSPACE_DIR` to the
+resolved paths. Stdout is pure JSON; the render time is printed to stderr.
+
+| Host | `config <host>` | Where it goes | Top-level key |
+| --- | --- | --- | --- |
+| Claude Desktop | `config claude-desktop` | `claude_desktop_config.json` | `mcpServers` |
+| Claude Code | `config claude-code` | `.mcp.json` | `mcpServers` |
+| Cursor | `config cursor` | `.cursor/mcp.json` | `mcpServers` |
+| VS Code | `config vscode` | `.vscode/mcp.json` | `servers` (`type: "stdio"`) |
+| Zed | `config zed` | Zed `settings.json` | `context_servers` (`command.path` / `args` / `env`) |
+| Continue | `config continue` | `~/.continue/config.json` | `mcpServers` |
+| Gemini CLI | `config gemini-cli` | `.gemini/settings.json` or `~/.gemini/settings.json` | `mcpServers` |
+
+Seven hosts are supported. An unknown host exits with code `1` and prints:
+
+```text
+Unknown host "not-a-host". Available hosts: claude-desktop, claude-code, cursor, vscode, zed, continue, gemini-cli
+```
+
+Example (`config claude-code`):
+
+```json
+{
+  "mcpServers": {
+    "agent-env": {
+      "command": "node",
+      "args": ["/workspace/mcp-aio/agent-env-mcp-server/dist/index.js"],
+      "env": {
+        "AGENT_ENV_HOME": "/home/me/.agent-env",
+        "AGENT_ENV_WORKSPACE_DIR": "/home/me/project"
+      }
+    }
+  }
+}
+```
+
+Every snippet is parsed as JSON and checked against the name `agent-env`, the
+`dist/index.js` entry point and the two env paths in
+`agent-env-mcp-server/scripts/doctor-config.test.mjs`. All seven are valid JSON;
+the same test also checks that this page and
+[hosts/README.md](hosts/README.md) name every host. The remote HTTP host guides
+in [hosts/README.md](hosts/README.md) cover the `mcp-aio` endpoint and bearer
+tokens; this generator is for a local server on stdio.
+
+## Docker image
+
+The console image starts the same CLI for `doctor` and `config` through
+`console/bin/entrypoint.mjs`, so one command runs each check:
+
+```sh
+docker build -f console/Dockerfile -t mcp-aio-console:ci console
+docker run --rm mcp-aio-console:ci doctor
+docker run --rm mcp-aio-console:ci config claude-code
+```
+
+`docker run --rm mcp-aio-console:ci doctor` uses the image defaults
+(`AGENT_ENV_HOME=/data`, `/mcp` at `http://127.0.0.1:3000/mcp`) and exits `0`
+when only warnings are present (for example no state yet or no server running
+in that one-shot container). To check a running container from the host, pass
+the URL and token:
+
+```sh
+docker run --rm -e AENV_TOKEN="$AENV_TOKEN" mcp-aio-console:ci \
+  doctor http://127.0.0.1:3000/mcp
+```
+
+The `Console container image` CI job runs `docker run --rm mcp-aio-console:ci
+doctor` against the freshly built image after its `/mcp` smoke checks.
+
+## Measured timings
+
+On this machine (Node 24.22.1, empty temporary directory, no network server):
+
+| Command | Internal time | Wall time incl. Node startup |
+| --- | --- | --- |
+| `doctor` | 19 ms | 377 ms |
+| `config claude-desktop` | 1 ms | 331 ms |
+| `config claude-code` | 1 ms | 278 ms |
+| `config cursor` | 1 ms | 258 ms |
+| `config vscode` | 0 ms | 268 ms |
+| `config zed` | 1 ms | 256 ms |
+| `config continue` | 0 ms | 276 ms |
+| `config gemini-cli` | 1 ms | 280 ms |
+
+## Tests
+
+`agent-env-mcp-server/scripts/doctor-config.test.mjs` runs as part of
+`npm run test:gate` (and therefore `npm test` in the package) without network
+access:
+
+- `doctor` on an empty directory: exit `0`, one line per check, timing and wall
+  time under 3 s, `/mcp` unreachable is `warn`.
+- `doctor` with a corrupt or wrongly shaped `tokens.json`: `fail`, exit `1`.
+- `doctor` with a read-only `AGENT_ENV_HOME`: `fail home`, exit `1`.
+- `doctor` against a live local HTTP `/mcp` stub: active token, `mcp endpoint
+  ok`, `tools/list` with a tool count and N ms, exit `0`.
+- `config <host>` for all seven hosts: valid JSON, `agent-env` name, entry
+  path, `AGENT_ENV_HOME`, `AGENT_ENV_WORKSPACE_DIR`, matching docs, under 3 s;
+  unknown host lists all seven.

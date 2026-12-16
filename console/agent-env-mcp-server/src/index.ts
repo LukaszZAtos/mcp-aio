@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
 import { config } from './config.js'
+import { hostListText, renderConfigSnippet } from './config-snippets.js'
+import { formatDoctorReport, runDoctor } from './doctor.js'
 import { checkToolchain } from './env/toolchain.js'
 import { renderHostConfig } from './hostconfig.js'
 import { createUnifiedStores } from './runtime.js'
@@ -172,8 +174,36 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts --consent list [--action <id>] [--all]   Irreversible actions and live consents\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --consent grant --action <id> [--ttl 30m] [--by <name>] [--note <text>] [--params <hash>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --consent revoke --id <cns_...> [--by <name>]\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n`,
+        `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts doctor [url]              First-run diagnostics\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts config <host>             Ready host snippet\n`,
     )
+    return
+  }
+
+  if (args[0] === 'doctor') {
+    const urlIndex = args.indexOf('--url')
+    const url =
+      (urlIndex >= 0 ? args[urlIndex + 1] : undefined) ??
+      args.slice(1).find((arg) => !arg.startsWith('--')) ??
+      undefined
+    const report = await runDoctor({ url })
+    process.stdout.write(formatDoctorReport(report))
+    process.exitCode = report.exitCode
+    return
+  }
+
+  if (args[0] === 'config') {
+    const started = Date.now()
+    const host = args.slice(1).find((arg) => !arg.startsWith('--')) ?? ''
+    const snippet = host ? renderConfigSnippet(host, fileURLToPath(import.meta.url)) : null
+    if (!snippet) {
+      process.stdout.write(`${host ? `Unknown host "${host}". ` : ''}${hostListText()}\n`)
+      process.exitCode = 1
+      return
+    }
+    process.stdout.write(snippet)
+    process.stderr.write(`config ${host} rendered in ${Date.now() - started} ms\n`)
     return
   }
 

@@ -236,9 +236,13 @@ The console speaks Polish (the default), English, German and Spanish. Open `Jęz
 
 Diagnostics:
 ```bash
+npx agent-env-mcp-server doctor       # Node, AGENT_ENV_HOME, state, port, token, /mcp, tools/list
+npx agent-env-mcp-server config claude-code   # also: claude-desktop, cursor, vscode, zed, continue, gemini-cli
 npx tsx agent-env-mcp-server/src/index.ts --check
 npx tsx agent-env-mcp-server/src/index.ts --config
 ```
+
+`doctor` prints one `ok`, `warn` or `fail` line per check, then one `Next:` action; it exits `0` without failures and `1` on any `fail`. It works offline: `/mcp` then shows `warn` with the reason. `config <host>` prints a ready JSON snippet named `agent-env` for one of seven hosts, and an unknown host lists them all. Both finish in under 3 s on an empty directory. See [docs/doctor.md](docs/doctor.md) for sample output, the check list and Docker one-command usage.
 
 ### Option B: Remote `Streamable HTTP` MCP (`/mcp`)
 

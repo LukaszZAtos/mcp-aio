@@ -9,6 +9,10 @@
 # and /mcp on 0.0.0.0:3000. Mount /data as a volume and run with a read-only
 # root filesystem (see docker-compose.yml).
 #
+# The same bundled CLI answers doctor and config through bin/entrypoint.mjs:
+#   docker run --rm mcp-aio-console:ci doctor
+#   docker run --rm mcp-aio-console:ci config claude-code
+#
 # No secret is baked into any layer. Pass AGENT_ENV_UI_TOKEN at run time:
 #   docker run -d --name mcp-aio -p 3000:3000 --read-only --tmpfs /tmp \
 #     -v mcp-aio-data:/data -e AGENT_ENV_UI_TOKEN=change-me \
@@ -39,6 +43,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 RUN apk add --no-cache git
 COPY package.json ./
+COPY bin ./bin
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
 RUN mkdir -p /data /data/workspace && chown -R node:node /data && chmod -R a-w /app
@@ -47,4 +52,4 @@ VOLUME ["/data"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||'3000')+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "--enable-source-maps", "dist-server/server.mjs"]
+CMD ["node", "bin/entrypoint.mjs"]
