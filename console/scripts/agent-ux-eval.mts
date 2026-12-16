@@ -32,6 +32,7 @@ import {
   loadControlQueries,
   markdownControlReport,
   runControlEvaluation,
+  verifyControlFileChecksum,
 } from './lib/agent-ux-control.mts'
 import {
   loadHardQueries,
@@ -124,6 +125,8 @@ interface ControlSetConfig {
   id: string
   label: string
   file: string
+  role?: 'tuning' | 'measurement'
+  sha256?: string
 }
 
 interface EvalConfig {
@@ -880,15 +883,23 @@ async function main(): Promise<void> {
         id: 'control1',
         label: 'Blind control set 1 (80 queries, written before any ranking run)',
         file: 'scripts/agent-ux-control-queries.json',
+        role: 'tuning',
       },
     ]
     const controlReports = await Promise.all(
       controlSetDefs.map(async (definition) => {
+        await verifyControlFileChecksum(join(consoleRoot, definition.file), definition.sha256)
         const file = await loadControlQueries(join(consoleRoot, definition.file))
-        return { ...definition, report: runControlEvaluation(scaleCatalog, file) }
+        return {
+          ...definition,
+          role: definition.role ?? ('tuning' as const),
+          report: runControlEvaluation(scaleCatalog, file),
+        }
       }),
     )
-    const controlRows = controlReports.flatMap((item) => controlThresholdRows(item.report.metrics, thresholds, item.id))
+    const controlRows = controlReports
+      .filter((item) => item.role !== 'measurement')
+      .flatMap((item) => controlThresholdRows(item.report.metrics, thresholds, item.id))
     const hardWorst = (key: 'top1' | 'top3' | 'mrr'): number =>
       Math.min(...[3, 5].map((multiplier) => {
         const level = hardReport.levels.find((item) => item.multiplier === multiplier)
@@ -1155,7 +1166,21 @@ async function main(): Promise<void> {
       hard: hardReport,
       discovery: discoveryReport,
       control: controlReports[0]?.report,
-      controls: controlReports.map((item) => ({ id: item.id, label: item.label, file: item.file, report: item.report })),
+      controls: controlReports.map((item) => {
+        const rows = controlThresholdRows(item.report.metrics, thresholds, item.id)
+        const near = rows.filter((row) => row.nearBoundary)
+        return {
+          id: item.id,
+          label: item.label,
+          file: item.file,
+          role: item.role,
+          ...(item.sha256 ? { sha256: item.sha256 } : {}),
+          status: item.role === 'measurement' ? (near.length > 0 ? 'POMIAR — na granicy' : rows.some((row) => !row.ok) ? 'POMIAR — poniżej progu' : 'POMIAR') : rows.some((row) => !row.ok) ? 'FAIL' : near.length > 0 ? 'PASS — na granicy' : 'PASS',
+          warnings: near.map((row) => `na granicy ${item.id}: ${row.metric} = ${row.actual}, margin +${row.margin.toFixed(3)}`),
+          thresholdRows: rows,
+          report: item.report,
+        }
+      }),
       trace: {
         source: 'existing TraceStore analysis via GET /api/traces',
         totals: traceTotals,
@@ -1212,7 +1237,14 @@ async function main(): Promise<void> {
       ...markdownHardReport(hardReport, `Hard human query set (${hardReport.queries} queries)`),
       ...markdownToolDiscoveryReport(discoveryReport, taskCostReport).replace('(proof-agent-ux/tasks.md)', '(tasks.md)').split('\n').slice(1),
       ...controlReports.flatMap((item) => [
-        ...markdownControlReport(item.report, `${item.label} (${item.report.queries} frozen queries)`, thresholds),
+        ...markdownControlReport(
+          item.report,
+          `${item.label} (${item.report.queries} frozen queries)`,
+          thresholds,
+          item.id,
+          item.role,
+          item.file,
+        ),
         '',
       ]),
       '## Elicitation for R3 read tools',
@@ -1266,8 +1298,11 @@ async function main(): Promise<void> {
     )
     for (const item of controlReports) {
       console.log(
-        `EVAL ${item.id}: queries=${item.report.queries} top1=${item.report.metrics.top1.toFixed(3)} top3=${item.report.metrics.top3.toFixed(3)} mrr=${item.report.metrics.mrr.toFixed(3)} noTool=${item.report.metrics.noToolCorrect}/${item.report.metrics.noToolTotal} misses=${item.report.metrics.misses.length}`,
+        `EVAL ${item.id} [${item.role}]: queries=${item.report.queries} top1=${item.report.metrics.top1.toFixed(3)} top3=${item.report.metrics.top3.toFixed(3)} mrr=${item.report.metrics.mrr.toFixed(3)} noTool=${item.report.metrics.noToolCorrect}/${item.report.metrics.noToolTotal} misses=${item.report.metrics.misses.length}`,
       )
+      for (const row of controlThresholdRows(item.report.metrics, thresholds, item.id)) {
+        if (row.nearBoundary) console.warn(`EVAL WARN na granicy ${item.id}: ${row.metric} = ${row.actual}, margin +${row.margin.toFixed(3)}`)
+      }
     }
     console.log(
       `EVAL layers: package=pass contract=${layers.contract.ok ? 'pass' : 'fail'} protocol=${layers.protocol.ok ? 'pass' : 'fail'} scenario=${layers.scenario.ok ? 'pass' : 'fail'}`,

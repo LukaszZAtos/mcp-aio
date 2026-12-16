@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T07:12:44.462Z",
+  "generatedAt": "2026-12-16T09:00:19.489Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -17,9 +17,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 229,
-        "maxSearchTokens": 274,
-        "totalSearchTokens": 4583,
+        "avgSearchTokens": 207,
+        "maxSearchTokens": 276,
+        "totalSearchTokens": 4147,
         "misses": []
       },
       {
@@ -29,9 +29,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 219,
-        "maxSearchTokens": 274,
-        "totalSearchTokens": 4382,
+        "avgSearchTokens": 205,
+        "maxSearchTokens": 276,
+        "totalSearchTokens": 4098,
         "misses": []
       },
       {
@@ -41,9 +41,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 212,
-        "maxSearchTokens": 274,
-        "totalSearchTokens": 4244,
+        "avgSearchTokens": 205,
+        "maxSearchTokens": 276,
+        "totalSearchTokens": 4104,
         "misses": []
       }
     ]
@@ -63,12 +63,25 @@
         "tools": 376,
         "catalogTokens": 121768,
         "top1": 0.8167,
-        "top3": 0.9167,
-        "mrr": 0.8611,
-        "avgSearchTokens": 231,
+        "top3": 0.9333,
+        "mrr": 0.8839,
+        "avgSearchTokens": 226,
         "maxSearchTokens": 377,
-        "totalSearchTokens": 13886,
+        "totalSearchTokens": 13548,
         "misses": [
+          {
+            "id": "pl-08",
+            "query": "edytuj plik server.ts i popraw błąd",
+            "rank": 2,
+            "predicted": [
+              "mcp_fleet_server_analytics",
+              "fs_edit",
+              "fs_grep"
+            ],
+            "expected": [
+              "fs_edit"
+            ]
+          },
           {
             "id": "pl-12",
             "query": "pokaż diff moich zmian",
@@ -83,18 +96,22 @@
             ]
           },
           {
-            "id": "pl-17",
-            "query": "uruchom testy projektu",
-            "rank": null,
-            "predicted": [],
+            "id": "pl-20",
+            "query": "wdróż aplikację na produkcję",
+            "rank": 2,
+            "predicted": [
+              "app_deploy",
+              "deploy_run",
+              "deploy_status"
+            ],
             "expected": [
-              "test_run"
+              "deploy_run"
             ]
           },
           {
             "id": "pl-21",
             "query": "ile tokenów zużył dzisiejszy run",
-            "rank": null,
+            "rank": 4,
             "predicted": [
               "token_list",
               "token_create",
@@ -107,11 +124,11 @@
           {
             "id": "en-05",
             "query": "find files mentioning agent profile",
-            "rank": 3,
+            "rank": 5,
             "predicted": [
               "agent_setup_apply_profile",
               "agent_setup_list_profiles",
-              "fs_grep"
+              "agent_blackboard_query"
             ],
             "expected": [
               "fs_grep"
@@ -131,18 +148,22 @@
             ]
           },
           {
-            "id": "en-15",
-            "query": "run the test suite",
-            "rank": null,
-            "predicted": [],
+            "id": "en-18",
+            "query": "deploy the app to production",
+            "rank": 2,
+            "predicted": [
+              "app_deploy",
+              "deploy_run",
+              "deploy_status"
+            ],
             "expected": [
-              "test_run"
+              "deploy_run"
             ]
           },
           {
             "id": "en-19",
             "query": "how many tokens did today's run use",
-            "rank": null,
+            "rank": 4,
             "predicted": [
               "token_list",
               "token_create",
@@ -176,19 +197,6 @@
             ],
             "expected": [
               "rag_search"
-            ]
-          },
-          {
-            "id": "en-27",
-            "query": "link two knowledge graph nodes",
-            "rank": 2,
-            "predicted": [
-              "graph_neighbors",
-              "graph_link",
-              "knowledge_context"
-            ],
-            "expected": [
-              "graph_link"
             ]
           },
           {
@@ -211,12 +219,25 @@
         "tools": 1128,
         "catalogTokens": 366470,
         "top1": 0.8167,
-        "top3": 0.9167,
-        "mrr": 0.8611,
-        "avgSearchTokens": 229,
+        "top3": 0.9333,
+        "mrr": 0.8839,
+        "avgSearchTokens": 224,
         "maxSearchTokens": 377,
-        "totalSearchTokens": 13745,
+        "totalSearchTokens": 13443,
         "misses": [
+          {
+            "id": "pl-08",
+            "query": "edytuj plik server.ts i popraw błąd",
+            "rank": 2,
+            "predicted": [
+              "mcp_fleet_server_analytics",
+              "fs_edit",
+              "fs_grep"
+            ],
+            "expected": [
+              "fs_edit"
+            ]
+          },
           {
             "id": "pl-12",
             "query": "pokaż diff moich zmian",
@@ -231,18 +252,22 @@
             ]
           },
           {
-            "id": "pl-17",
-            "query": "uruchom testy projektu",
-            "rank": null,
-            "predicted": [],
+            "id": "pl-20",
+            "query": "wdróż aplikację na produkcję",
+            "rank": 2,
+            "predicted": [
+              "app_deploy",
+              "deploy_run",
+              "deploy_status"
+            ],
             "expected": [
-              "test_run"
+              "deploy_run"
             ]
           },
           {
             "id": "pl-21",
             "query": "ile tokenów zużył dzisiejszy run",
-            "rank": null,
+            "rank": 4,
             "predicted": [
               "token_list",
               "token_create",
@@ -255,11 +280,11 @@
           {
             "id": "en-05",
             "query": "find files mentioning agent profile",
-            "rank": 3,
+            "rank": 5,
             "predicted": [
               "agent_setup_apply_profile",
               "agent_setup_list_profiles",
-              "fs_grep"
+              "agent_blackboard_query"
             ],
             "expected": [
               "fs_grep"
@@ -279,18 +304,22 @@
             ]
           },
           {
-            "id": "en-15",
-            "query": "run the test suite",
-            "rank": null,
-            "predicted": [],
+            "id": "en-18",
+            "query": "deploy the app to production",
+            "rank": 2,
+            "predicted": [
+              "app_deploy",
+              "deploy_run",
+              "deploy_status"
+            ],
             "expected": [
-              "test_run"
+              "deploy_run"
             ]
           },
           {
             "id": "en-19",
             "query": "how many tokens did today's run use",
-            "rank": null,
+            "rank": 4,
             "predicted": [
               "token_list",
               "token_create",
@@ -324,19 +353,6 @@
             ],
             "expected": [
               "rag_search"
-            ]
-          },
-          {
-            "id": "en-27",
-            "query": "link two knowledge graph nodes",
-            "rank": 2,
-            "predicted": [
-              "graph_neighbors",
-              "graph_link",
-              "knowledge_context"
-            ],
-            "expected": [
-              "graph_link"
             ]
           },
           {
@@ -359,12 +375,25 @@
         "tools": 1880,
         "catalogTokens": 611356,
         "top1": 0.8167,
-        "top3": 0.9167,
-        "mrr": 0.8611,
-        "avgSearchTokens": 230,
+        "top3": 0.9333,
+        "mrr": 0.8839,
+        "avgSearchTokens": 224,
         "maxSearchTokens": 377,
-        "totalSearchTokens": 13798,
+        "totalSearchTokens": 13413,
         "misses": [
+          {
+            "id": "pl-08",
+            "query": "edytuj plik server.ts i popraw błąd",
+            "rank": 2,
+            "predicted": [
+              "mcp_fleet_server_analytics",
+              "fs_edit",
+              "fs_grep"
+            ],
+            "expected": [
+              "fs_edit"
+            ]
+          },
           {
             "id": "pl-12",
             "query": "pokaż diff moich zmian",
@@ -379,18 +408,22 @@
             ]
           },
           {
-            "id": "pl-17",
-            "query": "uruchom testy projektu",
-            "rank": null,
-            "predicted": [],
+            "id": "pl-20",
+            "query": "wdróż aplikację na produkcję",
+            "rank": 2,
+            "predicted": [
+              "app_deploy",
+              "deploy_run",
+              "deploy_status"
+            ],
             "expected": [
-              "test_run"
+              "deploy_run"
             ]
           },
           {
             "id": "pl-21",
             "query": "ile tokenów zużył dzisiejszy run",
-            "rank": null,
+            "rank": 4,
             "predicted": [
               "token_list",
               "token_create",
@@ -403,11 +436,11 @@
           {
             "id": "en-05",
             "query": "find files mentioning agent profile",
-            "rank": 3,
+            "rank": 5,
             "predicted": [
               "agent_setup_apply_profile",
               "agent_setup_list_profiles",
-              "fs_grep"
+              "agent_blackboard_query"
             ],
             "expected": [
               "fs_grep"
@@ -427,18 +460,22 @@
             ]
           },
           {
-            "id": "en-15",
-            "query": "run the test suite",
-            "rank": null,
-            "predicted": [],
+            "id": "en-18",
+            "query": "deploy the app to production",
+            "rank": 2,
+            "predicted": [
+              "app_deploy",
+              "deploy_run",
+              "deploy_status"
+            ],
             "expected": [
-              "test_run"
+              "deploy_run"
             ]
           },
           {
             "id": "en-19",
             "query": "how many tokens did today's run use",
-            "rank": null,
+            "rank": 4,
             "predicted": [
               "token_list",
               "token_create",
@@ -472,19 +509,6 @@
             ],
             "expected": [
               "rag_search"
-            ]
-          },
-          {
-            "id": "en-27",
-            "query": "link two knowledge graph nodes",
-            "rank": 2,
-            "predicted": [
-              "graph_neighbors",
-              "graph_link",
-              "knowledge_context"
-            ],
-            "expected": [
-              "graph_link"
             ]
           },
           {
@@ -1265,29 +1289,14 @@
     ],
     "base": {
       "total": 66,
-      "top1": 0.9394,
+      "top1": 0.9848,
       "top3": 1,
-      "mrr": 0.9672,
+      "mrr": 0.9899,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 242,
-      "maxSearchTokens": 345,
+      "avgSearchTokens": 222,
+      "maxSearchTokens": 346,
       "misses": [
-        {
-          "id": "paraphrase-pl-exams-failed",
-          "lang": "pl",
-          "kind": "paraphrase",
-          "query": "Co się nie udało w ostatnim przebiegu sprawdzianów?",
-          "rank": 2,
-          "predicted": [
-            "test_rerun_failed",
-            "test_failures",
-            "agent_health_guardian_scan"
-          ],
-          "expected": [
-            "test_failures"
-          ]
-        },
         {
           "id": "paraphrase-pl-db-tables",
           "lang": "pl",
@@ -1302,44 +1311,14 @@
           "expected": [
             "db_schema"
           ]
-        },
-        {
-          "id": "multi-uk-failed-tests",
-          "lang": "uk",
-          "kind": "multilingual",
-          "query": "перевір, які тести впали останнього разу",
-          "rank": 2,
-          "predicted": [
-            "test_rerun_failed",
-            "test_failures",
-            "test_run"
-          ],
-          "expected": [
-            "test_failures"
-          ]
-        },
-        {
-          "id": "multi-it-failed-tests",
-          "lang": "it",
-          "kind": "multilingual",
-          "query": "quali test sono falliti nell'ultima esecuzione?",
-          "rank": 2,
-          "predicted": [
-            "test_rerun_failed",
-            "test_failures",
-            "test_run"
-          ],
-          "expected": [
-            "test_failures"
-          ]
         }
       ],
       "byKind": {
         "paraphrase": {
           "total": 12,
-          "top1": 0.8333,
+          "top1": 0.9167,
           "top3": 1,
-          "mrr": 0.9028
+          "mrr": 0.9444
         },
         "sibling": {
           "total": 8,
@@ -1349,9 +1328,9 @@
         },
         "multilingual": {
           "total": 26,
-          "top1": 0.9231,
+          "top1": 1,
           "top3": 1,
-          "mrr": 0.9615
+          "mrr": 1
         },
         "goal": {
           "total": 14,
@@ -1375,9 +1354,9 @@
         },
         "pl": {
           "total": 26,
-          "top1": 0.9231,
+          "top1": 0.9615,
           "top3": 1,
-          "mrr": 0.9551
+          "mrr": 0.9744
         },
         "de": {
           "total": 3,
@@ -1399,15 +1378,15 @@
         },
         "uk": {
           "total": 3,
-          "top1": 0.6667,
+          "top1": 1,
           "top3": 1,
-          "mrr": 0.8333
+          "mrr": 1
         },
         "it": {
           "total": 3,
-          "top1": 0.6667,
+          "top1": 1,
           "top3": 1,
-          "mrr": 0.8333
+          "mrr": 1
         },
         "pt": {
           "total": 3,
@@ -1449,29 +1428,153 @@
         "tools": 376,
         "metrics": {
           "total": 66,
-          "top1": 0.9394,
+          "top1": 0.9848,
           "top3": 1,
-          "mrr": 0.9672,
+          "mrr": 0.9899,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 242,
-          "maxSearchTokens": 345,
+          "avgSearchTokens": 222,
+          "maxSearchTokens": 346,
           "misses": [
             {
-              "id": "paraphrase-pl-exams-failed",
+              "id": "paraphrase-pl-db-tables",
               "lang": "pl",
               "kind": "paraphrase",
-              "query": "Co się nie udało w ostatnim przebiegu sprawdzianów?",
-              "rank": 2,
+              "query": "Jakie tabele i kolumny ma lokalna baza danych?",
+              "rank": 3,
               "predicted": [
-                "test_rerun_failed",
-                "test_failures",
-                "agent_health_guardian_scan"
+                "db_list",
+                "db_query",
+                "db_schema"
               ],
               "expected": [
-                "test_failures"
+                "db_schema"
               ]
+            }
+          ],
+          "byKind": {
+            "paraphrase": {
+              "total": 12,
+              "top1": 0.9167,
+              "top3": 1,
+              "mrr": 0.9444
             },
+            "sibling": {
+              "total": 8,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "multilingual": {
+              "total": 26,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "goal": {
+              "total": 14,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "no_tool": {
+              "total": 6,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            }
+          },
+          "byLang": {
+            "en": {
+              "total": 17,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "pl": {
+              "total": 26,
+              "top1": 0.9615,
+              "top3": 1,
+              "mrr": 0.9744
+            },
+            "de": {
+              "total": 3,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "fr": {
+              "total": 2,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "es": {
+              "total": 3,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "uk": {
+              "total": 3,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "it": {
+              "total": 3,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "pt": {
+              "total": 3,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "nl": {
+              "total": 3,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "cs": {
+              "total": 3,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            }
+          },
+          "byTag": {
+            "no_diacritics": {
+              "total": 15,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "typo": {
+              "total": 9,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            }
+          }
+        }
+      },
+      {
+        "multiplier": 3,
+        "tools": 1128,
+        "metrics": {
+          "total": 66,
+          "top1": 0.9697,
+          "top3": 1,
+          "mrr": 0.9823,
+          "noToolTotal": 6,
+          "noToolCorrect": 6,
+          "avgSearchTokens": 220,
+          "maxSearchTokens": 346,
+          "misses": [
             {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
@@ -1488,54 +1591,39 @@
               ]
             },
             {
-              "id": "multi-uk-failed-tests",
-              "lang": "uk",
-              "kind": "multilingual",
-              "query": "перевір, які тести впали останнього разу",
+              "id": "sibling-pr-checks-vs-status",
+              "lang": "pl",
+              "kind": "sibling",
+              "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
               "rank": 2,
               "predicted": [
-                "test_rerun_failed",
-                "test_failures",
-                "test_run"
+                "pr_prepare",
+                "pr_checks",
+                "pr_status"
               ],
               "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "multi-it-failed-tests",
-              "lang": "it",
-              "kind": "multilingual",
-              "query": "quali test sono falliti nell'ultima esecuzione?",
-              "rank": 2,
-              "predicted": [
-                "test_rerun_failed",
-                "test_failures",
-                "test_run"
-              ],
-              "expected": [
-                "test_failures"
+                "pr_checks"
               ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.8333,
+              "top1": 0.9167,
               "top3": 1,
-              "mrr": 0.9028
+              "mrr": 0.9444
             },
             "sibling": {
               "total": 8,
-              "top1": 1,
+              "top1": 0.875,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9375
             },
             "multilingual": {
               "total": 26,
-              "top1": 0.9231,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9615
+              "mrr": 1
             },
             "goal": {
               "total": 14,
@@ -1583,214 +1671,15 @@
             },
             "uk": {
               "total": 3,
-              "top1": 0.6667,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.8333
+              "mrr": 1
             },
             "it": {
               "total": 3,
-              "top1": 0.6667,
-              "top3": 1,
-              "mrr": 0.8333
-            },
-            "pt": {
-              "total": 3,
               "top1": 1,
               "top3": 1,
               "mrr": 1
-            },
-            "nl": {
-              "total": 3,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            },
-            "cs": {
-              "total": 3,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            }
-          },
-          "byTag": {
-            "no_diacritics": {
-              "total": 15,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            },
-            "typo": {
-              "total": 9,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            }
-          }
-        }
-      },
-      {
-        "multiplier": 3,
-        "tools": 1128,
-        "metrics": {
-          "total": 66,
-          "top1": 0.9242,
-          "top3": 1,
-          "mrr": 0.9571,
-          "noToolTotal": 6,
-          "noToolCorrect": 6,
-          "avgSearchTokens": 229,
-          "maxSearchTokens": 345,
-          "misses": [
-            {
-              "id": "paraphrase-pl-exams-failed",
-              "lang": "pl",
-              "kind": "paraphrase",
-              "query": "Co się nie udało w ostatnim przebiegu sprawdzianów?",
-              "rank": 2,
-              "predicted": [
-                "test_rerun_failed",
-                "test_failures",
-                "agent_health_guardian_scan"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "paraphrase-pl-db-tables",
-              "lang": "pl",
-              "kind": "paraphrase",
-              "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-              "rank": 3,
-              "predicted": [
-                "db_list",
-                "db_query",
-                "db_schema"
-              ],
-              "expected": [
-                "db_schema"
-              ]
-            },
-            {
-              "id": "sibling-pr-checks-vs-status",
-              "lang": "pl",
-              "kind": "sibling",
-              "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-              "rank": 3,
-              "predicted": [
-                "pr_prepare",
-                "test_run",
-                "pr_checks"
-              ],
-              "expected": [
-                "pr_checks"
-              ]
-            },
-            {
-              "id": "multi-uk-failed-tests",
-              "lang": "uk",
-              "kind": "multilingual",
-              "query": "перевір, які тести впали останнього разу",
-              "rank": 2,
-              "predicted": [
-                "test_rerun_failed",
-                "test_failures",
-                "test_run"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "multi-it-failed-tests",
-              "lang": "it",
-              "kind": "multilingual",
-              "query": "quali test sono falliti nell'ultima esecuzione?",
-              "rank": 2,
-              "predicted": [
-                "test_rerun_failed",
-                "test_failures",
-                "test_run"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            }
-          ],
-          "byKind": {
-            "paraphrase": {
-              "total": 12,
-              "top1": 0.8333,
-              "top3": 1,
-              "mrr": 0.9028
-            },
-            "sibling": {
-              "total": 8,
-              "top1": 0.875,
-              "top3": 1,
-              "mrr": 0.9167
-            },
-            "multilingual": {
-              "total": 26,
-              "top1": 0.9231,
-              "top3": 1,
-              "mrr": 0.9615
-            },
-            "goal": {
-              "total": 14,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            },
-            "no_tool": {
-              "total": 6,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            }
-          },
-          "byLang": {
-            "en": {
-              "total": 17,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            },
-            "pl": {
-              "total": 26,
-              "top1": 0.8846,
-              "top3": 1,
-              "mrr": 0.9295
-            },
-            "de": {
-              "total": 3,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            },
-            "fr": {
-              "total": 2,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            },
-            "es": {
-              "total": 3,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
-            },
-            "uk": {
-              "total": 3,
-              "top1": 0.6667,
-              "top3": 1,
-              "mrr": 0.8333
-            },
-            "it": {
-              "total": 3,
-              "top1": 0.6667,
-              "top3": 1,
-              "mrr": 0.8333
             },
             "pt": {
               "total": 3,
@@ -1832,29 +1721,14 @@
         "tools": 1880,
         "metrics": {
           "total": 66,
-          "top1": 0.9242,
+          "top1": 0.9697,
           "top3": 1,
-          "mrr": 0.9571,
+          "mrr": 0.9823,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 228,
-          "maxSearchTokens": 345,
+          "avgSearchTokens": 218,
+          "maxSearchTokens": 346,
           "misses": [
-            {
-              "id": "paraphrase-pl-exams-failed",
-              "lang": "pl",
-              "kind": "paraphrase",
-              "query": "Co się nie udało w ostatnim przebiegu sprawdzianów?",
-              "rank": 2,
-              "predicted": [
-                "test_rerun_failed",
-                "test_failures",
-                "agent_health_guardian_scan"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
             {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
@@ -1875,65 +1749,35 @@
               "lang": "pl",
               "kind": "sibling",
               "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-              "rank": 3,
+              "rank": 2,
               "predicted": [
                 "pr_prepare",
-                "test_run",
-                "pr_checks"
+                "pr_checks",
+                "pr_status"
               ],
               "expected": [
                 "pr_checks"
-              ]
-            },
-            {
-              "id": "multi-uk-failed-tests",
-              "lang": "uk",
-              "kind": "multilingual",
-              "query": "перевір, які тести впали останнього разу",
-              "rank": 2,
-              "predicted": [
-                "test_rerun_failed",
-                "test_failures",
-                "test_run"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "multi-it-failed-tests",
-              "lang": "it",
-              "kind": "multilingual",
-              "query": "quali test sono falliti nell'ultima esecuzione?",
-              "rank": 2,
-              "predicted": [
-                "test_rerun_failed",
-                "test_failures",
-                "test_run"
-              ],
-              "expected": [
-                "test_failures"
               ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.8333,
+              "top1": 0.9167,
               "top3": 1,
-              "mrr": 0.9028
+              "mrr": 0.9444
             },
             "sibling": {
               "total": 8,
               "top1": 0.875,
               "top3": 1,
-              "mrr": 0.9167
+              "mrr": 0.9375
             },
             "multilingual": {
               "total": 26,
-              "top1": 0.9231,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9615
+              "mrr": 1
             },
             "goal": {
               "total": 14,
@@ -1957,9 +1801,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.8846,
+              "top1": 0.9231,
               "top3": 1,
-              "mrr": 0.9295
+              "mrr": 0.9551
             },
             "de": {
               "total": 3,
@@ -1981,15 +1825,15 @@
             },
             "uk": {
               "total": 3,
-              "top1": 0.6667,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.8333
+              "mrr": 1
             },
             "it": {
               "total": 3,
-              "top1": 0.6667,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.8333
+              "mrr": 1
             },
             "pt": {
               "total": 3,

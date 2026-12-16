@@ -1,45 +1,69 @@
 {
-  "generatedAt": "2026-12-16T07:30:47.754Z",
+  "generatedAt": "2026-12-16T08:59:18.599Z",
   "tools": 376,
   "thresholds": {
     "controlTop1Min": 0.85,
     "controlTop3Min": 0.92,
     "controlMrrMin": 0.85
   },
-  "frozenRule": "Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead.",
-  "disclosure": "Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. No query in any set was edited after its first run. All sets must pass the same thresholds.",
+  "nearBoundaryMargin": 0.03,
+  "frozenRule": "Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.",
+  "roleRule": "Tuning sets gate CI. Measurement sets were written before their first run, are never used for tuning and never block CI. A set that passes with any metric margin below 0.03 is marked \"na granicy\" and appears as a warning, not a failure.",
+  "disclosure": "Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run.",
   "combined": {
-    "queries": 180,
-    "top1": 0.8556,
-    "top3": 0.9389,
-    "mrr": 0.8905,
-    "noToolCorrect": 26,
-    "noToolTotal": 30,
-    "misses": 26
+    "queries": 240,
+    "top1": 0.7791,
+    "top3": 0.8875,
+    "mrr": 0.8311,
+    "noToolCorrect": 30,
+    "noToolTotal": 36,
+    "misses": 53
   },
+  "warnings": [],
+  "measurementBelowThreshold": [
+    "POMIAR control4: control control4 top-1 (60 blind queries) = 0.433, margin -0.417 (threshold >= 0.85; measurement-only, does not block CI)",
+    "POMIAR control4: control control4 top-3 (60 blind queries) = 0.683, margin -0.237 (threshold >= 0.92; measurement-only, does not block CI)",
+    "POMIAR control4: control control4 MRR (60 blind queries) = 0.556, margin -0.294 (threshold >= 0.85; measurement-only, does not block CI)"
+  ],
   "sets": [
     {
       "id": "control1",
       "label": "Blind control set 1 (80 queries, written before any ranking run)",
       "file": "scripts/agent-ux-control-queries.json",
+      "role": "tuning",
+      "sha256": "2d28580d242dd5d575d50d9730310febfa38e939dca5bf00fec16140e3699749",
+      "status": "PASS",
+      "warnings": [],
       "thresholdRows": [
         {
           "metric": "control control1 top-1 (80 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.863",
-          "ok": true
+          "actual": "0.900",
+          "actualValue": 0.9,
+          "thresholdValue": 0.85,
+          "margin": 0.05,
+          "ok": true,
+          "nearBoundary": false
         },
         {
           "metric": "control control1 top-3 (80 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.938",
-          "ok": true
+          "actual": "0.963",
+          "actualValue": 0.9625,
+          "thresholdValue": 0.92,
+          "margin": 0.0425,
+          "ok": true,
+          "nearBoundary": false
         },
         {
           "metric": "control control1 MRR (80 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.892",
-          "ok": true
+          "actual": "0.925",
+          "actualValue": 0.925,
+          "thresholdValue": 0.85,
+          "margin": 0.075,
+          "ok": true,
+          "nearBoundary": false
         }
       ],
       "note": "Blind control set: all 80 queries were written on 2026-12-16 before the first ranking run on this set. The queries are frozen after the first measurement; to change wording, add a new set instead. Mix: PL/EN/mixed language, short and full sentences, typos, no-verb requests and out-of-scope (no_tool) requests, plus tricky sibling/cross-domain/two-group cases.",
@@ -1034,25 +1058,14 @@
       ],
       "metrics": {
         "total": 80,
-        "top1": 0.8625,
-        "top3": 0.9375,
-        "mrr": 0.8917,
+        "top1": 0.9,
+        "top3": 0.9625,
+        "mrr": 0.925,
         "noToolTotal": 12,
         "noToolCorrect": 10,
-        "avgSearchTokens": 222,
+        "avgSearchTokens": 213,
         "maxSearchTokens": 380,
         "misses": [
-          {
-            "id": "c04",
-            "lang": "pl",
-            "kind": "short",
-            "query": "uruchom testy jednostkowe",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "test_run"
-            ]
-          },
           {
             "id": "c07",
             "lang": "pl",
@@ -1084,45 +1097,15 @@
             ]
           },
           {
-            "id": "c25",
-            "lang": "pl",
-            "kind": "sentence",
-            "query": "Utwórz kopię zapasową całego stanu agenta przed migracją.",
-            "rank": 3,
-            "predicted": [
-              "agent_create",
-              "agent_efficiency_checkpoint_cursor",
-              "snapshot_create"
-            ],
-            "expected": [
-              "snapshot_create"
-            ]
-          },
-          {
-            "id": "c27",
-            "lang": "pl",
-            "kind": "sentence",
-            "query": "Pokaż wszystkie zadania z ich statusem i terminami.",
-            "rank": 2,
-            "predicted": [
-              "orchestrator_list_task_plans",
-              "task_list",
-              "agent_setup_list_profiles"
-            ],
-            "expected": [
-              "task_list"
-            ]
-          },
-          {
             "id": "c43",
             "lang": "pl",
             "kind": "no_verb",
             "query": "raport kosztów agenta",
-            "rank": 3,
+            "rank": null,
             "predicted": [
               "cost_attribution_report",
               "agent_executive_summary",
-              "budget_report"
+              "agent_efficiency_audit_report"
             ],
             "expected": [
               "budget_report"
@@ -1144,14 +1127,18 @@
             ]
           },
           {
-            "id": "c52",
-            "lang": "pl",
-            "kind": "typo",
-            "query": "uruchm testy jednostkowe",
-            "rank": null,
-            "predicted": [],
+            "id": "c50",
+            "lang": "en",
+            "kind": "no_verb",
+            "query": "screenshot of the login page",
+            "rank": 3,
+            "predicted": [
+              "pages_deployments",
+              "web_fetch",
+              "browser_screenshot"
+            ],
             "expected": [
-              "test_run"
+              "browser_screenshot"
             ]
           },
           {
@@ -1159,11 +1146,11 @@
             "lang": "pl",
             "kind": "typo",
             "query": "zaplanuj codzienny raprot kosztów",
-            "rank": null,
+            "rank": 2,
             "predicted": [
               "cost_attribution_report",
-              "budget_report",
-              "token_savings_report"
+              "cron_create",
+              "cost_attribution_record"
             ],
             "expected": [
               "cron_create"
@@ -1201,27 +1188,27 @@
         "byKind": {
           "short": {
             "total": 18,
-            "top1": 0.8889,
-            "top3": 0.9444,
-            "mrr": 0.9167
+            "top1": 0.9444,
+            "top3": 1,
+            "mrr": 0.9722
           },
           "sentence": {
             "total": 20,
-            "top1": 0.85,
+            "top1": 0.95,
             "top3": 1,
-            "mrr": 0.9083
+            "mrr": 0.9667
           },
           "no_verb": {
             "total": 12,
-            "top1": 0.8333,
-            "top3": 1,
-            "mrr": 0.8889
+            "top1": 0.75,
+            "top3": 0.9167,
+            "mrr": 0.8056
           },
           "typo": {
             "total": 10,
-            "top1": 0.8,
-            "top3": 0.8,
-            "mrr": 0.8
+            "top1": 0.9,
+            "top3": 1,
+            "mrr": 0.95
           },
           "mixed_language": {
             "total": 8,
@@ -1239,15 +1226,15 @@
         "byLang": {
           "pl": {
             "total": 39,
-            "top1": 0.7436,
-            "top3": 0.8974,
-            "mrr": 0.8034
+            "top1": 0.8462,
+            "top3": 0.9487,
+            "mrr": 0.8889
           },
           "en": {
             "total": 33,
-            "top1": 0.9697,
+            "top1": 0.9394,
             "top3": 0.9697,
-            "mrr": 0.9697
+            "mrr": 0.9495
           },
           "mixed": {
             "total": 8,
@@ -1259,9 +1246,9 @@
         "byTag": {
           "short": {
             "total": 18,
-            "top1": 0.8889,
-            "top3": 0.9444,
-            "mrr": 0.9167
+            "top1": 0.9444,
+            "top3": 1,
+            "mrr": 0.9722
           },
           "tricky": {
             "total": 11,
@@ -1277,9 +1264,9 @@
           },
           "sentence": {
             "total": 20,
-            "top1": 0.85,
+            "top1": 0.95,
             "top3": 1,
-            "mrr": 0.9083
+            "mrr": 0.9667
           },
           "cross_domain_name": {
             "total": 2,
@@ -1295,15 +1282,15 @@
           },
           "no_verb": {
             "total": 12,
-            "top1": 0.8333,
-            "top3": 1,
-            "mrr": 0.8889
+            "top1": 0.75,
+            "top3": 0.9167,
+            "mrr": 0.8056
           },
           "typo": {
             "total": 10,
-            "top1": 0.8,
-            "top3": 0.8,
-            "mrr": 0.8
+            "top1": 0.9,
+            "top3": 1,
+            "mrr": 0.95
           },
           "code_switching": {
             "total": 8,
@@ -1435,7 +1422,7 @@
             "picked": [
               "workflow_run",
               "workflow_runs",
-              "webhook_list"
+              "workflow_get"
             ],
             "rank": 1
           },
@@ -1478,8 +1465,8 @@
             ],
             "picked": [
               "http_request",
-              "profiler_estimate_cost",
-              "pr_create"
+              "pr_create",
+              "pr_prepare"
             ],
             "rank": 1
           },
@@ -1522,8 +1509,8 @@
             ],
             "picked": [
               "budget_set",
-              "cost_attribution_set_budget",
-              "budget_report"
+              "budget_report",
+              "budget_forecast"
             ],
             "rank": 1
           },
@@ -1546,7 +1533,7 @@
             "picked": [
               "browser_screenshot",
               "web_fetch",
-              "browser_open"
+              "pages_delete"
             ],
             "rank": 1
           },
@@ -1588,7 +1575,7 @@
             "picked": [
               "prompt_list",
               "dojo_template_list",
-              "prompt_save"
+              "prompt_render"
             ],
             "rank": 1
           }
@@ -1599,24 +1586,40 @@
       "id": "control2",
       "label": "Blind control set 2 (60 queries, written before fixes for set 1)",
       "file": "scripts/agent-ux-control2-queries.json",
+      "role": "tuning",
+      "sha256": "3f246128d9e8524797836a18974fc2f8668286fefc0d7355d011d282fb50d0d8",
+      "status": "PASS",
+      "warnings": [],
       "thresholdRows": [
         {
           "metric": "control control2 top-1 (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.850",
-          "ok": true
+          "actual": "0.883",
+          "actualValue": 0.8833,
+          "thresholdValue": 0.85,
+          "margin": 0.0333,
+          "ok": true,
+          "nearBoundary": false
         },
         {
           "metric": "control control2 top-3 (60 blind queries)",
           "threshold": ">= 0.92",
           "actual": "0.950",
-          "ok": true
+          "actualValue": 0.95,
+          "thresholdValue": 0.92,
+          "margin": 0.03,
+          "ok": true,
+          "nearBoundary": false
         },
         {
           "metric": "control control2 MRR (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.892",
-          "ok": true
+          "actual": "0.917",
+          "actualValue": 0.9172,
+          "thresholdValue": 0.85,
+          "margin": 0.0672,
+          "ok": true,
+          "nearBoundary": false
         }
       ],
       "note": "Second blind control set, written on 2026-12-16 before any ranking change that followed the first control run. The first 80-query set stays frozen and unchanged; this set checks that general fixes for the causes found on set 1 do not overfit set 1. Frozen after its first measurement.",
@@ -2346,12 +2349,12 @@
       ],
       "metrics": {
         "total": 60,
-        "top1": 0.85,
+        "top1": 0.8833,
         "top3": 0.95,
-        "mrr": 0.8922,
+        "mrr": 0.9172,
         "noToolTotal": 12,
         "noToolCorrect": 11,
-        "avgSearchTokens": 216,
+        "avgSearchTokens": 209,
         "maxSearchTokens": 306,
         "misses": [
           {
@@ -2370,44 +2373,18 @@
             ]
           },
           {
-            "id": "d04",
-            "lang": "pl",
-            "kind": "short",
-            "query": "uruchom testy integracyjne",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "test_run"
-            ]
-          },
-          {
             "id": "d09",
             "lang": "en",
             "kind": "short",
             "query": "open new browser session",
             "rank": 5,
             "predicted": [
+              "browser_open",
               "browser_session_close",
-              "browser_sessions_list",
-              "browser_open"
+              "browser_sessions_list"
             ],
             "expected": [
               "browser_session_start"
-            ]
-          },
-          {
-            "id": "d14",
-            "lang": "pl",
-            "kind": "sentence",
-            "query": "Sprawdź, jakie testy zakończyły się błędem w ostatnim przebiegu.",
-            "rank": 3,
-            "predicted": [
-              "test_rerun_failed",
-              "test_run",
-              "test_failures"
-            ],
-            "expected": [
-              "test_failures"
             ]
           },
           {
@@ -2415,11 +2392,11 @@
             "lang": "pl",
             "kind": "sentence",
             "query": "Zaplanuj automatyczne uruchamianie testów każdego dnia rano.",
-            "rank": 3,
+            "rank": 2,
             "predicted": [
               "dojo_schedule_create",
-              "dojo_schedule_run_now",
-              "cron_create"
+              "cron_create",
+              "dojo_schedule_run_now"
             ],
             "expected": [
               "cron_create"
@@ -2460,11 +2437,11 @@
             "lang": "pl",
             "kind": "typo",
             "query": "wyswietl rapot kosztow",
-            "rank": 3,
+            "rank": null,
             "predicted": [
               "cost_attribution_report",
               "token_savings_report",
-              "budget_report"
+              "cost_attribution_record"
             ],
             "expected": [
               "budget_report"
@@ -2488,15 +2465,15 @@
         "byKind": {
           "short": {
             "total": 12,
-            "top1": 0.75,
-            "top3": 0.8333,
-            "mrr": 0.7944
+            "top1": 0.8333,
+            "top3": 0.9167,
+            "mrr": 0.8778
           },
           "sentence": {
             "total": 14,
-            "top1": 0.7857,
+            "top1": 0.8571,
             "top3": 1,
-            "mrr": 0.869
+            "mrr": 0.9286
           },
           "no_verb": {
             "total": 8,
@@ -2507,8 +2484,8 @@
           "typo": {
             "total": 8,
             "top1": 0.875,
-            "top3": 1,
-            "mrr": 0.9167
+            "top3": 0.875,
+            "mrr": 0.875
           },
           "mixed_language": {
             "total": 6,
@@ -2526,9 +2503,9 @@
         "byLang": {
           "pl": {
             "total": 28,
-            "top1": 0.7857,
+            "top1": 0.8571,
             "top3": 0.9643,
-            "mrr": 0.8512
+            "mrr": 0.9048
           },
           "en": {
             "total": 26,
@@ -2546,9 +2523,9 @@
         "byTag": {
           "short": {
             "total": 12,
-            "top1": 0.75,
-            "top3": 0.8333,
-            "mrr": 0.7944
+            "top1": 0.8333,
+            "top3": 0.9167,
+            "mrr": 0.8778
           },
           "tricky": {
             "total": 4,
@@ -2564,9 +2541,9 @@
           },
           "sentence": {
             "total": 14,
-            "top1": 0.7857,
+            "top1": 0.8571,
             "top3": 1,
-            "mrr": 0.869
+            "mrr": 0.9286
           },
           "cross_domain_name": {
             "total": 1,
@@ -2583,8 +2560,8 @@
           "typo": {
             "total": 8,
             "top1": 0.875,
-            "top3": 1,
-            "mrr": 0.9167
+            "top3": 0.875,
+            "mrr": 0.875
           },
           "code_switching": {
             "total": 6,
@@ -2634,8 +2611,8 @@
             "alternatives": [],
             "picked": [
               "secret_set",
-              "knowledge_vault_get",
-              "knowledge_vault_list"
+              "secret_list",
+              "secret_remove"
             ],
             "rank": 1
           },
@@ -2677,7 +2654,7 @@
             "picked": [
               "prompt_delete",
               "prompt_render",
-              "dojo_template_list"
+              "prompt_get"
             ],
             "rank": 1
           },
@@ -2709,24 +2686,40 @@
       "id": "control3",
       "label": "Blind control set 3 (40 queries, written before fixes for set 2)",
       "file": "scripts/agent-ux-control3-queries.json",
+      "role": "tuning",
+      "sha256": "b1b009372a8cf2073889acb233e211dbb9bdd3dbb7fea269adfd0c67f173a154",
+      "status": "PASS",
+      "warnings": [],
       "thresholdRows": [
         {
           "metric": "control control3 top-1 (40 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.850",
-          "ok": true
+          "actual": "0.900",
+          "actualValue": 0.9,
+          "thresholdValue": 0.85,
+          "margin": 0.05,
+          "ok": true,
+          "nearBoundary": false
         },
         {
           "metric": "control control3 top-3 (40 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.925",
-          "ok": true
+          "actual": "0.950",
+          "actualValue": 0.95,
+          "thresholdValue": 0.92,
+          "margin": 0.03,
+          "ok": true,
+          "nearBoundary": false
         },
         {
           "metric": "control control3 MRR (40 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.885",
-          "ok": true
+          "actual": "0.927",
+          "actualValue": 0.9271,
+          "thresholdValue": 0.85,
+          "margin": 0.0771,
+          "ok": true,
+          "nearBoundary": false
         }
       ],
       "note": "Third blind control set, written on 2026-12-16 before the first run on these queries, after general ranking fixes triggered by sets 1 and 2. Sets 1 and 2 stay frozen and unchanged. This set is frozen after its first measurement.",
@@ -3218,12 +3211,12 @@
       ],
       "metrics": {
         "total": 40,
-        "top1": 0.85,
-        "top3": 0.925,
-        "mrr": 0.8854,
+        "top1": 0.9,
+        "top3": 0.95,
+        "mrr": 0.9271,
         "noToolTotal": 6,
         "noToolCorrect": 5,
-        "avgSearchTokens": 211,
+        "avgSearchTokens": 200,
         "maxSearchTokens": 293,
         "misses": [
           {
@@ -3239,32 +3232,6 @@
             ],
             "expected": [
               "db_schema"
-            ]
-          },
-          {
-            "id": "e12",
-            "lang": "pl",
-            "kind": "sentence",
-            "query": "Pokaż wszystkie otwarte zadania i ich status.",
-            "rank": 2,
-            "predicted": [
-              "orchestrator_list_task_plans",
-              "task_list",
-              "agent_setup_list_profiles"
-            ],
-            "expected": [
-              "task_list"
-            ]
-          },
-          {
-            "id": "e13",
-            "lang": "pl",
-            "kind": "sentence",
-            "query": "Sprawdź, które testy nie przeszły w ostatnim uruchomieniu.",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "test_failures"
             ]
           },
           {
@@ -3287,11 +3254,11 @@
             "lang": "en",
             "kind": "no_verb",
             "query": "last failed test run",
-            "rank": 3,
+            "rank": 2,
             "predicted": [
               "test_run",
-              "test_rerun_failed",
-              "test_failures"
+              "test_failures",
+              "test_rerun_failed"
             ],
             "expected": [
               "test_failures"
@@ -3321,15 +3288,15 @@
           },
           "sentence": {
             "total": 10,
-            "top1": 0.8,
-            "top3": 0.9,
-            "mrr": 0.85
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "no_verb": {
             "total": 6,
             "top1": 0.6667,
             "top3": 0.8333,
-            "mrr": 0.7639
+            "mrr": 0.7917
           },
           "typo": {
             "total": 4,
@@ -3353,15 +3320,15 @@
         "byLang": {
           "pl": {
             "total": 19,
-            "top1": 0.7895,
-            "top3": 0.8947,
-            "mrr": 0.8333
+            "top1": 0.8947,
+            "top3": 0.9474,
+            "mrr": 0.9123
           },
           "en": {
             "total": 17,
             "top1": 0.8824,
             "top3": 0.9412,
-            "mrr": 0.9167
+            "mrr": 0.9265
           },
           "mixed": {
             "total": 4,
@@ -3379,15 +3346,15 @@
           },
           "sentence": {
             "total": 10,
-            "top1": 0.8,
-            "top3": 0.9,
-            "mrr": 0.85
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "no_verb": {
             "total": 6,
             "top1": 0.6667,
             "top3": 0.8333,
-            "mrr": 0.7639
+            "mrr": 0.7917
           },
           "typo": {
             "total": 4,
@@ -3424,6 +3391,1430 @@
             "top1": 0.8333,
             "top3": 0.8333,
             "mrr": 0.8333
+          }
+        },
+        "tricky": []
+      }
+    },
+    {
+      "id": "control4",
+      "label": "First-time-user measurement set (60 queries, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control4-queries.json",
+      "role": "measurement",
+      "sha256": "6e4447bb7d535e09d9adf37574dd1745fd5db0f9dc133c48a020242f4c5646f0",
+      "status": "POMIAR — poniżej progu",
+      "warnings": [],
+      "thresholdRows": [
+        {
+          "metric": "control control4 top-1 (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.433",
+          "actualValue": 0.4333,
+          "thresholdValue": 0.85,
+          "margin": -0.4167,
+          "ok": false,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control4 top-3 (60 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.683",
+          "actualValue": 0.6833,
+          "thresholdValue": 0.92,
+          "margin": -0.2367,
+          "ok": false,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control4 MRR (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.556",
+          "actualValue": 0.5556,
+          "thresholdValue": 0.85,
+          "margin": -0.2944,
+          "ok": false,
+          "nearBoundary": false
+        }
+      ],
+      "note": "First-time-user measurement set (60 queries, 10 each in EN, DE, ES, FR, UK and PL). Written from the perspective of someone who sees the 376-tool catalog for the first time and does not know tool names. It was frozen with a SHA-256 checksum before its first ranking run and is measurement-only: it is never used for tuning and must not be edited after the first run.",
+      "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+      "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+      "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+      "queries": 60,
+      "origins": {
+        "new_user_colloquial": "Natural, colloquial request from a first-time user who does not know tool names.",
+        "new_user_typo": "The same perspective with a realistic spelling mistake, missing diacritic or missing apostrophe.",
+        "new_user_short": "Short request without a full sentence or with a noun phrase.",
+        "new_user_no_tool": "Everyday out-of-scope request from a first-time user; no covered tool should match."
+      },
+      "queriesList": [
+        {
+          "id": "n01",
+          "lang": "en",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "remember the team meeting moved to Thursday",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "n02",
+          "lang": "en",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "what did I write down about the launch plan?",
+          "expected": [
+            "memory_search"
+          ],
+          "alternatives": [
+            "memory_list"
+          ]
+        },
+        {
+          "id": "n03",
+          "lang": "en",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "what are my open tasks right now?",
+          "expected": [
+            "task_list"
+          ]
+        },
+        {
+          "id": "n04",
+          "lang": "en",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "add a taks to review the budget spreadsheet",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "n05",
+          "lang": "en",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "show me what chnaged in the repo today",
+          "expected": [
+            "git_diff"
+          ]
+        },
+        {
+          "id": "n06",
+          "lang": "en",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "the tests broke, which ones are failing?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "n07",
+          "lang": "en",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "set up a reminder every morning at seven",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "n08",
+          "lang": "en",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "take a screensot of the pricing page",
+          "expected": [
+            "browser_screenshot"
+          ]
+        },
+        {
+          "id": "n09",
+          "lang": "en",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "grab the readable text from this link",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "n10",
+          "lang": "en",
+          "kind": "new_user_no_tool",
+          "tags": [
+            "measurement",
+            "no_tool"
+          ],
+          "query": "find me a flight to Lisbon next week",
+          "expected": []
+        },
+        {
+          "id": "d01",
+          "lang": "de",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "speichre kurz dass ich morgen zum kunden muss",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "d02",
+          "lang": "de",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "was hab ich in meinen notizen zum projekt geschrieben?",
+          "expected": [
+            "memory_search"
+          ],
+          "alternatives": [
+            "memory_list"
+          ]
+        },
+        {
+          "id": "d03",
+          "lang": "de",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "zeig mir mal meine offnen aufgaben",
+          "expected": [
+            "task_list"
+          ]
+        },
+        {
+          "id": "d04",
+          "lang": "de",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "leg ne neue aufgabe an budget prufen",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "d05",
+          "lang": "de",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "welche dateien haben sich zuletzt geandert?",
+          "expected": [
+            "git_diff"
+          ]
+        },
+        {
+          "id": "d06",
+          "lang": "de",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "warum ist der letzte testlauf rot?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "d07",
+          "lang": "de",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "plan eine aufgabe jeden tag automatisch",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "d08",
+          "lang": "de",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "hol den inhalt dieser seite als text",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "d09",
+          "lang": "de",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "mach davon ein bildschirmfoto",
+          "expected": [
+            "browser_screenshot"
+          ]
+        },
+        {
+          "id": "d10",
+          "lang": "de",
+          "kind": "new_user_no_tool",
+          "tags": [
+            "measurement",
+            "no_tool"
+          ],
+          "query": "bestell mir kaffee",
+          "expected": []
+        },
+        {
+          "id": "e01",
+          "lang": "es",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "apunta en tu memoria que la reunion es el lunes",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "e02",
+          "lang": "es",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "busca en mis notas lo del cliente",
+          "expected": [
+            "memory_search"
+          ],
+          "alternatives": [
+            "memory_list"
+          ]
+        },
+        {
+          "id": "e03",
+          "lang": "es",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "muestrame las tareas pendientes",
+          "expected": [
+            "task_list"
+          ]
+        },
+        {
+          "id": "e04",
+          "lang": "es",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "anade una tarea para revisar el contrato",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "e05",
+          "lang": "es",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "que cambio en el repo hoy",
+          "expected": [
+            "git_diff"
+          ]
+        },
+        {
+          "id": "e06",
+          "lang": "es",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "se cayeron las pruebas, cuales fallaron",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "e07",
+          "lang": "es",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "programa un recordatorio cada manana",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "e08",
+          "lang": "es",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "haz una captura de pantalla de esta pagina",
+          "expected": [
+            "browser_screenshot"
+          ]
+        },
+        {
+          "id": "e09",
+          "lang": "es",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "pasame el texto de esa pagina web",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "e10",
+          "lang": "es",
+          "kind": "new_user_no_tool",
+          "tags": [
+            "measurement",
+            "no_tool"
+          ],
+          "query": "reserva una mesa para dos",
+          "expected": []
+        },
+        {
+          "id": "f01",
+          "lang": "fr",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "retien dans ta memoire que je dois appeler Paul",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "f02",
+          "lang": "fr",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "cherche dans mes notes ce que jai ecrit sur le client",
+          "expected": [
+            "memory_search"
+          ],
+          "alternatives": [
+            "memory_list"
+          ]
+        },
+        {
+          "id": "f03",
+          "lang": "fr",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "montre moi mes taches en cours",
+          "expected": [
+            "task_list"
+          ]
+        },
+        {
+          "id": "f04",
+          "lang": "fr",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "ajoute une tache pour finir le rapport",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "f05",
+          "lang": "fr",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "qu est ce qui a change dans le depot?",
+          "expected": [
+            "git_diff"
+          ]
+        },
+        {
+          "id": "f06",
+          "lang": "fr",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "les tests ont echoue, lesquels sont tombes?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "f07",
+          "lang": "fr",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "planifie un lancement auto tous les matins",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "f08",
+          "lang": "fr",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "fais une capture d ecran de cette page",
+          "expected": [
+            "browser_screenshot"
+          ]
+        },
+        {
+          "id": "f09",
+          "lang": "fr",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "donne moi le texte lisible de cette page",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "f10",
+          "lang": "fr",
+          "kind": "new_user_no_tool",
+          "tags": [
+            "measurement",
+            "no_tool"
+          ],
+          "query": "commande un taxi pour 20h",
+          "expected": []
+        },
+        {
+          "id": "u01",
+          "lang": "uk",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "запиши в память що зустріч у пятницю",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "u02",
+          "lang": "uk",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "знайди в моїх нотатках про проект",
+          "expected": [
+            "memory_search"
+          ],
+          "alternatives": [
+            "memory_list"
+          ]
+        },
+        {
+          "id": "u03",
+          "lang": "uk",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "покажи мої відкриті завдання",
+          "expected": [
+            "task_list"
+          ]
+        },
+        {
+          "id": "u04",
+          "lang": "uk",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "додай завдання перевірити звіт",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "u05",
+          "lang": "uk",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "які останні зміни в репозиторії",
+          "expected": [
+            "git_diff"
+          ]
+        },
+        {
+          "id": "u06",
+          "lang": "uk",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "тести впали, покажи що зламалося",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "u07",
+          "lang": "uk",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "заплануй автоматичний запуск щоранку",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "u08",
+          "lang": "uk",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "зроби скрін цієї сторінки",
+          "expected": [
+            "browser_screenshot"
+          ]
+        },
+        {
+          "id": "u09",
+          "lang": "uk",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "витягни текст із цієї сторінки",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "u10",
+          "lang": "uk",
+          "kind": "new_user_no_tool",
+          "tags": [
+            "measurement",
+            "no_tool"
+          ],
+          "query": "замовити квитки в кіно",
+          "expected": []
+        },
+        {
+          "id": "p01",
+          "lang": "pl",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "zapsz notatke w pamieci ze jutro dzwonie do klienta",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "p02",
+          "lang": "pl",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "znajdz w moich notatkach cos o projekcie",
+          "expected": [
+            "memory_search"
+          ],
+          "alternatives": [
+            "memory_list"
+          ]
+        },
+        {
+          "id": "p03",
+          "lang": "pl",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "wypisz moje zadania na dzis",
+          "expected": [
+            "task_list"
+          ]
+        },
+        {
+          "id": "p04",
+          "lang": "pl",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "dodaj zadanie przygotowac raport kwartalny",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "p05",
+          "lang": "pl",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "pokaz ostatnie zmiany w repo",
+          "expected": [
+            "git_diff"
+          ]
+        },
+        {
+          "id": "p06",
+          "lang": "pl",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "cos sie wysypalo ktore testy padly?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "p07",
+          "lang": "pl",
+          "kind": "new_user_colloquial",
+          "tags": [
+            "measurement",
+            "typo"
+          ],
+          "query": "pobiez tekst tej stronki",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "p08",
+          "lang": "pl",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "ustaw przypomnienie codziennie rano",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "p09",
+          "lang": "pl",
+          "kind": "new_user_short",
+          "tags": [
+            "measurement",
+            "colloquial"
+          ],
+          "query": "zrzut ekranu tej strony",
+          "expected": [
+            "browser_screenshot"
+          ]
+        },
+        {
+          "id": "p10",
+          "lang": "pl",
+          "kind": "new_user_no_tool",
+          "tags": [
+            "measurement",
+            "no_tool"
+          ],
+          "query": "zamow pizze na obiad",
+          "expected": []
+        }
+      ],
+      "metrics": {
+        "total": 60,
+        "top1": 0.4333,
+        "top3": 0.6833,
+        "mrr": 0.5556,
+        "noToolTotal": 6,
+        "noToolCorrect": 4,
+        "avgSearchTokens": 204,
+        "maxSearchTokens": 381,
+        "misses": [
+          {
+            "id": "n01",
+            "lang": "en",
+            "kind": "new_user_short",
+            "query": "remember the team meeting moved to Thursday",
+            "rank": 2,
+            "predicted": [
+              "memory_get",
+              "memory_set",
+              "memory_list"
+            ],
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "n02",
+            "lang": "en",
+            "kind": "new_user_colloquial",
+            "query": "what did I write down about the launch plan?",
+            "rank": null,
+            "predicted": [
+              "planning_notebook",
+              "task_add",
+              "deploy_plan"
+            ],
+            "expected": [
+              "memory_search",
+              "memory_list"
+            ]
+          },
+          {
+            "id": "n03",
+            "lang": "en",
+            "kind": "new_user_short",
+            "query": "what are my open tasks right now?",
+            "rank": 2,
+            "predicted": [
+              "task_add",
+              "task_list",
+              "task_remove"
+            ],
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "n04",
+            "lang": "en",
+            "kind": "new_user_short",
+            "query": "add a taks to review the budget spreadsheet",
+            "rank": 2,
+            "predicted": [
+              "budget_set",
+              "task_add",
+              "budget_forecast"
+            ],
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "n05",
+            "lang": "en",
+            "kind": "new_user_colloquial",
+            "query": "show me what chnaged in the repo today",
+            "rank": 3,
+            "predicted": [
+              "git_log",
+              "git_branch",
+              "git_diff"
+            ],
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "n06",
+            "lang": "en",
+            "kind": "new_user_colloquial",
+            "query": "the tests broke, which ones are failing?",
+            "rank": 3,
+            "predicted": [
+              "test_detect",
+              "test_rerun_failed",
+              "test_failures"
+            ],
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "n07",
+            "lang": "en",
+            "kind": "new_user_colloquial",
+            "query": "set up a reminder every morning at seven",
+            "rank": 2,
+            "predicted": [
+              "memory_set",
+              "cron_create",
+              "dojo_schedule_create"
+            ],
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "n08",
+            "lang": "en",
+            "kind": "new_user_short",
+            "query": "take a screensot of the pricing page",
+            "rank": 2,
+            "predicted": [
+              "web_fetch",
+              "browser_screenshot",
+              "pages_delete"
+            ],
+            "expected": [
+              "browser_screenshot"
+            ]
+          },
+          {
+            "id": "n09",
+            "lang": "en",
+            "kind": "new_user_colloquial",
+            "query": "grab the readable text from this link",
+            "rank": null,
+            "predicted": [
+              "graph_link",
+              "graph_neighbors",
+              "knowledge_context"
+            ],
+            "expected": [
+              "web_fetch"
+            ]
+          },
+          {
+            "id": "n10",
+            "lang": "en",
+            "kind": "new_user_no_tool",
+            "query": "find me a flight to Lisbon next week",
+            "rank": null,
+            "predicted": [
+              "doc_to_markdown",
+              "fs_grep",
+              "knowledge_vault_search"
+            ],
+            "expected": [],
+            "note": "confident match returned for an out-of-scope request"
+          },
+          {
+            "id": "d01",
+            "lang": "de",
+            "kind": "new_user_colloquial",
+            "query": "speichre kurz dass ich morgen zum kunden muss",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "d02",
+            "lang": "de",
+            "kind": "new_user_colloquial",
+            "query": "was hab ich in meinen notizen zum projekt geschrieben?",
+            "rank": 3,
+            "predicted": [
+              "memory_get",
+              "memory_set",
+              "memory_list"
+            ],
+            "expected": [
+              "memory_search",
+              "memory_list"
+            ]
+          },
+          {
+            "id": "d04",
+            "lang": "de",
+            "kind": "new_user_short",
+            "query": "leg ne neue aufgabe an budget prufen",
+            "rank": null,
+            "predicted": [
+              "budget_check",
+              "budget_status",
+              "budget_report"
+            ],
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "d05",
+            "lang": "de",
+            "kind": "new_user_colloquial",
+            "query": "welche dateien haben sich zuletzt geandert?",
+            "rank": null,
+            "predicted": [
+              "fs_edit",
+              "fs_grep",
+              "fs_list"
+            ],
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "d06",
+            "lang": "de",
+            "kind": "new_user_colloquial",
+            "query": "warum ist der letzte testlauf rot?",
+            "rank": null,
+            "predicted": [
+              "deploy_status",
+              "test_rerun_failed",
+              "git_log"
+            ],
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "d07",
+            "lang": "de",
+            "kind": "new_user_short",
+            "query": "plan eine aufgabe jeden tag automatisch",
+            "rank": null,
+            "predicted": [
+              "task_add",
+              "planning_notebook",
+              "orchestrator_list_task_plans"
+            ],
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "d09",
+            "lang": "de",
+            "kind": "new_user_short",
+            "query": "mach davon ein bildschirmfoto",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "browser_screenshot"
+            ]
+          },
+          {
+            "id": "e01",
+            "lang": "es",
+            "kind": "new_user_colloquial",
+            "query": "apunta en tu memoria que la reunion es el lunes",
+            "rank": 2,
+            "predicted": [
+              "memory_get",
+              "memory_set",
+              "memory_list"
+            ],
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "e03",
+            "lang": "es",
+            "kind": "new_user_short",
+            "query": "muestrame las tareas pendientes",
+            "rank": 2,
+            "predicted": [
+              "task_add",
+              "task_list",
+              "task_remove"
+            ],
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "e05",
+            "lang": "es",
+            "kind": "new_user_colloquial",
+            "query": "que cambio en el repo hoy",
+            "rank": 2,
+            "predicted": [
+              "git_log",
+              "git_diff",
+              "git_branch"
+            ],
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "e06",
+            "lang": "es",
+            "kind": "new_user_colloquial",
+            "query": "se cayeron las pruebas, cuales fallaron",
+            "rank": 3,
+            "predicted": [
+              "test_run",
+              "test_detect",
+              "test_failures"
+            ],
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "e07",
+            "lang": "es",
+            "kind": "new_user_short",
+            "query": "programa un recordatorio cada manana",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "e08",
+            "lang": "es",
+            "kind": "new_user_short",
+            "query": "haz una captura de pantalla de esta pagina",
+            "rank": null,
+            "predicted": [
+              "web_fetch",
+              "pages_delete",
+              "pages_deploy"
+            ],
+            "expected": [
+              "browser_screenshot"
+            ]
+          },
+          {
+            "id": "e10",
+            "lang": "es",
+            "kind": "new_user_no_tool",
+            "query": "reserva una mesa para dos",
+            "rank": null,
+            "predicted": [
+              "goal_get",
+              "goal_list",
+              "goal_create"
+            ],
+            "expected": [],
+            "note": "confident match returned for an out-of-scope request"
+          },
+          {
+            "id": "f01",
+            "lang": "fr",
+            "kind": "new_user_colloquial",
+            "query": "retien dans ta memoire que je dois appeler Paul",
+            "rank": 2,
+            "predicted": [
+              "memory_get",
+              "memory_set",
+              "memory_list"
+            ],
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "f06",
+            "lang": "fr",
+            "kind": "new_user_colloquial",
+            "query": "les tests ont echoue, lesquels sont tombes?",
+            "rank": 2,
+            "predicted": [
+              "test_detect",
+              "test_failures",
+              "test_run"
+            ],
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "f07",
+            "lang": "fr",
+            "kind": "new_user_colloquial",
+            "query": "planifie un lancement auto tous les matins",
+            "rank": null,
+            "predicted": [
+              "auto_compliance_auditor_scan",
+              "auto_compliance_auditor_status",
+              "auto_compliance_auditor_remediate"
+            ],
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "f08",
+            "lang": "fr",
+            "kind": "new_user_short",
+            "query": "fais une capture d ecran de cette page",
+            "rank": 4,
+            "predicted": [
+              "web_fetch",
+              "pages_status",
+              "pages_deployments"
+            ],
+            "expected": [
+              "browser_screenshot"
+            ]
+          },
+          {
+            "id": "u07",
+            "lang": "uk",
+            "kind": "new_user_short",
+            "query": "заплануй автоматичний запуск щоранку",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "u08",
+            "lang": "uk",
+            "kind": "new_user_short",
+            "query": "зроби скрін цієї сторінки",
+            "rank": null,
+            "predicted": [
+              "web_fetch",
+              "goal_get",
+              "goal_list"
+            ],
+            "expected": [
+              "browser_screenshot"
+            ]
+          },
+          {
+            "id": "p02",
+            "lang": "pl",
+            "kind": "new_user_colloquial",
+            "query": "znajdz w moich notatkach cos o projekcie",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "memory_search",
+              "memory_list"
+            ]
+          },
+          {
+            "id": "p05",
+            "lang": "pl",
+            "kind": "new_user_colloquial",
+            "query": "pokaz ostatnie zmiany w repo",
+            "rank": 2,
+            "predicted": [
+              "git_log",
+              "git_diff",
+              "git_branch"
+            ],
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "p06",
+            "lang": "pl",
+            "kind": "new_user_colloquial",
+            "query": "cos sie wysypalo ktore testy padly?",
+            "rank": 4,
+            "predicted": [
+              "eval_suite_save",
+              "test_run",
+              "test_detect"
+            ],
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "p08",
+            "lang": "pl",
+            "kind": "new_user_short",
+            "query": "ustaw przypomnienie codziennie rano",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "cron_create"
+            ]
+          }
+        ],
+        "byKind": {
+          "new_user_short": {
+            "total": 23,
+            "top1": 0.3913,
+            "top3": 0.6087,
+            "mrr": 0.5109
+          },
+          "new_user_colloquial": {
+            "total": 31,
+            "top1": 0.4194,
+            "top3": 0.7419,
+            "mrr": 0.5672
+          },
+          "new_user_no_tool": {
+            "total": 6,
+            "top1": 0.6667,
+            "top3": 0.6667,
+            "mrr": 0.6667
+          }
+        },
+        "byLang": {
+          "en": {
+            "total": 10,
+            "top1": 0,
+            "top3": 0.7,
+            "mrr": 0.3167
+          },
+          "de": {
+            "total": 10,
+            "top1": 0.3,
+            "top3": 0.4,
+            "mrr": 0.3333
+          },
+          "es": {
+            "total": 10,
+            "top1": 0.3,
+            "top3": 0.7,
+            "mrr": 0.4833
+          },
+          "fr": {
+            "total": 10,
+            "top1": 0.6,
+            "top3": 0.8,
+            "mrr": 0.725
+          },
+          "uk": {
+            "total": 10,
+            "top1": 0.8,
+            "top3": 0.8,
+            "mrr": 0.8
+          },
+          "pl": {
+            "total": 10,
+            "top1": 0.6,
+            "top3": 0.7,
+            "mrr": 0.675
+          }
+        },
+        "byTag": {
+          "measurement": {
+            "total": 60,
+            "top1": 0.4333,
+            "top3": 0.6833,
+            "mrr": 0.5556
+          },
+          "colloquial": {
+            "total": 39,
+            "top1": 0.3333,
+            "top3": 0.6154,
+            "mrr": 0.4744
+          },
+          "typo": {
+            "total": 15,
+            "top1": 0.6,
+            "top3": 0.8667,
+            "mrr": 0.7222
+          },
+          "no_tool": {
+            "total": 6,
+            "top1": 0.6667,
+            "top3": 0.6667,
+            "mrr": 0.6667
           }
         },
         "tricky": []

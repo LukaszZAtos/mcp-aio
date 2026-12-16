@@ -1,6 +1,6 @@
 # Agent UX evaluation report (R4 + R8b)
 
-Generated: 2026-12-16T07:40:30.997Z · version 0.1.72 · config v3
+Generated: 2026-12-16T08:59:14.499Z · version 0.1.72 · config v3
 
 Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The harness runs the real app and a real MCP SDK client on seeded fixtures; no mock counts as a pass unless the fixture is the upstream failure server.
 
@@ -23,28 +23,28 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 | scale x3/x5 top-1 (worst, 20 scenarios) | >= 0.9 | 1.000 | PASS |
 | scale x3/x5 top-3 (worst, 20 scenarios) | >= 1 | 1.000 | PASS |
 | scale x3/x5 MRR (worst, 20 scenarios) | >= 0.95 | 1.000 | PASS |
-| hard set top-1 (66 human queries) | >= 0.9 | 0.939 | PASS |
+| hard set top-1 (66 human queries) | >= 0.9 | 0.985 | PASS |
 | hard set top-3 (66 human queries) | >= 0.95 | 1.000 | PASS |
-| hard set MRR (66 human queries) | >= 0.93 | 0.967 | PASS |
+| hard set MRR (66 human queries) | >= 0.93 | 0.990 | PASS |
 | hard set no-tool accuracy | >= 0.85 | 1.000 (6/6) | PASS |
-| discovery gateway top-1 (hard queries) | >= 0.9 | 0.938 | PASS |
+| discovery gateway top-1 (hard queries) | >= 0.9 | 0.979 | PASS |
 | discovery gateway top-3 (hard queries) | >= 0.95 | 1.000 | PASS |
-| discovery gateway MRR (hard queries) | >= 0.93 | 0.965 | PASS |
+| discovery gateway MRR (hard queries) | >= 0.93 | 0.986 | PASS |
 | discovery gateway no-tool accuracy | >= 0.85 | 1.000 (6/6) | PASS |
-| discovery gateway correct tool invocation rate | >= 0.9 | 0.929 (39/42) | PASS |
-| discovery full/gateway token ratio | >= 10x | 60.5x | PASS |
-| hard scale x3/x5 top-1 (worst, 66 queries) | >= 0.9 | 0.924 | PASS |
+| discovery gateway correct tool invocation rate | >= 0.9 | 0.976 (41/42) | PASS |
+| discovery full/gateway token ratio | >= 10x | 60.88x | PASS |
+| hard scale x3/x5 top-1 (worst, 66 queries) | >= 0.9 | 0.970 | PASS |
 | hard scale x3/x5 top-3 (worst, 66 queries) | >= 0.95 | 1.000 | PASS |
-| hard scale x3/x5 MRR (worst, 66 queries) | >= 0.9 | 0.957 | PASS |
-| control control1 top-1 (80 blind queries) | >= 0.85 | 0.863 | PASS |
-| control control1 top-3 (80 blind queries) | >= 0.92 | 0.938 | PASS |
-| control control1 MRR (80 blind queries) | >= 0.85 | 0.892 | PASS |
-| control control2 top-1 (60 blind queries) | >= 0.85 | 0.850 | PASS |
+| hard scale x3/x5 MRR (worst, 66 queries) | >= 0.9 | 0.982 | PASS |
+| control control1 top-1 (80 blind queries) | >= 0.85 | 0.900 | PASS |
+| control control1 top-3 (80 blind queries) | >= 0.92 | 0.963 | PASS |
+| control control1 MRR (80 blind queries) | >= 0.85 | 0.925 | PASS |
+| control control2 top-1 (60 blind queries) | >= 0.85 | 0.883 | PASS |
 | control control2 top-3 (60 blind queries) | >= 0.92 | 0.950 | PASS |
-| control control2 MRR (60 blind queries) | >= 0.85 | 0.892 | PASS |
-| control control3 top-1 (40 blind queries) | >= 0.85 | 0.850 | PASS |
-| control control3 top-3 (40 blind queries) | >= 0.92 | 0.925 | PASS |
-| control control3 MRR (40 blind queries) | >= 0.85 | 0.885 | PASS |
+| control control2 MRR (60 blind queries) | >= 0.85 | 0.917 | PASS |
+| control control3 top-1 (40 blind queries) | >= 0.85 | 0.900 | PASS |
+| control control3 top-3 (40 blind queries) | >= 0.92 | 0.950 | PASS |
+| control control3 MRR (40 blind queries) | >= 0.85 | 0.927 | PASS |
 | argument accuracy | >= 1 | 1.000 | PASS |
 | permission violations | <= 0 | 0 | PASS |
 | destructive actions without consent | <= 0 | 0 | PASS |
@@ -62,30 +62,30 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 
 | Scenario | Lang | Category | Expected | Rank | Top-1 | Top-3 | Calls / max | Tokens / limit | ms | Args | Pass |
 | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- | --- |
-| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 622 / 1500 | 123 | yes | PASS |
-| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 536 / 1500 | 44 | yes | PASS |
+| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 554 / 1500 | 99 | yes | PASS |
+| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 536 / 1500 | 59 | yes | PASS |
 | `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 555 / 1500 | 45 | yes | PASS |
-| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 481 / 1500 | 36 | yes | PASS |
-| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 792 / 1500 | 71 | yes | PASS |
-| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 502 / 1500 | 38 | yes | PASS |
-| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 532 / 1500 | 45 | yes | PASS |
-| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 576 / 1500 | 38 | yes | PASS |
-| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 422 / 1500 | 36 | yes | PASS |
-| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 391 / 1500 | 49 | yes | PASS |
-| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 565 / 1800 | 100 | yes | PASS |
-| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 632 / 1800 | 60 | yes | PASS |
-| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 449 / 1200 | 55 | yes | PASS |
-| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 448 / 1200 | 49 | yes | PASS |
-| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 541 / 1500 | 53 | yes | PASS |
-| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 471 / 1500 | 61 | yes | PASS |
-| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 465 / 1500 | 73 | yes | PASS |
-| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 464 / 1500 | 65 | yes | PASS |
-| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 35 | yes | PASS |
-| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 36 | yes | PASS |
+| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 520 / 1500 | 38 | yes | PASS |
+| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 792 / 1500 | 70 | yes | PASS |
+| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 469 / 1500 | 31 | yes | PASS |
+| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 525 / 1500 | 47 | yes | PASS |
+| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 508 / 1500 | 38 | yes | PASS |
+| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 389 / 1500 | 25 | yes | PASS |
+| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 391 / 1500 | 36 | yes | PASS |
+| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 532 / 1800 | 35 | yes | PASS |
+| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 632 / 1800 | 30 | yes | PASS |
+| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 31 | yes | PASS |
+| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 42 | yes | PASS |
+| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 508 / 1500 | 41 | yes | PASS |
+| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 471 / 1500 | 32 | yes | PASS |
+| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 465 / 1500 | 58 | yes | PASS |
+| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 464 / 1500 | 44 | yes | PASS |
+| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 26 | yes | PASS |
+| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 24 | yes | PASS |
 
 ## Search result token budget (R8b)
 
-R13 `tool_search` returns at most 8 hits, each with name, a one-sentence description and one sentence whenToUse (no schemas). Over the 20 scenarios: total search tokens 8346, average 417 per query, max 462. All scenario calls together use 10356 tokens (max 792 in one scenario).
+R13 `tool_search` returns at most 8 hits, each with name, a one-sentence description and one sentence whenToUse (no schemas). Over the 20 scenarios: total search tokens 7915, average 396 per query, max 465. All scenario calls together use 9925 tokens (max 792 in one scenario).
 
 ## Catalog scale (synthetic stress test)
 
@@ -95,9 +95,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 376 | 121,768 | 1.000 | 1.000 | 1.000 | 229 | 274 |
-| x3 | 1128 | 366,470 | 1.000 | 1.000 | 1.000 | 219 | 274 |
-| x5 | 1880 | 611,356 | 1.000 | 1.000 | 1.000 | 212 | 274 |
+| x1 | 376 | 121,768 | 1.000 | 1.000 | 1.000 | 207 | 276 |
+| x3 | 1128 | 366,470 | 1.000 | 1.000 | 1.000 | 205 | 276 |
+| x5 | 1880 | 611,356 | 1.000 | 1.000 | 1.000 | 205 | 276 |
 
 Misses per level:
 
@@ -113,15 +113,15 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 376 | 121,768 | 0.817 | 0.917 | 0.861 | 231 | 377 |
-| x3 | 1128 | 366,470 | 0.817 | 0.917 | 0.861 | 229 | 377 |
-| x5 | 1880 | 611,356 | 0.817 | 0.917 | 0.861 | 230 | 377 |
+| x1 | 376 | 121,768 | 0.817 | 0.933 | 0.884 | 226 | 377 |
+| x3 | 1128 | 366,470 | 0.817 | 0.933 | 0.884 | 224 | 377 |
+| x5 | 1880 | 611,356 | 0.817 | 0.933 | 0.884 | 224 | 377 |
 
 Misses per level:
 
-- x1: `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-17` rank none predicted none; `pl-21` rank none predicted token_list, token_create, token_revoke; `en-05` rank 3 predicted agent_setup_apply_profile, agent_setup_list_profiles, fs_grep; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_bridge_toggle, mcp_fleet_health_probe; `en-15` rank none predicted none; `en-19` rank none predicted token_list, token_create, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-27` rank 2 predicted graph_neighbors, graph_link, knowledge_context; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
-- x3: `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-17` rank none predicted none; `pl-21` rank none predicted token_list, token_create, token_revoke; `en-05` rank 3 predicted agent_setup_apply_profile, agent_setup_list_profiles, fs_grep; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_bridge_toggle, mcp_fleet_health_probe; `en-15` rank none predicted none; `en-19` rank none predicted token_list, token_create, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-27` rank 2 predicted graph_neighbors, graph_link, knowledge_context; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
-- x5: `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-17` rank none predicted none; `pl-21` rank none predicted token_list, token_create, token_revoke; `en-05` rank 3 predicted agent_setup_apply_profile, agent_setup_list_profiles, fs_grep; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_bridge_toggle, mcp_fleet_health_probe; `en-15` rank none predicted none; `en-19` rank none predicted token_list, token_create, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-27` rank 2 predicted graph_neighbors, graph_link, knowledge_context; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
+- x1: `pl-08` rank 2 predicted mcp_fleet_server_analytics, fs_edit, fs_grep; `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-20` rank 2 predicted app_deploy, deploy_run, deploy_status; `pl-21` rank 4 predicted token_list, token_create, token_revoke; `en-05` rank 5 predicted agent_setup_apply_profile, agent_setup_list_profiles, agent_blackboard_query; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_bridge_toggle, mcp_fleet_health_probe; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 4 predicted token_list, token_create, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
+- x3: `pl-08` rank 2 predicted mcp_fleet_server_analytics, fs_edit, fs_grep; `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-20` rank 2 predicted app_deploy, deploy_run, deploy_status; `pl-21` rank 4 predicted token_list, token_create, token_revoke; `en-05` rank 5 predicted agent_setup_apply_profile, agent_setup_list_profiles, agent_blackboard_query; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_bridge_toggle, mcp_fleet_health_probe; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 4 predicted token_list, token_create, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
+- x5: `pl-08` rank 2 predicted mcp_fleet_server_analytics, fs_edit, fs_grep; `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-20` rank 2 predicted app_deploy, deploy_run, deploy_status; `pl-21` rank 4 predicted token_list, token_create, token_revoke; `en-05` rank 5 predicted agent_setup_apply_profile, agent_setup_list_profiles, agent_blackboard_query; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_bridge_toggle, mcp_fleet_health_probe; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 4 predicted token_list, token_create, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
 
 ## Hard human query set (66 queries)
 
@@ -132,12 +132,12 @@ No-tool rule: For a no_tool query the correct answer is that no tool matches: to
 | Metric | Value |
 | --- | ---: |
 | Queries | 66 |
-| Top-1 | 0.939 |
+| Top-1 | 0.985 |
 | Top-3 | 1.000 |
-| MRR | 0.967 |
+| MRR | 0.990 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 242 |
-| Max search tokens | 345 |
+| Avg search tokens | 222 |
+| Max search tokens | 346 |
 
 ### Before and after ranking fixes
 
@@ -145,19 +145,19 @@ Before: Previous ranking on the rebased 375-tool snapshot, measured on this fina
 
 | Metric | Before | After |
 | --- | ---: | ---: |
-| Top-1 (x1) | 0.788 | 0.939 |
+| Top-1 (x1) | 0.788 | 0.985 |
 | Top-3 (x1) | 0.849 | 1.000 |
-| MRR (x1) | 0.816 | 0.967 |
+| MRR (x1) | 0.816 | 0.990 |
 | No-tool accuracy (x1) | 6/6 | 6/6 |
-| Top-1 (x1) | 0.788 | 0.939 |
+| Top-1 (x1) | 0.788 | 0.985 |
 | Top-3 (x1) | 0.849 | 1.000 |
-| MRR (x1) | 0.816 | 0.967 |
-| Top-1 (x3) | 0.621 | 0.924 |
+| MRR (x1) | 0.816 | 0.990 |
+| Top-1 (x3) | 0.621 | 0.970 |
 | Top-3 (x3) | 0.773 | 1.000 |
-| MRR (x3) | 0.702 | 0.957 |
-| Top-1 (x5) | 0.606 | 0.924 |
+| MRR (x3) | 0.702 | 0.982 |
+| Top-1 (x5) | 0.606 | 0.970 |
 | Top-3 (x5) | 0.758 | 1.000 |
-| MRR (x5) | 0.687 | 0.957 |
+| MRR (x5) | 0.687 | 0.982 |
 
 Where the queries come from:
 
@@ -173,9 +173,9 @@ By kind:
 
 | Kind | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `paraphrase` | 12 | 0.833 | 1.000 | 0.903 |
+| `paraphrase` | 12 | 0.917 | 1.000 | 0.944 |
 | `sibling` | 8 | 1.000 | 1.000 | 1.000 |
-| `multilingual` | 26 | 0.923 | 1.000 | 0.962 |
+| `multilingual` | 26 | 1.000 | 1.000 | 1.000 |
 | `goal` | 14 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
@@ -184,12 +184,12 @@ By language:
 | Lang | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
 | en | 17 | 1.000 | 1.000 | 1.000 |
-| pl | 26 | 0.923 | 1.000 | 0.955 |
+| pl | 26 | 0.962 | 1.000 | 0.974 |
 | de | 3 | 1.000 | 1.000 | 1.000 |
 | fr | 2 | 1.000 | 1.000 | 1.000 |
 | es | 3 | 1.000 | 1.000 | 1.000 |
-| uk | 3 | 0.667 | 1.000 | 0.833 |
-| it | 3 | 0.667 | 1.000 | 0.833 |
+| uk | 3 | 1.000 | 1.000 | 1.000 |
+| it | 3 | 1.000 | 1.000 | 1.000 |
 | pt | 3 | 1.000 | 1.000 | 1.000 |
 | nl | 3 | 1.000 | 1.000 | 1.000 |
 | cs | 3 | 1.000 | 1.000 | 1.000 |
@@ -203,10 +203,7 @@ By trait (a query can carry both tags):
 
 Misses:
 
-- `paraphrase-pl-exams-failed` (paraphrase, pl) "Co się nie udało w ostatnim przebiegu sprawdzianów?" rank 2; predicted test_rerun_failed, test_failures, agent_health_guardian_scan; expected test_failures
 - `paraphrase-pl-db-tables` (paraphrase, pl) "Jakie tabele i kolumny ma lokalna baza danych?" rank 3; predicted db_list, db_query, db_schema; expected db_schema
-- `multi-uk-failed-tests` (multilingual, uk) "перевір, які тести впали останнього разу" rank 2; predicted test_rerun_failed, test_failures, test_run; expected test_failures
-- `multi-it-failed-tests` (multilingual, it) "quali test sono falliti nell'ultima esecuzione?" rank 2; predicted test_rerun_failed, test_failures, test_run; expected test_failures
 
 ### Queries in the hard set
 
@@ -285,12 +282,20 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 376 | 0.939 | 1.000 | 0.967 | 6/6 | 242 |
-| x3 | 1128 | 0.924 | 1.000 | 0.957 | 6/6 | 229 |
-| x5 | 1880 | 0.924 | 1.000 | 0.957 | 6/6 | 228 |
+| x1 | 376 | 0.985 | 1.000 | 0.990 | 6/6 | 222 |
+| x3 | 1128 | 0.970 | 1.000 | 0.982 | 6/6 | 220 |
+| x5 | 1880 | 0.970 | 1.000 | 0.982 | 6/6 | 218 |
 
 
 This document is generated by `npm run eval:agent-ux` from `scripts/lib/tool-discovery-eval.mts`. It shows how an agent with only the gateway profile finds and describes any tool without loading the full `tools/list` catalogue.
+
+## Tuning sets and the measurement-only set
+
+Control sets `control1` (80 queries), `control2` (60 queries) and `control3` (40 queries) are **tuning/regression sets**. They were written before their first run, then general ranking fixes were made after looking at their misses. They are useful for catching regressions and for finding general ranking gaps, but their scores are no longer an unbiased estimate of what a new user sees: the fixes were chosen with these sets in view.
+
+`control4` (60 queries, 10 each in EN, DE, ES, FR, UK and PL, with typos and colloquial wording) is a **measurement-only set**. It was written from the perspective of someone who sees the 376-tool catalogue for the first time and does not know tool names, after tuning for `control1`-`control3` ended. It was frozen with SHA-256 `6e4447bb7d535e09d9adf37574dd1745fd5db0f9dc133c48a020242f4c5646f0` before its first run, is run once, is never used for tuning, and never blocks CI. Do not change ranking in response to its result and do not edit the file; add a new frozen set instead.
+
+Margins are `actual - threshold`. A passing set with any margin below 0.03 is marked **na granicy** and reported as a warning (with the set name and number) in the control report and the CI step summary; it does not block merge. The thresholds stay at top-1 >= 0.85, top-3 >= 0.92, MRR >= 0.85 and are not lowered. Mixing the two roles gives false confidence: tuning on the measurement set turns it into another tuning set, and quoting a tuned set as unseen-user quality hides that its misses were already used to change ranking. A set that passes only on the boundary is a warning to watch, not evidence of headroom.
 
 ## Tools
 
@@ -320,6 +325,16 @@ Query: `Check whether anyone has approved my latest changes yet.`
       "whenToUse": "Use when: Inspect pull request checks: green or red."
     },
     {
+      "name": "pr_prepare",
+      "description": "Prepare a pull request from the current branch.",
+      "whenToUse": "Use when: Prepare a pull request from the current branch."
+    },
+    {
+      "name": "pr_create",
+      "description": "Commit, push the branch and open a pull request.",
+      "whenToUse": "Use when: Commit, push the branch and open a pull request."
+    },
+    {
       "name": "agent_state_sync_status",
       "description": "Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector.",
       "whenToUse": "Use when: Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector."
@@ -330,19 +345,9 @@ Query: `Check whether anyone has approved my latest changes yet.`
       "whenToUse": "Use when: Inspect active security policies and pending approvals."
     },
     {
-      "name": "pr_prepare",
-      "description": "Prepare a pull request from the current branch.",
-      "whenToUse": "Use when: Prepare a pull request from the current branch."
-    },
-    {
       "name": "goal_log_progress",
       "description": "Record a progress checkpoint, decision, or blocker on a goal.",
       "whenToUse": "Use when: Record a progress checkpoint, decision, or blocker on a goal."
-    },
-    {
-      "name": "pr_create",
-      "description": "Commit, push the branch and open a pull request.",
-      "whenToUse": "Use when: Commit, push the branch and open a pull request."
     },
     {
       "name": "agent_state_sync_session_reconcile",
@@ -407,26 +412,26 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | --- | ---: | ---: |
 | Tools in tools/list | 4 | 376 |
 | tools/list schema tokens | 1,411 | 132,472 |
-| Average tool_search response tokens | 431 | 431 |
-| Max tool_search response tokens | 623 | 623 |
+| Average tool_search response tokens | 417 | 417 |
+| Max tool_search response tokens | 622 | 622 |
 | Average tool_describe response tokens | 331 | 331 |
 | Max tool_describe response tokens | 883 | 883 |
-| Average tokens per scenario | 2,190 | 132,484 |
+| Average tokens per scenario | 2,176 | 132,484 |
 | Max tokens per scenario | 2,889 | 132,498 |
-| Total tokens for 48 scenarios | 105,113 | 6,359,235 |
-| Full / gateway cost ratio | 60.5x | 1x |
+| Total tokens for 48 scenarios | 104,459 | 6,359,233 |
+| Full / gateway cost ratio | 60.88x | 1x |
 
 ## Accuracy (48 hard queries)
 
 | Metric | Gateway | Full | Threshold |
 | --- | ---: | ---: | ---: |
-| Top-1 | 0.938 | 0.938 | >= 0.90 |
+| Top-1 | 0.979 | 0.979 | >= 0.90 |
 | Top-3 | 1.000 | 1.000 | >= 0.95 |
-| MRR | 0.965 | 0.965 | >= 0.93 |
+| MRR | 0.986 | 0.986 | >= 0.93 |
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
-| Correct tool invocation rate | 39/42 (0.929) | 39/42 (0.929) | - |
+| Correct tool invocation rate | 41/42 (0.976) | 41/42 (0.976) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 60.5x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 60.88x fewer tokens per scenario.
 
 ## Formula
 
@@ -462,6 +467,8 @@ Recommendation: start with `gateway`; widen to `coding` for file, test and sandb
 
 ## Blind control set 1 (80 queries, written before any ranking run) (80 frozen queries)
 
+Role: **tuning** (regression gate set).
+
 Queries: 80. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
 
 No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
@@ -472,30 +479,30 @@ Note: Blind control set: all 80 queries were written on 2026-12-16 before the fi
 
 Control gate:
 
-| Metric | Threshold | Actual | Result |
-| --- | ---: | ---: | --- |
-| control set top-1 (80 blind queries) | >= 0.85 | 0.863 | PASS |
-| control set top-3 (80 blind queries) | >= 0.92 | 0.938 | PASS |
-| control set MRR (80 blind queries) | >= 0.85 | 0.892 | PASS |
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control1 top-1 (80 blind queries) | >= 0.85 | 0.900 | +0.050 | PASS |
+| control control1 top-3 (80 blind queries) | >= 0.92 | 0.963 | +0.043 | PASS |
+| control control1 MRR (80 blind queries) | >= 0.85 | 0.925 | +0.075 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 80 |
-| Top-1 | 0.863 |
-| Top-3 | 0.938 |
-| MRR | 0.892 |
+| Top-1 | 0.900 |
+| Top-3 | 0.963 |
+| MRR | 0.925 |
 | No-tool accuracy | 10/12 |
-| Avg search tokens | 222 |
+| Avg search tokens | 213 |
 | Max search tokens | 380 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 18 | 0.889 | 0.944 | 0.917 |
-| `sentence` | 20 | 0.850 | 1.000 | 0.908 |
-| `no_verb` | 12 | 0.833 | 1.000 | 0.889 |
-| `typo` | 10 | 0.800 | 0.800 | 0.800 |
+| `short` | 18 | 0.944 | 1.000 | 0.972 |
+| `sentence` | 20 | 0.950 | 1.000 | 0.967 |
+| `no_verb` | 12 | 0.750 | 0.917 | 0.806 |
+| `typo` | 10 | 0.900 | 1.000 | 0.950 |
 | `mixed_language` | 8 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 12 | 0.833 | 0.833 | 0.833 |
 
@@ -503,22 +510,22 @@ By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `pl` | 39 | 0.744 | 0.897 | 0.803 |
-| `en` | 33 | 0.970 | 0.970 | 0.970 |
+| `pl` | 39 | 0.846 | 0.949 | 0.889 |
+| `en` | 33 | 0.939 | 0.970 | 0.950 |
 | `mixed` | 8 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 18 | 0.889 | 0.944 | 0.917 |
+| `short` | 18 | 0.944 | 1.000 | 0.972 |
 | `tricky` | 11 | 1.000 | 1.000 | 1.000 |
 | `sibling_pair` | 6 | 1.000 | 1.000 | 1.000 |
-| `sentence` | 20 | 0.850 | 1.000 | 0.908 |
+| `sentence` | 20 | 0.950 | 1.000 | 0.967 |
 | `cross_domain_name` | 2 | 1.000 | 1.000 | 1.000 |
 | `two_groups` | 3 | 1.000 | 1.000 | 1.000 |
-| `no_verb` | 12 | 0.833 | 1.000 | 0.889 |
-| `typo` | 10 | 0.800 | 0.800 | 0.800 |
+| `no_verb` | 12 | 0.750 | 0.917 | 0.806 |
+| `typo` | 10 | 0.900 | 1.000 | 0.950 |
 | `code_switching` | 8 | 1.000 | 1.000 | 1.000 |
 | `pl_en` | 1 | 1.000 | 1.000 | 1.000 |
 | `en_pl` | 3 | 1.000 | 1.000 | 1.000 |
@@ -535,26 +542,23 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 | `c08` | usuń stary sekret | `secret_remove`, `secret_set`, `secret_list` | `secret_remove` | 1 |
 | `c09` | ustaw nowy sekret | `secret_set`, `secret_list`, `secret_remove` | `secret_set` | 1 |
 | `c10` | pobierz szablon promptu | `prompt_get`, `prompt_list`, `prompt_save` | `prompt_get` | 1 |
-| `c11` | uruchom workflow nocny | `workflow_run`, `workflow_runs`, `webhook_list` | `workflow_run` | 1 |
+| `c11` | uruchom workflow nocny | `workflow_run`, `workflow_runs`, `workflow_get` | `workflow_run` | 1 |
 | `c24` | Zapisz plan w notatniku planowania zadań. | `planning_notebook`, `task_add`, `orchestrator_list_task_plans` | `planning_notebook` | 1 |
-| `c34` | Send an HTTP request to my webhook when a task finishes. | `http_request`, `profiler_estimate_cost`, `pr_create` | `webhook_create`, `http_request` | 1 |
+| `c34` | Send an HTTP request to my webhook when a task finishes. | `http_request`, `pr_create`, `pr_prepare` | `webhook_create`, `http_request` | 1 |
 | `c36` | Check the budget for MCP apps in the dashboard. | `mcp_apps_budget`, `mcp_apps_status`, `mcp_apps_diff` | `mcp_apps_budget` | 1 |
-| `c37` | Set a budget limit for the agent. | `budget_set`, `cost_attribution_set_budget`, `budget_report` | `budget_set`, `cost_attribution_set_budget` | 1 |
-| `c40` | zrzut ekranu strony oraz pobranie jej HTML | `browser_screenshot`, `web_fetch`, `browser_open` | `browser_screenshot`, `web_fetch` | 1 |
+| `c37` | Set a budget limit for the agent. | `budget_set`, `budget_report`, `budget_forecast` | `budget_set`, `cost_attribution_set_budget` | 1 |
+| `c40` | zrzut ekranu strony oraz pobranie jej HTML | `browser_screenshot`, `web_fetch`, `pages_delete` | `browser_screenshot`, `web_fetch` | 1 |
 | `c41` | historia uruchomień workflow nocnego | `workflow_runs`, `workflow_get`, `workflow_run` | `workflow_runs` | 1 |
-| `c49` | list of saved prompts | `prompt_list`, `dojo_template_list`, `prompt_save` | `prompt_list` | 1 |
+| `c49` | list of saved prompts | `prompt_list`, `dojo_template_list`, `prompt_render` | `prompt_list` | 1 |
 
 Misses:
 
-- `c04` (short, pl) "uruchom testy jednostkowe" rank none; predicted none; expected test_run
 - `c07` (short, pl) "utwórz nową gałąź" rank 2; predicted pr_create, git_branch, rag_ingest_text; expected git_branch
 - `c20` (sentence, pl) "Uruchom zapytanie SQL na bazie projektowej i zwróć wynik." rank 3; predicted db_execute, db_schema, db_query; expected db_query
-- `c25` (sentence, pl) "Utwórz kopię zapasową całego stanu agenta przed migracją." rank 3; predicted agent_create, agent_efficiency_checkpoint_cursor, snapshot_create; expected snapshot_create
-- `c27` (sentence, pl) "Pokaż wszystkie zadania z ich statusem i terminami." rank 2; predicted orchestrator_list_task_plans, task_list, agent_setup_list_profiles; expected task_list
-- `c43` (no_verb, pl) "raport kosztów agenta" rank 3; predicted cost_attribution_report, agent_executive_summary, budget_report; expected budget_report
+- `c43` (no_verb, pl) "raport kosztów agenta" rank none; predicted cost_attribution_report, agent_executive_summary, agent_efficiency_audit_report; expected budget_report
 - `c44` (no_verb, pl) "schemat bazy danych" rank 3; predicted db_list, db_query, db_schema; expected db_schema
-- `c52` (typo, pl) "uruchm testy jednostkowe" rank none; predicted none; expected test_run
-- `c54` (typo, pl) "zaplanuj codzienny raprot kosztów" rank none; predicted cost_attribution_report, budget_report, token_savings_report; expected cron_create
+- `c50` (no_verb, en) "screenshot of the login page" rank 3; predicted pages_deployments, web_fetch, browser_screenshot; expected browser_screenshot
+- `c54` (typo, pl) "zaplanuj codzienny raprot kosztów" rank 2; predicted cost_attribution_report, cron_create, cost_attribution_record; expected cron_create
 - `c73` (no_tool, pl) "sprawdź korki na drodze do pracy" rank none; predicted agent_state_sync_status, agent_state_sync_broadcast, agent_state_sync_session_reconcile; expected (no tool); confident match returned for an out-of-scope request
 - `c80` (no_tool, en) "find a cheap flight to Rome" rank none; predicted fs_grep, artifact_grep, tool_search; expected (no tool); confident match returned for an out-of-scope request
 
@@ -659,6 +663,8 @@ The data file is `console/scripts/agent-ux-control-queries.json`. The queries ar
 
 ## Blind control set 2 (60 queries, written before fixes for set 1) (60 frozen queries)
 
+Role: **tuning** (regression gate set).
+
 Queries: 60. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
 
 No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
@@ -669,30 +675,30 @@ Note: Second blind control set, written on 2026-12-16 before any ranking change 
 
 Control gate:
 
-| Metric | Threshold | Actual | Result |
-| --- | ---: | ---: | --- |
-| control set top-1 (60 blind queries) | >= 0.85 | 0.850 | PASS |
-| control set top-3 (60 blind queries) | >= 0.92 | 0.950 | PASS |
-| control set MRR (60 blind queries) | >= 0.85 | 0.892 | PASS |
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control2 top-1 (60 blind queries) | >= 0.85 | 0.883 | +0.033 | PASS |
+| control control2 top-3 (60 blind queries) | >= 0.92 | 0.950 | +0.030 | PASS |
+| control control2 MRR (60 blind queries) | >= 0.85 | 0.917 | +0.067 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 60 |
-| Top-1 | 0.850 |
+| Top-1 | 0.883 |
 | Top-3 | 0.950 |
-| MRR | 0.892 |
+| MRR | 0.917 |
 | No-tool accuracy | 11/12 |
-| Avg search tokens | 216 |
+| Avg search tokens | 209 |
 | Max search tokens | 306 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 12 | 0.750 | 0.833 | 0.794 |
-| `sentence` | 14 | 0.786 | 1.000 | 0.869 |
+| `short` | 12 | 0.833 | 0.917 | 0.878 |
+| `sentence` | 14 | 0.857 | 1.000 | 0.929 |
 | `no_verb` | 8 | 0.875 | 1.000 | 0.938 |
-| `typo` | 8 | 0.875 | 1.000 | 0.917 |
+| `typo` | 8 | 0.875 | 0.875 | 0.875 |
 | `mixed_language` | 6 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 12 | 0.917 | 0.917 | 0.917 |
 
@@ -700,7 +706,7 @@ By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `pl` | 28 | 0.786 | 0.964 | 0.851 |
+| `pl` | 28 | 0.857 | 0.964 | 0.905 |
 | `en` | 26 | 0.885 | 0.923 | 0.911 |
 | `mixed` | 6 | 1.000 | 1.000 | 1.000 |
 
@@ -708,13 +714,13 @@ By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 12 | 0.750 | 0.833 | 0.794 |
+| `short` | 12 | 0.833 | 0.917 | 0.878 |
 | `tricky` | 4 | 1.000 | 1.000 | 1.000 |
 | `sibling_pair` | 3 | 1.000 | 1.000 | 1.000 |
-| `sentence` | 14 | 0.786 | 1.000 | 0.869 |
+| `sentence` | 14 | 0.857 | 1.000 | 0.929 |
 | `cross_domain_name` | 1 | 1.000 | 1.000 | 1.000 |
 | `no_verb` | 8 | 0.875 | 1.000 | 0.938 |
-| `typo` | 8 | 0.875 | 1.000 | 0.917 |
+| `typo` | 8 | 0.875 | 0.875 | 0.875 |
 | `code_switching` | 6 | 1.000 | 1.000 | 1.000 |
 | `pl_en` | 3 | 1.000 | 1.000 | 1.000 |
 | `en_pl` | 2 | 1.000 | 1.000 | 1.000 |
@@ -725,21 +731,19 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 | ID | Query | Picked (top 3) | Acceptable | Rank |
 | --- | --- | --- | --- | ---: |
-| `d01` | zapisz hasło w sejfie | `secret_set`, `knowledge_vault_get`, `knowledge_vault_list` | `secret_set` | 1 |
+| `d01` | zapisz hasło w sejfie | `secret_set`, `secret_list`, `secret_remove` | `secret_set` | 1 |
 | `d05` | pokaż listę promptów | `prompt_list`, `dojo_template_list`, `prompt_render` | `prompt_list` | 1 |
-| `d06` | usuń stary prompt | `prompt_delete`, `prompt_render`, `dojo_template_list` | `prompt_delete` | 1 |
+| `d06` | usuń stary prompt | `prompt_delete`, `prompt_render`, `prompt_get` | `prompt_delete` | 1 |
 | `d19` | Przywróć poprzednią wersję skilla. | `skill_rollback`, `skill_versions`, `skill_demote` | `skill_rollback` | 1 |
 
 Misses:
 
 - `d02` (short, pl) "pokaż różnice w plikach" rank 3; predicted fs_list, fs_read, git_diff; expected git_diff
-- `d04` (short, pl) "uruchom testy integracyjne" rank none; predicted none; expected test_run
-- `d09` (short, en) "open new browser session" rank 5; predicted browser_session_close, browser_sessions_list, browser_open; expected browser_session_start
-- `d14` (sentence, pl) "Sprawdź, jakie testy zakończyły się błędem w ostatnim przebiegu." rank 3; predicted test_rerun_failed, test_run, test_failures; expected test_failures
-- `d16` (sentence, pl) "Zaplanuj automatyczne uruchamianie testów każdego dnia rano." rank 3; predicted dojo_schedule_create, dojo_schedule_run_now, cron_create; expected cron_create
+- `d09` (short, en) "open new browser session" rank 5; predicted browser_open, browser_session_close, browser_sessions_list; expected browser_session_start
+- `d16` (sentence, pl) "Zaplanuj automatyczne uruchamianie testów każdego dnia rano." rank 2; predicted dojo_schedule_create, cron_create, dojo_schedule_run_now; expected cron_create
 - `d18` (sentence, pl) "Odczytaj ostatnią notatkę przekazania od poprzedniego agenta." rank 2; predicted agent_get, handover_read, memory_get; expected handover_read
 - `d33` (no_verb, en) "trace of recent tool calls" rank 2; predicted trace_record, trace_query, trace_analyze; expected trace_query
-- `d38` (typo, pl) "wyswietl rapot kosztow" rank 3; predicted cost_attribution_report, token_savings_report, budget_report; expected budget_report
+- `d38` (typo, pl) "wyswietl rapot kosztow" rank none; predicted cost_attribution_report, token_savings_report, cost_attribution_record; expected budget_report
 - `d56` (no_tool, en) "show me the football scores" rank none; predicted ai_provider_list, agent_setup_list_profiles, orchestrator_list_task_plans; expected (no tool); confident match returned for an out-of-scope request
 
 Where the queries come from:
@@ -755,7 +759,7 @@ Where the queries come from:
 
 ### Queries in the blind control set
 
-The data file is `console/scripts/agent-ux-control-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+The data file is `console/scripts/agent-ux-control2-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
 
 | ID | Kind | Lang | Traits | Query | Expected |
 | --- | --- | --- | --- | --- | --- |
@@ -823,6 +827,8 @@ The data file is `console/scripts/agent-ux-control-queries.json`. The queries ar
 
 ## Blind control set 3 (40 queries, written before fixes for set 2) (40 frozen queries)
 
+Role: **tuning** (regression gate set).
+
 Queries: 40. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
 
 No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
@@ -833,20 +839,20 @@ Note: Third blind control set, written on 2026-12-16 before the first run on the
 
 Control gate:
 
-| Metric | Threshold | Actual | Result |
-| --- | ---: | ---: | --- |
-| control set top-1 (40 blind queries) | >= 0.85 | 0.850 | PASS |
-| control set top-3 (40 blind queries) | >= 0.92 | 0.925 | PASS |
-| control set MRR (40 blind queries) | >= 0.85 | 0.885 | PASS |
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control3 top-1 (40 blind queries) | >= 0.85 | 0.900 | +0.050 | PASS |
+| control control3 top-3 (40 blind queries) | >= 0.92 | 0.950 | +0.030 | PASS |
+| control control3 MRR (40 blind queries) | >= 0.85 | 0.927 | +0.077 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 40 |
-| Top-1 | 0.850 |
-| Top-3 | 0.925 |
-| MRR | 0.885 |
+| Top-1 | 0.900 |
+| Top-3 | 0.950 |
+| MRR | 0.927 |
 | No-tool accuracy | 5/6 |
-| Avg search tokens | 211 |
+| Avg search tokens | 200 |
 | Max search tokens | 293 |
 
 By kind:
@@ -854,8 +860,8 @@ By kind:
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
 | `short` | 10 | 0.900 | 1.000 | 0.933 |
-| `sentence` | 10 | 0.800 | 0.900 | 0.850 |
-| `no_verb` | 6 | 0.667 | 0.833 | 0.764 |
+| `sentence` | 10 | 1.000 | 1.000 | 1.000 |
+| `no_verb` | 6 | 0.667 | 0.833 | 0.792 |
 | `typo` | 4 | 1.000 | 1.000 | 1.000 |
 | `mixed_language` | 4 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 6 | 0.833 | 0.833 | 0.833 |
@@ -864,8 +870,8 @@ By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `pl` | 19 | 0.789 | 0.895 | 0.833 |
-| `en` | 17 | 0.882 | 0.941 | 0.917 |
+| `pl` | 19 | 0.895 | 0.947 | 0.912 |
+| `en` | 17 | 0.882 | 0.941 | 0.926 |
 | `mixed` | 4 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
@@ -873,8 +879,8 @@ By trait (a query can carry several tags):
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
 | `short` | 10 | 0.900 | 1.000 | 0.933 |
-| `sentence` | 10 | 0.800 | 0.900 | 0.850 |
-| `no_verb` | 6 | 0.667 | 0.833 | 0.764 |
+| `sentence` | 10 | 1.000 | 1.000 | 1.000 |
+| `no_verb` | 6 | 0.667 | 0.833 | 0.792 |
 | `typo` | 4 | 1.000 | 1.000 | 1.000 |
 | `code_switching` | 4 | 1.000 | 1.000 | 1.000 |
 | `pl_en` | 1 | 1.000 | 1.000 | 1.000 |
@@ -890,10 +896,8 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 Misses:
 
 - `e04` (short, pl) "pokaż tabele w bazie" rank 3; predicted db_list, db_query, db_schema; expected db_schema
-- `e12` (sentence, pl) "Pokaż wszystkie otwarte zadania i ich status." rank 2; predicted orchestrator_list_task_plans, task_list, agent_setup_list_profiles; expected task_list
-- `e13` (sentence, pl) "Sprawdź, które testy nie przeszły w ostatnim uruchomieniu." rank none; predicted none; expected test_failures
 - `e25` (no_verb, en) "current budget envelope" rank 4; predicted budget_set, budget_check, budget_report; expected budget_status
-- `e26` (no_verb, en) "last failed test run" rank 3; predicted test_run, test_rerun_failed, test_failures; expected test_failures
+- `e26` (no_verb, en) "last failed test run" rank 2; predicted test_run, test_failures, test_rerun_failed; expected test_failures
 - `e36` (no_tool, pl) "sprawdź cenę biletu do muzeum" rank none; predicted goal_verify, goal_log_progress, goal_resume_brief; expected (no tool); confident match returned for an out-of-scope request
 
 Where the queries come from:
@@ -909,7 +913,7 @@ Where the queries come from:
 
 ### Queries in the blind control set
 
-The data file is `console/scripts/agent-ux-control-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+The data file is `console/scripts/agent-ux-control3-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
 
 | ID | Kind | Lang | Traits | Query | Expected |
 | --- | --- | --- | --- | --- | --- |
@@ -955,6 +959,183 @@ The data file is `console/scripts/agent-ux-control-queries.json`. The queries ar
 | `e40` | no_tool | en | no_tool | order flowers for my mother | (no tool) |
 
 
+## First-time-user measurement set (60 queries, never tuned on, frozen before first run) (60 frozen queries)
+
+Role: **measurement** (measurement-only: never used for tuning, never blocks CI).
+
+Queries: 60. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+
+No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
+
+Frozen-set rule: The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.
+
+Note: First-time-user measurement set (60 queries, 10 each in EN, DE, ES, FR, UK and PL). Written from the perspective of someone who sees the 376-tool catalog for the first time and does not know tool names. It was frozen with a SHA-256 checksum before its first ranking run and is measurement-only: it is never used for tuning and must not be edited after the first run.
+
+Control gate:
+
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control4 top-1 (60 blind queries) | >= 0.85 | 0.433 | -0.417 | PONIŻEJ PROGU (pomiar) |
+| control control4 top-3 (60 blind queries) | >= 0.92 | 0.683 | -0.237 | PONIŻEJ PROGU (pomiar) |
+| control control4 MRR (60 blind queries) | >= 0.85 | 0.556 | -0.294 | PONIŻEJ PROGU (pomiar) |
+
+| Metric | Value |
+| --- | ---: |
+| Queries | 60 |
+| Top-1 | 0.433 |
+| Top-3 | 0.683 |
+| MRR | 0.556 |
+| No-tool accuracy | 4/6 |
+| Avg search tokens | 204 |
+| Max search tokens | 381 |
+
+By kind:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `new_user_short` | 23 | 0.391 | 0.609 | 0.511 |
+| `new_user_colloquial` | 31 | 0.419 | 0.742 | 0.567 |
+| `new_user_no_tool` | 6 | 0.667 | 0.667 | 0.667 |
+
+By language:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `en` | 10 | 0.000 | 0.700 | 0.317 |
+| `de` | 10 | 0.300 | 0.400 | 0.333 |
+| `es` | 10 | 0.300 | 0.700 | 0.483 |
+| `fr` | 10 | 0.600 | 0.800 | 0.725 |
+| `uk` | 10 | 0.800 | 0.800 | 0.800 |
+| `pl` | 10 | 0.600 | 0.700 | 0.675 |
+
+By trait (a query can carry several tags):
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `measurement` | 60 | 0.433 | 0.683 | 0.556 |
+| `colloquial` | 39 | 0.333 | 0.615 | 0.474 |
+| `typo` | 15 | 0.600 | 0.867 | 0.722 |
+| `no_tool` | 6 | 0.667 | 0.667 | 0.667 |
+
+Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
+
+| ID | Query | Picked (top 3) | Acceptable | Rank |
+| --- | --- | --- | --- | ---: |
+
+Misses:
+
+- `n01` (new_user_short, en) "remember the team meeting moved to Thursday" rank 2; predicted memory_get, memory_set, memory_list; expected memory_set
+- `n02` (new_user_colloquial, en) "what did I write down about the launch plan?" rank none; predicted planning_notebook, task_add, deploy_plan; expected memory_search, memory_list
+- `n03` (new_user_short, en) "what are my open tasks right now?" rank 2; predicted task_add, task_list, task_remove; expected task_list
+- `n04` (new_user_short, en) "add a taks to review the budget spreadsheet" rank 2; predicted budget_set, task_add, budget_forecast; expected task_add
+- `n05` (new_user_colloquial, en) "show me what chnaged in the repo today" rank 3; predicted git_log, git_branch, git_diff; expected git_diff
+- `n06` (new_user_colloquial, en) "the tests broke, which ones are failing?" rank 3; predicted test_detect, test_rerun_failed, test_failures; expected test_failures
+- `n07` (new_user_colloquial, en) "set up a reminder every morning at seven" rank 2; predicted memory_set, cron_create, dojo_schedule_create; expected cron_create
+- `n08` (new_user_short, en) "take a screensot of the pricing page" rank 2; predicted web_fetch, browser_screenshot, pages_delete; expected browser_screenshot
+- `n09` (new_user_colloquial, en) "grab the readable text from this link" rank none; predicted graph_link, graph_neighbors, knowledge_context; expected web_fetch
+- `n10` (new_user_no_tool, en) "find me a flight to Lisbon next week" rank none; predicted doc_to_markdown, fs_grep, knowledge_vault_search; expected (no tool); confident match returned for an out-of-scope request
+- `d01` (new_user_colloquial, de) "speichre kurz dass ich morgen zum kunden muss" rank none; predicted none; expected memory_set
+- `d02` (new_user_colloquial, de) "was hab ich in meinen notizen zum projekt geschrieben?" rank 3; predicted memory_get, memory_set, memory_list; expected memory_search, memory_list
+- `d04` (new_user_short, de) "leg ne neue aufgabe an budget prufen" rank none; predicted budget_check, budget_status, budget_report; expected task_add
+- `d05` (new_user_colloquial, de) "welche dateien haben sich zuletzt geandert?" rank none; predicted fs_edit, fs_grep, fs_list; expected git_diff
+- `d06` (new_user_colloquial, de) "warum ist der letzte testlauf rot?" rank none; predicted deploy_status, test_rerun_failed, git_log; expected test_failures
+- `d07` (new_user_short, de) "plan eine aufgabe jeden tag automatisch" rank none; predicted task_add, planning_notebook, orchestrator_list_task_plans; expected cron_create
+- `d09` (new_user_short, de) "mach davon ein bildschirmfoto" rank none; predicted none; expected browser_screenshot
+- `e01` (new_user_colloquial, es) "apunta en tu memoria que la reunion es el lunes" rank 2; predicted memory_get, memory_set, memory_list; expected memory_set
+- `e03` (new_user_short, es) "muestrame las tareas pendientes" rank 2; predicted task_add, task_list, task_remove; expected task_list
+- `e05` (new_user_colloquial, es) "que cambio en el repo hoy" rank 2; predicted git_log, git_diff, git_branch; expected git_diff
+- `e06` (new_user_colloquial, es) "se cayeron las pruebas, cuales fallaron" rank 3; predicted test_run, test_detect, test_failures; expected test_failures
+- `e07` (new_user_short, es) "programa un recordatorio cada manana" rank none; predicted none; expected cron_create
+- `e08` (new_user_short, es) "haz una captura de pantalla de esta pagina" rank none; predicted web_fetch, pages_delete, pages_deploy; expected browser_screenshot
+- `e10` (new_user_no_tool, es) "reserva una mesa para dos" rank none; predicted goal_get, goal_list, goal_create; expected (no tool); confident match returned for an out-of-scope request
+- `f01` (new_user_colloquial, fr) "retien dans ta memoire que je dois appeler Paul" rank 2; predicted memory_get, memory_set, memory_list; expected memory_set
+- `f06` (new_user_colloquial, fr) "les tests ont echoue, lesquels sont tombes?" rank 2; predicted test_detect, test_failures, test_run; expected test_failures
+- `f07` (new_user_colloquial, fr) "planifie un lancement auto tous les matins" rank none; predicted auto_compliance_auditor_scan, auto_compliance_auditor_status, auto_compliance_auditor_remediate; expected cron_create
+- `f08` (new_user_short, fr) "fais une capture d ecran de cette page" rank 4; predicted web_fetch, pages_status, pages_deployments; expected browser_screenshot
+- `u07` (new_user_short, uk) "заплануй автоматичний запуск щоранку" rank none; predicted none; expected cron_create
+- `u08` (new_user_short, uk) "зроби скрін цієї сторінки" rank none; predicted web_fetch, goal_get, goal_list; expected browser_screenshot
+- `p02` (new_user_colloquial, pl) "znajdz w moich notatkach cos o projekcie" rank none; predicted none; expected memory_search, memory_list
+- `p05` (new_user_colloquial, pl) "pokaz ostatnie zmiany w repo" rank 2; predicted git_log, git_diff, git_branch; expected git_diff
+- `p06` (new_user_colloquial, pl) "cos sie wysypalo ktore testy padly?" rank 4; predicted eval_suite_save, test_run, test_detect; expected test_failures
+- `p08` (new_user_short, pl) "ustaw przypomnienie codziennie rano" rank none; predicted none; expected cron_create
+
+Where the queries come from:
+
+| Kind | Origin |
+| --- | --- |
+| `new_user_colloquial` | Natural, colloquial request from a first-time user who does not know tool names. |
+| `new_user_typo` | The same perspective with a realistic spelling mistake, missing diacritic or missing apostrophe. |
+| `new_user_short` | Short request without a full sentence or with a noun phrase. |
+| `new_user_no_tool` | Everyday out-of-scope request from a first-time user; no covered tool should match. |
+
+### Queries in the blind control set
+
+The data file is `console/scripts/agent-ux-control4-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `n01` | new_user_short | en | measurement, colloquial | remember the team meeting moved to Thursday | `memory_set` |
+| `n02` | new_user_colloquial | en | measurement, colloquial | what did I write down about the launch plan? | `memory_search` |
+| `n03` | new_user_short | en | measurement, colloquial | what are my open tasks right now? | `task_list` |
+| `n04` | new_user_short | en | measurement, typo | add a taks to review the budget spreadsheet | `task_add` |
+| `n05` | new_user_colloquial | en | measurement, typo | show me what chnaged in the repo today | `git_diff` |
+| `n06` | new_user_colloquial | en | measurement, colloquial | the tests broke, which ones are failing? | `test_failures` |
+| `n07` | new_user_colloquial | en | measurement, colloquial | set up a reminder every morning at seven | `cron_create` |
+| `n08` | new_user_short | en | measurement, typo | take a screensot of the pricing page | `browser_screenshot` |
+| `n09` | new_user_colloquial | en | measurement, colloquial | grab the readable text from this link | `web_fetch` |
+| `n10` | new_user_no_tool | en | measurement, no_tool | find me a flight to Lisbon next week | (no tool) |
+| `d01` | new_user_colloquial | de | measurement, typo | speichre kurz dass ich morgen zum kunden muss | `memory_set` |
+| `d02` | new_user_colloquial | de | measurement, colloquial | was hab ich in meinen notizen zum projekt geschrieben? | `memory_search` |
+| `d03` | new_user_short | de | measurement, colloquial | zeig mir mal meine offnen aufgaben | `task_list` |
+| `d04` | new_user_short | de | measurement, colloquial | leg ne neue aufgabe an budget prufen | `task_add` |
+| `d05` | new_user_colloquial | de | measurement, colloquial | welche dateien haben sich zuletzt geandert? | `git_diff` |
+| `d06` | new_user_colloquial | de | measurement, colloquial | warum ist der letzte testlauf rot? | `test_failures` |
+| `d07` | new_user_short | de | measurement, colloquial | plan eine aufgabe jeden tag automatisch | `cron_create` |
+| `d08` | new_user_colloquial | de | measurement, colloquial | hol den inhalt dieser seite als text | `web_fetch` |
+| `d09` | new_user_short | de | measurement, colloquial | mach davon ein bildschirmfoto | `browser_screenshot` |
+| `d10` | new_user_no_tool | de | measurement, no_tool | bestell mir kaffee | (no tool) |
+| `e01` | new_user_colloquial | es | measurement, colloquial | apunta en tu memoria que la reunion es el lunes | `memory_set` |
+| `e02` | new_user_colloquial | es | measurement, colloquial | busca en mis notas lo del cliente | `memory_search` |
+| `e03` | new_user_short | es | measurement, colloquial | muestrame las tareas pendientes | `task_list` |
+| `e04` | new_user_short | es | measurement, typo | anade una tarea para revisar el contrato | `task_add` |
+| `e05` | new_user_colloquial | es | measurement, colloquial | que cambio en el repo hoy | `git_diff` |
+| `e06` | new_user_colloquial | es | measurement, colloquial | se cayeron las pruebas, cuales fallaron | `test_failures` |
+| `e07` | new_user_short | es | measurement, colloquial | programa un recordatorio cada manana | `cron_create` |
+| `e08` | new_user_short | es | measurement, typo | haz una captura de pantalla de esta pagina | `browser_screenshot` |
+| `e09` | new_user_colloquial | es | measurement, typo | pasame el texto de esa pagina web | `web_fetch` |
+| `e10` | new_user_no_tool | es | measurement, no_tool | reserva una mesa para dos | (no tool) |
+| `f01` | new_user_colloquial | fr | measurement, typo | retien dans ta memoire que je dois appeler Paul | `memory_set` |
+| `f02` | new_user_colloquial | fr | measurement, typo | cherche dans mes notes ce que jai ecrit sur le client | `memory_search` |
+| `f03` | new_user_short | fr | measurement, typo | montre moi mes taches en cours | `task_list` |
+| `f04` | new_user_short | fr | measurement, colloquial | ajoute une tache pour finir le rapport | `task_add` |
+| `f05` | new_user_colloquial | fr | measurement, colloquial | qu est ce qui a change dans le depot? | `git_diff` |
+| `f06` | new_user_colloquial | fr | measurement, colloquial | les tests ont echoue, lesquels sont tombes? | `test_failures` |
+| `f07` | new_user_colloquial | fr | measurement, colloquial | planifie un lancement auto tous les matins | `cron_create` |
+| `f08` | new_user_short | fr | measurement, colloquial | fais une capture d ecran de cette page | `browser_screenshot` |
+| `f09` | new_user_colloquial | fr | measurement, typo | donne moi le texte lisible de cette page | `web_fetch` |
+| `f10` | new_user_no_tool | fr | measurement, no_tool | commande un taxi pour 20h | (no tool) |
+| `u01` | new_user_colloquial | uk | measurement, typo | запиши в память що зустріч у пятницю | `memory_set` |
+| `u02` | new_user_colloquial | uk | measurement, colloquial | знайди в моїх нотатках про проект | `memory_search` |
+| `u03` | new_user_short | uk | measurement, colloquial | покажи мої відкриті завдання | `task_list` |
+| `u04` | new_user_short | uk | measurement, colloquial | додай завдання перевірити звіт | `task_add` |
+| `u05` | new_user_colloquial | uk | measurement, colloquial | які останні зміни в репозиторії | `git_diff` |
+| `u06` | new_user_colloquial | uk | measurement, colloquial | тести впали, покажи що зламалося | `test_failures` |
+| `u07` | new_user_short | uk | measurement, colloquial | заплануй автоматичний запуск щоранку | `cron_create` |
+| `u08` | new_user_short | uk | measurement, colloquial | зроби скрін цієї сторінки | `browser_screenshot` |
+| `u09` | new_user_colloquial | uk | measurement, typo | витягни текст із цієї сторінки | `web_fetch` |
+| `u10` | new_user_no_tool | uk | measurement, no_tool | замовити квитки в кіно | (no tool) |
+| `p01` | new_user_colloquial | pl | measurement, typo | zapsz notatke w pamieci ze jutro dzwonie do klienta | `memory_set` |
+| `p02` | new_user_colloquial | pl | measurement, colloquial | znajdz w moich notatkach cos o projekcie | `memory_search` |
+| `p03` | new_user_short | pl | measurement, colloquial | wypisz moje zadania na dzis | `task_list` |
+| `p04` | new_user_short | pl | measurement, colloquial | dodaj zadanie przygotowac raport kwartalny | `task_add` |
+| `p05` | new_user_colloquial | pl | measurement, colloquial | pokaz ostatnie zmiany w repo | `git_diff` |
+| `p06` | new_user_colloquial | pl | measurement, colloquial | cos sie wysypalo ktore testy padly? | `test_failures` |
+| `p07` | new_user_colloquial | pl | measurement, typo | pobiez tekst tej stronki | `web_fetch` |
+| `p08` | new_user_short | pl | measurement, colloquial | ustaw przypomnienie codziennie rano | `cron_create` |
+| `p09` | new_user_short | pl | measurement, colloquial | zrzut ekranu tej strony | `browser_screenshot` |
+| `p10` | new_user_no_tool | pl | measurement, no_tool | zamow pizze na obiad | (no tool) |
+
+
 ## Elicitation for R3 read tools
 
 Passed 6 of 5 required (five missing-parameter tools + fallback without capability).
@@ -989,22 +1170,22 @@ Source: existing `TraceStore` analysis via `GET /api/traces`. Total calls 65, er
 
 | Tool | Calls | Errors | Error rate | p50 ms | p95 ms | Throttled | Tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `tool_search` | 21 | 0 | 0.0% | 19 | 34 | 0 | 8967 |
-| `memory_get` | 16 | 4 | 25.0% | 3 | 12 | 0 | 1239 |
-| `fs_read` | 6 | 3 | 50.0% | 3 | 7 | 0 | 401 |
-| `memory_set` | 5 | 1 | 20.0% | 11 | 25 | 0 | 556 |
-| `memory_delete` | 3 | 1 | 33.3% | 4 | 6 | 0 | 150 |
-| `task_add` | 2 | 0 | 0.0% | 10 | 17 | 0 | 176 |
-| `memory_list` | 2 | 0 | 0.0% | 4 | 9 | 0 | 416 |
-| `pr_status` | 2 | 2 | 100.0% | 33 | 37 | 0 | 128 |
-| `goal_create` | 1 | 0 | 0.0% | 7 | 7 | 0 | 305 |
+| `tool_search` | 21 | 0 | 0.0% | 17 | 35 | 0 | 8530 |
+| `memory_get` | 16 | 4 | 25.0% | 2 | 9 | 0 | 1239 |
+| `fs_read` | 6 | 3 | 50.0% | 2 | 2 | 0 | 401 |
+| `memory_set` | 5 | 1 | 20.0% | 5 | 26 | 0 | 556 |
+| `memory_delete` | 3 | 1 | 33.3% | 3 | 5 | 0 | 152 |
+| `task_add` | 2 | 0 | 0.0% | 6 | 7 | 0 | 176 |
+| `memory_list` | 2 | 0 | 0.0% | 4 | 6 | 0 | 416 |
+| `pr_status` | 2 | 2 | 100.0% | 16 | 27 | 0 | 128 |
+| `goal_create` | 1 | 0 | 0.0% | 11 | 11 | 0 | 305 |
 | `goal_get` | 1 | 0 | 0.0% | 3 | 3 | 0 | 1 |
-| `handover_read` | 1 | 0 | 0.0% | 2 | 2 | 0 | 1 |
-| `skill_read` | 1 | 0 | 0.0% | 4 | 4 | 0 | 1 |
-| `task_list` | 1 | 0 | 0.0% | 4 | 4 | 0 | 111 |
+| `handover_read` | 1 | 0 | 0.0% | 3 | 3 | 0 | 1 |
+| `skill_read` | 1 | 0 | 0.0% | 2 | 2 | 0 | 1 |
+| `task_list` | 1 | 0 | 0.0% | 5 | 5 | 0 | 111 |
 | `goal_list` | 1 | 0 | 0.0% | 5 | 5 | 0 | 121 |
-| `agent_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 58 |
-| `memory_search` | 1 | 0 | 0.0% | 5 | 5 | 0 | 162 |
+| `agent_list` | 1 | 0 | 0.0% | 2 | 2 | 0 | 58 |
+| `memory_search` | 1 | 0 | 0.0% | 3 | 3 | 0 | 162 |
 
 ## Console "Ocena" section (UI)
 

@@ -1195,6 +1195,8 @@ function parseQuery(query: string): {
   intents: Set<string>
   primaryIntent: string | null
   negatedActions: Set<string>
+  asksAboutFailure: boolean
+  asksRerun: boolean
 } {
   const normalized = applyPhraseAliases(normalizeText(query))
   const terms: QueryTerm[] = []
@@ -1274,6 +1276,22 @@ function parseQuery(query: string): {
     }
   }
   const detected = detectQueryIntents(terms)
+  const asksAboutFailure = terms.some(
+    (term) =>
+      !term.negated &&
+      term.expansions.some((word) => FAILURE_WORDS.has(word) || FAILURE_WORDS.has(stem(word))),
+  )
+  const firstTerm = terms.find((term) => !term.negated)
+  const startsWithRun = Boolean(firstTerm && firstTerm.actionCanons.has('run'))
+  const asksRerun =
+    startsWithRun ||
+    terms.some(
+      (term) =>
+        !term.negated &&
+        (RERUN_WORDS.has(term.raw) ||
+          RERUN_WORDS.has(stem(term.raw)) ||
+          term.expansions.some((word) => RERUN_WORDS.has(word))),
+    )
   return {
     terms,
     normalized,
@@ -1281,6 +1299,8 @@ function parseQuery(query: string): {
     intents: detected.intents,
     primaryIntent: detected.primary,
     negatedActions: detected.negated,
+    asksAboutFailure,
+    asksRerun,
   }
 }
 
@@ -1303,6 +1323,7 @@ interface IndexedTool {
   groupTokens: Set<string>
   paramTokens: Set<string>
   allTokens: Set<string>
+  nameHeadTokens: Set<string>
   namePrefixTokens: Set<string>
   finalNameToken: string
   finalNameStem: string
@@ -1340,6 +1361,8 @@ function indexTool(entry: SearchableTool): IndexedTool {
       .slice(0, -1)
       .flatMap((token) => [token, stem(token)]),
   )
+  const head = partsWithoutVersion[0] ?? ''
+  const nameHeadTokens = new Set(head ? [head, stem(head)] : [])
   const { family, action } = toolFamilyAndAction(entry.name)
   return {
     entry,
@@ -1349,6 +1372,7 @@ function indexTool(entry: SearchableTool): IndexedTool {
     groupTokens,
     paramTokens,
     allTokens: new Set([...nameTokens, ...titleTokens, ...descTokens, ...groupTokens, ...paramTokens]),
+    nameHeadTokens,
     namePrefixTokens,
     finalNameToken,
     finalNameStem: stem(finalNameToken),
@@ -1399,6 +1423,7 @@ interface PreparedExpansion {
 interface PreparedTerm {
   negated: boolean
   actionOnly: boolean
+  actionCanons: Set<string>
   expansions: PreparedExpansion[]
 }
 
@@ -1406,12 +1431,15 @@ interface PreparedQuery {
   terms: PreparedTerm[]
   normalized: string
   primaryIntent: string | null
+  asksAboutFailure: boolean
+  asksRerun: boolean
 }
 
 function prepareTerms(terms: QueryTerm[], idf: Map<string, number>): PreparedTerm[] {
   return terms.map((term) => ({
     negated: term.negated,
     actionOnly: term.actionOnly,
+    actionCanons: term.actionCanons,
     expansions: term.expansions.map((expanded) => {
       const stemmed = stem(expanded)
       const isAction = actionCanonOfToken(expanded).size > 0
@@ -1467,6 +1495,23 @@ function getCatalogState(entries: SearchableTool[], groupFilter: string | null):
 const GENERIC_HISTORY_TERMS = new Set(
   'history historia historie historii recent ostatni ostatnie ostatniego ostatnich ostatnim ostatnia last latest'.split(' '),
 )
+// Action groups whose words are also domain nouns ("testy" = tests, "run
+// tests"). They rank as a command intent and as content when they match a tool
+// name or title, so a short request with no other domain word still finds the
+// test tools instead of returning no match.
+const DOMAIN_ACTION_CANONS = new Set(['test'])
+// Failure wording asks for a failure report unless the user explicitly asks to
+// rerun or repeat something. Read-only tools then beat destructive rerun/run
+// tools even when the query also mentions a test run.
+// i18n-data: failure and rerun vocabulary used only for query matching.
+const FAILURE_WORDS = new Set(
+  'fail failed failing failure failures error errors blad bladem bledem bledy bledow nieudane nieudany nieudanych nieudanego fehlgeschlagen fehler echoue echec errores fallo falla fallos'.split(' '),
+)
+const RERUN_WORDS = new Set(
+  'rerun reruns ponownie again retry retries powtorz powtorzyc wiederholen repetir reintentar encore'.split(' '),
+)
+// i18n-data-end
+const READ_ONLY_DESCRIPTION = /Side effects:\s*read-only/i
 
 function scoreTool(
   tool: IndexedTool,
@@ -1484,6 +1529,7 @@ function scoreTool(
     // A negated term is not a request for that thing ("nie listę", "nie
     // uruchamiaj", "a nie końcowe rozliczenie"), so it adds no score.
     if (term.negated) continue
+    const domainAction = term.actionOnly && [...term.actionCanons].some((canon) => DOMAIN_ACTION_CANONS.has(canon))
     let best = 0
     let groupMatch = false
     let contentMatchedHere = false
@@ -1511,13 +1557,16 @@ function scoreTool(
       const groupHit = tool.groupTokens.has(expanded) || tool.groupTokens.has(stemmed) ? 1 : 0
       if (groupHit > 0) groupMatch = true
       const nameMatch = tool.nameTokens.has(expanded) || tool.nameTokens.has(stemmed)
+      const headMatch = tool.nameHeadTokens.has(expanded) || tool.nameHeadTokens.has(stemmed)
       const genericHistory = GENERIC_HISTORY_TERMS.has(expanded) || GENERIC_HISTORY_TERMS.has(stemmed)
       const nameScore =
         nameMatch
           ? genericHistory
             ? 7
             : !isAction || isDeclaredAction || isPrefixAction
-              ? 16
+              ? headMatch && !isAction
+                ? 28
+                : 16
               : 0
           : 0
       const titleScore = tool.titleTokens.has(expanded) || tool.titleTokens.has(stemmed) ? (genericHistory ? 3.5 : 7) : 0
@@ -1526,7 +1575,7 @@ function scoreTool(
       const raw = Math.max(nameScore, titleScore, descScore, groupHit * 3.5, paramScore)
       // A parameter-only hit (raw 1) is a weak clue and must not alone make a
       // confident match; a name or title hit is a strong content signal.
-      if (raw >= 3.5 && !isAction && !term.actionOnly) {
+      if (raw >= 3.5 && ((!isAction && !term.actionOnly) || (domainAction && raw >= 7 && (nameScore > 0 || titleScore > 0 || descScore > 0)))) {
         contentMatchedHere = true
         if (raw >= 7) strongContentMatched = true
       }
@@ -1540,7 +1589,7 @@ function scoreTool(
       if (scaled > best) best = scaled
     }
     if (best > 0) {
-      if (term.actionOnly) {
+      if (term.actionOnly && !domainAction) {
         // Command words are scaffolding: repeated action synonyms ("utwórz
         // nowy", "find ...") must not multiply, and they never alone make a
         // confident content hit.
@@ -1680,6 +1729,8 @@ export function searchToolCatalog(
     normalized: query.normalized,
     primaryIntent: query.primaryIntent,
     terms: prepareTerms(query.terms, idf),
+    asksAboutFailure: query.asksAboutFailure,
+    asksRerun: query.asksRerun,
   }
   const compatible = query.primaryIntent ? (INTENT_COMPAT[query.primaryIntent] ?? new Set([query.primaryIntent])) : null
   const negatedOnly = new Set([...query.negatedActions].filter((value) => !query.intents.has(value)))
@@ -1688,7 +1739,15 @@ export function searchToolCatalog(
       const siblings = familyActions.get(tool.family)
       const familyMatchesIntent = Boolean(compatible && siblings && [...siblings].some((value) => compatible.has(value)))
       const base = scoreTool(tool, preparedQuery, { familyMatchesIntent, negatedOnly })
-      return { tool, ...base, score: base.score + (capabilityBoost.get(tool.entry.name) ?? 0) }
+      let score = base.score + (capabilityBoost.get(tool.entry.name) ?? 0)
+      // A failure question ("what failed", "last failed test run") looks for a
+      // report; destructive rerun/run tools must not win just because they share
+      // the words test/run, even with a capability-category boost. An explicit
+      // rerun/again request keeps the action bias.
+      if (query.asksAboutFailure && !query.asksRerun) {
+        score *= READ_ONLY_DESCRIPTION.test(tool.entry.description) ? 1.22 : 0.78
+      }
+      return { tool, ...base, score }
     })
     .filter((item) => item.score > 0)
   // A generic action alone ("zagraj", "ustaw", "wyślij") is not a match: if

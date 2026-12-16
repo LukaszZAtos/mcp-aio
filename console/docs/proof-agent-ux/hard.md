@@ -1,6 +1,6 @@
 # R8b hard human query report
 
-Generated: 2026-12-16T07:09:21.369Z
+Generated: 2026-12-16T09:00:14.085Z
 
 ## Hard human query set (R8b follow-up, 66 queries)
 
@@ -11,12 +11,12 @@ No-tool rule: For a no_tool query the correct answer is that no tool matches: to
 | Metric | Value |
 | --- | ---: |
 | Queries | 66 |
-| Top-1 | 0.939 |
+| Top-1 | 0.985 |
 | Top-3 | 1.000 |
-| MRR | 0.967 |
+| MRR | 0.990 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 242 |
-| Max search tokens | 345 |
+| Avg search tokens | 222 |
+| Max search tokens | 346 |
 
 ### Before and after ranking fixes
 
@@ -24,19 +24,19 @@ Before: Previous ranking on the rebased 375-tool snapshot, measured on this fina
 
 | Metric | Before | After |
 | --- | ---: | ---: |
-| Top-1 (x1) | 0.788 | 0.939 |
+| Top-1 (x1) | 0.788 | 0.985 |
 | Top-3 (x1) | 0.849 | 1.000 |
-| MRR (x1) | 0.816 | 0.967 |
+| MRR (x1) | 0.816 | 0.990 |
 | No-tool accuracy (x1) | 6/6 | 6/6 |
-| Top-1 (x1) | 0.788 | 0.939 |
+| Top-1 (x1) | 0.788 | 0.985 |
 | Top-3 (x1) | 0.849 | 1.000 |
-| MRR (x1) | 0.816 | 0.967 |
-| Top-1 (x3) | 0.621 | 0.924 |
+| MRR (x1) | 0.816 | 0.990 |
+| Top-1 (x3) | 0.621 | 0.970 |
 | Top-3 (x3) | 0.773 | 1.000 |
-| MRR (x3) | 0.702 | 0.957 |
-| Top-1 (x5) | 0.606 | 0.924 |
+| MRR (x3) | 0.702 | 0.982 |
+| Top-1 (x5) | 0.606 | 0.970 |
 | Top-3 (x5) | 0.758 | 1.000 |
-| MRR (x5) | 0.687 | 0.957 |
+| MRR (x5) | 0.687 | 0.982 |
 
 Where the queries come from:
 
@@ -52,9 +52,9 @@ By kind:
 
 | Kind | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `paraphrase` | 12 | 0.833 | 1.000 | 0.903 |
+| `paraphrase` | 12 | 0.917 | 1.000 | 0.944 |
 | `sibling` | 8 | 1.000 | 1.000 | 1.000 |
-| `multilingual` | 26 | 0.923 | 1.000 | 0.962 |
+| `multilingual` | 26 | 1.000 | 1.000 | 1.000 |
 | `goal` | 14 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
@@ -63,12 +63,12 @@ By language:
 | Lang | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
 | en | 17 | 1.000 | 1.000 | 1.000 |
-| pl | 26 | 0.923 | 1.000 | 0.955 |
+| pl | 26 | 0.962 | 1.000 | 0.974 |
 | de | 3 | 1.000 | 1.000 | 1.000 |
 | fr | 2 | 1.000 | 1.000 | 1.000 |
 | es | 3 | 1.000 | 1.000 | 1.000 |
-| uk | 3 | 0.667 | 1.000 | 0.833 |
-| it | 3 | 0.667 | 1.000 | 0.833 |
+| uk | 3 | 1.000 | 1.000 | 1.000 |
+| it | 3 | 1.000 | 1.000 | 1.000 |
 | pt | 3 | 1.000 | 1.000 | 1.000 |
 | nl | 3 | 1.000 | 1.000 | 1.000 |
 | cs | 3 | 1.000 | 1.000 | 1.000 |
@@ -82,10 +82,7 @@ By trait (a query can carry both tags):
 
 Misses:
 
-- `paraphrase-pl-exams-failed` (paraphrase, pl) "Co się nie udało w ostatnim przebiegu sprawdzianów?" rank 2; predicted test_rerun_failed, test_failures, agent_health_guardian_scan; expected test_failures
 - `paraphrase-pl-db-tables` (paraphrase, pl) "Jakie tabele i kolumny ma lokalna baza danych?" rank 3; predicted db_list, db_query, db_schema; expected db_schema
-- `multi-uk-failed-tests` (multilingual, uk) "перевір, які тести впали останнього разу" rank 2; predicted test_rerun_failed, test_failures, test_run; expected test_failures
-- `multi-it-failed-tests` (multilingual, it) "quali test sono falliti nell'ultima esecuzione?" rank 2; predicted test_rerun_failed, test_failures, test_run; expected test_failures
 
 ### Queries in the hard set
 
@@ -164,6 +161,6 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 376 | 0.939 | 1.000 | 0.967 | 6/6 | 242 |
-| x3 | 1128 | 0.924 | 1.000 | 0.957 | 6/6 | 229 |
-| x5 | 1880 | 0.924 | 1.000 | 0.957 | 6/6 | 228 |
+| x1 | 376 | 0.985 | 1.000 | 0.990 | 6/6 | 222 |
+| x3 | 1128 | 0.970 | 1.000 | 0.982 | 6/6 | 220 |
+| x5 | 1880 | 0.970 | 1.000 | 0.982 | 6/6 | 218 |

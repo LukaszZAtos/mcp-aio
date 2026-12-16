@@ -1,6 +1,11 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
 import { searchToolCatalog, type SearchableTool } from '../../agent-env-mcp-server/src/tools/tool-search.js'
+
+/** A passing set with any metric margin below this value is reported as "na granicy" (warning, not a failure). */
+export const CONTROL_NEAR_BOUNDARY_MARGIN = 0.03
+export type ControlSetRole = 'tuning' | 'measurement'
 
 export interface ControlQuery {
   id: string
@@ -86,7 +91,11 @@ export interface ControlThresholdRow {
   metric: string
   threshold: string
   actual: string
+  actualValue: number
+  thresholdValue: number
+  margin: number
   ok: boolean
+  nearBoundary: boolean
 }
 
 function estimateTokens(text: string): number {
@@ -256,26 +265,36 @@ export function controlThresholdRows(
   setId?: string,
 ): ControlThresholdRow[] {
   const prefix = setId ? `control ${setId}` : 'control set'
+  const row = (label: string, actualValue: number, thresholdValue: number): ControlThresholdRow => {
+    const margin = round(actualValue - thresholdValue, 4)
+    const ok = margin >= 0
+    return {
+      metric: `${prefix} ${label} (${metrics.total} blind queries)`,
+      threshold: `>= ${thresholdValue}`,
+      actual: actualValue.toFixed(3),
+      actualValue,
+      thresholdValue,
+      margin,
+      ok,
+      nearBoundary: ok && margin < CONTROL_NEAR_BOUNDARY_MARGIN,
+    }
+  }
   return [
-    {
-      metric: `${prefix} top-1 (${metrics.total} blind queries)`,
-      threshold: `>= ${thresholds.controlTop1Min}`,
-      actual: metrics.top1.toFixed(3),
-      ok: metrics.top1 >= thresholds.controlTop1Min,
-    },
-    {
-      metric: `${prefix} top-3 (${metrics.total} blind queries)`,
-      threshold: `>= ${thresholds.controlTop3Min}`,
-      actual: metrics.top3.toFixed(3),
-      ok: metrics.top3 >= thresholds.controlTop3Min,
-    },
-    {
-      metric: `${prefix} MRR (${metrics.total} blind queries)`,
-      threshold: `>= ${thresholds.controlMrrMin}`,
-      actual: metrics.mrr.toFixed(3),
-      ok: metrics.mrr >= thresholds.controlMrrMin,
-    },
+    row('top-1', metrics.top1, thresholds.controlTop1Min),
+    row('top-3', metrics.top3, thresholds.controlTop3Min),
+    row('MRR', metrics.mrr, thresholds.controlMrrMin),
   ]
+}
+
+export async function verifyControlFileChecksum(filePath: string, expectedSha256?: string): Promise<string> {
+  const bytes = await readFile(filePath)
+  const actual = createHash('sha256').update(bytes).digest('hex')
+  if (!expectedSha256) return actual
+  const expected = expectedSha256.trim().toLowerCase()
+  if (actual !== expected) {
+    throw new Error(`Control query checksum mismatch for ${filePath}: expected ${expected}, got ${actual}`)
+  }
+  return actual
 }
 
 function bucketTable(title: string, buckets: Record<string, ControlBucket>): string[] {
@@ -291,15 +310,30 @@ function bucketTable(title: string, buckets: Record<string, ControlBucket>): str
   ]
 }
 
+function rowResult(row: ControlThresholdRow, role: ControlSetRole): string {
+  if (role === 'measurement') {
+    if (!row.ok) return 'PONIŻEJ PROGU (pomiar)'
+    return row.nearBoundary ? 'PASS — na granicy (pomiar)' : 'PASS (pomiar)'
+  }
+  if (!row.ok) return 'FAIL'
+  return row.nearBoundary ? 'PASS — na granicy' : 'PASS'
+}
+
 export function markdownControlReport(
   report: ControlReport,
   heading = 'Blind control query set',
   thresholds?: ControlThresholds,
+  setId?: string,
+  role: ControlSetRole = 'tuning',
+  dataFile = 'scripts/agent-ux-control-queries.json',
 ): string[] {
   const metrics = report.metrics
-  const rows = thresholds ? controlThresholdRows(metrics, thresholds) : []
+  const rows = thresholds ? controlThresholdRows(metrics, thresholds, setId) : []
+  const nearRows = rows.filter((row) => row.nearBoundary)
   const lines = [
     `## ${heading}`,
+    '',
+    `Role: **${role}**${role === 'measurement' ? ' (measurement-only: never used for tuning, never blocks CI)' : ' (regression gate set)'}.`,
     '',
     `Queries: ${report.queries}. ${report.formulas}`,
     '',
@@ -313,10 +347,21 @@ export function markdownControlReport(
       ? [
           'Control gate:',
           '',
-          '| Metric | Threshold | Actual | Result |',
-          '| --- | ---: | ---: | --- |',
-          ...rows.map((row) => `| ${row.metric} | ${row.threshold} | ${row.actual} | ${row.ok ? 'PASS' : 'FAIL'} |`),
+          '| Metric | Threshold | Actual | Margin | Result |',
+          '| --- | ---: | ---: | ---: | --- |',
+          ...rows.map(
+            (row) =>
+              `| ${row.metric} | ${row.threshold} | ${row.actual} | ${row.margin >= 0 ? '+' : ''}${row.margin.toFixed(3)} | ${rowResult(row, role)} |`,
+          ),
           '',
+          ...(nearRows.length > 0
+            ? [
+                `Na granicy (zapas < ${CONTROL_NEAR_BOUNDARY_MARGIN}): ${nearRows
+                  .map((row) => `${row.metric} — zapas +${row.margin.toFixed(3)} (wynik ${row.actual}, próg ${row.threshold})`)
+                  .join('; ')}.`,
+                '',
+              ]
+            : []),
         ]
       : []),
     '| Metric | Value |',
@@ -362,7 +407,7 @@ export function markdownControlReport(
       : []),
     '### Queries in the blind control set',
     '',
-    'The data file is `console/scripts/agent-ux-control-queries.json`. The queries are frozen after the first run; add a new set to test new wording.',
+    `The data file is \`console/${dataFile}\`. The queries are frozen after the first run; add a new set to test new wording.`,
     '',
     '| ID | Kind | Lang | Traits | Query | Expected |',
     '| --- | --- | --- | --- | --- | --- |',
