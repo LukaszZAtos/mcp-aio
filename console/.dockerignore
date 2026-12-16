@@ -12,4 +12,5 @@ docs/proof-agent-ux/*
 !docs/proof-agent-ux/eval.json
 scripts/*
 !scripts/build-server.mts
+!scripts/generate-tool-catalog.mts
 coverage
