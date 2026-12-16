@@ -2522,6 +2522,20 @@ export async function createMcpAioApp(
         const evalRes = await stores.policies.evaluateToolCall(t.name, {})
         policyMap.set(t.name, { action: evalRes.action, riskLevel: evalRes.riskLevel })
       }
+      // The console search shows which client profiles carry a tool, next to
+      // its group, so the registry stays the one source of truth for both.
+      const profileSelections = MCP_CLIENT_PROFILES.map((profile) => ({
+        id: profile.id,
+        resolved: resolveMcpProfileSelection({ profile: profile.id }),
+      }))
+      const profilesForTool = (name: string, group: string): string[] =>
+        profileSelections
+          .filter(({ resolved }) => {
+            if (!resolved.isFiltered) return true
+            const included = resolved.effectiveGroups.includes(group) || resolved.allowedExtraTools.includes(name)
+            return included && !resolved.excludedTools.includes(name)
+          })
+          .map(({ id }) => id)
       sendRedactedJson(res, 200, {
         groups: TOOL_GROUPS,
         bridgeNativeToolsCount: tools.filter((t) => t.name.startsWith('bridge_')).length,
@@ -2531,13 +2545,15 @@ export async function createMcpAioApp(
           const descText = t.description ?? ''
           const schemaText = t.inputSchema ? JSON.stringify(t.inputSchema) : '{}'
           const estimatedSchemaTokens = Math.max(24, Math.ceil((descText.length + schemaText.length) / 4))
+          const group = toolGroupByName.get(t.name) ?? 'system'
           return {
             name: t.name,
             title: t.title ?? t.name,
             // Roadmap P8: the catalogue shows the group glyph and the title the
             // tool advertises, so the console reads the same fields a client does.
             icons: (t as { icons?: unknown }).icons ?? [],
-            group: toolGroupByName.get(t.name) ?? 'system',
+            group,
+            profiles: profilesForTool(t.name, group),
             description: descText,
             originalDescription: healedDoc?.originalDescription ?? null,
             isHealed: Boolean(healedDoc),

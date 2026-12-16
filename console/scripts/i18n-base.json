@@ -1540,21 +1540,6 @@
     "en": "Vault"
   },
   {
-    "key": "palette.title",
-    "pl": "Paleta poleceń",
-    "en": "Command palette"
-  },
-  {
-    "key": "palette.placeholder",
-    "pl": "Szukaj trasy lub nazwy",
-    "en": "Search a route or a name"
-  },
-  {
-    "key": "palette.noMatch",
-    "pl": "Żadna trasa nie pasuje do tej nazwy",
-    "en": "No route matches that name"
-  },
-  {
     "key": "palette.keysTitle",
     "pl": "Skróty klawiszowe",
     "en": "Keyboard shortcuts"
@@ -3203,5 +3188,85 @@
     "key": "audit.details.trace",
     "pl": "Identyfikator śladu",
     "en": "Trace id"
+  },
+  {
+    "key": "palette.dialogTitle",
+    "pl": "Wyszukiwarka konsoli",
+    "en": "Console search"
+  },
+  {
+    "key": "palette.searchPlaceholder",
+    "pl": "Szukaj trasy, narzędzia lub wywołania…",
+    "en": "Search routes, tools or calls…"
+  },
+  {
+    "key": "palette.group.routes",
+    "pl": "Trasy",
+    "en": "Routes"
+  },
+  {
+    "key": "palette.group.tools",
+    "pl": "Narzędzia z rejestru",
+    "en": "Tools in the registry"
+  },
+  {
+    "key": "palette.group.calls",
+    "pl": "Ostatnie wywołania",
+    "en": "Recent calls"
+  },
+  {
+    "key": "palette.sourceLabel",
+    "pl": "Źródło: {source}",
+    "en": "Source: {source}"
+  },
+  {
+    "key": "palette.noResults",
+    "pl": "Nic nie znaleziono dla „{query}”.",
+    "en": "Nothing found for \"{query}\"."
+  },
+  {
+    "key": "palette.suggestions",
+    "pl": "Najbliższe trasy:",
+    "en": "Nearest routes:"
+  },
+  {
+    "key": "palette.keyboardHint",
+    "pl": "Strzałki wybierają, Enter otwiera, Esc zamyka",
+    "en": "Arrows choose, Enter opens, Esc closes"
+  },
+  {
+    "key": "palette.loadingTools",
+    "pl": "Wczytywanie narzędzi…",
+    "en": "Loading tools…"
+  },
+  {
+    "key": "palette.loadingCalls",
+    "pl": "Wczytywanie wywołań…",
+    "en": "Loading calls…"
+  },
+  {
+    "key": "palette.toolsUnavailable",
+    "pl": "Nie udało się wczytać rejestru narzędzi.",
+    "en": "Could not load the tool registry."
+  },
+  {
+    "key": "palette.callsUnavailable",
+    "pl": "Nie udało się wczytać dziennika wywołań.",
+    "en": "Could not load the call log."
+  },
+  {
+    "key": "palette.more",
+    "pl": "Jeszcze {count} — wpisz, aby zawęzić",
+    "en": "{count} more — type to narrow"
+  },
+  {
+    "key": "palette.profiles",
+    "pl": "Profile: {profiles}",
+    "en": "Profiles: {profiles}"
+  },
+  {
+    "key": "palette.resultsCount",
+    "pl": "Wyniki: {count}",
+    "en": "Results: {count}"
   }
 ]

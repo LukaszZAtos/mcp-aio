@@ -1,0 +1,18 @@
+{
+  "palette.dialogTitle": "Búsqueda de la consola",
+  "palette.searchPlaceholder": "Busca una ruta, herramienta o llamada…",
+  "palette.group.routes": "Rutas",
+  "palette.group.tools": "Herramientas del registro",
+  "palette.group.calls": "Llamadas recientes",
+  "palette.sourceLabel": "Fuente: {source}",
+  "palette.noResults": "No se encontró nada para «{query}».",
+  "palette.suggestions": "Rutas más cercanas:",
+  "palette.keyboardHint": "Flechas eligen, Enter abre, Esc cierra",
+  "palette.loadingTools": "Cargando herramientas…",
+  "palette.loadingCalls": "Cargando llamadas…",
+  "palette.toolsUnavailable": "No se pudo cargar el registro de herramientas.",
+  "palette.callsUnavailable": "No se pudo cargar el registro de llamadas.",
+  "palette.more": "{count} más — escribe para acotar",
+  "palette.profiles": "Perfiles: {profiles}",
+  "palette.resultsCount": "Resultados: {count}"
+}

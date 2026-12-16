@@ -1053,6 +1053,8 @@ export interface CatalogToolItem {
   annotations?: Record<string, unknown> | null
   policy?: { action: PolicyAction; riskLevel: RiskLevel }
   isBridgedNative?: boolean
+  /** Client profiles that include this tool; the palette shows them next to the group. */
+  profiles?: string[]
   stats?: {
     calls: number
     errors: number

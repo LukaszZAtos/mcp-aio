@@ -1,0 +1,18 @@
+{
+  "palette.dialogTitle": "Пошук у консолі",
+  "palette.searchPlaceholder": "Пошук маршруту, інструменту або виклику…",
+  "palette.group.routes": "Маршрути",
+  "palette.group.tools": "Інструменти з реєстру",
+  "palette.group.calls": "Останні виклики",
+  "palette.sourceLabel": "Джерело: {source}",
+  "palette.noResults": "Нічого не знайдено для «{query}».",
+  "palette.suggestions": "Найближчі маршрути:",
+  "palette.keyboardHint": "Стрілки вибирають, Enter відкриває, Esc закриває",
+  "palette.loadingTools": "Завантаження інструментів…",
+  "palette.loadingCalls": "Завантаження викликів…",
+  "palette.toolsUnavailable": "Не вдалося завантажити реєстр інструментів.",
+  "palette.callsUnavailable": "Не вдалося завантажити журнал викликів.",
+  "palette.more": "Ще {count} — введіть, щоб звузити",
+  "palette.profiles": "Профілі: {profiles}",
+  "palette.resultsCount": "Результати: {count}"
+}

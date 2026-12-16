@@ -47,6 +47,8 @@ import { applyLang, langLabel, readLang, saveLang, setLang, t, type CatalogKey, 
 import { applyTheme, readTheme, saveTheme, type ThemeId, themeName } from './lib/theme'
 import { ViewSearchProvider } from './lib/view-state'
 import { composeViewUrl, parseViewUrl } from './lib/view-url'
+import { resolvePaletteTarget, type PaletteCall, type PaletteOption, type PaletteTool } from './lib/palette-search'
+import { usePaletteShortcut } from './lib/use-palette-shortcut'
 
 import { AuthGate } from './components/AuthGate'
 import {
@@ -332,6 +334,18 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteKeys, setPaletteKeys] = useState(false)
+  const [paletteTools, setPaletteTools] = useState<PaletteTool[]>([])
+  const [paletteCalls, setPaletteCalls] = useState<PaletteCall[]>([])
+  const [paletteToolsLoading, setPaletteToolsLoading] = useState(false)
+  const [paletteCallsLoading, setPaletteCallsLoading] = useState(false)
+  const [paletteToolsError, setPaletteToolsError] = useState(false)
+  const [paletteCallsError, setPaletteCallsError] = useState(false)
+  const paletteSourcesLoadedRef = useRef(false)
+
+  usePaletteShortcut(() => {
+    setPaletteKeys(false)
+    setPaletteOpen((open) => !open)
+  })
   // `g` waits for the next key, the way a vim user expects.
   const goPendingRef = useRef(false)
 
@@ -450,12 +464,6 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       const typing = target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setPaletteKeys(false)
-        setPaletteOpen((open) => !open)
-        return
-      }
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === '?') {
         e.preventDefault()
@@ -523,6 +531,78 @@ export default function App() {
       setOverviewLoading(false)
     }
   }, [session])
+
+  const loadPaletteSources = useCallback(async () => {
+    if (!session || paletteSourcesLoadedRef.current) return
+    paletteSourcesLoadedRef.current = true
+    setPaletteToolsLoading(true)
+    setPaletteCallsLoading(true)
+    const toolsRequest = apiRequest<unknown>('/api/tools/catalog')
+      .then((raw) => {
+        const list = Array.isArray((raw as { tools?: unknown })?.tools)
+          ? ((raw as { tools: unknown[] }).tools ?? [])
+          : []
+        const mapped: PaletteTool[] = []
+        for (const entry of list) {
+          if (!entry || typeof entry !== 'object') continue
+          const item = entry as { name?: unknown; title?: unknown; group?: unknown; profiles?: unknown }
+          if (typeof item.name !== 'string' || !item.name) continue
+          mapped.push({
+            name: item.name,
+            title: typeof item.title === 'string' ? item.title : undefined,
+            group: typeof item.group === 'string' && item.group ? item.group : 'system',
+            profiles: Array.isArray(item.profiles)
+              ? item.profiles.filter((value): value is string => typeof value === 'string')
+              : [],
+          })
+        }
+        setPaletteTools(mapped)
+        setPaletteToolsError(false)
+      })
+      .catch(() => {
+        paletteSourcesLoadedRef.current = false
+        setPaletteToolsError(true)
+      })
+      .finally(() => setPaletteToolsLoading(false))
+    const callsRequest = apiRequest<unknown>('/api/audit?range=day&limit=10')
+      .then((raw) => {
+        const list = Array.isArray((raw as { items?: unknown })?.items)
+          ? ((raw as { items: unknown[] }).items ?? [])
+          : []
+        const mapped: PaletteCall[] = []
+        for (const entry of list) {
+          if (!entry || typeof entry !== 'object') continue
+          const item = entry as { id?: unknown; tool?: unknown; ts?: unknown; sessionId?: unknown }
+          if (typeof item.id !== 'string' || !item.id || typeof item.tool !== 'string') continue
+          mapped.push({
+            id: item.id,
+            tool: item.tool,
+            ts: typeof item.ts === 'string' ? item.ts : '',
+            sessionId: typeof item.sessionId === 'string' ? item.sessionId : undefined,
+          })
+        }
+        setPaletteCalls(mapped)
+        setPaletteCallsError(false)
+      })
+      .catch(() => {
+        paletteSourcesLoadedRef.current = false
+        setPaletteCallsError(true)
+      })
+      .finally(() => setPaletteCallsLoading(false))
+    await Promise.all([toolsRequest, callsRequest])
+  }, [session])
+
+  useEffect(() => {
+    if (!session) {
+      paletteSourcesLoadedRef.current = false
+      return
+    }
+    void loadPaletteSources()
+  }, [session, loadPaletteSources])
+
+  useEffect(() => {
+    if (paletteOpen && session) void loadPaletteSources()
+  }, [paletteOpen, session, loadPaletteSources])
 
   // Real-time SSE connection with one-time ticket
   useEffect(() => {
@@ -934,7 +1014,11 @@ export default function App() {
           )}
           {section === 'prompts' && <PromptsProcessesView refreshSignal={refreshSignal} />}
           {section === 'mcp-catalog' && (
-            <McpCatalogBridgeView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+            <McpCatalogBridgeView
+              refreshSignal={refreshSignal}
+              onNavigate={handleNavigate}
+              initialToolName={selectedEntityId}
+            />
           )}
           {section === 'mcp-fleet' && (
             <McpFleetOverviewView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
@@ -996,7 +1080,9 @@ export default function App() {
           {section === 'call-health' && <CallHealthView refreshSignal={refreshSignal} />}
           {section === 'costs' && <CostsView refreshSignal={refreshSignal} />}
           {section === 'skills' && <SkillsGateView refreshSignal={refreshSignal} />}
-          {section === 'audit' && <AuditView refreshSignal={refreshSignal} />}
+          {section === 'audit' && (
+            <AuditView refreshSignal={refreshSignal} initialEntryId={selectedEntityId} />
+          )}
           {section === 'health' && (
             <AgentHealthView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
@@ -1078,14 +1164,21 @@ export default function App() {
         <CommandPalette
           open={paletteOpen}
           showKeys={paletteKeys}
-          items={NAV_ITEMS.map((item) => ({
+          routes={NAV_ITEMS.map((item) => ({
             id: item.id,
             label: t(item.labelKey),
             short: t(`navShort.${item.id}` as CatalogKey),
           }))}
-          onSelect={(id) => {
+          tools={paletteTools}
+          calls={paletteCalls}
+          toolsLoading={paletteToolsLoading}
+          callsLoading={paletteCallsLoading}
+          toolsError={paletteToolsError}
+          callsError={paletteCallsError}
+          onSelect={(option: PaletteOption) => {
             setPaletteOpen(false)
-            handleNavigate(id as NavSection)
+            const target = resolvePaletteTarget(option)
+            handleNavigate(target.view as NavSection, target.entityId)
           }}
           onClose={() => setPaletteOpen(false)}
         />

@@ -1,0 +1,18 @@
+{
+  "palette.dialogTitle": "Konsolensuche",
+  "palette.searchPlaceholder": "Route, Werkzeug oder Aufruf suchen…",
+  "palette.group.routes": "Routen",
+  "palette.group.tools": "Werkzeuge im Register",
+  "palette.group.calls": "Letzte Aufrufe",
+  "palette.sourceLabel": "Quelle: {source}",
+  "palette.noResults": "Nichts gefunden für „{query}“.",
+  "palette.suggestions": "Nächstgelegene Routen:",
+  "palette.keyboardHint": "Pfeiltasten wählen, Enter öffnet, Esc schließt",
+  "palette.loadingTools": "Werkzeuge werden geladen…",
+  "palette.loadingCalls": "Aufrufe werden geladen…",
+  "palette.toolsUnavailable": "Das Werkzeugregister konnte nicht geladen werden.",
+  "palette.callsUnavailable": "Das Aufrufprotokoll konnte nicht geladen werden.",
+  "palette.more": "Noch {count} — zum Eingrenzen tippen",
+  "palette.profiles": "Profile: {profiles}",
+  "palette.resultsCount": "Ergebnisse: {count}"
+}

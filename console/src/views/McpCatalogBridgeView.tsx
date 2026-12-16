@@ -52,6 +52,8 @@ import type {
 interface McpCatalogBridgeViewProps {
   refreshSignal: number
   onNavigate: (section: NavSection, entityId?: string) => void
+  /** Tool chosen in the console search; opens its details on arrival. */
+  initialToolName?: string | null
 }
 
 interface CatalogResponse {
@@ -134,7 +136,11 @@ function extractUriTemplateParams(uriTemplate: string): string[] {
   return params
 }
 
-export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBridgeViewProps) {
+export function McpCatalogBridgeView({
+  refreshSignal,
+  onNavigate,
+  initialToolName,
+}: McpCatalogBridgeViewProps) {
   // The open tab lives in `?tab=`; a click replaces the URL, so Back stays on
   // the route rather than walking through tabs.
   const [tab, setTab] = useUrlTab<McpCatalogTabId>(ROUTE_TABS['mcp-catalog'], 'catalog')
@@ -315,6 +321,17 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
   useEffect(() => {
     void loadCatalog()
   }, [loadCatalog, refreshSignal])
+
+  useEffect(() => {
+    if (!initialToolName) return
+    setSelectedToolName(initialToolName)
+    setTab('catalog')
+    setSearch('')
+    setGroupFilter('all')
+    setPolicyFilter('all')
+    setSortBy('name')
+    setOnlyUsedTools(false)
+  }, [initialToolName, setSearch, setTab])
 
   useEffect(() => {
     if (tab === 'resources' && resources.length === 0 && prompts.length === 0) {

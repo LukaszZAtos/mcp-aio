@@ -1,0 +1,18 @@
+{
+  "palette.dialogTitle": "Recherche de la console",
+  "palette.searchPlaceholder": "Rechercher une route, un outil ou un appel…",
+  "palette.group.routes": "Rubriques",
+  "palette.group.tools": "Outils du registre",
+  "palette.group.calls": "Appels récents",
+  "palette.sourceLabel": "Source : {source}",
+  "palette.noResults": "Aucun résultat pour « {query} ».",
+  "palette.suggestions": "Rubriques les plus proches :",
+  "palette.keyboardHint": "Flèches pour choisir, Entrée pour ouvrir, Échap pour fermer",
+  "palette.loadingTools": "Chargement des outils…",
+  "palette.loadingCalls": "Chargement des appels…",
+  "palette.toolsUnavailable": "Impossible de charger le registre des outils.",
+  "palette.callsUnavailable": "Impossible de charger le journal des appels.",
+  "palette.more": "Encore {count} — saisissez pour affiner",
+  "palette.profiles": "Profils : {profiles}",
+  "palette.resultsCount": "Résultats : {count}"
+}

@@ -1,54 +1,109 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { t } from '../lib/i18n'
-
-export interface PaletteItem {
-  id: string
-  label: string
-  short: string
-}
+import { t, tr } from '../lib/i18n'
+import {
+  buildPaletteResults,
+  type PaletteCall,
+  type PaletteGroup,
+  type PaletteOption,
+  type PaletteRoute,
+  type PaletteSource,
+  type PaletteTool,
+} from '../lib/palette-search'
+import { formatTimestamp } from '../lib/api'
 
 interface CommandPaletteProps {
   open: boolean
   showKeys: boolean
-  items: PaletteItem[]
-  onSelect: (id: string) => void
+  routes: PaletteRoute[]
+  tools: PaletteTool[]
+  calls: PaletteCall[]
+  toolsLoading?: boolean
+  callsLoading?: boolean
+  toolsError?: boolean
+  callsError?: boolean
+  onSelect: (option: PaletteOption) => void
   onClose: () => void
 }
 
+const GROUP_LABEL_KEYS: Record<PaletteSource, string> = {
+  routes: 'palette.group.routes',
+  tools: 'palette.group.tools',
+  calls: 'palette.group.calls',
+}
+
+function groupLabel(source: PaletteSource): string {
+  return tr(GROUP_LABEL_KEYS[source])
+}
+
 /**
- * One palette for the whole console: Cmd/Ctrl+K opens it, typing filters the 38
- * routes, arrow keys move and Enter opens. `?` opens the same dialog on its
- * shortcut list, so a user never has to remember both.
+ * One palette for the whole console: Cmd/Ctrl+K opens it, typing filters the
+ * routes, the real tool registry and recent audit calls, arrow keys move and
+ * Enter opens. No hits names the query and offers the two nearest routes. `?`
+ * opens the same dialog on its shortcut list, so a user never has to remember
+ * both.
  */
-export function CommandPalette({ open, showKeys, items, onSelect, onClose }: CommandPaletteProps) {
+export function CommandPalette({
+  open,
+  showKeys,
+  routes,
+  tools,
+  calls,
+  toolsLoading = false,
+  callsLoading = false,
+  toolsError = false,
+  callsError = false,
+  onSelect,
+  onClose,
+}: CommandPaletteProps) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
 
-  const matches = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    if (!needle) return items
-    return items.filter(
-      (item) =>
-        item.label.toLowerCase().includes(needle) || item.short.toLowerCase().includes(needle),
-    )
-  }, [items, query])
+  const result = useMemo(
+    () => buildPaletteResults({ routes, tools, calls }, query),
+    [routes, tools, calls, query],
+  )
+  const loading = toolsLoading || callsLoading
+  const trimmedQuery = query.trim()
+  const showNoResults = trimmedQuery.length > 0 && result.totalMatches === 0 && !loading
+  const navOptions = showNoResults ? result.suggestions : result.options
+  const activeOption = navOptions[active] ?? null
+  const activeId = activeOption ? `palette-option-${activeOption.key}` : undefined
 
   useEffect(() => {
     if (!open) return
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setQuery('')
     setActive(0)
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      if (previous && previous.isConnected) previous.focus()
+    }
   }, [open, showKeys])
 
   useEffect(() => {
-    setActive((current) => (current >= matches.length ? 0 : current))
-  }, [matches.length])
+    setActive(0)
+  }, [query])
+
+  useEffect(() => {
+    setActive((current) => (current >= navOptions.length ? 0 : current))
+  }, [navOptions.length])
+
+  useEffect(() => {
+    if (!open || !activeId) return
+    const node = document.getElementById(activeId)
+    node?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, activeId])
 
   if (!open) return null
+
+  function choose(option: PaletteOption) {
+    onSelect(option)
+  }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
@@ -56,38 +111,137 @@ export function CommandPalette({ open, showKeys, items, onSelect, onClose }: Com
       onClose()
       return
     }
+    if (event.key === 'Tab') {
+      const focusable = dialogRef.current
+        ? Array.from(
+            dialogRef.current.querySelectorAll<HTMLElement>(
+              'input:not([disabled]),button:not([disabled]),[href],[tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((node) => node.offsetParent !== null || node === inputRef.current)
+        : []
+      if (focusable.length > 0) {
+        const first = focusable[0]!
+        const last = focusable[focusable.length - 1]!
+        const current = document.activeElement
+        if (event.shiftKey && (current === first || !dialogRef.current?.contains(current))) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && (current === last || !dialogRef.current?.contains(current))) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+      return
+    }
     if (showKeys) return
     if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setActive((current) => (current + 1) % Math.max(matches.length, 1))
+      setActive((current) => (current + 1) % Math.max(navOptions.length, 1))
+      return
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActive((current) => (current - 1 + matches.length) % Math.max(matches.length, 1))
+      setActive((current) => (current - 1 + navOptions.length) % Math.max(navOptions.length, 1))
+      return
     }
-    if (event.key === 'Enter' && matches[active]) {
+    if (event.key === 'Enter' && activeOption) {
       event.preventDefault()
-      onSelect(matches[active]!.id)
+      choose(activeOption)
     }
   }
 
+  function renderOption(option: PaletteOption, index: number) {
+    const isActive = index === active
+    const profilesText =
+      option.kind === 'tool'
+        ? tr('palette.profiles', { profiles: (option.profiles ?? []).join(', ') || '—' })
+        : ''
+    const detail =
+      option.kind === 'call' && option.ts ? formatTimestamp(option.ts) : option.detail
+    const secondaryClass = isActive ? 'text-ph-ink' : 'text-muted-ink'
+    return (
+      <button
+        key={option.key}
+        id={`palette-option-${option.key}`}
+        type="button"
+        role="option"
+        aria-selected={isActive}
+        tabIndex={-1}
+        onMouseEnter={() => setActive(index)}
+        onClick={() => choose(option)}
+        className={`flex min-h-[34px] w-full items-center justify-between gap-3 px-3 py-1 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ph ${
+          isActive ? 'bg-ph text-ph-ink [text-shadow:none]' : 'text-ink hover:bg-ph/15'
+        }`}
+      >
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate ${option.kind === 'tool' ? 'font-mono text-micro' : ''}`}>
+            {option.label}
+          </span>
+          {option.kind === 'tool' && (
+            <span className={`block truncate text-micro ${secondaryClass}`}>
+              {option.group} · {profilesText}
+            </span>
+          )}
+        </span>
+        {option.kind !== 'tool' && (
+          <span className={`shrink-0 text-micro ${secondaryClass}`}>{detail}</span>
+        )}
+      </button>
+    )
+  }
+
+  function renderGroup(group: PaletteGroup, offset: number) {
+    const label = groupLabel(group.source)
+    const headingId = `palette-group-${group.source}`
+    const hidden = group.total - group.options.length
+    return (
+      <div
+        key={group.source}
+        role="group"
+        aria-labelledby={headingId}
+        aria-label={tr('palette.sourceLabel', { source: label })}
+      >
+        <div
+          id={headingId}
+          className="flex items-center justify-between px-3 pb-0.5 pt-1.5 text-micro uppercase tracking-wide text-ph"
+        >
+          <span>{label}</span>
+          <span className="text-muted-ink">{group.total}</span>
+        </div>
+        {group.options.map((option, index) => renderOption(option, offset + index))}
+        {hidden > 0 && (
+          <p className="px-3 py-1 text-micro text-muted-ink">
+            {tr('palette.more', { count: hidden })}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  const suggestionsLabel = tr('palette.suggestions')
+  const noResultsText = tr('palette.noResults', { query: trimmedQuery })
+  let offset = 0
+
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-void/70 p-4 pt-[12vh]"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-void/70 p-2 pt-[8vh] sm:p-4 sm:pt-[12vh]"
       onKeyDown={onKeyDown}
       role="presentation"
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={showKeys ? t('palette.keysTitle') : t('palette.title')}
-        className="w-full max-w-lg overflow-hidden rounded-lg border-2 border-ph-faint bg-surface shadow-glow"
+        aria-labelledby="palette-dialog-title"
+        className="flex max-h-[84vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border-2 border-ph-faint bg-surface shadow-glow"
         onClick={(event) => event.stopPropagation()}
       >
         {showKeys ? (
           <div className="p-4">
-            <h2 className="text-h2 font-medium text-ink">{t('palette.keysTitle')}</h2>
+            <h2 id="palette-dialog-title" className="text-h2 font-medium text-ink">
+              {t('palette.keysTitle')}
+            </h2>
             <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
               <dt><kbd className="rounded border border-line px-1 text-micro">Cmd/Ctrl + K</kbd></dt>
               <dd>{t('palette.keyPalette')}</dd>
@@ -101,47 +255,104 @@ export function CommandPalette({ open, showKeys, items, onSelect, onClose }: Com
             <button
               type="button"
               onClick={onClose}
-              className="mt-4 h-7 rounded-sm border border-line px-3 text-label font-medium text-ink hover:border-accent"
+              className="mt-4 h-7 rounded-sm border border-line px-3 text-label font-medium text-ink hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
             >
               {t('palette.close')}
             </button>
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+            <div className="flex items-center gap-2 border-b border-line px-3 py-2 focus-within:ring-2 focus-within:ring-ph">
               <Search className="h-4 w-4 shrink-0 text-muted-ink" aria-hidden="true" />
+              <h2 id="palette-dialog-title" className="sr-only">
+                {tr('palette.dialogTitle')}
+              </h2>
               <input
                 ref={inputRef}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('palette.placeholder')}
-                aria-label={t('palette.placeholder')}
-                className="h-7 w-full bg-transparent text-body text-ink outline-none placeholder:text-muted-ink"
+                placeholder={tr('palette.searchPlaceholder')}
+                role="combobox"
+                aria-expanded="true"
+                aria-controls="palette-listbox"
+                aria-autocomplete="list"
+                aria-activedescendant={activeId}
+                aria-label={tr('palette.dialogTitle')}
+                className="h-7 w-full bg-transparent text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph placeholder:text-muted-ink"
               />
               <kbd className="shrink-0 rounded border border-line px-1 text-micro">Esc</kbd>
             </div>
-            <ul className="max-h-[50vh] overflow-y-auto py-1" role="listbox" aria-label={t('palette.title')}>
-              {matches.map((item, index) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={index === active}
-                    onMouseEnter={() => setActive(index)}
-                    onClick={() => onSelect(item.id)}
-                    className={`flex h-[30px] w-full items-center justify-between gap-3 px-3 text-left text-body ${
-                      index === active ? 'bg-ph text-ph-ink [text-shadow:none]' : 'text-ink hover:bg-ph/15'
-                    }`}
+            <p className="border-b border-line px-3 py-1 text-micro text-muted-ink">
+              {tr('palette.keyboardHint')}
+            </p>
+            <div
+              id="palette-listbox"
+              role="listbox"
+              aria-label={tr('palette.dialogTitle')}
+              className="min-h-[60px] overflow-y-auto py-1"
+            >
+              {showNoResults ? (
+                <>
+                  <div className="px-3 py-2">
+                    <p className="text-body text-ink">{noResultsText}</p>
+                    <p className="mt-1 text-micro text-muted-ink">{suggestionsLabel}</p>
+                  </div>
+                  <div
+                    role="group"
+                    aria-labelledby="palette-group-suggestions"
+                    aria-label={tr('palette.sourceLabel', { source: groupLabel('routes') })}
                   >
-                    <span className="truncate">{item.label}</span>
-                    <span className="shrink-0 text-micro opacity-70">{item.short}</span>
-                  </button>
-                </li>
-              ))}
-              {matches.length === 0 && (
-                <li className="px-3 py-2 text-body text-muted-ink">{t('palette.noMatch')}</li>
+                    <div
+                      id="palette-group-suggestions"
+                      className="px-3 pb-0.5 pt-1.5 text-micro uppercase tracking-wide text-ph"
+                    >
+                      {groupLabel('routes')}
+                    </div>
+                    {result.suggestions.map((option, index) => renderOption(option, index))}
+                  </div>
+                  {toolsError && tools.length === 0 && (
+                    <p className="px-3 py-1 text-micro text-muted-ink">
+                      {tr('palette.toolsUnavailable')}
+                    </p>
+                  )}
+                  {callsError && calls.length === 0 && (
+                    <p className="px-3 py-1 text-micro text-muted-ink">
+                      {tr('palette.callsUnavailable')}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  {result.groups.map((group) => {
+                    const rendered = renderGroup(group, offset)
+                    offset += group.options.length
+                    return rendered
+                  })}
+                  {trimmedQuery.length === 0 && toolsLoading && (
+                    <p className="px-3 py-2 text-body text-muted-ink">{tr('palette.loadingTools')}</p>
+                  )}
+                  {trimmedQuery.length === 0 && !toolsLoading && toolsError && tools.length === 0 && (
+                    <p className="px-3 py-2 text-body text-muted-ink">{tr('palette.toolsUnavailable')}</p>
+                  )}
+                  {trimmedQuery.length === 0 && callsLoading && (
+                    <p className="px-3 py-2 text-body text-muted-ink">{tr('palette.loadingCalls')}</p>
+                  )}
+                  {trimmedQuery.length === 0 && !callsLoading && callsError && calls.length === 0 && (
+                    <p className="px-3 py-2 text-body text-muted-ink">{tr('palette.callsUnavailable')}</p>
+                  )}
+                  {trimmedQuery.length > 0 && loading && (
+                    <p className="px-3 py-2 text-body text-muted-ink">
+                      {toolsLoading ? tr('palette.loadingTools') : tr('palette.loadingCalls')}
+                    </p>
+                  )}
+                </>
               )}
-            </ul>
+            </div>
+            <div className="sr-only" role="status" aria-live="polite">
+              {showNoResults
+                ? noResultsText
+                : tr('palette.resultsCount', { count: result.totalMatches })}
+            </div>
           </>
         )}
       </div>

@@ -6,6 +6,8 @@ import { apiRequest, formatTimestamp, getMemoryBearerToken } from '../lib/api'
 
 interface AuditViewProps {
   refreshSignal: number
+  /** Entry chosen in the console search; opens its details on arrival. */
+  initialEntryId?: string | null
 }
 
 type RangePreset = 'hour' | 'day' | 'week' | 'custom'
@@ -147,7 +149,7 @@ function toIsoLocal(value: string): string | null {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null
 }
 
-export function AuditView({ refreshSignal }: AuditViewProps) {
+export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
   const [items, setItems] = useState<AuditItem[]>([])
   const [total, setTotal] = useState(0)
   const [installationCalls, setInstallationCalls] = useState<number | null>(null)
@@ -229,6 +231,16 @@ export function AuditView({ refreshSignal }: AuditViewProps) {
   useEffect(() => {
     void loadFirst()
   }, [loadFirst, refreshSignal])
+
+  useEffect(() => {
+    if (!initialEntryId) return
+    setSelectedId(initialEntryId)
+  }, [initialEntryId])
+
+  useEffect(() => {
+    if (!initialEntryId || selectedId !== initialEntryId) return
+    document.getElementById('audit-details-heading')?.scrollIntoView?.({ block: 'nearest' })
+  }, [initialEntryId, selectedId])
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || loadingMore || inFlightRef.current) return
