@@ -263,7 +263,6 @@ export class TraceStore {
     }
 
     this.writeQueue = this.writeQueue
-      .catch(() => {})
       .then(async () => {
         await ensureDir(this.dir)
         const line = `${JSON.stringify(event)}\n`
@@ -276,12 +275,18 @@ export class TraceStore {
           this.cache.size += lineBytes
           this.cache.loadedAt = Date.now()
           if (
+            this.cache.events.length > this.retention * 1.25 ||
             this.cache.events.length > this.cacheOptions.maxEntries ||
             this.cache.size > this.cacheOptions.maxBytes
           ) {
             this.cache = null
           }
         }
+      })
+      .catch((error: NodeJS.ErrnoException) => {
+        this.cache = null
+        // Never log event contents, file paths or raw serialization errors.
+        console.warn('Trace append failed', error?.code ?? 'UNKNOWN')
       })
 
     return event
@@ -291,8 +296,15 @@ export class TraceStore {
     await this.writeQueue.catch(() => {})
   }
 
-  private async loadAll(): Promise<TraceEvent[]> {
-    await this.waitForPending()
+  private loadAll(): Promise<TraceEvent[]> {
+    // Retention can rewrite the file. Queue it with appends so a concurrent
+    // record cannot disappear between reading and replacing the file.
+    const read = this.writeQueue.then(() => this.readAndCompact())
+    this.writeQueue = read.then(() => {}, () => {})
+    return read
+  }
+
+  private async readAndCompact(): Promise<TraceEvent[]> {
     const info = await stat(this.filePath).catch(() => null)
     if (!info) {
       this.cache = null
@@ -312,7 +324,10 @@ export class TraceStore {
       const trimmed = line.trim()
       if (!trimmed) continue
       try {
-        events.push(JSON.parse(trimmed) as TraceEvent)
+        const event = JSON.parse(trimmed) as TraceEvent | null
+        if (!event || typeof event.sessionId !== 'string' || typeof event.ts !== 'string' ||
+            typeof event.kind !== 'string' || (event.status !== 'ok' && event.status !== 'error')) continue
+        events.push(event)
       } catch {
         // skip malformed line
       }
@@ -341,6 +356,7 @@ export class TraceStore {
       return true
     })
     const limit = filter.limit ?? 200
+    if (limit <= 0) return []
     return filtered.slice(-limit).reverse()
   }
 
