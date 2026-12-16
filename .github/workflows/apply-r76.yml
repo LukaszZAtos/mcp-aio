@@ -18,5 +18,7 @@ jobs:
           git fetch /tmp/r76.bundle main:r76
           git fetch origin +refs/heads/main:refs/remotes/origin/main
           git checkout r76
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git rebase origin/main
           git push origin HEAD:main
