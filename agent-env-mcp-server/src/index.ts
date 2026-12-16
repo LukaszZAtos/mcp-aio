@@ -43,7 +43,7 @@ import { registerDnsTools } from './tools/dns.js'
 import { registerPagesTools } from './tools/pages.js'
 import { registerEnvTools } from './tools/env.js'
 import { registerInboxTools } from './tools/inbox.js'
-import { registerGitTools } from './tools/git.js'
+import * as gitToolkit from './tools/git.js'
 import { registerHandoverTools } from './tools/handovers.js'
 import { registerMemoryTools } from './tools/memory.js'
 import { registerProcessTools } from './tools/processes.js'
@@ -547,7 +547,7 @@ async function serveMcp(): Promise<void> {
   registerAssistTools(server, config, secrets)
   registerWorkspaceTools(server, config)
   registerSandboxTools(server, config)
-  registerGitTools(server, config)
+  gitToolkit.registerGitTools(server, config)
   registerProcessTools(server, processes, config)
   registerTraceTools(server, traces, context, handovers)
   registerHandoverTools(server, handovers, traces, context)

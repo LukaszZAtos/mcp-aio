@@ -15,7 +15,7 @@ import type { SecretStore } from '../store/secrets.js'
 import { PathError, resolveInside, walk } from '../lib/fsx.js'
 import { OperationCancelled } from '../lib/request.js'
 import { capText, describeError } from '../lib/result.js'
-import { requireRepository, resolveDir, runGit } from '../tools/git.js'
+import * as gitToolkit from '../tools/git.js'
 import {
   CHANGELOG_SYSTEM,
   EXPLAIN_SYSTEM,
@@ -300,17 +300,17 @@ async function readDiff(
   deps: AssistDeps,
   input: { cwd: string; path?: string; staged: boolean; maxChars: number },
 ): Promise<DiffContext | AssistOutcome> {
-  const resolved = await resolveDir(deps.config, input.cwd)
+  const resolved = await gitToolkit.resolveDir(deps.config, input.cwd)
   if ('error' in resolved) return { ok: false, message: String(resolved.error.content[0]?.text ?? 'Not a folder in the workspace.') }
-  const repository = await requireRepository(resolved.dir)
+  const repository = await gitToolkit.requireRepository(resolved.dir)
   if ('error' in repository) return { ok: false, message: String(repository.error.content[0]?.text ?? 'Not a git repository.') }
 
   const base = ['diff', '--no-color', '--no-ext-diff']
   if (input.staged) base.push('--cached')
   const pathspec = input.path ? ['--', input.path] : []
   const [patch, numstat] = await Promise.all([
-    runGit(resolved.dir, [...base, ...pathspec]),
-    runGit(resolved.dir, ['diff', '--numstat', ...(input.staged ? ['--cached'] : []), ...pathspec]),
+    gitToolkit.runGit(resolved.dir, [...base, ...pathspec]),
+    gitToolkit.runGit(resolved.dir, ['diff', '--numstat', ...(input.staged ? ['--cached'] : []), ...pathspec]),
   ])
   if (patch.timedOut) return { ok: false, message: 'git diff did not answer within 20 s.' }
   if (patch.code !== 0) return { ok: false, message: 'git diff failed.', hint: patch.stderr.trim() || undefined }
@@ -593,9 +593,9 @@ export async function runExplainError(deps: AssistDeps, input: ExplainInput): Pr
   const mode = chooseMode(deps.config, input.provider, input.model)
   if (mode.kind === 'error') return { ok: false, message: mode.message, ...(mode.hint ? { hint: mode.hint } : {}) }
 
-  const resolved = await resolveDir(deps.config, input.cwd)
+  const resolved = await gitToolkit.resolveDir(deps.config, input.cwd)
   if ('error' in resolved) return { ok: false, message: String(resolved.error.content[0]?.text ?? 'Not a folder in the workspace.') }
-  const repository = await requireRepository(resolved.dir)
+  const repository = await gitToolkit.requireRepository(resolved.dir)
   const base = {
     root: 'root' in repository ? repository.root : deps.config.workspaceDir,
     workspace: deps.config.workspaceDir,
@@ -696,9 +696,9 @@ export async function runChangelog(deps: AssistDeps, input: ChangelogInput): Pro
     }
   }
 
-  const resolved = await resolveDir(deps.config, input.cwd)
+  const resolved = await gitToolkit.resolveDir(deps.config, input.cwd)
   if ('error' in resolved) return { ok: false, message: String(resolved.error.content[0]?.text ?? 'Not a folder in the workspace.') }
-  const repository = await requireRepository(resolved.dir)
+  const repository = await gitToolkit.requireRepository(resolved.dir)
   if ('error' in repository) return { ok: false, message: String(repository.error.content[0]?.text ?? 'Not a git repository.') }
 
   const to = input.to ?? 'HEAD'
@@ -706,7 +706,7 @@ export async function runChangelog(deps: AssistDeps, input: ChangelogInput): Pro
   if (input.from) {
     range = { from: input.from, to, kind: 'explicit' }
   } else {
-    const tag = await runGit(resolved.dir, ['describe', '--tags', '--abbrev=0', to])
+    const tag = await gitToolkit.runGit(resolved.dir, ['describe', '--tags', '--abbrev=0', to])
     range = tag.code === 0 && tag.stdout.trim() ? { from: tag.stdout.trim(), to, kind: 'tag' } : { from: null, to, kind: 'recent' }
   }
 
@@ -715,7 +715,7 @@ export async function runChangelog(deps: AssistDeps, input: ChangelogInput): Pro
   else args.push(`${range.from ?? ''}..${range.to}`)
   if (input.path) args.push('--', input.path)
 
-  const log = await runGit(resolved.dir, args, 30_000)
+  const log = await gitToolkit.runGit(resolved.dir, args, 30_000)
   if (log.timedOut) return { ok: false, message: 'git log did not answer within 30 s.' }
   if (log.code !== 0) {
     const stderr = log.stderr.trim()

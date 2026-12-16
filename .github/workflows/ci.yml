@@ -86,6 +86,11 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Module imports on Node 20
+        if: ${{ matrix.node == '20' }}
+        run: npm run check:modules
       - name: Build and run the end-to-end suite
         run: npm test
 
