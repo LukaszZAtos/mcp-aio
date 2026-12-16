@@ -21,11 +21,11 @@ bun run build       # dist/client (assets) + dist/agent_env/index.js (Worker)
 
 | Route | What it is |
 | --- | --- |
-| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the questions list and the closing call to action |
+| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the first-result accuracy section with five frozen measurement sets, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the questions list and the closing call to action |
 | anything else | 404 |
 
 Section links use hashes: `/#savings`, `/#charts`, `/#tools`, `/#compare`,
-`/#budget`, `/#console`, `/#security`, `/#whats-new`, `/#install`, `/#faq`.
+`/#budget`, `/#console`, `/#accuracy`, `/#security`, `/#whats-new`, `/#install`, `/#faq`.
 The four sections that describe the product (`/#agents`, `/#themes`,
 `/#languages`, `/#distribution`) sit behind the header's **Product** menu, so
 ten top-level links still fit at 1024 px.
@@ -118,6 +118,16 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   it against the live URL on every push to main and by hand. The site is
   deployed outside GitHub Actions, so the run after a push measures the
   deployment that is live at that moment.
+- Accuracy section: `#accuracy` (`src/sections/Accuracy.tsx`, chart
+  `src/components/charts/AccuracyChart.tsx`) shows the first-result accuracy of
+  `tool_search` on the first runs of five frozen measurement sets (`control4`–`control8`):
+  0.433, 0.571, 0.733, 0.933 and 0.917. `scripts/check-facts.mjs` regenerates
+  `src/accuracy-data.ts` from `console/docs/agent-ux.md`,
+  `console/docs/proof-agent-ux/eval.md`, `console/docs/proof-agent-ux/control.json`
+  and the frozen query files, with checksum, row, language, no-tool and no-tool
+  range validation; `bun run check:facts` fails on any drift. Only first runs are
+  shown; after-fix reruns and tuning sets `control1`–`control3` are excluded.
+  Proof captures live in `console/docs/proof/accuracy-{pl,en}-{1440,390}.png`.
 - Sections: `src/sections/`. Page: `src/pages/Home.tsx`.
 - Shared components: `src/components/`.
 

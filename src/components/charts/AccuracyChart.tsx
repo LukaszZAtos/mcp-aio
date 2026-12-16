@@ -24,6 +24,7 @@ const TONE = [
   { bar: 'var(--color-amber)', text: 'var(--color-amber)' },
   { bar: 'var(--color-brand)', text: 'var(--color-brand-text)' },
   { bar: 'var(--color-proof)', text: 'var(--color-proof)' },
+  { bar: 'var(--color-soft)', text: 'var(--color-fg)' },
 ] as const
 
 export function AccuracyChart({
