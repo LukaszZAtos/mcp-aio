@@ -1,6 +1,6 @@
 # R8b catalog scale report
 
-Generated: 2026-12-16T15:06:37.114Z
+Generated: 2026-12-16T15:56:44.168Z
 
 Same ranking function (`searchToolCatalog`) and the same query sets as `eval.md` (20 scenarios) and `agent-ux-bench-queries.json` (60 queries), run on x1, x3 and x5 synthetic catalogs.
 
@@ -16,7 +16,7 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | x1 | 376 | 121,768 | 1.000 | 1.000 | 1.000 | 199 | 274 |
 | x3 | 1128 | 366,470 | 1.000 | 1.000 | 1.000 | 198 | 267 |
-| x5 | 1880 | 611,356 | 1.000 | 1.000 | 1.000 | 196 | 266 |
+| x5 | 1880 | 611,356 | 1.000 | 1.000 | 1.000 | 195 | 256 |
 
 Misses per level:
 

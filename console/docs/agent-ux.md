@@ -298,16 +298,17 @@ Queries in the set (edit the JSON file, not this table):
 | `no-tool-restaurant` | no_tool | pl | — | Zarezerwuj stolik w restauracji na sobotę. | (no tool) |
 | `no-tool-sms` | no_tool | pl | — | Wyślij SMS z życzeniami do mamy. | (no tool) |
 
-## Blind control sets (423 queries, 7 frozen sets: 3 tuning + 4 measurement-only)
+## Blind control sets (483 queries, 8 frozen sets: 3 tuning + 5 measurement-only)
 
 The control sets are data files in `console/scripts/`:
 `agent-ux-control-queries.json` (control1, 80 queries),
 `agent-ux-control2-queries.json` (control2, 60),
 `agent-ux-control3-queries.json` (control3, 40),
 `agent-ux-control4-queries.json` (control4, 60),
-`agent-ux-control5-queries.json` (control5, 63) and
-`agent-ux-control6-queries.json` (control6, 60) and
-`agent-ux-control7-queries.json` (control7, 60). The first three are **tuning/regression
+`agent-ux-control5-queries.json` (control5, 63),
+`agent-ux-control6-queries.json` (control6, 60),
+`agent-ux-control7-queries.json` (control7, 60) and
+`agent-ux-control8-queries.json` (control8, 60). The first three are **tuning/regression
 sets**: they mix Polish, English and mixed-language requests; short 2-4 word requests
 and full sentences; requests without a verb; realistic typos; and `no_tool` requests.
 Queries were written **before the first ranking run on each set** and are frozen: no
@@ -376,10 +377,37 @@ polite sentence or personal context. It was frozen with file checksum
 `88640300e55fedab26abbf4a8ee84b1c74afb796edfbee7411040761d91bf277` (also in
 `agent-ux-control7-queries.json.sha256` and config `sha256`) **before its first
 run**, then run once without tuning. First-run result: top-1 0.933 (56/60), top-3
-0.983, MRR 0.956, no-tool 5/6, 4 misses. The R52 target top-1 >= 0.70 is met; the
-shared reporting threshold 0.85 is not met, so the harness marks it `POMIAR —
-poniżej progu` (non-blocking). No ranking change was made after this first run and
-control7 was not tuned on. Its file and checksum must not be edited.
+0.983, MRR 0.956, no-tool 5/6, 4 misses. All three shared thresholds are met
+(top-1 margin +0.083, top-3 +0.063, MRR +0.106), so the harness status is `POMIAR`
+(non-blocking); no threshold failed. R53 fixed the R52 report wording that wrongly
+said `POMIAR — poniżej progu 0.85`: the status rows in `control.json` were all
+`ok: true`, `measurementBelowThreshold` was empty, and the status logic only checks
+top-1, top-3 and MRR. no-tool 5/6 is reported separately and is not a control
+threshold; that 5/6 did not flag the status. No ranking change was made after the
+first run. In R53 the 4 misses were grouped into error classes and fixed with
+general ranking changes; control7 was rerun unchanged as an after-fix measurement:
+top-1 1.000, top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses. That after-fix value is
+a regression measurement, not unseen-user evidence. Its file and checksum must not
+be edited.
+
+`control8` is a fifth **measurement-only set**: 60 voice-dictation queries (10 each
+in EN, DE, ES, FR, UK, PL; 19 tagged as typo or missing-diacritic forms; 6 `no_tool`
+requests). Its authoring method differs from control4 (first-time-user prompts),
+control5 (workflow tickets), control6 (conversational chat) and control7
+(command-bar/search-log keyword fragments): each query is a spoken command or
+question dictated to an internal ops voice assistant, with wake words, filler words,
+polite spoken phrasing and speech-recognition typos, transcribed to text. It was
+frozen with file checksum
+`a6bd7a8a9d2e4771115bf4550db8307cfc737e1f67d71964a9b6045a836bdd4d` (also in
+`agent-ux-control8-queries.json.sha256` and config `sha256`) **before its first
+run**, then run once without tuning. First-run result: top-1 0.917 (55/60; meets
+the R53 target top-1 >= 0.80), top-3 0.933, MRR 0.930, no-tool 5/6, 5 misses. All
+three shared thresholds pass, but the top-3 margin is +0.013 (< 0.03), so the
+harness marks it `POMIAR — na granicy` with a warning (non-blocking). The R53
+no-tool target (6/6) was missed: one out-of-scope French consumer request
+(`trouve un restaurant italien pres de la gare`) returned a confident match, so
+no-tool is 5/6. No ranking change was made after this first run and control8 was
+not tuned on; its file and checksum must not be edited.
 
 **Disclosure.** Set 1 was written before any ranking change and measured once as
 written: top-1 0.688, top-3 0.863, MRR 0.763, no-tool 8/12, 25 misses. General
@@ -447,7 +475,20 @@ was rerun unchanged as an after-fix measurement (1.000 / 1.000 / 1.000, 6/6
 no-tool, 0 misses); that is a regression measurement, not unseen-user evidence. Set
 7 was then written with a fourth authoring method, frozen before its first run, and
 run once without tuning; its first-run result is reported below and was not used to
-change ranking. Frozen files and thresholds were not edited.
+change ranking. **R53 change:** control7's 4 first-run misses were grouped into the
+error classes below and fixed with general ranking changes (no rule keyed to a query
+ID, exact query string or tool name): a concrete update/delete action intent is no
+longer hidden by a schedule intent; the strong-content name/title bonus is stronger
+for search intent; and the no-tool guard now covers three content concepts (was
+four) when an unsupported request matches only one generic concept. Control7 was
+rerun unchanged as an after-fix measurement (1.000 / 1.000 / 1.000, 6/6 no-tool, 0
+misses); that is a regression measurement, not unseen-user evidence. Set 8 was then
+written with a fifth authoring method (voice dictation), frozen before its first
+run, and run once without tuning; its first-run result is reported below and was
+not used to change ranking. Frozen files and thresholds were not edited. R53 also
+corrected the R52 document wording for control7: the harness status was `POMIAR`
+(all three threshold rows passed), not `POMIAR — poniżej progu`; no-tool 5/6 is
+informational and not a control threshold.
 
 All sets share the unchanged thresholds **top-1 >= 0.85, top-3 >= 0.92, MRR >= 0.85**.
 A margin is `actual - threshold`. A passing set with any margin below 0.03 is marked
@@ -466,28 +507,38 @@ gate**; it writes `control.md`, `control.json` and `control-chart.svg`.
 | control4 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control5 | measurement | 63 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 5/5 | POMIAR (po poprawkach; pierwszy przebieg 0.571) |
 | control6 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR (po poprawkach; pierwszy przebieg 0.733) |
-| control7 | measurement | 60 | 0.933 (+0.083) | 0.983 (+0.063) | 0.956 (+0.106) | 5/6 | POMIAR — poniżej progu (R52 target >= 0.70 met; nie blokuje) |
-| all sets | — | 423 | 0.962 | 0.991 | 0.975 | 52/53 | informational |
+| control7 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR (po poprawkach; pierwszy przebieg 0.933 / 0.983 / 0.956, 5/6 no-tool) |
+| control8 | measurement | 60 | 0.917 (+0.067) | 0.933 (+0.013) | 0.930 (+0.080) | 5/6 | POMIAR — na granicy (top-3 margin +0.013 < 0.03; warning, nie blokuje) |
+| all sets | — | 483 | 0.965 | 0.986 | 0.974 | 58/59 | informational |
 
-No passing tuning set is below the 0.03 margin line, so the warning path is empty
-for this run (shown as `Warnings: none` in `control.md`/`control.json`). control5's
-first-run measurement (0.571 / 0.730 / 0.674, 4/5 no-tool, 27 misses) stays recorded
-in `control.md`; its current 1.000 is an after-fix regression measurement, not
-unseen-user evidence. control6's first run is 0.733 top-1 (meets the R51 >= 0.70
-target, below the shared 0.85 reporting threshold, non-blocking) and was not tuned
-on; its after-fix 1.000 is a regression measurement, not new-user evidence.
-control7's first run is 0.933 top-1 (meets the R52 >= 0.70 target, below the shared
-0.85 reporting threshold, non-blocking) and was not tuned on. The combined row is
-informational: each tuning set must pass on its own.
+No tuning set is below the 0.03 margin line. The warning path is not empty for this
+run: control8 top-3 has margin +0.013 (< 0.03), so it appears as `WARN na granicy`
+in `control.md`/`control.json` and does not block merge (shown as a warning, not
+empty). control5's first-run measurement (0.571 / 0.730 / 0.674, 4/5 no-tool, 27
+misses) stays recorded in `control.md`; its current 1.000 is an after-fix regression
+measurement, not unseen-user evidence. control6's first run is 0.733 top-1 (meets
+the R51 >= 0.70 target, below the shared 0.85 threshold, non-blocking) and was not
+tuned on; its after-fix 1.000 is a regression measurement, not new-user evidence.
+control7's first run is 0.933 / 0.983 / 0.956: all three thresholds pass (margins
++0.083 / +0.063 / +0.106) and its status was `POMIAR`, not below threshold; its
+no-tool 5/6 is informational (there is no control no-tool threshold). Its after-fix
+1.000 / 1.000 / 1.000, 6/6 no-tool is a regression measurement, not unseen-user
+evidence. control8's first run is 0.917 / 0.933 / 0.930, 5/6 no-tool: all three
+thresholds pass, top-3 is at the margin warning (`POMIAR — na granicy`), the R53
+target top-1 >= 0.80 is met, and the R53 no-tool target 6/6 is missed (5/6); it was
+not tuned on. The combined row is informational: each tuning set must pass on its
+own.
 
 **How to read the table:** `control1`-`control3` are tuning/regression sets and gate
-CI; `control4`-`control7` are measurement-only and never gate. The first run of a
+CI; `control4`-`control8` are measurement-only and never gate. The first run of a
 frozen set is the honest blind number for its authoring method. A value marked
-*po poprawkach* (control4, control5, control6) is a regression measurement: its
-misses were already used to design general class fixes, so it is not evidence for
-new users. To test real improvement, add a new frozen measurement set and run it
-once without tuning. Full
-tables, margins and miss lists are in `docs/proof-agent-ux/control.md` and
+*po poprawkach* (control4, control5, control6, control7) is a regression
+measurement: its misses were already used to design general class fixes, so it is
+not evidence for new users. Control status is computed only from the three
+threshold rows (top-1, top-3, MRR); no-tool accuracy is shown separately and is not
+a control threshold, so a no-tool miss alone does not set `poniżej progu`. To test
+real improvement, add a new frozen measurement set and run it once without tuning.
+Full tables, margins and miss lists are in `docs/proof-agent-ux/control.md` and
 `control.json`.
 
 ### Control4 baseline error classes (34 misses)
@@ -551,6 +602,26 @@ name); control6 was then rerun unchanged as an after-fix measurement (1.000 / 1.
 | Screenshot typo vs fetch/log ranking | 1 | c6-02 | real-word fuzzy skip for `login`; narrower `grab` retrieval expansion (get/read/retrieve) so generic fetch does not outrank the explicit screenshot object |
 | No-tool morning/taxi false positive into scheduling | 1 | c6-10 | `morning` no longer creates a scheduling intent by itself; it remains a content concept and the no-tool guard rejects the one-concept match |
 
+### Control7 first-run error classes (4 misses)
+
+Control7 was frozen before its first run and not tuned on after it; its 4 first-run
+misses sum to 4. In R53 they were grouped into these error classes and fixed with
+general ranking changes (no rule keyed to a query ID, exact query string or tool
+name); control7 was then rerun unchanged as an after-fix measurement (1.000 / 1.000
+/ 1.000, 6/6 no-tool, 0 misses).
+
+| Error class | Misses | Query ids | Class-level fix in R53 (general, no query-id/string/tool-name rule) |
+| --- | ---: | --- | --- |
+| Concrete action hidden by schedule intent (DE cron job pause) | 1 | c7-18 | a non-schedule strong action (update/delete/etc.) now chooses the primary intent when a schedule word is also present; schedule is preferred only over bare run/set |
+| Search text across files vs document converter (ES, FR) | 2 | c7-25, c7-35 | stronger strong-content name/title bonus for search intent (0.30 vs 0.22 for other retrieval intents), so a tool matching two concepts in name/title beats a converter matching one in title and one in description |
+| No-tool false positive with three unknown concepts and one generic match (FR) | 1 | c7-40 | no-tool guard extended from four to three content concepts for an actionless request whose best content tool matches only one concept |
+
+Status note: control7's status is `POMIAR`; all three threshold rows are `ok: true`
+and `measurementBelowThreshold` is empty. no-tool 5/6 is informational only and
+does not set a below-threshold status. R52 wrote the wrong row label in this
+manual table; R53 corrected it in the docs and generated report text without
+changing thresholds or status logic.
+
 ![Blind control sets against frozen thresholds](proof-agent-ux/control-chart.svg)
 
 ### Tricky queries: pick and why
@@ -585,8 +656,8 @@ in control3. The remaining tuning misses cluster around database schema/query ve
 (`budget_report` behind `cost_attribution_report`), deployment-status paraphrases,
 and a few action/sibling ties. The miss lists are kept in `control.md`; the control4
 baseline and after-fix results, control5 first-run and after-fix results, control6
-first-run and after-fix results, and control7 first-run result are shown above and
-in `control.md`.
+first-run and after-fix results, control7 first-run and after-fix results, and
+control8 first-run result are shown above and in `control.md`.
 
 ## Regression gate in CI
 
@@ -610,7 +681,7 @@ the quality thresholds from the R4 baseline to the new measured result:
 | blind control top-1 (80 / 60 / 40 tuning queries, each set) | — | >= 0.85 | 0.925 / 0.917 / 0.975 |
 | blind control top-3 (each set) | — | >= 0.92 | 0.963 / 1.000 / 1.000 |
 | blind control MRR (each set) | — | >= 0.85 | 0.942 / 0.953 / 0.983 |
-| blind control measurement-only top-1 / top-3 / MRR (control4 / control5 / control6 / control7) | — | reported, never gates | 1.000 / 1.000 / 1.000; 1.000 / 1.000 / 1.000 (after fix; first run 0.571 / 0.730 / 0.674); 1.000 / 1.000 / 1.000 (after fix; first run 0.733 / 0.767 / 0.747); 0.933 / 0.983 / 0.956 |
+| blind control measurement-only top-1 / top-3 / MRR (control4 / control5 / control6 / control7 / control8) | — | reported, never gates | 1.000 / 1.000 / 1.000; 1.000 / 1.000 / 1.000 (after fix; first run 0.571 / 0.730 / 0.674); 1.000 / 1.000 / 1.000 (after fix; first run 0.733 / 0.767 / 0.747); 1.000 / 1.000 / 1.000 (after fix; first run 0.933 / 0.983 / 0.956, 5/6 no-tool); 0.917 / 0.933 / 0.930 (first run, 5/6 no-tool; top-3 margin +0.013 warning) |
 
 Safety thresholds remain strict at zero violations. The 20-scenario thresholds were
 already at the maximum 1.0, so they stay at 1.0; the new hard-set gates sit below

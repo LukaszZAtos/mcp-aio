@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T15:06:37.114Z",
+  "generatedAt": "2026-12-16T15:56:44.168Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -41,9 +41,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 196,
-        "maxSearchTokens": 266,
-        "totalSearchTokens": 3913,
+        "avgSearchTokens": 195,
+        "maxSearchTokens": 256,
+        "totalSearchTokens": 3903,
         "misses": []
       }
     ]

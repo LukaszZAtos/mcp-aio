@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T15:04:31.950Z",
+  "generatedAt": "2026-12-16T16:05:29.735Z",
   "tools": 376,
   "thresholds": {
     "controlTop1Min": 0.85,
@@ -11,15 +11,17 @@
   "roleRule": "Tuning sets gate CI. Measurement sets were written before their first run, are never used for tuning and never block CI. A set that passes with any metric margin below 0.03 is marked \"na granicy\" and appears as a warning, not a failure.",
   "disclosure": "Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run.",
   "combined": {
-    "queries": 423,
-    "top1": 0.9622,
-    "top3": 0.9905,
-    "mrr": 0.9745,
-    "noToolCorrect": 52,
-    "noToolTotal": 53,
-    "misses": 16
+    "queries": 483,
+    "top1": 0.9648,
+    "top3": 0.9855,
+    "mrr": 0.9744,
+    "noToolCorrect": 58,
+    "noToolTotal": 59,
+    "misses": 17
   },
-  "warnings": [],
+  "warnings": [
+    "WARN na granicy control8 (Voice-dictation measurement set (60 queries, written after control7, never tuned on, frozen before first run)): control control8 top-3 (60 blind queries) = 0.933, margin +0.013 < 0.03 (threshold >= 0.92)"
+  ],
   "measurementBelowThreshold": [],
   "sets": [
     {
@@ -6150,30 +6152,30 @@
         {
           "metric": "control control7 top-1 (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.933",
-          "actualValue": 0.9333,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": 0.0833,
+          "margin": 0.15,
           "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control7 top-3 (60 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.983",
-          "actualValue": 0.9833,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.92,
-          "margin": 0.0633,
+          "margin": 0.08,
           "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control7 MRR (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.956",
-          "actualValue": 0.9556,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": 0.1056,
+          "margin": 0.15,
           "ok": true,
           "nearBoundary": false
         }
@@ -6985,80 +6987,20 @@
       ],
       "metrics": {
         "total": 60,
-        "top1": 0.9333,
-        "top3": 0.9833,
-        "mrr": 0.9556,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
         "noToolTotal": 6,
-        "noToolCorrect": 5,
-        "avgSearchTokens": 203,
+        "noToolCorrect": 6,
+        "avgSearchTokens": 202,
         "maxSearchTokens": 273,
-        "misses": [
-          {
-            "id": "c7-18",
-            "lang": "de",
-            "kind": "search_box",
-            "query": "cron job pausieren",
-            "rank": 3,
-            "predicted": [
-              "cron_create",
-              "task_add",
-              "cron_toggle"
-            ],
-            "expected": [
-              "cron_toggle"
-            ]
-          },
-          {
-            "id": "c7-25",
-            "lang": "es",
-            "kind": "search_box",
-            "query": "buscar texto en archivos",
-            "rank": 2,
-            "predicted": [
-              "doc_to_markdown",
-              "fs_grep",
-              "symbol_search"
-            ],
-            "expected": [
-              "fs_grep"
-            ]
-          },
-          {
-            "id": "c7-35",
-            "lang": "fr",
-            "kind": "search_box",
-            "query": "chercher texte dans fichiers",
-            "rank": 2,
-            "predicted": [
-              "doc_to_markdown",
-              "fs_grep",
-              "symbol_search"
-            ],
-            "expected": [
-              "fs_grep"
-            ]
-          },
-          {
-            "id": "c7-40",
-            "lang": "fr",
-            "kind": "search_box_no_tool",
-            "query": "acheter billets train",
-            "rank": null,
-            "predicted": [
-              "skill_matrix_auto_assign_training",
-              "eval_run",
-              "skill_diff"
-            ],
-            "expected": [],
-            "note": "confident match returned for an out-of-scope request"
-          }
-        ],
+        "misses": [],
         "byKind": {
           "search_box": {
             "total": 37,
-            "top1": 0.9189,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.955
+            "mrr": 1
           },
           "search_box_typo": {
             "total": 19,
@@ -7068,9 +7010,9 @@
           },
           "search_box_no_tool": {
             "total": 4,
-            "top1": 0.75,
-            "top3": 0.75,
-            "mrr": 0.75
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           }
         },
         "byLang": {
@@ -7082,21 +7024,21 @@
           },
           "de": {
             "total": 10,
-            "top1": 0.9,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.9333
+            "mrr": 1
           },
           "es": {
             "total": 10,
-            "top1": 0.9,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.95
+            "mrr": 1
           },
           "fr": {
             "total": 10,
-            "top1": 0.8,
-            "top3": 0.9,
-            "mrr": 0.85
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "uk": {
             "total": 10,
@@ -7114,15 +7056,15 @@
         "byTag": {
           "measurement": {
             "total": 60,
-            "top1": 0.9333,
-            "top3": 0.9833,
-            "mrr": 0.9556
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "search_box": {
             "total": 60,
-            "top1": 0.9333,
-            "top3": 0.9833,
-            "mrr": 0.9556
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "typo": {
             "total": 19,
@@ -7132,9 +7074,1012 @@
           },
           "no_tool": {
             "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "tricky": []
+      }
+    },
+    {
+      "id": "control8",
+      "label": "Voice-dictation measurement set (60 queries, written after control7, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control8-queries.json",
+      "role": "measurement",
+      "sha256": "a6bd7a8a9d2e4771115bf4550db8307cfc737e1f67d71964a9b6045a836bdd4d",
+      "status": "POMIAR — na granicy",
+      "warnings": [
+        "WARN na granicy control8 (Voice-dictation measurement set (60 queries, written after control7, never tuned on, frozen before first run)): control control8 top-3 (60 blind queries) = 0.933, margin +0.013 < 0.03 (threshold >= 0.92)"
+      ],
+      "thresholdRows": [
+        {
+          "metric": "control control8 top-1 (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.917",
+          "actualValue": 0.9167,
+          "thresholdValue": 0.85,
+          "margin": 0.0667,
+          "ok": true,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control8 top-3 (60 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.933",
+          "actualValue": 0.9333,
+          "thresholdValue": 0.92,
+          "margin": 0.0133,
+          "ok": true,
+          "nearBoundary": true
+        },
+        {
+          "metric": "control control8 MRR (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.930",
+          "actualValue": 0.9297,
+          "thresholdValue": 0.85,
+          "margin": 0.0797,
+          "ok": true,
+          "nearBoundary": false
+        }
+      ],
+      "note": "Voice-dictation measurement set (60 queries: 10 each EN, DE, ES, FR, UK, PL). Authored as spoken commands and questions dictated to an internal ops voice assistant: wake words, filler words and polite spoken phrasing transcribed with speech-recognition typos or missing diacritics; a different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat and control7 command-bar/search-log keyword fragments. Includes 19 typo or missing-diacritic transcripts and 6 no-tool everyday consumer requests. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+      "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+      "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+      "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+      "queries": 60,
+      "origins": {
+        "voice_dictation": "Spoken command or question dictated to an internal ops voice assistant, including wake word, fillers and spoken phrasing, transcribed to text.",
+        "voice_dictation_typo": "A dictated command with a speech-recognition typo or missing diacritic in the transcript.",
+        "voice_dictation_no_tool": "Out-of-scope everyday consumer request dictated to the assistant; no covered tool should match."
+      },
+      "queriesList": [
+        {
+          "id": "c8-01",
+          "lang": "en",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "hey assistant show me the recent git commits please",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c8-02",
+          "lang": "en",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "uh run the project test suite and give me the report",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c8-03",
+          "lang": "en",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "can you read the file config dot json in the workspace",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c8-04",
+          "lang": "en",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "remember that the deploy freeze starts friday",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c8-05",
+          "lang": "en",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "search the memory notes for release checklist",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c8-06",
+          "lang": "en",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "list what files are in this foldr",
+          "expected": [
+            "fs_list"
+          ]
+        },
+        {
+          "id": "c8-07",
+          "lang": "en",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "take a screenshott of the billing page",
+          "expected": [
+            "browser_screenshot"
+          ]
+        },
+        {
+          "id": "c8-08",
+          "lang": "en",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "show the git dif of my uncommited changes",
+          "expected": [
+            "git_diff"
+          ]
+        },
+        {
+          "id": "c8-09",
+          "lang": "en",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "resume the nighlty cron job",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c8-10",
+          "lang": "en",
+          "kind": "voice_dictation_no_tool",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "order me a pepperoni pizza for lunch",
+          "expected": []
+        },
+        {
+          "id": "c8-11",
+          "lang": "de",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "hey zeig mir bitte die letzten commits im repo",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c8-12",
+          "lang": "de",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "starte bitte die test suite und gib mir den bericht",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c8-13",
+          "lang": "de",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "lies die datei readme punkt md im arbeitsbereich",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c8-14",
+          "lang": "de",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "speichere eine notiz dass der release am freitag ist",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c8-15",
+          "lang": "de",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "suche in meinen notizen nach dem deployment plan",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c8-16",
+          "lang": "de",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "liste die dateien im ordner auf",
+          "expected": [
+            "fs_list"
+          ]
+        },
+        {
+          "id": "c8-17",
+          "lang": "de",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "zeig mir den status des letzten deploymnts",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "c8-18",
+          "lang": "de",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "plane einen taglichen bericht um acht uhr",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c8-19",
+          "lang": "de",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "losche den alten cron job fur morgen",
+          "expected": [
+            "cron_delete"
+          ]
+        },
+        {
+          "id": "c8-20",
+          "lang": "de",
+          "kind": "voice_dictation_no_tool",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "bestell mir bitte eine pizza mit salami",
+          "expected": []
+        },
+        {
+          "id": "c8-21",
+          "lang": "es",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "oye asistente muestrame los ultimos commits del repositorio",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c8-22",
+          "lang": "es",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "ejecuta la suite de pruebas y dime el resultado",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c8-23",
+          "lang": "es",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "lee el archivo config punto json del proyecto",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c8-24",
+          "lang": "es",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "guarda una nota en la memoria sobre la reunion del lunes",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c8-25",
+          "lang": "es",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "busca en las notas de memoria el plan de lanzamiento",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c8-26",
+          "lang": "es",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "lista los archivos de esta carpeta",
+          "expected": [
+            "fs_list"
+          ]
+        },
+        {
+          "id": "c8-27",
+          "lang": "es",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "borra el archibo temporal de la carpeta",
+          "expected": [
+            "fs_delete"
+          ]
+        },
+        {
+          "id": "c8-28",
+          "lang": "es",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "actualiza la tarea de revision como completada",
+          "expected": [
+            "task_update"
+          ]
+        },
+        {
+          "id": "c8-29",
+          "lang": "es",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "pausa el trabao de cron nocturno",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c8-30",
+          "lang": "es",
+          "kind": "voice_dictation_no_tool",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "busca vuelos baratos a madrid para el viernes",
+          "expected": []
+        },
+        {
+          "id": "c8-31",
+          "lang": "fr",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "dis donc montre moi les derniers commits du depot",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c8-32",
+          "lang": "fr",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "lance la suite de tests et donne moi le rapport",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c8-33",
+          "lang": "fr",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "lis le fichier config point json dans le dossier",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c8-34",
+          "lang": "fr",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "retiens que la reunion d equipe est jeudi",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c8-35",
+          "lang": "fr",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "cherche dans mes notes de memoire le plan de lancement",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c8-36",
+          "lang": "fr",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "liste les fichiers de ce dossier",
+          "expected": [
+            "fs_list"
+          ]
+        },
+        {
+          "id": "c8-37",
+          "lang": "fr",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "lis le fichier de configuraton du serveur",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c8-38",
+          "lang": "fr",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "verifie l etat du deploiement en production",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "c8-39",
+          "lang": "fr",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "met en pausse le cron de nuit",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c8-40",
+          "lang": "fr",
+          "kind": "voice_dictation_no_tool",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "trouve un restaurant italien pres de la gare",
+          "expected": []
+        },
+        {
+          "id": "c8-41",
+          "lang": "uk",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "привіт покажи останні коміти в репозиторії",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c8-42",
+          "lang": "uk",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "запусти набір тестів і дай мені звіт",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c8-43",
+          "lang": "uk",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "прочитай файл readme у робочій області",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c8-44",
+          "lang": "uk",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "запам'ятай що реліз у п'ятницю",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c8-45",
+          "lang": "uk",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "знайди в нотатках пам'яті план релізу",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c8-46",
+          "lang": "uk",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "покажи список файлів у цій теці",
+          "expected": [
+            "fs_list"
+          ]
+        },
+        {
+          "id": "c8-47",
+          "lang": "uk",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "створи нотатку в памяті про дзвінок клієнту",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c8-48",
+          "lang": "uk",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "перевір статус останнього розгортння",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "c8-49",
+          "lang": "uk",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "зупни щоденне cron завдання",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c8-50",
+          "lang": "uk",
+          "kind": "voice_dictation_no_tool",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "замов мені квиток на потяг до львова",
+          "expected": []
+        },
+        {
+          "id": "c8-51",
+          "lang": "pl",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "hej pokaż mi ostatnie commity w repozytorium",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c8-52",
+          "lang": "pl",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "uruchom testy projektu i pokaż raport",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c8-53",
+          "lang": "pl",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "przeczytaj plik readme w workspace",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c8-54",
+          "lang": "pl",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "zapisz w pamięci że w piątek jest zamrożenie wdrożeń",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c8-55",
+          "lang": "pl",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "poszukaj w notatkach pamięci planu wdrożenia",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c8-56",
+          "lang": "pl",
+          "kind": "voice_dictation",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "wypisz pliki w tym katalogu",
+          "expected": [
+            "fs_list"
+          ]
+        },
+        {
+          "id": "c8-57",
+          "lang": "pl",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "zapisz notatke w pamieci o spotkaniu z klientem",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c8-58",
+          "lang": "pl",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "sprawdz status ostatniego wdrozenia na produkcji",
+          "expected": [
+            "deploy_status"
+          ]
+        },
+        {
+          "id": "c8-59",
+          "lang": "pl",
+          "kind": "voice_dictation_typo",
+          "tags": [
+            "measurement",
+            "voice",
+            "typo"
+          ],
+          "query": "wstrzymaj codzieny cron job",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c8-60",
+          "lang": "pl",
+          "kind": "voice_dictation_no_tool",
+          "tags": [
+            "measurement",
+            "voice"
+          ],
+          "query": "zamów mi pizzę na kolację",
+          "expected": []
+        }
+      ],
+      "metrics": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 0.9333,
+        "mrr": 0.9297,
+        "noToolTotal": 6,
+        "noToolCorrect": 5,
+        "avgSearchTokens": 203,
+        "maxSearchTokens": 282,
+        "misses": [
+          {
+            "id": "c8-23",
+            "lang": "es",
+            "kind": "voice_dictation",
+            "query": "lee el archivo config punto json del proyecto",
+            "rank": 3,
+            "predicted": [
+              "symbol_search",
+              "agent_efficiency_json_repair",
+              "fs_read"
+            ],
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "c8-38",
+            "lang": "fr",
+            "kind": "voice_dictation_typo",
+            "query": "verifie l etat du deploiement en production",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "deploy_status"
+            ]
+          },
+          {
+            "id": "c8-39",
+            "lang": "fr",
+            "kind": "voice_dictation_typo",
+            "query": "met en pausse le cron de nuit",
+            "rank": 4,
+            "predicted": [
+              "cron_create",
+              "cron_list",
+              "cron_delete"
+            ],
+            "expected": [
+              "cron_toggle"
+            ]
+          },
+          {
+            "id": "c8-40",
+            "lang": "fr",
+            "kind": "voice_dictation_no_tool",
+            "query": "trouve un restaurant italien pres de la gare",
+            "rank": null,
+            "predicted": [
+              "tool_search",
+              "roi_budget_guard",
+              "mcp_booster_tx_rollback"
+            ],
+            "expected": [],
+            "note": "confident match returned for an out-of-scope request"
+          },
+          {
+            "id": "c8-55",
+            "lang": "pl",
+            "kind": "voice_dictation",
+            "query": "poszukaj w notatkach pamięci planu wdrożenia",
+            "rank": 5,
+            "predicted": [
+              "memory_get",
+              "memory_set",
+              "memory_list"
+            ],
+            "expected": [
+              "memory_search"
+            ]
+          }
+        ],
+        "byKind": {
+          "voice_dictation": {
+            "total": 35,
+            "top1": 0.9429,
+            "top3": 0.9714,
+            "mrr": 0.9581
+          },
+          "voice_dictation_typo": {
+            "total": 19,
+            "top1": 0.8947,
+            "top3": 0.8947,
+            "mrr": 0.9079
+          },
+          "voice_dictation_no_tool": {
+            "total": 6,
             "top1": 0.8333,
             "top3": 0.8333,
             "mrr": 0.8333
+          }
+        },
+        "byLang": {
+          "en": {
+            "total": 10,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "de": {
+            "total": 10,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "es": {
+            "total": 10,
+            "top1": 0.9,
+            "top3": 1,
+            "mrr": 0.9333
+          },
+          "fr": {
+            "total": 10,
+            "top1": 0.7,
+            "top3": 0.7,
+            "mrr": 0.725
+          },
+          "uk": {
+            "total": 10,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "pl": {
+            "total": 10,
+            "top1": 0.9,
+            "top3": 0.9,
+            "mrr": 0.92
+          }
+        },
+        "byTag": {
+          "measurement": {
+            "total": 60,
+            "top1": 0.9167,
+            "top3": 0.9333,
+            "mrr": 0.9297
+          },
+          "voice": {
+            "total": 60,
+            "top1": 0.9167,
+            "top3": 0.9333,
+            "mrr": 0.9297
+          },
+          "typo": {
+            "total": 19,
+            "top1": 0.8947,
+            "top3": 0.8947,
+            "mrr": 0.9079
           }
         },
         "tricky": []

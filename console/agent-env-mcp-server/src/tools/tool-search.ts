@@ -1637,11 +1637,14 @@ function detectQueryIntents(terms: QueryTerm[]): {
   }
   // A strong action (set/update/delete/run/deploy/send/list/search/test) beats a
   // status noun ("zabezpiecz stan"); a status noun beats only a generic
-  // read/check ("sprawdź stan"). Schedule is preferred only over a bare run:
-  // "run automatically every day" schedules, but "pause scheduled job" toggles.
-  const strong = ordered.find((value) => !['read', 'check', 'status'].includes(value))
+  // read/check ("sprawdź stan"). Schedule is preferred only over a bare
+  // run/set: "run automatically every day" schedules, but a concrete action
+  // such as "pause scheduled job" or "delete scheduled task" decides first.
+  const strong = ordered.find((value) => !['read', 'check', 'status', 'schedule'].includes(value))
+  const hasSchedule = ordered.includes('schedule')
   let primary: string | null
-  if (strong) primary = ordered.includes('schedule') && ['run', 'set'].includes(strong) ? 'schedule' : strong
+  if (strong) primary = hasSchedule && ['run', 'set'].includes(strong) ? 'schedule' : strong
+  else if (hasSchedule) primary = 'schedule'
   else if (hasStatusNoun) primary = 'status'
   else primary = ordered.find((value) => value !== 'read') ?? ordered[0] ?? null
   if (!primary && hasGoalCue) primary = 'set'
@@ -2168,7 +2171,7 @@ function scoreTool(
   // memory for "knowledge base ... notes"). Description-only matches do not
   // count here. Cap the bonus at two extra concepts.
   if ((primary === 'read' || primary === 'search' || primary === 'get' || primary === 'set') && (actionMatchesIntent || (primary === 'set' && action.size === 0)) && strongContentCount > 1) {
-    score *= 1 + 0.22 * Math.min(strongContentCount - 1, 2)
+    score *= 1 + (primary === 'search' ? 0.3 : 0.22) * Math.min(strongContentCount - 1, 2)
   }
 
   // Action-object binding: in an imperative request the direct object of the
@@ -2353,7 +2356,7 @@ export function searchToolCatalog(
   // concepts and matches only one generic word (restaurant "table" matching
   // database schema tools) is not a tool request.
   const contentTermCount = preparedQuery.terms.filter((term) => !term.negated && !term.actionOnly).length
-  if (query.primaryIntent === null && contentTermCount >= 4) {
+  if (query.primaryIntent === null && contentTermCount >= 3) {
     let topContentMatched = 0
     let topContentScore = -1
     for (const item of scored) {
