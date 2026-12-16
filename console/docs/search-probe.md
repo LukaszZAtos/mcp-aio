@@ -8,7 +8,7 @@ see what `tool_search` would do with it.
 
 - A query field, a query-language selector for the six languages, and a
   **Search** button.
-- Up to 8 tools from the full catalog, each with its group, score in points and
+- Up to 8 matching results from the full catalog, each with its group, score in points and
   short reasons:
   - whether the tool action matches the query intent,
   - words that matched the tool name, title, description, group or parameters

@@ -29,5 +29,7 @@ Checked on the production build (`npm run build`, local console server, fresh
   - [`search-probe-offdomain-pl-1440.png`](search-probe-offdomain-pl-1440.png)
   - [`search-probe-en-1440.png`](search-probe-en-1440.png)
   - [`search-probe-offdomain-en-1440.png`](search-probe-offdomain-en-1440.png)
-- **Console widths**: see `docs/proof-i18n/widths.md` for the full gate covering
-  the new route in all 6 languages and all 4 widths.
+- **Console widths**: the full gate passed on 46 routes x 4 widths x 6 languages
+  = 1104 measurements with 0 overflow, 0 Polish words/letters in English and 0
+  layout QA findings; the `search` route is clean at 375, 768, 1024 and 1440 px
+  in all six languages. See `docs/proof-i18n/widths.md`.

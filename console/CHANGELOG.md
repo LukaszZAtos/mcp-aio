@@ -24,7 +24,9 @@ query, route registration, absence of learning writes, and renders the initial,
 result and off-domain states. All UI text is in the six-language catalog (66 new
 keys, 7 025 -> 7 091); `i18n:gate` is green. axe reports 0 violations in all 8
 themes x 6 languages in both result and off-domain states (96 scans), and the
-route has 0 px overflow at 1024 px in all six languages. Screenshots:
+route has 0 px overflow at 1024 px in all six languages; the full `Console
+widths` gate passed on 46 routes x 4 widths x 6 languages = 1104 measurements
+with 0 overflow, 0 Polish in English and 0 layout QA findings. Screenshots:
 `docs/proof/search-probe-{pl,en}-1440.png` and
 `docs/proof/search-probe-offdomain-{pl,en}-1440.png`; proof details are in
 `docs/proof/search-probe-a11y.md` and the route is described in

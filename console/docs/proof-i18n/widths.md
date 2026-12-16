@@ -13,11 +13,11 @@ npx tsx scripts/i18n-widths.mts
 `culprit` is the widest element that crosses the right edge and
 that no scroll container clips.
 
-Run of 2026-12-16T19:01:54.738Z: 45 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
+Run of 2026-12-16T20:46:36.483Z: 46 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
 
-Overflow: **0** of 1080 measurements read over 0 px.
-Polish in English: **0** Polish words and **0** letters on 0 routes (45 routes read clean).
-Layout QA: **0** findings on 0 of 1080 views (3240 checks: overlap, clipped label, chrome height).
+Overflow: **0** of 1104 measurements read over 0 px.
+Polish in English: **0** Polish words and **0** letters on 0 routes (46 routes read clean).
+Layout QA: **0** findings on 0 of 1104 views (3312 checks: overlap, clipped label, chrome height).
 
 | Route | Width | Language | Overflow px | Culprit |
 | --- | ---: | --- | ---: | --- |
@@ -141,6 +141,10 @@ Layout QA: **0** findings on 0 of 1080 views (3240 checks: overlap, clipped labe
 | `learning` | 768 | en | 0 | — |
 | `learning` | 1024 | en | 0 | — |
 | `learning` | 1440 | en | 0 | — |
+| `search` | 375 | en | 0 | — |
+| `search` | 768 | en | 0 | — |
+| `search` | 1024 | en | 0 | — |
+| `search` | 1440 | en | 0 | — |
 | `call-health` | 375 | en | 0 | — |
 | `call-health` | 768 | en | 0 | — |
 | `call-health` | 1024 | en | 0 | — |
@@ -321,6 +325,10 @@ Layout QA: **0** findings on 0 of 1080 views (3240 checks: overlap, clipped labe
 | `learning` | 768 | pl | 0 | — |
 | `learning` | 1024 | pl | 0 | — |
 | `learning` | 1440 | pl | 0 | — |
+| `search` | 375 | pl | 0 | — |
+| `search` | 768 | pl | 0 | — |
+| `search` | 1024 | pl | 0 | — |
+| `search` | 1440 | pl | 0 | — |
 | `call-health` | 375 | pl | 0 | — |
 | `call-health` | 768 | pl | 0 | — |
 | `call-health` | 1024 | pl | 0 | — |
@@ -501,6 +509,10 @@ Layout QA: **0** findings on 0 of 1080 views (3240 checks: overlap, clipped labe
 | `learning` | 768 | de | 0 | — |
 | `learning` | 1024 | de | 0 | — |
 | `learning` | 1440 | de | 0 | — |
+| `search` | 375 | de | 0 | — |
+| `search` | 768 | de | 0 | — |
+| `search` | 1024 | de | 0 | — |
+| `search` | 1440 | de | 0 | — |
 | `call-health` | 375 | de | 0 | — |
 | `call-health` | 768 | de | 0 | — |
 | `call-health` | 1024 | de | 0 | — |
@@ -681,6 +693,10 @@ Layout QA: **0** findings on 0 of 1080 views (3240 checks: overlap, clipped labe
 | `learning` | 768 | es | 0 | — |
 | `learning` | 1024 | es | 0 | — |
 | `learning` | 1440 | es | 0 | — |
+| `search` | 375 | es | 0 | — |
+| `search` | 768 | es | 0 | — |
+| `search` | 1024 | es | 0 | — |
+| `search` | 1440 | es | 0 | — |
 | `call-health` | 375 | es | 0 | — |
 | `call-health` | 768 | es | 0 | — |
 | `call-health` | 1024 | es | 0 | — |
@@ -861,6 +877,10 @@ Layout QA: **0** findings on 0 of 1080 views (3240 checks: overlap, clipped labe
 | `learning` | 768 | uk | 0 | — |
 | `learning` | 1024 | uk | 0 | — |
 | `learning` | 1440 | uk | 0 | — |
+| `search` | 375 | uk | 0 | — |
+| `search` | 768 | uk | 0 | — |
+| `search` | 1024 | uk | 0 | — |
+| `search` | 1440 | uk | 0 | — |
 | `call-health` | 375 | uk | 0 | — |
 | `call-health` | 768 | uk | 0 | — |
 | `call-health` | 1024 | uk | 0 | — |
@@ -1041,6 +1061,10 @@ Layout QA: **0** findings on 0 of 1080 views (3240 checks: overlap, clipped labe
 | `learning` | 768 | fr | 0 | — |
 | `learning` | 1024 | fr | 0 | — |
 | `learning` | 1440 | fr | 0 | — |
+| `search` | 375 | fr | 0 | — |
+| `search` | 768 | fr | 0 | — |
+| `search` | 1024 | fr | 0 | — |
+| `search` | 1440 | fr | 0 | — |
 | `call-health` | 375 | fr | 0 | — |
 | `call-health` | 768 | fr | 0 | — |
 | `call-health` | 1024 | fr | 0 | — |
