@@ -146,7 +146,7 @@ async function main(): Promise<void> {
     [
       '--enable-source-maps',
       '--max-old-space-size=192',
-      '--max-semi-space-size=8',
+      '--max-semi-space-size=4',
       join(consoleRoot, 'dist-server', 'server.mjs'),
     ],
     {

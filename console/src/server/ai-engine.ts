@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { stat } from 'node:fs/promises'
-import { GoogleGenAI, Type } from '@google/genai'
-import { Client } from '@modelcontextprotocol/client'
+import type { GoogleGenAI } from '@google/genai'
+import type { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 
 import {
@@ -101,11 +101,21 @@ export class ServerEventHub {
   }
 }
 
-function getGeminiClient(lang: ServerLang = 'pl'): GoogleGenAI {
+const GEMINI_SCHEMA_TYPES = {
+  STRING: 'STRING',
+  NUMBER: 'NUMBER',
+  INTEGER: 'INTEGER',
+  BOOLEAN: 'BOOLEAN',
+  ARRAY: 'ARRAY',
+  OBJECT: 'OBJECT',
+} as const
+
+async function getGeminiClient(lang: ServerLang = 'pl'): Promise<GoogleGenAI> {
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error(st(lang, 'ai-gemini-key-missing'))
   }
+  const { GoogleGenAI } = await import('@google/genai')
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -509,6 +519,7 @@ export class AgentRunnerManager {
         await server.close()
       }
 
+      const { Client } = await import('@modelcontextprotocol/client')
       client = new Client({ name: 'mcp-aio-dojo-runner', version: this.stores.config.version })
       await client.connect(clientTransport)
 
@@ -1283,31 +1294,31 @@ export async function generateSessionReflectionWithGemini(
         allowLoopback: stores.inference.allowLoopback,
         timeoutMs: stores.config.inferenceTimeoutMs,
         geminiResponseSchema: {
-          type: Type.OBJECT,
+          type: GEMINI_SCHEMA_TYPES.OBJECT,
           properties: {
-            title: { type: Type.STRING, description: st(lang, 'ai-schema-title') },
-            severity: { type: Type.STRING, enum: ['low', 'medium', 'high', 'critical'] },
-            confidence: { type: Type.STRING, enum: ['low', 'medium', 'high'] },
+            title: { type: GEMINI_SCHEMA_TYPES.STRING, description: st(lang, 'ai-schema-title') },
+            severity: { type: GEMINI_SCHEMA_TYPES.STRING, enum: ['low', 'medium', 'high', 'critical'] },
+            confidence: { type: GEMINI_SCHEMA_TYPES.STRING, enum: ['low', 'medium', 'high'] },
             observations: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
+              type: GEMINI_SCHEMA_TYPES.ARRAY,
+              items: { type: GEMINI_SCHEMA_TYPES.STRING },
               description: st(lang, 'ai-schema-observations'),
             },
             rootCauseHypothesis: {
-              type: Type.STRING,
+              type: GEMINI_SCHEMA_TYPES.STRING,
               description: st(lang, 'ai-schema-root-cause'),
             },
             proposals: {
-              type: Type.ARRAY,
+              type: GEMINI_SCHEMA_TYPES.ARRAY,
               items: {
-                type: Type.OBJECT,
+                type: GEMINI_SCHEMA_TYPES.OBJECT,
                 properties: {
-                  kind: { type: Type.STRING, enum: ['skill_patch', 'memory_rule'] },
-                  targetName: { type: Type.STRING, description: st(lang, 'ai-schema-target') },
-                  title: { type: Type.STRING },
-                  rationale: { type: Type.STRING },
-                  proposedDescription: { type: Type.STRING },
-                  proposedContent: { type: Type.STRING, description: st(lang, 'ai-schema-content') },
+                  kind: { type: GEMINI_SCHEMA_TYPES.STRING, enum: ['skill_patch', 'memory_rule'] },
+                  targetName: { type: GEMINI_SCHEMA_TYPES.STRING, description: st(lang, 'ai-schema-target') },
+                  title: { type: GEMINI_SCHEMA_TYPES.STRING },
+                  rationale: { type: GEMINI_SCHEMA_TYPES.STRING },
+                  proposedDescription: { type: GEMINI_SCHEMA_TYPES.STRING },
+                  proposedContent: { type: GEMINI_SCHEMA_TYPES.STRING, description: st(lang, 'ai-schema-content') },
                 },
                 required: ['kind', 'targetName', 'title', 'rationale', 'proposedContent'],
               },
@@ -1386,7 +1397,7 @@ export async function indexEntityEmbedding(
   input: { kind: 'memory' | 'skill' | 'reflection'; id: string; title: string; excerpt: string; text: string },
 ): Promise<boolean> {
   if (!isGeminiConfigured()) return false
-  const ai = getGeminiClient()
+  const ai = await getGeminiClient()
   const res = await ai.models.embedContent({
     model: 'gemini-embedding-2',
     contents: [input.text.slice(0, 6000)],
@@ -1417,7 +1428,7 @@ export async function querySemanticEmbeddings(
   if (existing.length === 0) {
     return { usedEmbeddings: false, hits: [] }
   }
-  const ai = getGeminiClient()
+  const ai = await getGeminiClient()
   const res = await ai.models.embedContent({
     model: 'gemini-embedding-2',
     contents: [query.slice(0, 1000)],

@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai'
 
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 import { nodeRef } from '../../agent-env-mcp-server/src/store/graph.js'
@@ -42,6 +41,7 @@ async function loadAllSkillRecords(stores: UnifiedStores): Promise<SkillRecord[]
 async function embedQueryWithGemini(query: string): Promise<number[] | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   if (!apiKey) return null
+  const { GoogleGenAI } = await import('@google/genai')
   const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } })
   const res = await ai.models.embedContent({
     model: 'gemini-embedding-2',

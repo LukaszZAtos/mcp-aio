@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { McpServer, type ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
@@ -297,6 +298,59 @@ interface ToolRegistrationTemplate {
 const registrationTemplates = new WeakMap<UnifiedStores, Map<string, ToolRegistrationTemplate>>()
 
 declare const __TOOL_CATALOG_JSON__: string | undefined
+declare const __TOOL_CATALOG_PACKED__: string | undefined
+declare const __TOOL_CATALOG_META__: string | undefined
+
+interface LazyToolCatalogMeta {
+  count: number
+  digestModern: string
+  digestLegacy: string
+  healedSignature: string
+  names: string
+  readOnly: string
+}
+
+let lazyToolCatalogMetaCache: LazyToolCatalogMeta | null | undefined
+
+function getLazyToolCatalogMeta(): LazyToolCatalogMeta | null {
+  if (lazyToolCatalogMetaCache !== undefined) return lazyToolCatalogMetaCache
+  if (typeof __TOOL_CATALOG_META__ !== 'string') {
+    lazyToolCatalogMetaCache = null
+    return null
+  }
+  try {
+    const parsed = JSON.parse(__TOOL_CATALOG_META__) as Partial<LazyToolCatalogMeta>
+    if (
+      typeof parsed.count !== 'number' ||
+      typeof parsed.digestModern !== 'string' ||
+      typeof parsed.digestLegacy !== 'string' ||
+      typeof parsed.names !== 'string'
+    ) {
+      lazyToolCatalogMetaCache = null
+      return null
+    }
+    lazyToolCatalogMetaCache = {
+      count: parsed.count,
+      digestModern: parsed.digestModern,
+      digestLegacy: parsed.digestLegacy,
+      healedSignature: typeof parsed.healedSignature === 'string' ? parsed.healedSignature : '',
+      names: parsed.names,
+      readOnly: typeof parsed.readOnly === 'string' ? parsed.readOnly : '',
+    }
+  } catch {
+    lazyToolCatalogMetaCache = null
+  }
+  return lazyToolCatalogMetaCache
+}
+
+function parseLazyCatalogPayload(): unknown {
+  if (typeof __TOOL_CATALOG_PACKED__ === 'string') {
+    const packed = Buffer.from(__TOOL_CATALOG_PACKED__, 'base64')
+    return JSON.parse(gunzipSync(packed).toString('utf8'))
+  }
+  if (typeof __TOOL_CATALOG_JSON__ === 'string') return JSON.parse(__TOOL_CATALOG_JSON__)
+  return null
+}
 
 interface LazyCatalogTool {
   name: string
@@ -328,11 +382,11 @@ function getLazyToolCatalog(): LazyToolCatalog | null {
   if (lazyToolCatalogCache !== undefined) return lazyToolCatalogCache
   let raw: unknown
   try {
-    if (typeof __TOOL_CATALOG_JSON__ !== 'string') {
+    raw = parseLazyCatalogPayload()
+    if (raw === null) {
       lazyToolCatalogCache = null
       return null
     }
-    raw = JSON.parse(__TOOL_CATALOG_JSON__)
   } catch {
     lazyToolCatalogCache = null
     return null
@@ -437,21 +491,55 @@ function lazyDiagnostic(message: string): void {
   }
 }
 
+type LazyToolStateOptions =
+  | {
+      allowedGroups?: string[]
+      allowedExtraTools?: string[]
+      excludedTools?: string[]
+      dispatchableGroups?: string[]
+      enableHiddenDispatch?: boolean
+      requestIsModern?: boolean
+      readOnly?: boolean
+    }
+  | undefined
+
+function createLazyToolStateSkeleton(options: LazyToolStateOptions): LazyToolState {
+  const state: LazyToolState = {
+    selected: new Map(),
+    ordered: [],
+    handlerRegistry: new Map(),
+    artifacts: new Map(),
+    dispatchBuilt: new Set(),
+    building: new Set(),
+    exposedCatalogRegistry: [],
+    dispatchCatalogRegistry: [],
+    readOnlyRefusals: new Map(),
+    toolReadOnlyRegistry: new Map(),
+    buildOptions: { ...(options ?? {}) },
+    ensureArtifact: () => undefined,
+  }
+  const rawHandlerGet = state.handlerRegistry.get.bind(state.handlerRegistry)
+  state.handlerRegistry.has = ((name: string) => {
+    const selected = state.selected.get(name)
+    return Boolean(selected && selected.dispatchable && !selected.readOnlyBlocked)
+  }) as typeof state.handlerRegistry.has
+  state.handlerRegistry.get = ((name: string) => {
+    const selected = state.selected.get(name)
+    if (!selected || !selected.dispatchable || selected.readOnlyBlocked) return undefined
+    const existing = rawHandlerGet(name)
+    if (existing) return existing
+    state.ensureArtifact(name)
+    return rawHandlerGet(name)
+  }) as typeof state.handlerRegistry.get
+  return state
+}
+
 function createLazyToolState(
   stores: UnifiedStores,
   catalog: LazyToolCatalog,
-  options:
-    | {
-        allowedGroups?: string[]
-        allowedExtraTools?: string[]
-        excludedTools?: string[]
-        dispatchableGroups?: string[]
-        enableHiddenDispatch?: boolean
-        requestIsModern?: boolean
-        readOnly?: boolean
-      }
-    | undefined,
+  options: LazyToolStateOptions,
   flags: { enableHiddenDispatch: boolean; readOnly: boolean; requestIsModern: boolean },
+  existing?: LazyToolState,
 ): LazyToolState {
   const toolGroupByName = new Map<string, string>()
   for (const entry of TOOL_GROUPS) {
@@ -485,34 +573,7 @@ function createLazyToolState(
     options.dispatchableGroups.includes('optimization_journal') ||
     options.dispatchableGroups.includes('workflows')
   const modern = options?.requestIsModern !== false
-
-  const state: LazyToolState = {
-    selected: new Map(),
-    ordered: [],
-    handlerRegistry: new Map(),
-    artifacts: new Map(),
-    dispatchBuilt: new Set(),
-    building: new Set(),
-    exposedCatalogRegistry: [],
-    dispatchCatalogRegistry: [],
-    readOnlyRefusals: new Map(),
-    toolReadOnlyRegistry: new Map(),
-    buildOptions: { ...(options ?? {}) },
-    ensureArtifact: () => undefined,
-  }
-  const rawHandlerGet = state.handlerRegistry.get.bind(state.handlerRegistry)
-  state.handlerRegistry.has = ((name: string) => {
-    const selected = state.selected.get(name)
-    return Boolean(selected && selected.dispatchable && !selected.readOnlyBlocked)
-  }) as typeof state.handlerRegistry.has
-  state.handlerRegistry.get = ((name: string) => {
-    const selected = state.selected.get(name)
-    if (!selected || !selected.dispatchable || selected.readOnlyBlocked) return undefined
-    const existing = rawHandlerGet(name)
-    if (existing) return existing
-    state.ensureArtifact(name)
-    return rawHandlerGet(name)
-  }) as typeof state.handlerRegistry.get
+  const state = existing ?? createLazyToolStateSkeleton(options)
 
   for (const tool of catalog.tools) {
     const name = tool.name
@@ -606,6 +667,96 @@ function ensureLazyToolArtifact(
   }
 }
 
+
+
+function countExposedToolsFromMeta(
+  meta: LazyToolCatalogMeta,
+  options:
+    | {
+        allowedGroups?: string[]
+        allowedExtraTools?: string[]
+        excludedTools?: string[]
+      }
+    | undefined,
+  flags: { readOnly: boolean },
+): number {
+  const names = meta.names.length > 0 ? meta.names.split(',') : []
+  const excludedTools = new Set(options?.excludedTools ?? [])
+  const exposedTools = options?.allowedGroups
+    ? new Set(
+        [
+          ...TOOL_GROUPS.filter((g) => options.allowedGroups!.includes(g.group)).flatMap((g) => g.tools),
+          ...(options.allowedExtraTools ?? []),
+        ].filter((tool) => !excludedTools.has(tool)),
+      )
+    : null
+  const allowExposedNativeBridge = !options?.allowedGroups || options.allowedGroups.includes('mcp_bridge')
+  const allowExposedMacroTools =
+    !options?.allowedGroups ||
+    options.allowedGroups.includes('optimization_journal') ||
+    options.allowedGroups.includes('workflows')
+  let count = 0
+  for (let i = 0; i < names.length; i += 1) {
+    const name = names[i]!
+    const isNativeBridgeTool = name.startsWith('bridge_')
+    const isMacroTool = name.startsWith('macro_') && name !== 'macro_tool_execute'
+    const isExposed =
+      !exposedTools ||
+      exposedTools.has(name) ||
+      (isNativeBridgeTool && allowExposedNativeBridge) ||
+      (isMacroTool && allowExposedMacroTools)
+    if (!isExposed) continue
+    if (flags.readOnly && meta.readOnly[i] !== '1') continue
+    count += 1
+  }
+  return count
+}
+
+function registerLazyPlaceholders(server: McpServer, lazyState: LazyToolState, modern: boolean): void {
+  const register = server.registerTool.bind(server) as unknown as (
+    name: string,
+    config: unknown,
+    handler: (...args: unknown[]) => unknown,
+  ) => unknown
+  for (const selected of lazyState.ordered) {
+    if (!selected.exposed || selected.readOnlyBlocked) continue
+    const tool = selected.tool
+    const wire = lazyDescriptorFor(tool, modern)
+    const outputStub = wire.outputSchema
+      ? lazyStubSchema(wire.outputSchema, async (value: unknown) => {
+          const entry = lazyState.artifacts.get(tool.name)
+          const real =
+            entry?.config && typeof entry.config === 'object'
+              ? (entry.config as { outputSchema?: unknown }).outputSchema
+              : undefined
+          if (real && typeof real === 'object' && '~standard' in real) {
+            return (real as { '~standard': { validate: (v: unknown) => Promise<unknown> } })['~standard'].validate(value)
+          }
+          return { value }
+        })
+      : undefined
+    const config = {
+      ...(wire.title !== undefined ? { title: wire.title } : {}),
+      ...(wire.description !== undefined ? { description: wire.description } : {}),
+      inputSchema: lazyStubSchema(wire.inputSchema),
+      ...(outputStub ? { outputSchema: outputStub } : {}),
+      ...(wire.annotations !== undefined ? { annotations: wire.annotations } : {}),
+      ...(wire.icons !== undefined ? { icons: wire.icons } : {}),
+      ...(wire._meta !== undefined ? { _meta: wire._meta } : {}),
+    }
+    const lazyHandler = async (...callArgs: unknown[]) => {
+      const entry = lazyState.ensureArtifact(tool.name)
+      if (!entry) {
+        return {
+          isError: true,
+          content: [{ type: 'text' as const, text: `Tool "${tool.name}" is not available in this session.` }],
+        }
+      }
+      return (entry.handler as (...args: unknown[]) => unknown)(...callArgs)
+    }
+    register(tool.name, config, lazyHandler)
+  }
+}
 
 function registrationCacheKey(
   stores: UnifiedStores,
@@ -1821,6 +1972,8 @@ export function buildMcpServerInstance(
     onlyTool?: string | null
     /** R13 internal: build one tool registration for the lazy catalogue. */
     lazyArtifactBuild?: { state: LazyToolState; sink: CachedRegistration[] }
+    /** R14: delay the lazy catalogue parse and tool registration until tools/list or tools/call. */
+    deferLazyTools?: boolean
   },
 ): {
   server: McpServer
@@ -1828,6 +1981,8 @@ export function buildMcpServerInstance(
   agent: string
   registeredToolsCount: number
   registeredTools: string[]
+  /** R14: materialize the deferred lazy tool set; returns the exposed tool count. */
+  ensureTools?: () => number
 } {
   const sessionId = options?.sessionId ?? newSessionId()
   const agent = options?.agent ?? stores.config.agentLabel
@@ -1845,19 +2000,23 @@ export function buildMcpServerInstance(
       })
     : null
   let template = cacheKey ? registrationTemplates.get(stores)?.get(cacheKey) : undefined
-  const toolCatalog = cacheable ? getLazyToolCatalog() : null
+  const catalogMeta = cacheable && !template ? getLazyToolCatalogMeta() : null
+  const toolCatalog = cacheable && !options?.deferLazyTools ? getLazyToolCatalog() : null
   const hasDynamicTools = Boolean(
     stores.patternAnalyzer.listCachedMacros().length > 0 ||
-      (toolCatalog && stores.mcpValueBooster.cachedHealedDocSignature() !== toolCatalog.healedSignature) ||
+      ((toolCatalog || catalogMeta) &&
+        stores.mcpValueBooster.cachedHealedDocSignature() !==
+          (toolCatalog?.healedSignature ?? catalogMeta?.healedSignature)) ||
       stores.bridge
         .listCached()
         .some((bridgeServer) => bridgeServer.enabled && bridgeServer.exposeNativeTools && bridgeServer.tools.length > 0),
   )
   const lazyMode = Boolean(
-    toolCatalog && cacheKey && !template && !options?.lazyArtifactBuild && !hasDynamicTools,
+    (toolCatalog || catalogMeta) && cacheKey && !template && !options?.lazyArtifactBuild && !hasDynamicTools,
   )
   let lazyState: LazyToolState | null = null
-  if (lazyMode && toolCatalog && cacheKey) {
+  let deferredLazy = false
+  if (lazyMode && cacheKey) {
     let bucket = lazyToolStates.get(stores)
     if (!bucket) {
       bucket = new Map()
@@ -1865,16 +2024,21 @@ export function buildMcpServerInstance(
     }
     lazyState = bucket.get(cacheKey) ?? null
     if (!lazyState) {
-      lazyState = createLazyToolState(stores, toolCatalog, options, {
-        enableHiddenDispatch,
-        readOnly,
-        requestIsModern: options?.requestIsModern !== false,
-      })
-      if (bucket.size >= 16) {
-        const oldest = bucket.keys().next().value
-        if (oldest !== undefined) bucket.delete(oldest)
+      if (options?.deferLazyTools && !toolCatalog && catalogMeta) {
+        lazyState = createLazyToolStateSkeleton(options)
+        deferredLazy = true
+      } else if (toolCatalog) {
+        lazyState = createLazyToolState(stores, toolCatalog, options, {
+          enableHiddenDispatch,
+          readOnly,
+          requestIsModern: options?.requestIsModern !== false,
+        })
+        if (bucket.size >= 16) {
+          const oldest = bucket.keys().next().value
+          if (oldest !== undefined) bucket.delete(oldest)
+        }
+        bucket.set(cacheKey, lazyState)
       }
-      bucket.set(cacheKey, lazyState)
     }
   }
   const sharedLazyState = options?.lazyArtifactBuild?.state ?? lazyState
@@ -1903,7 +2067,7 @@ export function buildMcpServerInstance(
       // `notifications/message` (SEP-2577 keeps it during the deprecation
       // window). The 2026-07-28 era itself has no `logging/setLevel`: the SDK's
       // era table drops it, and the level comes per request.
-      capabilities: { logging: {} },
+      capabilities: { logging: {}, ...(deferredLazy ? { tools: { listChanged: true } } : {}) },
     },
   )
 
@@ -2073,56 +2237,21 @@ export function buildMcpServerInstance(
   }
 
   if (lazyMode && lazyState) {
-    const register = server.registerTool.bind(server) as unknown as (
-      name: string,
-      config: unknown,
-      handler: (...args: unknown[]) => unknown,
-    ) => unknown
-    const modern = options?.requestIsModern !== false
-    if (options?.onlyTool) {
-      const selected = lazyState.selected.get(options.onlyTool)
-      if (selected && selected.exposed && !selected.readOnlyBlocked) {
-        const entry = lazyState.ensureArtifact(options.onlyTool)
-        if (entry) register(entry.name, entry.config, entry.handler)
-      }
-    } else {
-      for (const selected of lazyState.ordered) {
-        if (!selected.exposed || selected.readOnlyBlocked) continue
-        const tool = selected.tool
-        const wire = lazyDescriptorFor(tool, modern)
-        const outputStub = wire.outputSchema
-          ? lazyStubSchema(wire.outputSchema, async (value: unknown) => {
-              const entry = lazyState.artifacts.get(tool.name)
-              const real =
-                entry?.config && typeof entry.config === 'object'
-                  ? (entry.config as { outputSchema?: unknown }).outputSchema
-                  : undefined
-              if (real && typeof real === 'object' && '~standard' in real) {
-                return (real as { '~standard': { validate: (v: unknown) => Promise<unknown> } })['~standard'].validate(value)
-              }
-              return { value }
-            })
-          : undefined
-        const config = {
-          ...(wire.title !== undefined ? { title: wire.title } : {}),
-          ...(wire.description !== undefined ? { description: wire.description } : {}),
-          inputSchema: lazyStubSchema(wire.inputSchema),
-          ...(outputStub ? { outputSchema: outputStub } : {}),
-          ...(wire.annotations !== undefined ? { annotations: wire.annotations } : {}),
-          ...(wire.icons !== undefined ? { icons: wire.icons } : {}),
-          ...(wire._meta !== undefined ? { _meta: wire._meta } : {}),
+    if (!deferredLazy) {
+      const register = server.registerTool.bind(server) as unknown as (
+        name: string,
+        config: unknown,
+        handler: (...args: unknown[]) => unknown,
+      ) => unknown
+      const modern = options?.requestIsModern !== false
+      if (options?.onlyTool) {
+        const selected = lazyState.selected.get(options.onlyTool)
+        if (selected && selected.exposed && !selected.readOnlyBlocked) {
+          const entry = lazyState.ensureArtifact(options.onlyTool)
+          if (entry) register(entry.name, entry.config, entry.handler)
         }
-        const lazyHandler = async (...callArgs: unknown[]) => {
-          const entry = lazyState.ensureArtifact(tool.name)
-          if (!entry) {
-            return {
-              isError: true,
-              content: [{ type: 'text' as const, text: `Tool "${tool.name}" is not available in this session.` }],
-            }
-          }
-          return (entry.handler as (...args: unknown[]) => unknown)(...callArgs)
-        }
-        register(tool.name, config, lazyHandler)
+      } else {
+        registerLazyPlaceholders(server, lazyState, modern)
       }
     }
   } else if (template) {
@@ -2554,17 +2683,20 @@ export function buildMcpServerInstance(
   if (!options?.skipToolsDigest) {
     const toolsDigest =
       template?.digest ??
-      (lazyState && toolCatalog
+      (lazyState && (toolCatalog || catalogMeta)
         ? options?.requestIsModern === false
-          ? toolCatalog.digestLegacy
-          : toolCatalog.digestModern
+          ? (toolCatalog?.digestLegacy ?? catalogMeta?.digestLegacy ?? '')
+          : (toolCatalog?.digestModern ?? catalogMeta?.digestModern ?? '')
         : computeToolsDigest(toolDefinitionRegistry))
     if (template && !template.digest) template.digest = toolsDigest
     server.server.registerCapabilities({
       experimental: {
         [TOOLS_DIGEST_EXTENSION_ID]: {
           toolsDigest,
-          toolsCount: lazyState && toolCatalog ? toolCatalog.count : toolDefinitionRegistry.length,
+          toolsCount:
+            lazyState && (toolCatalog || catalogMeta)
+              ? (toolCatalog?.count ?? catalogMeta?.count ?? 0)
+              : toolDefinitionRegistry.length,
           hashAlgorithm: 'sha256',
           definitionFields: ['name', 'description', 'inputSchema', 'outputSchema', 'annotations'],
         },
@@ -2612,11 +2744,41 @@ export function buildMcpServerInstance(
     return next(request, ctx)
   })
 
+  let ensureTools: (() => number) | undefined
+  if (deferredLazy && lazyState && catalogMeta && cacheKey) {
+    const skeleton = lazyState
+    ensureTools = () => {
+      if (skeleton.selected.size === 0) {
+        const fullCatalog = getLazyToolCatalog()
+        if (!fullCatalog) return 0
+        createLazyToolState(
+          stores,
+          fullCatalog,
+          options,
+          { enableHiddenDispatch, readOnly, requestIsModern: options?.requestIsModern !== false },
+          skeleton,
+        )
+        let bucket = lazyToolStates.get(stores)
+        if (!bucket) {
+          bucket = new Map()
+          lazyToolStates.set(stores, bucket)
+        }
+        if (!bucket.has(cacheKey)) bucket.set(cacheKey, skeleton)
+        registerLazyPlaceholders(server, skeleton, options?.requestIsModern !== false)
+      }
+      return skeleton.exposedCatalogRegistry.length
+    }
+  }
+  const deferredCount =
+    deferredLazy && catalogMeta
+      ? countExposedToolsFromMeta(catalogMeta, options, { readOnly })
+      : exposedCatalogRegistry.length
   return {
     server,
     sessionId,
     agent,
-    registeredToolsCount: exposedCatalogRegistry.length,
+    registeredToolsCount: deferredCount,
     registeredTools: exposedCatalogRegistry.map((entry) => entry.name),
+    ...(ensureTools ? { ensureTools } : {}),
   }
 }

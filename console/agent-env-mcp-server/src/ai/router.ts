@@ -1,4 +1,4 @@
-import { type Content, type FunctionDeclaration, GoogleGenAI, Type } from '@google/genai'
+import type { Content, FunctionDeclaration, GoogleGenAI } from '@google/genai'
 
 import { redactText } from '../lib/redact.js'
 import {
@@ -52,12 +52,21 @@ export interface InferenceTestResult {
   error: string | null
 }
 
+const GEMINI_SCHEMA_TYPES = {
+  STRING: 'STRING',
+  NUMBER: 'NUMBER',
+  INTEGER: 'INTEGER',
+  BOOLEAN: 'BOOLEAN',
+  ARRAY: 'ARRAY',
+  OBJECT: 'OBJECT',
+} as const
+
 function mapJsonSchemaToGeminiSchema(rawSchema: unknown): Record<string, unknown> {
   if (!rawSchema || typeof rawSchema !== 'object') {
     return {
-      type: Type.OBJECT,
+      type: GEMINI_SCHEMA_TYPES.OBJECT,
       properties: {
-        _noop: { type: Type.STRING, description: 'Optional note' },
+        _noop: { type: GEMINI_SCHEMA_TYPES.STRING, description: 'Optional note' },
       },
     }
   }
@@ -65,31 +74,31 @@ function mapJsonSchemaToGeminiSchema(rawSchema: unknown): Record<string, unknown
   const rawType = typeof s.type === 'string' ? s.type : 'object'
 
   if (rawType === 'string') {
-    const out: Record<string, unknown> = { type: Type.STRING }
+    const out: Record<string, unknown> = { type: GEMINI_SCHEMA_TYPES.STRING }
     if (typeof s.description === 'string') out.description = s.description
     if (Array.isArray(s.enum)) out.enum = s.enum.filter((v): v is string => typeof v === 'string')
     return out
   }
   if (rawType === 'number') {
-    const out: Record<string, unknown> = { type: Type.NUMBER }
+    const out: Record<string, unknown> = { type: GEMINI_SCHEMA_TYPES.NUMBER }
     if (typeof s.description === 'string') out.description = s.description
     return out
   }
   if (rawType === 'integer') {
-    const out: Record<string, unknown> = { type: Type.INTEGER }
+    const out: Record<string, unknown> = { type: GEMINI_SCHEMA_TYPES.INTEGER }
     if (typeof s.description === 'string') out.description = s.description
     return out
   }
   if (rawType === 'boolean') {
-    const out: Record<string, unknown> = { type: Type.BOOLEAN }
+    const out: Record<string, unknown> = { type: GEMINI_SCHEMA_TYPES.BOOLEAN }
     if (typeof s.description === 'string') out.description = s.description
     return out
   }
   if (rawType === 'array') {
     return {
-      type: Type.ARRAY,
+      type: GEMINI_SCHEMA_TYPES.ARRAY,
       ...(typeof s.description === 'string' ? { description: s.description } : {}),
-      items: s.items ? mapJsonSchemaToGeminiSchema(s.items) : { type: Type.STRING },
+      items: s.items ? mapJsonSchemaToGeminiSchema(s.items) : { type: GEMINI_SCHEMA_TYPES.STRING },
     }
   }
 
@@ -100,7 +109,7 @@ function mapJsonSchemaToGeminiSchema(rawSchema: unknown): Record<string, unknown
   }
   if (Object.keys(properties).length === 0) {
     properties._context = {
-      type: Type.STRING,
+      type: GEMINI_SCHEMA_TYPES.STRING,
       description: 'Optional call note (leave omitted if unused).',
     }
   }
@@ -109,7 +118,7 @@ function mapJsonSchemaToGeminiSchema(rawSchema: unknown): Record<string, unknown
     : []
 
   return {
-    type: Type.OBJECT,
+    type: GEMINI_SCHEMA_TYPES.OBJECT,
     ...(typeof s.description === 'string' ? { description: s.description } : {}),
     properties,
     ...(required.length > 0 ? { required } : {}),
@@ -130,7 +139,8 @@ function normalizeOpenAiParameters(rawSchema: unknown): Record<string, unknown> 
   }
 }
 
-function createGeminiClient(apiKey: string): GoogleGenAI {
+async function createGeminiClient(apiKey: string): Promise<GoogleGenAI> {
+  const { GoogleGenAI } = await import('@google/genai')
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -213,7 +223,7 @@ async function runGeminiTurn(input: {
   messages: NormalizedChatMessage[]
   tools: NormalizedToolDef[]
 }): Promise<ChatTurnResult> {
-  const ai = createGeminiClient(input.apiKey)
+  const ai = await createGeminiClient(input.apiKey)
   const functionDeclarations: FunctionDeclaration[] = input.tools.map((tool) => ({
     name: tool.name,
     description: (tool.description || tool.name).slice(0, 1000),
@@ -567,7 +577,7 @@ export async function generateStructuredJsonWithProvider<T>(input: {
   const model = input.model?.trim() || input.provider.defaultModel
 
   if (input.provider.apiFormat === 'gemini' && input.geminiResponseSchema) {
-    const ai = createGeminiClient(input.apiKey)
+    const ai = await createGeminiClient(input.apiKey)
     const response = await ai.models.generateContent({
       model,
       contents: input.prompt,

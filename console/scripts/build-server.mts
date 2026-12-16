@@ -15,8 +15,16 @@
  * Run from console/: `npm run build:server` (also part of `npm run build`).
  */
 import { build, type Plugin } from 'esbuild'
-import { copyFile, cp, mkdir, readFile, rm, stat } from 'node:fs/promises'
-import { dirname, join, relative } from 'node:path'
+import { copyFile, cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { dirname, extname, join, relative } from 'node:path'
+import { gzipSync } from 'node:zlib'
+
+import { de } from '../src/lib/locales/de'
+import { en } from '../src/lib/locales/en'
+import { es } from '../src/lib/locales/es'
+import { fr } from '../src/lib/locales/fr'
+import { pl } from '../src/lib/locales/pl'
+import { uk } from '../src/lib/locales/uk'
 
 import { generateToolCatalogJson } from './generate-tool-catalog.mts'
 import { fileURLToPath } from 'node:url'
@@ -31,10 +39,79 @@ const packageJson = JSON.parse(await readFile(join(consoleRoot, 'package.json'),
  * unset and behaves as before; the lazy path evaluates only the config and
  * handler of the requested tool, not the other 374 schemas.
  */
+function escapeNonAscii(source: string): string {
+  // V8 keeps the whole ESM source string alive for stack traces. A non-Latin1
+  // character (for example a Polish letter in a regex) forces that string into
+  // two-byte form and doubles its heap cost. Escapes keep the same semantics
+  // and keep the whole bundle one-byte.
+  return source.replace(/[^\x00-\x7f]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
+}
+
+function iconvLiteShim(): string {
+  return `const normalize = (encoding) => String(encoding || 'utf-8').trim().toLowerCase().replace(/_/g, '-')
+const isSupported = (encoding) => /^utf-?(8|16le|16be)$/.test(normalize(encoding).replace(/-/g, ''))
+const label = (encoding) => (normalize(encoding).replace(/-/g, '') === 'utf8' ? 'utf-8' : normalize(encoding))
+export function encodingExists(encoding) { return isSupported(encoding) }
+export function getDecoder(encoding) {
+  if (!encoding) return null
+  if (!isSupported(encoding)) {
+    const error = new Error('Encoding not recognized: ' + String(encoding))
+    error.code = 'ENCODING_NOT_SUPPORTED'
+    throw error
+  }
+  const decoder = new TextDecoder(label(encoding))
+  return {
+    write(chunk) { return decoder.decode(chunk, { stream: true }) },
+    end(chunk) { return chunk ? decoder.decode(chunk) : decoder.decode() },
+  }
+}
+export function decode(buffer, encoding) {
+  return new TextDecoder(label(encoding)).decode(buffer instanceof Uint8Array ? buffer : Buffer.from(buffer))
+}
+export default { encodingExists, getDecoder, decode }
+`
+}
+
+function mimeShim(): string {
+  return `const TYPES = {
+  html: 'text/html', htm: 'text/html', js: 'application/javascript', mjs: 'application/javascript',
+  css: 'text/css', json: 'application/json', map: 'application/json', txt: 'text/plain',
+  svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  webp: 'image/webp', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf',
+  wasm: 'application/wasm', xml: 'application/xml', pdf: 'application/pdf', webmanifest: 'application/manifest+json',
+  mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', zip: 'application/zip'
+}
+export function lookup(path) {
+  const clean = String(path || '').split('?')[0].split('#')[0]
+  const dot = clean.lastIndexOf('.')
+  if (dot < 0) return 'application/octet-stream'
+  return TYPES[clean.slice(dot + 1).toLowerCase()] || 'application/octet-stream'
+}
+const charsetFor = (type) => { const value = String(type || ''); return value.startsWith('text/') || value === 'application/javascript' || value === 'application/json' || value === 'application/xml' ? 'UTF-8' : '' }
+export const charsets = { lookup: charsetFor }
+export const types = Object.keys(TYPES).reduce((acc, key) => { acc[TYPES[key]] = acc[TYPES[key]] ? acc[TYPES[key]] + ' ' + key : key; return acc }, {})
+export const extensions = Object.keys(TYPES).reduce((acc, key) => { acc[key] = [TYPES[key]]; return acc }, {})
+export const charset = charsetFor
+export function contentType(str) {
+  if (!str || typeof str !== 'string') return false
+  const value = str.indexOf('/') === -1 ? lookup(str) : str
+  if (!value) return false
+  const set = charsetFor(value)
+  return set ? value + '; charset=' + set : value
+}
+export function extension(type) { const key = Object.keys(TYPES).find((ext) => TYPES[ext] === String(type || '').toLowerCase()); return key || false }
+export default { lookup, charsets, types, extensions, charset, contentType, extension }
+`
+}
+
 function lazyToolRegistrationPlugin(): Plugin {
   return {
     name: 'lazy-tool-registration',
     setup(pluginBuild) {
+      pluginBuild.onResolve({ filter: /^iconv-lite$/ }, () => ({ path: 'iconv-lite-shim', namespace: 'iconv-shim' }))
+      pluginBuild.onLoad({ filter: /.*/, namespace: 'iconv-shim' }, () => ({ contents: iconvLiteShim(), loader: 'js' }))
+      pluginBuild.onResolve({ filter: /^(mime|mime-types)$/ }, () => ({ path: 'mime-shim', namespace: 'mime-shim' }))
+      pluginBuild.onLoad({ filter: /.*/, namespace: 'mime-shim' }, () => ({ contents: mimeShim(), loader: 'js' }))
       pluginBuild.onLoad(
         { filter: /agent-env-mcp-server[\\/]src[\\/]tools[\\/].*\.ts$/ },
         async (args) => {
@@ -56,14 +133,38 @@ function lazyToolRegistrationPlugin(): Plugin {
                 source.slice(insert.pos)
             }
           }
-          return { contents: source, loader: 'ts' }
+          return { contents: escapeNonAscii(source), loader: 'ts' }
         },
       )
+      pluginBuild.onLoad({ filter: /\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/ }, async (args) => {
+        if (args.path.includes('node_modules') || /agent-env-mcp-server[\\/]src[\\/]tools[\\/].*\.ts$/.test(args.path)) return null
+        const source = await readFile(args.path, 'utf8')
+        if (!/[^\x00-\x7f]/.test(source)) return null
+        const ext = extname(args.path)
+        const loader = ext === '.tsx' || ext === '.jsx' ? 'tsx' : ext === '.ts' || ext === '.mts' || ext === '.cts' ? 'ts' : 'js'
+        return { contents: escapeNonAscii(source), loader }
+      })
     },
   }
 }
 
 const toolCatalogJson = await generateToolCatalogJson()
+const parsedToolCatalog = JSON.parse(toolCatalogJson) as {
+  count: number
+  digestModern: string
+  digestLegacy: string
+  healedSignature: string
+  tools: Array<{ name: string; annotations?: { readOnlyHint?: boolean } }>
+}
+const packedToolCatalog = gzipSync(Buffer.from(toolCatalogJson, 'utf8'), { level: 9 }).toString('base64')
+const toolCatalogMetaJson = JSON.stringify({
+  count: parsedToolCatalog.count,
+  digestModern: parsedToolCatalog.digestModern,
+  digestLegacy: parsedToolCatalog.digestLegacy,
+  healedSignature: parsedToolCatalog.healedSignature,
+  names: parsedToolCatalog.tools.map((tool) => tool.name).join(','),
+  readOnly: parsedToolCatalog.tools.map((tool) => (tool.annotations?.readOnlyHint === true ? '1' : '0')).join(''),
+})
 
 await rm(outDir, { recursive: true, force: true })
 await mkdir(outDir, { recursive: true })
@@ -77,6 +178,7 @@ const shared = {
   sourcemap: 'linked' as const,
   sourcesContent: false,
   minify: true,
+  charset: 'ascii' as const,
   keepNames: true,
   legalComments: 'none' as const,
   // `vite` is imported only in the dev middleware branch (NODE_ENV !== production).
@@ -93,16 +195,23 @@ const shared = {
   logLevel: 'warning' as const,
 }
 
-await build({
+const serverBuild = await build({
   ...shared,
+  splitting: true,
+  metafile: process.env.BUILD_METAFILE === '1',
   plugins: [lazyToolRegistrationPlugin()],
   define: {
     ...shared.define,
-    __TOOL_CATALOG_JSON__: JSON.stringify(toolCatalogJson),
+    __TOOL_CATALOG_PACKED__: JSON.stringify(packedToolCatalog),
+    __TOOL_CATALOG_META__: JSON.stringify(toolCatalogMetaJson),
   },
-  entryPoints: [join(consoleRoot, 'server.ts')],
-  outfile: join(outDir, 'server.mjs'),
+  entryPoints: { server: join(consoleRoot, 'server.ts') },
+  outdir: outDir,
+  outExtension: { '.js': '.mjs' },
 })
+if (process.env.BUILD_METAFILE === '1') {
+  await writeFile('/tmp/meta-server.json', JSON.stringify(serverBuild.metafile))
+}
 
 await build({
   ...shared,
@@ -110,10 +219,18 @@ await build({
   define: {
     ...shared.define,
     __TOOL_CATALOG_JSON__: 'undefined',
+    __TOOL_CATALOG_PACKED__: 'undefined',
+    __TOOL_CATALOG_META__: 'undefined',
   },
   entryPoints: [join(consoleRoot, 'agent-env-mcp-server', 'src', 'index.ts')],
   outfile: join(outDir, 'stdio.mjs'),
 })
+
+await mkdir(join(outDir, 'locales'), { recursive: true })
+const localeTables = { pl, en, de, es, uk, fr } as const
+for (const [lang, table] of Object.entries(localeTables)) {
+  await writeFile(join(outDir, 'locales', `${lang}.json.gz`), gzipSync(JSON.stringify(table), { level: 9 }))
+}
 
 await mkdir(join(outDir, 'routing'), { recursive: true })
 await copyFile(join(consoleRoot, 'agent-env-mcp-server', 'routing', 'prices.json'), join(outDir, 'routing', 'prices.json'))

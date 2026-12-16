@@ -1,4 +1,4 @@
-import { Client } from '@modelcontextprotocol/client'
+import type { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 
 import {
@@ -179,6 +179,7 @@ export class CollaborationRunnerManager {
     })
     await server.connect(serverTransport)
 
+    const { Client } = await import('@modelcontextprotocol/client')
     const client = new Client({ name: `collab-${agent.id}`, version: this.stores.config.version })
     await client.connect(clientTransport)
 

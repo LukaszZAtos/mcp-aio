@@ -5,22 +5,36 @@
 // `?lang=en` wins over `Accept-Language`, so a caller can ask for a language
 // without changing its headers. No value, or an unknown one, means Polish.
 
-import { de } from '../lib/locales/de'
-import { en } from '../lib/locales/en'
-import { es } from '../lib/locales/es'
-import { fr } from '../lib/locales/fr'
-import { pl } from '../lib/locales/pl'
-import { uk } from '../lib/locales/uk'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { gunzipSync } from 'node:zlib'
 
 export type ServerLang = 'pl' | 'en' | 'de' | 'es' | 'uk' | 'fr'
 
-const TABLES: Record<ServerLang, Record<string, string>> = {
-  pl: pl as unknown as Record<string, string>,
-  en: en as unknown as Record<string, string>,
-  de: de as unknown as Record<string, string>,
-  es: es as unknown as Record<string, string>,
-  uk: uk as unknown as Record<string, string>,
-  fr: fr as unknown as Record<string, string>,
+type LocaleTable = Record<string, string>
+
+// Catalogues are loaded on first use for exactly the requested language. In the
+// production bundle they are gzip files next to server.mjs; source runs through
+// tsx read the TypeScript modules directly.
+const TABLES = new Map<ServerLang, LocaleTable>()
+
+function loadTable(lang: ServerLang): LocaleTable {
+  const cached = TABLES.get(lang)
+  if (cached) return cached
+  let loaded: LocaleTable | undefined
+  const packed = join(dirname(fileURLToPath(import.meta.url)), 'locales', `${lang}.json.gz`)
+  if (existsSync(packed)) {
+    loaded = JSON.parse(gunzipSync(readFileSync(packed)).toString('utf8')) as LocaleTable
+  } else {
+    const require = createRequire(import.meta.url)
+    const module = require(`../lib/locales/${lang}.ts`) as Record<string, LocaleTable>
+    loaded = module[lang]
+  }
+  if (!loaded) throw new Error(`locale catalogue not found: ${lang}`)
+  TABLES.set(lang, loaded)
+  return loaded
 }
 
 /** `?lang=en`, then `Accept-Language`, then Polish. */
@@ -41,7 +55,8 @@ export function resolveServerLang(query?: unknown, header?: string | null): Serv
  * catalog and then to the key itself, so nothing ever renders `undefined`.
  */
 export function st(lang: ServerLang, key: string, params?: Record<string, unknown>): string {
-  const text = TABLES[lang][key] ?? TABLES.pl[key] ?? key
+  const table = loadTable(lang)
+  const text = table[key] ?? (lang === 'pl' ? key : (loadTable('pl')[key] ?? key))
   if (!params) return text
   return text.replace(/\{(\w+)\}/g, (whole, name: string) =>
     Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole,

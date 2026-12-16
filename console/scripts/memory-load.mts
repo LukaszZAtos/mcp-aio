@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Memory load test (R13).
+ * Memory load test (R14).
  *
  * Starts the production server bundle, makes mixed tool calls, measures RSS at
  * the requested checkpoints (1000 calls by default), opens 200 extra sessions,
@@ -33,7 +33,7 @@ const startupMdPath = join(proofDir, 'startup.md')
 
 const LEGACY_PROTOCOL = '2025-11-25'
 const TOKEN = 'memory-load-token'
-const SERVER_NODE_FLAGS = (process.env.MEMORY_LOAD_NODE_FLAGS ?? '--enable-source-maps --max-old-space-size=192 --max-semi-space-size=8').split(' ')
+const SERVER_NODE_FLAGS = (process.env.MEMORY_LOAD_NODE_FLAGS ?? '--enable-source-maps --max-old-space-size=192 --max-semi-space-size=4').split(' ')
 const MIXED_TOOLS = [
   'memory_list',
   'model_price_list',

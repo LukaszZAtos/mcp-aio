@@ -2,8 +2,9 @@ import { createHash, randomBytes } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { dirname, join } from 'node:path'
-import { Client, SSEClientTransport, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import type { Client } from '@modelcontextprotocol/client'
+import type { SSEClientTransport, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import type { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 
 import { z } from 'zod'
 
@@ -459,6 +460,12 @@ export class McpBridgeService {
       }
     }
 
+    const {
+      Client,
+      SSEClientTransport: SseClientTransport,
+      StreamableHTTPClientTransport: HttpStreamableClientTransport,
+    } = await import('@modelcontextprotocol/client')
+    const { StdioClientTransport } = await import('@modelcontextprotocol/client/stdio')
     const client = new Client({
       name: 'mcp-aio-bridge',
       version: this.config.version,
@@ -493,8 +500,8 @@ export class McpBridgeService {
       const requestInit: RequestInit = { headers }
       transport =
         record.transport === 'sse'
-          ? new SSEClientTransport(new URL(validated), { requestInit })
-          : new StreamableHTTPClientTransport(new URL(validated), {
+          ? new SseClientTransport(new URL(validated), { requestInit })
+          : new HttpStreamableClientTransport(new URL(validated), {
               requestInit,
             })
     }

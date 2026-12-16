@@ -6,7 +6,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { Client } from '@modelcontextprotocol/client'
+import type { Client } from '@modelcontextprotocol/client'
 import { createMcpHandler, InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
@@ -47,6 +47,7 @@ import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, ty
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
+import type { GitService } from './agent-env-mcp-server/src/git/service.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
 import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
 import {
@@ -183,6 +184,7 @@ interface LegacyMcpSession {
   estimatedSchemaTokens: number
   transport: WebStandardStreamableHTTPServerTransport
   server: { close: () => Promise<void>; connect: (transport: WebStandardStreamableHTTPServerTransport) => Promise<void> }
+  ensureTools?: () => number
   eventView: ReturnType<LegacyEventBuffer['view']>
   createdAt: number
   lastSeenAt: number
@@ -269,6 +271,21 @@ function contentTypeFor(file: string): string {
   return 'application/json; charset=utf-8'
 }
 
+startupDiag('modules-loaded')
+
+function startupDiag(label: string): void {
+  if (process.env.AGENT_ENV_STARTUP_DIAGNOSTICS !== '1') return
+  const m = process.memoryUsage()
+  process.stderr.write(
+    `[startup] ${label} t=${performance.now().toFixed(1)}ms rss=${(m.rss / 1048576).toFixed(1)} heapUsed=${(m.heapUsed / 1048576).toFixed(1)} heapTotal=${(m.heapTotal / 1048576).toFixed(1)} external=${(m.external / 1048576).toFixed(1)}\n`,
+  )
+}
+
+async function createMcpClient(options: ConstructorParameters<typeof import('@modelcontextprotocol/client').Client>[0]): Promise<Client> {
+  const { Client } = await import('@modelcontextprotocol/client')
+  return new Client(options)
+}
+
 export async function createMcpAioApp(
   customConfig?: Config,
   options?: {
@@ -278,14 +295,22 @@ export async function createMcpAioApp(
     mcpLegacy?: Partial<LegacyMcpLimits>
   },
 ) {
+  startupDiag('app-enter')
   const stores: UnifiedStores = await createUnifiedStores(customConfig, {
     allowLocalBridge: options?.allowLocalBridge,
     allowLocalInference: options?.allowLocalInference,
   })
+  startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
+  startupDiag('seed-done')
   // The Git view renders this fixed demo repository, never a diff of the
   // product checkout: that diff depends on the working tree of each machine.
-  const demoGit = await createDemoGitService(stores.config)
+  let demoGitInstance: GitService | null = null
+  const getDemoGit = async (): Promise<GitService> => {
+    if (!demoGitInstance) demoGitInstance = await createDemoGitService(stores.config)
+    return demoGitInstance
+  }
+  startupDiag('demo-git-done')
 
   const hub = new ServerEventHub()
   const runner = new AgentRunnerManager(stores, hub)
@@ -1363,6 +1388,7 @@ export async function createMcpAioApp(
       // keeps owning auth, profile clamping and telemetry.
       let registeredToolsCount = 0
       let lastServer: { close: () => Promise<void> } | null = null
+      let ensureLegacyTools: (() => number) | undefined
       const exchange: McpExchangeState = { scopeChallengeHeader: null, approvalTriggered: false }
       // R8c: optional write idempotency key from the HTTP header.
       const rawIdempotencyHeader = req.headers['idempotency-key'] ?? req.headers['x-idempotency-key']
@@ -1414,6 +1440,7 @@ export async function createMcpAioApp(
           callerId: resilienceCallerId,
           skipToolsDigest,
           cacheRegistrations: true,
+          deferLazyTools: creatingLegacySession,
           onlyTool: requestMethod === 'tools/call' && typeof toolCallName === 'string' ? toolCallName : null,
           // R5 part 2: AGENT_ENV_READONLY=1 hides and refuses every write tool.
           readOnly: stores.config.readOnly,
@@ -1440,6 +1467,7 @@ export async function createMcpAioApp(
         })
         registeredToolsCount = built.registeredToolsCount
         lastServer = built.server
+        ensureLegacyTools = built.ensureTools
         return built.server
       }
       const mcpHandler = presentedLegacySession
@@ -1561,6 +1589,16 @@ export async function createMcpAioApp(
             : controllers.length === 1
               ? controllers[0].signal
               : AbortSignal.any(controllers.map((controller) => controller.signal))
+        const needsTools = bodyMessageList.some(
+          (message) => message.method === 'tools/list' || message.method === 'tools/call',
+        )
+        if (needsTools && presentedLegacySession.ensureTools) {
+          const materializedCount = presentedLegacySession.ensureTools()
+          if (materializedCount > 0) {
+            presentedLegacySession.registeredToolsCount = materializedCount
+            presentedLegacySession.estimatedSchemaTokens = materializedCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA
+          }
+        }
         const requestScoped = requestScopedBase(cancelSignal)
         presentedLegacySession.lastSeenAt = Date.now()
         legacySessions.delete(presentedLegacySession.id)
@@ -1601,6 +1639,7 @@ export async function createMcpAioApp(
           estimatedSchemaTokens: registeredToolsCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
           transport,
           server: server as unknown as LegacyMcpSession['server'],
+          ...(ensureLegacyTools ? { ensureTools: ensureLegacyTools } : {}),
           eventView,
           createdAt: Date.now(),
           lastSeenAt: Date.now(),
@@ -2452,7 +2491,7 @@ export async function createMcpAioApp(
       })
       await server.connect(serverTransport)
       closeServer = () => server.close()
-      client = new Client({ name: 'operator-tool-bench', version: '0.2.0' })
+      client = await createMcpClient({ name: 'operator-tool-bench', version: '0.2.0' })
       await client.connect(clientTransport)
 
       const started = Date.now()
@@ -2494,7 +2533,7 @@ export async function createMcpAioApp(
       const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
       await server.connect(serverTransport)
       closeServer = () => server.close()
-      client = new Client({ name: 'catalog-reader', version: stores.config.version })
+      client = await createMcpClient({ name: 'catalog-reader', version: stores.config.version })
       await client.connect(clientTransport)
       const [{ tools }, bridgeServers, traceAnalysis, recentTraceEvents] = await Promise.all([
         client.listTools(),
@@ -2596,7 +2635,7 @@ export async function createMcpAioApp(
       const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
       await server.connect(serverTransport)
       closeServer = () => server.close()
-      client = new Client({ name: 'operator-inspector', version: stores.config.version })
+      client = await createMcpClient({ name: 'operator-inspector', version: stores.config.version })
       await client.connect(clientTransport)
       return await fn(client)
     } finally {
@@ -2998,7 +3037,7 @@ export async function createMcpAioApp(
       })
       await server.connect(serverTransport)
       closeServer = () => server.close()
-      client = new Client({ name: 'macro-tool-executor', version: stores.config.version })
+      client = await createMcpClient({ name: 'macro-tool-executor', version: stores.config.version })
       await client.connect(clientTransport)
 
       const outcome = await stores.patternAnalyzer.executeMacroTool(
@@ -5903,6 +5942,7 @@ export async function createMcpAioApp(
   // --- Git Repository Controls ---
   app.get('/api/git/status', requireScope('memory:read'), async (_req, res) => {
     try {
+      const demoGit = await getDemoGit()
       const [status, branches, log] = await Promise.all([
         demoGit.status(),
         demoGit.listBranches(),
@@ -5918,7 +5958,7 @@ export async function createMcpAioApp(
     try {
       const pathArg = typeof req.query.path === 'string' && req.query.path.trim() ? req.query.path.trim() : undefined
       const staged = req.query.staged === 'true' || req.query.staged === '1'
-      const result = await demoGit.diff({ path: pathArg, staged })
+      const result = await (await getDemoGit()).diff({ path: pathArg, staged })
       sendRedactedJson(res, 200, result)
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -5933,7 +5973,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const outcome = await demoGit.initRepo(parsed.data.defaultBranch)
+      const outcome = await (await getDemoGit()).initRepo(parsed.data.defaultBranch)
       hub.publish('git_updated', { action: 'init', branch: outcome.branch })
       sendRedactedJson(res, 200, outcome)
     } catch (error) {
@@ -5954,7 +5994,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const outcome = await demoGit.branchMutation(parsed.data)
+      const outcome = await (await getDemoGit()).branchMutation(parsed.data)
       hub.publish('git_updated', { action: outcome.action, branch: outcome.branch })
       sendRedactedJson(res, 200, outcome)
     } catch (error) {
@@ -5975,7 +6015,7 @@ export async function createMcpAioApp(
     }
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
-      const outcome = await demoGit.commit({
+      const outcome = await (await getDemoGit()).commit({
         ...parsed.data,
         authorName: caller.label,
       })
@@ -6304,7 +6344,7 @@ export async function createMcpAioApp(
       })
       await server.connect(serverTransport)
       closeServer = () => server.close()
-      client = new Client({ name: 'automation-runner', version: stores.config.version })
+      client = await createMcpClient({ name: 'automation-runner', version: stores.config.version })
       await client.connect(clientTransport)
       const result = await client.callTool({
         name: target.toolName!,
@@ -7126,7 +7166,7 @@ export async function createMcpAioApp(
           enforcePolicyGates: false,
         })
         const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-        const client = new Client({ name: 'mcp-aio-workflow-runner', version: '0.6.0' })
+        const client = await createMcpClient({ name: 'mcp-aio-workflow-runner', version: '0.6.0' })
         await server.connect(serverTransport)
         await client.connect(clientTransport)
         try {
@@ -7913,7 +7953,7 @@ export async function createMcpAioApp(
         })
         await server.connect(serverTransport)
         closePipeServer = () => server.close()
-        pipeClient = new Client({ name: 'mcp-batch-pipeline', version: '0.2.0' })
+        pipeClient = await createMcpClient({ name: 'mcp-batch-pipeline', version: '0.2.0' })
         await pipeClient.connect(clientTransport)
 
         for (let i = 0; i < parsed.data.steps.length; i += 1) {
@@ -12983,7 +13023,9 @@ export async function createMcpAioApp(
 }
 
 async function startServer() {
+  startupDiag('server-start')
   const { app } = await createMcpAioApp()
+  startupDiag('app-ready')
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
   const httpServer = createHttpServer(app)
 
@@ -13010,6 +13052,7 @@ async function startServer() {
   }
 
   httpServer.listen(port, '0.0.0.0', () => {
+    startupDiag('listening')
     process.stdout.write(`MCP-AIO server listening on http://0.0.0.0:${port} (MCP HTTP: /mcp)\n`)
   })
 }

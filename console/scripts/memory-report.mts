@@ -46,7 +46,7 @@ function fmt(value: number | null | undefined): string {
 export function renderMemorySection(report: MemoryLoadReport): string {
   const lines: string[] = []
   lines.push(MEMORY_SECTION_START)
-  lines.push('## Memory load test (R13)')
+  lines.push('## Memory load test (R14)')
   lines.push('')
   lines.push(
     `Generated ${report.generatedAt} by \`npx tsx scripts/memory-load.mts\` on Node ${report.environment.node} (${report.environment.platform} ${report.environment.arch}, ${report.environment.cpus} CPUs).`,
