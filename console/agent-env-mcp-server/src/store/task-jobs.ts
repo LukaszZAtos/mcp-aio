@@ -12,7 +12,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { hostname } from 'node:os'
 import { withLock } from '../lib/lock.js'
-import { readdir, readFile, rm } from 'node:fs/promises'
+import { readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
@@ -87,10 +87,29 @@ function ownerAlive(owner: string): boolean {
 
 const TERMINAL: ReadonlySet<TaskJobStatus> = new Set(['completed', 'cancelled', 'failed'])
 
+type QueueRow = Pick<TaskJobRecord, 'taskId' | 'tool' | 'status' | 'statusMessage' | 'createdAt' |
+  'lastUpdatedAt' | 'finishedAt' | 'ttlMs' | 'pollIntervalMs' | 'progress' | 'profile'>
+type QueueFilter = 'all' | 'active' | 'expired' | TaskJobStatus
+
+// Keep only the fields displayed by the queue. Arguments and results stay on disk.
+function queueRow(record: TaskJobRecord): QueueRow {
+  const { taskId, tool, status, statusMessage, createdAt, lastUpdatedAt, finishedAt,
+    ttlMs, pollIntervalMs, progress, profile } = record
+  return { taskId, tool, status, statusMessage, createdAt, lastUpdatedAt, finishedAt,
+    ttlMs, pollIntervalMs, progress, profile }
+}
+
 export class TaskJobStore {
   private readonly owner = `${localHost}:${process.pid}:${randomBytes(8).toString('hex')}`
   private disposed = false
-  private readonly live = new Map<string, TaskRunner>()
+  private readonly rows = new Map<string, { stamp: string; row: QueueRow }>()
+  private readonly live = new Map<string, { runner: TaskRunner; timer: NodeJS.Timeout }>()
+
+  private release(taskId: string): void {
+    const entry = this.live.get(taskId)
+    if (entry) clearTimeout(entry.timer)
+    this.live.delete(taskId)
+  }
   private fallbackRunner: ((tool: string, args: Record<string, unknown>, answers: Record<string, unknown> | null) => Promise<TaskJobToolResult>) | null =
     null
 
@@ -104,7 +123,7 @@ export class TaskJobStore {
   async init(): Promise<void> {
     await ensureDir(this.dir)
     const now = new Date().toISOString()
-    for (const candidate of await this.readAll()) {
+    for await (const candidate of this.records()) {
       if (candidate.status !== 'working' || ownerAlive(candidate.owner)) continue
       await this.transition(candidate.taskId, async record => {
         if (!record || record.status !== 'working' || ownerAlive(record.owner)) return
@@ -167,14 +186,17 @@ export class TaskJobStore {
   }
 
   async list(now = Date.now(), limit = 50): Promise<TaskJobView[]> {
-    return (await this.page(now, 0, limit)).items
+    const page = await this.page(now, 0, limit)
+    const tasks = await Promise.all(page.items.map(row => this.get(row.taskId, now)))
+    return tasks.filter((task): task is TaskJobView => task !== null)
   }
 
-  async page(now: number, offset: number, limit: number, filter: 'all' | 'active' | 'expired' = 'all') {
-    const records = await this.readAll()
-    const counts = { total: records.length, active: 0, completed: 0, cancelled: 0, failed: 0, expired: 0 }
-    const matches: TaskJobView[] = []
-    for (const record of records) {
+  async page(now: number, offset: number, limit: number, filter: QueueFilter = 'all', query = '') {
+    const needle = query.trim().toLowerCase()
+    const counts = { total: 0, active: 0, completed: 0, cancelled: 0, failed: 0, expired: 0 }
+    const matches: Array<QueueRow & { expired: boolean }> = []
+    for await (const record of this.records(true)) {
+      counts.total++
       const expired = this.isExpired(record, now)
       const active = !expired && (record.status === 'working' || record.status === 'input_required')
       if (expired) counts.expired++
@@ -182,7 +204,10 @@ export class TaskJobStore {
       else if (record.status === 'completed' || record.status === 'cancelled' || record.status === 'failed') {
         counts[record.status]++
       }
-      if (filter === 'all' || (filter === 'active' ? active : expired)) matches.push({ ...record, expired })
+      if (needle && !record.tool.toLowerCase().includes(needle) && !record.taskId.toLowerCase().includes(needle)) continue
+      const selected = filter === 'all' || (filter === 'active' && active) ||
+        (filter === 'expired' && expired) || (!expired && filter === record.status)
+      if (selected) matches.push({ ...record, expired })
     }
     matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.taskId.localeCompare(b.taskId))
     const end = offset + limit
@@ -199,7 +224,7 @@ export class TaskJobStore {
   async cancel(taskId: string, reason = 'Cancelled by the operator.'): Promise<TaskJobView | null> {
     return this.transition(taskId, async record => {
       if (!record) return null
-      this.live.delete(taskId)
+      this.release(taskId)
       const expired = this.isExpired(record)
       if (expired || TERMINAL.has(record.status)) return { ...record, expired }
       const now = new Date().toISOString()
@@ -218,7 +243,7 @@ export class TaskJobStore {
       const view = { ...record, expired }
       if (expired || this.disposed || record.status !== 'input_required') return { view }
       const fallback = this.fallbackRunner
-      const runner = this.live.get(taskId) ?? (fallback
+      const runner = this.live.get(taskId)?.runner ?? (fallback
         ? (values: Record<string, unknown> | null) => fallback(record.tool, record.args, values)
         : null)
       if (!runner) return { view }
@@ -229,7 +254,7 @@ export class TaskJobStore {
         statusMessage: 'The answer arrived. The task continues.',
         inputResponses: answers, lastUpdatedAt: new Date(now).toISOString(),
       })
-      this.live.delete(taskId)
+      this.release(taskId)
       return { view: { ...updated, expired: false }, runner, answers }
     })
     if (!resume) return null
@@ -251,7 +276,13 @@ export class TaskJobStore {
         statusMessage: 'Waiting for the client to answer the embedded input request.',
         inputRequests, requestState, lastUpdatedAt: new Date().toISOString(),
       })
-      if (continuation) this.live.set(taskId, continuation)
+      if (continuation && !this.disposed) {
+        this.release(taskId)
+        const remaining = Date.parse(paused.createdAt) + paused.ttlMs - Date.now()
+        const timer = setTimeout(() => this.release(taskId), Math.max(0, remaining))
+        timer.unref()
+        this.live.set(taskId, { runner: continuation, timer })
+      }
       return paused
     })
   }
@@ -315,19 +346,20 @@ export class TaskJobStore {
   dispose(): void {
     this.disposed = true
     localOwners.delete(this.owner)
-    this.live.clear()
+    for (const id of this.live.keys()) this.release(id)
+    this.rows.clear()
   }
 
   /** Deletes a task file. Used by the TTL sweep when a caller reads a dead id. */
   async remove(taskId: string): Promise<void> {
     await this.transition(taskId, async record => {
       if (!record) return
-      this.live.delete(taskId)
+      this.release(taskId)
       await rm(this.fileOf(taskId), { force: true })
     })
   }
 
-  private isExpired(record: TaskJobRecord, now = Date.now()): boolean {
+  private isExpired(record: QueueRow, now = Date.now()): boolean {
     const created = Date.parse(record.createdAt)
     if (!Number.isFinite(created)) return false
     return now >= created + record.ttlMs
@@ -347,25 +379,40 @@ export class TaskJobStore {
     }
   }
 
-  private async readAll(): Promise<TaskJobRecord[]> {
-    let names: string[] = []
+  private async readRow(taskId: string): Promise<QueueRow | null> {
     try {
-      names = await readdir(this.dir)
-    } catch {
-      return []
-    }
-    const records: TaskJobRecord[] = []
-    for (const name of names) {
-      if (!name.endsWith('.json')) continue
-      try {
-        const raw = await readFile(join(this.dir, name), 'utf8')
-        const record = normalize(JSON.parse(raw) as Partial<TaskJobRecord>)
-        if (record) records.push(record)
-      } catch {
-        // A torn file is one lost task, not a broken queue.
+      const file = await stat(this.fileOf(taskId), { bigint: true })
+      const stamp = `${file.ino}:${file.size}:${file.mtimeNs}:${file.ctimeNs}`
+      const cached = this.rows.get(taskId)
+      if (cached?.stamp === stamp) return cached.row
+      const record = await this.read(taskId)
+      if (record) {
+        const row = queueRow(record)
+        this.rows.set(taskId, { stamp, row })
+        return row
       }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
-    return records
+    this.rows.delete(taskId)
+    return null
+  }
+
+  private records(): AsyncGenerator<TaskJobRecord>
+  private records(summary: true): AsyncGenerator<QueueRow>
+  private async *records(summary = false): AsyncGenerator<QueueRow | TaskJobRecord> {
+    const names = await readdir(this.dir).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return []
+      throw error
+    })
+    const ids = names.filter(name => /^[a-zA-Z0-9_-]+\.json$/.test(name)).map(name => name.slice(0, -5))
+    const present = new Set(ids)
+    for (const id of this.rows.keys()) if (!present.has(id)) this.rows.delete(id)
+    // Bound file descriptors and avoid retaining every large result during startup.
+    for (let i = 0; i < ids.length; i += 16) {
+      const batch = await Promise.all(ids.slice(i, i + 16).map(id => summary ? this.readRow(id) : this.read(id)))
+      for (const record of batch) if (record) yield record
+    }
   }
 
   private async write(record: TaskJobRecord): Promise<TaskJobRecord> {

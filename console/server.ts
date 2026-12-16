@@ -4811,7 +4811,8 @@ export async function createMcpAioApp(
   // --- Tasks & Handovers ---
   app.get('/api/tasks', requireScope('traces:read'), async (req, res) => {
     const query = z.object({
-      jobFilter: z.enum(['all', 'active', 'expired']).default('all'),
+      jobFilter: z.enum(['all', 'active', 'expired', 'working', 'input_required', 'failed', 'completed', 'cancelled']).default('all'),
+      jobQuery: z.string().trim().max(120).default(''),
       jobOffset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
       jobLimit: z.coerce.number().int().min(1).max(100).default(50),
     }).safeParse(req.query)
@@ -4819,7 +4820,7 @@ export async function createMcpAioApp(
       res.status(400).json({ error: query.error.issues[0]?.message })
       return
     }
-    const { jobFilter, jobOffset, jobLimit } = query.data
+    const { jobFilter, jobOffset, jobLimit, jobQuery } = query.data
     const [items, counts, handovers] = await Promise.all([
       stores.tasks.list({ limit: 200 }),
       stores.tasks.counts(),
@@ -4827,7 +4828,7 @@ export async function createMcpAioApp(
     ])
     // Roadmap P5: the durable task records the Tasks extension writes, on the
     // same response as the workspace board so the queue panel reads one URL.
-    const queue = await stores.taskJobs.page(Date.now(), jobOffset, jobLimit, jobFilter)
+    const queue = await stores.taskJobs.page(Date.now(), jobOffset, jobLimit, jobFilter, jobQuery)
     const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
     sendRedactedJson(
       res,
@@ -4837,20 +4838,7 @@ export async function createMcpAioApp(
           items,
           counts,
           handovers,
-          taskJobs: queue.items.map((task) => ({
-            taskId: task.taskId,
-            tool: task.tool,
-            status: task.status,
-            statusMessage: task.statusMessage,
-            createdAt: task.createdAt,
-            lastUpdatedAt: task.lastUpdatedAt,
-            finishedAt: task.finishedAt,
-            ttlMs: task.ttlMs,
-            pollIntervalMs: task.pollIntervalMs,
-            progress: task.progress,
-            profile: task.profile,
-            expired: task.expired,
-          })),
+          taskJobs: queue.items,
           taskSummary: queue.counts,
           taskPage: queue.page,
         },

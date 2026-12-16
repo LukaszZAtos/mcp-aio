@@ -20516,6 +20516,14 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
     assert.equal(page.taskJobs.length, 1)
     assert.equal(page.taskJobs[0]?.expired, true)
     assert.equal(page.taskPage.matched, page.taskSummary.expired)
+    const lookup = await fetch(`${main.base}/api/tasks?jobFilter=completed&jobQuery=${created.result.taskId}`, {
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(lookup.status, 200)
+    const matching = await lookup.json() as { taskJobs: Array<{ taskId: string }> }
+    assert.deepEqual(matching.taskJobs.map(task => task.taskId), [created.result.taskId])
+    assert.ok(!('args' in matching.taskJobs[0]!))
+    assert.ok(!('result' in matching.taskJobs[0]!))
     const invalid = await fetch(`${main.base}/api/tasks?jobOffset=-1`, {
       headers: { Authorization: `Bearer ${main.adminToken}` },
     })

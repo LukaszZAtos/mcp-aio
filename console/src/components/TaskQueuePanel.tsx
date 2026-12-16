@@ -38,7 +38,19 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const [offset, setOffset] = useState(0)
-  const [filter, setFilter] = useState<'all' | 'active' | 'expired'>('all')
+  const [filter, setFilter] = useState<'all' | 'active' | 'expired' | 'input_required' | 'failed'>('all')
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (search.trim() !== query) {
+        setOffset(0)
+        setQuery(search.trim())
+      }
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [search, query])
   const [revision, setRevision] = useState(0)
   const refresh = () => setRevision(value => value + 1)
 
@@ -47,7 +59,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
     let timer: ReturnType<typeof setTimeout>
     const load = async () => {
       try {
-        const response = await apiRequest<TaskListResponse>(`/api/tasks?jobFilter=${filter}&jobOffset=${offset}`)
+        const response = await apiRequest<TaskListResponse>(`/api/tasks?jobFilter=${filter}&jobOffset=${offset}&jobQuery=${encodeURIComponent(query)}`)
         if (stopped) return
         if (offset > 0 && !response.taskJobs.length) {
           setOffset(0)
@@ -66,7 +78,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
       stopped = true
       clearTimeout(timer)
     }
-  }, [filter, offset, refreshSignal, revision])
+  }, [filter, offset, query, refreshSignal, revision])
 
   const cancel = async (taskId: string): Promise<void> => {
     setBusyId(taskId)
@@ -107,7 +119,12 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        {(['all', 'active', 'expired'] as const).map(key => (
+        <input type="search" value={search} maxLength={120}
+          aria-label={__t('szukaj-43ywun')}
+          placeholder={`${__t('szukaj-43ywun')} · ${__t('tasks.tool')} / ID`}
+          onChange={event => setSearch(event.target.value)}
+          className="min-w-0 w-full sm:w-52 rounded-md border border-line bg-surface px-2 py-1 text-ink focus:border-accent" />
+        {(['all', 'active', 'input_required', 'failed', 'expired'] as const).map(key => (
           <button key={key} type="button" aria-pressed={filter === key}
             className="rounded-md border border-line px-2 py-1 text-muted-ink aria-pressed:bg-accent/10 aria-pressed:text-accent"
             onClick={() => {
@@ -116,7 +133,8 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
               setFilter(key)
               setOffset(0)
             }}>
-            {key === 'all' ? __t('wszystkie-h9h1as') : key === 'active' ? __t('tasks.active') : __t('tasks.expired')}
+            {key === 'all' ? __t('wszystkie-h9h1as') : key === 'active' ? __t('tasks.active')
+              : key === 'expired' ? __t('tasks.expired') : __t(`tasks.status.${key}`)}
           </button>
         ))}
         {data?.taskPage && data.taskPage.matched > data.taskPage.limit && (
