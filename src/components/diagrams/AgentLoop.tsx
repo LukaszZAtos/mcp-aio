@@ -1,4 +1,4 @@
-import { useI18n } from '../../i18n'
+import { useLazyCopy } from '../../i18n/useLazyCopy'
 import { RichText } from '../RichText'
 import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from './useDraw'
 
@@ -9,9 +9,10 @@ import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from 
   draws itself once when the figure reaches the viewport.
 */
 export function AgentLoop({ className }: { className?: string }) {
-  const { t } = useI18n()
-  const d = t.diagrams.loop
+  const lazy = useLazyCopy()
   const { ref, drawn } = useDraw<SVGSVGElement>(820)
+  if (!lazy) return null
+  const d = lazy.diagrams.loop
 
   const node = (y: number, h: number) => ({ x: 70, y, w: 580, h })
 

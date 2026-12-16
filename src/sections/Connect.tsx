@@ -3,7 +3,7 @@ import { ConnectGateway } from '../components/ConnectGateway'
 import { ConnectHosts } from '../components/ConnectHosts'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: duo. On the left the six host configs in their native syntax, on the
@@ -11,11 +11,13 @@ import { useI18n } from '../i18n'
   from console/docs/hosts/*.md; both halves link back to their sources.
 */
 export function Connect() {
-  const { t } = useI18n()
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="connect" className="scroll-mt-24 band-page rhythm-short" aria-busy="true" />
+  const c = lazy.connect.head
   return (
     <section id="connect" className="scroll-mt-24 band-page rhythm-short" aria-labelledby="connect-title">
       <Container>
-        <SectionHeading id="connect-title" eyebrow={t.connect.head.eyebrow} title={t.connect.head.title} sub={t.connect.head.sub} />
+        <SectionHeading id="connect-title" eyebrow={c.eyebrow} title={c.title} sub={c.sub} />
 
         <div className="col-span-12 mt-10 grid gap-x-10 gap-y-12 border-t border-line pt-10 lg:grid-cols-2">
           <ConnectHosts />

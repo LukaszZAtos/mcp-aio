@@ -5,6 +5,7 @@ import { RichText } from '../components/RichText'
 import { SectionHeading } from '../components/SectionHeading'
 import { MEASURED } from '../facts'
 import { formatNumber, useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 import { cx } from '../lib/cx'
 import { CLIENT_PROFILES } from '../profile-data'
 
@@ -26,8 +27,10 @@ const GOALS: ReadonlyArray<{ id: GoalId; profile: ProfileId }> = [
 */
 export function ProfileGuide() {
   const { t, lang } = useI18n()
-  const g = t.profileGuide
+  const lazy = useLazyCopy()
   const [goalId, setGoalId] = useState<GoalId>('chat')
+  if (!lazy) return <section id="profiles" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
+  const g = lazy.profileGuide
   const goal = GOALS.find((item) => item.id === goalId) ?? GOALS[0]!
   const num = (value: number) => formatNumber(value, lang)
 

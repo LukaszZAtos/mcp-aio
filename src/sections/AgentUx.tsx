@@ -5,6 +5,7 @@ import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
 import { EVAL, PLAYBOOK_FACTS } from '../facts'
 import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 
@@ -15,7 +16,9 @@ const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-bra
 */
 export function AgentUx() {
   const { t } = useI18n()
-  const a = t.agentUx
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="agent-ux" className="scroll-mt-24 band-page rhythm-tall" aria-busy="true" />
+  const a = lazy.agentUx
   const pb = a.playbooks
   const ev = a.eval
   return (

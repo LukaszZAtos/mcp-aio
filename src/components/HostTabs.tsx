@@ -1,7 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react'
 
 import type { HostConfig } from '../connect-types'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 import { cx } from '../lib/cx'
 
 type Props = {
@@ -12,8 +12,9 @@ type Props = {
 
 /* Six host tabs with arrow-key movement and a roving tab stop. */
 export function HostTabs({ hosts, activeId, onSelect }: Props) {
-  const { t } = useI18n()
+  const lazy = useLazyCopy()
   const refs = useRef<(HTMLButtonElement | null)[]>([])
+  if (!lazy) return null
   const onKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
     if (!d) return
@@ -25,7 +26,7 @@ export function HostTabs({ hosts, activeId, onSelect }: Props) {
     refs.current[next]?.focus()
   }
   return (
-    <div role="tablist" aria-label={t.connect.hosts.tablistAria} className="mt-5 flex flex-wrap gap-1.5">
+    <div role="tablist" aria-label={lazy.connect.hosts.tablistAria} className="mt-5 flex flex-wrap gap-1.5">
       {hosts.map((h, i) => {
         const on = h.id === activeId
         return (

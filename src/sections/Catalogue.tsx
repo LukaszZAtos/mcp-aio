@@ -55,7 +55,7 @@ export function Catalogue() {
   const meta = chosen ? t.profiles[chosen.id as ProfileId] : undefined
   const allowed = chosen ? new Set(chosen.groups) : null
   const num = (value: number) => formatNumber(value, lang)
-  const date = t.agentUx.playbooks.date
+  const date = t.ui.date
 
   const countById = new Map(GROUP_COUNTS.map((g) => [g.group, g.tools]))
   const groups = c.groups.map((g) => ({ ...g, tools: countById.get(g.id) ?? 0 }))
@@ -80,7 +80,7 @@ export function Catalogue() {
   const shown = groups.filter((g) => {
     if (allowed && !allowed.has(g.id)) return false
     if (!q) return true
-    return g.name.toLowerCase().includes(q) || g.body.toLowerCase().includes(q)
+    return g.name.toLowerCase().includes(q)
   })
   const toolTotal = shown.reduce((sum, g) => sum + g.tools, 0)
   const filtering = q !== '' || profile !== 'all'
@@ -170,7 +170,6 @@ export function Catalogue() {
                   <span className="t-body text-fg">{g.name}</span>
                   <span className="ml-auto shrink-0 t-mono tabular-nums text-fg">{g.tools}</span>
                 </div>
-                <p className={cx('mt-0.5 t-body-sm leading-[1.4] text-muted', !filtering && 'line-clamp-1 lg:line-clamp-2')}>{g.body}</p>
               </li>
             ))}
           </ul>

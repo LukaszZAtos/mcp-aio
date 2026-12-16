@@ -3,6 +3,7 @@ import { CopyButton } from '../components/CopyButton'
 import { SectionHeading } from '../components/SectionHeading'
 import { DISTRIBUTION_COMMANDS, INSTALL_CONFIG_JSON, INSTALL_STEPS_CODE, TOOL_REF } from '../content'
 import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: split. The three ways to get the package on the left as one ruled
@@ -11,7 +12,9 @@ import { useI18n } from '../i18n'
 */
 export function Install() {
   const { t } = useI18n()
-  const inst = t.install
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="install" className="scroll-mt-24 band-panel rhythm-tall" aria-busy="true" />
+  const inst = lazy.install
   return (
     <section id="install" className="scroll-mt-24 band-panel rhythm-tall" aria-labelledby="install-title">
       <span id="distribution" className="sr-only" />

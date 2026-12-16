@@ -2,7 +2,7 @@ import { Check } from '../components/icons'
 
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: list. Three wide rows on a rule instead of three cards: the tag and
@@ -10,8 +10,9 @@ import { useI18n } from '../i18n'
   list that ends in a URL or a hash.
 */
 export function Hosting() {
-  const { t } = useI18n()
-  const h = t.hosting
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="hosting" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
+  const h = lazy.hosting
   return (
     <section id="hosting" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="hosting-title">
       <Container>

@@ -4,6 +4,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { Shot } from '../components/Shot'
 import { CONSOLE, CONSOLE_SHOTS } from '../content'
 import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: gallery. Two real captures side by side, the command that starts the
@@ -12,7 +13,9 @@ import { useI18n } from '../i18n'
 */
 export function Console() {
   const { t } = useI18n()
-  const c = t.console
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="console" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
+  const c = lazy.console
   const shots = CONSOLE_SHOTS.slice(1)
   return (
     <section id="console" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="console-title">

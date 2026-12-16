@@ -1,5 +1,6 @@
 import { CONNECT_FACTS } from '../connect-content'
 import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 import { DockerCommands } from './DockerCommands'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
@@ -7,7 +8,9 @@ const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-bra
 /* Right half, bottom: the console image, its measured size and both run paths. */
 export function ConnectDocker() {
   const { t } = useI18n()
-  const d = t.connect.docker
+  const lazy = useLazyCopy()
+  if (!lazy) return null
+  const d = lazy.connect.docker
   return (
     <div className="mt-8 border-t border-line pt-6">
       <h3 className="t-body font-semibold text-fg">{d.title}</h3>
@@ -38,7 +41,7 @@ export function ConnectDocker() {
             </a>
           </span>
         ))}{' '}
-        · {t.mcpApps.date} · commits {CONNECT_FACTS.dockerRefs}
+        · {lazy.mcpApps.date} · commits {CONNECT_FACTS.dockerRefs}
       </p>
     </div>
   )

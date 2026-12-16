@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react'
   is read after mount, so the first paint is the desktop shape and nothing
   shifts for a reader on a wide screen.
 */
-export function Fold({ title, children }: { title: string; children: ReactNode }) {
+export function Fold({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) {
   const [phone, setPhone] = useState(false)
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export function Fold({ title, children }: { title: string; children: ReactNode }
   if (!phone) return <>{children}</>
 
   return (
-    <details className="group">
+    <details open={open} className="group">
       <summary className="t-mono cursor-pointer text-brand-text marker:text-faint">{title}</summary>
       <div className="mt-2">{children}</div>
     </details>

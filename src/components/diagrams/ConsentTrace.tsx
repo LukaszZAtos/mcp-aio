@@ -1,4 +1,4 @@
-import { useI18n } from '../../i18n'
+import { useLazyCopy } from '../../i18n/useLazyCopy'
 import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from './useDraw'
 
 /*
@@ -13,9 +13,10 @@ const isCyrillic = (text: string) => [...text].some((ch) => {
 })
 
 export function ConsentTrace({ className }: { className?: string }) {
-  const { t } = useI18n()
-  const d = t.diagrams.consent
+  const lazy = useLazyCopy()
   const { ref, drawn } = useDraw<SVGSVGElement>(760)
+  if (!lazy) return null
+  const d = lazy.diagrams.consent
 
   return (
     <figure className={className ?? 'min-w-0'}>

@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { Container } from '../components/Container'
 import { RichText } from '../components/RichText'
 import { SectionHeading } from '../components/SectionHeading'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 import { MCP_APPS, MCP_APPS_REF } from '../mcp-apps-content'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
@@ -16,8 +16,9 @@ const CODE = 't-mono text-fg'
   lg each frame keeps a 680 px viewport and scrolls sideways inside its card.
 */
 export function McpApps() {
-  const { t } = useI18n()
-  const m = t.mcpApps
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="mcp-apps" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
+  const m = lazy.mcpApps
   return (
     <section id="mcp-apps" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="mcp-apps-title">
       <Container>

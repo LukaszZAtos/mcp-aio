@@ -26,7 +26,7 @@ export function Releases() {
         <SectionHeading id="whats-new-title" eyebrow={r.eyebrow} title={r.title} sub={r.sub(recent.length, older.length)} />
 
         <div className="col-span-12 mt-10 grid gap-x-12 gap-y-8 lg:grid-cols-12">
-          <Fold title={r.recentFold(recent.length)}>
+          <Fold open title={r.recentFold(recent.length)}>
             <ol className="lg:col-span-7">
               {recent.map((item) => (
                 <li key={item.version} className="grid gap-x-6 gap-y-1 border-t border-line py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)]">

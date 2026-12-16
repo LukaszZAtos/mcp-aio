@@ -3,7 +3,7 @@ import { Check, Lock } from '../components/icons'
 import { Container } from '../components/Container'
 import { ConsentTrace } from '../components/diagrams/ConsentTrace'
 import { SectionHeading } from '../components/SectionHeading'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: split-reverse. The call walks from request to receipt above; the
@@ -14,11 +14,12 @@ import { useI18n } from '../i18n'
 const AGENT_SCOPES = ['agents:read', 'agents:write', 'agents:command']
 
 export function Control() {
-  const { t } = useI18n()
-  const agents = t.agents
-  const coordination = t.coordination
-  const security = t.security
-  const control = t.control
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="security" className="scroll-mt-24 band-page rhythm-tall" aria-busy="true" />
+  const agents = lazy.agents
+  const coordination = lazy.coordination
+  const security = lazy.security
+  const control = lazy.control
   return (
     <section id="security" className="scroll-mt-24 band-page rhythm-tall" aria-labelledby="control-title">
       <span id="agents" className="sr-only" />

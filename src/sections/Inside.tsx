@@ -19,7 +19,7 @@ export function Inside() {
   const themes = inside.themes
   const languages = inside.languages
   const looks = themes.looks as Record<string, string>
-  const date = t.agentUx.playbooks.date
+  const date = t.ui.date
   const keyRows = [
     ...LANGUAGE_CATALOGS.map((l) => ({ label: languages.keysIn(l.id), value: lang === 'en' ? l.display : formatNumber(l.keys, lang) })),
     { label: languages.consoleRoutes, value: '38' },

@@ -1,21 +1,11 @@
 import type { ReactElement } from 'react'
 
 import { deferred } from '../components/Deferred'
-import { AgentUx } from '../sections/AgentUx'
-import { Ai } from '../sections/Ai'
+import { CatalogSearch } from '../sections/CatalogSearch'
 import { Catalogue } from '../sections/Catalogue'
-import { Console } from '../sections/Console'
-import { Control } from '../sections/Control'
 import { Cost } from '../sections/Cost'
-import { Cta } from '../sections/Cta'
-import { Faq } from '../sections/Faq'
 import { Hero } from '../sections/Hero'
-import { Hosting } from '../sections/Hosting'
 import { Inside } from '../sections/Inside'
-import { Install } from '../sections/Install'
-import { Knowledge } from '../sections/Knowledge'
-import { ProfileGuide } from '../sections/ProfileGuide'
-import { Proof } from '../sections/Proof'
 import { Releases } from '../sections/Releases'
 import { SECTIONS } from '../sections/layouts'
 
@@ -37,25 +27,63 @@ const LazyConnect = deferred('connect', 'scroll-mt-24 band-page rhythm-short', (
   import('../sections/Connect').then((m) => ({ default: m.Connect })),
 )
 
+/* Below-the-fold sections whose copy and code are not needed for the first
+   paint. Each chunk follows the same section shell and its localized copy is
+   shared in one language chunk once any of them approaches the viewport. */
+const LazyAi = deferred('ai', 'scroll-mt-24 band-page rhythm-short', () =>
+  import('../sections/Ai').then((m) => ({ default: m.Ai })),
+)
+const LazyHosting = deferred('hosting', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Hosting').then((m) => ({ default: m.Hosting })),
+)
+const LazyControl = deferred('security', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/Control').then((m) => ({ default: m.Control })),
+)
+const LazyProof = deferred('proof', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Proof').then((m) => ({ default: m.Proof })),
+)
+const LazyAgentUx = deferred('agent-ux', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/AgentUx').then((m) => ({ default: m.AgentUx })),
+)
+const LazyFaq = deferred('faq', 'scroll-mt-24 band-page rhythm-mid', () =>
+  import('../sections/Faq').then((m) => ({ default: m.Faq })),
+)
+const LazyCta = deferred('cta', 'band-panel rhythm-short', () =>
+  import('../sections/Cta').then((m) => ({ default: m.Cta })),
+)
+const LazyInstall = deferred('install', 'scroll-mt-24 band-panel rhythm-tall', () =>
+  import('../sections/Install').then((m) => ({ default: m.Install })),
+)
+const LazyProfileGuide = deferred('profiles', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/ProfileGuide').then((m) => ({ default: m.ProfileGuide })),
+)
+const LazyKnowledge = deferred('knowledge', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Knowledge').then((m) => ({ default: m.Knowledge })),
+)
+const LazyConsole = deferred('console', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Console').then((m) => ({ default: m.Console })),
+)
+
 const RENDER: Record<string, () => ReactElement> = {
   hero: Hero,
   savings: Cost,
   tools: Catalogue,
-  knowledge: Knowledge,
-  ai: Ai,
-  hosting: Hosting,
-  security: Control,
-  console: Console,
+  'catalog-search': CatalogSearch,
+  knowledge: LazyKnowledge,
+  ai: LazyAi,
+  hosting: LazyHosting,
+  security: LazyControl,
+  console: LazyConsole,
   inside: Inside,
-  proof: Proof,
-  'agent-ux': AgentUx,
+  proof: LazyProof,
+  'agent-ux': LazyAgentUx,
   'mcp-apps': LazyMcpApps,
   'whats-new': Releases,
-  install: Install,
+  install: LazyInstall,
   connect: LazyConnect,
-  profiles: ProfileGuide,
-  faq: Faq,
-  cta: Cta,
+  profiles: LazyProfileGuide,
+  faq: LazyFaq,
+  cta: LazyCta,
 }
 
 export function Home() {

@@ -1,11 +1,12 @@
 import type { HostConfig } from '../connect-types'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 import { CopyButton } from './CopyButton'
 
 /* One host's ready config snippets, copied byte-for-byte from console/docs/hosts. */
 export function HostConfigPanel({ host }: { host: HostConfig }) {
-  const { t } = useI18n()
-  const hosts = t.connect.hosts
+  const lazy = useLazyCopy()
+  if (!lazy) return null
+  const hosts = lazy.connect.hosts
   const item = hosts.items[host.id as keyof typeof hosts.items]
   const optionLabels = item?.options as Record<string, string> | undefined
   return (

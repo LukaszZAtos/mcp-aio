@@ -1,5 +1,6 @@
 import { MEASURED } from '../facts'
 import { formatNumber, useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 import { RichText } from './RichText'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
@@ -7,7 +8,9 @@ const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-bra
 /* Right half, top: the gateway profile's tool count and token cost. */
 export function ConnectGateway() {
   const { t, lang } = useI18n()
-  const g = t.connect.gateway
+  const lazy = useLazyCopy()
+  if (!lazy) return null
+  const g = lazy.connect.gateway
   const gateway = MEASURED.manifest.gateway
   const num = (value: number) => formatNumber(value, lang)
 
@@ -38,7 +41,7 @@ export function ConnectGateway() {
         <a href={g.source.href} target="_blank" rel="noreferrer" className={LINK}>
           {g.source.label}
         </a>{' '}
-        · {t.mcpApps.date} · commit {MEASURED.ref}
+        · {lazy.mcpApps.date} · commit {MEASURED.ref}
       </p>
     </div>
   )

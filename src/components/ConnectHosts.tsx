@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { CONNECT_FACTS, HOSTS } from '../connect-content'
 import { REPO } from '../content'
 import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 import { ConnectEndpoint } from './ConnectEndpoint'
 import { HostConfigPanel } from './HostConfigPanel'
 import { HostTabs } from './HostTabs'
@@ -12,8 +13,10 @@ const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-bra
 /* Left half of the connect block: six host tabs, exact configs and their docs. */
 export function ConnectHosts() {
   const { t } = useI18n()
-  const hosts = t.connect.hosts
+  const lazy = useLazyCopy()
   const [activeId, setActiveId] = useState(HOSTS[0]?.id ?? '')
+  if (!lazy) return null
+  const hosts = lazy.connect.hosts
   const active = HOSTS.find((h) => h.id === activeId) ?? HOSTS[0]!
 
   return (
@@ -40,7 +43,7 @@ export function ConnectHosts() {
         <a href={`${REPO}/blob/main/console/docs/hosts/${active.doc}`} target="_blank" rel="noreferrer" className={LINK}>
           console/docs/hosts/{active.doc}
         </a>{' '}
-        · {t.mcpApps.date} · commit {CONNECT_FACTS.hostsRef}
+        · {lazy.mcpApps.date} · commit {CONNECT_FACTS.hostsRef}
       </p>
     </div>
   )

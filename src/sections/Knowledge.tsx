@@ -1,7 +1,7 @@
 import { Container } from '../components/Container'
 import { AgentLoop } from '../components/diagrams/AgentLoop'
 import { SectionHeading } from '../components/SectionHeading'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /* The bench p50 values, as milliseconds, for the bar widths. */
 const MS = [97, 1010, 851]
@@ -12,8 +12,9 @@ const MS = [97, 1010, 851]
   sit beside it, so the drawing explains and the numbers still prove.
 */
 export function Knowledge() {
-  const { t } = useI18n()
-  const k = t.knowledge
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="knowledge" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
+  const k = lazy.knowledge
   return (
     <section id="knowledge" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="knowledge-title">
       <Container>

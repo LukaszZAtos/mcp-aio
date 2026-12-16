@@ -3,13 +3,15 @@ import { ArrowUpRight } from '../components/icons'
 import { ButtonLink } from '../components/Button'
 import { Container } from '../components/Container'
 import { DOCS, REPO } from '../content'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /* The close: one raised panel, the display face, no glow and no gradient. */
 export function Cta() {
-  const { t } = useI18n()
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="cta" className="band-panel rhythm-short" aria-busy="true" />
+  const t = { cta: lazy.cta }
   return (
-    <section className="band-panel rhythm-short">
+    <section id="cta" className="band-panel rhythm-short">
       <Container>
         <div className="depth col-span-12 rounded-card bg-raised px-6 py-12 sm:px-12 sm:py-16">
           <h2 className="t-h2 mx-auto max-w-[18ch] text-center text-fg">{t.cta.title}</h2>

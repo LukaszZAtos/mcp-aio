@@ -3,6 +3,7 @@ import { Check, Minus } from '../components/icons'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
 import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: duo. Two columns that answer each other: the provider matrix on the
@@ -10,7 +11,9 @@ import { useI18n } from '../i18n'
 */
 export function Ai() {
   const { t } = useI18n()
-  const a = t.ai
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="ai" className="scroll-mt-24 band-page rhythm-short" aria-busy="true" />
+  const a = lazy.ai
   return (
     <section id="ai" className="scroll-mt-24 band-page rhythm-short" aria-labelledby="ai-title">
       <Container>

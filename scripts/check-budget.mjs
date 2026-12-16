@@ -2,19 +2,21 @@
   The size gate. Reads the build and fails when the initial page gets heavier
   than the budget allows, so weight cannot creep back in without a red job.
 
-  - English (HTML + inline CSS + main JS, without translation or on-demand chunks): 130 kB gzip
-  - German (English + the dynamic de-*.js chunk): 165 kB gzip
-  - Spanish (English + the dynamic es-*.js chunk): 165 kB gzip
-  - French (English + the dynamic fr-*.js chunk): 165 kB gzip
-  - Ukrainian (English + the dynamic uk-*.js chunk): 165 kB gzip
+  - English (HTML + inline CSS + main JS, without translation or on-demand chunks): 120 kB gzip
+  - German (English + the dynamic de-*.js chunk): 155 kB gzip
+  - Spanish (English + the dynamic es-*.js chunk): 155 kB gzip
+  - French (English + the dynamic fr-*.js chunk): 155 kB gzip
+  - Ukrainian (English + the dynamic uk-*.js chunk): 155 kB gzip
+  - initial main JavaScript (all statically imported JS): 100 kB gzip
+  - the catalogue search chunk (CatalogSearchPanel-*.js): 45 kB gzip
   - every image file: 250 kB
   - every image file together: 1.2 MB
 
   Chunks created by `import()` for a below-the-fold section (McpApps, Connect)
-  are not in the initial page: the browser fetches them only when the reader
-  approaches that section. They are printed separately as on-demand chunks.
-  Locale chunks are also dynamic on the page, but each one is charged to its
-  own language page because choosing that language is the page's payload.
+  and the click-only catalogue search panel are not in the initial page. They
+  are printed separately as on-demand chunks. Locale chunks are also dynamic
+  on the page, but each one is charged to its own language page because
+  choosing that language is the page's payload.
 
   Run by `bun run build` and by the Lighthouse job.
 */
@@ -23,8 +25,10 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 const DIST = 'dist/client'
-const EN_KB = 130
-const LANG_KB = 165
+const EN_KB = 120
+const LANG_KB = 155
+const MAIN_KB = 100
+const CATALOG_KB = 45
 const IMAGE_KB = 250
 const IMAGES_KB = 1200
 
@@ -69,6 +73,8 @@ const isJs = (name) => name.endsWith('.js')
 const initial = assets.filter(([name]) => initialJs.has(name.replace(/^assets\//, '')))
 const onDemand = assets.filter(([name]) => isJs(name) && !initialJs.has(name.replace(/^assets\//, '')) && !isLocale(name))
 const shared = initial
+const mainJsBytes = initial.filter(([name]) => isJs(name)).reduce((sum, [, size]) => sum + size, 0)
+const catalogChunks = onDemand.filter(([name]) => /\/CatalogSearchPanel-[^/]+\.js$/.test(name))
 
 const enBytes = [html, ...shared].reduce((sum, [, size]) => sum + size, 0)
 const localeBytes = Object.fromEntries(
@@ -91,7 +97,11 @@ const imageBytes = images.reduce((sum, [, size]) => sum + size, 0)
 
 console.log(`check-budget: ${html[0]} ${kb(html[1])} kB gzip`)
 for (const [name, size] of shared) console.log(`check-budget: ${name} ${kb(size)} kB gzip (EN)`)
-for (const [name, size] of onDemand) console.log(`check-budget: ${name} ${kb(size)} kB gzip (on-demand, not initial)`)
+for (const [name, size] of onDemand) {
+  const kind = /\/CatalogSearchPanel-[^/]+\.js$/.test(name) ? 'catalogue chunk' : 'on-demand, not initial'
+  console.log(`check-budget: ${name} ${kb(size)} kB gzip (${kind})`)
+}
+console.log(`check-budget: main JS ${kb(mainJsBytes)} kB gzip of ${MAIN_KB} kB`)
 for (const { code, label } of LOCALES) {
   for (const [name, size] of localeChunks[code]) console.log(`check-budget: ${name} ${kb(size)} kB gzip (${label} chunk)`)
 }
@@ -104,6 +114,11 @@ for (const [name, size] of images.sort((a, b) => b[1] - a[1]).slice(0, 4)) conso
 console.log(`check-budget: ${images.length} images, ${kb(imageBytes)} kB of ${IMAGES_KB} kB`)
 
 const problems = []
+if (mainJsBytes > MAIN_KB * 1024) problems.push(`main JS is ${kb(mainJsBytes)} kB gzip, over ${MAIN_KB} kB`)
+if (catalogChunks.length !== 1) problems.push(`expected one CatalogSearchPanel-*.js chunk, found ${catalogChunks.length}`)
+for (const [name, size] of catalogChunks) {
+  if (size > CATALOG_KB * 1024) problems.push(`${name} is ${kb(size)} kB gzip, over ${CATALOG_KB} kB`)
+}
 for (const { code, label } of LOCALES) {
   if (localeChunks[code].length !== 1) problems.push(`expected one ${code}-*.js chunk, found ${localeChunks[code].length}`)
   if (localeBytes[code] > LANG_KB * 1024) problems.push(`${label} page is ${kb(localeBytes[code])} kB gzip, over ${LANG_KB} kB`)

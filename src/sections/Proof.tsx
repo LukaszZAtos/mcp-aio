@@ -5,7 +5,7 @@ import { SuiteMatrix } from '../components/charts/Bars'
 import { StatText } from '../components/CountUp'
 import { SectionHeading } from '../components/SectionHeading'
 import { FACTS } from '../facts'
-import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
   Layout: metrics. Three counted numbers across the top, one dot per suite under
@@ -13,8 +13,9 @@ import { useI18n } from '../i18n'
   the limits the page states, in two dense columns.
 */
 export function Proof() {
-  const { t } = useI18n()
-  const p = t.proof
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="proof" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
+  const p = lazy.proof
   return (
     <section id="proof" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="proof-title">
       <Container>
