@@ -29,7 +29,9 @@ COPY public ./public
 COPY src ./src
 COPY agent-env-mcp-server ./agent-env-mcp-server
 COPY server.ts ./
+COPY audit.ts ./
 COPY scripts/build-server.mts ./scripts/build-server.mts
+COPY scripts/generate-tool-catalog.mts ./scripts/generate-tool-catalog.mts
 COPY docs/proof-agent-ux/eval.json ./docs/proof-agent-ux/eval.json
 RUN npm run build
 
