@@ -15,7 +15,7 @@ const child = cli
   ? spawn(process.execPath, [join(root, 'dist-server', 'stdio.mjs'), ...args], { cwd: root, stdio: 'inherit', env: process.env })
   : spawn(
       process.execPath,
-      ['--enable-source-maps', '--max-old-space-size=128', '--max-semi-space-size=8', join(root, 'dist-server', 'server.mjs'), ...args],
+      ['--enable-source-maps', '--max-old-space-size=192', '--max-semi-space-size=8', join(root, 'dist-server', 'server.mjs'), ...args],
       {
       cwd: root,
       stdio: 'inherit',

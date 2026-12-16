@@ -33,7 +33,7 @@ const startupMdPath = join(proofDir, 'startup.md')
 
 const LEGACY_PROTOCOL = '2025-11-25'
 const TOKEN = 'memory-load-token'
-const SERVER_NODE_FLAGS = (process.env.MEMORY_LOAD_NODE_FLAGS ?? '--enable-source-maps --max-old-space-size=128 --max-semi-space-size=8').split(' ')
+const SERVER_NODE_FLAGS = (process.env.MEMORY_LOAD_NODE_FLAGS ?? '--enable-source-maps --max-old-space-size=192 --max-semi-space-size=8').split(' ')
 const MIXED_TOOLS = [
   'memory_list',
   'model_price_list',

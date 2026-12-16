@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T04:36:41.460Z",
+  "generatedAt": "2026-12-16T04:45:35.615Z",
   "environment": {
     "node": "v24.22.1",
     "platform": "linux",
@@ -22,95 +22,95 @@
     "coldStartRuns": 3,
     "toolsListRuns": 3
   },
-  "coldStartMs": 1150.33,
+  "coldStartMs": 1143.4,
   "coldStartSamplesMs": [
-    1150.33,
-    1104.04,
-    1207.66
+    1194.83,
+    1067.28,
+    1143.4
   ],
-  "rssAfterStartMb": 261.73,
+  "rssAfterStartMb": 264.76,
   "rssAfterStartSamplesMb": [
-    245.68,
-    261.73,
-    262.92
+    265.61,
+    262.55,
+    264.76
   ],
-  "rssAfter100CallsMb": 303.2,
-  "rssAfterAllCallsMb": 314.04,
+  "rssAfter100CallsMb": 335.75,
+  "rssAfterAllCallsMb": 341.26,
   "toolsList": [
     {
       "profile": "gateway",
       "tools": 3,
       "bytes": 5627,
-      "ms": 20.3
+      "ms": 27.78
     },
     {
       "profile": "minimal",
       "tools": 21,
       "bytes": 40120,
-      "ms": 10.53
+      "ms": 7.34
     },
     {
       "profile": "coding",
       "tools": 40,
       "bytes": 71470,
-      "ms": 38.06
+      "ms": 35.98
     },
     {
       "profile": "orchestrator",
       "tools": 56,
       "bytes": 111930,
-      "ms": 16.49
+      "ms": 14.74
     },
     {
       "profile": "research",
       "tools": 175,
       "bytes": 293261,
-      "ms": 56.58
+      "ms": 44.46
     },
     {
       "profile": "ops",
       "tools": 221,
       "bytes": 373976,
-      "ms": 42.46
+      "ms": 30.28
     },
     {
       "profile": "full",
       "tools": 375,
       "bytes": 628701,
-      "ms": 82.34
+      "ms": 58.85
     }
   ],
   "latency": [
     {
       "concurrency": 1,
       "calls": 100,
-      "p50Ms": 4.71,
-      "p95Ms": 6.85,
-      "p99Ms": 9.79,
-      "meanMs": 5.48,
-      "maxMs": 53.79
+      "p50Ms": 4.49,
+      "p95Ms": 6.42,
+      "p99Ms": 10.14,
+      "meanMs": 5.22,
+      "maxMs": 45.79
     },
     {
       "concurrency": 10,
       "calls": 100,
-      "p50Ms": 34.95,
-      "p95Ms": 83.75,
-      "p99Ms": 84.46,
-      "meanMs": 43.63,
-      "maxMs": 86.15
+      "p50Ms": 32.13,
+      "p95Ms": 37.31,
+      "p99Ms": 44.17,
+      "meanMs": 32.77,
+      "maxMs": 46.08
     },
     {
       "concurrency": 50,
       "calls": 100,
-      "p50Ms": 196.27,
-      "p95Ms": 324.09,
-      "p99Ms": 334.21,
-      "meanMs": 199.1,
-      "maxMs": 339.73
+      "p50Ms": 146.15,
+      "p95Ms": 247.21,
+      "p99Ms": 257.51,
+      "meanMs": 158.06,
+      "maxMs": 259.55
     }
   ],
   "memoryLoad": {
-    "generatedAt": "2026-12-16T04:36:32.489Z",
+    "generatedAt": "2026-12-16T04:45:27.098Z",
     "environment": {
       "node": "v24.22.1",
       "platform": "linux",
@@ -133,75 +133,75 @@
         "task_list",
         "token_savings_report"
       ],
-      "serverCommand": "node --enable-source-maps --max-old-space-size=128 --max-semi-space-size=8 dist-server/server.mjs",
+      "serverCommand": "node --enable-source-maps --max-old-space-size=192 --max-semi-space-size=8 dist-server/server.mjs",
       "measurement": "child RSS from /proc/<pid>/status (fallback ps); mixed tools/call; extra sessions call memory_list; GC through the inspector after /api/mcp/guards/reset"
     },
-    "rssAfterStartMb": 270.49,
+    "rssAfterStartMb": 263.96,
     "rssByCall": [
       {
         "calls": 100,
-        "rssMb": 302.13
+        "rssMb": 294.05
       },
       {
         "calls": 200,
-        "rssMb": 321.07
+        "rssMb": 298.45
       },
       {
         "calls": 300,
-        "rssMb": 321.75
+        "rssMb": 299.76
       },
       {
         "calls": 400,
-        "rssMb": 321.25
+        "rssMb": 301.93
       },
       {
         "calls": 500,
-        "rssMb": 322.03
+        "rssMb": 302.81
       },
       {
         "calls": 600,
-        "rssMb": 337.27
+        "rssMb": 319.29
       },
       {
         "calls": 700,
-        "rssMb": 337.52
+        "rssMb": 319.29
       },
       {
         "calls": 800,
-        "rssMb": 337.52
+        "rssMb": 319.29
       },
       {
         "calls": 900,
-        "rssMb": 338.11
+        "rssMb": 319.54
       },
       {
         "calls": 1000,
-        "rssMb": 338.36
+        "rssMb": 319.54
       }
     ],
-    "rssAfter100Mb": 302.13,
-    "rssAfter500Mb": 322.03,
-    "rssAfter1000Mb": 338.36,
-    "rssAfterFinalCallsMb": 338.36,
-    "rssAfterSessionsMb": 338.36,
-    "rssAfterGcMb": 286.93,
-    "growthFinalVs100Pct": 11.99,
+    "rssAfter100Mb": 294.05,
+    "rssAfter500Mb": 302.81,
+    "rssAfter1000Mb": 319.54,
+    "rssAfterFinalCallsMb": 319.54,
+    "rssAfterSessionsMb": 319.54,
+    "rssAfterGcMb": 283.25,
+    "growthFinalVs100Pct": 8.67,
     "checks": [
       {
         "metric": "rssAfter100Mb",
-        "actual": 302.13,
+        "actual": 294.05,
         "limit": 450,
         "ok": true
       },
       {
         "metric": "growthFinalVs100Pct",
-        "actual": 11.99,
+        "actual": 8.67,
         "limit": 15,
         "ok": true
       },
       {
         "metric": "rssAfterGcVsStartPct",
-        "actual": 6.08,
+        "actual": 7.31,
         "limit": 20,
         "ok": true
       }
@@ -217,31 +217,31 @@
   "checks": [
     {
       "metric": "coldStartMs",
-      "actual": 1150.33,
+      "actual": 1143.4,
       "limit": 3000,
       "ok": true
     },
     {
       "metric": "rssAfterStartMb",
-      "actual": 261.73,
+      "actual": 264.76,
       "limit": 450,
       "ok": true
     },
     {
       "metric": "rssAfter100CallsMb",
-      "actual": 303.2,
+      "actual": 335.75,
       "limit": 700,
       "ok": true
     },
     {
       "metric": "callP95Ms",
-      "actual": 324.09,
+      "actual": 247.21,
       "limit": 1000,
       "ok": true
     },
     {
       "metric": "callP95RegressionPct",
-      "actual": -38.1,
+      "actual": -52.78,
       "limit": 5,
       "ok": true
     }

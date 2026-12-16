@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T04:36:32.489Z",
+  "generatedAt": "2026-12-16T04:45:27.098Z",
   "environment": {
     "node": "v24.22.1",
     "platform": "linux",
@@ -22,75 +22,75 @@
       "task_list",
       "token_savings_report"
     ],
-    "serverCommand": "node --enable-source-maps --max-old-space-size=128 --max-semi-space-size=8 dist-server/server.mjs",
+    "serverCommand": "node --enable-source-maps --max-old-space-size=192 --max-semi-space-size=8 dist-server/server.mjs",
     "measurement": "child RSS from /proc/<pid>/status (fallback ps); mixed tools/call; extra sessions call memory_list; GC through the inspector after /api/mcp/guards/reset"
   },
-  "rssAfterStartMb": 270.49,
+  "rssAfterStartMb": 263.96,
   "rssByCall": [
     {
       "calls": 100,
-      "rssMb": 302.13
+      "rssMb": 294.05
     },
     {
       "calls": 200,
-      "rssMb": 321.07
+      "rssMb": 298.45
     },
     {
       "calls": 300,
-      "rssMb": 321.75
+      "rssMb": 299.76
     },
     {
       "calls": 400,
-      "rssMb": 321.25
+      "rssMb": 301.93
     },
     {
       "calls": 500,
-      "rssMb": 322.03
+      "rssMb": 302.81
     },
     {
       "calls": 600,
-      "rssMb": 337.27
+      "rssMb": 319.29
     },
     {
       "calls": 700,
-      "rssMb": 337.52
+      "rssMb": 319.29
     },
     {
       "calls": 800,
-      "rssMb": 337.52
+      "rssMb": 319.29
     },
     {
       "calls": 900,
-      "rssMb": 338.11
+      "rssMb": 319.54
     },
     {
       "calls": 1000,
-      "rssMb": 338.36
+      "rssMb": 319.54
     }
   ],
-  "rssAfter100Mb": 302.13,
-  "rssAfter500Mb": 322.03,
-  "rssAfter1000Mb": 338.36,
-  "rssAfterFinalCallsMb": 338.36,
-  "rssAfterSessionsMb": 338.36,
-  "rssAfterGcMb": 286.93,
-  "growthFinalVs100Pct": 11.99,
+  "rssAfter100Mb": 294.05,
+  "rssAfter500Mb": 302.81,
+  "rssAfter1000Mb": 319.54,
+  "rssAfterFinalCallsMb": 319.54,
+  "rssAfterSessionsMb": 319.54,
+  "rssAfterGcMb": 283.25,
+  "growthFinalVs100Pct": 8.67,
   "checks": [
     {
       "metric": "rssAfter100Mb",
-      "actual": 302.13,
+      "actual": 294.05,
       "limit": 450,
       "ok": true
     },
     {
       "metric": "growthFinalVs100Pct",
-      "actual": 11.99,
+      "actual": 8.67,
       "limit": 15,
       "ok": true
     },
     {
       "metric": "rssAfterGcVsStartPct",
-      "actual": 6.08,
+      "actual": 7.31,
       "limit": 20,
       "ok": true
     }
