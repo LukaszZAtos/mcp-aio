@@ -14,6 +14,13 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.68 - 2026-12-16
 
+### Token cost control: budgets, trace cost and savings report (R9)
+
+Every tool call now has a token price: the result size in tokens (output chars / 4) is stored in `TraceStore` as `resultTokens` together with the tool name and the MCP profile (now also set for stdio). A per-call budget (default 25,000 tokens, `AGENT_ENV_TOKEN_BUDGET_PER_CALL`) withholds an oversized result with `TOOL_TOKEN_BUDGET_EXCEEDED` and a hint; a per-session budget (default 2,000,000 tokens, `AGENT_ENV_TOKEN_BUDGET_PER_SESSION`) is counted from the same trace events, warns at 80% in the result JSON, `structuredContent` and `_meta`, and refuses calls at 100% with `TOKEN_BUDGET_EXCEEDED` and a hint. The warning and hard-stop thresholds are configurable (`AGENT_ENV_TOKEN_BUDGET_WARNING_PCT`, `AGENT_ENV_TOKEN_BUDGET_HARD_STOP_PCT`).
+
+The new read-only tool `token_savings_report` reads the real trace from `AGENT_ENV_HOME` and shows the most expensive tools and profiles (average tokens per task), projects running the same full-profile tasks on the 3-tool gateway profile (schema saving minus the dispatch overhead observed in gateway sessions), and gives one data-backed recommendation with concrete numbers. `usage_report` now includes the current session `tokenBudget` status. `console/docs/operator-runbook.md` has a new R9 section and `console/docs/agent-ux.md` a short operator note. Tests are in `console/tests/token-budget.test.ts` and run as part of `npm test`.
+
+
 ### OAuth discovery metadata and resource_metadata challenge
 
 The console now describes its authentication truthfully for MCP clients.

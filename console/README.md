@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (367 Tools Across 50 Groups)](#3-mcp-tool-catalog-367-tools-across-50-groups)
+3. [MCP Tool Catalog (368 Tools Across 50 Groups)](#3-mcp-tool-catalog-368-tools-across-50-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -99,7 +99,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (367 Tools Across 50 Groups)
+## 3. MCP Tool Catalog (368 Tools Across 50 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |

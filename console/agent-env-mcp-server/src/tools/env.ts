@@ -203,7 +203,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   {
     group: 'traces',
-    tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report', 'interaction_log_query'],
+    tools: ['trace_record', 'trace_query', 'trace_analyze', 'usage_report', 'token_savings_report', 'interaction_log_query'],
   },
   {
     group: 'handovers',

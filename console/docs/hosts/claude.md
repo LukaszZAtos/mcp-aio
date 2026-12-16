@@ -94,7 +94,7 @@ normal text + `structuredContent` (fallback), so the connector still works.
 ## What stays manual
 
 - Run the connector from a real Claude account with a real `aenv_...` token and
-  confirm `tools/list` (367 tools by default; fewer with a profile query or a
+  confirm `tools/list` (368 tools by default; fewer with a profile query or a
   token pinned to a profile).
 - Call `mcp_apps_status`, `mcp_apps_diff` (with `path`) and `mcp_apps_budget`
   and confirm the results.

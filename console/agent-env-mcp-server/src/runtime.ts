@@ -28,6 +28,7 @@ import { markUntrustedResult } from './lib/untrusted.js'
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
 import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
+import { tokenBudgetFromConfig, type TokenBudgetSettings } from './lib/token-budget.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import {
   foldToolInputSchema,
@@ -694,9 +695,14 @@ function installPolicyGuardAndFilter(
     callerId?: string | null
     /** R8c: shared execution policy; defaults to the service for this home. */
     resilience?: ResilienceService
+    /** R9: token budget and profile label for nested dispatch tracing. */
+    tokenBudget?: TokenBudgetSettings
+    traceProfile?: string
   },
 ): void {
   const resilience = options.resilience ?? getResilienceService(stores.config)
+  const tokenBudget = options.tokenBudget ?? tokenBudgetFromConfig(stores.config)
+  const traceProfile = options.traceProfile ?? options.mrtr?.profileId ?? 'stdio'
   const toolGroupByName = new Map<string, string>()
   const groupToolsByName = new Map<string, string[]>()
   for (const entry of TOOL_GROUPS) {
@@ -1149,6 +1155,9 @@ function installPolicyGuardAndFilter(
         null,
         false,
         otel,
+        tokenBudget,
+        traceProfile,
+        true,
       )
       const validatedDispatchHandler = async (rawInput: unknown, ctxInput?: unknown) => {
         const ctx = ctxInput as ServerContext | undefined
@@ -1204,6 +1213,8 @@ export function buildMcpServerInstance(
     accessMode?: AccessMode
     irreversibleRegistry?: IrreversibleAction[]
     mrtr?: { profileId: string; tokenId: string | null }
+    /** R9: explicit profile label for traces when no HTTP MRTR profile is set. */
+    profile?: string
     taskJobs?: TaskJobStore
     /** `_meta["io.modelcontextprotocol/logLevel"]` of this exchange, if any. */
     requestLogLevel?: string | null
@@ -1305,6 +1316,8 @@ export function buildMcpServerInstance(
     costLedger: () => stores.costAttribution.listLedger({ limit: 300 }),
   }
 
+  const traceProfile = options?.profile ?? options?.mrtr?.profileId ?? 'stdio'
+  const tokenBudget = tokenBudgetFromConfig(stores.config)
   installToolTracing(
     server,
     stores.traces,
@@ -1314,6 +1327,8 @@ export function buildMcpServerInstance(
     options?.requestLogLevel ?? null,
     options?.requestIsModern ?? false,
     otelConfigFrom(stores.config),
+    tokenBudget,
+    traceProfile,
   )
   installPolicyGuardAndFilter(server, stores, {
     sessionId,
@@ -1342,6 +1357,8 @@ export function buildMcpServerInstance(
     toolDefinitionRegistry,
     idempotencyKey: options?.idempotencyKey ?? null,
     callerId: options?.callerId ?? null,
+    tokenBudget,
+    traceProfile,
   })
 
   const invokeGuardedTool = async (
@@ -1649,7 +1666,7 @@ export function buildMcpServerInstance(
     outcomes: outcomeStore,
     secrets: stores.secrets,
   })
-  registerTraceTools(server, stores.traces, context, stores.handovers)
+  registerTraceTools(server, stores.traces, context, stores.handovers, stores.config)
   // D5: one signed file that carries the trace, the consents, the results and
   // the costs out of this machine, plus the offline verifier for it.
   registerAuditTools(server, {

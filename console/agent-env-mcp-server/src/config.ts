@@ -161,6 +161,11 @@ export interface Config {
   idempotencyTtlMs: number
   /** R8c: test-only switch to allow loopback/private targets for SSRF guard. */
   ssrfAllowLocal: boolean
+  /** R9: token cost control, estimated from tool result size (chars / 4). */
+  tokenBudgetPerCall: number
+  tokenBudgetPerSession: number
+  tokenBudgetWarningPct: number
+  tokenBudgetHardStopPct: number
   webMaxBytes: number
   sourceMaxSkills: number
   sourceMaxFiles: number
@@ -302,6 +307,10 @@ export const config: Config = {
   circuitCooldownMs: intEnv('AGENT_ENV_CIRCUIT_COOLDOWN_MS', 30_000),
   idempotencyTtlMs: intEnv('AGENT_ENV_IDEMPOTENCY_TTL_MS', 600_000),
   ssrfAllowLocal: boolEnv('AGENT_ENV_SSRF_ALLOW_LOCAL', false),
+  tokenBudgetPerCall: intEnv('AGENT_ENV_TOKEN_BUDGET_PER_CALL', 25_000),
+  tokenBudgetPerSession: intEnv('AGENT_ENV_TOKEN_BUDGET_PER_SESSION', 2_000_000),
+  tokenBudgetWarningPct: intEnv('AGENT_ENV_TOKEN_BUDGET_WARNING_PCT', 80),
+  tokenBudgetHardStopPct: intEnv('AGENT_ENV_TOKEN_BUDGET_HARD_STOP_PCT', 100),
   webMaxBytes: intEnv('AGENT_ENV_WEB_MAX_BYTES', 512_000),
   sourceMaxSkills: intEnv('AGENT_ENV_SOURCE_MAX_SKILLS', 60),
   sourceMaxFiles: intEnv('AGENT_ENV_SOURCE_MAX_FILES', 20),

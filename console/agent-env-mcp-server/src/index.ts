@@ -146,6 +146,7 @@ export async function serveMcp(options?: ServeMcpOptions): Promise<void> {
     accessMode: resolved.accessMode === 'read' ? 'read' : stores.config.accessMode,
     sessionId: safeSessionId,
     agent: safeAgent,
+    profile: resolved.profileId,
   })
   const transport = new StdioServerTransport()
   await server.connect(transport)

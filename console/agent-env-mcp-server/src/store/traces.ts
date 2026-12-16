@@ -3,6 +3,8 @@ import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { tokenBudgetSnapshot, type TokenBudgetSettings, type TokenBudgetSnapshot } from '../lib/token-budget.js'
+import { resolveMcpProfileSelection } from '../tools/env.js'
 
 export interface TraceEvent {
   id: string
@@ -19,6 +21,10 @@ export interface TraceEvent {
   /** UTF-8 byte size of the text result (R8d OTel span attribute). */
   outputBytes?: number
   tokens?: number
+  /** R9: estimated tokens of the tool result alone (output chars / 4). */
+  resultTokens?: number
+  /** R9: MCP profile the session ran under (full, gateway, coding, stdio, ...). */
+  profile?: string
   /** The 32 hex trace id this call ran under (roadmap P7). */
   traceId?: string
   meta?: Record<string, unknown>
@@ -37,6 +43,78 @@ export interface TraceSummary {
   sessions: number
   lastAt: string | null
   errors: number
+}
+
+export interface SessionTokenUsage {
+  sessionId: string
+  tokens: number
+  resultTokens: number
+  calls: number
+  lastAt: string | null
+}
+
+export interface TokenSavingsReport {
+  generatedAt: string
+  source: {
+    traceFile: string
+    eventsAnalyzed: number
+    calls: number
+    sessions: number
+  }
+  totals: {
+    calls: number
+    tokens: number
+    resultTokens: number
+    sessions: number
+    profiles: number
+  }
+  topTools: Array<{
+    tool: string
+    calls: number
+    tokens: number
+    resultTokens: number
+    averageTokens: number
+    sharePct: number
+  }>
+  topProfiles: Array<{
+    profile: string
+    calls: number
+    tasks: number
+    tokens: number
+    resultTokens: number
+    averageTokensPerCall: number
+    averageTokensPerTask: number
+    sharePct: number
+    tools: number
+  }>
+  gatewaySavings: {
+    tasks: number
+    calls: number
+    fullTokens: number
+    fullSchemaTokensPerTask: number
+    fullSchemaTokensTotal: number
+    gatewaySchemaTokensPerTask: number
+    gatewaySchemaTokensTotal: number
+    gatewayMetaOverheadPerCall: number
+    gatewayMetaOverheadTotal: number
+    projectedFullTokens: number
+    projectedGatewayTokens: number
+    estimatedSavingTokens: number
+    estimatedSavingPct: number
+    estimatedSavingPerTaskTokens: number
+    topFullTools: Array<{ tool: string; calls: number; tokens: number }>
+  }
+  recommendation: {
+    id: 'switch_full_to_gateway' | 'trim_top_tool_output'
+    title: string
+    message: string
+    action: string
+    estimatedSavingTokens: number
+    estimatedSavingPct?: number
+    tasks?: number
+    calls?: number
+    topTools?: Array<{ tool: string; calls: number; tokens: number }>
+  } | null
 }
 
 export interface TraceAnalysis {
@@ -140,6 +218,8 @@ export class TraceStore {
       ...(input.outputChars !== undefined ? { outputChars: input.outputChars } : {}),
       ...(input.outputBytes !== undefined ? { outputBytes: input.outputBytes } : {}),
       ...(input.tokens !== undefined ? { tokens: input.tokens } : {}),
+      ...(input.resultTokens !== undefined ? { resultTokens: input.resultTokens } : {}),
+      ...(input.profile !== undefined ? { profile: input.profile } : {}),
       ...(input.traceId !== undefined ? { traceId: input.traceId } : {}),
       ...(input.meta !== undefined ? { meta: input.meta } : {}),
     }
@@ -202,6 +282,203 @@ export class TraceStore {
       sessions: sessions.size,
       lastAt: all.length > 0 ? all[all.length - 1]!.ts : null,
       errors,
+    }
+  }
+
+  /**
+   * R9: token usage of one session, read from the same trace events the
+   * report uses. Dispatched inner calls (`meta.dispatched`) are not charged
+   * twice: their outer `tool_dispatch`/`code_mode_exec` call is charged.
+   */
+  async sessionTokenUsage(sessionId: string): Promise<SessionTokenUsage> {
+    const all = await this.loadAll()
+    let tokens = 0
+    let resultTokens = 0
+    let calls = 0
+    let lastAt: string | null = null
+    for (const e of all) {
+      if (e.kind !== 'tool' || e.sessionId !== sessionId || e.meta?.dispatched === true) continue
+      tokens += e.tokens ?? 0
+      resultTokens += e.resultTokens ?? Math.ceil((e.outputChars ?? 0) / 4)
+      calls += 1
+      if (!lastAt || e.ts > lastAt) lastAt = e.ts
+    }
+    return { sessionId, tokens, resultTokens, calls, lastAt }
+  }
+
+  async tokenBudgetStatus(sessionId: string, settings: TokenBudgetSettings): Promise<TokenBudgetSnapshot & { sessionId: string; calls: number }> {
+    const usage = await this.sessionTokenUsage(sessionId)
+    return { ...tokenBudgetSnapshot(usage.tokens, settings), sessionId, calls: usage.calls }
+  }
+
+  /**
+   * R9: savings report over the real trace in `AGENT_ENV_HOME`. It names the
+   * most expensive tools and profiles, then projects the same full-profile
+   * tasks on the 3-tool gateway profile using the profile schema estimate and
+   * the dispatch overhead observed in gateway sessions (0 when no gateway
+   * sample exists yet). It returns at most one data-backed recommendation.
+   */
+  async tokenSavingsReport(options: { sessionId?: string; limit?: number } = {}): Promise<TokenSavingsReport> {
+    const limit = Math.min(50, Math.max(1, Math.floor(options.limit ?? 10)))
+    const all = await this.loadAll()
+    const scoped = all.filter((e) => e.kind === 'tool' && (!options.sessionId || e.sessionId === options.sessionId))
+    const visible = scoped.filter((e) => e.meta?.dispatched !== true)
+    const nested = scoped.filter((e) => e.meta?.dispatched === true)
+    const sumTokens = (list: TraceEvent[]): number => list.reduce((s, e) => s + (e.tokens ?? 0), 0)
+    const sumResultTokens = (list: TraceEvent[]): number =>
+      list.reduce((s, e) => s + (e.resultTokens ?? Math.ceil((e.outputChars ?? 0) / 4)), 0)
+    const totalTokens = sumTokens(visible)
+    const totalResultTokens = sumResultTokens(visible)
+    const sharePct = (part: number): number => (totalTokens > 0 ? Number(((part / totalTokens) * 100).toFixed(1)) : 0)
+
+    const toolMap = new Map<string, TraceEvent[]>()
+    for (const e of visible) {
+      const name = e.tool ?? 'unknown'
+      const list = toolMap.get(name) ?? []
+      list.push(e)
+      toolMap.set(name, list)
+    }
+    const allTopTools = Array.from(toolMap.entries())
+      .map(([tool, list]) => {
+        const tokens = sumTokens(list)
+        return {
+          tool,
+          calls: list.length,
+          tokens,
+          resultTokens: sumResultTokens(list),
+          averageTokens: list.length > 0 ? Math.round(tokens / list.length) : 0,
+          sharePct: sharePct(tokens),
+        }
+      })
+      .sort((a, b) => b.tokens - a.tokens)
+
+    const profileMap = new Map<string, TraceEvent[]>()
+    for (const e of visible) {
+      const profile = e.profile ?? 'unknown'
+      const list = profileMap.get(profile) ?? []
+      list.push(e)
+      profileMap.set(profile, list)
+    }
+    const topProfiles = Array.from(profileMap.entries())
+      .map(([profile, list]) => {
+        const tokens = sumTokens(list)
+        const sessions = new Set(list.map((e) => e.sessionId))
+        const tools = new Set(list.map((e) => e.tool ?? 'unknown'))
+        return {
+          profile,
+          calls: list.length,
+          tasks: sessions.size,
+          tokens,
+          resultTokens: sumResultTokens(list),
+          averageTokensPerCall: list.length > 0 ? Math.round(tokens / list.length) : 0,
+          averageTokensPerTask: sessions.size > 0 ? Math.round(tokens / sessions.size) : 0,
+          sharePct: sharePct(tokens),
+          tools: tools.size,
+        }
+      })
+      .sort((a, b) => b.tokens - a.tokens)
+      .slice(0, limit)
+
+    const fullEvents = visible.filter((e) => e.profile === 'full')
+    const fullSessions = new Set(fullEvents.map((e) => e.sessionId))
+    const fullTokens = sumTokens(fullEvents)
+    const fullSelection = resolveMcpProfileSelection({ profile: 'full' })
+    const gatewaySelection = resolveMcpProfileSelection({ profile: 'gateway' })
+    const fullSchemaTokensPerTask = fullSelection.estimatedSchemaTokensPerTurn
+    const gatewaySchemaTokensPerTask = gatewaySelection.estimatedSchemaTokensPerTurn
+    const tasks = fullSessions.size
+    const calls = fullEvents.length
+
+    const gatewaySessionIds = new Set(visible.filter((e) => e.profile === 'gateway').map((e) => e.sessionId))
+    const gatewayMetaNames = new Set(['tool_search', 'tool_dispatch', 'code_mode_exec'])
+    const gatewayMetaTokens = sumTokens(
+      visible.filter((e) => gatewaySessionIds.has(e.sessionId) && gatewayMetaNames.has(e.tool ?? '')),
+    )
+    const gatewayNestedTokens = sumTokens(nested.filter((e) => gatewaySessionIds.has(e.sessionId)))
+    const gatewayUnderlyingCalls = nested.filter((e) => gatewaySessionIds.has(e.sessionId)).length
+    const gatewayMetaOverheadPerCall =
+      gatewayUnderlyingCalls > 0 ? Math.round(Math.max(0, gatewayMetaTokens - gatewayNestedTokens) / gatewayUnderlyingCalls) : 0
+
+    const fullToolMap = new Map<string, { tool: string; calls: number; tokens: number }>()
+    for (const e of fullEvents) {
+      const name = e.tool ?? 'unknown'
+      const cur = fullToolMap.get(name) ?? { tool: name, calls: 0, tokens: 0 }
+      cur.calls += 1
+      cur.tokens += e.tokens ?? 0
+      fullToolMap.set(name, cur)
+    }
+    const topFullTools = Array.from(fullToolMap.values())
+      .sort((a, b) => b.tokens - a.tokens)
+      .slice(0, 3)
+
+    const fullSchemaTokensTotal = fullSchemaTokensPerTask * tasks
+    const gatewaySchemaTokensTotal = gatewaySchemaTokensPerTask * tasks
+    const gatewayMetaOverheadTotal = gatewayMetaOverheadPerCall * calls
+    const projectedFullTokens = fullTokens + fullSchemaTokensTotal
+    const estimatedSavingTokens = Math.max(0, fullSchemaTokensTotal - gatewaySchemaTokensTotal - gatewayMetaOverheadTotal)
+    const projectedGatewayTokens = projectedFullTokens - estimatedSavingTokens
+    const estimatedSavingPct = projectedFullTokens > 0 ? Number(((estimatedSavingTokens / projectedFullTokens) * 100).toFixed(1)) : 0
+    const estimatedSavingPerTaskTokens = tasks > 0 ? Math.round(estimatedSavingTokens / tasks) : 0
+
+    let recommendation: TokenSavingsReport['recommendation'] = null
+    if (tasks > 0 && estimatedSavingTokens > 0) {
+      recommendation = {
+        id: 'switch_full_to_gateway',
+        title: 'Switch full-profile tasks to the gateway profile',
+        message: `${tasks} task(s) ran with the full profile (${calls} calls, ${fullTokens} result tokens). The full schema costs about ${fullSchemaTokensPerTask} tokens per turn vs ${gatewaySchemaTokensPerTask} for gateway (3 tools: tool_search, tool_dispatch, code_mode_exec). On the same ${tasks} task(s) gateway would save about ${estimatedSavingTokens} tokens (${estimatedSavingPct}% of about ${projectedFullTokens} estimated tokens), after about ${gatewayMetaOverheadTotal} tokens of dispatch overhead.`,
+        action: `Use profile=gateway for these tasks; run token_savings_report again to compare.`,
+        estimatedSavingTokens,
+        estimatedSavingPct,
+        tasks,
+        calls,
+        topTools: topFullTools,
+      }
+    } else if (allTopTools.length > 0 && allTopTools[0]!.tokens > 0 && allTopTools[0]!.sharePct >= 50) {
+      const top = allTopTools[0]!
+      recommendation = {
+        id: 'trim_top_tool_output',
+        title: `Reduce "${top.tool}" output`,
+        message: `Tool "${top.tool}" is ${top.sharePct}% of all tokens (${top.tokens} of ${totalTokens} across ${top.calls} calls, average ${top.averageTokens} tokens per call).`,
+        action: `Request less data from "${top.tool}" (smaller limit or narrower filter) or use a summary tool first.`,
+        estimatedSavingTokens: Math.round(top.tokens * 0.5),
+      }
+    }
+
+    return {
+      generatedAt: new Date().toISOString(),
+      source: {
+        traceFile: this.filePath,
+        eventsAnalyzed: scoped.length,
+        calls: visible.length,
+        sessions: new Set(visible.map((e) => e.sessionId)).size,
+      },
+      totals: {
+        calls: visible.length,
+        tokens: totalTokens,
+        resultTokens: totalResultTokens,
+        sessions: new Set(visible.map((e) => e.sessionId)).size,
+        profiles: profileMap.size,
+      },
+      topTools: allTopTools.slice(0, limit),
+      topProfiles,
+      gatewaySavings: {
+        tasks,
+        calls,
+        fullTokens,
+        fullSchemaTokensPerTask,
+        fullSchemaTokensTotal,
+        gatewaySchemaTokensPerTask,
+        gatewaySchemaTokensTotal,
+        gatewayMetaOverheadPerCall,
+        gatewayMetaOverheadTotal,
+        projectedFullTokens,
+        projectedGatewayTokens,
+        estimatedSavingTokens,
+        estimatedSavingPct,
+        estimatedSavingPerTaskTokens,
+        topFullTools,
+      },
+      recommendation,
     }
   }
 

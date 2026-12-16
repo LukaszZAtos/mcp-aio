@@ -3,7 +3,17 @@ import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
 import { emitOtelSpan, type OtelConfig } from './otel.js'
+import { failCode } from './result.js'
 import { redactText } from './redact.js'
+import {
+  perCallBudgetSnapshot,
+  tokenBudgetSnapshot,
+  tokenBudgetWarning,
+  withTokenBudgetWarning,
+  type TokenBudgetSettings,
+  type TokenBudgetSnapshot,
+  type TokenBudgetWarning,
+} from './token-budget.js'
 import { runWithResilienceMeta } from './resilience.js'
 import { writeLog } from './structured-log.js'
 import {
@@ -107,6 +117,9 @@ export function wrapToolHandlerWithTracing(
   requestLevel: string | null = null,
   requestIsModern = false,
   otel?: OtelConfig,
+  budget?: TokenBudgetSettings,
+  profile = 'stdio',
+  nested = false,
 ): (...callArgs: unknown[]) => Promise<unknown> {
   return async (...callArgs: unknown[]) => {
     const ctx = callArgs[1] as ServerContext | undefined
@@ -131,9 +144,77 @@ export function wrapToolHandlerWithTracing(
       // R8c: the runtime fills this holder with attempts, timeout, circuit and
       // idempotency data; it lands in the trace event `meta` below.
       const resilienceMeta: Record<string, unknown> = {}
+      const baseMeta = (): Record<string, unknown> => ({
+        ...resilienceMeta,
+        ...(nested ? { dispatched: true } : {}),
+      })
+
+      // R9: pre-check the session budget before any work runs. A nested call
+      // (dispatch inner call) is charged through its outer call instead.
+      let sessionBefore: TokenBudgetSnapshot | undefined
+      if (budget && !nested) {
+        const usage = await traces.sessionTokenUsage(sessionId)
+        sessionBefore = tokenBudgetSnapshot(usage.tokens, budget)
+        if (sessionBefore.state === 'stop') {
+          const durationMs = Date.now() - started
+          const ended = Date.now()
+          const message = `Session token budget exceeded for session ${sessionId}: ${sessionBefore.usedTokens} of ${sessionBefore.limitTokens} tokens used (${sessionBefore.usedPct}%). The call ${name} was refused before it ran.`
+          const hint = `Start a new session or raise AGENT_ENV_TOKEN_BUDGET_PER_SESSION (currently ${budget.perSessionTokens}); run token_savings_report to see where tokens go.`
+          const refusal = failCode('TOKEN_BUDGET_EXCEEDED', message, hint, extraSecrets)
+          const refusalText = refusal.content.map((c) => c.text).join('\n')
+          const outputBytes = Buffer.byteLength(refusalText, 'utf8')
+          const refusalEvent = traces.record({
+            sessionId,
+            agent,
+            kind: 'tool',
+            tool: name,
+            status: 'error',
+            durationMs,
+            args: argsText,
+            error: refusalText.slice(0, 500),
+            outputChars: refusalText.length,
+            outputBytes,
+            tokens: 0,
+            resultTokens: 0,
+            profile,
+            traceId: trace.traceId,
+            meta: { ...baseMeta(), tokenBudget: sessionBefore, budgetStop: true, scope: 'session' },
+          })
+          if (otel?.enabled) {
+            void emitOtelSpan(
+              {
+                traceId: trace.traceId,
+                tool: name,
+                startedAtMs: started,
+                endedAtMs: ended,
+                durationMs,
+                status: refusalEvent.status,
+                outputBytes,
+                outputChars: refusalText.length,
+                sessionId,
+                agent,
+                error: refusalText.slice(0, 500),
+              },
+              otel,
+            )
+          }
+          writeLog({
+            level: 'error',
+            msg: 'TOKEN_BUDGET_EXCEEDED',
+            traceId: trace.traceId,
+            method: 'tools/call',
+            tool: name,
+            durationMs,
+            status: 'error',
+          })
+          await maybeNotify(ctx, trace, { tool: name, durationMs, status: 'error' }, requestLevel, requestIsModern)
+          return refusal
+        }
+      }
+
       try {
         const result = (await runWithResilienceMeta(resilienceMeta, async () => handler(...callArgs))) as
-          | { isError?: boolean; content?: Array<{ type?: string; text?: string }> }
+          | { isError?: boolean; content?: Array<{ type?: string; text?: string }>; _meta?: Record<string, unknown>; structuredContent?: Record<string, unknown> }
           | undefined
         const durationMs = Date.now() - started
         const text = (result?.content ?? [])
@@ -142,10 +223,53 @@ export function wrapToolHandlerWithTracing(
           .join('\n')
         const outputChars = text.length
         const outputBytes = Buffer.byteLength(text, 'utf8')
+        const resultTokens = Math.max(0, Math.ceil(outputChars / 4))
         const tokens = Math.max(1, Math.ceil((argsText.length + outputChars) / 4))
-        const isError = Boolean(result?.isError)
+        let isError = Boolean(result?.isError)
         const ended = Date.now()
-        const errorText = isError ? redactText(text.slice(0, 500), extraSecrets) : undefined
+
+        let finalResult = result as Record<string, unknown> | undefined
+        let finalText = text
+        let perCallStop = false
+        const meta: Record<string, unknown> = baseMeta()
+
+        // R9: per-call budget on the cost of the result itself.
+        if (budget && !nested && !isError) {
+          const callSnapshot = perCallBudgetSnapshot(resultTokens, budget)
+          if (callSnapshot.state === 'stop') {
+            perCallStop = true
+            isError = true
+            const refusal = failCode(
+              'TOOL_TOKEN_BUDGET_EXCEEDED',
+              `Tool ${name} result is ${resultTokens} tokens, above the per-call budget of ${budget.perCallTokens} tokens. The result was withheld.`,
+              `Ask for less data (smaller limit or narrower filter) or raise AGENT_ENV_TOKEN_BUDGET_PER_CALL (currently ${budget.perCallTokens}); run token_savings_report to find costly tools.`,
+              extraSecrets,
+            )
+            finalResult = refusal as unknown as Record<string, unknown>
+            finalText = refusal.content.map((c) => c.text).join('\n')
+            meta.budgetPerCallStop = true
+            meta.tokenBudget = { ...callSnapshot, scope: 'call' }
+          }
+        }
+
+        // R9: session warning/stop after the call. The agent sees it in the
+        // JSON body, in structuredContent and in _meta.
+        if (budget && !nested && sessionBefore) {
+          const sessionAfter = tokenBudgetSnapshot(sessionBefore.usedTokens + tokens, budget)
+          if (sessionAfter.state !== 'ok') {
+            const warning: TokenBudgetWarning = tokenBudgetWarning(sessionAfter, 'session', budget)
+            meta.tokenBudget = { ...sessionAfter, scope: 'session' }
+            meta.tokenBudgetWarning = true
+            if (!perCallStop && finalResult && typeof finalResult === 'object') {
+              finalResult = withTokenBudgetWarning(
+                finalResult as { content?: Array<{ type?: string; text?: string }> },
+                warning,
+              ) as Record<string, unknown>
+            }
+          }
+        }
+
+        const errorText = isError ? redactText(finalText.slice(0, 500), extraSecrets) : undefined
 
         const event = traces.record({
           sessionId,
@@ -159,8 +283,10 @@ export function wrapToolHandlerWithTracing(
           outputChars,
           outputBytes,
           tokens,
+          resultTokens,
+          profile,
           traceId: trace.traceId,
-          ...(Object.keys(resilienceMeta).length > 0 ? { meta: resilienceMeta } : {}),
+          ...(Object.keys(meta).length > 0 ? { meta } : {}),
         })
         if (otel?.enabled) {
           void emitOtelSpan(
@@ -196,12 +322,22 @@ export function wrapToolHandlerWithTracing(
           requestLevel,
           requestIsModern,
         )
-        return result
+        return finalResult
       } catch (error) {
         const durationMs = Date.now() - started
         const ended = Date.now()
         const msg = redactText(error instanceof Error ? error.message : String(error), extraSecrets)
         const outputBytes = Buffer.byteLength(msg, 'utf8')
+        const resultTokens = Math.max(0, Math.ceil(msg.length / 4))
+        const tokens = Math.max(1, Math.ceil((argsText.length + msg.length) / 4))
+        const meta: Record<string, unknown> = baseMeta()
+        if (budget && !nested && sessionBefore) {
+          const sessionAfter = tokenBudgetSnapshot(sessionBefore.usedTokens + tokens, budget)
+          if (sessionAfter.state !== 'ok') {
+            meta.tokenBudget = { ...sessionAfter, scope: 'session' }
+            meta.tokenBudgetWarning = true
+          }
+        }
         const event = traces.record({
           sessionId,
           agent,
@@ -213,9 +349,11 @@ export function wrapToolHandlerWithTracing(
           error: msg.slice(0, 500),
           outputChars: msg.length,
           outputBytes,
-          tokens: Math.max(1, Math.ceil((argsText.length + msg.length) / 4)),
+          tokens,
+          resultTokens,
+          profile,
           traceId: trace.traceId,
-          ...(Object.keys(resilienceMeta).length > 0 ? { meta: resilienceMeta } : {}),
+          ...(Object.keys(meta).length > 0 ? { meta } : {}),
         })
         if (otel?.enabled) {
           void emitOtelSpan(
@@ -260,6 +398,8 @@ export function installToolTracing(
   requestLevel: string | null = null,
   requestIsModern = false,
   otel?: OtelConfig,
+  budget?: TokenBudgetSettings,
+  profile = 'stdio',
 ): void {
   const target = server as unknown as PatchableServer
   const original = target.registerTool.bind(server)
@@ -275,6 +415,8 @@ export function installToolTracing(
       requestLevel,
       requestIsModern,
       otel,
+      budget,
+      profile,
     )
     return original(name, toolConfig, wrapped)
   }

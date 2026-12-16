@@ -2833,7 +2833,7 @@ Skrót jest widoczny w metadanych obu odpowiedzi:
 Jak czytać:
 
 - `toolsDigest` identyfikuje dokładny zestaw definicji, który widzi dany klient. Każda zmiana opisu, schematu wejścia, schematu wyjścia albo adnotacji któregokolwiek narzędzia zmienia hash, nawet jeśli nazwy narzędzi są te same. Pilnuje tego `console/tests/execution-security.test.ts`.
-- `toolsCount` to liczba narzędzi wystawionych przez aktywny profil: `3` dla `gateway`, `367` dla `full`. Inny profil albo inny token (clamp polityki tokenu) daje inny hash.
+- `toolsCount` to liczba narzędzi wystawionych przez aktywny profil: `3` dla `gateway`, `368` dla `full`. Inny profil albo inny token (clamp polityki tokenu) daje inny hash.
 - Klient może zapisać hash z pierwszego `server/discover` i porównywać go przy kolejnych połączeniach. Różnica oznacza, że zestaw definicji się zmienił i warto odświeżyć konfigurację narzędzi.
 - Skrót nie jest jeszcze podpisany ani przypięty po stronie operatora; to nadal otwarty punkt z listy w `console/docs/proof-security/README.md`.
 
@@ -2972,3 +2972,44 @@ Pola w odpowiedzi: `settings` (limity), `circuits` (stan `closed`/`open`/`half-o
 ### Filtr SSRF dla `web_fetch` i `http_request`
 
 `console/agent-env-mcp-server/src/lib/ssrf.ts` sprawdza każdy adres URL przed połączeniem: blokuje loopback, sieci prywatne, link-local (w tym `169.254.169.254`), multicast, adresy zarezerwowane i IPv4 w formie IPv6 (np. `::ffff:127.0.0.1`), zarówno dla literalnego IP, jak i dla wyników DNS. Przekierowania są obsługiwane ręcznie i każdy skok jest sprawdzany ponownie. Połączenie idzie do dokładnie tego adresu IP, który przeszedł walidację: `lookup` w `node:http`/`node:https` zwraca zapamiętane IP, więc drugie zapytanie DNS nie może zmienić celu połączenia (ochrona przed DNS rebindingiem). Nazwa hosta zostaje w nagłówku `Host` i w SNI TLS.
+
+`console/agent-env-mcp-server/src/lib/ssrf.ts` sprawdza każdy adres URL przed połączeniem: blokuje loopback, sieci prywatne, link-local (w tym `169.254.169.254`), multicast, adresy zarezerwowane i IPv4 w formie IPv6 (np. `::ffff:127.0.0.1`), zarówno dla literalnego IP, jak i dla wyników DNS. Przekierowania są obsługiwane ręcznie i każdy skok jest sprawdzany ponownie. Pełne przypięcie rozwiązania DNS do połączenia (ochrona przed zaawansowanym DNS rebindingiem) zostaje otwarte.
+
+
+## 44. Kontrola kosztów tokenów (R9)
+
+Serwer liczy koszt każdego wyniku narzędzia z jego rozmiaru (`ceil(outputChars / 4)`), zapisuje w `TraceStore` razem z nazwą narzędzia i profilem sesji (`full`, `gateway`, `coding`, `stdio`, ...) jako `resultTokens` i pilnuje dwóch budżetów. Licznik zużycia czyta te same zdarzenia trace — nie ma drugiego systemu.
+
+### Budżety i zmienne środowiskowe
+
+| Zmienna | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `AGENT_ENV_TOKEN_BUDGET_PER_CALL` | `25000` | Budżet tokenów wyniku jednego wywołania. Większy wynik nie wraca do agenta: zostaje zastąpiony błędem `TOOL_TOKEN_BUDGET_EXCEEDED` z hintem, a w trace zostaje prawdziwy rozmiar wyniku i `meta.budgetPerCallStop: true`. |
+| `AGENT_ENV_TOKEN_BUDGET_PER_SESSION` | `2000000` | Budżet tokenów całej sesji (`sessionId`). Zużycie to suma `tokens` zdarzeń `kind: "tool"` danej sesji; wywołania wewnętrzne gateway (`meta.dispatched: true`) nie są liczone drugi raz. |
+| `AGENT_ENV_TOKEN_BUDGET_WARNING_PCT` | `80` | Próg ostrzeżenia w procentach budżetu sesji. |
+| `AGENT_ENV_TOKEN_BUDGET_HARD_STOP_PCT` | `100` | Próg twardego zatrzymania w procentach budżetu sesji. |
+
+Zachowanie:
+
+- **Ostrzeżenie przy 80%.** Wynik, po którym sesja przekracza próg, dostaje w ciele JSON pole `tokenBudgetWarning` (`scope: "session"`, `state: "warning"`, `usedTokens`, `limitTokens`, `usedPct`, `remainingTokens`, `message`, `hint`), to samo pole jest w `structuredContent` i w `_meta` odpowiedzi. W trace zdarzenie ma `meta.tokenBudgetWarning: true` i `meta.tokenBudget`.
+- **Twarde zatrzymanie przy 100%.** Przed uruchomieniem handlera serwer sprawdza zużycie sesji. Gdy budżet jest wyczerpany, zwraca `TOKEN_BUDGET_EXCEEDED` z komunikatem (sesja, zużycie, limit, procent) i hintem, co zrobić: zacząć nową sesję albo podnieść `AGENT_ENV_TOKEN_BUDGET_PER_SESSION`, a także uruchomić `token_savings_report`. Handler się nie wykonuje, nic nie zapisuje, a zdarzenie w trace ma `status: "error"`, `tokens: 0`, `resultTokens: 0`, `meta.budgetStop: true`.
+- **Narzędzie `token_savings_report`** (grupa `traces`, tylko do czytania): przyjmuje opcjonalne `sessionId` i `limit` (1–50, domyślnie 10). Czyta prawdziwy trace z `AGENT_ENV_HOME` (plik `events.jsonl`) i zwraca:
+  - `source` — ścieżka trace, liczba przeanalizowanych zdarzeń oraz liczby wywołań i sesji;
+  - `topTools` — najdroższe narzędzia z `calls`, `tokens`, `resultTokens`, `averageTokens` i `sharePct`;
+  - `topProfiles` — najdroższe profile z `tasks` (liczba sesji), `averageTokensPerTask` („ten profil kosztuje tyle na zadanie”), `averageTokensPerCall` i `sharePct`;
+  - `gatewaySavings` — ile kosztują te same zadania `full` i ile kosztowałyby na profilu `gateway` (3 narzędzia: `tool_search`, `tool_dispatch`, `code_mode_exec`): oszczędność na schemacie (`fullSchemaTokensPerTask - gatewaySchemaTokensPerTask` razy liczba zadań `full`) minus narzut wywołań gateway (`gatewayMetaOverheadPerCall` zmierzony na sesjach `gateway` jako tokeny meta-narzędzi minus tokeny wywołań wewnętrznych, pomnożony przez liczbę wywołań `full`), a także `projectedFullTokens`, `projectedGatewayTokens`, `estimatedSavingTokens` i `estimatedSavingPct`;
+  - `recommendation` — **jedno** zalecenie oparte na danych (albo `null`). Gdy w trace są zadania `full` i oszczędność jest dodatnia, to `switch_full_to_gateway` z liczbami: liczba zadań i wywołań, koszt schematu `full` vs `gateway`, oszczędność w tokenach i procentach oraz narzut dispatchu. Gdy zadań `full` nie ma, a jedno narzędzie zajmuje co najmniej 50% tokenów, zalecenie to `trim_top_tool_output` z jego udziałem i średnim kosztem.
+- **`usage_report`** zwraca teraz również `tokenBudget` dla sesji (bieżącej albo podanej w `sessionId`): `usedTokens`, `limitTokens`, `usedPct`, `state`, `perCallTokens` i licznik wywołań.
+
+Przykład:
+
+```sh
+# przez klienta MCP z sekcji 2
+await client.callTool({ name: 'token_savings_report', arguments: { limit: 10 } })
+
+# wywołanie po wyczerpaniu budżetu sesji
+AGENT_ENV_TOKEN_BUDGET_PER_SESSION=1000 ...
+# → { "ok": false, "code": "TOKEN_BUDGET_EXCEEDED", "hint": "Start a new session or raise AGENT_ENV_TOKEN_BUDGET_PER_SESSION ..." }
+```
+
+Ograniczenia: koszt jest szacunkiem z rozmiaru wyniku (4 znaki na token), a nie rozliczeniem faktury dostawcy; budżet sesji czyta zdarzenia z retention trace, więc po rotacji najstarsze wywołania znikają z licznika. Profile i koszt per zadanie są tak dobre jak etykieta profilu przekazana przez klienta (`?profile=` w `/mcp` albo `AGENT_ENV_PROFILE` w stdio).

@@ -2,8 +2,10 @@ import { randomBytes } from 'node:crypto'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { tokenBudgetFromConfig, tokenBudgetSnapshot } from '../lib/token-budget.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { TraceStore } from '../store/traces.js'
 
@@ -18,6 +20,7 @@ export function registerTraceTools(
   traces: TraceStore,
   context: TraceContext,
   handovers?: HandoverStore,
+  config?: Config,
 ): void {
   server.registerTool(
     'trace_record',
@@ -116,16 +119,49 @@ export function registerTraceTools(
     },
     async (args) => {
       try {
-        const [summary, analysis] = await Promise.all([
+        const budgetSessionId = args.sessionId ?? context.sessionId
+        const [summary, analysis, usage] = await Promise.all([
           traces.summary(),
           traces.analyze({ sessionId: args.sessionId, limit: 1000 }),
+          traces.sessionTokenUsage(budgetSessionId),
         ])
+        const budget = config ? tokenBudgetFromConfig(config) : tokenBudgetFromConfig({})
+        const snapshot = tokenBudgetSnapshot(usage.tokens, budget)
         return okJson({
           summary,
           totals: analysis.totals,
           topTools: analysis.tools.slice(0, 10),
           insights: analysis.insights,
+          tokenBudget: {
+            sessionId: budgetSessionId,
+            ...snapshot,
+            perCallTokens: budget.perCallTokens,
+            sessionCalls: usage.calls,
+            sessionResultTokens: usage.resultTokens,
+          },
         })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'token_savings_report',
+    {
+      title: 'Report token cost and savings',
+      description:
+        'Read the real trace and show where tokens go: the most expensive tools and profiles (average tokens per task), the projected saving of running the same full-profile tasks on the 3-tool gateway profile, and one data-backed recommendation.',
+      inputSchema: z.object({
+        sessionId: z.string().max(120).optional(),
+        limit: z.number().int().min(1).max(50).optional().default(10),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const report = await traces.tokenSavingsReport({ sessionId: args.sessionId, limit: args.limit })
+        return okJson(report)
       } catch (error) {
         return fail(describeError(error))
       }

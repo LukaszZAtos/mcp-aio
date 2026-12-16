@@ -87,7 +87,7 @@ is not required for a private plugin used by one account or workspace.
 - Create or obtain an OAuth gateway (or a trusted no-auth gateway) for `/mcp`;
   without it ChatGPT cannot authenticate to the current bearer-only endpoint.
 - Add the plugin in ChatGPT and complete the authorization flow.
-- Confirm `tools/list` exposes the catalogue (367 tools in the default `full`
+- Confirm `tools/list` exposes the catalogue (368 tools in the default `full`
   profile; fewer if the URL or token pins a profile, for example
   `?profile=ops`).
 - Call `mcp_apps_status`, `mcp_apps_diff` (with `path`) and `mcp_apps_budget`;

@@ -24058,8 +24058,8 @@
       ]
     },
     "ops": {
-      "count": 217,
-      "hash": "848711b75f37e5186ba6e7667f4b7194ac558449e3e9df566ad2d06394969d7c",
+      "count": 218,
+      "hash": "4c5c869c11d3b1e6c9b88c8ef5849df687a8ecec9cce4aedfe1bba65973ec742",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -39101,6 +39101,83 @@
           }
         },
         {
+          "name": "token_savings_report",
+          "title": "Report token cost and savings",
+          "description": "Read the real trace. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "default": 10,
+                "description": "Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "sessionId": {
+                "description": "Maximum length: 120.",
+                "maxLength": 120,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
           "name": "trace_analyze",
           "title": "Analyze trace latency, errors, and duplicate loops",
           "description": "Compute p50/p95 latency. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only.",
@@ -40141,8 +40218,8 @@
       ]
     },
     "full": {
-      "count": 367,
-      "hash": "defe5ee035078076926e1551e4c18171591b24cbdd946691a7ad061b125cbfaa",
+      "count": 368,
+      "hash": "10cca38de65d506366ed8ddd00e3de7cc4f138a5f54f5a44d558e8462f9763e4",
       "tools": [
         {
           "name": "agent_activity",
@@ -66295,6 +66372,83 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "token_savings_report",
+          "title": "Report token cost and savings",
+          "description": "Read the real trace. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "default": 10,
+                "description": "Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "sessionId": {
+                "description": "Maximum length: 120.",
+                "maxLength": 120,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {

@@ -80,7 +80,7 @@ measurement because it calls the same payload shape on the same catalog.
 `console/scripts/agent-ux-scale.mts` and `scripts/lib/agent-ux-scale.mts` replay the
 same 20 evaluation scenarios and the 60-query R1 benchmark against catalogs
 artificially enlarged by x3 and x5. The base catalog is the checked full-profile
-`tools-snapshot.json` (367 tools). Extra entries are near-duplicate siblings in the
+`tools-snapshot.json` (368 tools). Extra entries are near-duplicate siblings in the
 same group with the same title and description and a rotated action verb in the
 name (`*_list` vs `*_get`), which simulates new tools competing for the same words.
 
@@ -88,7 +88,7 @@ Results (worst value highlighted in the gate; raw tables in `scale.md` and `scal
 
 | Catalog | Tools | Catalog est. tokens | Scenarios top-1 / top-3 / MRR | Benchmark top-1 / top-3 / MRR | Avg search tokens |
 | --- | ---: | ---: | --- | --- | ---: |
-| x1 | 367 | 89,780 | 1.000 / 1.000 / 1.000 | 0.833 / 0.967 / 0.894 | 221 |
+| x1 | 368 | 89,780 | 1.000 / 1.000 / 1.000 | 0.833 / 0.967 / 0.894 | 221 |
 | x3 | 1,101 | 270,494 | 0.950 / 1.000 / 0.967 | 0.683 / 0.933 / 0.792 | 199 |
 | x5 | 1,835 | 451,411 | 1.000 / 1.000 / 1.000 | 0.683 / 0.883 / 0.776 | 199 |
 
@@ -185,3 +185,11 @@ Każde wywołanie narzędzia zapisuje zdarzenie w `TraceStore` (`tool`, `status`
 `durationMs`, `outputChars`, `outputBytes`, `traceId`) i może wysłać jeden span
 OTLP/HTTP, gdy włączysz `AGENT_ENV_OTEL=1`. Konfigurację i atrybuty spana opisuje
 sekcja „OpenTelemetry (R8d)” w `console/docs/operator-runbook.md`.
+
+## Token cost control (R9)
+
+Every tool result now has a visible cost. `TraceStore` records `resultTokens` (output chars / 4) next to the tool name and the session profile (`full`, `gateway`, `coding`, `stdio`, ...), so a profile can be quoted as tokens per task: `topProfiles[].averageTokensPerTask` in `token_savings_report` is exactly that number.
+
+The read-only tool `token_savings_report` reads the real trace in `AGENT_ENV_HOME`, lists the most expensive tools and profiles, and projects the same `full` tasks on the 3-tool `gateway` profile (full vs gateway schema tokens, minus the dispatch overhead observed in gateway sessions). It returns one recommendation at a time: when `full` is used for work `gateway` can do, the recommendation is `switch_full_to_gateway` with tasks, calls, schema tokens and the net saving; otherwise it may name the single tool that dominates output. No wall of suggestions.
+
+Budgets stay out of the agent's way until they matter. Defaults: 25,000 tokens per call (`AGENT_ENV_TOKEN_BUDGET_PER_CALL`), 2,000,000 tokens per session (`AGENT_ENV_TOKEN_BUDGET_PER_SESSION`), warning at 80% (`AGENT_ENV_TOKEN_BUDGET_WARNING_PCT`), hard stop at 100% (`AGENT_ENV_TOKEN_BUDGET_HARD_STOP_PCT`). At 80% the result carries `tokenBudgetWarning` in the JSON body, `structuredContent` and `_meta` with `usedTokens`, `usedPct` and a hint. At 100% the call is refused before it runs with `TOKEN_BUDGET_EXCEEDED` and a hint (new session or higher limit, then `token_savings_report`). One oversized result is withheld with `TOOL_TOKEN_BUDGET_EXCEEDED` and a hint to narrow the request. `usage_report` shows the current session's `tokenBudget` status. Full operator details are in `operator-runbook.md` section 44.
