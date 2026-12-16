@@ -166,6 +166,8 @@ export interface Config {
   tokenBudgetPerSession: number
   tokenBudgetWarningPct: number
   tokenBudgetHardStopPct: number
+  /** OAuth: maximum number of dynamically registered public clients. */
+  oauthMaxClients: number
   webMaxBytes: number
   sourceMaxSkills: number
   sourceMaxFiles: number
@@ -311,6 +313,7 @@ export const config: Config = {
   tokenBudgetPerSession: intEnv('AGENT_ENV_TOKEN_BUDGET_PER_SESSION', 2_000_000),
   tokenBudgetWarningPct: intEnv('AGENT_ENV_TOKEN_BUDGET_WARNING_PCT', 80),
   tokenBudgetHardStopPct: intEnv('AGENT_ENV_TOKEN_BUDGET_HARD_STOP_PCT', 100),
+  oauthMaxClients: intEnv('AGENT_ENV_OAUTH_MAX_CLIENTS', 50),
   webMaxBytes: intEnv('AGENT_ENV_WEB_MAX_BYTES', 512_000),
   sourceMaxSkills: intEnv('AGENT_ENV_SOURCE_MAX_SKILLS', 60),
   sourceMaxFiles: intEnv('AGENT_ENV_SOURCE_MAX_FILES', 20),

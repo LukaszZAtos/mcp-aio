@@ -22,11 +22,10 @@ import {
   MCP_REGISTRY_NAME,
   MCP_SERVER_NAME,
   MCP_TRANSPORT,
-  oauthAuthorizationServerUnsupported,
-  protectedResourceMetadata,
   protectedResourceMetadataUrl,
   readProductVersion,
 } from './src/server/well-known.js'
+import { OAuthService, type OAuthResult, type OAuthSession } from './src/server/oauth.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
 import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
@@ -498,6 +497,85 @@ export async function createMcpAioApp(
     res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').setHeader('Cache-Control', 'no-store').send(serialized)
   }
 
+  const requestBaseUrl = (req: Request): string => {
+    const configured = process.env.APP_URL?.trim()
+    if (configured) return configured.replace(/\/+$/, '')
+    const forwardedProto = req.headers['x-forwarded-proto']
+    const proto =
+      (typeof forwardedProto === 'string' ? forwardedProto.split(',')[0]?.trim() : undefined) || req.protocol || 'http'
+    const forwardedHost = req.headers['x-forwarded-host']
+    const host =
+      (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host || 'localhost:3000'
+    return `${proto}://${host}`
+  }
+  const oauthSessionFromCookie = async (req: Request): Promise<OAuthSession | null> => {
+    const raw = req.headers.cookie
+    if (!raw) return null
+    let token = ''
+    for (const part of raw.split(';')) {
+      const idx = part.indexOf('=')
+      if (idx < 0) continue
+      if (part.slice(0, idx).trim() !== 'mcp_aio_oauth_session') continue
+      try {
+        token = decodeURIComponent(part.slice(idx + 1).trim())
+      } catch {
+        token = part.slice(idx + 1).trim()
+      }
+      break
+    }
+    if (!token) return null
+    const caller = await authenticateTokenString(token)
+    if (!caller || !hasScope(caller, 'admin')) return null
+    return { label: caller.label, token }
+  }
+  const oauthClientKey = (req: Request): string => req.ip ?? req.socket.remoteAddress ?? 'unknown'
+  const oauthFormBody = (req: Request): Record<string, unknown> =>
+    req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {}
+  const sendOAuthResult = (res: Response, result: OAuthResult): void => {
+    const headers: Record<string, string> = { 'Cache-Control': 'no-store', ...(result.headers ?? {}) }
+    for (const [key, value] of Object.entries(headers)) res.setHeader(key, value)
+    if (result.location) {
+      res.setHeader('Location', result.location)
+      res.status(result.status).end()
+      return
+    }
+    if (result.html !== undefined) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8')
+      res.status(result.status).send(result.html)
+      return
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.status(result.status).json(result.json ?? {})
+  }
+  const oauthFormMiddleware = express.urlencoded({ extended: false, limit: '64kb' })
+  const oauthService = new OAuthService({
+    home: stores.config.home,
+    maxClients: stores.config.oauthMaxClients,
+    verifyOperatorCredential: async (credential) => {
+      const trimmed = credential.trim()
+      if (!trimmed) return null
+      const direct = await authenticateTokenString(trimmed)
+      if (direct && hasScope(direct, 'admin')) return { label: direct.label, role: direct.role }
+      if (!stores.config.uiToken) {
+        const claimed = await readClaimedAuth()
+        if (claimed && constantTimeMatch(hashPasscode(trimmed, claimed.salt), claimed.hash)) {
+          return { label: 'operator', role: 'admin' }
+        }
+      }
+      return null
+    },
+    verifySession: async (token) => {
+      const caller = await authenticateTokenString(token)
+      if (!caller || !hasScope(caller, 'admin')) return null
+      return { label: caller.label, role: caller.role }
+    },
+    mintSession: () => mintMemorySession('admin', 'operator', ['admin']).token,
+    issueToken: async ({ label, scopes }) => {
+      const created = await stores.tokens.create({ label, role: 'agent', scopes })
+      return { token: created.token, record: { expiresAt: created.record.expiresAt } }
+    },
+  })
+
   const app = express()
 
   // Security headers for every response: no MIME sniffing, no framing, no
@@ -707,23 +785,82 @@ export async function createMcpAioApp(
     res.setHeader('Cache-Control', 'public, max-age=300')
     res.status(status).json(body)
   }
-  const requestBaseUrl = (req: Request): string => {
-    const configured = process.env.APP_URL?.trim()
-    if (configured) return configured.replace(/\/+$/, '')
-    const forwardedProto = req.headers['x-forwarded-proto']
-    const proto =
-      (typeof forwardedProto === 'string' ? forwardedProto.split(',')[0]?.trim() : undefined) || req.protocol || 'http'
-    const forwardedHost = req.headers['x-forwarded-host']
-    const host =
-      (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host || 'localhost:3000'
-    return `${proto}://${host}`
-  }
   app.get('/.well-known/oauth-protected-resource', (req, res) =>
-    sendWellKnown(res, 200, protectedResourceMetadata(requestBaseUrl(req))),
+    sendWellKnown(res, 200, oauthService.protectedResourceMetadata(requestBaseUrl(req))),
   )
   app.get('/.well-known/oauth-authorization-server', (req, res) =>
-    sendWellKnown(res, 404, oauthAuthorizationServerUnsupported(requestBaseUrl(req))),
+    sendWellKnown(res, 200, oauthService.authorizationServerMetadata(requestBaseUrl(req))),
   )
+  app.post('/oauth/register', async (req, res) => {
+    try {
+      sendOAuthResult(res, await oauthService.registerClient(req.body, oauthClientKey(req)))
+    } catch (error) {
+      sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
+    }
+  })
+  app.get('/authorize', async (req, res) => {
+    try {
+      const session = await oauthSessionFromCookie(req)
+      sendOAuthResult(
+        res,
+        await oauthService.beginAuthorization({
+          query: req.query as Record<string, unknown>,
+          baseUrl: requestBaseUrl(req),
+          clientKey: oauthClientKey(req),
+          session,
+        }),
+      )
+    } catch (error) {
+      sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
+    }
+  })
+  app.post('/oauth/login', oauthFormMiddleware, async (req, res) => {
+    try {
+      sendOAuthResult(
+        res,
+        await oauthService.login({
+          body: oauthFormBody(req),
+          clientKey: oauthClientKey(req),
+          baseUrl: requestBaseUrl(req),
+        }),
+      )
+    } catch (error) {
+      sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
+    }
+  })
+  app.get('/oauth/consent', async (req, res) => {
+    try {
+      const session = await oauthSessionFromCookie(req)
+      sendOAuthResult(
+        res,
+        await oauthService.consentPage({
+          requestId: typeof req.query.id === 'string' ? req.query.id : '',
+          session,
+          clientKey: oauthClientKey(req),
+        }),
+      )
+    } catch (error) {
+      sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
+    }
+  })
+  app.post('/oauth/consent', oauthFormMiddleware, async (req, res) => {
+    try {
+      const session = await oauthSessionFromCookie(req)
+      sendOAuthResult(
+        res,
+        await oauthService.decideConsent({ body: oauthFormBody(req), session, clientKey: oauthClientKey(req) }),
+      )
+    } catch (error) {
+      sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
+    }
+  })
+  app.post('/token', oauthFormMiddleware, async (req, res) => {
+    try {
+      sendOAuthResult(res, await oauthService.exchangeToken({ body: oauthFormBody(req), clientKey: oauthClientKey(req) }))
+    } catch (error) {
+      sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
+    }
+  })
   app.get('/.well-known/mcp-server', (_req, res) =>
     sendWellKnown(res, 200, {
       name: MCP_SERVER_NAME,

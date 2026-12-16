@@ -24772,8 +24772,7 @@ async function runWellKnownSuite(tempRoot: string): Promise<void> {
       return { status: res.status, type: res.headers.get('content-type') ?? '', cache: res.headers.get('cache-control') ?? '', text, json }
     }
 
-    // (1) RFC 9728 metadata is truthful (operator Bearer, no OAuth server) and
-    // the RFC 8414 address says OAuth is not supported with JSON.
+    // (1) RFC 9728 and RFC 8414 metadata describe the real OAuth server.
     const protectedRes = await get('/.well-known/oauth-protected-resource')
     assert.equal(protectedRes.status, 200, 'protected-resource metadata must answer 200')
     assert.match(protectedRes.type, /^application\/json; charset=utf-8$/)
@@ -24781,16 +24780,18 @@ async function runWellKnownSuite(tempRoot: string): Promise<void> {
     assert.equal(protectedRes.json.resource, `${base}/mcp`)
     assert.deepEqual(protectedRes.json.bearer_methods_supported, ['header'])
     assert.deepEqual(protectedRes.json.scopes_supported, ['mcp:call', 'mcp:write', 'admin'])
-    assert.deepEqual(protectedRes.json.authorization_servers, [])
-    assert.equal(protectedRes.json.oauth_supported, false)
+    assert.deepEqual(protectedRes.json.authorization_servers, [base])
+    assert.equal(protectedRes.json.oauth_supported, true)
     assert.ok(!protectedRes.text.includes('<html'), 'protected-resource metadata must not answer the console page')
     const authServerRes = await get('/.well-known/oauth-authorization-server')
-    assert.equal(authServerRes.status, 404, 'authorization-server metadata must answer 404 without an OAuth server')
+    assert.equal(authServerRes.status, 200, 'authorization-server metadata must answer 200')
     assert.match(authServerRes.type, /^application\/json; charset=utf-8$/)
     assert.equal(authServerRes.cache, 'public, max-age=300')
-    assert.equal(authServerRes.json.error, 'oauth_not_supported')
-    assert.match(authServerRes.json.detail, /operator-issued Bearer/i)
-    assert.equal(authServerRes.json.resource_metadata, `${base}/.well-known/oauth-protected-resource`)
+    assert.equal(authServerRes.json.authorization_endpoint, `${base}/authorize`)
+    assert.equal(authServerRes.json.token_endpoint, `${base}/token`)
+    assert.equal(authServerRes.json.registration_endpoint, `${base}/oauth/register`)
+    assert.deepEqual(authServerRes.json.scopes_supported, ['mcp:call', 'mcp:write', 'admin'])
+    assert.deepEqual(authServerRes.json.code_challenge_methods_supported, ['S256'])
     assert.ok(!authServerRes.text.includes('<html'), 'authorization-server metadata must not answer the console page')
 
     // (2) The server card names the transport, the endpoint and the auth scheme.

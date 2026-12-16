@@ -12,6 +12,55 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.69 - 2026-12-16
+
+### OAuth 2.1 authorization server with PKCE, consent and dynamic public clients
+
+The console now runs a real OAuth authorization server for the MCP endpoint.
+`/.well-known/oauth-authorization-server` returns 200 with the real `issuer`,
+`authorization_endpoint`, `token_endpoint`, `registration_endpoint`
+(`/oauth/register`), `scopes_supported` from the single `MCP_SCOPES` registry,
+`code_challenge_methods_supported: ["S256"]`, `grant_types_supported:
+["authorization_code"]`, `response_types_supported: ["code"]` and
+`token_endpoint_auth_methods_supported: ["none"]`.
+`/.well-known/oauth-protected-resource` now advertises `oauth_supported: true`
+and `authorization_servers: [<base>]`; `401` on `/mcp` still sends
+`resource_metadata`.
+
+Public clients register through RFC 7591 at `POST /oauth/register` with 1-5
+validated exact redirect URIs (HTTPS or HTTP loopback, no wildcards or
+fragments), no client secret, a client cap (`AGENT_ENV_OAUTH_MAX_CLIENTS`,
+default 50) and a rate limit of 10 registrations per 15 minutes per IP; clients
+persist in `oauth-clients.json` in `AGENT_ENV_HOME`.
+
+`GET /authorize` validates the registered client and exact redirect URI, a
+required state, PKCE S256 and the RFC 8707 `resource` (`<base>/mcp`), then shows
+an operator sign-in page rendered by the console. After the operator enters the
+passcode (or an admin token) the server shows a consent page with the signed-in
+operator, client name and ID, redirect URI and each requested scope with an
+explanation. The operator can approve or deny; the `admin` scope needs the
+explicit confirmation checkbox and is never added silently. A denial redirects
+with `access_denied` and the original state.
+
+`POST /token` exchanges a 60-second single-use authorization code with PKCE
+`code_verifier` into an ordinary `aenv_...` TokenStore record labelled
+`oauth:<client name>` with only the approved scopes, so the same scope checks,
+write elevation/standing `mcp:write`, console token list and revocation apply.
+A wrong verifier or reused code returns `invalid_grant` and consumes the code.
+Rate limits cover `/authorize`, `/oauth/login`, `/oauth/consent`, `/token` and
+`/oauth/register`; the consent session cookie is HttpOnly, SameSite=Lax and
+Secure behind HTTPS, and pending requests are bound to the session. Codes,
+pending consents and rate buckets live in process memory; a restart requires a
+new OAuth attempt and multi-replica deployments need shared storage.
+
+`console/tests/oauth-discovery.test.ts` covers metadata, registration validation
+and cap, full `authorize` -> sign-in -> consent -> `token` -> MCP tool call,
+wrong and good PKCE, redirect URI mismatch on authorize and token, reused code,
+missing/bad state, limited scopes, explicit admin confirmation, deny, token
+revocation via the console and 401 `resource_metadata`, plus 429 rate limits.
+Host guides, the operator runbook and the security proof are updated. Locale
+files and UI views are untouched.
+
 ## 0.1.68 - 2026-12-16
 
 ### Console "Zdrowie wywołań" view shows tool-call resilience

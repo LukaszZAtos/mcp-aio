@@ -23,32 +23,56 @@ header).
 | VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; input variable or `${AENV_TOKEN}`. |
 | Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; `url` is SSE. Use alias `mcp-aio` (no underscore). |
 
-## Authentication: operator Bearer token and OAuth discovery
+## Authentication: OAuth 2.1 or an operator Bearer token
 
-Two connection modes exist today. Both use the same scoped token records, so a
-token with the same scopes gives the same access no matter how it is sent.
+Both paths issue the same `TokenStore` records (`aenv_...`), so a token with the
+same scopes has the same access. Every `/mcp` call needs `mcp:call`; on the
+`gateway` and `minimal` profiles `mcp:write` (or `POST /api/mcp/elevate`) allows
+write tools, and `admin` grants every right.
 
-1. **Token variant (works now):** create a token in the console (or with
-   `POST /api/tokens`) and send it as `Authorization: Bearer <aenv_token>`.
-   Every client needs the `mcp:call` scope. On the `gateway` and `minimal`
-   profiles a token with only `mcp:call` starts read-only; add the `mcp:write`
-   scope (or call `POST /api/mcp/elevate`) to allow write tools. A token with
-   the `admin` scope has every right. The `Authorization` request-header option
-   in the host configuration is the simplest path.
-2. **OAuth variant (not available yet):** the server has no OAuth authorization
-   server, so a client that can only run an OAuth browser flow cannot finish a
-   connection. The metadata states this honestly:
-   `/.well-known/oauth-protected-resource` returns `200` with the real `/mcp`
-   resource, `bearer_methods_supported: ["header"]`, `scopes_supported`
-   (`mcp:call`, `mcp:write`, `admin`), `authorization_servers: []`,
-   `oauth_supported: false` and `authentication: "operator-issued-bearer"`.
-   `/.well-known/oauth-authorization-server` returns `404` with
-   `error: "oauth_not_supported"` and the operator-Bearer explanation. A `401`
-   on `/mcp` includes `WWW-Authenticate: Bearer
-   resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource"`.
-   For an OAuth-only host, put an OAuth 2.1 gateway in front of `/mcp` that maps
-   the issued token to a scoped `aenv_...` token, or use a host that accepts a
-   fixed `Authorization` header.
+### OAuth variant (automatic browser flow)
+
+Clients that support OAuth discovery connect without pasting a token:
+
+1. The client reads `/.well-known/oauth-protected-resource` (`resource` =
+   `https://mcp.zielu.uk/mcp`, `authorization_servers` = the console origin) and
+   `/.well-known/oauth-authorization-server` (real `authorization_endpoint`,
+   `token_endpoint`, `registration_endpoint`, `scopes_supported`
+   `mcp:call`, `mcp:write`, `admin`, PKCE `S256` only).
+2. The client registers itself at `POST /oauth/register` (RFC 7591 public client,
+   no `client_secret`; redirect URIs must be HTTPS or HTTP loopback and are
+   matched exactly; registration is capped by `AGENT_ENV_OAUTH_MAX_CLIENTS`,
+   default 50, and rate-limited to 10 per 15 minutes per IP).
+3. The client opens `/authorize` with `response_type=code`, `client_id`, its
+   registered `redirect_uri`, `scope`, `state`, `code_challenge` with
+   `code_challenge_method=S256`, and optionally `resource=https://mcp.zielu.uk/mcp`.
+4. The browser shows the console operator sign-in page. The operator enters the
+   console passcode (or an admin token), then sees the consent page with the
+   signed-in operator, client name, redirect URI and requested scopes. The
+   operator presses **Approve** or **Deny**; the `admin` scope needs an explicit
+   confirmation checkbox.
+5. The client receives `code` and `state` on its registered redirect URI, then
+   posts `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`
+   and `code_verifier` to `/token`. The code lives 60 seconds and works once.
+6. The response carries `access_token` (an `aenv_...` token), `token_type:
+   Bearer` and the granted `scope`. Use it as `Authorization: Bearer ...` on
+   `/mcp`; revoke it in the console token list when needed.
+
+A `401` on `/mcp` returns `WWW-Authenticate: Bearer
+resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource"`,
+so a client can find the metadata on its own.
+
+### Token variant (fixed `Authorization` header)
+
+1. Create a token in the console (`POST /api/tokens`) with `mcp:call` plus any
+   extra scopes the client should have (`mcp:write` for writes on `gateway` or
+   `minimal`, `admin` only when really needed). Copy the `aenv_...` value once.
+2. In the host configuration add the request header `Authorization: Bearer
+   <aenv_token>` (see the table below for each host's syntax), or choose the
+   host's API-key/header sign-in option.
+
+This is the fallback for hosts that do not run OAuth, or when the operator does
+not want a browser consent step.
 
 ## Check the connection
 

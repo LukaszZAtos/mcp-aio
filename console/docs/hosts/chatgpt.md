@@ -22,35 +22,29 @@ Checked against the OpenAI documentation on 15 December 2026:
 
 ## Current state of MCP-AIO auth
 
-`/mcp` requires `Authorization: Bearer aenv_...` with the `mcp:call` scope.
-The console answers `/.well-known/oauth-protected-resource` with RFC 9728 JSON
-that names the real `/mcp` resource, the scopes and
-`oauth_supported: false` / `authentication: "operator-issued-bearer"`; it has
-`authorization_servers: []` because there is no OAuth authorization server.
-`/.well-known/oauth-authorization-server` answers **404** with
-`error: "oauth_not_supported"`. A `401` on `/mcp` sends the
-`resource_metadata` URL. Therefore, as of today:
+ChatGPT's custom MCP server dialog supports **OAuth**; the console now runs an
+OAuth 2.1 authorization server with PKCE S256, dynamic public client
+registration (`POST /oauth/register`), and a browser consent page on the
+console. `/.well-known/oauth-protected-resource` and
+`/.well-known/oauth-authorization-server` return the real `/mcp` resource,
+authorization and token endpoints and the scopes `mcp:call`, `mcp:write`,
+`admin`. A `401` points to the protected-resource metadata with
+`resource_metadata`, so ChatGPT can start the flow without a pasted token.
 
-- **No authentication** cannot work against the protected endpoint: every
-  request is refused with 401.
-- **OAuth** cannot complete because there is no authorization server to
-  redirect to.
+Choose **OAuth** in the dialog. ChatGPT registers as a public client, opens the
+console sign-in page, and after the operator enters the passcode and approves
+the requested scopes, ChatGPT receives an `aenv_...` access token scoped exactly
+to what was approved. It can ask for `mcp:call` (read on the gateway profile),
+`mcp:write` for write tools, or `admin` (which needs the explicit confirmation
+checkbox on the consent page). The token appears in the console token list as
+`oauth:ChatGPT` (or the client name) and can be revoked there at any time.
 
-A direct ChatGPT connection is blocked on authentication until one of these
-manual steps is done outside this repository:
+**No authentication** still cannot work against the protected endpoint: every
+request without a token is refused with 401. The fixed-header token variant is
+available for hosts that support request headers, but ChatGPT's dialog uses
+OAuth.
 
-1. Put an OAuth 2.1 authorization server / gateway in front of `/mcp` that maps
-   the ChatGPT OAuth token to a scoped `aenv_...` token, and make the gateway
-   route the well-known OAuth metadata endpoints to that server; or
-2. Publish a separate **no-auth** deployment for a trusted test workspace,
-   where a reverse proxy injects the `Authorization: Bearer aenv_...` header.
-   Do not expose the operator console or memory without auth in public.
-
-> Note: the OpenAI page says that for OAuth, static credentials are used when
-> provided. That means OAuth client credentials for the authorization server,
-> not a static bearer header. It does not remove the need for an OAuth server.
-
-## Steps (once auth is available)
+## Steps
 
 1. Sign in to ChatGPT on the web and open **Plugins**:
    <https://chatgpt.com/plugins>.
@@ -59,9 +53,10 @@ manual steps is done outside this repository:
 4. Under **Connection**, enter the server URL including the path:
    `https://mcp.zielu.uk/mcp`. Use **Tunnel** only if you run a Secure MCP
    Tunnel instead of a public URL.
-5. Configure authentication as described above. If you use a gateway that
-   supports OAuth, enter that gateway's OAuth settings; if a workspace uses
-   OAuth with static client credentials, put those there.
+5. Choose **OAuth**. The browser opens the MCP-AIO operator sign-in page; enter
+   the console passcode, check the requested scopes (and tick the admin
+   confirmation checkbox only if the client asks for `admin`), then select
+   **Approve**. Do not paste an `aenv_...` token into the dialog.
 6. Read the risk warning, select **I understand and want to continue**, then
    **Create as a plugin**.
 7. Install the plugin from your personal plugins or the workspace list.
@@ -84,9 +79,10 @@ is not required for a private plugin used by one account or workspace.
 
 ## What stays manual
 
-- Create or obtain an OAuth gateway (or a trusted no-auth gateway) for `/mcp`;
-  without it ChatGPT cannot authenticate to the current bearer-only endpoint.
-- Add the plugin in ChatGPT and complete the authorization flow.
+- Add the plugin in ChatGPT, complete the OAuth browser flow and approve the
+  scopes on the console consent page with the operator passcode.
+- Revoke the `oauth:...` token in the console token list if the plugin is
+  removed or a token leaks.
 - Confirm `tools/list` exposes the catalogue (368 tools in the default `full`
   profile; fewer if the URL or token pins a profile, for example
   `?profile=ops`).

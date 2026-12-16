@@ -26,31 +26,29 @@ Checked against the Anthropic documentation on 15 December 2026:
 
 ## Current state of MCP-AIO auth
 
-`/mcp` requires `Authorization: Bearer aenv_...` with the `mcp:call` scope.
-The console publishes truthful protected-resource metadata at
-`/.well-known/oauth-protected-resource` (`oauth_supported: false`,
-`authentication: "operator-issued-bearer"`, `authorization_servers: []`) and
-answers `/.well-known/oauth-authorization-server` with **404**
-`oauth_not_supported`. The OAuth options (CIMD, DCR, your own client) have no
-authorization server to talk to, so use the fixed bearer token (add
-`mcp:write` for write tools on the gateway/minimal profiles):
+Claude's connector dialog supports **OAuth** (automatic client registration /
+CIMD and dynamic registration). The console runs an OAuth 2.1 authorization
+server with PKCE S256, `POST /oauth/register`, `/authorize`, a console sign-in
+and consent page, and `/token`. The discovery endpoints return the real `/mcp`
+resource, endpoints and scopes; a `401` points to the metadata with
+`resource_metadata`. OAuth tokens are ordinary `aenv_...` token records with
+only the approved scopes (`mcp:call`, optionally `mcp:write`; `admin` needs the
+explicit confirmation checkbox on the consent page) and can be revoked in the
+console token list.
 
-1. In the console open **Access & Secrets** and create a token with the
-   `mcp:call` scope (plus any scopes the tools you plan to call need). Copy the
-   `aenv_...` value once — it is shown only then.
-2. In Claude's connector dialog choose **No sign-in** (or **API key** if that
-   option is shown) and add a request header:
-   - header name: `Authorization`
-   - header value: `Bearer aenv_your_token_here`
+**Recommended — OAuth:** in the connector dialog leave the default **OAuth**
+option, select **Add** / **Connect**, sign in on the console page with the
+operator passcode, review the requested scopes and press **Approve**. No token
+is pasted into Claude.
 
-   The value is sent exactly as entered, so the word `Bearer` and the space must
-   be included. If the dialog shows **Send as → Authorization: Bearer**, enter
-   only the token value.
-
-The token is shared by everyone who uses the connector; create a dedicated
-token per connector and revoke it in the console if needed. Connector auth
-settings cannot be edited after you add the connector: remove it and add it
-again to change the token or URL.
+**Alternative — fixed token:** create a token in the console (Access & Secrets
+or `POST /api/tokens`) with `mcp:call` (plus `mcp:write` if write tools should
+work on `gateway` or `minimal`). In the connector dialog choose **No sign-in**
+(or **API key** if shown) and add the request header `Authorization` =
+`Bearer aenv_your_token_here`. The word `Bearer` and the space must be included
+unless the dialog shows **Send as → Authorization: Bearer**; then enter only the
+token value. The token is shared by everyone who uses the connector; create a
+dedicated token per connector and revoke it in the console if needed.
 
 ## Steps — claude.ai or Claude Desktop (remote connector)
 
@@ -66,12 +64,13 @@ The desktop app has the same connector menu as the web app.
    Append `?profile=full` (default) or another profile query such as
    `?profile=ops` if you want a narrower tool surface.
 5. Select **Continue** and check the sign-in settings.
-6. Choose **No sign-in** or **API key**, then add the request header
-   `Authorization` = `Bearer <your aenv token>` as described above. Keep the
-   default OAuth setting only if you have added an OAuth gateway in front of
-   `/mcp`.
-7. Select **Add**, then **Connect** if Claude shows a Connect button. There is
-   no browser sign-in step for a fixed bearer token.
+6. Keep the default **OAuth** setting for automatic sign-in, or choose **No
+   sign-in** / **API key** and add the request header `Authorization` = `Bearer
+   <your aenv token>` as described above.
+7. Select **Add**, then **Connect** if Claude shows a Connect button. For OAuth
+   the browser opens the console sign-in and consent page; sign in with the
+   operator passcode, check the scopes and press **Approve**. For a fixed token
+   there is no browser step.
 8. In a chat, open the **+** menu, turn the connector on for the conversation,
    and ask Claude to call `mcp_apps_status`.
 
@@ -93,9 +92,11 @@ normal text + `structuredContent` (fallback), so the connector still works.
 
 ## What stays manual
 
-- Run the connector from a real Claude account with a real `aenv_...` token and
-  confirm `tools/list` (368 tools by default; fewer with a profile query or a
-  token pinned to a profile).
+- Run the connector from a real Claude account, complete either the OAuth
+  consent flow or the fixed token header, and confirm `tools/list` (368 tools
+  by default; fewer with a profile query or a token pinned to a profile).
+- Revoke the `oauth:...` token in the console token list if the connector is
+  removed or a token leaks.
 - Call `mcp_apps_status`, `mcp_apps_diff` (with `path`) and `mcp_apps_budget`
   and confirm the results.
 - Verify whether this Claude build renders the MCP Apps view or shows only the
