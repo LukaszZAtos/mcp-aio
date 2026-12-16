@@ -166,10 +166,6 @@ export const SAMPLE_DIFF = {
         {
           "kind": "context",
           "text": "  `console/agent-env-mcp-server/src/tools/env.ts` (tools and groups) and the"
-        },
-        {
-          "kind": "context",
-          "text": "  profile counts with `env.ts` and `src/profile-data.ts`."
         }
       ]
     }
