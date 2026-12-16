@@ -5,6 +5,7 @@ import type { TraceStore } from '../store/traces.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 import { emitOtelSpan, type OtelConfig } from './otel.js'
 import { measurementFields, measureTokens } from './token-count.js'
+import { attachNextLikelyHint, canAttachNextLikely } from './next-step.js'
 import { failCode } from './result.js'
 import { redactText } from './redact.js'
 import {
@@ -366,6 +367,12 @@ export function wrapToolHandlerWithTracing(
           requestLevel,
           requestIsModern,
         )
+        // R63: count the transition and add a small next-step hint to the JSON
+        // body after measurement, so trace tokens keep the tool's own size.
+        const nextHint = usage?.nextStep({ tool: name, isError, showHint: canAttachNextLikely(finalResult) })
+        if (nextHint && finalResult) {
+          finalResult = attachNextLikelyHint(finalResult, nextHint) as Record<string, unknown>
+        }
         return finalResult
       } catch (error) {
         const durationMs = Date.now() - started
@@ -397,6 +404,7 @@ export function wrapToolHandlerWithTracing(
           }
         }
         usage?.recordToolCall({ tool: name, isError: true, resultTokens })
+        usage?.nextStep({ tool: name, isError: true, showHint: false })
         const event = traces.record({
           sessionId: currentSessionId,
           agent: currentAgent,

@@ -22,6 +22,11 @@ const MAX_PENDING = 40
 const MAX_ZERO_QUERIES = 30
 const MAX_RECENT = 50
 const MAX_CLASS_TOOLS = 30
+const MAX_TRANSITIONS = 400
+
+export const DEFAULT_HINT_MIN_OBSERVATIONS = 5
+export const DEFAULT_HINT_LEAD_RATIO = 1.5
+export const DEFAULT_TASK_GAP_MS = 5 * 60_000
 
 export type SearchOutcome = 'top1' | 'top3' | 'later' | 'none'
 
@@ -33,6 +38,40 @@ export interface UsageLearningSettings {
   ttlMs: number
   maxBytes: number
   pinLimit: number
+  /** R63: attach small next-step hints to successful results. Default true. */
+  hints?: boolean
+  /** Minimum decayed observations for a hinted pair. Default 5. */
+  hintMinObservations?: number
+  /** A hinted tool must lead the next candidate by this ratio. Default 1.5. */
+  hintLeadRatio?: number
+  /** Calls farther apart than this start a new task. Default 5 minutes. */
+  taskGapMs?: number
+}
+
+export interface TransitionEntry {
+  from: string
+  to: string
+  count: number
+  weight: number
+  updatedAt: string
+}
+
+export interface HintStatsEntry {
+  shown: number
+  followed: number
+  missed: number
+  expired: number
+  updatedAt: string
+}
+
+export interface NextHintItem {
+  tool: string
+  p: number
+  n: number
+}
+
+export interface NextHint {
+  next_likely: NextHintItem[]
 }
 
 export interface ToolUsageEntry {
@@ -104,6 +143,8 @@ export interface UsageLearningState {
   pending: PendingSearch[]
   zeroQueries: ZeroQueryEntry[]
   recentQueries: RecentQueryEntry[]
+  transitions: Record<string, TransitionEntry>
+  hintStats: HintStatsEntry
   callsTotal: number
   queriesTotal: number
 }
@@ -158,6 +199,23 @@ export interface UsageLearningReport {
     weight: number
     decayHalfLifeMs: number
   }
+  transitions: {
+    totalPairs: number
+    pairs: Array<{ from: string; to: string; count: number; weight: number; share: number; lastSeen: string }>
+    hint: {
+      enabled: boolean
+      minObservations: number
+      leadRatio: number
+      maxGapMs: number
+      shown: number
+      followed: number
+      missed: number
+      expired: number
+      followedRate: number
+      /** Upper-bound proxy: each followed hint is assumed to replace one wrong step. */
+      estimatedStepsSaved: number
+    }
+  }
 }
 
 function emptyState(settings: UsageLearningSettings, now: number): UsageLearningState {
@@ -175,6 +233,8 @@ function emptyState(settings: UsageLearningSettings, now: number): UsageLearning
     pending: [],
     zeroQueries: [],
     recentQueries: [],
+    transitions: {},
+    hintStats: { shown: 0, followed: 0, missed: 0, expired: 0, updatedAt: new Date(now).toISOString() },
     callsTotal: 0,
     queriesTotal: 0,
   }
@@ -211,6 +271,9 @@ export class UsageLearningStore {
   private closed = false
   private loaded = false
   private readonly nowFn: () => number
+  /** Task boundary state: in memory only, so a new process starts a new task. */
+  private lastSuccess: { tool: string; ts: number } | null = null
+  private pendingHint: { from: string; tools: string[]; ts: number } | null = null
 
   constructor(
     readonly filePath: string,
@@ -228,6 +291,22 @@ export class UsageLearningStore {
 
   get rankingEnabled(): boolean {
     return this.settings.enabled && this.settings.ranking
+  }
+
+  get hintsEnabled(): boolean {
+    return this.settings.enabled && this.settings.hints !== false
+  }
+
+  get hintMinObservations(): number {
+    return Math.max(1, this.settings.hintMinObservations ?? DEFAULT_HINT_MIN_OBSERVATIONS)
+  }
+
+  get hintLeadRatio(): number {
+    return Math.max(1, this.settings.hintLeadRatio ?? DEFAULT_HINT_LEAD_RATIO)
+  }
+
+  get taskGapMs(): number {
+    return Math.max(1_000, this.settings.taskGapMs ?? DEFAULT_TASK_GAP_MS)
   }
 
   private now(): number {
@@ -335,6 +414,27 @@ export class UsageLearningStore {
                 chosen: typeof item.chosen === 'string' ? item.chosen : null,
               }))
           : []
+        const transitions: Record<string, TransitionEntry> = {}
+        if (isRecord(parsed.transitions)) {
+          for (const [key, value] of Object.entries(parsed.transitions)) {
+            if (!isRecord(value) || typeof value.from !== 'string' || typeof value.to !== 'string') continue
+            transitions[key] = {
+              from: value.from,
+              to: value.to,
+              count: Number(value.count) || 0,
+              weight: Number(value.weight) || 0,
+              updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : this.iso(this.now()),
+            }
+          }
+        }
+        const rawHints = isRecord(parsed.hintStats) ? parsed.hintStats : {}
+        const hintStats: HintStatsEntry = {
+          shown: Number(rawHints.shown) || 0,
+          followed: Number(rawHints.followed) || 0,
+          missed: Number(rawHints.missed) || 0,
+          expired: Number(rawHints.expired) || 0,
+          updatedAt: typeof rawHints.updatedAt === 'string' ? rawHints.updatedAt : this.iso(this.now()),
+        }
         this.state = {
           version: 1,
           updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : this.iso(this.now()),
@@ -349,6 +449,8 @@ export class UsageLearningStore {
           pending,
           zeroQueries,
           recentQueries,
+          transitions,
+          hintStats,
           callsTotal: Number(parsed.callsTotal) || 0,
           queriesTotal: Number(parsed.queriesTotal) || 0,
         }
@@ -433,6 +535,93 @@ export class UsageLearningStore {
     })
     this.enforceLimits()
     this.touch()
+  }
+
+  /**
+   * R63: count the previous -> next tool pair and return a small next-step
+   * hint for the current tool. Pairs need two consecutive successful calls of
+   * the same process within taskGapMs; an error breaks the pair. Gateway meta
+   * tools are skipped so nested dispatch calls appear as real steps.
+   */
+  nextStep(input: { tool: string; isError: boolean; showHint?: boolean; now?: number }): NextHint | null {
+    if (!this.settings.enabled) return null
+    const tool = String(input.tool ?? '').trim()
+    if (!tool || USAGE_META_TOOLS.has(tool)) return null
+    const now = input.now ?? this.now()
+    this.pruneExpired(now)
+    let changed = false
+    const pending = this.pendingHint
+    if (pending) {
+      this.pendingHint = null
+      if (now - pending.ts > this.taskGapMs) {
+        this.state.hintStats.expired += 1
+      } else if (!input.isError && pending.tools.includes(tool)) {
+        this.state.hintStats.followed += 1
+      } else {
+        this.state.hintStats.missed += 1
+      }
+      this.state.hintStats.updatedAt = this.iso(now)
+      changed = true
+    }
+    if (input.isError) {
+      this.lastSuccess = null
+      if (changed) {
+        this.enforceLimits()
+        this.touch()
+      }
+      return null
+    }
+    // Build the hint from earlier pairs only, then add the new pair.
+    const hint = this.hintsEnabled && input.showHint !== false ? this.buildHint(tool, now) : null
+    const previous = this.lastSuccess
+    if (previous && now - previous.ts >= 0 && now - previous.ts <= this.taskGapMs) {
+      this.bumpTransition(previous.tool, tool, now)
+      changed = true
+    }
+    this.lastSuccess = { tool, ts: now }
+    if (hint) {
+      this.pendingHint = { from: tool, tools: hint.next_likely.map((item) => item.tool), ts: now }
+      this.state.hintStats.shown += 1
+      this.state.hintStats.updatedAt = this.iso(now)
+      changed = true
+    }
+    if (changed) {
+      this.enforceLimits()
+      this.touch()
+    }
+    return hint
+  }
+
+  private buildHint(from: string, now: number): NextHint | null {
+    const outgoing = Object.values(this.state.transitions)
+      .filter((entry) => entry.from === from)
+      .map((entry) => ({ to: entry.to, count: entry.count, weight: this.decay(entry.weight, entry.updatedAt, now) }))
+      .filter((entry) => entry.weight > 0)
+      .sort((a, b) => b.weight - a.weight || b.count - a.count || a.to.localeCompare(b.to))
+    if (outgoing.length === 0) return null
+    const total = outgoing.reduce((sum, entry) => sum + entry.weight, 0)
+    if (total <= 0) return null
+    const items: NextHintItem[] = []
+    for (let index = 0; index < Math.min(outgoing.length, 2); index += 1) {
+      const current = outgoing[index]!
+      const next = outgoing[index + 1]?.weight ?? 0
+      if (current.count < this.hintMinObservations) break
+      if (next > 0 && current.weight + 1e-9 < this.hintLeadRatio * next) break
+      items.push({ tool: current.to, p: Math.round((current.weight / total) * 100) / 100, n: current.count })
+    }
+    return items.length > 0 ? { next_likely: items } : null
+  }
+
+  private bumpTransition(from: string, to: string, now: number): void {
+    const key = `${from}->${to}`
+    const existing = this.state.transitions[key]
+    if (existing) {
+      existing.count += 1
+      existing.weight = Math.min(1000, this.decay(existing.weight, existing.updatedAt, now) + 1)
+      existing.updatedAt = this.iso(now)
+      return
+    }
+    this.state.transitions[key] = { from, to, count: 1, weight: 1, updatedAt: this.iso(now) }
   }
 
   private resolvePendingWithTool(tool: string, now: number): void {
@@ -520,6 +709,17 @@ export class UsageLearningStore {
     this.state.pending = this.state.pending.filter((item) => now - item.ts <= USAGE_PENDING_TTL_MS)
     this.state.zeroQueries = this.state.zeroQueries.filter((item) => fresh(item.ts))
     this.state.recentQueries = this.state.recentQueries.filter((item) => fresh(item.ts))
+    for (const [key, entry] of Object.entries(this.state.transitions)) {
+      if (!fresh(entry.updatedAt)) delete this.state.transitions[key]
+    }
+    if (!fresh(this.state.hintStats.updatedAt)) {
+      this.state.hintStats = { shown: 0, followed: 0, missed: 0, expired: 0, updatedAt: this.iso(now) }
+    }
+    if (this.pendingHint && now - this.pendingHint.ts > this.taskGapMs) {
+      this.state.hintStats.expired += 1
+      this.state.hintStats.updatedAt = this.iso(now)
+      this.pendingHint = null
+    }
   }
 
   private enforceLimits(): void {
@@ -550,6 +750,17 @@ export class UsageLearningStore {
     }
     if (this.state.recentQueries.length > MAX_RECENT) {
       this.state.recentQueries = this.state.recentQueries.slice(-MAX_RECENT)
+    }
+    const transitionEntries = Object.entries(this.state.transitions)
+    if (transitionEntries.length > MAX_TRANSITIONS) {
+      transitionEntries
+        .sort((a, b) => {
+          const wa = this.decay(a[1].weight, a[1].updatedAt, now)
+          const wb = this.decay(b[1].weight, b[1].updatedAt, now)
+          return wb - wa || a[0].localeCompare(b[0])
+        })
+        .slice(MAX_TRANSITIONS)
+        .forEach(([key]) => delete this.state.transitions[key])
     }
   }
 
@@ -672,6 +883,50 @@ export class UsageLearningStore {
         weight: Math.max(0, this.settings.rankingWeight),
         decayHalfLifeMs: this.settings.decayHalfLifeMs,
       },
+      transitions: this.transitionReport(limit, now),
+    }
+  }
+
+  private transitionReport(limit: number, now: number): UsageLearningReport['transitions'] {
+    const rows = Object.values(this.state.transitions)
+      .map((entry) => ({
+        from: entry.from,
+        to: entry.to,
+        count: entry.count,
+        weight: this.decay(entry.weight, entry.updatedAt, now),
+        lastSeen: entry.updatedAt,
+      }))
+      .filter((entry) => entry.weight > 0)
+    const totalByFrom = new Map<string, number>()
+    for (const row of rows) totalByFrom.set(row.from, (totalByFrom.get(row.from) ?? 0) + row.weight)
+    const pairs = rows
+      .sort((a, b) => b.weight - a.weight || b.count - a.count || a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
+      .slice(0, limit)
+      .map((row) => ({
+        from: row.from,
+        to: row.to,
+        count: row.count,
+        weight: Math.round(row.weight * 1000) / 1000,
+        share: Math.round((row.weight / (totalByFrom.get(row.from) ?? row.weight)) * 10000) / 10000,
+        lastSeen: row.lastSeen,
+      }))
+    const hs = this.state.hintStats
+    const resolved = hs.followed + hs.missed
+    return {
+      totalPairs: Object.keys(this.state.transitions).length,
+      pairs,
+      hint: {
+        enabled: this.hintsEnabled,
+        minObservations: this.hintMinObservations,
+        leadRatio: this.hintLeadRatio,
+        maxGapMs: this.taskGapMs,
+        shown: hs.shown,
+        followed: hs.followed,
+        missed: hs.missed,
+        expired: hs.expired,
+        followedRate: resolved > 0 ? Math.round((hs.followed / resolved) * 10000) / 10000 : 0,
+        estimatedStepsSaved: hs.followed,
+      },
     }
   }
 
@@ -714,7 +969,19 @@ export class UsageLearningStore {
       if (this.state.zeroQueries.length > 0) this.state.zeroQueries = this.state.zeroQueries.slice(-Math.floor(this.state.zeroQueries.length / 2))
       if (this.state.recentQueries.length > 0) this.state.recentQueries = this.state.recentQueries.slice(-Math.floor(this.state.recentQueries.length / 2))
       if (this.state.pending.length > 0) this.state.pending = this.state.pending.slice(-Math.floor(this.state.pending.length / 2))
-      if (keepTools === 0 && keepQueries === 0 && this.state.zeroQueries.length === 0 && this.state.recentQueries.length === 0 && this.state.pending.length === 0) break
+      const transitionEntries = Object.entries(this.state.transitions).sort((a, b) => b[1].weight - a[1].weight)
+      if (transitionEntries.length > 0) {
+        this.state.transitions = Object.fromEntries(transitionEntries.slice(0, Math.floor(transitionEntries.length / 2)))
+      }
+      if (
+        keepTools === 0 &&
+        keepQueries === 0 &&
+        this.state.zeroQueries.length === 0 &&
+        this.state.recentQueries.length === 0 &&
+        this.state.pending.length === 0 &&
+        Object.keys(this.state.transitions).length === 0
+      )
+        break
       raw = JSON.stringify(this.state)
     }
     return raw

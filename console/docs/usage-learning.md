@@ -1,8 +1,9 @@
-# Local usage learning (R54)
+# Local usage learning (R54, R63)
 
 The console MCP server learns from its own use and reports where tokens are
 wasted. Everything stays local in `AGENT_ENV_HOME`: nothing is sent to an
-external service.
+external service. R54 counts calls, search outcomes and a ranking bonus; R63 adds
+tool-to-tool transitions and small next-step hints.
 
 ## Counting
 
@@ -42,6 +43,46 @@ at least 70% of the best score) moves to the front of `tool_search` results in
 usage order. Weak keyword overlap never displaces a clearly better tool. The
 `tools/list` of the gateway profile stays unchanged: 4 meta-tools.
 
+## Next-step hints from tool pairs (R63)
+
+The same store counts transitions `previous tool -> next tool` in one task.
+Nothing is a rule about a concrete tool name or query id: the pairs are learned
+from successful calls only.
+
+**Task boundary.** A pair is two consecutive successful calls in the same
+process, at most 5 minutes apart (default; `AGENT_ENV_USAGE_TASK_GAP_MS`). The
+sequence state is process memory only, so a restart starts a new task. An error
+clears the previous call and breaks the pair. Gateway meta-tools (`tool_search`,
+`tool_describe`, `tool_dispatch`, `code_mode_exec`) are skipped because nested
+dispatch calls are recorded as the real tools. Pair counts live in the same
+`usage-learning.json` (same 30-day TTL, 7-day decay half-life, 256 KB cap, at
+most 400 pair rows).
+
+**When a hint is shown.** For the current tool, candidates are sorted by decayed
+transition weight. A hint is attached only when the leading candidate has at
+least 5 observations within the TTL (`AGENT_ENV_USAGE_HINT_MIN_OBSERVATIONS`) and
+its decayed weight is at least 1.5x the next candidate
+(`AGENT_ENV_USAGE_HINT_LEAD_RATIO`). At most two names are shown. The thresholds
+are a trade-off: fewer hints on noisy pairs, and enough evidence before a hint
+can steer the agent; the check is a prefix rule, so a candidate that fails stops
+further names. The hint is:
+
+```json
+{ "next_likely": [{ "tool": "task_list", "p": 0.95, "n": 12 }] }
+```
+
+`p` is the decayed share from the current tool and `n` is the number of
+observations. The field is returned as `_meta.next_likely` in the MCP tool
+result. A first attempt put it in the JSON body and `structuredContent`, but a
+client validates `structuredContent` against the declared `outputSchema` and
+rejects extra properties, so the hint lives in `_meta`: the text body,
+`structuredContent` and every schema stay byte-for-byte unchanged. Error
+results, plain-text results, input requests and the other meta-tools keep their
+shape; the gateway `tool_dispatch` forwards `_meta` from the inner tool. The
+first result had to keep `tools/list` and `tool_search` ranking unchanged. The
+field costs about 16 tokens per hinted result (measured in the proof below); `AGENT_ENV_USAGE_HINTS=0` keeps counters, transitions and the report but
+stops attaching hints.
+
 ## Where tokens are wasted
 
 The read-only tool `usage_learning_report` (group `traces`, profile `ops` and
@@ -53,7 +94,11 @@ The read-only tool `usage_learning_report` (group `traces`, profile `ops` and
 - `tool_search` queries with zero hits,
 - catalog tools never called (gateway meta-tools excluded),
 - search outcome totals and recent per-query outcomes,
-- the learned ranking weight, decay half-life and pinned list.
+- the learned ranking weight, decay half-life and pinned list,
+- the top `tool -> next tool` transitions with observations, weight and share,
+- hint statistics: shown, followed, missed, expired, followed rate and
+  `estimatedStepsSaved` (upper bound: one followed hint is assumed to replace one
+  wrong step; the controlled simulation measures the actual difference).
 
 The HTTP endpoint takes an optional `limit` query parameter (1–50, default 10)
 and requires the `traces:read` scope.
@@ -70,6 +115,10 @@ and requires the `traces:read` scope.
 | `AGENT_ENV_USAGE_RANKING_WEIGHT` | `4` | Small bonus/penalty weight; `0` disables the score change. |
 | `AGENT_ENV_USAGE_RANKING_DECAY_MS` | `604800000` (7 days) | Half-life of the learned weights. |
 | `AGENT_ENV_USAGE_PIN_LIMIT` | `5` | Maximum pinned tools in the gateway profile. |
+| `AGENT_ENV_USAGE_HINTS` | `1` | `0` keeps transition counters and the report, stops attaching `next_likely`. |
+| `AGENT_ENV_USAGE_HINT_MIN_OBSERVATIONS` | `5` | Minimum observations for a hinted pair. |
+| `AGENT_ENV_USAGE_HINT_LEAD_RATIO` | `1.5` | The leading pair must be this many times stronger than the next one. |
+| `AGENT_ENV_USAGE_TASK_GAP_MS` | `300000` (5 minutes) | Calls farther apart start a new task. |
 
 ## Proof
 
@@ -80,6 +129,24 @@ overall vs 0.0% without usage data), and control1–control8 and the hard set sh
 no drop. The report, stream construction and token estimate are in
 [proof-agent-ux/usage-learning.md](proof-agent-ux/usage-learning.md) and
 `proof-agent-ux/usage-learning.json`.
+
+## R63 next-step proof
+
+The R63 simulation (`scripts/next-step-sim.mts`) runs 200 evaluation tasks in a
+temporary `AGENT_ENV_HOME`: 200 `tool_search` queries and 800 successful tool
+calls in four-step workflows, after 72 warmup tasks. Both runs use the same
+seeded guess model (50% correct next tool without a hint); the hint run follows
+a shown hint and pays its tokens. Wrong next steps fall from 278 to 39 (-239,
+86.0%). Wrong-step tokens fall from 132884 to 18642; hint overhead is 9209
+tokens; total task tokens fall from 301884 to 196851, a net saving of 105033
+tokens (34.8%). The report from the same store shows 47 learned pairs, 565
+hints shown, 508 followed and 57 expired at task gaps, with
+`estimatedStepsSaved` 508 as an upper bound. Control1-control10, the hard set and
+the scale benchmark (x1/x3/x5) show no drop; the simulation records only the R63
+state for that ranking check, because R63 adds no ranking input (R54 proved the
+ranking bonus separately). Details are in
+[proof-agent-ux/next-step.md](proof-agent-ux/next-step.md) and
+`proof-agent-ux/next-step.json`.
 
 ## Console route
 

@@ -213,6 +213,143 @@ async function testStore(): Promise<void> {
   console.log('PASS store counters, outcomes, decay, TTL, byte cap and off switch')
 }
 
+async function testNextStepHints(): Promise<void> {
+  const dir = join('/tmp', `usage-learning-hints-${Date.now()}`)
+  await mkdir(dir, { recursive: true })
+  const settings = baseSettings({ hintMinObservations: 5, hintLeadRatio: 1.5, taskGapMs: 5 * 60_000 })
+  let now = Date.parse('2026-12-16T12:00:00.000Z')
+  const store = new UsageLearningStore(join(dir, 'hints.json'), settings, { now: () => now })
+  await store.init()
+  const step = (tool: string, showHint = true, isError = false, gapMs = 10_000) => {
+    now += gapMs
+    return store.nextStep({ tool, isError, showHint })
+  }
+  const newTask = () => {
+    now += 6 * 60_000
+  }
+
+  // Four observations are not enough for a hint.
+  for (let i = 0; i < 4; i += 1) {
+    newTask()
+    step('alpha')
+    step('beta')
+  }
+  newTask()
+  assert.equal(step('alpha'), null, 'four observations must not produce a hint')
+  step('beta')
+  newTask()
+  const hint = step('alpha')
+  assert.ok(hint, 'five observations with a clear lead must produce a hint')
+  assert.deepEqual(hint!.next_likely, [{ tool: 'beta', p: 1, n: 5 }], 'hint must carry the next tool with share and observations')
+  step('beta')
+  let report = store.report()
+  assert.deepEqual(report.transitions.hint, {
+    enabled: true,
+    minObservations: 5,
+    leadRatio: 1.5,
+    maxGapMs: 300_000,
+    shown: 1,
+    followed: 1,
+    missed: 0,
+    expired: 0,
+    followedRate: 1,
+    estimatedStepsSaved: 1,
+  })
+  const pair = report.transitions.pairs.find((item) => item.from === 'alpha' && item.to === 'beta')
+  assert.ok(pair && pair.count >= 6 && pair.share === 1, 'transition pair must be reported')
+
+  // Errors break the pair; a gap over 5 minutes starts a new task.
+  newTask()
+  step('alpha')
+  step('beta', true, true)
+  step('gamma')
+  report = store.report()
+  assert.equal(report.transitions.pairs.some((item) => item.from === 'alpha' && item.to === 'gamma'), false, 'an error breaks the pair')
+  assert.equal(report.transitions.pairs.some((item) => item.from === 'beta' && item.to === 'gamma'), false, 'an error clears the previous tool')
+  step('alpha')
+  now += 6 * 60_000
+  step('gamma')
+  report = store.report()
+  assert.equal(report.transitions.pairs.some((item) => item.from === 'alpha' && item.to === 'gamma'), false, 'a gap over the task limit breaks the pair')
+  assert.equal(store.nextStep({ tool: 'tool_search', isError: false, showHint: true }), null, 'gateway meta tools are skipped')
+  assert.equal(store.report().transitions.pairs.some((item) => item.from === 'tool_search'), false)
+
+  // Clear lead over the second candidate.
+  const leadStore = new UsageLearningStore(join(dir, 'lead.json'), settings, { now: () => now })
+  await leadStore.init()
+  const leadStep = (tool: string) => {
+    now += 10_000
+    return leadStore.nextStep({ tool, isError: false, showHint: true })
+  }
+  const leadTask = () => {
+    now += 6 * 60_000
+  }
+  for (let i = 0; i < 5; i += 1) {
+    leadTask()
+    leadStep('start')
+    leadStep('one')
+  }
+  for (let i = 0; i < 4; i += 1) {
+    leadTask()
+    leadStep('start')
+    leadStep('two')
+  }
+  leadTask()
+  assert.equal(leadStep('start'), null, 'a 5 vs 4 split has no clear lead (needs 1.5x)')
+  leadStep('one')
+  // Two more observations give 7 vs 4, which clears the 1.5x lead even with decay.
+  for (let i = 0; i < 2; i += 1) {
+    leadTask()
+    leadStep('start')
+    leadStep('one')
+  }
+  leadTask()
+  const clearLead = leadStep('start')
+  assert.equal(clearLead?.next_likely[0]?.tool, 'one', 'a 7 vs 4 split meets the 1.5x lead rule')
+
+  // Hints off keeps transition counters but stops attaching hints.
+  const offStore = new UsageLearningStore(join(dir, 'off.json'), baseSettings({ hints: false }), { now: () => now })
+  await offStore.init()
+  let offNow = now
+  for (let i = 0; i < 5; i += 1) {
+    offNow += 6 * 60_000
+    offStore.nextStep({ tool: 'alpha', isError: false, showHint: true, now: offNow })
+    offNow += 10_000
+    offStore.nextStep({ tool: 'beta', isError: false, showHint: true, now: offNow })
+  }
+  offNow += 6 * 60_000
+  assert.equal(offStore.nextStep({ tool: 'alpha', isError: false, showHint: true, now: offNow }), null)
+  const offReport = offStore.report({ now: offNow })
+  assert.equal(offReport.transitions.pairs.find((item) => item.from === 'alpha' && item.to === 'beta')?.count, 5)
+  assert.equal(offReport.transitions.hint.enabled, false)
+  assert.equal(offReport.transitions.hint.shown, 0)
+
+  // Same-process boundary: reload does not reuse the previous call.
+  await store.flush()
+  const reloaded = new UsageLearningStore(join(dir, 'hints.json'), settings, { now: () => now })
+  await reloaded.init()
+  reloaded.nextStep({ tool: 'delta', isError: false, showHint: false })
+  assert.equal(
+    reloaded.report().transitions.pairs.some((item) => item.from === 'gamma' && item.to === 'delta'),
+    false,
+    'a new process must not pair across the restart',
+  )
+
+  // Off switch.
+  const disabled = new UsageLearningStore(join(dir, 'disabled.json'), baseSettings({ enabled: false }), { now: () => now })
+  await disabled.init()
+  assert.equal(disabled.nextStep({ tool: 'alpha', isError: false, showHint: true }), null)
+  assert.equal(disabled.report().transitions.totalPairs, 0)
+
+  // TTL: transitions and hint stats expire.
+  now += 31 * 24 * 3600_000
+  report = store.report()
+  assert.equal(report.transitions.totalPairs, 0, 'transitions must expire after the TTL')
+  assert.equal(report.transitions.hint.shown, 0, 'hint stats must expire after the TTL')
+  await rm(dir, { recursive: true, force: true })
+  console.log('PASS next-step hints: task boundary, thresholds, off switch, process boundary and TTL')
+}
+
 async function testPinnedRanking(): Promise<void> {
   const entries: SearchableTool[] = [
     { name: 'alpha_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
@@ -317,7 +454,7 @@ async function testServerWiring(): Promise<void> {
       } catch {
         json = {}
       }
-      return { isError: Boolean(result.isError), text, json }
+      return { isError: Boolean(result.isError), text, json, raw: result as { _meta?: Record<string, any> } }
     }
 
     const gatewayList = await rpc('gateway', 'tools/list')
@@ -346,6 +483,32 @@ async function testServerWiring(): Promise<void> {
     assert.ok(Array.isArray(report.json.neverUsedTools) && report.json.neverUsedTools.includes('memory_get'), 'never-used tools must list memory_get')
     assert.ok(!report.json.neverUsedTools.includes('tool_search'), 'gateway meta tools are not listed as never-used')
     assert.ok(report.json.topTokenTools.length > 0, 'report must rank tools by result tokens')
+    assert.ok(report.json.transitions && Array.isArray(report.json.transitions.pairs), 'report must expose transitions')
+    assert.equal(typeof report.json.transitions.hint.estimatedStepsSaved, 'number', 'report must expose estimated saved steps')
+
+    // R63: five successful memory_list -> task_list pairs make a hint on the next result.
+    for (let i = 0; i < 5; i += 1) {
+      const first = await call('full', 'memory_list', {})
+      assert.equal(first.isError, false, `memory_list failed: ${first.text}`)
+      const second = await call('full', 'task_list', {})
+      assert.equal(second.isError, false, `task_list failed: ${second.text}`)
+    }
+    const hintedResult = await call('full', 'memory_list', {})
+    assert.ok(Array.isArray(hintedResult.raw._meta?.next_likely), 'a learned transition must add next_likely to the result metadata')
+    assert.equal(hintedResult.raw._meta?.next_likely[0]?.tool, 'task_list', 'next_likely must name the learned next tool')
+    assert.ok(hintedResult.raw._meta?.next_likely[0]?.n >= 5 && hintedResult.raw._meta?.next_likely[0]?.p > 0, 'hint must carry share and observations')
+    assert.equal(hintedResult.json.next_likely, undefined, 'the JSON body must stay unchanged')
+    await call('full', 'task_list', {})
+
+    const withHints = await call('full', 'usage_learning_report', { limit: 10 })
+    assert.equal(withHints.isError, false)
+    const learnedPair = withHints.json.transitions.pairs.find(
+      (item: { from: string; to: string }) => item.from === 'memory_list' && item.to === 'task_list',
+    )
+    assert.ok(learnedPair && learnedPair.count >= 5, 'report must list the learned transition pair')
+    assert.ok(withHints.json.transitions.hint.shown >= 1, 'report must count shown hints')
+    assert.ok(withHints.json.transitions.hint.followed >= 1, 'report must count followed hints')
+    assert.ok(withHints.json.transitions.hint.estimatedStepsSaved >= 1, 'report must estimate saved steps')
 
     const api = await fetch(`${base}/api/usage-learning?limit=5`, { headers: { Authorization: `Bearer ${token}` } })
     assert.equal(api.status, 200, 'GET /api/usage-learning must answer 200')
@@ -353,6 +516,8 @@ async function testServerWiring(): Promise<void> {
     assert.equal(apiBody.ok, true)
     assert.ok(apiBody.totals.queries >= 1, 'API report must expose the same counters')
     assert.ok(apiBody.topTokenTools.length > 0, 'API report must expose expensive tools')
+    assert.ok(apiBody.transitions.pairs.some((item: { from: string; to: string }) => item.from === 'memory_list' && item.to === 'task_list'), 'API must expose transitions')
+    assert.ok(apiBody.transitions.hint.estimatedStepsSaved >= 1, 'API must expose estimated saved steps')
 
     // The atomic write lands shortly after the calls (debounced).
     await new Promise((resolve) => setTimeout(resolve, 250))
@@ -370,6 +535,7 @@ async function testServerWiring(): Promise<void> {
 
 async function main(): Promise<void> {
   await testStore()
+  await testNextStepHints()
   await testPinnedRanking()
   await testServerWiring()
   console.log('ALL USAGE LEARNING TESTS PASSED')

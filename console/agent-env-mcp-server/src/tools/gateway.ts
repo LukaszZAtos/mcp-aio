@@ -33,6 +33,8 @@ export interface GatewayDispatchResult {
   inputRequests?: Record<string, unknown>
   requestState?: string
   structuredContent?: Record<string, unknown>
+  /** R63: next-step hint metadata from the dispatched tool result. */
+  _meta?: Record<string, unknown>
 }
 
 export interface GatewayToolsDeps {
@@ -139,6 +141,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         return {
           isError: result.isError,
           content: result.content.length > 0 ? result.content : [{ type: 'text' as const, text: result.text || '{}' }],
+          ...(result._meta ? { _meta: result._meta } : {}),
         }
       } catch (error) {
         return fail(describeError(error))

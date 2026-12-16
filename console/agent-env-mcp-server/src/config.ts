@@ -225,6 +225,11 @@ export interface Config {
   usageRankingWeight: number
   usageRankingDecayMs: number
   usagePinLimit: number
+  /** R63: next-step hints from learned tool-to-tool transitions. */
+  usageHints: boolean
+  usageHintMinObservations: number
+  usageHintLeadRatio: number
+  usageTaskGapMs: number
 }
 
 const workspaceDir = resolve(process.env.AGENT_ENV_WORKSPACE_DIR?.trim() || process.cwd())
@@ -414,4 +419,9 @@ export const config: Config = {
   usageRankingWeight: Number.parseFloat(process.env.AGENT_ENV_USAGE_RANKING_WEIGHT ?? '') || 4,
   usageRankingDecayMs: intEnv('AGENT_ENV_USAGE_RANKING_DECAY_MS', 7 * 24 * 3600_000),
   usagePinLimit: intEnv('AGENT_ENV_USAGE_PIN_LIMIT', 5),
+  // R63: same local mechanism; AGENT_ENV_USAGE_LEARNING=0 turns pairs and hints off.
+  usageHints: boolEnv('AGENT_ENV_USAGE_HINTS', true),
+  usageHintMinObservations: intEnv('AGENT_ENV_USAGE_HINT_MIN_OBSERVATIONS', 5),
+  usageHintLeadRatio: Number.parseFloat(process.env.AGENT_ENV_USAGE_HINT_LEAD_RATIO ?? '') || 1.5,
+  usageTaskGapMs: intEnv('AGENT_ENV_USAGE_TASK_GAP_MS', 5 * 60_000),
 }

@@ -879,6 +879,10 @@ export async function createUnifiedStores(
     ttlMs: cfg.usageLearningTtlMs ?? 30 * 24 * 3600_000,
     maxBytes: cfg.usageLearningMaxBytes ?? 262_144,
     pinLimit: cfg.usagePinLimit ?? 5,
+    hints: cfg.usageHints !== false,
+    hintMinObservations: cfg.usageHintMinObservations ?? 5,
+    hintLeadRatio: cfg.usageHintLeadRatio ?? 1.5,
+    taskGapMs: cfg.usageTaskGapMs ?? 5 * 60_000,
   })
   const skillGate = new SkillGateService(
     cfg.skillGateFile,
@@ -2214,6 +2218,7 @@ export function buildMcpServerInstance(
     inputRequests?: Record<string, unknown>
     requestState?: string
     structuredContent?: Record<string, unknown>
+    _meta?: Record<string, unknown>
   }> => {
     const fn = handlerRegistry.get(toolName)
     if (!fn) {
@@ -2231,6 +2236,7 @@ export function buildMcpServerInstance(
       inputRequests?: Record<string, unknown>
       requestState?: string
       structuredContent?: Record<string, unknown>
+      _meta?: Record<string, unknown>
     }
     const content = (raw?.content ?? [])
       .filter((c) => c.type === 'text' && typeof c.text === 'string')
@@ -2244,6 +2250,7 @@ export function buildMcpServerInstance(
       ...(raw?.inputRequests ? { inputRequests: raw.inputRequests } : {}),
       ...(raw?.requestState ? { requestState: raw.requestState } : {}),
       ...(raw?.structuredContent ? { structuredContent: raw.structuredContent } : {}),
+      ...(raw?._meta ? { _meta: raw._meta } : {}),
     }
   }
 
