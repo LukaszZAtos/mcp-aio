@@ -3,12 +3,9 @@ import { Check } from 'lucide-react'
 import { Container } from '../components/Container'
 import { Fold } from '../components/Fold'
 import { SectionHeading } from '../components/SectionHeading'
-import { FACTS } from '../facts'
-import { WHATS_NEW } from '../whats-new'
+import { useI18n } from '../i18n'
 
 const OPEN = 5
-const recent = WHATS_NEW.releases.slice(0, OPEN)
-const older = WHATS_NEW.releases.slice(OPEN)
 
 /*
   Layout: list. The newest releases as ruled rows with their note, and the
@@ -16,41 +13,42 @@ const older = WHATS_NEW.releases.slice(OPEN)
   changelog link stays. On a phone the notes fold as well.
 */
 export function Releases() {
-  const sub = `${recent.length} releases in full; the other ${older.length} behind one click.`
+  const { t } = useI18n()
+  const r = t.releases
+  const recent = r.items.slice(0, OPEN)
+  const older = r.items.slice(OPEN)
+  const first = older[0]?.version ?? ''
+  const last = older[older.length - 1]?.version ?? ''
+
   return (
     <section id="whats-new" className="scroll-mt-24 band-page rhythm-short" aria-labelledby="whats-new-title">
       <Container>
-        <SectionHeading
-          id="whats-new-title"
-          eyebrow={WHATS_NEW.eyebrow}
-          title="What changed, version by version"
-          sub={sub}
-        />
+        <SectionHeading id="whats-new-title" eyebrow={r.eyebrow} title={r.title} sub={r.sub(recent.length, older.length)} />
 
         <div className="col-span-12 mt-10 grid gap-x-12 gap-y-8 lg:grid-cols-12">
-          <Fold title={`${recent.length} releases in full`}>
-          <ol className="lg:col-span-7">
-            {recent.map((r) => (
-              <li key={r.version} className="grid gap-x-6 gap-y-1 border-t border-line py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
-                <span className="t-mono leading-6 text-brand-text">v{r.version}</span>
-                <div className="min-w-0">
-                  <h3 className="t-body-sm font-semibold text-fg">{r.title}</h3>
-                  <p className="mt-0.5 t-body-sm leading-[1.45] text-muted">{r.body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <Fold title={r.recentFold(recent.length)}>
+            <ol className="lg:col-span-7">
+              {recent.map((item) => (
+                <li key={item.version} className="grid gap-x-6 gap-y-1 border-t border-line py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
+                  <span className="t-mono leading-6 text-brand-text">v{item.version}</span>
+                  <div className="min-w-0">
+                    <h3 className="t-body-sm font-semibold text-fg">{item.title}</h3>
+                    <p className="mt-0.5 t-body-sm leading-[1.45] text-muted">{item.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </Fold>
 
           <div className="lg:col-span-5">
             <div className="border-t border-line pt-4">
               <p className="flex items-center gap-2 t-mono text-brand-text">
                 <span aria-hidden className="size-1.5 rounded-full bg-brand" />
-                v{FACTS.version} · current
+                {r.currentLabel}
               </p>
-              <h3 className="mt-2 t-h3 text-fg">{WHATS_NEW.guarantee.title}</h3>
+              <h3 className="mt-2 t-h3 text-fg">{r.guarantee.title}</h3>
               <ul className="mt-4 grid">
-                {WHATS_NEW.guarantee.items.map((g) => (
+                {r.guarantee.items.map((g) => (
                   <li key={g.title} className="flex items-start gap-2.5 border-t border-line py-3">
                     <Check aria-hidden className="mt-1 size-3.5 shrink-0 text-proof" />
                     <div>
@@ -60,34 +58,32 @@ export function Releases() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 t-body-sm leading-[1.4] text-faint">{WHATS_NEW.guarantee.honest}</p>
+              <p className="mt-2 t-body-sm leading-[1.4] text-faint">{r.guarantee.honest}</p>
             </div>
           </div>
         </div>
 
         <details className="col-span-12 mt-8 border-t border-line pt-4">
-          <summary className="t-mono text-brand-text">
-            {older.length} older releases · v{older[0]?.version} → v{older[older.length - 1]?.version}
-          </summary>
+          <summary className="t-mono text-brand-text">{r.olderSummary(older.length, first, last)}</summary>
           <ul className="mt-3 grid gap-x-8 sm:grid-cols-2">
-            {older.map((r) => (
-              <li key={r.version} className="grid grid-cols-[3.6rem_minmax(0,1fr)] gap-2 border-t border-line py-2">
-                <span className="t-mono text-muted">v{r.version}</span>
-                <span className="t-body-sm leading-[1.4] text-soft">{r.title}</span>
+            {older.map((item) => (
+              <li key={item.version} className="grid grid-cols-[3.6rem_minmax(0,1fr)] gap-2 border-t border-line py-2">
+                <span className="t-mono text-muted">v{item.version}</span>
+                <span className="t-body-sm leading-[1.4] text-soft">{item.title}</span>
               </li>
             ))}
           </ul>
         </details>
 
         <p className="col-span-12 mt-4 t-mono text-faint">
-          source ·{' '}
+          {t.ui.source} ·{' '}
           <a
-            href={WHATS_NEW.guarantee.source.href}
+            href={r.guarantee.source.href}
             target="_blank"
             rel="noreferrer"
             className="underline decoration-line-strong underline-offset-4 hover:text-brand-text"
           >
-            {WHATS_NEW.guarantee.source.label}
+            {r.guarantee.source.label}
           </a>
         </p>
       </Container>

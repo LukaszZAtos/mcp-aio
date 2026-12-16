@@ -1,10 +1,12 @@
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
+import { useI18n } from '../i18n'
 import { cx } from '../lib/cx'
 
 /** Copies a block of text and says so for a moment. Silent when the browser says no. */
-export function CopyButton({ text, label = 'Copy', className }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label, className }: { text: string; label?: string; className?: string }) {
+  const { t } = useI18n()
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | undefined>(undefined)
 
@@ -31,7 +33,7 @@ export function CopyButton({ text, label = 'Copy', className }: { text: string; 
       )}
     >
       {copied ? <Check aria-hidden className="size-3.5 text-brand-text" /> : <Copy aria-hidden className="size-3.5" />}
-      <span aria-live="polite">{copied ? 'Copied' : label}</span>
+      <span aria-live="polite">{copied ? t.ui.copied : (label ?? t.ui.copy)}</span>
     </button>
   )
 }

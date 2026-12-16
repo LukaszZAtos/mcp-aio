@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { useI18n } from '../i18n'
 import { cx } from '../lib/cx'
 
 /*
@@ -37,6 +38,7 @@ export function Shot({
   avifWidths?: number[]
   className?: string
 }) {
+  const { t } = useI18n()
   const base = file.replace(/\.png$/, '')
   const largest = widths[widths.length - 1]
   const srcSet = widths.map((width) => `/images/resp/${base}-${width}.webp ${width}w`).join(', ')
@@ -48,12 +50,12 @@ export function Shot({
       {failed ? (
         <div
           role="img"
-          aria-label={`${alt} The screenshot did not load.`}
+          aria-label={`${alt} ${t.ui.screenshotFailed}`}
           style={{ aspectRatio: `${w} / ${h}` }}
           className="grid place-items-center rounded-card-sm bg-raised px-6 text-center t-mono text-faint ring-1 ring-inset ring-line-strong"
         >
           <span>
-            screenshot not loaded
+            {t.ui.screenshotNotLoaded}
             <br />
             {w} × {h}
           </span>

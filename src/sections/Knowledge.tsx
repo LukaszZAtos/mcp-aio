@@ -1,7 +1,7 @@
 import { Container } from '../components/Container'
 import { AgentLoop } from '../components/diagrams/AgentLoop'
 import { SectionHeading } from '../components/SectionHeading'
-import { KNOWLEDGE } from '../content'
+import { useI18n } from '../i18n'
 
 /* The bench p50 values, as milliseconds, for the bar widths. */
 const MS = [97, 1010, 851]
@@ -12,22 +12,19 @@ const MS = [97, 1010, 851]
   sit beside it, so the drawing explains and the numbers still prove.
 */
 export function Knowledge() {
+  const { t } = useI18n()
+  const k = t.knowledge
   return (
     <section id="knowledge" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="knowledge-title">
       <Container>
-        <SectionHeading
-          id="knowledge-title"
-          eyebrow="Memory and skills"
-          title="A memory that outlives the window"
-          sub="One loop reads the folder, writes it back, and leaves a trace of both."
-        />
+        <SectionHeading id="knowledge-title" eyebrow={k.heading.eyebrow} title={k.heading.title} sub={k.heading.sub} />
 
         <div className="col-span-12 mt-10 grid gap-x-10 gap-y-10 lg:grid-cols-12">
           <AgentLoop className="min-w-0 lg:col-span-7" />
 
           <div className="min-w-0 lg:col-span-5">
             <ul className="grid gap-0">
-              {KNOWLEDGE.features.map((f) => (
+              {k.features.map((f) => (
                 <li key={f.title} className="border-t border-line py-3.5 first:border-t-0 first:pt-0">
                   <h3 className="t-body font-semibold text-fg">{f.title}</h3>
                   <p className="mt-1 t-body-sm leading-[1.45] text-muted">{f.body}</p>
@@ -37,11 +34,11 @@ export function Knowledge() {
 
             <figure className="mt-6 border-t border-line pt-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="t-body font-semibold text-fg">{KNOWLEDGE.bench.title}</h3>
+                <h3 className="t-body font-semibold text-fg">{k.bench.title}</h3>
                 <span className="t-mono text-faint">bench:memory</span>
               </div>
               <ul className="mt-4 grid gap-3">
-                {KNOWLEDGE.bench.rows.map((r, i) => (
+                {k.bench.rows.map((r, i) => (
                   <li key={r.notes}>
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="t-mono text-fg">{r.notes}</span>
@@ -55,7 +52,7 @@ export function Knowledge() {
                   </li>
                 ))}
               </ul>
-              <figcaption className="mt-3 t-body-sm leading-[1.4] text-faint">{KNOWLEDGE.bench.note}</figcaption>
+              <figcaption className="mt-3 t-body-sm leading-[1.4] text-faint">{k.bench.note}</figcaption>
             </figure>
           </div>
         </div>

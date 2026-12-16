@@ -5,10 +5,9 @@ export const HOSTS_A: HostConfig[] = [
     id: 'claude-code',
     label: 'Claude Code',
     doc: 'claude-code.md',
-    note: 'Requires "type": "http". Claude Code expands ${AENV_TOKEN} from the environment; keep the token out of the file.',
     options: [
       {
-        label: 'Project config · .mcp.json',
+        id: 'project',
         code: [
           '{',
           '  "mcpServers": {',
@@ -29,10 +28,9 @@ export const HOSTS_A: HostConfig[] = [
     id: 'cursor',
     label: 'Cursor',
     doc: 'cursor.md',
-    note: 'Uses url and headers with no type field. Cursor expands ${env:AENV_TOKEN} in url and headers.',
     options: [
       {
-        label: 'Config · .cursor/mcp.json',
+        id: 'config',
         code: [
           '{',
           '  "mcpServers": {',

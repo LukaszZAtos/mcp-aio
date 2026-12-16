@@ -1,8 +1,10 @@
 import type { CSSProperties } from 'react'
 
 import { Container } from '../components/Container'
+import { RichText } from '../components/RichText'
 import { SectionHeading } from '../components/SectionHeading'
-import { MCP_APPS, MCP_APPS_HEAD, MCP_APPS_SOURCE } from '../mcp-apps-content'
+import { useI18n } from '../i18n'
+import { MCP_APPS, MCP_APPS_REF } from '../mcp-apps-content'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 const CODE = 't-mono text-fg'
@@ -14,24 +16,20 @@ const CODE = 't-mono text-fg'
   lg each frame keeps a 680 px viewport and scrolls sideways inside its card.
 */
 export function McpApps() {
+  const { t } = useI18n()
+  const m = t.mcpApps
   return (
     <section id="mcp-apps" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="mcp-apps-title">
       <Container>
-        <SectionHeading id="mcp-apps-title" eyebrow={MCP_APPS_HEAD.eyebrow} title={MCP_APPS_HEAD.title} sub={MCP_APPS_HEAD.sub} />
+        <SectionHeading id="mcp-apps-title" eyebrow={m.eyebrow} title={m.title} sub={m.sub} />
 
         <div className="col-span-12 mt-10 border-t border-line pt-10">
           <div className="grid gap-x-10 gap-y-6 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-8">
               <p className="t-mono text-brand-text">io.modelcontextprotocol/ui · spec 2026-01-26</p>
-              <h3 className="mt-1 t-body font-semibold text-fg">Three read-only tools, three views</h3>
+              <h3 className="mt-1 t-body font-semibold text-fg">{m.heading}</h3>
               <p className="mt-3 max-w-[72ch] t-body-sm leading-[1.55] text-muted">
-                An MCP Apps host must declare the <span className={CODE}>text/html;profile=mcp-app</span> extension under{' '}
-                <span className={CODE}>io.modelcontextprotocol/ui</span> in its capabilities; then the{' '}
-                <span className={CODE}>mcp_apps_*</span> tools list a <span className={CODE}>ui://mcp-aio/...</span>{' '}
-                resource that the client renders in a sandboxed frame. A host that does not declare it gets the same
-                three read-only tools and the same structured data as plain text, which is the fallback. Set{' '}
-                <span className={CODE}>AGENT_ENV_MCP_APPS=off</span> on the server to strip every view for all hosts;
-                the tools stay registered and keep working.
+                <RichText text={m.intro} codeClassName={CODE} />
               </p>
             </div>
 
@@ -44,62 +42,63 @@ export function McpApps() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 t-mono leading-[1.5] break-words text-faint">
-                All three load no external assets: inline CSS and JS only, with a CSP meta tag and reduced-motion rules.
-              </p>
+              <p className="mt-3 t-mono leading-[1.5] break-words text-faint">{m.listNote}</p>
             </div>
           </div>
 
           <div className="mt-8 grid gap-6">
-            {MCP_APPS.map((app) => (
-              <figure key={app.id} className="min-w-0 rounded-card bg-page p-3 ring-1 ring-inset ring-line-strong">
-                <figcaption className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 pb-3">
-                  <span className="min-w-0">
-                    <span className="block t-mono text-[13px] break-all text-fg">{app.tool}</span>
-                    <span className="mt-0.5 block t-mono text-[11px] break-all text-faint">{app.uri}</span>
-                  </span>
-                  <span className="shrink-0 rounded-full border border-line-strong px-2 py-0.5 t-mono text-[10px] uppercase tracking-[0.08em] text-muted">
-                    Sample data
-                  </span>
-                </figcaption>
-                <div
-                  className="overflow-x-auto overscroll-x-contain"
-                  style={{ '--frame-height': `${app.height}px`, '--frame-height-wide': `${app.heightWide}px` } as CSSProperties}
-                >
-                  <iframe
-                    title={app.title}
-                    srcDoc={app.html}
-                    sandbox="allow-scripts"
-                    loading="lazy"
-                    className="block h-[var(--frame-height)] w-[680px] max-w-none rounded-[8px] border border-line bg-[#0d0703] lg:h-[var(--frame-height-wide)] lg:w-full"
-                    onLoad={(event) => {
-                      event.currentTarget.contentWindow?.postMessage(
-                        { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: app.data } },
-                        '*',
-                      )
-                    }}
-                  />
-                </div>
-                <p className="mt-2 t-mono text-[10px] text-faint lg:hidden">swipe sideways for the full view</p>
-                <p className="mt-3 t-body-sm leading-[1.45] text-muted">{app.caption}</p>
-              </figure>
-            ))}
+            {MCP_APPS.map((app) => {
+              const copy = m.items[app.id]
+              return (
+                <figure key={app.id} className="min-w-0 rounded-card bg-page p-3 ring-1 ring-inset ring-line-strong">
+                  <figcaption className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 pb-3">
+                    <span className="min-w-0">
+                      <span className="block t-mono text-[13px] break-all text-fg">{app.tool}</span>
+                      <span className="mt-0.5 block t-mono text-[11px] break-all text-faint">{app.uri}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full border border-line-strong px-2 py-0.5 t-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+                      {m.sampleData}
+                    </span>
+                  </figcaption>
+                  <div
+                    className="overflow-x-auto overscroll-x-contain"
+                    style={{ '--frame-height': `${app.height}px`, '--frame-height-wide': `${app.heightWide}px` } as CSSProperties}
+                  >
+                    <iframe
+                      title={copy.title}
+                      srcDoc={app.html}
+                      sandbox="allow-scripts"
+                      loading="lazy"
+                      className="block h-[var(--frame-height)] w-[680px] max-w-none rounded-[8px] border border-line bg-[#0d0703] lg:h-[var(--frame-height-wide)] lg:w-full"
+                      onLoad={(event) => {
+                        event.currentTarget.contentWindow?.postMessage(
+                          { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: app.data } },
+                          '*',
+                        )
+                      }}
+                    />
+                  </div>
+                  <p className="mt-2 t-mono text-[10px] text-faint lg:hidden">{m.swipe}</p>
+                  <p className="mt-3 t-body-sm leading-[1.45] text-muted">{copy.caption}</p>
+                </figure>
+              )
+            })}
           </div>
 
           <p className="mt-5 t-mono leading-[1.5] break-words text-faint">
-            sample data · exact view HTML from{' '}
-            <a href={MCP_APPS_SOURCE.views.href} target="_blank" rel="noreferrer" className={LINK}>
-              {MCP_APPS_SOURCE.views.label}
+            {m.sourceSample}{' '}
+            <a href={m.sources.views.href} target="_blank" rel="noreferrer" className={LINK}>
+              {m.sources.views.label}
             </a>{' '}
-            and{' '}
-            <a href={MCP_APPS_SOURCE.resources.href} target="_blank" rel="noreferrer" className={LINK}>
-              {MCP_APPS_SOURCE.resources.label}
+            {m.sourceAnd}{' '}
+            <a href={m.sources.resources.href} target="_blank" rel="noreferrer" className={LINK}>
+              {m.sources.resources.label}
             </a>{' '}
-            · docs ·{' '}
-            <a href={MCP_APPS_SOURCE.docs.href} target="_blank" rel="noreferrer" className={LINK}>
-              {MCP_APPS_SOURCE.docs.label}
+            · {m.sourceDocs} ·{' '}
+            <a href={m.sources.docs.href} target="_blank" rel="noreferrer" className={LINK}>
+              {m.sources.docs.label}
             </a>{' '}
-            · {MCP_APPS_SOURCE.date} · commit {MCP_APPS_SOURCE.ref}
+            · {m.date} · commit {MCP_APPS_REF}
           </p>
         </div>
       </Container>

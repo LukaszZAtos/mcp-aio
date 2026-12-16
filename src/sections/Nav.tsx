@@ -2,34 +2,25 @@ import { ArrowUpRight, Menu } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { ButtonLink, IconButton } from '../components/Button'
+import { LanguageSwitch } from '../components/LanguageSwitch'
 import { Logo } from '../components/Logo'
-import { NAV_ACTIONS } from '../content'
+import { DOCS, REPO } from '../content'
+import { useI18n } from '../i18n'
 import { cx } from '../lib/cx'
 import { Link, useLocation } from '../lib/router'
-import { WHATS_NEW_LINK } from '../whats-new'
 
 /* The section list of this page, in narrative order (src/sections/layouts.ts). */
-const NAV = [
-  { label: 'Why it pays', href: '/#savings' },
-  { label: 'Catalogue', href: '/#tools' },
-  { label: 'Security', href: '/#security' },
-  { label: 'Console', href: '/#console' },
-  { label: 'Inside', href: '/#inside' },
-  { label: 'Proof', href: '/#proof' },
-  { label: 'Install', href: '/#install' },
-  { label: 'Questions', href: '/#faq' },
-]
+const SECTION_IDS = ['savings', 'tools', 'security', 'console', 'inside', 'proof', 'install', 'faq', 'whats-new']
 
-const NAV_ITEMS = [...NAV, WHATS_NEW_LINK]
-const SECTION_IDS = NAV_ITEMS.map((n) => n.href.split('#')[1]).filter((id): id is string => !!id)
-
-/** Site header: anchors to the page sections, plus the repository and the docs. */
+/** Site header: anchors to the page sections, plus the language switch, repository and docs. */
 export function Nav() {
+  const { t } = useI18n()
   const { path } = useLocation()
   const [open, setOpen] = useState(false)
   const [progress, setProgress] = useState(0)
   const [active, setActive] = useState('')
   const toggle = useRef<HTMLButtonElement>(null)
+  const navItems = t.nav.items.map((item) => ({ label: item.label, href: `/#${item.id}` }))
 
   /* Escape closes the mobile menu and returns focus to the button that opened it. */
   useEffect(() => {
@@ -77,11 +68,12 @@ export function Nav() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-5 px-[var(--grid-margin)] lg:gap-3.5 xl:gap-5">
+      <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-4 px-[var(--grid-margin)] lg:gap-3 xl:gap-5">
         <Logo className="shrink-0 whitespace-nowrap" />
-        <nav aria-label="Main" className="hidden items-center gap-2 lg:flex xl:gap-4">
-          {NAV_ITEMS.map((n) => {
-            const on = active === n.href.split('#')[1]
+        <nav aria-label={t.ui.mainNav} className="hidden items-center gap-2 lg:flex xl:gap-4">
+          {navItems.map((n) => {
+            const id = n.href.split('#')[1]
+            const on = active === id
             return (
               <Link key={n.href} href={n.href} className={cx(link, on && 'text-fg')} aria-current={on ? 'location' : undefined}>
                 <span className="relative">
@@ -95,38 +87,41 @@ export function Nav() {
             )
           })}
         </nav>
-        <div className="ml-auto hidden items-center gap-4 lg:flex">
+        <div className="ml-auto hidden items-center gap-3 lg:flex">
+          <LanguageSwitch />
           <Link
-            href={NAV_ACTIONS.docs.href}
+            href={DOCS}
             target="_blank"
             rel="noreferrer"
-            className="mr-1 hidden items-center gap-1.5 rounded-lg py-2 t-mono text-soft hover:text-fg 2xl:inline-flex"
+            className="hidden items-center gap-1.5 rounded-lg py-2 t-mono text-soft hover:text-fg 2xl:inline-flex"
           >
-            {NAV_ACTIONS.docs.label}
+            {t.nav.docs}
             <ArrowUpRight aria-hidden className="size-4" />
           </Link>
-          <ButtonLink href={NAV_ACTIONS.github.href} target="_blank" rel="noreferrer" size="sm" className="px-3.5">
-            {NAV_ACTIONS.github.label}
+          <ButtonLink href={REPO} target="_blank" rel="noreferrer" size="sm" className="px-3.5">
+            {t.nav.github}
           </ButtonLink>
         </div>
-        <IconButton
-          ref={toggle}
-          label={open ? 'Close menu' : 'Open menu'}
-          className="ml-auto lg:hidden"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          aria-controls="mobile-nav"
-        >
-          <Menu className="size-5" />
-        </IconButton>
+        <div className="ml-auto flex items-center gap-2 lg:hidden">
+          <LanguageSwitch />
+          <IconButton
+            ref={toggle}
+            label={open ? t.ui.closeMenu : t.ui.openMenu}
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+          >
+            <Menu className="size-5" />
+          </IconButton>
+        </div>
       </div>
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden">
         <div className="h-full bg-brand/70" style={{ width: `${Math.round(progress * 100)}%` }} />
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label="Sections" className="border-t border-line px-4 pb-4 lg:hidden">
+        <nav id="mobile-nav" aria-label={t.ui.sectionsNav} className="border-t border-line px-4 pb-4 lg:hidden">
           <ul className="grid">
-            {NAV_ITEMS.map((n) => (
+            {navItems.map((n) => (
               <li key={n.href}>
                 <Link
                   href={n.href}
@@ -140,14 +135,14 @@ export function Nav() {
               </li>
             ))}
             <li className="mt-2 border-t border-line pt-2">
-              <Link href={NAV_ACTIONS.docs.href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 t-body text-fg">
-                {NAV_ACTIONS.docs.label}
+              <Link href={DOCS} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 t-body text-fg">
+                {t.nav.docs}
                 <ArrowUpRight aria-hidden className="size-4" />
               </Link>
             </li>
             <li>
-              <Link href={NAV_ACTIONS.github.href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 t-body text-brand-text">
-                GitHub
+              <Link href={REPO} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 t-body text-brand-text">
+                {t.nav.github}
                 <ArrowUpRight aria-hidden className="size-4" />
               </Link>
             </li>

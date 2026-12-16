@@ -1,4 +1,3 @@
-import { FACTS } from '../facts'
 import { cx } from '../lib/cx'
 
 /*
@@ -17,7 +16,7 @@ const SHAPES: Record<string, string> = {
   cloud: 'M7 18a4 4 0 0 1 .6-8A5.5 5.5 0 0 1 18 10.5 3.75 3.75 0 0 1 17.5 18H7Z',
   shield: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3Zm-3 9 2 2 4-4',
   nodes: 'M4 6h5v4H4V6Zm11 8h5v4h-5v-4ZM9 8h4a3 3 0 0 1 3 3v3M7.5 21v-6',
-  db: 'M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  db: 'M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v10c0 1.7 3.6 3 8 3s8-1.6 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   pulse: 'M3 12h4l2-5 4 10 2-5h6',
   cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v18M4 7.5l8 4.5 8-4.5',
 }
@@ -79,48 +78,5 @@ export function FeatureGlyph({ kind, className }: { kind: 'time' | 'money' | 're
     <svg viewBox="0 0 24 24" aria-hidden className={cx('size-4', className)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d={FEATURE[kind]!} />
     </svg>
-  )
-}
-
-/** The flow: one agent, one server, every tool behind it. */
-export function FlowDiagram() {
-  return (
-    <figure className="depth relative min-w-0 overflow-hidden rounded-card bg-panel p-6 sm:p-8">
-      <div className="relative grid items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
-        <Node kicker="caller" title="agent" lines={['one MCP host', 'any model']} />
-        <Arrow />
-        <Node kicker="the server" title="MCP-AIO" lines={[`${FACTS.tools} tools`, `${FACTS.groups} groups`]} accent />
-        <Arrow />
-        <Node kicker="behind it" title="tools" lines={['memory · files · git', 'sandbox · audit · apps']} />
-      </div>
-      <figcaption className="t-body-sm relative mt-6 text-faint">
-        One process answers the host. Every tool is registered once and reached through the same filtered door: secrets, paths and consent apply to all of them.
-      </figcaption>
-    </figure>
-  )
-}
-
-function Node({ kicker, title, lines, accent }: { kicker: string; title: string; lines: string[]; accent?: boolean }) {
-  return (
-    <div className={cx('relative rounded-card px-5 py-4 ring-1 ring-inset', accent ? 'bg-brand/10 ring-brand/40' : 'bg-page ring-line')}>
-      <p className="t-mono text-faint">{kicker}</p>
-      <p className={cx('t-body font-semibold', accent ? 'text-brand-text' : 'text-fg')}>{title}</p>
-      {lines.map((l) => (
-        <p key={l} className="t-mono text-muted">
-          {l}
-        </p>
-      ))}
-    </div>
-  )
-}
-
-function Arrow() {
-  return (
-    <div aria-hidden className="flex items-center justify-center py-1">
-      <svg viewBox="0 0 44 12" className="h-3 w-9 rotate-90 text-brand/60 sm:rotate-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M0 6h34" strokeDasharray="4 4" />
-        <path d="M31 2.5 36 6l-5 3.5" />
-      </svg>
-    </div>
   )
 }

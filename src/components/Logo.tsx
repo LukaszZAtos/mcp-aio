@@ -1,4 +1,4 @@
-import { BRAND } from '../content'
+import { useI18n } from '../i18n'
 import { cx } from '../lib/cx'
 import { Link } from '../lib/router'
 
@@ -14,14 +14,15 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 export function Logo({ className }: { className?: string }) {
+  const { t } = useI18n()
   return (
     <Link
       href="/"
       className={cx('t-body font-display font-semibold tracking-[-0.02em] inline-flex min-h-10 items-center gap-2.5 rounded-lg text-fg', className)}
-      aria-label={`${BRAND.name} home`}
+      aria-label={t.ui.homeLabel}
     >
       <LogoMark />
-      <span>{BRAND.name}</span>
+      <span>{t.brand.name}</span>
     </Link>
   )
 }

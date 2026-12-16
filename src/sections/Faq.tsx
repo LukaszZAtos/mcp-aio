@@ -2,23 +2,21 @@ import { Plus } from 'lucide-react'
 
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
-import { FAQ, ISSUES } from '../content'
+import { ISSUES } from '../content'
+import { useI18n } from '../i18n'
 
 /* Layout: faq. Ten questions folded into one column on a rule, no card. */
 export function Faq() {
+  const { t } = useI18n()
+  const f = t.faq
   return (
     <section id="faq" className="scroll-mt-24 band-page rhythm-mid" aria-labelledby="faq-title">
       <Container>
-        <SectionHeading
-          id="faq-title"
-          eyebrow={FAQ.eyebrow}
-          title={FAQ.title}
-          sub="Keys, cost, data, hosts and limits, answered the way the repository answers them."
-        />
+        <SectionHeading id="faq-title" eyebrow={f.heading.eyebrow} title={f.heading.title} sub={f.heading.sub} />
 
         <div className="col-span-12 mt-10 grid gap-x-12 lg:grid-cols-12">
           <div className="lg:col-span-8">
-            {FAQ.items.map((item, i) => (
+            {f.items.map((item, i) => (
               <details key={item.q} open={i === 0} className="group border-t border-line">
                 <summary className="flex list-none items-center justify-between gap-6 py-3.5 t-body-sm font-semibold text-fg transition-colors [&::-webkit-details-marker]:hidden">
                   <span className="text-pretty">{item.q}</span>
@@ -29,11 +27,11 @@ export function Faq() {
             ))}
           </div>
           <p className="mt-4 t-body-sm text-muted lg:col-span-4 lg:mt-0 lg:border-t lg:border-line lg:pt-4">
-            No answer here?{' '}
+            {f.noAnswerPrefix}{' '}
             <a href={ISSUES} target="_blank" rel="noreferrer" className="text-brand-text underline decoration-brand/40 underline-offset-4 hover:decoration-brand">
-              Open an issue
+              {f.issueLabel}
             </a>{' '}
-            and the answer goes into this list.
+            {f.noAnswerSuffix}
           </p>
         </div>
       </Container>

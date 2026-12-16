@@ -4,7 +4,7 @@ import { FeatureGlyph } from '../components/Art'
 import { StatText } from '../components/CountUp'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
-import { BUDGET, SAVINGS } from '../content'
+import { useI18n } from '../i18n'
 
 const KINDS = ['time', 'money', 'resources', 'risk'] as const
 
@@ -14,19 +14,20 @@ const KINDS = ['time', 'money', 'resources', 'risk'] as const
   budget were two sections with the same subject; here they are one.
 */
 export function Cost() {
+  const { t } = useI18n()
   return (
     <section id="savings" className="scroll-mt-24 band-panel rhythm-short" aria-labelledby="savings-title">
       <Container>
         <SectionHeading
           id="savings-title"
-          eyebrow="Why it pays"
-          title="Most agent time is lost to four costs"
-          sub="Time, money, context and risk: each one measured, none asserted."
+          eyebrow={t.cost.heading.eyebrow}
+          title={t.cost.heading.title}
+          sub={t.cost.heading.sub}
         />
 
         <div className="col-span-12 mt-12 grid gap-x-6 gap-y-12 lg:grid-cols-12">
           <ol className="lg:col-span-7">
-            {SAVINGS.cards.map((c, i) => (
+            {t.cost.cards.map((c, i) => (
               <li key={c.kicker} className="border-t border-line py-5 first:border-t-0 first:pt-0">
                 <div className="flex items-center gap-2.5">
                   <FeatureGlyph kind={KINDS[i] ?? 'time'} className="text-brand-text" />
@@ -48,7 +49,7 @@ export function Cost() {
 
           <div className="lg:col-span-5">
             <ul className="grid grid-cols-3 gap-4 border-t border-line pt-6">
-              {BUDGET.stats.map((s) => (
+              {t.cost.stats.map((s) => (
                 <li key={s.label}>
                   <p className="t-h2 text-brand-text">
                     <StatText text={s.value} />
@@ -60,18 +61,18 @@ export function Cost() {
             </ul>
 
             <div className="mt-8 border-t border-line pt-6">
-              <h3 className="t-body font-semibold text-fg">{BUDGET.filter.title}</h3>
-              <p className="mt-1.5 t-body-sm text-muted">{BUDGET.filter.body}</p>
+              <h3 className="t-body font-semibold text-fg">{t.cost.filter.title}</h3>
+              <p className="mt-1.5 t-body-sm text-muted">{t.cost.filter.body}</p>
               <pre className="scrollbar-thin mt-3 overflow-x-auto rounded-[12px] bg-page px-3.5 py-3 t-mono whitespace-pre-wrap break-words text-muted ring-1 ring-inset ring-line">
-                {BUDGET.filter.code}
+                {t.cost.filter.code}
               </pre>
-              <p className="mt-2.5 t-mono text-brand-text">{BUDGET.filter.after}</p>
+              <p className="mt-2.5 t-mono text-brand-text">{t.cost.filter.after}</p>
             </div>
 
             <div className="mt-8 border-t border-line pt-6">
-              <h3 className="t-body font-semibold text-fg">{BUDGET.advice.title}</h3>
+              <h3 className="t-body font-semibold text-fg">{t.cost.advice.title}</h3>
               <ul className="mt-3 grid gap-2">
-                {BUDGET.advice.items.map((a, i) => (
+                {t.cost.advice.items.map((a, i) => (
                   <li key={a} className="flex gap-2.5 t-body-sm leading-[1.4] text-soft">
                     <span aria-hidden className="t-mono text-brand-text">
                       0{i + 1}

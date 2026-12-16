@@ -1,58 +1,21 @@
-import { Logo } from '../components/Logo'
 import { Container } from '../components/Container'
-import { FOOTER, ISSUES, REPO, TOOL_REF } from '../content'
+import { LanguageSwitch } from '../components/LanguageSwitch'
+import { Logo } from '../components/Logo'
+import { REPO } from '../content'
 import { FACTS } from '../facts'
+import { useI18n } from '../i18n'
 import { Link } from '../lib/router'
 import { PRODUCT } from '../product'
 
-/* The footer links follow the page: fourteen sections, four columns. */
-const COLUMNS = [
-  {
-    title: 'Product',
-    links: [
-      { label: 'Why it pays', href: '/#savings' },
-      { label: `The ${FACTS.tools} tools`, href: '/#tools' },
-      { label: 'Security', href: '/#security' },
-      { label: 'Console', href: '/#console' },
-      { label: 'Install', href: '/#install' },
-      { label: 'Questions', href: '/#faq' },
-    ],
-  },
-  {
-    title: 'Inside',
-    links: [
-      { label: 'Agent control', href: '/#agents' },
-      { label: 'Themes and languages', href: '/#inside' },
-      { label: 'Proof', href: '/#proof' },
-      { label: 'Releases', href: '/#whats-new' },
-    ],
-  },
-  {
-    title: 'Docs',
-    links: [
-      { label: 'Console README', href: TOOL_REF },
-      { label: 'Architecture', href: `${REPO}/blob/main/docs/all-in-one-plan.md` },
-      { label: 'Changelog', href: `${REPO}/blob/main/console/CHANGELOG.md` },
-      { label: 'Troubleshooting', href: TOOL_REF },
-    ],
-  },
-  {
-    title: 'Repository',
-    links: [
-      { label: 'mcp-aio on GitHub', href: REPO },
-      { label: 'Issues', href: ISSUES },
-      { label: 'MIT licence', href: `${REPO}/blob/main/LICENSE` },
-    ],
-  },
-]
-
+/* The footer links follow the page: eighteen sections, four columns. */
 export function Footer() {
+  const { t } = useI18n()
   return (
     <footer className="band-page border-t border-line">
       <Container className="gap-y-12 py-16">
         <div className="col-span-12 max-w-[42ch] md:col-span-4">
           <Logo />
-          <p className="mt-4 t-body-sm text-muted">{FOOTER.blurb}</p>
+          <p className="mt-4 t-body-sm text-muted">{t.footer.blurb}</p>
           <a
             href={REPO}
             target="_blank"
@@ -63,12 +26,12 @@ export function Footer() {
           </a>
         </div>
         <div className="col-span-12 grid grid-cols-2 gap-8 md:col-span-8 md:grid-cols-4">
-          {COLUMNS.map((col) => (
+          {t.footer.columns.map((col) => (
             <div key={col.title}>
               <h2 className="t-body-sm font-semibold text-fg">{col.title}</h2>
               <ul className="mt-4 grid gap-1">
                 {col.links.map((l) => (
-                  <li key={l.label}>
+                  <li key={l.href}>
                     <Link href={l.href} className="inline-flex min-h-10 items-center rounded-md t-body-sm text-muted transition-colors hover:text-fg sm:min-h-8">
                       {l.label}
                     </Link>
@@ -78,12 +41,13 @@ export function Footer() {
             </div>
           ))}
         </div>
-        <div className="col-span-12 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-line pt-6 t-body-sm text-faint">
-          <p>{FOOTER.legal}</p>
+        <div className="col-span-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line pt-6 t-body-sm text-faint">
+          <p>{t.footer.legal}</p>
           {/* Both numbers, so a reader sees when the page is behind the product. */}
-          <p className="t-mono text-muted">
-            this page describes version {FACTS.version} · product: {PRODUCT.version}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="t-mono text-muted">{t.footer.versionLine(FACTS.version, PRODUCT.version)}</p>
+            <LanguageSwitch />
+          </div>
         </div>
       </Container>
     </footer>

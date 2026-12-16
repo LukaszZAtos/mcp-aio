@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n'
 import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from './useDraw'
 
 /*
@@ -5,25 +6,19 @@ import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from 
   an action or a refusal, and a receipt either way. The fourth row is the point
   — a blocked call is written down as well.
 */
-const STEPS = [
-  { n: '01', title: 'request', body: 'the agent asks for one tool call', tone: 'muted' },
-  { n: '02', title: 'policy', body: 'scope, path and rule are checked', tone: 'muted' },
-  { n: '03', title: 'allow or block', body: 'runs with a token', tone: 'accent' },
-  { n: '04', title: 'receipt', body: 'the run and the block, both written', tone: 'proof' },
-] as const
+const TONES = ['muted', 'muted', 'accent', 'proof'] as const
 
 export function ConsentTrace({ className }: { className?: string }) {
+  const { t } = useI18n()
+  const d = t.diagrams.consent
   const { ref, drawn } = useDraw<SVGSVGElement>(760)
 
   return (
     <figure className={className ?? 'min-w-0'}>
       <div className="rounded-card bg-page px-3 py-4 ring-1 ring-inset ring-line sm:px-6 sm:py-6">
         <svg ref={ref} role="img" aria-labelledby="consent-title consent-desc" viewBox="0 0 720 470" className="block h-auto w-full">
-          <title id="consent-title">One call, from request to receipt</title>
-          <desc id="consent-desc">
-            The agent asks for one tool call. A policy checks the scope, the path root and the rule. The call runs
-            with a token or stops with a reason. Either outcome is written to receipts, so consent leaves a trail.
-          </desc>
+          <title id="consent-title">{d.title}</title>
+          <desc id="consent-desc">{d.desc}</desc>
 
           <defs>
             <marker id="consent-head" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
@@ -31,9 +26,10 @@ export function ConsentTrace({ className }: { className?: string }) {
             </marker>
           </defs>
 
-          {STEPS.map((s, i) => {
+          {d.steps.map((s, i) => {
             const y = 12 + i * 114
-            const edge = s.tone === 'accent' ? 'var(--color-amber)' : s.tone === 'proof' ? 'var(--color-proof)' : 'var(--color-brand)'
+            const tone = TONES[i] ?? 'muted'
+            const edge = tone === 'accent' ? 'var(--color-amber)' : tone === 'proof' ? 'var(--color-proof)' : 'var(--color-brand)'
             return (
               <g key={s.n}>
                 <rect x="16" y={y} width="688" height="92" rx="14" fill="var(--color-panel)" stroke="var(--color-line-strong)" strokeWidth="1.5" />
@@ -47,12 +43,12 @@ export function ConsentTrace({ className }: { className?: string }) {
                 <text x="104" y={y + 74} fill="var(--color-muted)" fontFamily={DIAGRAM_FONT} fontSize="30">
                   {s.body}
                 </text>
-                {i < STEPS.length - 1 && (
+                {i < d.steps.length - 1 && (
                   <path d={`M60 ${y + 92} V${y + 114}`} stroke="var(--color-line-strong)" strokeWidth="2" fill="none" markerEnd="url(#consent-head)" pathLength={1} style={drawStyle(drawn, i + 2, 500)} />
                 )}
-                {s.tone === 'accent' && (
+                {tone === 'accent' && (
                   <text x="676" y={y + 40} textAnchor="end" fill="var(--color-proof)" fontFamily={DIAGRAM_FONT} fontSize="34" style={fadeStyle(drawn, 5)}>
-                    allow
+                    {d.allow}
                   </text>
                 )}
               </g>
@@ -60,10 +56,7 @@ export function ConsentTrace({ className }: { className?: string }) {
           })}
         </svg>
       </div>
-      <figcaption className="mt-2.5 t-body-sm text-faint">
-        The consent gate and the receipts log, as the server runs them; the rules behind step 02 are listed beside this
-        figure in the six rules.
-      </figcaption>
+      <figcaption className="mt-2.5 t-body-sm text-faint">{d.caption}</figcaption>
     </figure>
   )
 }

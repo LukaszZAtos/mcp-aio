@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react'
 
 import type { HostConfig } from '../connect-types'
+import { useI18n } from '../i18n'
 import { cx } from '../lib/cx'
 
 type Props = {
@@ -11,17 +12,20 @@ type Props = {
 
 /* Six host tabs with arrow-key movement and a roving tab stop. */
 export function HostTabs({ hosts, activeId, onSelect }: Props) {
+  const { t } = useI18n()
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const onKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
     if (!d) return
     e.preventDefault()
     const next = (i + d + hosts.length) % hosts.length
-    onSelect(hosts[next].id)
+    const target = hosts[next]
+    if (!target) return
+    onSelect(target.id)
     refs.current[next]?.focus()
   }
   return (
-    <div role="tablist" aria-label="Choose an MCP host" className="mt-5 flex flex-wrap gap-1.5">
+    <div role="tablist" aria-label={t.connect.hosts.tablistAria} className="mt-5 flex flex-wrap gap-1.5">
       {hosts.map((h, i) => {
         const on = h.id === activeId
         return (

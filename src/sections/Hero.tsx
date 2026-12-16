@@ -4,8 +4,9 @@ import { ButtonLink } from '../components/Button'
 import { Container } from '../components/Container'
 import { StatText } from '../components/CountUp'
 import { Shot } from '../components/Shot'
-import { CONSOLE_SHOTS, HERO, NUMBERS } from '../content'
+import { CONSOLE_SHOTS } from '../content'
 import { FACTS } from '../facts'
+import { useI18n } from '../i18n'
 import { cx } from '../lib/cx'
 
 /*
@@ -16,36 +17,38 @@ import { cx } from '../lib/cx'
   a phone, so nothing may stand between it and the network.
 */
 export function Hero() {
+  const { t } = useI18n()
   const overview = CONSOLE_SHOTS[0]
+  const shot = overview ? t.shots[overview.key] : null
   return (
     <section className="band-page rhythm-tall" aria-labelledby="hero-title">
       <Container>
         <p className="t-mono col-span-12 flex flex-wrap items-center gap-x-3 gap-y-2 text-brand-text">
           <span aria-hidden className="h-px w-10 bg-brand" />
-          {HERO.eyebrow}
+          {t.hero.eyebrow}
           <span className="rounded-full border border-line-strong px-2 py-0.5 text-fg">v{FACTS.version}</span>
         </p>
 
         <h1 id="hero-title" className="t-display col-span-12 mt-8 max-w-[15ch] text-fg">
-          <span className="block">{HERO.titleOne}</span>
-          <span className="block text-brand-text">{HERO.titleTwo}</span>
+          <span className="block">{t.hero.titleOne}</span>
+          <span className="block text-brand-text">{t.hero.titleTwo}</span>
         </h1>
 
         <div className="col-span-12 mt-12 grid gap-12 lg:grid-cols-12 lg:gap-6">
           <div className="min-w-0 lg:col-span-5">
-            <p className="t-body max-w-[44ch] text-soft">{HERO.sub}</p>
+            <p className="t-body max-w-[44ch] text-soft">{t.hero.sub}</p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <ButtonLink href={HERO.primary.href} size="lg" iconRight={<ArrowRight aria-hidden className="size-4" />}>
-                {HERO.primary.label}
+              <ButtonLink href="#savings" size="lg" iconRight={<ArrowRight aria-hidden className="size-4" />}>
+                {t.hero.primaryLabel}
               </ButtonLink>
-              <ButtonLink href={HERO.secondary.href} variant="dark" size="lg">
-                {HERO.secondary.label}
+              <ButtonLink href="#tools" variant="dark" size="lg">
+                {t.hero.secondaryLabel}
               </ButtonLink>
             </div>
 
             <ul className="t-mono mt-8 grid gap-2 text-faint">
-              {HERO.notes.map((n) => (
+              {t.hero.notes.map((n) => (
                 <li key={n} className="flex items-center gap-3">
                   <span aria-hidden className="text-brand">
                     +
@@ -62,7 +65,7 @@ export function Hero() {
         </div>
 
         <dl className="col-span-12 mt-16 grid grid-cols-2 gap-x-6 gap-y-10 border-t border-line pt-10 sm:grid-cols-4">
-          {NUMBERS.map((n) => (
+          {t.hero.numbers.map((n) => (
             <div key={n.label} className="border-l border-line-strong pl-6">
               <dd className="t-h2 text-brand-text">
                 <StatText text={n.value} />
@@ -72,11 +75,11 @@ export function Hero() {
           ))}
         </dl>
 
-        {overview && (
+        {overview && shot && (
           <Shot
             file={overview.file}
-            alt={overview.alt}
-            caption={overview.caption}
+            alt={shot.alt}
+            caption={shot.caption}
             w={overview.w}
             h={overview.h}
             widths={[640, 1280]}
@@ -93,17 +96,18 @@ export function Hero() {
 }
 
 function Terminal() {
+  const { t } = useI18n()
   return (
     <div className="depth relative min-w-0 overflow-hidden rounded-card bg-page">
       <div className="flex items-center gap-2 border-b border-line px-5 py-3">
         <span aria-hidden className="round size-2.5 rounded-full bg-raised" />
         <span aria-hidden className="round size-2.5 rounded-full bg-raised" />
         <span aria-hidden className="round size-2.5 rounded-full bg-brand" />
-        <p className="t-mono ml-3 text-faint">{HERO.terminal.title}</p>
+        <p className="t-mono ml-3 text-faint">{t.hero.terminalTitle}</p>
         <span className="t-mono ml-auto text-brand-text">stdio</span>
       </div>
-      <pre tabIndex={0} aria-label="A sample MCP session" className="scrollbar-thin overflow-x-auto px-5 py-5 t-mono text-muted">
-        {HERO.terminal.lines.map((l, i) => (
+      <pre tabIndex={0} aria-label={t.hero.terminalAria} className="scrollbar-thin overflow-x-auto px-5 py-5 t-mono text-muted">
+        {t.hero.terminalLines.map((l, i) => (
           <div key={i} className={cx(l.tone === 'cmd' ? 'text-fg' : l.tone === 'call' ? 'text-brand-text' : 'text-faint')}>
             {l.text}
           </div>

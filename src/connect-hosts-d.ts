@@ -5,10 +5,9 @@ export const HOSTS_D: HostConfig[] = [
     id: 'gemini-cli',
     label: 'Gemini CLI',
     doc: 'gemini-cli.md',
-    note: 'Uses httpUrl for Streamable HTTP and an alias without underscores (mcp-aio, not mcp_aio). Gemini CLI expands $AENV_TOKEN.',
     options: [
       {
-        label: 'Config · .gemini/settings.json',
+        id: 'config',
         code: [
           '{',
           '  "mcpServers": {',

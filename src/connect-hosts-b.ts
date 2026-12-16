@@ -5,10 +5,9 @@ export const HOSTS_B: HostConfig[] = [
     id: 'codex',
     label: 'Codex',
     doc: 'codex.md',
-    note: 'Codex sends the variable named in bearer_token_env_var as Authorization: Bearer <value>.',
     options: [
       {
-        label: 'Config · ~/.codex/config.toml or .codex/config.toml',
+        id: 'config',
         code: [
           '[mcp_servers.mcp-aio]',
           'url = "https://mcp.zielu.uk/mcp?profile=gateway"',
@@ -21,10 +20,9 @@ export const HOSTS_B: HostConfig[] = [
     id: 'windsurf',
     label: 'Windsurf',
     doc: 'windsurf.md',
-    note: 'Uses serverUrl and headers. Windsurf interpolates ${env:AENV_TOKEN}; restart it after changing the variable.',
     options: [
       {
-        label: 'Config · mcp_config.json',
+        id: 'config',
         code: [
           '{',
           '  "mcpServers": {',

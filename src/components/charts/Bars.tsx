@@ -86,7 +86,19 @@ export function Bars({
   The glowing dots are not decoration: one dot is one suite. Six rows of
   fourteen, then the remaining dots that make the suite count.
 */
-export function SuiteMatrix({ count, titleId, className }: { count: number; titleId: string; className?: string }) {
+export function SuiteMatrix({
+  count,
+  titleId,
+  title,
+  desc,
+  className,
+}: {
+  count: number
+  titleId: string
+  title: string
+  desc: string
+  className?: string
+}) {
   const { ref, drawn } = useDraw<SVGSVGElement>(900)
   const cols = 14
   const rows = Math.ceil(count / cols)
@@ -95,8 +107,8 @@ export function SuiteMatrix({ count, titleId, className }: { count: number; titl
   return (
     <div className={cx('min-w-0', className)}>
       <svg ref={ref} role="img" aria-labelledby={`${titleId} ${titleId}-desc`} viewBox={`0 0 720 ${height}`} className="block h-auto w-full">
-        <title id={titleId}>{count} test suites, one dot each</title>
-        <desc id={`${titleId}-desc`}>{count} dots, one for each suite the repository runs on every push to main.</desc>
+        <title id={titleId}>{title}</title>
+        <desc id={`${titleId}-desc`}>{desc}</desc>
         {Array.from({ length: count }).map((_, i) => {
           const x = 22 + (i % cols) * 50
           const y = 22 + Math.floor(i / cols) * 44

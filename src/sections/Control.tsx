@@ -3,7 +3,7 @@ import { Check, Lock } from 'lucide-react'
 import { Container } from '../components/Container'
 import { ConsentTrace } from '../components/diagrams/ConsentTrace'
 import { SectionHeading } from '../components/SectionHeading'
-import { AGENTS, COORDINATION, SECURITY } from '../content'
+import { useI18n } from '../i18n'
 
 /*
   Layout: split-reverse. The call walks from request to receipt above; the
@@ -11,44 +11,45 @@ import { AGENTS, COORDINATION, SECURITY } from '../content'
   the right. Security and agent control share one subject: who may do what, and
   who can see it.
 */
-const HEAD = {
-  eyebrow: 'Control',
-  title: 'Keys and paths stay inside. Agents stay in view',
-  sub: 'Six rules around secrets, paths and consent, and one desk for the fleet.',
-}
+const AGENT_SCOPES = ['agents:read', 'agents:write', 'agents:command']
 
 export function Control() {
+  const { t } = useI18n()
+  const agents = t.agents
+  const coordination = t.coordination
+  const security = t.security
+  const control = t.control
   return (
     <section id="security" className="scroll-mt-24 band-page rhythm-tall" aria-labelledby="control-title">
       <span id="agents" className="sr-only" />
       <Container>
-        <SectionHeading id="control-title" eyebrow={HEAD.eyebrow} title={HEAD.title} sub={HEAD.sub} />
+        <SectionHeading id="control-title" eyebrow={control.heading.eyebrow} title={control.heading.title} sub={control.heading.sub} />
 
         <ConsentTrace className="col-span-12 mt-10" />
 
         <div className="col-span-12 mt-12 grid gap-x-12 gap-y-12 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
-            <h3 className="t-body font-semibold text-fg">{AGENTS.title}</h3>
-            <p className="mt-1 t-body-sm text-muted">{AGENTS.sub}</p>
+            <h3 className="t-body font-semibold text-fg">{agents.title}</h3>
+            <p className="mt-1 t-body-sm text-muted">{agents.sub}</p>
 
             <div className="mt-5 border-t border-line pt-4">
-              <p className="font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase text-faint">a command, end to end</p>
+              <p className="font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase text-faint">{control.commandFlowLabel}</p>
               <ol className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 t-mono text-muted">
-                {AGENTS.flow.map((step, i) => (
+                {control.flow.map((step, i) => (
                   <li key={step} className="flex items-center gap-2">
                     <span className="rounded-[6px] bg-raised px-2 py-0.5 ring-1 ring-inset ring-line">{step}</span>
-                    {i < AGENTS.flow.length - 1 && <span aria-hidden className="text-brand/60">→</span>}
+                    {i < control.flow.length - 1 && <span aria-hidden className="text-brand/60">→</span>}
                   </li>
                 ))}
-                <li className="ml-1 text-faint">consent gate first for a disable or a rotation</li>
+                <li className="ml-1 text-faint">{control.consentHint}</li>
               </ol>
             </div>
 
             <div className="mt-5 grid gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-2">
               <div>
-                <p className="font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase text-faint">the scopes it needs</p>
+                <p className="font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase text-faint">{control.scopesLabel}</p>
                 <ul className="mt-2 flex flex-wrap gap-1">
-                  {AGENTS.scopes.map((s) => (
+                  {AGENT_SCOPES.map((s) => (
                     <li key={s} className="rounded-[7px] bg-raised px-1.5 py-0.5 t-mono text-muted ring-1 ring-inset ring-line">
                       {s}
                     </li>
@@ -56,36 +57,36 @@ export function Control() {
                 </ul>
               </div>
               <div>
-                <p className="font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase text-faint">the proof run</p>
-                <p className="mt-2 t-body-sm leading-[1.4] text-muted">{AGENTS.proof.body}</p>
+                <p className="font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase text-faint">{control.proofLabel}</p>
+                <p className="mt-2 t-body-sm leading-[1.4] text-muted">{agents.proof.body}</p>
                 <a
-                  href={AGENTS.proof.href}
+                  href={agents.proof.href}
                   target="_blank"
                   rel="noreferrer"
                   className="mt-1.5 inline-block t-mono text-brand-text underline decoration-brand/40 underline-offset-4 hover:decoration-brand"
                 >
-                  {AGENTS.proof.label}
+                  {agents.proof.label}
                 </a>
               </div>
             </div>
 
             <details className="mt-5 border-t border-line pt-4">
-              <summary className="t-mono text-brand-text">The {AGENTS.tools.length} agent tools, by name</summary>
+              <summary className="t-mono text-brand-text">{control.toolsSummary(agents.tools.length)}</summary>
               <ul className="mt-3 grid gap-x-6 gap-y-0 sm:grid-cols-2">
-                {AGENTS.tools.map((t) => (
-                  <li key={t.name} className="border-t border-line py-1.5">
-                    <p className="t-mono text-muted">{t.name}</p>
-                    <p className="t-body-sm leading-[1.35] text-faint">{t.body}</p>
+                {agents.tools.map((tool) => (
+                  <li key={tool.name} className="border-t border-line py-1.5">
+                    <p className="t-mono text-muted">{tool.name}</p>
+                    <p className="t-body-sm leading-[1.35] text-faint">{tool.body}</p>
                   </li>
                 ))}
               </ul>
             </details>
 
             <div className="mt-8 border-t border-line pt-4">
-              <h3 className="t-body font-semibold text-fg">{COORDINATION.title}</h3>
-              <p className="mt-1 t-body-sm text-muted">{COORDINATION.sub}</p>
+              <h3 className="t-body font-semibold text-fg">{coordination.title}</h3>
+              <p className="mt-1 t-body-sm text-muted">{coordination.sub}</p>
               <ul className="mt-3 grid gap-2">
-                {COORDINATION.cards.map((c) => (
+                {coordination.cards.map((c) => (
                   <li key={c.title} className="flex items-start gap-2.5 t-body-sm leading-[1.45] text-soft">
                     <Check aria-hidden className="mt-1 size-3.5 shrink-0 text-proof" />
                     <span>
@@ -98,11 +99,11 @@ export function Control() {
           </div>
 
           <div className="min-w-0 lg:col-span-5">
-            <h3 className="t-body font-semibold text-fg">Six rules, each with a test</h3>
-            <p className="mt-1 t-body-sm text-muted">{SECURITY.sub}</p>
+            <h3 className="t-body font-semibold text-fg">{control.rulesTitle}</h3>
+            <p className="mt-1 t-body-sm text-muted">{security.sub}</p>
 
             <ul className="mt-5 grid">
-              {SECURITY.items.map((item) => (
+              {security.items.map((item) => (
                 <li key={item.title} className="flex gap-3 border-t border-line py-3">
                   <Lock aria-hidden className="mt-1 size-3.5 shrink-0 text-brand-text" />
                   <div>
@@ -114,21 +115,21 @@ export function Control() {
             </ul>
 
             <div className="mt-5 border-t border-line pt-4">
-              <p className="font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase text-faint">{SECURITY.guard.title}</p>
+              <p className="font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase text-faint">{security.guard.title}</p>
               <ul className="mt-2 flex flex-wrap gap-1">
-                {SECURITY.guard.items.map((g) => (
+                {security.guard.items.map((g) => (
                   <li key={g} className="rounded-[7px] bg-raised px-1.5 py-0.5 t-mono text-muted ring-1 ring-inset ring-line">
                     {g}
                   </li>
                 ))}
               </ul>
-              <p className="mt-2.5 t-body-sm leading-[1.4] text-faint">{SECURITY.guard.note}</p>
+              <p className="mt-2.5 t-body-sm leading-[1.4] text-faint">{security.guard.note}</p>
             </div>
 
             <details className="mt-5 border-t border-line pt-4">
-              <summary className="t-mono text-brand-text">Hardened, with a test for each fix</summary>
+              <summary className="t-mono text-brand-text">{control.hardenedSummary}</summary>
               <ul className="mt-2 grid gap-2">
-                {SECURITY.hardening.map((h) => (
+                {security.hardening.map((h) => (
                   <li key={h} className="t-body-sm leading-[1.4] text-muted">
                     {h}
                   </li>

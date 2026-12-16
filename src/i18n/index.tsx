@@ -1,0 +1,118 @@
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+
+import { en, type Copy } from './en'
+
+export type Lang = 'en' | 'de'
+
+type State = { lang: Lang; t: Copy }
+type ContextValue = State & { setLang: (lang: Lang) => void }
+
+const STORAGE_KEY = 'site.lang'
+const I18nContext = createContext<ContextValue | null>(null)
+
+const isLang = (value: string | null): value is Lang => value === 'en' || value === 'de'
+
+/* Query wins, then a saved choice, then the first supported browser language. */
+export function detectLang(): Lang {
+  const query = new URLSearchParams(window.location.search).get('lang')?.toLowerCase() ?? null
+  if (isLang(query)) return query
+
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY)
+    if (isLang(saved)) return saved
+  } catch {
+    /* Storage can be blocked; detection still works. */
+  }
+
+  const nav = navigator.languages?.length ? navigator.languages : [navigator.language]
+  for (const language of nav) {
+    const tag = language.toLowerCase()
+    if (tag.startsWith('de')) return 'de'
+    if (tag.startsWith('en')) return 'en'
+  }
+  return 'en'
+}
+
+async function load(lang: Lang): Promise<Copy> {
+  if (lang === 'de') return (await import('./de')).de
+  return en
+}
+
+function save(lang: Lang) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, lang)
+  } catch {
+    /* A blocked storage must not stop the switch. */
+  }
+}
+
+function syncUrl(lang: Lang) {
+  const url = new URL(window.location.href)
+  if (lang === 'en') url.searchParams.delete('lang')
+  else url.searchParams.set('lang', lang)
+  const next = `${url.pathname}${url.search}${url.hash}`
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+  if (next !== current) window.history.replaceState(window.history.state, '', next)
+}
+
+function setAttr(selector: string, attr: string, value: string) {
+  document.querySelector(selector)?.setAttribute(attr, value)
+}
+
+export function applyMeta(lang: Lang, t: Copy) {
+  document.documentElement.lang = lang
+  document.title = t.meta.title
+  setAttr('meta[name="description"]', 'content', t.meta.description)
+  setAttr('meta[property="og:locale"]', 'content', t.meta.locale)
+  setAttr('meta[property="og:title"]', 'content', t.meta.title)
+  setAttr('meta[property="og:description"]', 'content', t.meta.description)
+  setAttr('meta[property="og:image:alt"]', 'content', t.meta.imageAlt)
+  setAttr('meta[name="twitter:title"]', 'content', t.meta.title)
+  setAttr('meta[name="twitter:description"]', 'content', t.meta.description)
+  setAttr('meta[name="twitter:image:alt"]', 'content', t.meta.imageAlt)
+}
+
+/* Resolve the first language before React renders, so German never flashes English. */
+export async function bootstrap(): Promise<State> {
+  const detected = detectLang()
+  let lang = detected
+  let t: Copy = en
+  if (detected === 'de') {
+    try {
+      t = await load('de')
+    } catch {
+      lang = 'en'
+    }
+  }
+  applyMeta(lang, t)
+  return { lang, t }
+}
+
+export function I18nProvider({ initial, children }: { initial: State; children: ReactNode }) {
+  const [state, setState] = useState(initial)
+  const latest = useRef(initial.lang)
+
+  const setLang = (lang: Lang) => {
+    if (lang === latest.current) return
+    latest.current = lang
+    void load(lang)
+      .then((t) => {
+        if (latest.current !== lang) return
+        save(lang)
+        syncUrl(lang)
+        applyMeta(lang, t)
+        setState({ lang, t })
+      })
+      .catch(() => {
+        latest.current = state.lang
+      })
+  }
+
+  return <I18nContext.Provider value={{ ...state, setLang }}>{children}</I18nContext.Provider>
+}
+
+export function useI18n(): ContextValue {
+  const value = useContext(I18nContext)
+  if (!value) throw new Error('useI18n must be used inside I18nProvider')
+  return value
+}

@@ -1,4 +1,5 @@
-import { FACTS } from '../../facts'
+import { useI18n } from '../../i18n'
+import { RichText } from '../RichText'
 import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from './useDraw'
 
 /*
@@ -8,9 +9,18 @@ import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from 
   draws itself once when the figure reaches the viewport.
 */
 export function AgentLoop({ className }: { className?: string }) {
+  const { t } = useI18n()
+  const d = t.diagrams.loop
   const { ref, drawn } = useDraw<SVGSVGElement>(820)
 
   const node = (y: number, h: number) => ({ x: 70, y, w: 580, h })
+
+  const boxes = [
+    { key: 'model', ...node(16, 96), title: d.model, lines: [d.modelLine] },
+    { key: 'tools', ...node(172, 96), title: d.tools, lines: [d.toolsLine] },
+    { key: 'environment', ...node(328, 132), title: d.environment, lines: d.envLines },
+    { key: 'result', ...node(520, 96), title: d.result, lines: [d.resultLine] },
+  ]
 
   return (
     <figure className={className ?? 'min-w-0'}>
@@ -22,12 +32,8 @@ export function AgentLoop({ className }: { className?: string }) {
           viewBox="0 0 720 640"
           className="block h-auto w-full"
         >
-          <title id="loop-title">How the agent works, in one loop</title>
-          <desc id="loop-desc">
-            The model plans one call and sends it to the MCP server, which holds {FACTS.tools} tools in {FACTS.groups} groups. The server
-            reads and writes the environment — files, memory, skills, sandbox, hosting and sources. The capped,
-            traced result returns to the model and the next turn starts.
-          </desc>
+          <title id="loop-title">{d.title}</title>
+          <desc id="loop-desc">{d.desc}</desc>
 
           <defs>
             <marker id="loop-head" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
@@ -39,13 +45,8 @@ export function AgentLoop({ className }: { className?: string }) {
           </defs>
 
           {/* The four boxes. */}
-          {[
-            { ...node(16, 96), title: 'Model', lines: ['plans one call'] },
-            { ...node(172, 96), title: 'MCP tools', lines: [`${FACTS.tools} tools in ${FACTS.groups} groups`] },
-            { ...node(328, 132), title: 'Environment', lines: ['files, memory, skills,', 'sandbox, hosting, sources'] },
-            { ...node(520, 96), title: 'Result', lines: ['capped, traced, stored'] },
-          ].map((b) => (
-            <g key={b.title}>
+          {boxes.map((b) => (
+            <g key={b.key}>
               <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="14" fill="var(--color-panel)" stroke="var(--color-line-strong)" strokeWidth="1.5" />
               <rect x={b.x} y={b.y} width="5" height={b.h} rx="2.5" fill="var(--color-brand)" />
               <text x={b.x + 30} y={b.y + 42} fill="var(--color-fg)" fontFamily={DIAGRAM_TITLE_FONT} fontSize="34" fontWeight="500">
@@ -66,13 +67,13 @@ export function AgentLoop({ className }: { className?: string }) {
 
           {/* Notes in the gaps, so the arrow does not need a label. */}
           <text x={100} y={150} fill="var(--color-brand-text)" fontFamily={DIAGRAM_FONT} fontSize="30" style={fadeStyle(drawn, 1)}>
-            tools/call
+            {d.call}
           </text>
           <text x={100} y={306} fill="var(--color-brand-text)" fontFamily={DIAGRAM_FONT} fontSize="30" style={fadeStyle(drawn, 3)}>
-            reads and writes
+            {d.readWrite}
           </text>
           <text x={100} y={498} fill="var(--color-brand-text)" fontFamily={DIAGRAM_FONT} fontSize="30" style={fadeStyle(drawn, 5)}>
-            returns
+            {d.returns}
           </text>
 
           {/* Home again: the loop closes on the left. */}
@@ -96,13 +97,12 @@ export function AgentLoop({ className }: { className?: string }) {
             transform="rotate(-90 20 318)"
             style={fadeStyle(drawn, 7)}
           >
-            next turn
+            {d.nextTurn}
           </text>
         </svg>
       </div>
       <figcaption className="mt-2.5 t-body-sm text-faint">
-        One turn, drawn from the server&apos;s own flow: the model asks, the server acts inside the environment, the
-        answer comes back capped. Tools and groups from <span className="t-mono">src/facts.ts</span> at {FACTS.version}.
+        <RichText text={d.caption} codeClassName="t-mono" />
       </figcaption>
     </figure>
   )

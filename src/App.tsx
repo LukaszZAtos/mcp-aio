@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
-import { BRAND } from './content'
+import { useI18n } from './i18n'
 import { match, scrollToHash, useLocation } from './lib/router'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
@@ -9,22 +9,21 @@ import { Footer } from './sections/Footer'
 import { Nav } from './sections/Nav'
 
 /* The site is one product page: `/` plus the 404. Section links use hashes. */
-const routes: { path: string; title: string; render: () => ReactNode }[] = [
-  { path: '/', title: '', render: () => <Home /> },
-]
+const routes: { path: string; render: () => ReactNode }[] = [{ path: '/', render: () => <Home /> }]
 
 export function App() {
   const { path, hash } = useLocation()
+  const { t } = useI18n()
   const hit = routes.find((r) => match(r.path, path))
-  const title = hit ? hit.title : 'Page not found'
+  const title = hit ? t.meta.title : `${t.meta.notFoundTitle} | ${t.brand.name}`
 
   useEffect(() => {
-    document.title = title ? `${title} | ${BRAND.name}` : `${BRAND.name}: ${BRAND.tagline}`
+    document.title = title
   }, [title])
 
   /*
-    The canonical link and og:url follow the route. A 404 that claims to be `/`
-    is a lie to a crawler, and Lighthouse says so.
+    The canonical link and og:url follow the route, never the ?lang= query.
+    A 404 that claims to be `/` is a lie to a crawler, and Lighthouse says so.
   */
   useEffect(() => {
     const url = `${window.location.origin}${path === '/' ? '/' : path}`
@@ -45,7 +44,7 @@ export function App() {
   return (
     <>
       <a href="#main" className="sr-only z-50 rounded-lg bg-brand px-4 py-2 text-on-brand focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
-        Skip to content
+        {t.ui.skipToContent}
       </a>
       <Nav />
       <main id="main" tabIndex={-1} className="min-h-[60vh] focus:outline-none">
