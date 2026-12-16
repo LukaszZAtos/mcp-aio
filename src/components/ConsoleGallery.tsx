@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import galleryJson from '../console-gallery.generated.json'
-import { useI18n } from '../i18n'
+import { useI18n, type Lang } from '../i18n'
 import type { LazyCopy } from '../i18n/copy/lazy-en'
 import { cx } from '../lib/cx'
 
@@ -15,9 +14,9 @@ type GalleryOutput = {
 
 type GalleryShot = {
   id: string
+  lang: string
   theme: string
   route: string
-  lang: string
   version: string
   width: number
   height: number
@@ -27,7 +26,8 @@ type GalleryShot = {
   outputs: Record<string, GalleryOutput>
   sha256: string
   capturedAt: string
-  alt: { pl: string; en: string }
+  heading: string
+  alt: string
 }
 
 type GalleryData = {
@@ -41,7 +41,18 @@ type GalleryData = {
   shots: GalleryShot[]
 }
 
-const gallery = galleryJson as unknown as GalleryData
+/* One lazy JSON slice per site language. Vite emits one small chunk per
+   language, so a German page never downloads the Polish or Ukrainian
+   manifest. The paths are static imports on purpose: a missing language file
+   fails the build instead of falling back to another language. */
+const loaders: Record<Lang, () => Promise<{ default: GalleryData }>> = {
+  en: () => import('../console-gallery-data/gallery-en.json'),
+  de: () => import('../console-gallery-data/gallery-de.json'),
+  es: () => import('../console-gallery-data/gallery-es.json'),
+  fr: () => import('../console-gallery-data/gallery-fr.json'),
+  uk: () => import('../console-gallery-data/gallery-uk.json'),
+  pl: () => import('../console-gallery-data/gallery-pl.json'),
+}
 
 /* Small decorative palette chips so a theme can be recognised before its
    screenshot loads. Every chip is aria-hidden: the button text names the
@@ -59,35 +70,106 @@ const SWATCHES: Record<string, { bg: string; fg: string; accent: string }> = {
 
 type Props = { copy: LazyCopy['console']['gallery'] }
 
+const frameStyle = { aspectRatio: '2880 / 1800' }
+
 /*
-  One real capture at a time, selected by theme and route. All 24 pairs exist
-  as checksummed WebP files in the generated manifest; only the chosen image is
-  mounted, with width and height plus a fixed 16:10 frame so nothing jumps.
-  Theme and route buttons are native buttons in the tab order, and the visible
-  caption is an aria-live region so a change is announced as well as seen.
+  One real capture at a time, selected by the current site language, theme and
+  route. The page loads only its own language slice from console-gallery-data;
+  only the chosen image is mounted, with width and height plus a fixed 16:10
+  frame so nothing jumps. Theme and route buttons are native buttons in the
+  tab order, and the visible caption is an aria-live region so a change is
+  announced as well as seen. There is no language switch in the gallery and
+  no fallback to another language: a missing language or shot shows an error
+  panel, and check-images fails the build first.
 */
 export function ConsoleGallery({ copy }: Props) {
   const { lang, t } = useI18n()
-  const [theme, setTheme] = useState(gallery.themes[0] ?? 'phosphor')
-  const [route, setRoute] = useState(gallery.routes[0] ?? 'overview')
+  const [data, setData] = useState<GalleryData | null>(null)
   const [failed, setFailed] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [theme, setTheme] = useState('phosphor')
+  const [route, setRoute] = useState('overview')
 
-  const shot = gallery.shots.find((item) => item.theme === theme && item.route === route) ?? gallery.shots[0]
+  useEffect(() => {
+    let alive = true
+    setData(null)
+    setFailed(false)
+    setLoadFailed(false)
+    loaders[lang]()
+      .then((module) => {
+        if (!alive) return
+        const slice = module.default as unknown as GalleryData
+        if (!slice || slice.lang !== lang || !Array.isArray(slice.shots) || slice.shots.length === 0) {
+          setLoadFailed(true)
+          return
+        }
+        setTheme(slice.themes[0] ?? 'phosphor')
+        setRoute(slice.routes[0] ?? 'overview')
+        setData(slice)
+      })
+      .catch(() => {
+        if (alive) setLoadFailed(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [lang])
+
+  const activeData = data && data.lang === lang ? data : null
+  const shot = activeData?.shots.find((item) => item.lang === lang && item.theme === theme && item.route === route)
 
   useEffect(() => {
     setFailed(false)
   }, [shot?.id])
 
-  if (!shot) return null
+  if (!activeData) {
+    return (
+      <div className="grid min-w-0 gap-6 lg:grid-cols-12" data-gallery="console" aria-busy={!loadFailed}>
+        <div className="min-w-0 lg:col-span-3" />
+        <div className="min-w-0 lg:col-span-9">
+          {loadFailed ? (
+            <div
+              role="img"
+              aria-label={t.ui.screenshotFailed}
+              className="grid w-full place-items-center rounded-card-sm bg-page px-6 text-center t-mono text-faint ring-1 ring-inset ring-line-strong"
+              style={frameStyle}
+            >
+              <span>{t.ui.screenshotNotLoaded}</span>
+            </div>
+          ) : (
+            <div
+              className="w-full rounded-card-sm bg-page ring-1 ring-inset ring-line-strong"
+              style={frameStyle}
+              aria-hidden="true"
+            />
+          )}
+        </div>
+      </div>
+    )
+  }
 
+  if (!shot) {
+    return (
+      <div className="min-w-0 lg:col-span-9" data-gallery="console">
+        <div
+          role="img"
+          aria-label={t.ui.screenshotFailed}
+          className="grid w-full place-items-center rounded-card-sm bg-page px-6 text-center t-mono text-faint ring-1 ring-inset ring-line-strong"
+          style={frameStyle}
+        >
+          <span>{t.ui.screenshotNotLoaded}</span>
+        </div>
+      </div>
+    )
+  }
+
+  const themes = activeData.themes
+  const routes = activeData.routes
   const themeName = copy.themeNames[theme as keyof typeof copy.themeNames] ?? theme
   const routeName = copy.routeNames[route as keyof typeof copy.routeNames] ?? route
-  const routeDescription = copy.routeAlt[route as keyof typeof copy.routeAlt] ?? routeName
   const captureLang = shot.lang.toUpperCase()
   const version = shot.version
-  const alt =
-    lang === 'pl' ? shot.alt.pl : lang === 'en' ? shot.alt.en : copy.alt(themeName, routeDescription, version, captureLang)
-  const caption = copy.caption(themeName, routeName, version, captureLang)
+  const alt = shot.alt
   const large = shot.files['1280'] ?? shot.files[String(shot.widths[shot.widths.length - 1])]
   const srcSet = shot.widths
     .map((width) => `${shot.files[String(width)]} ${width}w`)
@@ -100,7 +182,7 @@ export function ConsoleGallery({ copy }: Props) {
         <div role="group" aria-label={copy.routesGroup}>
           <p className="t-mono text-[13px] tracking-[0.14em] uppercase text-faint">{copy.meta.route}</p>
           <div className="mt-2 flex flex-wrap gap-2 lg:grid lg:grid-cols-1">
-            {gallery.routes.map((id) => {
+            {routes.map((id) => {
               const active = id === route
               return (
                 <button
@@ -126,7 +208,7 @@ export function ConsoleGallery({ copy }: Props) {
         <div role="group" aria-label={copy.themesGroup} className="mt-5">
           <p className="t-mono text-[13px] tracking-[0.14em] uppercase text-faint">{copy.meta.theme}</p>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-            {gallery.themes.map((id) => {
+            {themes.map((id) => {
               const active = id === theme
               const swatch = SWATCHES[id] ?? SWATCHES.paper!
               return (
@@ -209,7 +291,7 @@ export function ConsoleGallery({ copy }: Props) {
             aria-atomic="true"
             className="mt-3"
           >
-            <p className="t-body-sm text-muted">{caption}</p>
+            <p className="t-body-sm text-muted">{copy.caption(themeName, routeName, version, captureLang)}</p>
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 t-mono text-[12px] text-faint">
               <li>
                 {copy.meta.theme}: <span className="text-fg">{themeName}</span>

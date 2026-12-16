@@ -67,23 +67,43 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   and caption live under `shots.overview` in the locale files, and
   `scripts/copy-images.mjs` keeps that one PNG.
 - Console gallery: `node scripts/capture-console-gallery.mjs` builds the console
-  client, starts `console/server.ts` locally in demo mode, signs in once and
+  client once, starts `console/server.ts` locally in demo mode, signs in once and
   captures all 8 themes × 3 routes (Przegląd, Koszty, Dziennik) at 1440×900 with
-  `deviceScaleFactor: 2` in Polish. The script writes WebP steps at 640 and 1280
-  into content-addressed folders `public/images/gallery/<sha256-prefix>/` and
-  regenerates `src/console-gallery.generated.json`, which records the console
-  version, capture language, paths, SHA-256 digests, sizes and PL/EN alt text.
-  `ConsoleGallery` imports that manifest only inside the lazy `Console` chunk,
-  keeps one fixed 16:10 frame with `loading="lazy"` and swaps the image in place
-  on a theme or route click; the caption is an `aria-live` region. Its six
-  language labels and caption templates live in `console.gallery` of
+  `deviceScaleFactor: 2` in all six console languages (`pl`, `en`, `de`, `es`,
+  `fr`, `uk`): 144 captures and 288 WebP files at 640 and 1280. Each shot checks
+  that the rendered console really uses that language: the `html lang`, the
+  localized navigation, route heading and table headers must match the console
+  locale catalogue. A missing language catalogue, a missing translation or a
+  failed shot stops the script with a non-zero exit before anything is written,
+  with no fallback to Polish. The script writes content-addressed files to
+  `public/images/gallery/<sha256-prefix>/<lang>-<theme>-<route>-<width>.webp`,
+  the canonical manifest `src/console-gallery.generated.json` (every entry has
+  `lang`, `theme`, `route`, source SHA-256, 640/1280 sizes and `alt` in its own
+  language) and one lazy slice per language
+  `src/console-gallery-data/gallery-<lang>.json`. `ConsoleGallery` imports only
+  the slice for the current site language; there is no language switch in the
+  gallery and no fallback to another language. Only the selected theme and
+  route image for that language is mounted, inside one fixed 16:10 frame, with
+  `loading="lazy"`; the caption is an `aria-live` region. Its six language
+  labels and caption templates live in `console.gallery` of
   `src/i18n/copy/lazy-*.ts`.
 - `scripts/check-images.mjs` runs at the end of `bun run build` and in
   `.github/workflows/site-images.yml`: it reads every `/images/...` literal in
-  `dist`, every `file:` in `src/content.ts` and every entry of
-  `src/console-gallery.generated.json`, then fails when a file is missing or a
-  gallery checksum, size, pair or alt text disagrees with the build. A missing
-  figure cannot reach a reader.
+  `dist`, every `file:` in `src/content.ts`, the canonical
+  `src/console-gallery.generated.json` and each
+  `src/console-gallery-data/gallery-*.json` slice, then fails when a language,
+  slice, file, checksum, size, capture pair or localized alt text is missing or
+  disagrees with the build. A missing figure or language cannot reach a reader.
+- `scripts/check-budget.mjs` measures the gallery as one page actually loads it,
+  not as the whole six-language catalogue. For each language it reports: the
+  initial gallery payload (selected 1280px image for the default theme and view
+  plus the `Console-*.js` chunk and that language's `gallery-<lang>-*.js`
+  slice; image bytes plus gzip JS, limit 150 kB); the largest 1280px image a
+  theme switch can request (limit 250 kB); and the lazy set of 24 shots × 2
+  widths (48 files per language; the original 1.8 MB limit, kept per language).
+  One page loads only its own language slice and selected image; the other five
+  languages and the 288-file catalogue are never charged to that page, and the
+  total catalogue is printed only as information.
 - Version drift: `bun run check:repo` compares `src/facts.ts` and
   `src/product.ts` with `console/package.json` and the registry, prints what
   moved and exits 0. `.github/workflows/site-version.yml` runs it on every push
@@ -92,10 +112,12 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `console/package.json` at build time when the repository is next to the site,
   and the footer shows both numbers.
 - Lighthouse: `lighthouserc.json` sets the budget (Performance 95,
-  Accessibility 100, Best practices 100, SEO 100) and
-  `.github/workflows/lighthouse.yml` runs it against the live URL on every push
-  to main and by hand. The site is deployed outside GitHub Actions, so the run
-  after a push measures the deployment that is live at that moment.
+  Accessibility 100, Best practices 100, SEO 100) for the home page, all six
+  language pages (`?lang=pl`, `de`, `es`, `fr`, `uk`) and the 404 page, three
+  runs per URL with median aggregation. `.github/workflows/lighthouse.yml` runs
+  it against the live URL on every push to main and by hand. The site is
+  deployed outside GitHub Actions, so the run after a push measures the
+  deployment that is live at that moment.
 - Sections: `src/sections/`. Page: `src/pages/Home.tsx`.
 - Shared components: `src/components/`.
 
