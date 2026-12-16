@@ -23,6 +23,10 @@ const MAX_ZERO_QUERIES = 30
 const MAX_RECENT = 50
 const MAX_CLASS_TOOLS = 30
 const MAX_TRANSITIONS = 400
+const MAX_FAILURE_PAIRS = 400
+
+export const FAILURE_KINDS = ['unknown_tool', 'invalid_arguments', 'missing_field', 'wrong_type'] as const
+export type FailureKind = (typeof FAILURE_KINDS)[number]
 
 export const DEFAULT_HINT_MIN_OBSERVATIONS = 5
 export const DEFAULT_HINT_LEAD_RATIO = 1.5
@@ -129,6 +133,18 @@ export interface ZeroQueryEntry {
   ts: string
 }
 
+export interface FailureCounterEntry {
+  count: number
+  hinted: number
+  lastSeen: string
+}
+
+export interface FailurePairEntry extends FailureCounterEntry {
+  kind: FailureKind
+  tool: string
+  queryClass: string | null
+}
+
 export interface UsageLearningState {
   version: 1
   updatedAt: string
@@ -147,6 +163,12 @@ export interface UsageLearningState {
   hintStats: HintStatsEntry
   callsTotal: number
   queriesTotal: number
+  /** R69: all failed calls ever (never pruned); the per-pair rows follow the TTL. */
+  failureTotal: number
+  failureHintedTotal: number
+  failureByKind: Record<string, FailureCounterEntry>
+  failureByTool: Record<string, FailureCounterEntry>
+  failurePairs: Record<string, FailurePairEntry>
 }
 
 export interface UsageRankingProvider {
@@ -216,6 +238,29 @@ export interface UsageLearningReport {
       estimatedStepsSaved: number
     }
   }
+  failures: {
+    total: number
+    inTtl: number
+    withHint: number
+    withHintTotal: number
+    byKind: Record<FailureKind, number>
+    byTool: Array<{ tool: string; count: number; hinted: number; lastSeen: string }>
+    pairs: Array<{
+      kind: FailureKind
+      tool: string
+      queryClass: string | null
+      count: number
+      hinted: number
+      lastSeen: string
+    }>
+    example: {
+      kind: FailureKind
+      tool: string
+      queryClass: string | null
+      count: number
+      description: string
+    } | null
+  }
 }
 
 function emptyState(settings: UsageLearningSettings, now: number): UsageLearningState {
@@ -237,6 +282,11 @@ function emptyState(settings: UsageLearningSettings, now: number): UsageLearning
     hintStats: { shown: 0, followed: 0, missed: 0, expired: 0, updatedAt: new Date(now).toISOString() },
     callsTotal: 0,
     queriesTotal: 0,
+    failureTotal: 0,
+    failureHintedTotal: 0,
+    failureByKind: {},
+    failureByTool: {},
+    failurePairs: {},
   }
 }
 
@@ -435,6 +485,36 @@ export class UsageLearningStore {
           expired: Number(rawHints.expired) || 0,
           updatedAt: typeof rawHints.updatedAt === 'string' ? rawHints.updatedAt : this.iso(this.now()),
         }
+        const failureByKind: Record<string, FailureCounterEntry> = {}
+        const loadCounters = (source: unknown, target: Record<string, FailureCounterEntry>) => {
+          if (!isRecord(source)) return
+          for (const [key, item] of Object.entries(source)) {
+            if (!isRecord(item)) continue
+            target[key] = {
+              count: Number(item.count) || 0,
+              hinted: Number(item.hinted) || 0,
+              lastSeen: typeof item.lastSeen === 'string' ? item.lastSeen : this.iso(this.now()),
+            }
+          }
+        }
+        loadCounters(parsed.failureByKind, failureByKind)
+        const failureByTool: Record<string, FailureCounterEntry> = {}
+        loadCounters(parsed.failureByTool, failureByTool)
+        const failurePairs: Record<string, FailurePairEntry> = {}
+        if (isRecord(parsed.failurePairs)) {
+          for (const [key, item] of Object.entries(parsed.failurePairs)) {
+            if (!isRecord(item) || typeof item.kind !== 'string' || typeof item.tool !== 'string') continue
+            if (!(FAILURE_KINDS as readonly string[]).includes(item.kind)) continue
+            failurePairs[key] = {
+              kind: item.kind as FailureKind,
+              tool: item.tool,
+              queryClass: typeof item.queryClass === 'string' ? item.queryClass : null,
+              count: Number(item.count) || 0,
+              hinted: Number(item.hinted) || 0,
+              lastSeen: typeof item.lastSeen === 'string' ? item.lastSeen : this.iso(this.now()),
+            }
+          }
+        }
         this.state = {
           version: 1,
           updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : this.iso(this.now()),
@@ -453,6 +533,11 @@ export class UsageLearningStore {
           hintStats,
           callsTotal: Number(parsed.callsTotal) || 0,
           queriesTotal: Number(parsed.queriesTotal) || 0,
+          failureTotal: Number(parsed.failureTotal) || 0,
+          failureHintedTotal: Number(parsed.failureHintedTotal) || 0,
+          failureByKind,
+          failureByTool,
+          failurePairs,
         }
         this.pruneExpired(this.now())
         this.enforceLimits()
@@ -460,6 +545,53 @@ export class UsageLearningStore {
     } catch {
       // No file or a damaged file: start empty. Usage data is advisory.
     }
+  }
+
+  /**
+   * R69: record one failed call by kind and target. No argument text and no
+   * user value is stored: `tool` is the tool name (or `tool_search`), and
+   * `queryClass` is the R54 keyword class, never the raw query.
+   */
+  recordFailure(input: {
+    kind: FailureKind
+    tool: string
+    queryClass?: string | null
+    hinted?: boolean
+    now?: number
+  }): void {
+    if (!this.settings.enabled) return
+    if (!(FAILURE_KINDS as readonly string[]).includes(input.kind)) return
+    const tool = sanitizeFailureLabel(input.tool) || 'unknown'
+    const queryClass = input.tool === 'tool_search' && input.queryClass ? truncate(input.queryClass, 80) : null
+    const now = input.now ?? this.now()
+    this.pruneExpired(now)
+    const ts = this.iso(now)
+    const bump = (target: Record<string, FailureCounterEntry>, key: string) => {
+      const current = target[key] ?? { count: 0, hinted: 0, lastSeen: ts }
+      current.count += 1
+      if (input.hinted) current.hinted += 1
+      current.lastSeen = ts
+      target[key] = current
+    }
+    bump(this.state.failureByKind, input.kind)
+    bump(this.state.failureByTool, tool)
+    const pairKey = `${input.kind}|${tool}|${queryClass ?? ''}`
+    const pair = this.state.failurePairs[pairKey] ?? {
+      kind: input.kind,
+      tool,
+      queryClass,
+      count: 0,
+      hinted: 0,
+      lastSeen: ts,
+    }
+    pair.count += 1
+    if (input.hinted) pair.hinted += 1
+    pair.lastSeen = ts
+    this.state.failurePairs[pairKey] = pair
+    this.state.failureTotal += 1
+    if (input.hinted) this.state.failureHintedTotal += 1
+    this.enforceLimits()
+    this.touch()
   }
 
   /** Record one tool call. Meta gateway tools are counted but never resolve a search. */
@@ -715,6 +847,15 @@ export class UsageLearningStore {
     if (!fresh(this.state.hintStats.updatedAt)) {
       this.state.hintStats = { shown: 0, followed: 0, missed: 0, expired: 0, updatedAt: this.iso(now) }
     }
+    for (const [key, entry] of Object.entries(this.state.failureByKind)) {
+      if (!fresh(entry.lastSeen)) delete this.state.failureByKind[key]
+    }
+    for (const [key, entry] of Object.entries(this.state.failureByTool)) {
+      if (!fresh(entry.lastSeen)) delete this.state.failureByTool[key]
+    }
+    for (const [key, entry] of Object.entries(this.state.failurePairs)) {
+      if (!fresh(entry.lastSeen)) delete this.state.failurePairs[key]
+    }
     if (this.pendingHint && now - this.pendingHint.ts > this.taskGapMs) {
       this.state.hintStats.expired += 1
       this.state.hintStats.updatedAt = this.iso(now)
@@ -761,6 +902,20 @@ export class UsageLearningStore {
         })
         .slice(MAX_TRANSITIONS)
         .forEach(([key]) => delete this.state.transitions[key])
+    }
+    const failurePairEntries = Object.entries(this.state.failurePairs)
+    if (failurePairEntries.length > MAX_FAILURE_PAIRS) {
+      failurePairEntries
+        .sort((a, b) => b[1].count - a[1].count || b[1].lastSeen.localeCompare(a[1].lastSeen))
+        .slice(MAX_FAILURE_PAIRS)
+        .forEach(([key]) => delete this.state.failurePairs[key])
+    }
+    const failureToolEntries = Object.entries(this.state.failureByTool)
+    if (failureToolEntries.length > MAX_TOOLS) {
+      failureToolEntries
+        .sort((a, b) => b[1].count - a[1].count || b[1].lastSeen.localeCompare(a[1].lastSeen))
+        .slice(MAX_TOOLS)
+        .forEach(([key]) => delete this.state.failureByTool[key])
     }
   }
 
@@ -884,6 +1039,54 @@ export class UsageLearningStore {
         decayHalfLifeMs: this.settings.decayHalfLifeMs,
       },
       transitions: this.transitionReport(limit, now),
+      failures: this.failureReport(limit),
+    }
+  }
+
+  private failureReport(limit: number): UsageLearningReport['failures'] {
+    const byKind = Object.fromEntries(FAILURE_KINDS.map((kind) => [kind, 0])) as Record<FailureKind, number>
+    for (const kind of FAILURE_KINDS) byKind[kind] = this.state.failureByKind[kind]?.count ?? 0
+    const pairs = Object.values(this.state.failurePairs)
+      .filter((entry) => entry.count > 0)
+      .sort(
+        (a, b) =>
+          b.count - a.count ||
+          b.hinted - a.hinted ||
+          b.lastSeen.localeCompare(a.lastSeen) ||
+          a.tool.localeCompare(b.tool) ||
+          a.kind.localeCompare(b.kind),
+      )
+    const inTtl = pairs.reduce((sum, entry) => sum + entry.count, 0)
+    const withHint = pairs.reduce((sum, entry) => sum + entry.hinted, 0)
+    const topPair = pairs[0]
+    const byTool = Object.entries(this.state.failureByTool)
+      .map(([tool, entry]) => ({ tool, count: entry.count, hinted: entry.hinted, lastSeen: entry.lastSeen }))
+      .sort((a, b) => b.count - a.count || b.lastSeen.localeCompare(a.lastSeen) || a.tool.localeCompare(b.tool))
+      .slice(0, limit)
+    return {
+      total: this.state.failureTotal,
+      inTtl,
+      withHint,
+      withHintTotal: this.state.failureHintedTotal,
+      byKind,
+      byTool,
+      pairs: pairs.slice(0, limit).map((entry) => ({
+        kind: entry.kind,
+        tool: entry.tool,
+        queryClass: entry.queryClass,
+        count: entry.count,
+        hinted: entry.hinted,
+        lastSeen: entry.lastSeen,
+      })),
+      example: topPair
+        ? {
+            kind: topPair.kind,
+            tool: topPair.tool,
+            queryClass: topPair.queryClass,
+            count: topPair.count,
+            description: failureDescription(topPair.kind),
+          }
+        : null,
     }
   }
 
@@ -973,13 +1176,23 @@ export class UsageLearningStore {
       if (transitionEntries.length > 0) {
         this.state.transitions = Object.fromEntries(transitionEntries.slice(0, Math.floor(transitionEntries.length / 2)))
       }
+      const failurePairs = Object.entries(this.state.failurePairs).sort((a, b) => b[1].count - a[1].count)
+      if (failurePairs.length > 0) {
+        this.state.failurePairs = Object.fromEntries(failurePairs.slice(0, Math.floor(failurePairs.length / 2)))
+      }
+      const failureTools = Object.entries(this.state.failureByTool).sort((a, b) => b[1].count - a[1].count)
+      if (failureTools.length > 0) {
+        this.state.failureByTool = Object.fromEntries(failureTools.slice(0, Math.floor(failureTools.length / 2)))
+      }
       if (
         keepTools === 0 &&
         keepQueries === 0 &&
         this.state.zeroQueries.length === 0 &&
         this.state.recentQueries.length === 0 &&
         this.state.pending.length === 0 &&
-        Object.keys(this.state.transitions).length === 0
+        Object.keys(this.state.transitions).length === 0 &&
+        Object.keys(this.state.failurePairs).length === 0 &&
+        Object.keys(this.state.failureByTool).length === 0
       )
         break
       raw = JSON.stringify(this.state)
@@ -1023,6 +1236,28 @@ export class UsageLearningStore {
   async close(): Promise<void> {
     await this.flush()
     this.closed = true
+  }
+}
+
+function sanitizeFailureLabel(value: string): string {
+  const clean = String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_.:-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  return clean.slice(0, 64)
+}
+
+function failureDescription(kind: FailureKind): string {
+  switch (kind) {
+    case 'unknown_tool':
+      return 'The agent called a tool name that is not in the catalog or is blocked; when the name is close, the error suggests up to 2 catalog tools.'
+    case 'missing_field':
+      return 'The agent left out a required argument; the error names the field and its expected type.'
+    case 'wrong_type':
+      return 'The agent sent a value of the wrong type; the error names the field and the expected type.'
+    default:
+      return 'The tool arguments failed schema validation; the error lists the fields to fix.'
   }
 }
 

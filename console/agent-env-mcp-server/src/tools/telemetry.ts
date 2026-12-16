@@ -263,7 +263,7 @@ export function registerTraceTools(
     {
       title: 'Show where tokens are wasted and what the server learned',
       description:
-        'Read-only report from local usage learning in AGENT_ENV_HOME: the most expensive tools by result tokens, tool_search queries with zero hits, tools never called, per-tool calls/errors/average result tokens/last use, search outcomes, top tool transitions with hint follow stats, estimated steps saved, ranking weight and pinned tools. No data leaves this machine; AGENT_ENV_USAGE_LEARNING=0 turns learning off.',
+        'Read-only report from local usage learning in AGENT_ENV_HOME: the most expensive tools by result tokens, tool_search queries with zero hits, tools never called, per-tool calls/errors/average result tokens/last use, search outcomes, top tool transitions with hint follow stats, estimated steps saved, failed calls (unknown tool, validation, missing field, wrong type) by tool and kind with top pairs and one English example, ranking weight and pinned tools. No data leaves this machine; AGENT_ENV_USAGE_LEARNING=0 turns learning off.',
       inputSchema: z.object({
         limit: z.number().int().min(1).max(50).optional().default(10),
       }),

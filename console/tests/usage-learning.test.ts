@@ -213,6 +213,62 @@ async function testStore(): Promise<void> {
   console.log('PASS store counters, outcomes, decay, TTL, byte cap and off switch')
 }
 
+async function testFailureLearning(): Promise<void> {
+  const dir = join('/tmp', `usage-learning-failures-${Date.now()}`)
+  await mkdir(dir, { recursive: true })
+  let now = Date.parse('2026-12-16T12:00:00.000Z')
+  const store = new UsageLearningStore(join(dir, 'failures.json'), baseSettings(), { now: () => now })
+  await store.init()
+  store.recordFailure({ kind: 'unknown_tool', tool: 'memory_st', hinted: true })
+  store.recordFailure({ kind: 'missing_field', tool: 'memory_get', hinted: true })
+  store.recordFailure({ kind: 'wrong_type', tool: 'memory_get', hinted: true })
+  store.recordFailure({ kind: 'missing_field', tool: 'tool_search', queryClass: 'memory', hinted: true })
+  store.recordFailure({ kind: 'unknown_tool', tool: 'weather_report_xyz', hinted: false })
+  const report = store.report()
+  assert.equal(report.failures.total, 5, 'all failures must be counted')
+  assert.equal(report.failures.inTtl, 5, 'fresh failures must be in the TTL window')
+  assert.equal(report.failures.withHint, 4, 'withHint counts only failures that got a correction hint')
+  assert.equal(report.failures.byKind.unknown_tool, 2, 'unknown tool failures must be counted by kind')
+  assert.equal(report.failures.byKind.missing_field, 2, 'missing field failures must be counted by kind')
+  assert.equal(report.failures.byKind.wrong_type, 1, 'wrong type failures must be counted by kind')
+  assert.equal(report.failures.byKind.invalid_arguments, 0, 'generic validation errors must be counted by kind')
+  assert.ok(report.failures.byTool.some((row) => row.tool === 'memory_get' && row.count === 2), 'per-tool counters must be reported')
+  assert.ok(
+    report.failures.pairs.some(
+      (row) => row.kind === 'missing_field' && row.tool === 'tool_search' && row.queryClass === 'memory' && row.count === 1,
+    ),
+    'tool_search failures must carry the keyword class, never the raw query',
+  )
+  assert.ok(report.failures.example && report.failures.example.kind && report.failures.example.description.length > 20, 'top failure needs an English description')
+  const raw = JSON.stringify(store.snapshot())
+  assert.equal(raw.includes('weather report'), false, 'raw user text must not be stored')
+
+  // TTL: pair counters expire, the total stays as an all-time counter.
+  now += 31 * 24 * 3600_000
+  const expired = store.report()
+  assert.equal(expired.failures.total, 5, 'all-time total must stay after the TTL')
+  assert.equal(expired.failures.inTtl, 0, 'in-TTL failures must expire')
+  assert.equal(expired.failures.withHint, 0, 'in-TTL hint count must expire')
+  assert.equal(expired.failures.example, null, 'no example after all rows expire')
+
+  // Off switch and persistence.
+  const disabled = new UsageLearningStore(join(dir, 'disabled.json'), baseSettings({ enabled: false }), { now: () => now })
+  await disabled.init()
+  disabled.recordFailure({ kind: 'unknown_tool', tool: 'memory_st', hinted: true })
+  assert.equal(disabled.report().failures.total, 0, 'disabled store must not count failures')
+
+  now = Date.parse('2026-12-16T12:00:00.000Z')
+  const reloaded = new UsageLearningStore(join(dir, 'failures.json'), baseSettings(), { now: () => now })
+  store.recordFailure({ kind: 'wrong_type', tool: 'memory_set', hinted: true })
+  await store.flush()
+  await reloaded.init()
+  const fromFile = reloaded.report()
+  assert.equal(fromFile.failures.total, 6, 'reloaded store must keep failure totals')
+  assert.equal(fromFile.failures.pairs.some((row) => row.tool === 'memory_set' && row.kind === 'wrong_type'), true, 'reloaded store must keep failure pairs')
+  await rm(dir, { recursive: true, force: true })
+  console.log('PASS failure counter store: kinds, pairs, tool_search query class, TTL, off switch and reload')
+}
+
 async function testNextStepHints(): Promise<void> {
   const dir = join('/tmp', `usage-learning-hints-${Date.now()}`)
   await mkdir(dir, { recursive: true })
@@ -486,6 +542,29 @@ async function testServerWiring(): Promise<void> {
     assert.ok(report.json.transitions && Array.isArray(report.json.transitions.pairs), 'report must expose transitions')
     assert.equal(typeof report.json.transitions.hint.estimatedStepsSaved, 'number', 'report must expose estimated saved steps')
 
+    // R69: errors with hints and failure counters. Run after the never-used
+    // check so failed memory_get calls do not make memory_get look used.
+    const unknownClose = await call('gateway', 'tool_dispatch', { tool: 'memory_st', args: {} })
+    assert.equal(unknownClose.isError, true)
+    assert.match(String(unknownClose.json.hint), /closest allowed tools are: memory_(get|set)/)
+    const closeNames = String(unknownClose.json.hint).match(/memory_[a-z_]+/g) ?? []
+    assert.ok(closeNames.length >= 1 && closeNames.length <= 2, `at most 2 close names, got ${closeNames.join(', ')}`)
+    const unknownFar = await call('gateway', 'tool_dispatch', { tool: 'weather_report_xyz', args: {} })
+    assert.equal(unknownFar.isError, true)
+    assert.doesNotMatch(String(unknownFar.json.hint), /closest allowed tools are:/)
+    const missingField = await call('full', 'memory_get', {})
+    assert.equal(missingField.isError, true)
+    assert.match(String(missingField.json.hint), /Try: key: string\./)
+    const wrongType = await call('full', 'memory_get', { key: 42 })
+    assert.equal(wrongType.isError, true)
+    assert.match(String(wrongType.json.hint), /Try: key: string\./)
+    const wrongField = await call('full', 'memory_set', { ky: 'x', value: 'y' })
+    assert.equal(wrongField.isError, true)
+    assert.match(String(wrongField.json.hint), /Try: key: string\./)
+    const searchWrongType = await call('gateway', 'tool_search', { query: 'memory note', limit: 'many' })
+    assert.equal(searchWrongType.isError, true)
+    assert.match(String(searchWrongType.json.hint), /Try: limit: number\./)
+
     // R63: five successful memory_list -> task_list pairs make a hint on the next result.
     for (let i = 0; i < 5; i += 1) {
       const first = await call('full', 'memory_list', {})
@@ -509,6 +588,18 @@ async function testServerWiring(): Promise<void> {
     assert.ok(withHints.json.transitions.hint.shown >= 1, 'report must count shown hints')
     assert.ok(withHints.json.transitions.hint.followed >= 1, 'report must count followed hints')
     assert.ok(withHints.json.transitions.hint.estimatedStepsSaved >= 1, 'report must estimate saved steps')
+    assert.equal(withHints.json.failures.total, 6, 'report must count all failed calls')
+    assert.equal(withHints.json.failures.withHint, 5, 'report must count failures that got a hint')
+    assert.equal(withHints.json.failures.byKind.unknown_tool, 2, 'report must count unknown tool failures')
+    assert.equal(withHints.json.failures.byKind.missing_field, 2, 'report must count missing field failures')
+    assert.equal(withHints.json.failures.byKind.wrong_type, 2, 'report must count wrong type failures')
+    assert.ok(
+      withHints.json.failures.pairs.some(
+        (row: { tool: string; kind: string }) => row.tool === 'tool_search' && row.kind === 'wrong_type',
+      ),
+      'report must list the tool_search validation pair',
+    )
+    assert.ok(withHints.json.failures.example?.description, 'report must include one English failure example')
 
     const api = await fetch(`${base}/api/usage-learning?limit=5`, { headers: { Authorization: `Bearer ${token}` } })
     assert.equal(api.status, 200, 'GET /api/usage-learning must answer 200')
@@ -535,6 +626,7 @@ async function testServerWiring(): Promise<void> {
 
 async function main(): Promise<void> {
   await testStore()
+  await testFailureLearning()
   await testNextStepHints()
   await testPinnedRanking()
   await testServerWiring()

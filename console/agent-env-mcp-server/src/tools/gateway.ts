@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { editDistance, nearestToolNames } from '../lib/tool-name-match.js'
 import type { SecretStore } from '../store/secrets.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 import type { RegisteredToolCatalogEntry } from './sources.js'
@@ -115,14 +116,17 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           .listDispatchableCatalog()
           .map((entry) => entry.name)
           .filter((name) => name !== 'tool_dispatch' && name !== 'code_mode_exec')
-        const scored = names
-          .map((name) => ({ name, distance: editDistance(targetName, name) }))
-          .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name))
-          .slice(0, 3)
-          .map((item) => item.name)
+        // R69: at most 2 close names, and only when the name is really close
+        // so a no-tool request does not get a misleading tool suggestion.
+        const scored = nearestToolNames(targetName, names, 2)
         const hint = scored.length
-          ? `Use tool_search to find the exact name, e.g. the closest allowed tools are: ${scored.join(', ')}. Check the profile and the Token Policy Ceiling if the tool exists but is blocked.`
-          : 'Use tool_search to list the tools allowed for the current session and token.'
+          ? `Use tool_search to find the exact name. The closest allowed tools are: ${scored.join(', ')}. Check the profile and the Token Policy Ceiling if the tool exists but is blocked.`
+          : 'Use tool_search to list the tools allowed for the current session and token. Check the profile and the Token Policy Ceiling if the tool exists but is blocked.'
+        deps.usage?.recordFailure({
+          kind: 'unknown_tool',
+          tool: targetName,
+          hinted: scored.length > 0,
+        })
         return fail(`Tool "${targetName}" is unknown, unavailable or blocked by the profile / Token Policy Ceiling.`, hint)
       }
       try {
@@ -443,20 +447,4 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
       }
     },
   )
-}
-
-function editDistance(a: string, b: string): number {
-  if (a === b) return 0
-  if (!a.length) return b.length
-  if (!b.length) return a.length
-  let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
-  for (let i = 1; i <= a.length; i += 1) {
-    const current = [i]
-    for (let j = 1; j <= b.length; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      current[j] = Math.min(current[j - 1]! + 1, previous[j]! + 1, previous[j - 1]! + cost)
-    }
-    previous = current
-  }
-  return previous[b.length]!
 }

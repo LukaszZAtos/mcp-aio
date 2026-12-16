@@ -1,9 +1,10 @@
-# Local usage learning (R54, R63)
+# Local usage learning (R54, R63, R69)
 
 The console MCP server learns from its own use and reports where tokens are
 wasted. Everything stays local in `AGENT_ENV_HOME`: nothing is sent to an
 external service. R54 counts calls, search outcomes and a ranking bonus; R63 adds
-tool-to-tool transitions and small next-step hints.
+tool-to-tool transitions and small next-step hints; R69 counts failed calls and
+adds short corrections for unknown names and invalid arguments.
 
 ## Counting
 
@@ -83,6 +84,51 @@ first result had to keep `tools/list` and `tool_search` ranking unchanged. The
 field costs about 16 tokens per hinted result (measured in the proof below); `AGENT_ENV_USAGE_HINTS=0` keeps counters, transitions and the report but
 stops attaching hints.
 
+## Learning from failed calls (R69)
+
+The server helps fix the first failed call, without changing `tool_search` or
+the ranking.
+
+**Unknown tool name.** When `tool_dispatch` receives a name that is unknown,
+unavailable or blocked, it returns at most 2 catalog names that are close by
+edit distance. The distance is Damerau-Levenshtein, and the limit is
+`max(1, min(3, floor(longest_name_length * 0.25)))`. A far name or a no-tool
+request gets no name suggestion, so the hint does not point to a wrong tool.
+The error still says to use `tool_search` and to check the profile or the Token
+Policy Ceiling.
+
+**Invalid arguments.** A validation error lists the fields to fix, the required
+and missing fields, and the expected type from the schema. For a missing field,
+a wrong type, or an unknown field that is close to a schema field, the hint gets
+one short sentence: `Try: field_name: <type>.` The sentence names only schema
+fields and types, never a caller value.
+
+**Failure counters.** Failed calls are counted in the same
+`$AGENT_ENV_HOME/usage-learning.json` file with the same 30-day TTL, 256 KB cap
+and `AGENT_ENV_USAGE_LEARNING=0` off switch. Each failed call has one kind:
+`unknown_tool`, `invalid_arguments`, `missing_field` or `wrong_type`, and a pair
+of that kind with the tool name (or `tool_search` plus its keyword query class
+for a `tool_search` error). No argument text, no raw query and no user value is
+stored. The store keeps counters per kind (`failureByKind`), per tool
+(`failureByTool`) and per pair (`failurePairs`), plus all-time totals
+(`failureTotal`, `failureHintedTotal`). Pair rows follow the TTL; the all-time
+totals do not expire.
+
+**Report.** `usage_learning_report` and `GET /api/usage-learning` include a
+`failures` section:
+
+- `total` - all failed calls ever counted.
+- `inTtl` - failed calls whose pair row is inside the 30-day TTL.
+- `withHint` - failures in the TTL that got a correction hint; `withHintTotal`
+  is the all-time count.
+- `byKind` - counts for `unknown_tool`, `invalid_arguments`, `missing_field`
+  and `wrong_type`.
+- `byTool` - counters per tool (top `limit` rows, with counts and hint counts).
+- `pairs` - top pairs `{ kind, tool, queryClass, count, hinted, lastSeen }`.
+- `example` - the most frequent pair with a short English `description`.
+
+The report has no user names, no raw arguments and no raw queries.
+
 ## Where tokens are wasted
 
 The read-only tool `usage_learning_report` (group `traces`, profile `ops` and
@@ -147,6 +193,24 @@ state for that ranking check, because R63 adds no ranking input (R54 proved the
 ranking bonus separately). Details are in
 [proof-agent-ux/next-step.md](proof-agent-ux/next-step.md) and
 `proof-agent-ux/next-step.json`.
+
+## R69 failure-learning proof
+
+The R69 simulation (`scripts/failure-learning-sim.mts`) runs 200 tasks in a
+temporary `AGENT_ENV_HOME`: 50 unknown tool-name typos, 50 missing required
+fields, 50 wrong field names (a close typo that leaves a required field missing)
+and 50 wrong value types. Both runs use the same seeded guess model (50% correct
+when no helpful hint exists). Failed calls fall from 297 to 200 (-97, 32.7%),
+including the 200 injected first failures. Total task tokens fall from 95314 to
+43809: hint overhead is 3009 tokens and the net saving is 51505 tokens (54.0%).
+Model step time falls from 215060 ms to 120000 ms (-95060 ms, 44.2%), average
+1075 ms -> 600 ms per task. Hints are shown on all 200 tasks: 200 helpful, 0
+misleading, 0 missed. 40 consumer no-tool requests get 0 false tool-name
+suggestions, so the misleading share is 0.0%, below the 10% rule. Control1-control10,
+the hard set and the scale benchmark match the R63 proof values with no drop.
+Details are in
+[proof-agent-ux/failure-learning.md](proof-agent-ux/failure-learning.md) and
+`proof-agent-ux/failure-learning.json`.
 
 ## Console route
 

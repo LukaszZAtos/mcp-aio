@@ -24,6 +24,8 @@ import {
 } from './lib/tool-metadata.js'
 import { MESSAGES } from './lib/messages.js'
 import { attachStructuredContent, fail, failCode, type ToolTextResult } from './lib/result.js'
+import { nearestFieldName } from './lib/tool-name-match.js'
+import { usageQueryClass } from './tools/tool-search.js'
 import { otelConfigFrom } from './lib/otel.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
 import { markUntrustedResult } from './lib/untrusted.js'
@@ -1308,21 +1310,133 @@ function lenientSchema(
   })
 }
 
-function invalidArguments(name: string, issues: z.ZodIssue[]): ToolTextResult {
+function zodDef(schema: unknown): Record<string, unknown> | null {
+  if (!schema || typeof schema !== 'object') return null
+  const holder = schema as { _zod?: { def?: Record<string, unknown> }; _def?: Record<string, unknown> }
+  return holder._zod?.def ?? holder._def ?? null
+}
+
+function zodShape(schema: unknown): Record<string, z.ZodTypeAny> | null {
+  const def = zodDef(schema)
+  if (!def || def.type !== 'object' || !def.shape) return null
+  const shape = typeof def.shape === 'function' ? (def.shape as () => unknown)() : def.shape
+  if (!shape || typeof shape !== 'object' || Array.isArray(shape)) return null
+  return shape as Record<string, z.ZodTypeAny>
+}
+
+/** Short type name for the `Try: field: type.` sentence. */
+function zodFieldType(schema: unknown): string {
+  let def = zodDef(schema)
+  for (let depth = 0; def && depth < 4; depth += 1) {
+    if (def.type === 'optional' || def.type === 'default' || def.type === 'nullable' || def.type === 'catch') {
+      def = zodDef(def.innerType)
+      continue
+    }
+    break
+  }
+  switch (def?.type) {
+    case 'string':
+      return 'string'
+    case 'number':
+    case 'bigint':
+      return 'number'
+    case 'boolean':
+      return 'boolean'
+    case 'array':
+      return 'array'
+    case 'object':
+    case 'record':
+      return 'object'
+    case 'enum':
+    case 'literal':
+      return 'enum'
+    default:
+      return 'value'
+  }
+}
+
+/**
+ * R69: one short correction sentence for a missing or unknown argument. It
+ * names only schema fields and types, never a value from the caller.
+ */
+function argumentSuggestion(
+  schema: unknown,
+  issues: z.ZodIssue[],
+  rawInput: unknown,
+): string | null {
+  const shape = zodShape(schema)
+  if (!shape) return null
+  const fields = Object.keys(shape)
+  const suggested = (field: string): string => `Try: ${field}: ${zodFieldType(shape[field])}.`
+  if (rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)) {
+    for (const key of Object.keys(rawInput as Record<string, unknown>)) {
+      if (key in shape) continue
+      const near = nearestFieldName(key, fields)
+      if (near) return suggested(near)
+    }
+  }
+  for (const issue of issues) {
+    const field = typeof issue.path[0] === 'string' ? issue.path[0] : null
+    if (!field || !(field in shape)) continue
+    if (isMissingIssue(issue)) return suggested(field)
+  }
+  for (const issue of issues) {
+    const field = typeof issue.path[0] === 'string' ? issue.path[0] : null
+    if (!field || !(field in shape)) continue
+    if (issue.code === 'invalid_type') return suggested(field)
+  }
+  return null
+}
+
+function isMissingIssue(issue: z.ZodIssue): boolean {
+  if (issue.code !== 'invalid_type') return false
+  const received = (issue as { received?: string }).received
+  return received === 'undefined' || /received undefined/i.test(issue.message)
+}
+
+function recordValidationFailure(
+  store: UsageLearningStore | undefined,
+  name: string,
+  issues: z.ZodIssue[],
+  rawInput: unknown,
+  hinted: boolean,
+): void {
+  if (!store) return
+  const hasMissing = issues.some(isMissingIssue)
+  const hasWrongType = issues.some(
+    (issue) => issue.code === 'invalid_type' && !isMissingIssue(issue),
+  )
+  const kind = hasMissing ? 'missing_field' : hasWrongType ? 'wrong_type' : 'invalid_arguments'
+  let queryClass: string | null = null
+  if (name === 'tool_search' && rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)) {
+    const query = (rawInput as Record<string, unknown>).query
+    if (typeof query === 'string' && query.trim()) queryClass = usageQueryClass(query)
+  }
+  store.recordFailure({ kind, tool: name, queryClass, hinted })
+}
+
+function invalidArguments(
+  name: string,
+  issues: z.ZodIssue[],
+  options?: { store?: UsageLearningStore; schema?: unknown; rawInput?: unknown },
+): ToolTextResult {
   const shown = issues.slice(0, 5)
   const fields = [...new Set(shown.map((issue) => issue.path.join('.') || 'args'))]
   const required = [
     ...new Set(
       shown
-        .filter((issue) => issue.code === 'invalid_type' && (issue as { received?: string }).received === 'undefined')
+        .filter(isMissingIssue)
         .map((issue) => issue.path.join('.') || 'args'),
     ),
   ]
   const detail = shown.map((issue) => `${issue.path.join('.') || 'args'}: ${issue.message}`).join('; ')
+  const suggestion = argumentSuggestion(options?.schema, shown, options?.rawInput)
+  const hint = MESSAGES.invalidArgumentsHint(fields, required)
+  recordValidationFailure(options?.store, name, shown, options?.rawInput, Boolean(suggestion))
   return failCode(
     'INVALID_ARGUMENTS',
     MESSAGES.invalidArgumentsTitle(name, detail),
-    MESSAGES.invalidArgumentsHint(fields, required),
+    suggestion ? `${hint} ${MESSAGES.invalidArgumentsTry(suggestion)}` : hint,
   )
 }
 
@@ -1518,7 +1632,11 @@ function installPolicyGuardAndFilter(
               if (retried.success) return inner(retried.data, ...callArgs.slice(1))
             }
           }
-          return invalidArguments(name, parsed.error.issues)
+          return invalidArguments(name, parsed.error.issues, {
+            store: stores.usageLearning,
+            schema,
+            rawInput,
+          })
         }
         return inner(parsed.data, ...callArgs.slice(1))
       }
@@ -1910,23 +2028,11 @@ function installPolicyGuardAndFilter(
         if (zodSchema) {
           const parsed = zodSchema.safeParse(inputObj)
           if (!parsed.success) {
-            const issues = parsed.error.issues.slice(0, 5)
-            const fields = [...new Set(issues.map((iss) => iss.path.join('.') || 'args'))]
-            const detail = issues.map((iss) => `${iss.path.join('.') || 'args'}: ${iss.message}`).join('; ')
-            const missing = [
-              ...new Set(
-                issues
-                  .filter(
-                    (iss) => iss.code === 'invalid_type' && (iss as { received?: string }).received === 'undefined',
-                  )
-                  .map((iss) => iss.path.join('.') || 'args'),
-              ),
-            ]
-            return failCode(
-              'INVALID_ARGUMENTS',
-              MESSAGES.invalidArgumentsTitle(name, detail),
-              `${MESSAGES.invalidArgumentsHint(fields, missing)} Check each field type and the allowed values in the message above.`,
-            )
+            return invalidArguments(name, parsed.error.issues, {
+              store: stores.usageLearning,
+              schema: zodSchema,
+              rawInput: inputObj,
+            })
           }
           return tracedGuarded(parsed.data, ctx)
         }
