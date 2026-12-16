@@ -1,5 +1,6 @@
 node_modules
 dist
+console/dist-server
 .wrangler
 .dev.vars
 .dev.vars.*

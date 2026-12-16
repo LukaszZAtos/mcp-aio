@@ -7,8 +7,7 @@ import { forecastTask, guardCall, projectedState } from '../budget/guard.js'
 import { BudgetStore, receiptsFor, statusOf, type BudgetScope } from '../store/budgets.js'
 import { PriceStore, ReceiptStore } from '../store/routing.js'
 import type { OutcomeStore } from '../store/outcomes.js'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { shippedAsset } from '../lib/asset-paths.js'
 
 export interface BudgetDeps {
   config: Config
@@ -20,7 +19,7 @@ function budgetPaths(config: Config): {
   receipts: ReceiptStore
   prices: PriceStore
 } {
-  const seedFile = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'routing', 'prices.json')
+  const seedFile = shippedAsset('agent-env-mcp-server/routing/prices.json', 'routing/prices.json')
   return {
     budgets: new BudgetStore(config.budgetsFile, config.budgetsJournalFile),
     receipts: new ReceiptStore(config.receiptsFile),

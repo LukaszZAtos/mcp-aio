@@ -4,8 +4,7 @@
  * reads as its eval proof, so a nightly run keeps that proof fresh without
  * anyone copying a number by hand.
  */
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { shippedAsset } from '../lib/asset-paths.js'
 
 import type { Config } from '../config.js'
 import { GoldenRepository, GoldenRunStore, GoldenScheduleStore, type GoldenScope } from '../store/golden.js'
@@ -18,7 +17,7 @@ export function goldenPaths(config: Config): {
   runs: GoldenRunStore
   schedule: GoldenScheduleStore
 } {
-  const seedDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'golden', 'tasks')
+  const seedDir = shippedAsset('agent-env-mcp-server/golden/tasks', 'golden/tasks')
   return {
     repository: new GoldenRepository(config.goldenTasksDir, seedDir),
     runs: new GoldenRunStore(config.goldenRunsFile),

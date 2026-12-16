@@ -646,6 +646,25 @@ jobs:
           fi
           curl -fsS http://127.0.0.1:3000/api/health
           echo
+          # Runtime assets must be inside the image: the evaluation report and
+          # the stdio entry that /api/mcp/profiles points to.
+          curl -fsS -H 'Authorization: Bearer container-test-token-not-a-secret' \
+            http://127.0.0.1:3000/api/agent-ux/eval > /tmp/console-eval.json
+          curl -fsS -H 'Authorization: Bearer container-test-token-not-a-secret' \
+            http://127.0.0.1:3000/api/mcp/profiles > /tmp/console-profiles.json
+          node -e '
+            const fs = require("fs");
+            const evalReport = JSON.parse(fs.readFileSync("/tmp/console-eval.json", "utf8"));
+            if (!Array.isArray(evalReport.scenarios) || evalReport.scenarios.length === 0) {
+              console.error("runtime eval.json is missing or empty"); process.exit(1);
+            }
+            const profiles = JSON.parse(fs.readFileSync("/tmp/console-profiles.json", "utf8"));
+            if (profiles.stdioEntryPath !== "/app/dist-server/stdio.mjs") {
+              console.error("unexpected stdio entry:", profiles.stdioEntryPath); process.exit(1);
+            }
+            fs.accessSync(profiles.stdioEntryPath);
+            console.log("runtime assets: eval scenarios=" + evalReport.scenarios.length + ", stdio=" + profiles.stdioEntryPath);
+          '
           curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=gateway' \
             -H 'Content-Type: application/json' \
             -H 'Accept: application/json, text/event-stream' \

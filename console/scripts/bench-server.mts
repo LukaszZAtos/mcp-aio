@@ -222,9 +222,9 @@ interface ServerHandle {
 }
 
 async function startServer(home: string, port: number): Promise<ServerHandle> {
-  // `node --import tsx server.ts` keeps the server in the spawned process, so
-  // RSS belongs to the server itself (the tsx CLI wrapper would add a child).
-  const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+  // The production shape: the prebuilt bundle, the same command Docker and
+  // `npm start` use. No tsx and no TypeScript transpilation at startup.
+  const child = spawn(process.execPath, ['--enable-source-maps', 'dist-server/server.mjs'], {
     cwd: consoleRoot,
     env: {
       ...process.env,
@@ -477,6 +477,7 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
     'Cold start is spawn of the real server process through the first successful `initialize` response on `/mcp`. Memory is the child process RSS from `/proc/<pid>/status` (or `ps`). Latency is the client round trip for `memory_list({})` through `/mcp` on the full profile; percentiles use nearest rank.',
     '',
   )
+  lines.push('Previous report, kept beside this one: [`startup-r9b.md`](startup-r9b.md) (R9b, `tsx server.ts`).', '')
   lines.push('## Summary', '')
   lines.push('| Metric | Before | After | Threshold | Result |')
   lines.push('| --- | ---: | ---: | ---: | --- |')
@@ -497,9 +498,11 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   lines.push('')
 
   lines.push('## What changed', '')
-  lines.push('- The console caches the registered tool catalog per stores, profile, era and read-only mode (`buildMcpServerInstance` with `cacheRegistrations`). A cached entry keeps the SDK tool configs and guarded handlers; each request replays them on a fresh server instance, while session/agent/run options come from the request context.')
-  lines.push('- The cheap fold check reads the zod object shape instead of converting every input schema to JSON; catalog input/output JSON schemas are created lazily; the tools digest is skipped on `tools/call` and `tools/list` responses that never serialize capabilities.')
-  lines.push('- The cached input schema conversion is memoized inside `lenientSchema`, so repeated `tools/list` on the same profile does not re-parse zod schemas.')
+  lines.push('- `npm run build` now runs the client build and `build:server`; esbuild bundles `server.ts` and the stdio CLI into `dist-server/server.mjs` and `dist-server/stdio.mjs` with linked source maps that point at the real TypeScript files.')
+  lines.push('- `npm start`, the Docker image and this benchmark run `node --enable-source-maps dist-server/server.mjs`. There is no `tsx` and no TypeScript transpilation at startup; `npm run dev` stays `tsx server.ts` with the Vite middleware and HMR.')
+  lines.push('- Files the server reads at runtime are copied into `dist-server/`: `routing/prices.json`, `golden/tasks/` and `docs/proof-agent-ux/eval.json`. `/api/mcp/profiles` and host snippets point at `dist-server/stdio.mjs` when running the bundle.')
+  lines.push('- The Docker runtime installs no `node_modules` and copies no TypeScript sources: it carries only `package.json`, `dist/` and `dist-server/` and starts with the same command as `npm start`.')
+  lines.push('- Cold start and RSS after start drop because the server loads one prebuilt bundle instead of tsx and the TypeScript module graph; RSS after 100 calls is slightly higher and stays under its threshold.')
   lines.push('')
   lines.push('## `tools/list` per profile (median of runs)', '')
   lines.push('| Profile | Tools | JSON bytes | Before (ms) | After (ms) | Change |')
@@ -526,7 +529,7 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   lines.push('')
 
   lines.push('## Method', '')
-  lines.push(`- Server: \`node --import tsx server.ts\` with a temporary \`AGENT_ENV_HOME\`, \`NODE_ENV=production\` and \`AGENT_ENV_UI_TOKEN\`; OTel off.`)
+  lines.push(`- Server: \`node --enable-source-maps dist-server/server.mjs\` (the production bundle) with a temporary \`AGENT_ENV_HOME\`, \`NODE_ENV=production\` and \`AGENT_ENV_UI_TOKEN\`; OTel off.`)
   lines.push(`- Cold start: ${run.methodology.coldStartRuns} fresh processes; ready when \`initialize\` returns protocolVersion \`${LEGACY_PROTOCOL}\`. Samples: ${run.coldStartSamplesMs.map((value) => value.toFixed(1)).join(', ')} ms.`)
   lines.push(`- Memory: RSS after initialize (median of ${run.methodology.coldStartRuns} cold runs${run.rssAfterStartSamplesMb ? `: ${run.rssAfterStartSamplesMb.map((value) => value.toFixed(1)).join(', ')} MB` : ''}), after the ${run.methodology.callsPerLevel} calls of the 1-client batch, and after all batches.`)
   lines.push(`- \`tools/list\`: all 7 profiles on \`/mcp\`, ${run.methodology.toolsListRuns} runs per profile, median.`)

@@ -37,6 +37,7 @@ import { collectProductReport } from './agent-env-mcp-server/src/product/metrics
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveServerLang } from './src/server/i18n-server.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
+import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
@@ -111,7 +112,6 @@ import { GlobalResourceGovernorService } from './src/server/resource-governor.js
 import { DojoTaskSchedulerService } from './src/server/dojo-scheduler.js'
 import { ALL_AUTO_MILESTONES } from './agent-env-mcp-server/src/store/snapshots.js'
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
 
 interface OperatorAuthRecord {
   version: 1
@@ -1460,7 +1460,7 @@ export async function createMcpAioApp(
 
   app.get('/api/mcp/profiles', requireScope('traces:read'), async (req, res) => {
     try {
-      const stdioEntry = resolve(__dirname, 'agent-env-mcp-server', 'src', 'index.ts')
+      const stdioEntryPath = stdioEntry()
       const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
       const mcpHttpBaseUrl = `${publicBaseUrl.replace(/\/+$/, '')}/mcp`
 
@@ -1482,7 +1482,7 @@ export async function createMcpAioApp(
           cursorCompatible: resolved.cursorCompatible,
           includesNativeBridgeTools: profile.groups.includes('mcp_bridge') ? extraBridgeToolCount : 0,
           httpUrl: `${mcpHttpBaseUrl}${query}`,
-          stdioSnippet: renderHostConfig('json', stdioEntry, { profile: profile.id }),
+          stdioSnippet: renderHostConfig('json', stdioEntryPath, { profile: profile.id }),
         }
       })
 
@@ -1515,7 +1515,7 @@ export async function createMcpAioApp(
         cursorToolLimit: CURSOR_TOOL_LIMIT,
         estimatedTokensPerToolSchema: ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
         mcpHttpBaseUrl,
-        stdioEntryPath: stdioEntry,
+        stdioEntryPath,
       })
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
@@ -1569,7 +1569,7 @@ export async function createMcpAioApp(
         inferenceState.providers[0] ??
         null
 
-      const stdioEntry = resolve(__dirname, 'agent-env-mcp-server', 'src', 'index.ts')
+      const stdioEntryPath = stdioEntry()
       const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
 
       const overviewBody = {
@@ -1589,7 +1589,7 @@ export async function createMcpAioApp(
         totalTools: TOOL_GROUPS.reduce((sum, g) => sum + g.tools.length, 0),
         endpoints: {
           mcpHttpUrl: `${publicBaseUrl.replace(/\/+$/, '')}/mcp`,
-          stdioSnippet: renderHostConfig('json', stdioEntry),
+          stdioSnippet: renderHostConfig('json', stdioEntryPath),
         },
         counts: {
           memories: memories.length,
@@ -2394,7 +2394,7 @@ export async function createMcpAioApp(
   // rerun without rebuilding the bundle.
   app.get('/api/agent-ux/eval', requireScope('traces:read'), (_req, res) => {
     try {
-      const file = resolve(__dirname, 'docs', 'proof-agent-ux', 'eval.json')
+      const file = shippedAsset('docs/proof-agent-ux/eval.json')
       const report = JSON.parse(readFileSync(file, 'utf8')) as unknown
       sendRedactedJson(res, 200, report)
     } catch (error) {
@@ -12447,7 +12447,7 @@ async function startServer() {
     })
     app.use(vite.middlewares)
   } else {
-    const distPath = resolve(__dirname, 'dist')
+    const distPath = resolve(consoleRoot(), 'dist')
     if (existsSync(distPath)) {
       app.use(gzipAssets(distPath))
       app.use(express.static(distPath))

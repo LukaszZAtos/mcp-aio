@@ -17,8 +17,7 @@ import { BudgetStore, statusOf } from '../store/budgets.js'
 import { projectedState } from '../budget/guard.js'
 import type { GoldenRunStore } from '../store/golden.js'
 import type { OutcomeStore } from '../store/outcomes.js'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { shippedAsset } from '../lib/asset-paths.js'
 
 export interface RoutingDeps {
   config: Config
@@ -31,7 +30,7 @@ function routingPaths(config: Config): {
   routes: RouteStore
   receipts: ReceiptStore
 } {
-  const seedFile = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'routing', 'prices.json')
+  const seedFile = shippedAsset('agent-env-mcp-server/routing/prices.json', 'routing/prices.json')
   return {
     prices: new PriceStore(config.pricesFile, seedFile),
     routes: new RouteStore(config.routesFile),

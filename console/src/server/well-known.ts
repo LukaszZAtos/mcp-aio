@@ -21,6 +21,8 @@ export function protectedResourceMetadataUrl(baseUrl: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/.well-known/oauth-protected-resource`
 }
 
+declare const __BUILD_PRODUCT_VERSION__: string | undefined
+
 const VERSION_PATTERN = /version:\s*'([^']+)'/
 
 /**
@@ -29,6 +31,7 @@ const VERSION_PATTERN = /version:\s*'([^']+)'/
  * root finds it in place. Nothing here is typed by hand.
  */
 export function readProductVersion(fallback: string): string {
+  if (typeof __BUILD_PRODUCT_VERSION__ === 'string' && __BUILD_PRODUCT_VERSION__) return __BUILD_PRODUCT_VERSION__
   const here = dirname(fileURLToPath(import.meta.url))
   const candidates = [
     resolve(process.cwd(), 'src', 'facts.ts'),

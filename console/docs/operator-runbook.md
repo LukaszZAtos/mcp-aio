@@ -17,15 +17,21 @@ Katalogi robocze i `node_modules` nie przeżywają restartu. Kolejność:
 ```sh
 cd console
 npm ci                                  # instaluje z package-lock.json
-npm run build                           # zapisuje klienta do console/dist
+npm run build                           # klient -> console/dist, serwer -> console/dist-server
 
 # sprawdź, czy port jest wolny, i zabij stary proces po PID
-ps -eo pid,cmd | grep "tsx server.ts"
+ps -eo pid,cmd | grep "dist-server/server.mjs"
 
 NODE_ENV=production PORT=3000 AGENT_ENV_HOME=/tmp/console-e2e \
-  nohup npx tsx server.ts > /tmp/console-e2e/server.log 2>&1 &
+  nohup node --enable-source-maps dist-server/server.mjs > /tmp/console-e2e/server.log 2>&1 &
 ```
 
+To ta sama ścieżka startu co `npm start`, `CMD` w `Dockerfile` i `bench:server`:
+w produkcji działa wstępnie zbudowany `dist-server/server.mjs`, bez `tsx` i bez
+transpilacji TypeScript przy starcie. `npm run build` buduje klienta i serwer;
+source maps wskazują oryginalne pliki `.ts`, a pliki czytane w runtime
+(`routing/prices.json`, `golden/tasks/`, `docs/proof-agent-ux/eval.json`) leżą w
+`dist-server/`. `npm run dev` nadal uruchamia `tsx server.ts` z Vite i HMR.
 `NODE_ENV=production` jest wymagane: bez niego serwer startuje middleware Vite
 zamiast serwować `dist/`. `AGENT_ENV_HOME` wskazuje katalog stanu: pamięć,
 tokeny, `operator-auth.json`, bazy SQLite. Log serwera to
@@ -168,8 +174,8 @@ await client.callTool({ name: 'skill_list', arguments: {} })
 ### `skills/preview-restart` — podgląd po restarcie
 
 1. `cd console`, `npm ci`, `npm run build`.
-2. Zabij stary `tsx server.ts` po PID.
-3. Start: `NODE_ENV=production PORT=3000 AGENT_ENV_HOME=/tmp/console-e2e nohup npx tsx server.ts > /tmp/console-e2e/server.log 2>&1 &`.
+2. Zabij stary `dist-server/server.mjs` po PID.
+3. Start: `NODE_ENV=production PORT=3000 AGENT_ENV_HOME=/tmp/console-e2e nohup node --enable-source-maps dist-server/server.mjs > /tmp/console-e2e/server.log 2>&1 &`.
 4. Sprawdź `/api/health` i `/` (200).
 5. Załóż hasło (`claim`) albo zaloguj się (`login`).
 6. Wydaj token (`POST /api/tokens` lub `--token-create`).
@@ -853,16 +859,16 @@ w argumencie narzędzia.
 # backend i obraz
 AGENT_ENV_SANDBOX_BACKEND=container \
 AGENT_ENV_SANDBOX_IMAGE=node:22-alpine \
-  npx tsx server.ts
+  npm run dev
 
 # limity domyślne (można je zwężyć przy każdym wywołaniu)
 AGENT_ENV_SANDBOX_MAX_MEMORY_MB=512 \
 AGENT_ENV_SANDBOX_MAX_CPU_SECONDS=30 \
 AGENT_ENV_SANDBOX_MAX_OUTPUT_BYTES=24000 \
-  npx tsx server.ts
+  npm run dev
 
 # egress: brak wpisów = sieć zamknięta; wpisy = allowlista
-AGENT_ENV_SANDBOX_EGRESS=api.github.com,*.npmjs.org npx tsx server.ts
+AGENT_ENV_SANDBOX_EGRESS=api.github.com,*.npmjs.org npm run dev
 ```
 
 Politykę, której słucha `sandbox_exec`, odczytasz bez uruchamiania czegokolwiek:
@@ -1176,7 +1182,7 @@ Chcesz zobaczyć konsolę na danych demo — ustaw flagę przed startem:
 
 ```sh
 cd console
-AGENT_ENV_DEMO=1 PORT=3000 npx tsx server.ts
+AGENT_ENV_DEMO=1 PORT=3000 npm run dev
 ```
 
 Wtedy każda odpowiedź, która zawiera wiersze demo, ma `demo: true` (także
@@ -2467,18 +2473,19 @@ Przykład z lokalnym kolektorem OTLP/HTTP:
 ```sh
 cd console
 AGENT_ENV_OTEL=1 AGENT_ENV_OTEL_ENDPOINT=http://127.0.0.1:4318/v1/traces \
-  npx tsx server.ts
+  npm run dev
 ```
 
 Kształt wyników narzędzi (`structuredContent`, `outputSchema`, `trimNotice`,
 `_untrustedContent` z `hash` i `fetchedAt`) opisuje `console/docs/agent-ux.md`.
 
-### Szybkość startu i pamięć (R9b)
+### Szybkość startu i pamięć (R10)
 
 Pomiar robi `npm run bench:server` w `console/` (skrypt
-`console/scripts/bench-server.mts`). Uruchamia prawdziwy serwer jako proces
-potomny z tymczasowym `AGENT_ENV_HOME`, czeka na `initialize` na `/mcp`, a potem
-mierzy:
+`console/scripts/bench-server.mts`; najpierw buduje `dist-server/`). Uruchamia
+prawdziwy zbudowany serwer (`node --enable-source-maps dist-server/server.mjs`)
+jako proces potomny z tymczasowym `AGENT_ENV_HOME`, czeka na `initialize` na
+`/mcp`, a potem mierzy:
 
 - zimny start: od `spawn` do pierwszej poprawnej odpowiedzi `initialize` (mediana
   z trzech procesów),
@@ -2489,30 +2496,31 @@ mierzy:
   (100 wywołań na poziom, percentyle p50/p95/p99).
 
 Wyniki trafiają do `console/docs/proof-agent-ux/startup.md` i `startup.json`,
-a pomiar sprzed zmian do `startup-baseline.json`. Progi i liczba przebiegów są w
-`console/scripts/bench-server-config.json`; skrypt kończy się błędem, gdy próg
-jest przekroczony. CI uruchamia ten sam skrypt w jobie „Server speed and
-memory”.
+a pomiar sprzed zmian do `startup-baseline.json`. Poprzedni raport R9b zostaje
+obok w `startup-r9b.md`, `startup-r9b.json` i `startup-r9b-baseline.json`.
+Progi i liczba przebiegów są w `console/scripts/bench-server-config.json`;
+skrypt kończy się błędem, gdy próg jest przekroczony. CI uruchamia ten sam
+skrypt w jobie „Server speed and memory”.
 
-Przyjęte progi (pomiar po poprawkach + zapas na wolniejsze runnery CI):
+Przyjęte progi (pomiar po R10 + zapas na wolniejsze runnery CI):
 
-| Metryka | Po poprawkach | Próg | Zapas |
-| --- | ---: | ---: | ---: |
-| Zimny start (mediana) | ~2,1–2,3 s | 6,0 s | ~2,7x |
-| RSS po starcie | ~384–385 MB | 600 MB | ~1,6x |
-| RSS po 100 wywołaniach | ~509–512 MB | 800 MB | ~1,6x |
-| p95 wywołania przy 50 klientach | ~0,45–0,55 s | 1,5 s | ~2,7–3,3x |
+| Metryka | R9b (`tsx server.ts`) | R10 (bundle) | Próg | Zapas |
+| --- | ---: | ---: | ---: | ---: |
+| Zimny start (mediana) | 2182 ms | 1163 ms | 3000 ms | ~2,6x |
+| RSS po starcie | 383 MB | 308 MB | 450 MB | ~1,5x |
+| RSS po 100 wywołaniach | 510 MB | 569 MB | 700 MB | ~1,2x |
+| p95 wywołania przy 50 klientach | 529 ms | 524 ms | 1000 ms | ~1,9x |
 
-Zimny start prawie się nie zmienił, bo czas pochłania ładowanie modułów przez
-`tsx` (w tym procesie około 1,3 s z 2,2 s); próg tylko pilnuje, żeby ten koszt
-nie rósł. Po pomiarze najdroższe było budowanie całego rejestru narzędzi przy
-każdym żądaniu HTTP: konwersja schematów zod, katalog i digest. Konsola trzyma
-teraz jeden szablon rejestracji na profil/erę/tryb (stąd RSS po starcie wyższy
-o ok. 4 MB: 379 → 383 MB), a odpowiedzi `tools/call` i `tools/list` korzystają z
-szablonu zamiast rejestrować 368 narzędzi od nowa. Dzięki temu RSS po 100
-wywołaniach spadł z ok. 699 MB do ok. 510 MB, a p95 przy 50 klientach z ok.
-13,0 s do ok. 0,45–0,55 s; po wszystkich 300 wywołaniach RSS spadł z ok.
-1,28 GB do ok. 0,55–0,56 GB.
+R10 usuwa `tsx` i transpilację TypeScript ze startu produkcji: `npm run build`
+tworzy `dist-server/server.mjs` (esbuild, minifikacja, linked source maps) i
+`dist-server/stdio.mjs`, a `npm start`, Docker i benchmark uruchamiają
+`node --enable-source-maps dist-server/server.mjs`. Klient (`dist/`) bez zmian
+powstaje z Vite. Dzięki temu zimny start spadł z ~2,18 s do ~1,16 s, a RSS po
+starcie z ~383 MB do ~308 MB. RSS po 100 wywołaniach jest nieco wyższy niż w
+R9b (510 → 569 MB), nadal z zapasem pod progiem 700 MB. Pliki czytane w
+runtime (`routing/prices.json`, `golden/tasks/`, `docs/proof-agent-ux/eval.json`)
+są kopiowane do `dist-server/`, a obraz Dockera nie instaluje `node_modules`
+ani nie zawiera źródeł TypeScript.
 
 ### Dowód w przeglądarce
 

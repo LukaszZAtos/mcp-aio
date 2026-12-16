@@ -191,9 +191,11 @@ On first visit to the Web UI (if `AGENT_ENV_UI_TOKEN` is unset), an onboarding f
 ### Production Build
 
 ```bash
-npm run build                          # writes the client bundle to dist/
-NODE_ENV=production npm start          # serves dist/ on the same port
+npm run build                          # client to dist/, server bundle to dist-server/
+NODE_ENV=production npm start          # node --enable-source-maps dist-server/server.mjs
 ```
+
+`npm run build` runs `build:client` (Vite, output `dist/`) and `build:server` (esbuild, output `dist-server/server.mjs` and `dist-server/stdio.mjs` with linked source maps). `npm start` runs `node --enable-source-maps dist-server/server.mjs`: production needs no `tsx` and no TypeScript transpilation at startup, and error stacks point at the original TypeScript files. The runtime files the server reads (`routing/prices.json`, `golden/tasks/`, `docs/proof-agent-ux/eval.json`) are copied into `dist-server/` by the build. The Docker image runs the same command and carries only `package.json`, `dist/` and `dist-server/`; it has no `node_modules` and no TypeScript sources. `npm run dev` stays `tsx server.ts` with the Vite middleware and HMR.
 
 `NODE_ENV=production` matters: without it `server.ts` starts the Vite dev middleware instead of serving `dist/`. The port comes from `PORT` and defaults to `3000`:
 

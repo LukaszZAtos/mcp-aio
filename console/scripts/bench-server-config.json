@@ -3,9 +3,9 @@
   "callsPerLevel": 100,
   "toolsListRuns": 3,
   "thresholds": {
-    "coldStartMs": 6000,
-    "rssAfterStartMb": 600,
-    "rssAfter100CallsMb": 800,
-    "callP95Ms": 1500
+    "coldStartMs": 3000,
+    "rssAfterStartMb": 450,
+    "rssAfter100CallsMb": 700,
+    "callP95Ms": 1000
   }
 }

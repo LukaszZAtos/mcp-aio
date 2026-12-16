@@ -7,7 +7,8 @@ export interface HostConfigOptions {
 
 export function renderHostConfig(host: string, entryPath: string, options?: HostConfigOptions): string {
   const normalized = (host || 'json').trim().toLowerCase()
-  const args = ['tsx', entryPath]
+  const builtEntry = /\.(?:mjs|cjs|js)$/.test(entryPath)
+  const args = builtEntry ? [entryPath] : ['tsx', entryPath]
   if (options?.profile && options.profile !== 'full') {
     args.push('--profile', options.profile)
   }
@@ -22,7 +23,7 @@ export function renderHostConfig(host: string, entryPath: string, options?: Host
   }
 
   const baseServer = {
-    command: 'npx',
+    command: builtEntry ? 'node' : 'npx',
     args,
     env: {
       AGENT_ENV_WORKSPACE_DIR: process.cwd(),

@@ -56,6 +56,32 @@ about 130 ms. No test in the suite contacts the internet or the real domain.
 
 The root site now carries a full Spanish catalog in `src/i18n/es.ts`, loaded as its own `es-*.js` chunk only when Spanish is chosen. The EN/DE/ES switch lives in the header and footer, `?lang=es` wins over a saved choice, and `html lang`, title, description and Open Graph metadata follow the active language. Numbers, dates and currency use `es-ES` formatting, the budget gate measures English, German and Spanish separately under 180 kB gzip, and the 375 px and 1440 px checks pass in all three languages.
 
+### Prebuilt production server bundle with source maps (R10)
+
+`npm run build` now builds both halves: the React client (`build:client`, Vite)
+and the production server (`build:server`, esbuild). esbuild bundles
+`server.ts` to `dist-server/server.mjs` and the stdio CLI to
+`dist-server/stdio.mjs`, with linked source maps whose sources are the real
+TypeScript files. Production starts with `node --enable-source-maps
+dist-server/server.mjs` (`npm start`, Docker `CMD` and `bench:server`); no
+`tsx` and no TypeScript transpilation run at startup. `npm run dev` stays
+`tsx server.ts` with Vite HMR.
+
+Files read at runtime travel next to the bundle: `routing/prices.json`,
+`golden/tasks/` and `docs/proof-agent-ux/eval.json`. `/api/mcp/profiles`, the
+host configuration snippets and the consent command point at
+`dist-server/stdio.mjs` when the bundle runs; source mode keeps `npx tsx` and
+the source paths. The Docker runtime installs no `node_modules` and copies no
+TypeScript sources: it carries only `package.json`, `dist/` and `dist-server/`.
+
+Measured with `npm run bench:server` on Node 24, 4 CPUs (R9b -> R10): median
+cold start 2182 -> 1163 ms (-46.7%), RSS after start 382.7 -> 308.3 MB
+(-19.5%), RSS after 100 calls 510.5 -> 568.7 MB (+11.4%) and p95 at 50 clients
+528.6 -> 523.6 ms (-1.0%). The before/after table and `tools/list`/latency
+details are in `console/docs/proof-agent-ux/startup.md`; the previous R9b report
+is kept in `startup-r9b.md` beside it. CI thresholds move to cold start
+3000 ms, RSS after start 450 MB, RSS after 100 calls 700 MB and p95 1000 ms.
+
 ## 0.1.70 - 2026-12-16
 
 ### Skill promotion gate with run counts, confidence and cost (R10)

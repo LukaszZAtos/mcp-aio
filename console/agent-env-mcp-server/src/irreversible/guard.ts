@@ -10,6 +10,7 @@
  * `workPerformed: false`, so "no consent" never looks like "it failed".
  */
 import { fileURLToPath } from 'node:url'
+import { isBundledRuntime, stdioEntry } from '../lib/asset-paths.js'
 
 import { fail, okJson, type ToolTextResult } from '../lib/result.js'
 import type { ConsentStore } from '../store/consents.js'
@@ -62,12 +63,15 @@ export type IrreversibleGuardResult = IrreversibleAllowance | IrreversibleRefusa
  * variant does not run at all. The absolute path works from both.
  */
 function cliEntry(): string {
+  if (isBundledRuntime()) return stdioEntry()
   return fileURLToPath(new URL('../index.ts', import.meta.url))
 }
 
 function grantHint(action: IrreversibleAction): string {
   const ttl = Math.max(1, Math.round(action.consentTtlMs / 60_000))
-  const command = `npx tsx ${cliEntry()} --consent grant --action ${action.id} --ttl ${ttl}m --by operator`
+  const entry = cliEntry()
+  const invocation = entry.endsWith('.ts') ? `npx tsx ${entry}` : `node ${entry}`
+  const command = `${invocation} --consent grant --action ${action.id} --ttl ${ttl}m --by operator`
   const second = action.fourEyes
     ? ' This action requires two different operators (four eyes): issue the second approval with a different --by.'
     : ''

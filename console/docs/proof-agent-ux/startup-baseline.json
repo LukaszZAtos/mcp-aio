@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T01:20:06.669Z",
+  "generatedAt": "2026-12-16T01:20:17.348Z",
   "environment": {
     "node": "v24.22.1",
     "platform": "linux",
@@ -22,91 +22,123 @@
     "coldStartRuns": 3,
     "toolsListRuns": 3
   },
-  "coldStartMs": 2082.54,
+  "coldStartMs": 2182.16,
   "coldStartSamplesMs": [
-    3961.66,
-    2082.54,
-    1900.5
+    2208.26,
+    2088.81,
+    2182.16
   ],
-  "rssAfterStartMb": 378.76,
+  "rssAfterStartMb": 382.71,
   "rssAfterStartSamplesMb": [
-    494,
-    376.32,
-    378.76
+    382.71,
+    383.63,
+    380.23
   ],
-  "rssAfter100CallsMb": 699.07,
-  "rssAfterAllCallsMb": 1282.92,
+  "rssAfter100CallsMb": 510.46,
+  "rssAfterAllCallsMb": 561.2,
   "toolsList": [
     {
       "profile": "gateway",
       "tools": 3,
       "bytes": 5627,
-      "ms": 175.2
+      "ms": 5.96
     },
     {
       "profile": "minimal",
       "tools": 19,
       "bytes": 35865,
-      "ms": 82.43
+      "ms": 9.49
     },
     {
       "profile": "coding",
       "tools": 40,
       "bytes": 71470,
-      "ms": 95.12
+      "ms": 20.57
     },
     {
       "profile": "orchestrator",
       "tools": 50,
       "bytes": 98129,
-      "ms": 113.54
+      "ms": 12.81
     },
     {
       "profile": "research",
       "tools": 173,
       "bytes": 289006,
-      "ms": 166.95
+      "ms": 31.52
     },
     {
       "profile": "ops",
       "tools": 218,
       "bytes": 367861,
-      "ms": 167.04
+      "ms": 34.4
     },
     {
       "profile": "full",
       "tools": 368,
       "bytes": 613016,
-      "ms": 221.76
+      "ms": 57.38
     }
   ],
   "latency": [
     {
       "concurrency": 1,
       "calls": 100,
-      "p50Ms": 141.25,
-      "p95Ms": 165.11,
-      "p99Ms": 184.85,
-      "meanMs": 141.52,
-      "maxMs": 185.68
+      "p50Ms": 8.59,
+      "p95Ms": 20.71,
+      "p99Ms": 23.13,
+      "meanMs": 9.32,
+      "maxMs": 26.42
     },
     {
       "concurrency": 10,
       "calls": 100,
-      "p50Ms": 1344.84,
-      "p95Ms": 1580.48,
-      "p99Ms": 2362.29,
-      "meanMs": 1345.41,
-      "maxMs": 2616.25
+      "p50Ms": 69.06,
+      "p95Ms": 150.22,
+      "p99Ms": 155.1,
+      "meanMs": 76.05,
+      "maxMs": 176.28
     },
     {
       "concurrency": 50,
       "calls": 100,
-      "p50Ms": 6674.88,
-      "p95Ms": 13002.16,
-      "p99Ms": 13524.63,
-      "meanMs": 7003.61,
-      "maxMs": 13790.36
+      "p50Ms": 315.25,
+      "p95Ms": 528.6,
+      "p99Ms": 549.54,
+      "meanMs": 323.05,
+      "maxMs": 554.97
+    }
+  ],
+  "thresholds": {
+    "coldStartMs": 6000,
+    "rssAfterStartMb": 600,
+    "rssAfter100CallsMb": 800,
+    "callP95Ms": 1500
+  },
+  "checks": [
+    {
+      "metric": "coldStartMs",
+      "actual": 2182.16,
+      "limit": 6000,
+      "ok": true
+    },
+    {
+      "metric": "rssAfterStartMb",
+      "actual": 382.71,
+      "limit": 600,
+      "ok": true
+    },
+    {
+      "metric": "rssAfter100CallsMb",
+      "actual": 510.46,
+      "limit": 800,
+      "ok": true
+    },
+    {
+      "metric": "callP95Ms",
+      "actual": 528.6,
+      "limit": 1500,
+      "ok": true
     }
   ]
 }

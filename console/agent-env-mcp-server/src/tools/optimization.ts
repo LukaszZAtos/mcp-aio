@@ -8,8 +8,7 @@ import { AdviceStore } from '../store/advice.js'
 import { BudgetStore, statusOf } from '../store/budgets.js'
 import { PriceStore, ReceiptStore, type PriceCatalog } from '../store/routing.js'
 import type { OutcomeStore } from '../store/outcomes.js'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { shippedAsset } from '../lib/asset-paths.js'
 
 export interface OptimizationDeps {
   config: Config
@@ -17,7 +16,7 @@ export interface OptimizationDeps {
 }
 
 export function readPrices(config: Config): PriceStore {
-  const seedFile = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'routing', 'prices.json')
+  const seedFile = shippedAsset('agent-env-mcp-server/routing/prices.json', 'routing/prices.json')
   return new PriceStore(config.pricesFile, seedFile)
 }
 

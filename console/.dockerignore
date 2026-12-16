@@ -1,10 +1,15 @@
 node_modules
 dist
+dist-server
 .env
 .env.*
 *.log
 .git
 tests
-docs
-scripts
+docs/*
+!docs/proof-agent-ux/
+docs/proof-agent-ux/*
+!docs/proof-agent-ux/eval.json
+scripts/*
+!scripts/build-server.mts
 coverage
