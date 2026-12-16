@@ -7,10 +7,10 @@
 */
 export const SAMPLE_STATUS = {
   "ok": true,
-  "generatedAt": "2026-12-15T23:15:46.011Z",
+  "generatedAt": "2026-12-15T23:43:35.022Z",
   "server": {
     "name": "mcp-aio",
-    "version": "0.1.66"
+    "version": "0.1.67"
   },
   "tools": {
     "total": 367,
@@ -67,13 +67,13 @@ export const SAMPLE_STATUS = {
     "passed": true,
     "passedAssertions": 20,
     "totalAssertions": 20,
-    "tokensUsed": 9357,
-    "durationMs": 8330,
-    "createdAt": "2026-12-15T23:15:46.011Z"
+    "tokensUsed": 10694,
+    "durationMs": 5779,
+    "createdAt": "2026-12-15T23:43:35.022Z"
   },
   "lastTrace": {
     "id": "1042",
-    "ts": "2026-12-15T23:15:46.342Z",
+    "ts": "2026-12-15T23:43:35.342Z",
     "kind": "tool",
     "status": "ok",
     "tool": "mcp_apps_status",
@@ -166,6 +166,10 @@ export const SAMPLE_DIFF = {
         {
           "kind": "context",
           "text": "  `console/agent-env-mcp-server/src/tools/env.ts` (tools and groups) and the"
+        },
+        {
+          "kind": "context",
+          "text": "  profile counts with `env.ts` and `src/profile-data.ts`."
         }
       ]
     }
