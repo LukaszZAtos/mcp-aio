@@ -111,8 +111,8 @@ export function wrapToolHandlerWithTracing(
   name: string,
   handler: (...callArgs: unknown[]) => unknown,
   traces: TraceStore,
-  sessionId: string,
-  agent: string,
+  sessionId: string | (() => string),
+  agent: string | (() => string),
   secrets?: SecretStore,
   requestLevel: string | null = null,
   requestIsModern = false,
@@ -122,6 +122,8 @@ export function wrapToolHandlerWithTracing(
   nested = false,
 ): (...callArgs: unknown[]) => Promise<unknown> {
   return async (...callArgs: unknown[]) => {
+    const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
+    const currentAgent = typeof agent === 'function' ? agent() : agent
     const ctx = callArgs[1] as ServerContext | undefined
     // Roadmap P7: one trace per request, taken from `_meta` or generated here.
     // A malformed value is a warning on stderr; the call goes on.
@@ -153,19 +155,19 @@ export function wrapToolHandlerWithTracing(
       // (dispatch inner call) is charged through its outer call instead.
       let sessionBefore: TokenBudgetSnapshot | undefined
       if (budget && !nested) {
-        const usage = await traces.sessionTokenUsage(sessionId)
+        const usage = await traces.sessionTokenUsage(currentSessionId)
         sessionBefore = tokenBudgetSnapshot(usage.tokens, budget)
         if (sessionBefore.state === 'stop') {
           const durationMs = Date.now() - started
           const ended = Date.now()
-          const message = `Session token budget exceeded for session ${sessionId}: ${sessionBefore.usedTokens} of ${sessionBefore.limitTokens} tokens used (${sessionBefore.usedPct}%). The call ${name} was refused before it ran.`
+          const message = `Session token budget exceeded for session ${currentSessionId}: ${sessionBefore.usedTokens} of ${sessionBefore.limitTokens} tokens used (${sessionBefore.usedPct}%). The call ${name} was refused before it ran.`
           const hint = `Start a new session or raise AGENT_ENV_TOKEN_BUDGET_PER_SESSION (currently ${budget.perSessionTokens}); run token_savings_report to see where tokens go.`
           const refusal = failCode('TOKEN_BUDGET_EXCEEDED', message, hint, extraSecrets)
           const refusalText = refusal.content.map((c) => c.text).join('\n')
           const outputBytes = Buffer.byteLength(refusalText, 'utf8')
           const refusalEvent = traces.record({
-            sessionId,
-            agent,
+            sessionId: currentSessionId,
+            agent: currentAgent,
             kind: 'tool',
             tool: name,
             status: 'error',
@@ -191,8 +193,8 @@ export function wrapToolHandlerWithTracing(
                 status: refusalEvent.status,
                 outputBytes,
                 outputChars: refusalText.length,
-                sessionId,
-                agent,
+                sessionId: currentSessionId,
+                agent: currentAgent,
                 error: refusalText.slice(0, 500),
               },
               otel,
@@ -272,8 +274,8 @@ export function wrapToolHandlerWithTracing(
         const errorText = isError ? redactText(finalText.slice(0, 500), extraSecrets) : undefined
 
         const event = traces.record({
-          sessionId,
-          agent,
+          sessionId: currentSessionId,
+          agent: currentAgent,
           kind: 'tool',
           tool: name,
           status: isError ? 'error' : 'ok',
@@ -299,8 +301,8 @@ export function wrapToolHandlerWithTracing(
               status: event.status,
               outputBytes,
               outputChars,
-              sessionId,
-              agent,
+              sessionId: currentSessionId,
+              agent: currentAgent,
               error: errorText,
             },
             otel,
@@ -339,8 +341,8 @@ export function wrapToolHandlerWithTracing(
           }
         }
         const event = traces.record({
-          sessionId,
-          agent,
+          sessionId: currentSessionId,
+          agent: currentAgent,
           kind: 'tool',
           tool: name,
           status: 'error',
@@ -366,8 +368,8 @@ export function wrapToolHandlerWithTracing(
               status: 'error',
               outputBytes,
               outputChars: msg.length,
-              sessionId,
-              agent,
+              sessionId: currentSessionId,
+              agent: currentAgent,
               error: msg.slice(0, 500),
             },
             otel,

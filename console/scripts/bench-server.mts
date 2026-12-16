@@ -1,0 +1,658 @@
+#!/usr/bin/env tsx
+/**
+ * Server speed and memory benchmark (R9).
+ *
+ * It starts the real console server as a child process with a temporary home
+ * and a fresh port, waits until `/mcp` answers `initialize`, then measures:
+ *
+ * - cold start: spawn -> first successful `initialize` response (median of N runs),
+ * - RAM: process RSS after ready and after 100 simple tool calls,
+ * - `tools/list` latency for all 7 client profiles,
+ * - p50/p95/p99 for a simple `memory_list` call at 1, 10 and 50 concurrent clients.
+ *
+ * Results go to `docs/proof-agent-ux/startup.json` and `startup.md`; when
+ * `startup-baseline.json` exists the table shows before/after. Thresholds live
+ * in `scripts/bench-server-config.json` and fail the run when missed.
+ *
+ * Run from `console/`:
+ *   npx tsx scripts/bench-server.mts
+ *   npx tsx scripts/bench-server.mts --write-baseline
+ *   npx tsx scripts/bench-server.mts --runs=1 --calls=20 --no-write
+ */
+import { spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer as createNetServer } from 'node:net'
+import { cpus, platform, release, totalmem } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+const proofDir = join(consoleRoot, 'docs/proof-agent-ux')
+const configPath = join(consoleRoot, 'scripts/bench-server-config.json')
+const baselinePath = join(proofDir, 'startup-baseline.json')
+const outputJsonPath = join(proofDir, 'startup.json')
+const outputMdPath = join(proofDir, 'startup.md')
+
+const PROFILE_IDS = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
+const BENCH_TOOL = 'memory_list'
+const BENCH_ARGS = {}
+const CONCURRENCY_LEVELS = [1, 10, 50] as const
+const LEGACY_PROTOCOL = '2025-11-25'
+const TOKEN = 'bench-server-token'
+
+interface BenchConfig {
+  coldStartRuns: number
+  callsPerLevel: number
+  toolsListRuns: number
+  thresholds: {
+    coldStartMs: number
+    rssAfterStartMb: number
+    rssAfter100CallsMb: number
+    callP95Ms: number
+  }
+}
+
+interface Stats {
+  minMs: number
+  medianMs: number
+  maxMs: number
+  p50Ms: number
+  p95Ms: number
+  p99Ms: number
+  meanMs: number
+  samples: number
+}
+
+interface LatencyReport {
+  concurrency: number
+  calls: number
+  p50Ms: number
+  p95Ms: number
+  p99Ms: number
+  meanMs: number
+  maxMs: number
+}
+
+interface ToolsListReport {
+  profile: string
+  tools: number
+  bytes: number
+  ms: number
+}
+
+interface BenchRun {
+  generatedAt: string
+  environment: {
+    node: string
+    platform: string
+    release: string
+    arch: string
+    cpus: number
+    totalMemMb: number
+  }
+  methodology: {
+    command: string
+    protocol: string
+    profile: string
+    tool: string
+    arguments: Record<string, unknown>
+    coldStart: string
+    memory: string
+    latency: string
+    toolsList: string
+    callsPerLevel: number
+    coldStartRuns: number
+    toolsListRuns: number
+  }
+  coldStartMs: number
+  coldStartSamplesMs: number[]
+  rssAfterStartMb: number
+  rssAfterStartSamplesMb?: number[]
+  rssAfter100CallsMb: number
+  rssAfterAllCallsMb: number
+  toolsList: ToolsListReport[]
+  latency: LatencyReport[]
+}
+
+interface ThresholdCheck {
+  metric: string
+  actual: number
+  limit: number
+  ok: boolean
+}
+
+const defaultConfig: BenchConfig = {
+  coldStartRuns: 3,
+  callsPerLevel: 100,
+  toolsListRuns: 3,
+  thresholds: {
+    coldStartMs: 100000,
+    rssAfterStartMb: 100000,
+    rssAfter100CallsMb: 100000,
+    callP95Ms: 100000,
+  },
+}
+
+function argValue(name: string): string | null {
+  const prefix = `--${name}=`
+  const hit = process.argv.find((arg) => arg.startsWith(prefix))
+  return hit ? hit.slice(prefix.length) : null
+}
+
+function hasFlag(name: string): boolean {
+  return process.argv.includes(`--${name}`)
+}
+
+function round(value: number, digits = 2): number {
+  const factor = 10 ** digits
+  return Math.round(value * factor) / factor
+}
+
+function percentile(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
+  return sorted[index]!
+}
+
+function stats(samples: number[]): Stats {
+  const sorted = [...samples].sort((a, b) => a - b)
+  const sum = sorted.reduce((acc, value) => acc + value, 0)
+  return {
+    minMs: round(sorted[0] ?? 0),
+    medianMs: round(percentile(sorted, 50)),
+    maxMs: round(sorted[sorted.length - 1] ?? 0),
+    p50Ms: round(percentile(sorted, 50)),
+    p95Ms: round(percentile(sorted, 95)),
+    p99Ms: round(percentile(sorted, 99)),
+    meanMs: round(sum / Math.max(sorted.length, 1)),
+    samples: sorted.length,
+  }
+}
+
+function payloadOf(contentType: string, text: string): Record<string, unknown> {
+  if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, unknown>
+  const data = text
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .filter(Boolean)
+  return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, unknown>
+}
+
+async function freePort(): Promise<number> {
+  const probe = createNetServer()
+  await new Promise<void>((resolve, reject) => {
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', () => resolve())
+  })
+  const address = probe.address()
+  const port = typeof address === 'object' && address ? address.port : 0
+  await new Promise<void>((resolve) => probe.close(() => resolve()))
+  if (!port) throw new Error('could not find a free local port')
+  return port
+}
+
+function readRssMb(pid: number): number {
+  try {
+    if (existsSync(`/proc/${pid}/status`)) {
+      const text = execFileSync('cat', [`/proc/${pid}/status`], { encoding: 'utf8' })
+      const match = /VmRSS:\s+(\d+)\s+kB/.exec(text)
+      if (match) return round(Number(match[1]) / 1024)
+    }
+  } catch {
+    // Fall through to ps.
+  }
+  try {
+    const text = execFileSync('ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8' }).trim()
+    const kb = Number.parseInt(text, 10)
+    if (Number.isFinite(kb)) return round(kb / 1024)
+  } catch {
+    // No RSS source on this platform.
+  }
+  return 0
+}
+
+interface ServerHandle {
+  base: string
+  childPid: number
+  stderr: () => string
+  stop: () => Promise<void>
+}
+
+async function startServer(home: string, port: number): Promise<ServerHandle> {
+  // `node --import tsx server.ts` keeps the server in the spawned process, so
+  // RSS belongs to the server itself (the tsx CLI wrapper would add a child).
+  const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+    cwd: consoleRoot,
+    env: {
+      ...process.env,
+      PORT: String(port),
+      NODE_ENV: 'production',
+      AGENT_ENV_HOME: home,
+      AGENT_ENV_WORKSPACE_DIR: consoleRoot,
+      AGENT_ENV_UI_TOKEN: TOKEN,
+      AGENT_ENV_OTEL: '',
+      AGENT_ENV_OTEL_ENDPOINT: '',
+    },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
+  let errText = ''
+  child.stderr?.on('data', (chunk) => {
+    errText += String(chunk)
+    if (errText.length > 20_000) errText = errText.slice(-20_000)
+  })
+  child.once('error', (error) => {
+    errText += `\nspawn error: ${error.message}`
+  })
+  return {
+    base: `http://127.0.0.1:${port}`,
+    childPid: child.pid ?? 0,
+    stderr: () => errText,
+    stop: async () => {
+      if (child.exitCode !== null) return
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL')
+          resolve()
+        }, 3_000)
+        child.once('exit', () => {
+          clearTimeout(timer)
+          resolve()
+        })
+        child.kill('SIGTERM')
+      })
+    },
+  }
+}
+
+async function rpc(
+  base: string,
+  profile: string,
+  method: string,
+  params: Record<string, unknown> = {},
+  extraHeaders: Record<string, string> = {},
+): Promise<{ status: number; payload: Record<string, unknown>; bytes: number }> {
+  const modern = extraHeaders['MCP-Protocol-Version'] === '2026-07-28'
+  const response = await fetch(`${base}/mcp?profile=${encodeURIComponent(profile)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${TOKEN}`,
+      ...extraHeaders,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method,
+      params: modern
+        ? {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+              'io.modelcontextprotocol/clientInfo': { name: 'bench-server', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          }
+        : params,
+    }),
+  })
+  const text = await response.text()
+  const contentType = response.headers.get('content-type') ?? ''
+  return { status: response.status, payload: payloadOf(contentType, text), bytes: Buffer.byteLength(text) }
+}
+
+async function waitForInitialize(base: string, startedAt: number, handle: ServerHandle, timeoutMs = 60_000): Promise<number> {
+  const deadline = startedAt + timeoutMs
+  let lastError = ''
+  while (performance.now() < deadline) {
+    try {
+      const response = await rpc(base, 'full', 'initialize', {
+        protocolVersion: LEGACY_PROTOCOL,
+        capabilities: {},
+        clientInfo: { name: 'bench-server', version: '1.0.0' },
+      })
+      const result = (response.payload.result ?? {}) as { protocolVersion?: string; serverInfo?: { name?: string } }
+      if (response.status === 200 && result.protocolVersion) {
+        return performance.now() - startedAt
+      }
+      lastError = `status=${response.status} ${JSON.stringify(response.payload).slice(0, 300)}`
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error(`initialize did not become ready in ${timeoutMs} ms (${lastError})\n${handle.stderr().slice(-2_000)}`)
+}
+
+async function callTool(base: string, profile: string, tool: string, args: Record<string, unknown>): Promise<number> {
+  const started = performance.now()
+  const response = await rpc(
+    base,
+    profile,
+    'tools/call',
+    { name: tool, arguments: args },
+    {
+      'MCP-Protocol-Version': '2026-07-28',
+      'Mcp-Method': 'tools/call',
+      'Mcp-Name': tool,
+    },
+  )
+  const error = response.payload.error as { message?: string } | undefined
+  const result = response.payload.result as { isError?: boolean; content?: Array<{ text?: string }> } | undefined
+  if (response.status !== 200 || error || result?.isError) {
+    throw new Error(
+      `${tool} failed: status=${response.status} ${error?.message ?? result?.content?.[0]?.text ?? JSON.stringify(response.payload).slice(0, 200)}`,
+    )
+  }
+  return performance.now() - started
+}
+
+async function runColdStart(runIndex: number): Promise<{
+  coldStartMs: number
+  rssAfterStartMb: number
+  toolsList: ToolsListReport[]
+  latency: LatencyReport[]
+  rssAfter100CallsMb: number
+  rssAfterAllCallsMb: number
+  server: ServerHandle
+  home: string
+}> {
+  const home = join('/tmp', `bench-server-${process.pid}-${Date.now()}-${runIndex}`)
+  await mkdir(home, { recursive: true })
+  const port = await freePort()
+  const startedAt = performance.now()
+  const handle = await startServer(home, port)
+  try {
+    const coldStartMs = await waitForInitialize(handle.base, startedAt, handle)
+    const rssAfterStartMb = readRssMb(handle.childPid)
+    return {
+      coldStartMs,
+      rssAfterStartMb,
+      toolsList: [],
+      latency: [],
+      rssAfter100CallsMb: 0,
+      rssAfterAllCallsMb: 0,
+      server: handle,
+      home,
+    }
+  } catch (error) {
+    await handle.stop()
+    await rm(home, { recursive: true, force: true })
+    throw error
+  }
+}
+
+async function measureLoad(
+  handle: ServerHandle,
+  config: BenchConfig,
+): Promise<{
+  toolsList: ToolsListReport[]
+  latency: LatencyReport[]
+  rssAfter100CallsMb: number
+  rssAfterAllCallsMb: number
+}> {
+  const toolsList: ToolsListReport[] = []
+  for (const profile of PROFILE_IDS) {
+    const runs: Array<{ ms: number; tools: number; bytes: number }> = []
+    for (let i = 0; i < config.toolsListRuns; i += 1) {
+      const started = performance.now()
+      const response = await rpc(
+        handle.base,
+        profile,
+        'tools/list',
+        {},
+        { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/list' },
+      )
+      const ms = performance.now() - started
+      const result = (response.payload.result ?? {}) as { tools?: unknown[] }
+      if (response.status !== 200 || !Array.isArray(result.tools)) {
+        throw new Error(`tools/list ${profile} failed: ${response.status} ${JSON.stringify(response.payload).slice(0, 300)}`)
+      }
+      runs.push({ ms, tools: result.tools.length, bytes: response.bytes })
+    }
+    const sorted = [...runs].sort((a, b) => a.ms - b.ms)
+    const median = sorted[Math.floor(sorted.length / 2)]!
+    toolsList.push({ profile, tools: median.tools, bytes: median.bytes, ms: round(median.ms) })
+    console.log(`TOOLS_LIST ${profile.padEnd(12)} tools=${String(median.tools).padStart(3)} bytes=${String(median.bytes).padStart(7)} ms=${median.ms.toFixed(1)}`)
+  }
+
+  // Warm-up call keeps connection setup out of the measured batches.
+  await callTool(handle.base, 'full', BENCH_TOOL, BENCH_ARGS)
+
+  const latency: LatencyReport[] = []
+  let rssAfter100CallsMb = 0
+  for (const concurrency of CONCURRENCY_LEVELS) {
+    const samples: number[] = []
+    let next = 0
+    const worker = async (): Promise<void> => {
+      for (;;) {
+        const index = next
+        next += 1
+        if (index >= config.callsPerLevel) return
+        samples.push(await callTool(handle.base, 'full', BENCH_TOOL, BENCH_ARGS))
+      }
+    }
+    const started = performance.now()
+    await Promise.all(Array.from({ length: concurrency }, () => worker()))
+    const wallMs = performance.now() - started
+    const summary = stats(samples)
+    latency.push({
+      concurrency,
+      calls: samples.length,
+      p50Ms: summary.p50Ms,
+      p95Ms: summary.p95Ms,
+      p99Ms: summary.p99Ms,
+      meanMs: summary.meanMs,
+      maxMs: summary.maxMs,
+    })
+    console.log(
+      `LATENCY conc=${String(concurrency).padStart(2)} calls=${samples.length} p50=${summary.p50Ms.toFixed(1)} p95=${summary.p95Ms.toFixed(1)} p99=${summary.p99Ms.toFixed(1)} max=${summary.maxMs.toFixed(1)} wall=${wallMs.toFixed(0)}ms`,
+    )
+    if (concurrency === 1) rssAfter100CallsMb = readRssMb(handle.childPid)
+  }
+  return {
+    toolsList,
+    latency,
+    rssAfter100CallsMb,
+    rssAfterAllCallsMb: readRssMb(handle.childPid),
+  }
+}
+
+function formatBeforeAfter(before: number | undefined, after: number, digits = 2): string {
+  if (before === undefined) return '—'
+  const change = before > 0 ? `${(((after - before) / before) * 100).toFixed(1)}%` : '—'
+  return `${before.toFixed(digits)} → ${after.toFixed(digits)} (${change})`
+}
+
+function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: ThresholdCheck[]): string {
+  const lines: string[] = []
+  lines.push('# Server speed and memory benchmark (before and after)', '')
+  lines.push(
+    `Generated ${run.generatedAt} by \`npx tsx scripts/bench-server.mts\` on Node ${run.environment.node} (${run.environment.platform} ${run.environment.arch}, ${run.environment.cpus} CPUs).`,
+  )
+  lines.push(
+    'Cold start is spawn of the real server process through the first successful `initialize` response on `/mcp`. Memory is the child process RSS from `/proc/<pid>/status` (or `ps`). Latency is the client round trip for `memory_list({})` through `/mcp` on the full profile; percentiles use nearest rank.',
+    '',
+  )
+  lines.push('## Summary', '')
+  lines.push('| Metric | Before | After | Threshold | Result |')
+  lines.push('| --- | ---: | ---: | ---: | --- |')
+  const beforeMap = new Map((baseline?.latency ?? []).map((row) => [row.concurrency, row]))
+  const coldCheck = checks.find((check) => check.metric === 'coldStartMs')
+  const rssStartCheck = checks.find((check) => check.metric === 'rssAfterStartMb')
+  const rss100Check = checks.find((check) => check.metric === 'rssAfter100CallsMb')
+  const p95Check = checks.find((check) => check.metric === 'callP95Ms')
+  const row = (label: string, before: number | undefined, after: number, check: ThresholdCheck | undefined): void => {
+    lines.push(
+      `| ${label} | ${before === undefined ? '—' : before.toFixed(2)} | ${after.toFixed(2)} | ${check ? `≤ ${check.limit}` : '—'} | ${check ? (check.ok ? 'PASS' : 'FAIL') : '—'} |`,
+    )
+  }
+  row('Cold start median (ms)', baseline?.coldStartMs, run.coldStartMs, coldCheck)
+  row('RSS after start (MB)', baseline?.rssAfterStartMb, run.rssAfterStartMb, rssStartCheck)
+  row('RSS after 100 calls (MB)', baseline?.rssAfter100CallsMb, run.rssAfter100CallsMb, rss100Check)
+  row('Call p95 at 50 clients (ms)', baseline ? beforeMap.get(50)?.p95Ms : undefined, run.latency.find((entry) => entry.concurrency === 50)?.p95Ms ?? 0, p95Check)
+  lines.push('')
+
+  lines.push('## What changed', '')
+  lines.push('- The console caches the registered tool catalog per stores, profile, era and read-only mode (`buildMcpServerInstance` with `cacheRegistrations`). A cached entry keeps the SDK tool configs and guarded handlers; each request replays them on a fresh server instance, while session/agent/run options come from the request context.')
+  lines.push('- The cheap fold check reads the zod object shape instead of converting every input schema to JSON; catalog input/output JSON schemas are created lazily; the tools digest is skipped on `tools/call` and `tools/list` responses that never serialize capabilities.')
+  lines.push('- The cached input schema conversion is memoized inside `lenientSchema`, so repeated `tools/list` on the same profile does not re-parse zod schemas.')
+  lines.push('')
+  lines.push('## `tools/list` per profile (median of runs)', '')
+  lines.push('| Profile | Tools | JSON bytes | Before (ms) | After (ms) | Change |')
+  lines.push('| --- | ---: | ---: | ---: | ---: | ---: |')
+  const beforeTools = new Map((baseline?.toolsList ?? []).map((row) => [row.profile, row]))
+  for (const row of run.toolsList) {
+    const before = beforeTools.get(row.profile)
+    const change = before && before.ms > 0 ? `${(((row.ms - before.ms) / before.ms) * 100).toFixed(1)}%` : '—'
+    lines.push(
+      `| \`${row.profile}\` | ${row.tools} | ${row.bytes} | ${before ? before.ms.toFixed(2) : '—'} | ${row.ms.toFixed(2)} | ${change} |`,
+    )
+  }
+  lines.push('')
+
+  lines.push('## Simple call latency by concurrency', '')
+  lines.push('| Clients | Calls | p50 before → after (ms) | p95 before → after (ms) | p99 before → after (ms) |')
+  lines.push('| ---: | ---: | --- | --- | --- |')
+  for (const row of run.latency) {
+    const before = beforeMap.get(row.concurrency)
+    lines.push(
+      `| ${row.concurrency} | ${row.calls} | ${formatBeforeAfter(before?.p50Ms, row.p50Ms)} | ${formatBeforeAfter(before?.p95Ms, row.p95Ms)} | ${formatBeforeAfter(before?.p99Ms, row.p99Ms)} |`,
+    )
+  }
+  lines.push('')
+
+  lines.push('## Method', '')
+  lines.push(`- Server: \`node --import tsx server.ts\` with a temporary \`AGENT_ENV_HOME\`, \`NODE_ENV=production\` and \`AGENT_ENV_UI_TOKEN\`; OTel off.`)
+  lines.push(`- Cold start: ${run.methodology.coldStartRuns} fresh processes; ready when \`initialize\` returns protocolVersion \`${LEGACY_PROTOCOL}\`. Samples: ${run.coldStartSamplesMs.map((value) => value.toFixed(1)).join(', ')} ms.`)
+  lines.push(`- Memory: RSS after initialize (median of ${run.methodology.coldStartRuns} cold runs${run.rssAfterStartSamplesMb ? `: ${run.rssAfterStartSamplesMb.map((value) => value.toFixed(1)).join(', ')} MB` : ''}), after the ${run.methodology.callsPerLevel} calls of the 1-client batch, and after all batches.`)
+  lines.push(`- \`tools/list\`: all 7 profiles on \`/mcp\`, ${run.methodology.toolsListRuns} runs per profile, median.`)
+  lines.push(`- Calls: \`${BENCH_TOOL}\` with \`${JSON.stringify(BENCH_ARGS)}\` on the \`${run.methodology.profile}\` profile, ${run.methodology.callsPerLevel} calls per concurrency level (${CONCURRENCY_LEVELS.join(', ')}), one warm-up call excluded.`)
+  lines.push('- Thresholds are in `scripts/bench-server-config.json`; CI runs the same script with `--check`.')
+  lines.push('')
+  return `${lines.join('\n')}\n`
+}
+
+async function main(): Promise<void> {
+  if (!existsSync(configPath)) {
+    throw new Error(`missing ${configPath}`)
+  }
+  const fileConfig = JSON.parse(await readFile(configPath, 'utf8')) as Partial<BenchConfig>
+  const config: BenchConfig = {
+    ...defaultConfig,
+    ...fileConfig,
+    thresholds: { ...defaultConfig.thresholds, ...(fileConfig.thresholds ?? {}) },
+  }
+  const runsOverride = argValue('runs')
+  const callsOverride = argValue('calls')
+  if (runsOverride) config.coldStartRuns = Math.max(1, Number.parseInt(runsOverride, 10) || 1)
+  if (callsOverride) config.callsPerLevel = Math.max(1, Number.parseInt(callsOverride, 10) || 1)
+  const writeBaseline = hasFlag('write-baseline')
+  const noWrite = hasFlag('no-write')
+
+  const coldSamples: number[] = []
+  const rssStartSamples: number[] = []
+  let first: Awaited<ReturnType<typeof runColdStart>> | null = null
+  let load: Awaited<ReturnType<typeof measureLoad>> | null = null
+  try {
+    for (let i = 0; i < config.coldStartRuns; i += 1) {
+      const started = await runColdStart(i)
+      coldSamples.push(started.coldStartMs)
+      rssStartSamples.push(started.rssAfterStartMb)
+      if (!first) first = started
+      else {
+        await started.server.stop()
+        await rm(started.home, { recursive: true, force: true })
+      }
+      console.log(`COLD run=${i + 1}/${config.coldStartRuns} ms=${started.coldStartMs.toFixed(1)} rss=${started.rssAfterStartMb.toFixed(1)}MB`)
+    }
+    if (!first) throw new Error('no cold start run finished')
+    load = await measureLoad(first.server, config)
+  } finally {
+    if (first) {
+      await first.server.stop()
+      await rm(first.home, { recursive: true, force: true })
+    }
+  }
+  if (!load) throw new Error('load measurements did not run')
+
+  const coldStats = stats(coldSamples)
+  const run: BenchRun = {
+    generatedAt: new Date().toISOString(),
+    environment: {
+      node: process.version,
+      platform: platform(),
+      release: release(),
+      arch: process.arch,
+      cpus: cpus().length,
+      totalMemMb: Math.round(totalmem() / 1024 / 1024),
+    },
+    methodology: {
+      command: 'npx tsx scripts/bench-server.mts',
+      protocol: LEGACY_PROTOCOL,
+      profile: 'full',
+      tool: BENCH_TOOL,
+      arguments: BENCH_ARGS,
+      coldStart: `${config.coldStartRuns} fresh child processes from spawn to first successful initialize response; median`,
+      memory: 'child process RSS from /proc/<pid>/status (fallback ps); after initialize, after the first 100 calls, after all calls',
+      latency: `${config.callsPerLevel} calls per concurrency level (${CONCURRENCY_LEVELS.join(', ')}), nearest-rank p50/p95/p99, one warm-up call excluded`,
+      toolsList: `${config.toolsListRuns} runs per profile, median`,
+      callsPerLevel: config.callsPerLevel,
+      coldStartRuns: config.coldStartRuns,
+      toolsListRuns: config.toolsListRuns,
+    },
+    coldStartMs: coldStats.medianMs,
+    coldStartSamplesMs: coldSamples.map((value) => round(value)),
+    rssAfterStartMb: round(percentile([...rssStartSamples].sort((a, b) => a - b), 50)),
+    rssAfterStartSamplesMb: rssStartSamples.map((value) => round(value)),
+    rssAfter100CallsMb: load.rssAfter100CallsMb,
+    rssAfterAllCallsMb: load.rssAfterAllCallsMb,
+    toolsList: load.toolsList,
+    latency: load.latency,
+  }
+
+  const p95At50 = load.latency.find((entry) => entry.concurrency === 50)?.p95Ms ?? 0
+  const checks: ThresholdCheck[] = [
+    { metric: 'coldStartMs', actual: run.coldStartMs, limit: config.thresholds.coldStartMs, ok: run.coldStartMs <= config.thresholds.coldStartMs },
+    { metric: 'rssAfterStartMb', actual: run.rssAfterStartMb, limit: config.thresholds.rssAfterStartMb, ok: run.rssAfterStartMb <= config.thresholds.rssAfterStartMb },
+    { metric: 'rssAfter100CallsMb', actual: run.rssAfter100CallsMb, limit: config.thresholds.rssAfter100CallsMb, ok: run.rssAfter100CallsMb <= config.thresholds.rssAfter100CallsMb },
+    { metric: 'callP95Ms', actual: p95At50, limit: config.thresholds.callP95Ms, ok: p95At50 <= config.thresholds.callP95Ms },
+  ]
+
+  let baseline: BenchRun | null = null
+  if (existsSync(baselinePath)) {
+    baseline = JSON.parse(await readFile(baselinePath, 'utf8')) as BenchRun
+  }
+
+  console.log(
+    `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB p95@50=${p95At50.toFixed(1)}ms`,
+  )
+  for (const check of checks) {
+    console.log(`${check.ok ? 'PASS' : 'FAIL'} threshold ${check.metric}=${check.actual} (limit ${check.limit})`)
+  }
+
+  if (!noWrite) {
+    await mkdir(proofDir, { recursive: true })
+    const markdown = renderMarkdown(run, baseline, checks)
+    await writeFile(outputJsonPath, `${JSON.stringify({ ...run, thresholds: config.thresholds, checks }, null, 2)}\n`, 'utf8')
+    await writeFile(outputMdPath, markdown, 'utf8')
+    if (writeBaseline) {
+      await writeFile(baselinePath, `${JSON.stringify(run, null, 2)}\n`, 'utf8')
+      console.log(`WROTE baseline ${baselinePath}`)
+    }
+    console.log(`WROTE ${outputJsonPath}`)
+    console.log(`WROTE ${outputMdPath}`)
+  }
+
+  if (checks.some((check) => !check.ok)) {
+    process.exitCode = 1
+  }
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.stack ?? error.message : String(error))
+  process.exitCode = 1
+})

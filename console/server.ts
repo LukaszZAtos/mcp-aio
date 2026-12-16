@@ -36,7 +36,7 @@ import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveServerLang } from './src/server/i18n-server.js'
-import { buildMcpServerInstance, createUnifiedStores, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
+import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
@@ -1119,6 +1119,20 @@ export async function createMcpAioApp(
           ? rawIdempotencyHeader.trim()
           : null
       const resilienceCallerId = caller.tokenId ?? `tok_${bearerHash(req)}`
+      const requestMethod = req.body && typeof req.body === 'object' ? (req.body as { method?: unknown }).method : undefined
+      const skipToolsDigest = requestMethod === 'tools/call' || requestMethod === 'tools/list'
+      const requestScoped = {
+        sessionId,
+        agent: agentLabel,
+        runId: null as string | null,
+        maxInlineOutputChars,
+        idempotencyKey,
+        callerId: resilienceCallerId,
+        onApprovalRequired: (approvalId: string, tool: string, reason: string) => {
+          approvalTriggered = true
+          hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
+        },
+      }
       const mcpHandler = createMcpHandler(
         () => {
           const built = buildMcpServerInstance(stores, {
@@ -1138,6 +1152,8 @@ export async function createMcpAioApp(
             // R8c: idempotency key (HTTP header) and stable caller identity.
             idempotencyKey,
             callerId: resilienceCallerId,
+            skipToolsDigest,
+            cacheRegistrations: true,
             // R5 part 2: AGENT_ENV_READONLY=1 hides and refuses every write tool.
             readOnly: stores.config.readOnly,
             // R5 part 2: progressive authorization for privileged write tools.
@@ -1158,10 +1174,7 @@ export async function createMcpAioApp(
                 requiredScope: WRITE_SCOPE,
               }
             },
-            onApprovalRequired: (approvalId, tool, reason) => {
-              approvalTriggered = true
-              hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
-            },
+            onApprovalRequired: requestScoped.onApprovalRequired,
           })
           registeredToolsCount = built.registeredToolsCount
           lastServer = built.server
@@ -1196,7 +1209,9 @@ export async function createMcpAioApp(
         ...(hasBody && req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
       })
 
-      const webRes = await mcpHandler.fetch(webReq, hasBody ? { parsedBody: req.body } : undefined)
+      const webRes = await runWithMcpRequestState(requestScoped, () =>
+        mcpHandler.fetch(webReq, hasBody ? { parsedBody: req.body } : undefined),
+      )
       res.status(scopeChallengeHeader ? 403 : webRes.status)
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value)

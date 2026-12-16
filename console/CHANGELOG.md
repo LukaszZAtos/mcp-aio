@@ -12,6 +12,40 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.70 - 2026-12-16
+
+### Server startup, memory and call latency benchmark (R9b)
+
+Added `console/scripts/bench-server.mts` (`npm run bench:server`) which spawns
+the real console server and measures cold start to `initialize`, RSS after
+start and after 100 calls, `tools/list` for all 7 profiles, and p50/p95/p99 for
+`memory_list` at 1, 10 and 50 concurrent clients. Results go to
+`console/docs/proof-agent-ux/startup.md` / `startup.json` with the before/after
+table against `startup-baseline.json`; thresholds live in
+`console/scripts/bench-server-config.json` and run in CI as a separate job.
+
+The measurement found a real bottleneck: every HTTP request rebuilt all tool
+registrations, including zod-to-JSON conversion, catalog entries and the tools
+digest. The console path now caches the registered tool catalog per stores,
+profile, era and read-only mode, and replays cached specs and handlers on a
+fresh SDK server per request. Request-scoped session, agent, run, approval and
+idempotency options are passed through `AsyncLocalStorage`, so each request keeps
+its own tracing, policy and context-guard identity. Also: the fold check reads a
+plain zod object shape instead of converting its schema to JSON, catalog schemas
+are built lazily, input schema JSON is memoized inside `lenientSchema`, and the
+tools digest is skipped on `tools/call` / `tools/list` requests that never
+serialize capabilities.
+
+Measured on Node 24, 4 CPUs: median cold start stayed ~2.1-2.2 s (dominated by
+tsx module loading), RSS after start is ~4 MB higher (379 -> 383 MB) because the
+cache keeps one catalog template per profile, RSS after 100 calls dropped from
+~699 MB to ~510 MB, RSS after all 300 calls from ~1.28 GB to ~0.56 GB,
+full-profile `tools/list` from ~222 ms to ~57 ms, and p95 of `memory_list` at
+50 concurrent clients from ~13.0 s to ~0.53 s. The operator runbook explains how to rerun the measurement and the
+thresholds (cold start 6000 ms, RSS after start 600 MB, RSS after 100 calls
+800 MB, call p95 at 50 clients 1500 ms).
+
+
 ## 0.1.69 - 2026-12-16
 
 ### OAuth 2.1 authorization server with PKCE, consent and dynamic public clients

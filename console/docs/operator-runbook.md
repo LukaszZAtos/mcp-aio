@@ -2473,6 +2473,47 @@ AGENT_ENV_OTEL=1 AGENT_ENV_OTEL_ENDPOINT=http://127.0.0.1:4318/v1/traces \
 Kształt wyników narzędzi (`structuredContent`, `outputSchema`, `trimNotice`,
 `_untrustedContent` z `hash` i `fetchedAt`) opisuje `console/docs/agent-ux.md`.
 
+### Szybkość startu i pamięć (R9b)
+
+Pomiar robi `npm run bench:server` w `console/` (skrypt
+`console/scripts/bench-server.mts`). Uruchamia prawdziwy serwer jako proces
+potomny z tymczasowym `AGENT_ENV_HOME`, czeka na `initialize` na `/mcp`, a potem
+mierzy:
+
+- zimny start: od `spawn` do pierwszej poprawnej odpowiedzi `initialize` (mediana
+  z trzech procesów),
+- pamięć: RSS procesu serwera po starcie, po 100 wywołaniach i po wszystkich
+  wywołaniach,
+- `tools/list` dla każdego z 7 profili (mediana z trzech przebiegów),
+- opóźnienie `memory_list({})` przy 1, 10 i 50 równoległych klientach
+  (100 wywołań na poziom, percentyle p50/p95/p99).
+
+Wyniki trafiają do `console/docs/proof-agent-ux/startup.md` i `startup.json`,
+a pomiar sprzed zmian do `startup-baseline.json`. Progi i liczba przebiegów są w
+`console/scripts/bench-server-config.json`; skrypt kończy się błędem, gdy próg
+jest przekroczony. CI uruchamia ten sam skrypt w jobie „Server speed and
+memory”.
+
+Przyjęte progi (pomiar po poprawkach + zapas na wolniejsze runnery CI):
+
+| Metryka | Po poprawkach | Próg | Zapas |
+| --- | ---: | ---: | ---: |
+| Zimny start (mediana) | ~2,1–2,3 s | 6,0 s | ~2,7x |
+| RSS po starcie | ~384–385 MB | 600 MB | ~1,6x |
+| RSS po 100 wywołaniach | ~509–512 MB | 800 MB | ~1,6x |
+| p95 wywołania przy 50 klientach | ~0,45–0,55 s | 1,5 s | ~2,7–3,3x |
+
+Zimny start prawie się nie zmienił, bo czas pochłania ładowanie modułów przez
+`tsx` (w tym procesie około 1,3 s z 2,2 s); próg tylko pilnuje, żeby ten koszt
+nie rósł. Po pomiarze najdroższe było budowanie całego rejestru narzędzi przy
+każdym żądaniu HTTP: konwersja schematów zod, katalog i digest. Konsola trzyma
+teraz jeden szablon rejestracji na profil/erę/tryb (stąd RSS po starcie wyższy
+o ok. 4 MB: 379 → 383 MB), a odpowiedzi `tools/call` i `tools/list` korzystają z
+szablonu zamiast rejestrować 368 narzędzi od nowa. Dzięki temu RSS po 100
+wywołaniach spadł z ok. 699 MB do ok. 510 MB, a p95 przy 50 klientach z ok.
+13,0 s do ok. 0,45–0,55 s; po wszystkich 300 wywołaniach RSS spadł z ok.
+1,28 GB do ok. 0,55–0,56 GB.
+
 ### Dowód w przeglądarce
 
 `npx tsx scripts/trace-ui-proof.mts` uruchamia zbudowaną konsolę na tymczasowym

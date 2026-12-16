@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
 import { McpServer, type ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -236,6 +237,122 @@ export interface UnifiedStores {
     finalOutput?: string
     status: string
   }>
+}
+
+export interface McpRequestState {
+  sessionId: string
+  agent: string
+  runId?: string | null
+  maxInlineOutputChars?: number | null
+  idempotencyKey?: string | null
+  callerId?: string | null
+  onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
+}
+
+const mcpRequestStateStorage = new AsyncLocalStorage<McpRequestState>()
+const DYNAMIC_OPTION_KEYS = new Set([
+  'sessionId',
+  'agent',
+  'runId',
+  'maxInlineOutputChars',
+  'idempotencyKey',
+  'callerId',
+  'onApprovalRequired',
+])
+
+/** Makes the per-request auth/session values visible to cached tool handlers. */
+export function runWithMcpRequestState<T>(state: McpRequestState, fn: () => T): T {
+  return mcpRequestStateStorage.run(state, fn)
+}
+
+interface CachedRegistration {
+  name: string
+  config: unknown
+  handler: (...callArgs: unknown[]) => unknown
+}
+
+interface ToolRegistrationTemplate {
+  registrations: CachedRegistration[]
+  handlerRegistry: Map<string, (...callArgs: unknown[]) => unknown>
+  exposedCatalogRegistry: RegisteredToolCatalogEntry[]
+  dispatchCatalogRegistry: RegisteredToolCatalogEntry[]
+  readOnlyRefusals: Map<string, string>
+  toolReadOnlyRegistry: Map<string, boolean>
+  toolDefinitionRegistry: ToolDefinitionForDigest[]
+  digest?: string
+}
+
+const registrationTemplates = new WeakMap<UnifiedStores, Map<string, ToolRegistrationTemplate>>()
+
+function registrationCacheKey(
+  stores: UnifiedStores,
+  options:
+    | {
+        allowedGroups?: string[]
+        allowedExtraTools?: string[]
+        dispatchableGroups?: string[]
+        enableHiddenDispatch?: boolean
+        requestIsModern?: boolean
+        mcpApps?: boolean
+        readOnly?: boolean
+        enforcePolicyGates?: boolean
+        irreversibleGuard?: boolean
+        accessMode?: AccessMode
+        mrtr?: { profileId: string; tokenId: string | null }
+        irreversibleRegistry?: IrreversibleAction[]
+      }
+    | undefined,
+  flags: {
+    enableHiddenDispatch: boolean
+    readOnly: boolean
+    requestIsModern: boolean
+  },
+): string {
+  const macros = stores.patternAnalyzer
+    .listCachedMacros()
+    .map((macro) => ({
+      id: macro.id,
+      name: macro.macroName,
+      title: macro.title,
+      description: macro.description,
+      parameters: macro.parameters,
+      sequence: macro.sequence,
+    }))
+  const bridge = stores.bridge.listCached().map((server) => ({
+    id: server.id,
+    name: server.name,
+    enabled: server.enabled,
+    exposeNativeTools: server.exposeNativeTools,
+    pinStatus: server.pinStatus,
+    tools: server.tools.map((tool) => tool.name),
+  }))
+  return JSON.stringify({
+    options: {
+      allowedGroups: options?.allowedGroups ?? null,
+      allowedExtraTools: options?.allowedExtraTools ?? null,
+      dispatchableGroups: options?.dispatchableGroups ?? null,
+      enforcePolicyGates: options?.enforcePolicyGates ?? false,
+      irreversibleGuard: options?.irreversibleGuard ?? stores.config.irreversibleGuard,
+      accessMode: options?.accessMode ?? stores.config.accessMode,
+      mrtr: options?.mrtr ?? null,
+      irreversibleRegistry: (options?.irreversibleRegistry ?? []).map((action) => action.id ?? action),
+      mcpApps: options?.mcpApps ?? null,
+      requestIsModern: options?.requestIsModern ?? null,
+      readOnly: flags.readOnly,
+      enableHiddenDispatch: flags.enableHiddenDispatch,
+    },
+    config: {
+      name: stores.config.name,
+      version: stores.config.version,
+      home: stores.config.home,
+      readOnly: stores.config.readOnly,
+      maxOutputChars: stores.config.maxOutputChars,
+      inferenceTimeoutMs: stores.config.inferenceTimeoutMs,
+    },
+    macros,
+    bridge,
+    healed: stores.mcpValueBooster.cachedHealedDocSignature(),
+  })
 }
 
 export async function prepareAgentHome(cfg: Config = config): Promise<void> {
@@ -558,6 +675,20 @@ function annotatedJsonSchema(
   }
 }
 
+/**
+ * Cheap check for a plain zod object: the same count `schemaNeedsFold` takes
+ * from the JSON schema, without running the whole JSON schema conversion on
+ * every tool registration. Non-object wrappers fall back to the conversion.
+ */
+function zodSchemaNeedsFold(schema: z.ZodTypeAny): boolean | null {
+  const def = (schema as unknown as { _zod?: { def?: { type?: string; shape?: unknown } }; _def?: { type?: string; shape?: unknown } })._zod?.def ??
+    (schema as unknown as { _zod?: { def?: { type?: string; shape?: unknown } }; _def?: { type?: string; shape?: unknown } })._def
+  if (!def || def.type !== 'object' || !def.shape) return null
+  const shape = typeof def.shape === 'function' ? (def.shape as () => Record<string, unknown>)() : (def.shape as Record<string, unknown>)
+  if (!shape || typeof shape !== 'object' || Array.isArray(shape)) return null
+  return Object.keys(shape).length > 8
+}
+
 function toSafeJsonSchema(schema: unknown): Record<string, unknown> | undefined {
   if (!schema || typeof schema !== 'object') return undefined
   if ('_zod' in schema || '_def' in schema) {
@@ -588,6 +719,25 @@ function lenientSchema(
 ): z.ZodTypeAny {
   const pass = async (value: unknown) => value
   const standard = (schema as unknown as { '~standard'?: Record<string, unknown> })['~standard']
+  const jsonCache = new Map<string, Record<string, unknown>>()
+  const inputJson = (target?: string): Record<string, unknown> => {
+    const key = `in:${target ?? ''}`
+    let json = jsonCache.get(key)
+    if (!json) {
+      json = annotatedJsonSchema(schema, 'input', target, decorate)
+      jsonCache.set(key, json)
+    }
+    return json
+  }
+  const outputJson = (target?: string): Record<string, unknown> => {
+    const key = `out:${target ?? ''}`
+    let json = jsonCache.get(key)
+    if (!json) {
+      json = annotatedJsonSchema(schema, 'output', target)
+      jsonCache.set(key, json)
+    }
+    return json
+  }
   return new Proxy(schema, {
     get(target, prop, receiver) {
       // The SDK validates through the Standard Schema interface, not through
@@ -601,8 +751,8 @@ function lenientSchema(
           validate: async (value: unknown) => ({ value }),
           // `~standard.jsonSchema` is a pair keyed by `io`, not one function.
           jsonSchema: {
-            input: (options?: { target?: string }) => annotatedJsonSchema(schema, 'input', options?.target, decorate),
-            output: (options?: { target?: string }) => annotatedJsonSchema(schema, 'output', options?.target),
+            input: (options?: { target?: string }) => inputJson(options?.target),
+            output: (options?: { target?: string }) => outputJson(options?.target),
           },
         }
       }
@@ -611,15 +761,21 @@ function lenientSchema(
       // agent reads the constraint before it calls the tool.
       if (prop === 'toJSONSchema') {
         return () => {
-          try {
-            const json = z.toJSONSchema(schema, {
-              unrepresentable: 'any',
-            }) as Record<string, unknown>
-            annotateSchemaConstraints(json)
-            return decorate ? decorate(json) : json
-          } catch {
-            return {}
+          const key = 'plain'
+          let json = jsonCache.get(key)
+          if (!json) {
+            try {
+              json = z.toJSONSchema(schema, {
+                unrepresentable: 'any',
+              }) as Record<string, unknown>
+              annotateSchemaConstraints(json)
+              json = decorate ? decorate(json) : json
+            } catch {
+              json = {}
+            }
+            jsonCache.set(key, json)
           }
+          return json
         }
       }
       if (prop === 'safeParseAsync') return async (value: unknown) => ({ success: true, data: value })
@@ -698,8 +854,23 @@ function installPolicyGuardAndFilter(
     /** R9: token budget and profile label for nested dispatch tracing. */
     tokenBudget?: TokenBudgetSettings
     traceProfile?: string
+    /** Cache the expensive tool registration result across HTTP requests. */
+    cacheRegistrations?: boolean
+    registrationSink?: CachedRegistration[]
   },
 ): void {
+  if (options.cacheRegistrations) {
+    const initial = options
+    options = new Proxy(initial, {
+      get(target, prop, receiver) {
+        const state = mcpRequestStateStorage.getStore()
+        if (state && typeof prop === 'string' && DYNAMIC_OPTION_KEYS.has(prop) && prop in state) {
+          return (state as unknown as Record<string, unknown>)[prop]
+        }
+        return Reflect.get(target, prop, receiver)
+      },
+    })
+  }
   const resilience = options.resilience ?? getResilienceService(stores.config)
   const tokenBudget = options.tokenBudget ?? tokenBudgetFromConfig(stores.config)
   const traceProfile = options.traceProfile ?? options.mrtr?.profileId ?? 'stdio'
@@ -755,11 +926,16 @@ function installPolicyGuardAndFilter(
     if (realSchema && typeof realSchema === 'object' && 'safeParse' in (realSchema as object)) {
       const schema = realSchema as z.ZodTypeAny
       sourceZodSchema = schema
-      try {
-        const initialJson = z.toJSONSchema(schema, { unrepresentable: 'any' }) as Record<string, unknown>
-        foldsOptions = schemaNeedsFold(initialJson)
-      } catch {
-        foldsOptions = false
+      const fastFold = zodSchemaNeedsFold(schema)
+      if (fastFold !== null) {
+        foldsOptions = fastFold
+      } else {
+        try {
+          const initialJson = z.toJSONSchema(schema, { unrepresentable: 'any' }) as Record<string, unknown>
+          foldsOptions = schemaNeedsFold(initialJson)
+        } catch {
+          foldsOptions = false
+        }
       }
       const decorate = (json: Record<string, unknown>) => {
         // R2: fold optional/excess parameters into `options` for every caller.
@@ -899,14 +1075,35 @@ function installPolicyGuardAndFilter(
         ...(icons ? { icons } : {}),
         ...(effectiveOutputSchema ? { outputSchema: effectiveOutputSchema } : {}),
       }
-      const catalogInputSchema = toSafeJsonSchema(cfg.inputSchema)
-      if (catalogInputSchema) makeObjectSchemasStrict(catalogInputSchema)
+      let catalogInputSchema: Record<string, unknown> | undefined
+      let catalogInputReady = false
+      const getCatalogInputSchema = (): Record<string, unknown> | undefined => {
+        if (!catalogInputReady) {
+          catalogInputReady = true
+          catalogInputSchema = toSafeJsonSchema(cfg.inputSchema)
+          if (catalogInputSchema) makeObjectSchemasStrict(catalogInputSchema)
+        }
+        return catalogInputSchema
+      }
+      let catalogOutputSchema: Record<string, unknown> | undefined
+      let catalogOutputReady = false
+      const getCatalogOutputSchema = (): Record<string, unknown> | undefined => {
+        if (!catalogOutputReady) {
+          catalogOutputReady = true
+          catalogOutputSchema = toSafeJsonSchema(effectiveOutputSchema)
+        }
+        return catalogOutputSchema
+      }
       catalogEntry = {
         name,
         title,
         description: effectiveDescription,
-        inputSchema: catalogInputSchema,
-        outputSchema: toSafeJsonSchema(effectiveOutputSchema),
+        get inputSchema() {
+          return getCatalogInputSchema()
+        },
+        get outputSchema() {
+          return getCatalogOutputSchema()
+        },
         ...(icons ? { icons } : {}),
         group,
       }
@@ -933,13 +1130,18 @@ function installPolicyGuardAndFilter(
       if (isExposed) {
         options.exposedCatalogRegistry?.push(catalogEntry)
         const cfgForDigest = toolConfig && typeof toolConfig === 'object' ? (toolConfig as { annotations?: Record<string, unknown> }) : null
-        options.toolDefinitionRegistry?.push({
+        const definitionEntry: ToolDefinitionForDigest = {
           name,
           description: catalogEntry.description,
-          inputSchema: catalogEntry.inputSchema ?? {},
-          outputSchema: catalogEntry.outputSchema,
           annotations: cfgForDigest?.annotations ?? {},
-        })
+          get inputSchema() {
+            return catalogEntry?.inputSchema ?? {}
+          },
+          get outputSchema() {
+            return catalogEntry?.outputSchema
+          },
+        }
+        options.toolDefinitionRegistry?.push(definitionEntry)
       }
       if (isDispatchable) {
         options.dispatchCatalogRegistry?.push(catalogEntry)
@@ -1149,8 +1351,8 @@ function installPolicyGuardAndFilter(
         name,
         guarded,
         stores.traces,
-        options.sessionId,
-        options.agent,
+        () => options.sessionId,
+        () => options.agent,
         stores.secrets,
         null,
         false,
@@ -1191,7 +1393,11 @@ function installPolicyGuardAndFilter(
     }
 
     if (isExposed) {
-      return original(name, effectiveToolConfig, guarded)
+      const registered = original(name, effectiveToolConfig, guarded)
+      if (registered !== undefined) {
+        options.registrationSink?.push({ name, config: effectiveToolConfig, handler: guarded })
+      }
+      return registered
     }
     return undefined
   }
@@ -1236,6 +1442,10 @@ export function buildMcpServerInstance(
     idempotencyKey?: string | null
     /** R8c: caller identity for idempotency deduplication. */
     callerId?: string | null
+    /** Skip the tools digest on requests that never serialize capabilities. */
+    skipToolsDigest?: boolean
+    /** Reuse the registered tool catalog across HTTP requests (console path). */
+    cacheRegistrations?: boolean
   },
 ): {
   server: McpServer
@@ -1250,6 +1460,16 @@ export function buildMcpServerInstance(
   const irreversibleGuard = options?.irreversibleGuard ?? stores.config.irreversibleGuard
   const accessMode = options?.accessMode ?? stores.config.accessMode
   const enableHiddenDispatch = !options?.allowedGroups || options.allowedGroups.includes('gateway')
+  const readOnly = options?.readOnly ?? stores.config.readOnly
+  const cacheable = options?.cacheRegistrations === true
+  const cacheKey = cacheable
+    ? registrationCacheKey(stores, options, {
+        enableHiddenDispatch,
+        readOnly,
+        requestIsModern: options?.requestIsModern !== false,
+      })
+    : null
+  let template = cacheKey ? registrationTemplates.get(stores)?.get(cacheKey) : undefined
 
   // Roadmap P8: the server identifies itself with the same two marks the
   // console uses, so a client can show the product in its server list.
@@ -1284,13 +1504,12 @@ export function buildMcpServerInstance(
   // changes; the warning in the log names both sides when it fires.
   installToolNameAliases(server, toolNameAliases(process.env, (message) => process.stderr.write(`[agent-env-mcp] ${message}\n`)))
 
-  const handlerRegistry = new Map<string, (...callArgs: unknown[]) => unknown>()
-  const exposedCatalogRegistry: RegisteredToolCatalogEntry[] = []
-  const dispatchCatalogRegistry: RegisteredToolCatalogEntry[] = []
-  const readOnly = options?.readOnly ?? stores.config.readOnly
-  const readOnlyRefusals = new Map<string, string>()
-  const toolReadOnlyRegistry = new Map<string, boolean>()
-  const toolDefinitionRegistry: ToolDefinitionForDigest[] = []
+  const handlerRegistry = template ? template.handlerRegistry : new Map<string, (...callArgs: unknown[]) => unknown>()
+  const exposedCatalogRegistry: RegisteredToolCatalogEntry[] = template ? template.exposedCatalogRegistry : []
+  const dispatchCatalogRegistry: RegisteredToolCatalogEntry[] = template ? template.dispatchCatalogRegistry : []
+  const readOnlyRefusals = template ? template.readOnlyRefusals : new Map<string, string>()
+  const toolReadOnlyRegistry = template ? template.toolReadOnlyRegistry : new Map<string, boolean>()
+  const toolDefinitionRegistry: ToolDefinitionForDigest[] = template ? template.toolDefinitionRegistry : []
   // A task paused for input can be resumed by `tasks/update` on any instance
   // that shares the home: the stored call runs through the same guarded
   // handler the original request used, without the creation-time context.
@@ -1330,36 +1549,41 @@ export function buildMcpServerInstance(
     tokenBudget,
     traceProfile,
   )
-  installPolicyGuardAndFilter(server, stores, {
-    sessionId,
-    agent,
-    runId: options?.runId ?? null,
-    enforcePolicyGates,
-    irreversibleGuard,
-    accessMode,
-    irreversibleRegistry: options?.irreversibleRegistry,
-    mrtr: options?.mrtr,
-    taskJobs: stores.taskJobs,
-    outcomes: outcomeStore,
-    allowedGroups: options?.allowedGroups,
-    allowedExtraTools: options?.allowedExtraTools,
-    dispatchableGroups: options?.dispatchableGroups,
-    enableHiddenDispatch,
-    maxInlineOutputChars: options?.maxInlineOutputChars ?? null,
-    onApprovalRequired: options?.onApprovalRequired,
-    handlerRegistry,
-    exposedCatalogRegistry,
-    dispatchCatalogRegistry,
-    requestIsModern: options?.requestIsModern,
-    readOnly,
-    readOnlyRefusals,
-    toolReadOnlyRegistry,
-    toolDefinitionRegistry,
-    idempotencyKey: options?.idempotencyKey ?? null,
-    callerId: options?.callerId ?? null,
-    tokenBudget,
-    traceProfile,
-  })
+  const registrationSink: CachedRegistration[] | undefined = cacheable && !template ? [] : undefined
+  if (!template) {
+    installPolicyGuardAndFilter(server, stores, {
+      sessionId,
+      agent,
+      runId: options?.runId ?? null,
+      enforcePolicyGates,
+      irreversibleGuard,
+      accessMode,
+      irreversibleRegistry: options?.irreversibleRegistry,
+      mrtr: options?.mrtr,
+      taskJobs: stores.taskJobs,
+      outcomes: outcomeStore,
+      allowedGroups: options?.allowedGroups,
+      allowedExtraTools: options?.allowedExtraTools,
+      dispatchableGroups: options?.dispatchableGroups,
+      enableHiddenDispatch,
+      maxInlineOutputChars: options?.maxInlineOutputChars ?? null,
+      onApprovalRequired: options?.onApprovalRequired,
+      handlerRegistry,
+      exposedCatalogRegistry,
+      dispatchCatalogRegistry,
+      requestIsModern: options?.requestIsModern,
+      readOnly,
+      readOnlyRefusals,
+      toolReadOnlyRegistry,
+      toolDefinitionRegistry,
+      idempotencyKey: options?.idempotencyKey ?? null,
+      callerId: options?.callerId ?? null,
+      cacheRegistrations: cacheable,
+      registrationSink,
+      tokenBudget,
+      traceProfile,
+    })
+  }
 
   const invokeGuardedTool = async (
     toolName: string,
@@ -1414,7 +1638,24 @@ export function buildMcpServerInstance(
     return { isError: res.isError, output: res.text }
   }
 
-  const context = { sessionId, agent }
+  if (template) {
+    const register = server.registerTool.bind(server) as unknown as (
+      name: string,
+      config: unknown,
+      handler: (...args: unknown[]) => unknown,
+    ) => unknown
+    for (const entry of template.registrations) {
+      register(entry.name, entry.config, entry.handler)
+    }
+  } else {
+  const context = {
+    get sessionId() {
+      return mcpRequestStateStorage.getStore()?.sessionId ?? sessionId
+    },
+    get agent() {
+      return mcpRequestStateStorage.getStore()?.agent ?? agent
+    },
+  }
   registerMemoryTools(server, stores.memory, stores.config, context)
   registerSkillTools(server, stores.skills, stores.config, context)
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
@@ -1732,6 +1973,29 @@ export function buildMcpServerInstance(
     traces: stores.traces,
     git: stores.git,
   })
+  }
+  if (cacheable && cacheKey && !template) {
+    const created: ToolRegistrationTemplate = {
+      registrations: registrationSink ?? [],
+      handlerRegistry,
+      exposedCatalogRegistry,
+      dispatchCatalogRegistry,
+      readOnlyRefusals,
+      toolReadOnlyRegistry,
+      toolDefinitionRegistry,
+    }
+    let bucket = registrationTemplates.get(stores)
+    if (!bucket) {
+      bucket = new Map()
+      registrationTemplates.set(stores, bucket)
+    }
+    if (bucket.size >= 8) {
+      const oldest = bucket.keys().next().value
+      if (oldest !== undefined) bucket.delete(oldest)
+    }
+    bucket.set(cacheKey, created)
+    template = created
+  }
   registerMcpAppsResources(server)
   registerResources(server, stores.config, stores.memory, stores.skills, {
     rag: stores.rag,
@@ -1775,17 +2039,20 @@ export function buildMcpServerInstance(
   // definition set (description + inputSchema + outputSchema + annotations)
   // and the tool count. `capabilities.experimental` is copied as-is by both
   // `initialize` and `server/discover`, so every client sees the same values.
-  const toolsDigest = computeToolsDigest(toolDefinitionRegistry)
-  server.server.registerCapabilities({
-    experimental: {
-      [TOOLS_DIGEST_EXTENSION_ID]: {
-        toolsDigest,
-        toolsCount: toolDefinitionRegistry.length,
-        hashAlgorithm: 'sha256',
-        definitionFields: ['name', 'description', 'inputSchema', 'outputSchema', 'annotations'],
+  if (!options?.skipToolsDigest) {
+    const toolsDigest = template?.digest ?? computeToolsDigest(toolDefinitionRegistry)
+    if (template && !template.digest) template.digest = toolsDigest
+    server.server.registerCapabilities({
+      experimental: {
+        [TOOLS_DIGEST_EXTENSION_ID]: {
+          toolsDigest,
+          toolsCount: toolDefinitionRegistry.length,
+          hashAlgorithm: 'sha256',
+          definitionFields: ['name', 'description', 'inputSchema', 'outputSchema', 'annotations'],
+        },
       },
-    },
-  })
+    })
+  }
 
   // R5 part 2: one middleware guards every `tools/call`:
   // - read-only mode refuses a hidden write tool with READ_ONLY_MODE + hint;

@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 63 |
+| Medium findings | 65 |
 | Direct dependencies | 17 |
 | Dev dependencies | 12 |
 | Lockfile packages | 386 |
 | Packages with integrity hash | 380 |
-| Source files scanned | 212 |
-| Source lines scanned | 117540 |
+| Source files scanned | 213 |
+| Source lines scanned | 118494 |
 | `server.registerTool(` registrations | 236 |
-| `fetch(` call sites | 65 |
+| `fetch(` call sites | 66 |
 | `shell: false` occurrences | 12 |
-| Files importing `node:child_process` | 25 |
+| Files importing `node:child_process` | 26 |
 
 ## High findings
 
@@ -47,6 +47,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/agent-ux-eval.mts:20` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/agent-ux-results.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/axe-scan.mts:11` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/bench-server.mts:22,23` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-de-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-es-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-fr-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -76,6 +77,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/agent-ux-results.mts:143,222,230` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/bench-server.mts:250` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/distribution-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/docs-contract-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-de-audit.mts:212` | Plain HTTP URL literal in source; check localhost-only use. |

@@ -1,0 +1,112 @@
+{
+  "generatedAt": "2026-12-16T01:20:06.669Z",
+  "environment": {
+    "node": "v24.22.1",
+    "platform": "linux",
+    "release": "4.19.0-gvisor",
+    "arch": "x64",
+    "cpus": 4,
+    "totalMemMb": 8192
+  },
+  "methodology": {
+    "command": "npx tsx scripts/bench-server.mts",
+    "protocol": "2025-11-25",
+    "profile": "full",
+    "tool": "memory_list",
+    "arguments": {},
+    "coldStart": "3 fresh child processes from spawn to first successful initialize response; median",
+    "memory": "child process RSS from /proc/<pid>/status (fallback ps); after initialize, after the first 100 calls, after all calls",
+    "latency": "100 calls per concurrency level (1, 10, 50), nearest-rank p50/p95/p99, one warm-up call excluded",
+    "toolsList": "3 runs per profile, median",
+    "callsPerLevel": 100,
+    "coldStartRuns": 3,
+    "toolsListRuns": 3
+  },
+  "coldStartMs": 2082.54,
+  "coldStartSamplesMs": [
+    3961.66,
+    2082.54,
+    1900.5
+  ],
+  "rssAfterStartMb": 378.76,
+  "rssAfterStartSamplesMb": [
+    494,
+    376.32,
+    378.76
+  ],
+  "rssAfter100CallsMb": 699.07,
+  "rssAfterAllCallsMb": 1282.92,
+  "toolsList": [
+    {
+      "profile": "gateway",
+      "tools": 3,
+      "bytes": 5627,
+      "ms": 175.2
+    },
+    {
+      "profile": "minimal",
+      "tools": 19,
+      "bytes": 35865,
+      "ms": 82.43
+    },
+    {
+      "profile": "coding",
+      "tools": 40,
+      "bytes": 71470,
+      "ms": 95.12
+    },
+    {
+      "profile": "orchestrator",
+      "tools": 50,
+      "bytes": 98129,
+      "ms": 113.54
+    },
+    {
+      "profile": "research",
+      "tools": 173,
+      "bytes": 289006,
+      "ms": 166.95
+    },
+    {
+      "profile": "ops",
+      "tools": 218,
+      "bytes": 367861,
+      "ms": 167.04
+    },
+    {
+      "profile": "full",
+      "tools": 368,
+      "bytes": 613016,
+      "ms": 221.76
+    }
+  ],
+  "latency": [
+    {
+      "concurrency": 1,
+      "calls": 100,
+      "p50Ms": 141.25,
+      "p95Ms": 165.11,
+      "p99Ms": 184.85,
+      "meanMs": 141.52,
+      "maxMs": 185.68
+    },
+    {
+      "concurrency": 10,
+      "calls": 100,
+      "p50Ms": 1344.84,
+      "p95Ms": 1580.48,
+      "p99Ms": 2362.29,
+      "meanMs": 1345.41,
+      "maxMs": 2616.25
+    },
+    {
+      "concurrency": 50,
+      "calls": 100,
+      "p50Ms": 6674.88,
+      "p95Ms": 13002.16,
+      "p99Ms": 13524.63,
+      "meanMs": 7003.61,
+      "maxMs": 13790.36
+    }
+  ]
+}

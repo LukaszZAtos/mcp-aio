@@ -520,6 +520,34 @@ jobs:
             console/docs/proof-agent-ux/tools-snapshot.json
           if-no-files-found: error
 
+  server-bench:
+    name: Server speed and memory
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Measure cold start, memory and call latency against thresholds
+        run: npm run bench:server
+      - name: Keep the performance reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-bench
+          path: |
+            console/docs/proof-agent-ux/startup.md
+            console/docs/proof-agent-ux/startup.json
+            console/docs/proof-agent-ux/startup-baseline.json
+          if-no-files-found: error
+
   console:
     name: Operator console
     # The console under console/ is a second app: Express plus a React client,

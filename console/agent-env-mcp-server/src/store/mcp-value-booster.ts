@@ -461,6 +461,17 @@ export class McpValueBoosterStore {
     return this.cachedHealedDocstrings[toolName] ?? null
   }
 
+  /** Stable signature of the in-memory healed docstrings for the tool registry cache. */
+  cachedHealedDocSignature(): string {
+    return Object.keys(this.cachedHealedDocstrings)
+      .sort()
+      .map((key) => {
+        const record = this.cachedHealedDocstrings[key]!
+        return `${key}:${record.enrichedDescription ?? ''}`
+      })
+      .join('\u0001')
+  }
+
   private async loadState(): Promise<McpValueBoosterPersistentState> {
     const raw = await readTextFile(this.file)
     if (raw) {
