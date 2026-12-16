@@ -7,8 +7,8 @@
 */
 export const FACTS = {
   version: '0.1.72',
-  tools: 372,
-  groups: 50,
+  tools: 375,
+  groups: 51,
   suites: 87,
   profiles: 7,
 } as const
@@ -21,9 +21,9 @@ export const REPO_REF = 'main'
   commit 8fa860b): estimated tokens are ceil(chars / 4) from the whole
   tools/list JSON. Tool-selection accuracy is the R2 run in
   console/docs/proof-agent-ux/surface.md (15 Dec 2026, commit a051114).
-  The registry lists 375 entries in 50 groups because three tools
+  The registry lists 378 entries in 51 groups because three tools
   (agent_inbox, agent_command_ack, agent_command_result) sit in two groups, so
-  the full profile answers with 372 distinct tools. `resultCap` and `embedding`
+  the full profile answers with 375 distinct tools. `resultCap` and `embedding`
   are defaults read from console/agent-env-mcp-server/src/config.ts. CI is not
   pinned here: the page says only that the suites run on every push to main.
 */

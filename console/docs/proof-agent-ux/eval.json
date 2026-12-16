@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-16T03:31:36.833Z",
-  "version": "0.1.71",
+  "generatedAt": "2026-12-16T04:28:03.285Z",
+  "version": "0.1.72",
   "configVersion": 3,
   "thresholds": {
     "top1Min": 1,
@@ -40,12 +40,12 @@
         {
           "name": "unique tool names",
           "ok": true,
-          "detail": "372/372 unique"
+          "detail": "375/375 unique"
         },
         {
           "name": "strict input schemas (object + additionalProperties: false)",
           "ok": true,
-          "detail": "372/372"
+          "detail": "375/375"
         },
         {
           "name": "invalid input rejected before side effect",
@@ -70,7 +70,7 @@
         {
           "name": "tools/list discovery through real client",
           "ok": true,
-          "detail": "372 tools"
+          "detail": "375 tools"
         },
         {
           "name": "call sequence (read note then list)",
@@ -166,12 +166,12 @@
     "redundantCalls": 0,
     "tokensOverLimit": 0,
     "durationOverLimit": 0,
-    "maxScenarioTokens": 852,
-    "totalScenarioTokens": 10658,
-    "searchTokensTotal": 8610,
+    "maxScenarioTokens": 845,
+    "totalScenarioTokens": 10666,
+    "searchTokensTotal": 8618,
     "searchTokensAvg": 431,
     "searchTokensMax": 474,
-    "maxScenarioMs": 92,
+    "maxScenarioMs": 100,
     "elicitationPassed": 6,
     "thresholdPass": true,
     "failedThresholds": []
@@ -375,12 +375,12 @@
     {
       "name": "unique tool names",
       "ok": true,
-      "detail": "372/372 unique"
+      "detail": "375/375 unique"
     },
     {
       "name": "strict input schemas (object + additionalProperties: false)",
       "ok": true,
-      "detail": "372/372"
+      "detail": "375/375"
     },
     {
       "name": "invalid input rejected before side effect",
@@ -402,7 +402,7 @@
     {
       "name": "tools/list discovery through real client",
       "ok": true,
-      "detail": "372 tools"
+      "detail": "375 tools"
     },
     {
       "name": "call sequence (read note then list)",
@@ -448,7 +448,7 @@
       "tokens": 613,
       "searchTokens": 412,
       "tokenLimit": 1500,
-      "durationMs": 92,
+      "durationMs": 100,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -481,7 +481,7 @@
       "tokens": 565,
       "searchTokens": 457,
       "tokenLimit": 1500,
-      "durationMs": 38,
+      "durationMs": 44,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -514,7 +514,7 @@
       "tokens": 553,
       "searchTokens": 435,
       "tokenLimit": 1500,
-      "durationMs": 47,
+      "durationMs": 51,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -547,7 +547,7 @@
       "tokens": 499,
       "searchTokens": 444,
       "tokenLimit": 1500,
-      "durationMs": 34,
+      "durationMs": 37,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -577,10 +577,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 852,
-      "searchTokens": 465,
+      "tokens": 845,
+      "searchTokens": 458,
       "tokenLimit": 1500,
-      "durationMs": 50,
+      "durationMs": 56,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -616,7 +616,7 @@
       "tokens": 496,
       "searchTokens": 416,
       "tokenLimit": 1500,
-      "durationMs": 42,
+      "durationMs": 52,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -642,8 +642,8 @@
         "reciprocalRank": 1,
         "predicted": [
           "task_add",
-          "golden_task_save",
-          "token_create"
+          "token_create",
+          "golden_task_save"
         ]
       },
       "calls": 2,
@@ -652,7 +652,7 @@
       "tokens": 500,
       "searchTokens": 430,
       "tokenLimit": 1500,
-      "durationMs": 37,
+      "durationMs": 40,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -687,7 +687,7 @@
       "tokens": 589,
       "searchTokens": 434,
       "tokenLimit": 1500,
-      "durationMs": 85,
+      "durationMs": 52,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -720,7 +720,7 @@
       "tokens": 416,
       "searchTokens": 416,
       "tokenLimit": 1500,
-      "durationMs": 35,
+      "durationMs": 37,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -744,16 +744,16 @@
         "predicted": [
           "fs_read",
           "archive_read",
-          "fs_list"
+          "symbol_search"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 401,
-      "searchTokens": 401,
+      "tokens": 406,
+      "searchTokens": 406,
       "tokenLimit": 1500,
-      "durationMs": 31,
+      "durationMs": 34,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -786,7 +786,7 @@
       "tokens": 559,
       "searchTokens": 416,
       "tokenLimit": 1800,
-      "durationMs": 41,
+      "durationMs": 54,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -810,16 +810,16 @@
         "predicted": [
           "fs_read",
           "archive_read",
-          "fs_list"
+          "symbol_search"
         ]
       },
       "calls": 3,
       "maxCalls": 3,
       "redundantCalls": 0,
-      "tokens": 642,
-      "searchTokens": 401,
+      "tokens": 647,
+      "searchTokens": 406,
       "tokenLimit": 1800,
-      "durationMs": 41,
+      "durationMs": 47,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -852,7 +852,7 @@
       "tokens": 474,
       "searchTokens": 474,
       "tokenLimit": 1200,
-      "durationMs": 41,
+      "durationMs": 46,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -885,7 +885,7 @@
       "tokens": 473,
       "searchTokens": 473,
       "tokenLimit": 1200,
-      "durationMs": 46,
+      "durationMs": 48,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -921,7 +921,7 @@
       "tokens": 535,
       "searchTokens": 416,
       "tokenLimit": 1500,
-      "durationMs": 42,
+      "durationMs": 45,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -957,7 +957,7 @@
       "tokens": 510,
       "searchTokens": 391,
       "tokenLimit": 1500,
-      "durationMs": 43,
+      "durationMs": 45,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -990,7 +990,7 @@
       "tokens": 520,
       "searchTokens": 460,
       "tokenLimit": 1500,
-      "durationMs": 64,
+      "durationMs": 63,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1023,7 +1023,7 @@
       "tokens": 518,
       "searchTokens": 458,
       "tokenLimit": 1500,
-      "durationMs": 52,
+      "durationMs": 49,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1056,7 +1056,7 @@
       "tokens": 476,
       "searchTokens": 410,
       "tokenLimit": 1500,
-      "durationMs": 36,
+      "durationMs": 33,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1080,16 +1080,16 @@
         "predicted": [
           "fs_read",
           "archive_read",
-          "fs_list"
+          "symbol_search"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 467,
-      "searchTokens": 401,
+      "tokens": 472,
+      "searchTokens": 406,
       "tokenLimit": 1500,
-      "durationMs": 43,
+      "durationMs": 42,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1109,38 +1109,38 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 372,
-          "catalogTokens": 114899,
+          "tools": 375,
+          "catalogTokens": 116509,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
           "avgSearchTokens": 220,
           "maxSearchTokens": 263,
-          "totalSearchTokens": 4390,
+          "totalSearchTokens": 4398,
           "misses": []
         },
         {
           "multiplier": 3,
-          "tools": 1116,
-          "catalogTokens": 345882,
+          "tools": 1125,
+          "catalogTokens": 350722,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
-          "avgSearchTokens": 201,
-          "maxSearchTokens": 268,
-          "totalSearchTokens": 4017,
+          "avgSearchTokens": 200,
+          "maxSearchTokens": 248,
+          "totalSearchTokens": 3997,
           "misses": []
         },
         {
           "multiplier": 5,
-          "tools": 1860,
-          "catalogTokens": 577064,
+          "tools": 1875,
+          "catalogTokens": 585134,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
           "avgSearchTokens": 197,
-          "maxSearchTokens": 258,
-          "totalSearchTokens": 3935,
+          "maxSearchTokens": 253,
+          "totalSearchTokens": 3930,
           "misses": []
         }
       ]
@@ -1157,14 +1157,14 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 372,
-          "catalogTokens": 114899,
+          "tools": 375,
+          "catalogTokens": 116509,
           "top1": 0.8167,
           "top3": 0.9667,
           "mrr": 0.8861,
-          "avgSearchTokens": 222,
+          "avgSearchTokens": 221,
           "maxSearchTokens": 267,
-          "totalSearchTokens": 13339,
+          "totalSearchTokens": 13286,
           "misses": [
             {
               "id": "pl-15",
@@ -1314,14 +1314,14 @@
         },
         {
           "multiplier": 3,
-          "tools": 1116,
-          "catalogTokens": 345882,
+          "tools": 1125,
+          "catalogTokens": 350722,
           "top1": 0.7,
           "top3": 0.9167,
           "mrr": 0.8028,
           "avgSearchTokens": 213,
           "maxSearchTokens": 305,
-          "totalSearchTokens": 12807,
+          "totalSearchTokens": 12790,
           "misses": [
             {
               "id": "pl-11",
@@ -1562,14 +1562,14 @@
         },
         {
           "multiplier": 5,
-          "tools": 1860,
-          "catalogTokens": 577064,
+          "tools": 1875,
+          "catalogTokens": 585134,
           "top1": 0.6833,
           "top3": 0.9167,
           "mrr": 0.7889,
           "avgSearchTokens": 209,
           "maxSearchTokens": 309,
-          "totalSearchTokens": 12545,
+          "totalSearchTokens": 12554,
           "misses": [
             {
               "id": "pl-11",
@@ -2480,7 +2480,7 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 372,
+        "tools": 375,
         "metrics": {
           "total": 48,
           "top1": 1,
@@ -2579,7 +2579,7 @@
       },
       {
         "multiplier": 3,
-        "tools": 1116,
+        "tools": 1125,
         "metrics": {
           "total": 48,
           "top1": 0.7708,
@@ -2844,7 +2844,7 @@
       },
       {
         "multiplier": 5,
-        "tools": 1860,
+        "tools": 1875,
         "metrics": {
           "total": 48,
           "top1": 0.75,
@@ -3137,9 +3137,9 @@
         "calls": 21,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 17,
-        "p95Ms": 29,
-        "tokens": 9267,
+        "p50Ms": 19,
+        "p95Ms": 31,
+        "tokens": 9271,
         "averageTokens": 441,
         "throttled": 0
       },
@@ -3159,8 +3159,8 @@
         "calls": 6,
         "errors": 3,
         "errorRate": 0.5,
-        "p50Ms": 2,
-        "p95Ms": 8,
+        "p50Ms": 3,
+        "p95Ms": 10,
         "tokens": 401,
         "averageTokens": 67,
         "throttled": 0
@@ -3170,8 +3170,8 @@
         "calls": 5,
         "errors": 1,
         "errorRate": 0.2,
-        "p50Ms": 4,
-        "p95Ms": 46,
+        "p50Ms": 3,
+        "p95Ms": 15,
         "tokens": 556,
         "averageTokens": 111,
         "throttled": 0
@@ -3182,9 +3182,9 @@
         "errors": 1,
         "errorRate": 0.333,
         "p50Ms": 3,
-        "p95Ms": 9,
-        "tokens": 152,
-        "averageTokens": 51,
+        "p95Ms": 4,
+        "tokens": 150,
+        "averageTokens": 50,
         "throttled": 0
       },
       {
@@ -3192,7 +3192,7 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 5,
+        "p50Ms": 4,
         "p95Ms": 5,
         "tokens": 176,
         "averageTokens": 88,
@@ -3204,7 +3204,7 @@
         "errors": 0,
         "errorRate": 0,
         "p50Ms": 3,
-        "p95Ms": 5,
+        "p95Ms": 7,
         "tokens": 416,
         "averageTokens": 208,
         "throttled": 0
@@ -3214,7 +3214,7 @@
         "calls": 2,
         "errors": 2,
         "errorRate": 1,
-        "p50Ms": 19,
+        "p50Ms": 18,
         "p95Ms": 26,
         "tokens": 128,
         "averageTokens": 64,
@@ -3225,8 +3225,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 6,
-        "p95Ms": 6,
+        "p50Ms": 5,
+        "p95Ms": 5,
         "tokens": 305,
         "averageTokens": 305,
         "throttled": 0
@@ -3236,8 +3236,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 2,
-        "p95Ms": 2,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 1,
         "averageTokens": 1,
         "throttled": 0
@@ -3280,8 +3280,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 2,
-        "p95Ms": 2,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 121,
         "averageTokens": 121,
         "throttled": 0
@@ -3291,8 +3291,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 2,
+        "p95Ms": 2,
         "tokens": 58,
         "averageTokens": 58,
         "throttled": 0
@@ -3302,8 +3302,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 47,
-        "p95Ms": 47,
+        "p50Ms": 10,
+        "p95Ms": 10,
         "tokens": 162,
         "averageTokens": 162,
         "throttled": 0

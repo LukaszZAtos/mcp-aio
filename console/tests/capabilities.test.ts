@@ -1,0 +1,455 @@
+/**
+ * R12 capability lookup, capability map consistency, planning notebook and
+ * project symbol search.
+ *
+ * Run from console/:
+ *   npx tsx tests/capabilities.test.ts
+ */
+import assert from 'node:assert/strict'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+import {
+  CAPABILITY_CATEGORIES,
+  allCapabilityTools,
+  lookupCapabilities,
+  profilesForTool,
+  renderCapabilityMapMarkdown,
+} from '../agent-env-mcp-server/src/lib/capabilities.js'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const consoleRoot = resolve(here, '..')
+
+function testConfig(home: string, workspaceDir: string, sandboxDir: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir,
+    sandboxDir,
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    skillGateFile: join(home, 'skills', '.gate', 'skill-gate.jsonl'),
+    skillMinSuccessfulRuns: 5,
+    skillMinSuccessRatePct: 90,
+    skillMinConfidenceUpperPct: 80,
+    skillMaxCostRatioPct: 100,
+    skillCandidateMaxAgeHours: 168,
+    skillMaxConsecutiveFailures: 3,
+    skillDemoteAfterBadRuns: 2,
+    skillBaselineCostTokens: 1200,
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    readOnly: false,
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+    ssrfAllowLocal: true,
+    tokenBudgetPerCall: 25_000,
+    tokenBudgetPerSession: 2_000_000,
+    tokenBudgetWarningPct: 80,
+    tokenBudgetHardStopPct: 100,
+  }
+}
+
+interface CallReply {
+  isError: boolean
+  text: string
+  json: Record<string, any>
+  raw: Record<string, any>
+}
+
+interface OpenServer {
+  call: (name: string, args?: Record<string, unknown>) => Promise<CallReply>
+  listTools: () => Promise<Array<Record<string, any>>>
+  close: () => Promise<void>
+}
+
+async function openServer(
+  stores: Awaited<ReturnType<typeof import('../agent-env-mcp-server/src/runtime.js').createUnifiedStores>>,
+  options: {
+    allowedGroups?: string[]
+    allowedExtraTools?: string[]
+    excludedTools?: string[]
+    profile: string
+  },
+): Promise<OpenServer> {
+  const { buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const { server } = buildMcpServerInstance(stores, {
+    sessionId: 'capabilities-test',
+    agent: 'capabilities-test-agent',
+    profile: options.profile,
+    enforcePolicyGates: false,
+    ...(options.allowedGroups ? { allowedGroups: options.allowedGroups } : {}),
+    ...(options.allowedExtraTools ? { allowedExtraTools: options.allowedExtraTools } : {}),
+    ...(options.excludedTools ? { excludedTools: options.excludedTools } : {}),
+  })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'capabilities-test-client', version: '1.0.0' })
+  await client.connect(clientTransport)
+  const call = async (name: string, args: Record<string, unknown> = {}): Promise<CallReply> => {
+    const raw = (await client.callTool({ name, arguments: args })) as Record<string, any>
+    const text = (raw.content ?? [])
+      .filter((c: { type?: string }) => c.type === 'text')
+      .map((c: { text?: string }) => c.text ?? '')
+      .join('\n')
+    let json: Record<string, any> = {}
+    try {
+      json = JSON.parse(text) as Record<string, any>
+    } catch {
+      json = {}
+    }
+    return { isError: Boolean(raw.isError), text, json, raw }
+  }
+  const listTools = async (): Promise<Array<Record<string, any>>> => {
+    const listed = await client.listTools()
+    return listed.tools as unknown as Array<Record<string, any>>
+  }
+  const close = async (): Promise<void> => {
+    await client.close().catch(() => undefined)
+    await server.close().catch(() => undefined)
+  }
+  return { call, listTools, close }
+}
+
+async function callOk(server: OpenServer, name: string, args: Record<string, unknown>): Promise<CallReply> {
+  const reply = await server.call(name, args)
+  assert.equal(reply.isError, false, `${name} must succeed: ${reply.text}`)
+  assert.ok(reply.raw.structuredContent, `${name} must return structuredContent`)
+  return reply
+}
+
+async function main(): Promise<void> {
+  // 1. Single source: generated document matches the data module.
+  const docPath = join(consoleRoot, 'docs', 'capability-map.md')
+  const doc = await readFile(docPath, 'utf8')
+  assert.equal(
+    doc,
+    renderCapabilityMapMarkdown(),
+    'console/docs/capability-map.md must be generated from lib/capabilities.ts; run npm run capability-map -- --write',
+  )
+
+  // 2. Snapshot consistency: every map tool is in the full snapshot and every snapshot tool has a category.
+  const snapshot = JSON.parse(
+    await readFile(join(consoleRoot, 'docs', 'proof-agent-ux', 'tools-snapshot.json'), 'utf8'),
+  ) as { profiles: { full: { tools: Array<{ name: string; description?: string }> } } }
+  const snapshotTools = new Set(snapshot.profiles.full.tools.map((tool) => tool.name))
+  const mapTools = new Set(allCapabilityTools())
+  assert.equal(snapshotTools.size, 375, 'the full snapshot must list 375 tools')
+  for (const tool of mapTools) {
+    assert.ok(snapshotTools.has(tool), `capability map lists "${tool}", which is missing from the snapshot`)
+  }
+  for (const tool of snapshotTools) {
+    assert.ok(mapTools.has(tool), `snapshot tool "${tool}" has no category in the capability map`)
+  }
+  const categoryToolCount = CAPABILITY_CATEGORIES.reduce((sum, category) => sum + category.tools.length, 0)
+  assert.ok(categoryToolCount >= snapshotTools.size)
+  for (const category of CAPABILITY_CATEGORIES) {
+    assert.ok(category.limitation.trim().endsWith('.'), `${category.id} limitation must be one sentence ending in a full stop`)
+    if (category.status !== 'full') {
+      assert.ok(category.missing && category.missing.trim().length > 0, `${category.id} needs a missing part`)
+      assert.ok(category.nearestAlternative, `${category.id} needs a nearest alternative`)
+      const altTools = category.nearestAlternative?.tools ?? []
+      assert.ok(altTools.length > 0, `${category.id} alternative needs tools`)
+      for (const tool of altTools) assert.ok(snapshotTools.has(tool), `${category.id} alternative tool "${tool}" must exist`)
+    }
+  }
+
+  // 3. New tools are in categories and are not available in coding or gateway.
+  for (const tool of ['capability_lookup', 'planning_notebook', 'symbol_search']) {
+    assert.ok(mapTools.has(tool), `${tool} must have a capability category`)
+    const profiles = profilesForTool(tool)
+    assert.ok(profiles.includes('full'), `${tool} must be in the full profile`)
+    assert.equal(profiles.includes('coding'), false, `${tool} must not enter the coding profile`)
+    assert.equal(profiles.includes('gateway'), false, `${tool} must not enter the gateway profile`)
+  }
+
+  // 4. Direct lookup: natural-language questions and category names.
+  const pdfLookup = lookupCapabilities('Czy potrafisz odczytać PDF i zamienić go na Markdown?')
+  assert.equal(pdfLookup.matches[0]?.id, 'document-conversion')
+  assert.equal(pdfLookup.matches[0]?.status, 'partial')
+  assert.equal(pdfLookup.matches[0]?.statusLabel, 'częściowe')
+  assert.ok(pdfLookup.matches[0]?.tools.some((tool) => tool.name === 'doc_to_markdown'))
+  assert.match(pdfLookup.matches[0]?.missing ?? '', /OCR/)
+  assert.ok((pdfLookup.matches[0]?.nearestAlternative?.tools ?? []).includes('fs_read'))
+
+  const symbolLookup = lookupCapabilities('Gdzie znajdę definicje i użycia funkcji w TypeScript?')
+  assert.equal(symbolLookup.matches[0]?.id, 'code-intelligence')
+  assert.equal(symbolLookup.matches[0]?.status, 'full')
+  assert.ok(symbolLookup.matches[0]?.tools.some((tool) => tool.name === 'symbol_search'))
+  assert.equal(symbolLookup.matches[0]?.tools.find((tool) => tool.name === 'symbol_search')?.profiles.includes('coding'), false)
+
+  const mailLookup = lookupCapabilities('Czy umiesz wysłać maila i dodać wydarzenie w kalendarzu?')
+  assert.equal(mailLookup.matches[0]?.id, 'external-connectors')
+  assert.equal(mailLookup.matches[0]?.status, 'none')
+  assert.equal(mailLookup.matches[0]?.statusLabel, 'brak')
+  assert.equal(mailLookup.matches[0]?.tools.length, 0)
+  assert.ok(mailLookup.matches[0]?.missing)
+  assert.ok((mailLookup.matches[0]?.nearestAlternative?.tools ?? []).includes('http_request'))
+
+  const exactLookup = lookupCapabilities('Planning, tasks and working notebook')
+  assert.equal(exactLookup.matches[0]?.id, 'planning-notebook')
+  assert.ok(exactLookup.matches[0]?.tools.some((tool) => tool.name === 'planning_notebook'))
+
+  const capabilitySelfLookup = lookupCapabilities('capability_lookup')
+  assert.ok(capabilitySelfLookup.matches.some((match) => match.tools.some((tool) => tool.name === 'capability_lookup')))
+
+  const root = join('/tmp', `capabilities-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'workspace')
+  const sandbox = join(root, 'sandbox')
+  await mkdir(join(workspace, 'src'), { recursive: true })
+  await mkdir(sandbox, { recursive: true })
+  await mkdir(home, { recursive: true })
+  const { createUnifiedStores } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { resolveMcpProfileSelection } = await import('../agent-env-mcp-server/src/tools/env.js')
+  const stores = await createUnifiedStores(testConfig(home, workspace, sandbox))
+  const full = await openServer(stores, { profile: 'full' })
+  try {
+    const tools = await full.listTools()
+    for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search']) {
+      const tool = tools.find((item) => item.name === name)
+      assert.ok(tool, `${name} must be registered`)
+      assert.ok(tool.outputSchema, `${name} must declare outputSchema`)
+      assert.match(String(tool.description), /When to use: .+\. Returns: .+\. Side effects: .+\./)
+      assert.equal(tool.annotations?.readOnlyHint, name !== 'planning_notebook')
+    }
+
+    // 5. capability_lookup through the real MCP tool.
+    const lookup = await callOk(full, 'capability_lookup', { query: 'notatnik do planowania z zadaniem i hipotezą' })
+    assert.equal(lookup.json.matches[0]?.id, 'planning-notebook')
+    assert.ok(lookup.json.matches[0]?.tools.some((tool: { name: string }) => tool.name === 'planning_notebook'))
+    assert.ok(lookup.json.matches[0]?.profiles.includes('full'))
+    assert.ok(lookup.json.matches[0]?.limitation.length > 0)
+    const noMatch = await callOk(full, 'capability_lookup', { query: 'zzzz unknown unmatched phrase' })
+    assert.equal(noMatch.json.count, 0)
+    assert.ok(noMatch.json.hint)
+
+    // 6. Planning notebook: task id and hypothesis id are checked, updates persist.
+    const task = await callOk(full, 'task_add', { title: 'Plan capability work', status: 'doing' })
+    const taskId = String(task.json.task.id)
+    const hyp = await callOk(full, 'agent_efficiency_hypothesis_ledger', {
+      action: 'propose',
+      title: 'Symbol lookup covers usages',
+      hypothesisStatement: 'Static token scan finds definitions and usages without a language server.',
+    })
+    const hypothesisId = String(hyp.json.activeHypothesis.id)
+    assert.ok(hypothesisId.startsWith('hyp_'))
+
+    const note = await callOk(full, 'planning_notebook', {
+      action: 'add',
+      taskId,
+      text: 'Check TS and Python fixtures first.',
+      state: 'doing',
+      hypothesisId,
+    })
+    const noteId = String(note.json.note.id)
+    assert.equal(note.json.note.taskId, taskId)
+    assert.equal(note.json.note.state, 'doing')
+    assert.equal(note.json.note.hypothesisId, hypothesisId)
+
+    const second = await callOk(full, 'planning_notebook', { action: 'add', taskId, text: 'Second short note.' })
+    assert.equal(second.json.note.hypothesisId, null)
+    assert.equal(second.json.note.state, 'open')
+
+    const listed = await callOk(full, 'planning_notebook', { action: 'list', taskId })
+    assert.equal(listed.json.count, 2)
+    const byHypothesis = await callOk(full, 'planning_notebook', { action: 'list', hypothesisId })
+    assert.equal(byHypothesis.json.count, 1)
+    assert.equal(byHypothesis.json.notes[0].id, noteId)
+
+    const updated = await callOk(full, 'planning_notebook', {
+      action: 'update',
+      id: noteId,
+      text: 'Fixtures checked; blocked on review.',
+      state: 'blocked',
+      hypothesisId: null,
+    })
+    assert.equal(updated.json.note.state, 'blocked')
+    assert.equal(updated.json.note.hypothesisId, null)
+    assert.equal(updated.json.note.text, 'Fixtures checked; blocked on review.')
+    assert.match(updated.json.note.updatedAt, /^\d{4}-\d{2}-\d{2}T/)
+
+    const missingTask = await full.call('planning_notebook', { action: 'add', taskId: 'tsk_missing', text: 'x' })
+    assert.equal(missingTask.isError, true)
+    const missingHyp = await full.call('planning_notebook', {
+      action: 'add',
+      taskId,
+      text: 'x',
+      hypothesisId: 'hyp_missing',
+    })
+    assert.equal(missingHyp.isError, true)
+    const missingNote = await full.call('planning_notebook', { action: 'update', id: 'note_missing', state: 'done' })
+    assert.equal(missingNote.isError, true)
+    const persisted = JSON.parse(await readFile(join(home, 'planning-notebook.json'), 'utf8')) as { notes: Array<{ id: string }> }
+    assert.ok(persisted.notes.some((item) => item.id === noteId))
+
+    // 7. Symbol search: TypeScript, JavaScript and Python definitions and usages, static only.
+    await writeFile(
+      join(workspace, 'src', 'a.ts'),
+      [
+        'export function greet(name: string): string {',
+        '  return `Hello ${name}`',
+        '}',
+        'export class Greeter {',
+        '  hello(name: string) {',
+        '    return greet(name)',
+        '  }',
+        '}',
+        'const message = greet("world")',
+        'new Greeter().hello("world")',
+        'export function trap() {',
+        '  throw new Error("symbol_search must not execute project code")',
+        '}',
+      ].join('\n'),
+    )
+    await writeFile(
+      join(workspace, 'src', 'b.js'),
+      ['function assist(value) {', '  return value', '}', 'assist(1)'].join('\n'),
+    )
+    await writeFile(
+      join(workspace, 'src', 'c.py'),
+      ['def compute_total(items):', '    return sum(items)', '', 'total = compute_total([1, 2])', 'class Worker:', '    def run_task(self):', '        return compute_total([])'].join('\n'),
+    )
+    await writeFile(join(workspace, 'src', 'trap.js'), 'process.exit(99)\nassist(1)\n')
+    await mkdir(join(workspace, 'node_modules', 'pkg'), { recursive: true })
+    await writeFile(join(workspace, 'node_modules', 'pkg', 'ignored.ts'), 'export function greet() { return 1 }\n')
+
+    const tsBoth = await callOk(full, 'symbol_search', { query: 'greet', path: 'src' })
+    assert.equal(tsBoth.json.language, 'auto')
+    assert.ok(tsBoth.json.filesScanned >= 3)
+    assert.ok(tsBoth.json.matches.some((m: any) => m.file === 'src/a.ts' && m.role === 'definition' && m.name === 'greet' && m.line === 1))
+    assert.ok(tsBoth.json.matches.some((m: any) => m.file === 'src/a.ts' && m.role === 'usage' && m.line === 6))
+    assert.ok(tsBoth.json.matches.every((m: any) => !m.file.includes('node_modules')))
+    assert.ok(tsBoth.json.matches.every((m: any) => typeof m.column === 'number' && m.column >= 1))
+
+    const tsDefs = await callOk(full, 'symbol_search', { query: 'greet', path: 'src', kind: 'definition' })
+    assert.ok(tsDefs.json.matches.length >= 1)
+    assert.ok(tsDefs.json.matches.every((m: any) => m.role === 'definition'))
+
+    const method = await callOk(full, 'symbol_search', { query: 'hello', path: 'src/a.ts' })
+    assert.ok(method.json.matches.some((m: any) => m.role === 'definition' && m.symbolKind === 'method'))
+
+    const js = await callOk(full, 'symbol_search', { query: 'assist', path: 'src', language: 'javascript' })
+    assert.equal(js.json.matches[0]?.language, 'javascript')
+    assert.ok(js.json.matches.some((m: any) => m.file === 'src/b.js' && m.role === 'definition'))
+    assert.ok(js.json.matches.some((m: any) => m.file === 'src/b.js' && m.role === 'usage'))
+
+    const py = await callOk(full, 'symbol_search', { query: 'compute_total', path: 'src/c.py' })
+    assert.equal(py.json.matches[0]?.language, 'python')
+    assert.ok(py.json.matches.some((m: any) => m.role === 'definition' && m.symbolKind === 'function'))
+    assert.ok(py.json.matches.some((m: any) => m.role === 'usage'))
+
+    const limited = await callOk(full, 'symbol_search', { query: 'greet', path: 'src', limit: 1 })
+    assert.equal(limited.json.count, 1)
+    assert.equal(limited.json.truncated, true)
+
+    const escape = await full.call('symbol_search', { query: 'greet', path: '../outside' })
+    assert.equal(escape.isError, true)
+    const unsupported = await full.call('symbol_search', { query: 'greet', path: 'src' })
+    assert.equal(unsupported.isError, false)
+
+    // 8. Profile budget: the real tools/list for coding and gateway excludes the new tools.
+    const codingSelection = resolveMcpProfileSelection({ profile: 'coding' })
+    const coding = await openServer(stores, {
+      profile: 'coding',
+      allowedGroups: codingSelection.groups,
+      allowedExtraTools: codingSelection.allowedExtraTools,
+      excludedTools: codingSelection.excludedTools,
+    })
+    try {
+      const codingTools = (await coding.listTools()).map((tool) => tool.name)
+      assert.equal(codingTools.length, 40, 'coding profile must stay at 40 tools')
+      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search', 'doc_to_markdown', 'archive_read', 'time_convert']) {
+        assert.equal(codingTools.includes(name), false, `coding profile must exclude ${name}`)
+      }
+    } finally {
+      await coding.close()
+    }
+    const gatewaySelection = resolveMcpProfileSelection({ profile: 'gateway' })
+    const gateway = await openServer(stores, {
+      profile: 'gateway',
+      allowedGroups: gatewaySelection.groups,
+      allowedExtraTools: gatewaySelection.allowedExtraTools,
+      excludedTools: gatewaySelection.excludedTools,
+    })
+    try {
+      const gatewayTools = (await gateway.listTools()).map((tool) => tool.name)
+      assert.equal(gatewayTools.length, 3, 'gateway profile must stay at 3 tools')
+      for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search']) {
+        assert.equal(gatewayTools.includes(name), false, `gateway profile must exclude ${name}`)
+      }
+    } finally {
+      await gateway.close()
+    }
+
+    console.log('PASS capabilities: lookup, generated map, planning notebook, symbol search, profile budgets')
+  } finally {
+    await full.close()
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})

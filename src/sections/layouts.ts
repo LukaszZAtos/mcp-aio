@@ -7,7 +7,7 @@ const s = (id: string, component: string, layout: Layout, rhythm: SectionSpec['r
 export const SECTIONS: SectionSpec[] = [
   s('hero', 'Hero', 'hero', 'tall', 'The promise, a sample session, four numbers and the first capture.'),
   s('savings', 'Cost', 'split', 'short', 'Time, money, context and risk, then the budget tools that measure them.'),
-  s('tools', 'Catalogue', 'table', 'tall', 'All 50 groups, seven profile sizes, R2 selection and compact-result reduction.'),
+  s('tools', 'Catalogue', 'table', 'tall', 'All 51 groups, seven profile sizes, R2 selection and compact-result reduction.'),
   s('knowledge', 'Knowledge', 'figure', 'mid', 'Memory, skills and handovers, with the search bench drawn large.'),
   s('ai', 'Ai', 'duo', 'short', 'Providers on the left, the five keyless calls on the right.'),
   s('hosting', 'Hosting', 'list', 'mid', 'Docker, Pages and the audit bundle as three wide rows.'),

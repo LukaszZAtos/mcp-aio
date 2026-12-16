@@ -157,6 +157,10 @@ import { registerWorkflowTools } from './tools/workflows.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
 import { registerTimeTools } from './tools/time.js'
 import { registerDocumentTools } from './tools/documents.js'
+import { registerDiscoveryTools } from './tools/discovery.js'
+import { registerSymbolTools } from './tools/symbols.js'
+import { registerPlanningNotebookTool } from './tools/notebook.js'
+import { PlanningNotebookStore } from './store/planning-notebook.js'
 
 /** Homes whose quarantine report already reached the log in this process. */
 const loggedQuarantineHomes = new Set<string>()
@@ -187,6 +191,7 @@ export interface UnifiedStores {
   browserSessions: InteractiveBrowserManager
   sources: SourceStore
   tasks: TaskStore
+  planningNotebook: PlanningNotebookStore
   /** Durable "where I left off" pointer shared across restarts. */
   resume: ResumeStore
   secrets: SecretStore
@@ -407,6 +412,7 @@ export async function createUnifiedStores(
   const agentControl = new AgentControlStore(join(cfg.home, 'agents.json'))
   const sources = new SourceStore(cfg.sourcesFile, cfg.sourcesCacheDir, defaultSources(cfg))
   const tasks = new TaskStore(cfg.tasksFile)
+  const planningNotebook = new PlanningNotebookStore(join(cfg.home, 'planning-notebook.json'))
   const secrets = new SecretStore(cfg.secretsFile, cfg.secretKey)
   const graph = new GraphStore(cfg.graphFile, cfg.embeddingsFile)
   const policies = new PolicyStore(cfg.policiesFile, cfg.approvalsFile)
@@ -510,6 +516,7 @@ export async function createUnifiedStores(
     dojoTemplates.init(),
     healthGuardian.init(),
     efficiencyHub.init(),
+    planningNotebook.init(),
     dojoMultimodalDrift.init(),
     sweeperPrioritizer.init(),
     complianceBrainstorming.init(),
@@ -559,6 +566,7 @@ export async function createUnifiedStores(
     browserSessions,
     sources,
     tasks,
+    planningNotebook,
     resume,
     secrets,
     graph,
@@ -1707,7 +1715,9 @@ export function buildMcpServerInstance(
     maxOutputChars: stores.config.maxOutputChars,
     secrets: stores.secrets,
   })
+  registerDiscoveryTools(server)
   registerTaskTools(server, stores.tasks, stores.traces, context, stores.resume)
+  registerPlanningNotebookTool(server, stores.planningNotebook, stores.tasks, stores.efficiencyHub)
   registerGoalTools(
     server,
     {
@@ -1815,6 +1825,7 @@ export function buildMcpServerInstance(
   registerHttpTools(server, stores.secrets, stores.config)
   registerWebTools(server, stores.config)
   registerWorkspaceTools(server, stores.config)
+  registerSymbolTools(server, stores.config)
   registerTimeTools(server)
   registerDocumentTools(server, stores.config)
   registerGitTools(server, stores.git, context)

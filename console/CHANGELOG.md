@@ -14,6 +14,14 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.72 - 2026-12-16
 
+### Capability lookup, planning notebook and symbol search (R12)
+
+Added `capability_lookup` in a new `discovery` group. It accepts a natural-language question or a category name and returns matching categories with status (pełne, częściowe, brak), the tools that do the work and the profiles where they are available, a one-sentence limitation, and for partial or none categories the exact missing part and the nearest alternative. The capability table moved to `console/agent-env-mcp-server/src/lib/capabilities.ts`; `console/docs/capability-map.md` is generated from that data with `npm run capability-map -- --write`, and `console/tests/capabilities.test.ts` checks the document, the snapshot and tool coverage.
+
+Closed two partial gaps without API keys or external services. `planning_notebook` in the `tasks` group keeps short working notes linked to a task id and an optional hypothesis id, with a state (`open`, `doing`, `blocked`, `done`); it checks that the task exists and that a given hypothesis exists in the ledger, so it complements the task list and hypothesis ledger. `symbol_search` in the `files` group finds definitions and usages in TypeScript, JavaScript and Python files with static parsing only, without running project code; `agent_efficiency_symbol_skeleton` still provides one-file outlines and `fs_grep` still handles plain text.
+
+All 375 tools in the snapshot now have a category in the capability map and `capability_lookup`. `capability_lookup` and `planning_notebook` stay out of the `coding` and `gateway` profiles, and `symbol_search` is excluded from `coding`, so `coding` remains at 40 tools and `gateway` at 3. Documentation, snapshot, evaluation, facts and security scan were refreshed.
+
 ### French and Ukrainian join the site, completing five languages
 
 The root site now carries full French (`src/i18n/fr.ts`) and Ukrainian (`src/i18n/uk.ts`) catalogs, each loaded as its own `fr-*.js` or `uk-*.js` chunk only when chosen. The header and footer switches list EN, DE, ES, FR, UK in order, `?lang=fr` and `?lang=uk` win over a saved choice, and `html lang`, title, description, Open Graph, 404 and error messages follow the active language. French uses `fr-FR` number, percent, currency (`6,95 $US`), date (`15 déc. 2026`) and NBSP before `%` and `:` formatting with two plural forms; Ukrainian uses `uk-UA` decimal comma, `1 153`, `6,95 дол. США`, `15 груд. 2026` and three plural forms. The budget gate measures all five languages separately under 180 kB gzip (EN 137.7, DE 168.0, ES 167.2, FR 168.2, UK 173.2 kB), the 375 px and 1440 px layout checks pass in all five, and the header adapts at 1440 px so the five-language switch fits without overflow. No version bump.

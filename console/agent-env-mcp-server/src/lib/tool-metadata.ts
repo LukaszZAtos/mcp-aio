@@ -90,6 +90,7 @@ export const GROUP_ICONS: Record<string, string> = {
   optimization_advice: 'craft',
   mcp_bridge: 'connect',
   inference: 'connect',
+  discovery: 'connect',
 }
 
 /** The two marks a client shows for the server itself, one per theme. */

@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (372 Tools Across 50 Groups)](#3-mcp-tool-catalog-372-tools-across-50-groups)
+3. [MCP Tool Catalog (375 Tools Across 51 Groups)](#3-mcp-tool-catalog-375-tools-across-51-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -99,7 +99,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (372 Tools Across 50 Groups)
+## 3. MCP Tool Catalog (375 Tools Across 51 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -108,6 +108,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `traces` | `trace_record`, `trace_query`, `trace_analyze`, `usage_report`, `interaction_log_query` | Tool telemetry, p50/p95 latency, token usage, and multi-agent Collaboration ID dialogue audit |
 | `agent_self` | `agent_inbox`, `agent_command_ack`, `agent_command_result` | The only agent tools an agent token may reach: read its own inbox and close a command; the registry tools stay behind the `agents:write` scope |
 | `environment` | `env_overview`, `env_check`, `time_convert` | Directory roots, resource counts, open tasks, host toolchain diagnostics, and IANA timezone conversion (`time_convert`: current time, ISO or local date/time, weekday, offset, DST flag) |
+| `discovery` | `capability_lookup` | Answers whether the server can do a task: matches a natural-language question or category name against `src/lib/capabilities.ts`, returning status (pełne, częściowe, brak), tools, profiles, one-sentence limitation, missing parts and nearest alternative for partial/none categories |
 | `evolution` | `skill_versions`, `skill_diff`, `skill_rollback`, `reflection_propose`, `eval_suite_save`, `profiler_analyze`, `profiler_estimate_cost`, `trace_optimize_prompt`, `memory_cross_pollinate`, `snapshot_create`, `snapshot_verify`, `snapshot_restore` | Skill versioning, reflections, evals, profiling, prompt optimization, Memory Fusion, and Ed25519 snapshots |
 | `governance` | `policy_status`, `policy_simulate` | Active policy rules inspection and What-If rule simulation |
 | `product` | `product_metrics` | The five product metrics from one source: TTFS, autonomy rate, cost per task, approval time and learning quality, for the last 7 and 30 days, with the SLO table and one alert per breached target (`SLO_<METRIC>_<WARNING|CRITICAL>`). Counted from the trace, the C1 ledger, the C6 receipts, the approval gate and the learning stores; a metric without data says `no_data`, never a made-up number. The same module feeds the `Metryki produktu` view in the console |
@@ -115,7 +116,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `memory` | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable key-value memory with tags, authorship, and search |
 | `graph` | `graph_link`, `graph_neighbors`, `knowledge_context` | Relational graph linking memories, skills, traces, tasks, and evals |
 | `skills` | `skill_create`, `skill_list`, `skill_read`, `skill_delete`, `skill_semantic_search` | Versioned `SKILL.md` procedures and semantic vector search |
-| `files` | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete`, `doc_to_markdown`, `archive_read` | Workspace file operations with path-traversal protection and orchestrator write leases; `doc_to_markdown` converts PDF/DOCX/XLSX/PPTX/HTML/CSV/TSV/JSON/text files to Markdown locally, and `archive_read` lists or reads zip/tar/tar.gz/gz entries without extracting to disk (both read-only, no keys or extra packages) |
+| `files` | `fs_list`, `fs_read`, `fs_write`, `fs_edit`, `fs_grep`, `fs_delete`, `doc_to_markdown`, `archive_read`, `symbol_search` | Workspace file operations with path-traversal protection and orchestrator write leases; `doc_to_markdown` converts PDF/DOCX/XLSX/PPTX/HTML/CSV/TSV/JSON/text files to Markdown locally, `archive_read` lists or reads zip/tar/tar.gz/gz entries without extracting to disk, and `symbol_search` finds definitions and usages in TypeScript, JavaScript and Python files without running code (all read-only, no keys or extra packages) |
 | `sandbox` | `sandbox_create`, `sandbox_list`, `sandbox_run`, `sandbox_vm_eval`, `sandbox_destroy`, `sandbox_exec`, `sandbox_info`, `sandbox_policy`, `sandbox_reset` | Isolated execution sandboxes (directory or container backend, egress allowlist, enforced limits, per-run secrets) (`shell: false`, zero-I/O V8 `node:vm`, scrubbed env, network blocking) |
 | `git` | `git_status`, `git_diff`, `git_log`, `git_branch`, `git_commit` | Safe repository inspection and commit tooling via `execFile` |
 | `pr` | `pr_prepare`, `pr_create`, `pr_status`, `pr_checks` | One branch to a pull request: a proposal and a secret scan, a guarded commit and push, then the review state and the checks |
@@ -135,7 +136,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `workflows` / `prompts` / `processes` | `workflow_*`, `prompt_*`, `process_*` | Deterministic pipelines, MCP prompt templates, and supervised background processes |
 | `inference` / `mcp_bridge` / `automations` | `ai_*`, `mcp_bridge_*`, `cron_*`, `webhook_*` | Multi-provider LLM inference, external MCP federation, and generic triggers |
 | `browser` / `http` / `web` | `browser_*`, `http_request`, `web_fetch` | Headless Chromium CDP automation and secret-injected HTTP requests |
-| `tasks` / `handovers` / `secrets` / `tokens` / `apps` / `cloudflare` | `task_*`, `handover_*`, `secret_*`, `token_*`, `app_*`, `pages_*` | Task coordination, handovers, encrypted vault, token scopes, Docker apps, and Cloudflare Pages
+| `tasks` / `handovers` / `secrets` / `tokens` / `apps` / `cloudflare` | `task_*`, `planning_notebook`, `handover_*`, `secret_*`, `token_*`, `app_*`, `pages_*` | Task coordination, planning notebook (short notes with task id, state and optional hypothesis link), handovers, encrypted vault, token scopes, Docker apps, and Cloudflare Pages
 | `sources` / `agents` / `gateway` / `goals` / `optimization_journal` / `artifacts` | `source_*`, `skill_browse`, `agent_*`, `swarm_*`, `tool_dispatch`, `code_mode_exec`, `goal_*`, `optimization_journal_*`, `artifact_*` | Source import, the agent registry and inbox, the gateway, goals, the optimization journal, and spilled artifacts | |
 
 The server also exposes native **MCP resources (`resources/list`)** under `agentenv://...` (`agentenv://overview`, `agentenv://memory`, `agentenv://skills`, `agentenv://rag/collections`, `agentenv://workflows`, `agentenv://providers`) and **MCP prompts (`prompts/list`)**.

@@ -80,6 +80,9 @@ const CORE_OVERRIDES: Record<string, string> = {
   time_convert: 'Get the current time or convert an instant or local time between IANA time zones.',
   doc_to_markdown: 'Convert a local PDF, DOCX, XLSX, PPTX, HTML, CSV, TSV, JSON or text file into Markdown.',
   archive_read: 'List or read entries inside a local zip, tar, tar.gz or gz archive without extracting it.',
+  capability_lookup: 'Answer whether the server can do a task, which tools do it, and what is missing.',
+  planning_notebook: 'Keep short planning notes linked to a task, a state and an optional hypothesis.',
+  symbol_search: 'Find definitions and usages of symbols in TypeScript, JavaScript and Python project files.',
 }
 
 const SUFFIX_SIBLINGS: Array<[RegExp, string[]]> = [

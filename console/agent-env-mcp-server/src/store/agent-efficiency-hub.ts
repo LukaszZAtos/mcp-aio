@@ -1192,6 +1192,10 @@ export class AgentEfficiencyHubStore {
   // ==========================================================================
   // #4: Structured Scratchpad & Hypothesis Ledger
   // ==========================================================================
+  getHypothesis(id: string): AgentHypothesisRecord | null {
+    return this.state.hypotheses.find((hypothesis) => hypothesis.id === id) ?? null
+  }
+
   async manageHypothesisLedger(input: {
     action: 'propose' | 'update_status' | 'list' | 'prune_refuted'
     id?: string

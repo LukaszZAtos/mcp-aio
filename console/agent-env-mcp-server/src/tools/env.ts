@@ -22,6 +22,7 @@ export interface ToolGroupEntry {
 
 export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'environment', tools: ['env_overview', 'env_check', 'time_convert'] },
+  { group: 'discovery', tools: ['capability_lookup'] },
   {
     group: 'memory',
     tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'],
@@ -63,7 +64,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   {
     group: 'tasks',
-    tools: ['task_add', 'task_update', 'task_list', 'task_remove'],
+    tools: ['task_add', 'task_update', 'task_list', 'task_remove', 'planning_notebook'],
   },
   {
     // The only agent tools an agent token may reach: its own inbox and the two
@@ -100,7 +101,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'web', tools: ['web_fetch'] },
   {
     group: 'files',
-    tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete', 'doc_to_markdown', 'archive_read'],
+    tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete', 'doc_to_markdown', 'archive_read', 'symbol_search'],
   },
   {
     group: 'git',
@@ -469,9 +470,9 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   {
     id: 'minimal',
     name: 'Minimal (ultra-light)',
-    description: 'Memory, skills, environment and tool_search. The lowest schema token overhead per turn.',
+    description: 'Memory, skills, environment, capability discovery and tool_search. The lowest schema token overhead per turn.',
     recommendedFor: 'Fast sessions with dynamic tool search',
-    groups: ['environment', 'memory', 'skills', 'sources'],
+    groups: ['environment', 'discovery', 'memory', 'skills', 'sources'],
     access: 'read',
   },
   {
@@ -481,9 +482,11 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
       'Files, Git, tests, sandbox, memory, skills and artifacts, optimized for the 40-tool limit in Cursor and Claude Code. Task planning lives in the orchestration profile.',
     recommendedFor: 'Cursor, Claude Code, Windsurf, VS Code',
     groups: ['environment', 'files', 'memory', 'skills', 'git', 'test', 'sandbox', 'artifacts'],
-    // R11 document, archive and timezone tools stay in the full/minimal/other
+    // R11/R12 document, archive, timezone and symbol tools stay in the other
     // profiles; leaving them out keeps this profile at the Cursor 40-tool cap.
-    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read'],
+    // discovery and tasks are not in this profile, so capability_lookup and
+    // planning_notebook cannot enter it either.
+    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read', 'symbol_search'],
     access: 'write',
   },
   {
@@ -494,6 +497,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     recommendedFor: 'Agent teams that share one repository',
     groups: [
       'environment',
+      'discovery',
       'files',
       'memory',
       'skills',
@@ -514,6 +518,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     recommendedFor: 'Document analysis, knowledge synthesis and audit',
     groups: [
       'environment',
+      'discovery',
       'memory',
       'skills',
       'graph',
@@ -536,6 +541,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     recommendedFor: 'Operatorzy DevOps, monitorowanie i integracje',
     groups: [
       'environment',
+      'discovery',
       'memory',
       'skills',
       'traces',
