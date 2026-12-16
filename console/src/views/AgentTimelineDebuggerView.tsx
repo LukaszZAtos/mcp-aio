@@ -1117,7 +1117,7 @@ export function AgentTimelineDebuggerView({
                                       150_000,
                                       Math.max(500, activeFork.modifiedConfig.maxTokenBudget),
                                     ),
-                                    sourceLabel: `Dojo Replay: ${activeFork.branchTitle}`,
+                                    sourceLabel: __t('dojo-replay-0-bqnvgq', { 0: activeFork.branchTitle }),
                                     sourceForkId: activeFork.id,
                                   })
                                 }

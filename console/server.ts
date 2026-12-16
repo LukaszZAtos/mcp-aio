@@ -43,6 +43,7 @@ import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveServerLang } from './src/server/i18n-server.js'
+import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
@@ -640,12 +641,13 @@ export async function createMcpAioApp(
     return async (req: Request, res: Response, next: NextFunction) => {
       try {
         const caller = await extractCaller(req)
+        const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
         if (!caller) {
-          res.status(401).json({ error: 'Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.' })
+          res.status(401).json({ error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang) })
           return
         }
         if (!hasScope(caller, scope)) {
-          res.status(403).json({ error: `Brak wymaganego uprawnienia (${scope}) dla tego zasobu.` })
+          res.status(403).json({ error: localizeServerText(`Brak wymaganego uprawnienia (${scope}) dla tego zasobu.`, lang) })
           return
         }
         ;(req as Request & { caller?: AuthenticatedCaller }).caller = caller
@@ -660,7 +662,7 @@ export async function createMcpAioApp(
     // Every route answers here, so the seeded demo rows are translated once, in
     // one place: an English console never shows a Polish record from any store.
     const lang = resolveServerLang(res.req?.query.lang, res.req?.header('accept-language'))
-    const safePayload = localizeSeed(redactMessage(payload), lang)
+    const safePayload = localizeSeed(localizeServerErrorPayload(redactMessage(payload), lang), lang)
     const serialized = JSON.stringify(safePayload)
     res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').setHeader('Cache-Control', 'no-store').send(serialized)
   }
@@ -1895,11 +1897,11 @@ export async function createMcpAioApp(
     try {
       const record = await stores.taskJobs.cancel(req.params.taskId)
       if (!record) {
-        res.status(404).json({ error: 'Task not found.' })
+        res.status(404).json({ error: localizeServerText('Task not found.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
         return
       }
       if (record.expired) {
-        res.status(410).json({ error: 'Task has expired.' })
+        res.status(410).json({ error: localizeServerText('Task has expired.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
         return
       }
       sendRedactedJson(res, 200, {
@@ -12951,8 +12953,8 @@ export async function createMcpAioApp(
     }
   })
 
-  app.all('/api/*', (_req, res) => {
-    res.status(404).json({ error: 'Nieznany endpoint API.' })
+  app.all('/api/*', (req, res) => {
+    res.status(404).json({ error: localizeServerText('Nieznany endpoint API.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
   })
 
   const stopBackground = async () => {

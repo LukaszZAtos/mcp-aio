@@ -450,7 +450,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Automated Benchmarking Suite</span>
+            <span>{__t('automated-benchmarking-suite-0vy8p6')}</span>
           </button>
           <button
             type="button"
@@ -458,7 +458,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-ok/40 bg-ok/10 text-ink hover:bg-ok/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FlaskConical className="w-3.5 h-3.5" />
-            <span>Skill Builder (Live Sandbox)</span>
+            <span>{__t('skill-builder-live-sandbox-k2dwg7')}</span>
           </button>
           <button
             type="button"
@@ -883,14 +883,13 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                         onClick={() => setSelectedSlug(hit.slug)}
                         className="px-2.5 py-1 text-xs font-medium rounded border border-line hover:bg-raised cursor-pointer"
                       >
-                        Inspekcjonuj
-                      </button>
+                        {__t('inspekcjonuj-isz2c6')}</button>
                       <button
                         type="button"
                         onClick={() => onNavigate('dojo')}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded text-ink hover:bg-accent-soft cursor-pointer"
                       >
-                        Dojo <ArrowUpRight className="w-3 h-3" />
+                        {__t('dojo-9gr4pb')}{' '}<ArrowUpRight className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
@@ -1255,7 +1254,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                             >
                               <Play className="w-3.5 h-3.5" />
-                              {runningSuiteId === suite.id ? 'Uruchamianie…' : __t('uruchom-0-0iezer', { 0: benchmarkVersion })}
+                              {runningSuiteId === suite.id ? __t('uruchamianie-1rqxaw') : __t('uruchom-0-0iezer', { 0: benchmarkVersion })}
                             </button>
                             <button
                               type="button"

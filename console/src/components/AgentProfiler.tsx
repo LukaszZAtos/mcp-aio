@@ -721,7 +721,7 @@ export function AgentProfiler({
                       {__t('kontekst-staly-ture-883doa')}{' '}{estResult.staticContextBreakdown.perTurnBaseInputTokens.toLocaleString('pl-PL')} tok (prompt {estResult.staticContextBreakdown.promptTokens} + skill {estResult.staticContextBreakdown.skillTokens} {__t('schematy-mcp-61u48a')}{' '}{estResult.staticContextBreakdown.systemAndSchemaTokens})
                     </span>
                     <span>
-                      Kalibracja: {estResult.historicalBasis.matchedRunsCount}/{estResult.historicalBasis.totalRunsCount} {__t('przebiegow-redundancja-xla0e5')}{' '}{(estResult.historicalBasis.historicalRedundancyRate * 100).toFixed(1)}{__t('ufnosc-7nfluh')}{' '}{estResult.historicalBasis.confidence}
+                      {__t('kalibracja-c0e7sb')}{' '}{estResult.historicalBasis.matchedRunsCount}/{estResult.historicalBasis.totalRunsCount} {__t('przebiegow-redundancja-xla0e5')}{' '}{(estResult.historicalBasis.historicalRedundancyRate * 100).toFixed(1)}{__t('ufnosc-7nfluh')}{' '}{estResult.historicalBasis.confidence}
                     </span>
                   </div>
 
@@ -805,8 +805,8 @@ export function AgentProfiler({
                       <thead>
                         <tr className="border-b border-line text-muted-ink font-sans">
                           <th className="py-2 pr-4 font-medium">{__t('porownanie-modeli-ai-x5i089')}</th>
-                          <th className="py-2 px-4 font-medium text-right">Stawka Input / 1M</th>
-                          <th className="py-2 px-4 font-medium text-right">Stawka Output / 1M</th>
+                          <th className="py-2 px-4 font-medium text-right">{__t('stawka-input-1m-ag3der')}</th>
+                          <th className="py-2 px-4 font-medium text-right">{__t('stawka-output-1m-wclz0o')}</th>
                           <th className="py-2 px-4 font-medium text-right">{__t('koszt-oczekiwany-p50-weye8c')}</th>
                           <th className="py-2 pl-4 font-medium text-right">{__t('koszt-konserwatywny-p90-9ljjy5')}</th>
                         </tr>

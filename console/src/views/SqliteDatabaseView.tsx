@@ -303,7 +303,7 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                       {t.columns.map((col) => (
                         <div key={col.name} className="flex items-center justify-between gap-2">
                           <span>
-                            {col.name} {col.pk ? '· PK' : ''} {col.notnull ? '· NOT NULL' : ''}
+                            {col.name} {col.pk ? '· PK' : ''} {col.notnull ? __t('not-null-9qrfdo') : ''}
                           </span>
                           <span className="text-muted-ink">{col.type}</span>
                         </div>

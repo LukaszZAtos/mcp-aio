@@ -599,7 +599,7 @@ export function AutonomousSwarmAnalyticsDashboard({
                   <th className="px-3 py-2.5 text-right">{__t('wygrane-aukcje-oferty-eugchf')}</th>
                   <th className="px-3 py-2.5 text-right">{__t('win-rate-aukcji-2jd32r')}</th>
                   <th className="px-3 py-2.5 text-right">{__t('sr-wynik-oferty-fg8i2w')}</th>
-                  <th className="px-3 py-2.5 text-right">Podpisane Peer Reviews</th>
+                  <th className="px-3 py-2.5 text-right">{__t('podpisane-peer-reviews-sb3gk3')}</th>
                   <th className="px-3 py-2.5 text-right">{__t('ukonczone-joby-pvw72x')}</th>
                   <th className="px-3 py-2.5 text-right">{__t('sr-czas-tokeny-obn9p9')}</th>
                   <th className="px-3 py-2.5 text-right">{__t('indeks-przepustowosci-tz4wjy')}</th>

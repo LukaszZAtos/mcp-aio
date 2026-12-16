@@ -1,7 +1,7 @@
 // The theme is a name and a set of colour tokens. `index.css` owns the values;
 // this module owns the list, the saved choice and the switch on <html>.
 
-import { t, type CatalogKey } from './i18n'
+import { __t, t, type CatalogKey } from './i18n'
 //
 // Adding a theme is three steps: a `[data-theme='name']` block with the eleven
 // tokens in `src/index.css`, one entry in `THEMES`, and a row in the contrast
@@ -11,49 +11,49 @@ export const THEMES = [
   {
     id: 'phosphor',
     name: 'Phosphor',
-    description: 'Retro terminal: black glass, orange phosphor.',
+    description: __t('theme.phosphor.description'),
     swatches: ['#0b0f17', '#111827', '#ff9f2e', '#ffb03a'],
   },
   {
     id: 'paper',
     name: 'Paper',
-    description: 'Light and minimal: white cards, ink text.',
+    description: __t('theme.paper.description'),
     swatches: ['#f6f5f1', '#ffffff', '#a03d00', '#1b1a16'],
   },
   {
     id: 'graphite',
     name: 'Graphite',
-    description: 'Dark grey with a cool blue accent.',
+    description: __t('theme.graphite.description'),
     swatches: ['#16181b', '#1f2226', '#7cc4ff', '#eceef1'],
   },
   {
     id: 'sand',
     name: 'Sand',
-    description: 'Warm beige and brown, easy in daylight.',
+    description: __t('theme.sand.description'),
     swatches: ['#f3ead9', '#fdf7ea', '#8a4a10', '#33291d'],
   },
   {
     id: 'nord',
     name: 'Nord',
-    description: 'Cold blue-grey in the northern style.',
+    description: __t('theme.nord.description'),
     swatches: ['#2e3440', '#3b4252', '#8fd0e1', '#eceff4'],
   },
   {
     id: 'contrast',
     name: 'Contrast',
-    description: 'Black and white with vivid signals; for weak eyesight.',
+    description: __t('theme.contrast.description'),
     swatches: ['#000000', '#0a0a0a', '#ffe600', '#ffffff'],
   },
   {
     id: 'solarized',
     name: 'Solarized',
-    description: 'Solarized Light: cream paper, teal ink.',
+    description: __t('theme.solarized.description'),
     swatches: ['#fdf6e3', '#eee8d5', '#006a8e', '#073642'],
   },
   {
     id: 'pastel',
     name: 'Pastel',
-    description: 'Soft rose and violet, muted contrast.',
+    description: __t('theme.pastel.description'),
     swatches: ['#fdf3f7', '#fffdfe', '#8a2f7a', '#42253f'],
   },
 ] as const

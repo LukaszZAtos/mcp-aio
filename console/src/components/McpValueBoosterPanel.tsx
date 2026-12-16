@@ -340,7 +340,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <p className="text-lg font-bold font-mono tabular-nums mt-1 text-ok">
             {sum?.avgToolClarityScorePct ?? 0}{__t('klarownosci-5tp3ke')}{' '}</p>
           <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
-            Uleczone: {sum?.healedToolsCount ?? 0} {__t('oszczedzone-retry-oqs9xj')}{sum?.totalTurnsSavedByRecovery ?? 0} {__t('tur-8przxs')}{' '}</p>
+            {__t('uleczone-wxnpw4')}{' '}{sum?.healedToolsCount ?? 0} {__t('oszczedzone-retry-oqs9xj')}{sum?.totalTurnsSavedByRecovery ?? 0} {__t('tur-8przxs')}{' '}</p>
         </div>
 
         <div className="bg-surface border border-line rounded-lg p-3.5">
@@ -349,12 +349,12 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
             -{((sum?.totalCompactionTokensSaved ?? 0) + (sum?.totalPipelineTokensSaved ?? 0)).toLocaleString()} tok.
           </p>
           <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
-            Rollbacki: {sum?.rolledBackTransactionsCount ?? 0} {__t('potoki-ptc-5c4qur')}{' '}{sum?.batchPipelinesExecutedCount ?? 0}
+            {__t('rollbacki-few89e')}{' '}{sum?.rolledBackTransactionsCount ?? 0} {__t('potoki-ptc-5c4qur')}{' '}{sum?.batchPipelinesExecutedCount ?? 0}
           </p>
         </div>
 
         <div className="bg-surface border border-line rounded-lg p-3.5">
-          <p className="text-xs text-muted-ink">06. Firewall Prompt Injection</p>
+          <p className="text-xs text-muted-ink">{__t('06-firewall-prompt-injection-ylfgwg')}</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1 text-warn">
             {sum?.injectionThreatsBlockedCount ?? 0} {__t('zagrozen-zablok-4vlrne')}{' '}</p>
           <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
@@ -363,7 +363,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         </div>
 
         <div className="bg-surface border border-line rounded-lg p-3.5">
-          <p className="text-xs text-muted-ink">07–08. Blast Radius i Router</p>
+          <p className="text-xs text-muted-ink">{__t('07-08-blast-radius-i-router-mabavp')}</p>
           <p className="text-lg font-bold font-mono tabular-nums mt-1">
             {sum?.blastRadiusAnalysesCount ?? 0} {__t('analiz-ggde35')}{' '}{sum?.lethalTrifectaClampsCount ?? 0} {__t('odciec-vffyvu')}{' '}</p>
           <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
@@ -398,10 +398,10 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           {[
             { id: 1 as const, label: __t('01-audytor-docstringow-qt4p9v') },
             { id: 2 as const, label: __t('02-playbooki-bledow-ostzyo') },
-            { id: 3 as const, label: '03. Rollback SHA-256' },
+            { id: 3 as const, label: __t('03-rollback-sha-256-weli0c') },
             { id: 4 as const, label: __t('04-kompresor-sesji-m1yrcz') },
             { id: 5 as const, label: __t('05-potoki-1-turowe-rxiv4e') },
-            { id: 6 as const, label: '06. Firewall Prompt Injection' },
+            { id: 6 as const, label: __t('06-firewall-prompt-injection-ylfgwg') },
             { id: 7 as const, label: __t('07-promien-razenia-zmian-o88cf7') },
             { id: 8 as const, label: __t('08-semantyczny-router-bfkcrr') },
             { id: 9 as const, label: __t('09-watchdog-zakleszczen-afq06v') },
@@ -490,7 +490,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>{item.isHealed ? __t('odswiez-kontrakt-yzmgxo') : 'Auto-Heal Docstring'}</span>
+                        <span>{item.isHealed ? __t('odswiez-kontrakt-yzmgxo') : __t('auto-heal-docstring-7b4gnc')}</span>
                       </button>
                     </td>
                   </tr>
@@ -818,7 +818,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-5 bg-surface border border-line rounded-lg p-5 space-y-4">
             <div>
-              <h3 className="text-sm font-semibold">06. Firewall Indirect Prompt Injection i Lethal-Trifecta</h3>
+              <h3 className="text-sm font-semibold">{__t('06-firewall-indirect-prompt-injection-i-jxm2l8')}</h3>
               <p className="text-xs text-muted-ink mt-0.5">
                 {__t('skanuje-niezaufane-wyjscia-web-fetch-3nhpcz')}</p>
             </div>
@@ -989,7 +989,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
                 <div key={rt.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono font-semibold">
-                      Tier: {rt.recommendedModelTier} {__t('profil-mcp-njqr0a')}{' '}{rt.recommendedMcpProfile}
+                      {__t('tier-5kcxd5')}{' '}{rt.recommendedModelTier} {__t('profil-mcp-njqr0a')}{' '}{rt.recommendedMcpProfile}
                     </span>
                     <span className="font-mono tabular-nums text-ok">
                       {__t('schemat-bhpd6c')}{' '}{rt.estimatedSchemaTokensBefore} → {rt.estimatedSchemaTokensAfter} tok. (-{rt.estimatedSavingsPct}%)

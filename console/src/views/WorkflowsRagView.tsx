@@ -951,7 +951,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs font-mono text-muted-ink">
-                      Run: {selectedRun.id} {__t('status-d5q1nm')}{' '}{selectedRun.status} {__t('czas-ll12uv')}{' '}{selectedRun.durationMs} ms · Start: {formatTimestamp(selectedRun.startedAt)}
+                      {__t('run-m3dddc')}{' '}{selectedRun.id} {__t('status-d5q1nm')}{' '}{selectedRun.status} {__t('czas-ll12uv')}{' '}{selectedRun.durationMs} ms · Start: {formatTimestamp(selectedRun.startedAt)}
                     </p>
                     {selectedRun.stepResults.map((sr) => (
                       <div
@@ -1022,7 +1022,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Kolekcja</label>
+                  <label className="block text-xs font-medium mb-1">{__t('kolekcja-rcqqqr')}</label>
                   <input
                     type="text"
                     value={indexCollection}
@@ -1065,12 +1065,12 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                     required
                     value={ingestTitle}
                     onChange={(e) => setIngestTitle(e.target.value)}
-                    placeholder="np. Architektura API v2"
+                    placeholder={__t('np-architektura-api-v2-xjybvm')}
                     className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Kolekcja</label>
+                  <label className="block text-xs font-medium mb-1">{__t('kolekcja-rcqqqr')}</label>
                   <input
                     type="text"
                     value={ingestCollection}

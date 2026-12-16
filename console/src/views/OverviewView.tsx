@@ -532,7 +532,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                               prompt: opp.dojoDraft.prompt,
                               skillSlug: opp.dojoDraft.skillSlug,
                               allowedToolGroups: opp.dojoDraft.allowedToolGroups,
-                              sourceLabel: `Executive Summary (#${opp.rank}: ${opp.skillSlug})`,
+                              sourceLabel: __t('executive-summary-0-1-9u53fw', { 0: opp.rank, 1: opp.skillSlug }),
                             })
                           }
                           className="inline-flex h-7 items-center gap-1 rounded-sm bg-accent px-2 text-label font-medium text-on-accent hover:bg-accent cursor-pointer"
@@ -772,8 +772,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-xs font-medium text-ink">
-                  1. Zdalny Streamable HTTP (/mcp)
-                </span>
+                  {__t('1-zdalny-streamable-http-mcp-iw8ucq')}</span>
                 <button
                   type="button"
                   onClick={() => handleCopy('http', httpConfigSnippet)}

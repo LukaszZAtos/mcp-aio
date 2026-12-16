@@ -51,12 +51,13 @@ export function resolveServerLang(query?: unknown, header?: string | null): Serv
 }
 
 /**
- * The words for `key` in `lang`. A key with no entry falls back to the Polish
- * catalog and then to the key itself, so nothing ever renders `undefined`.
+ * The words for `key` in `lang`. A key with no entry is an error: the server
+ * never falls back to Polish or English for another language.
  */
 export function st(lang: ServerLang, key: string, params?: Record<string, unknown>): string {
   const table = loadTable(lang)
-  const text = table[key] ?? (lang === 'pl' ? key : (loadTable('pl')[key] ?? key))
+  const text = table[key]
+  if (text === undefined) throw new Error(`Missing translation for ${key} in ${lang}`)
   if (!params) return text
   return text.replace(/\{(\w+)\}/g, (whole, name: string) =>
     Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole,

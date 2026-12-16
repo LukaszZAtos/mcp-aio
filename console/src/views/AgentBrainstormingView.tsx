@@ -554,8 +554,8 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
           body: {
             title: newNoteTitle.trim(),
             agentId: newNoteAgentId.trim() || 'agent',
-            agentName: newNoteAgentId.trim() || 'Agent',
-            role: newNoteRole.trim() || 'Specjalista MCP',
+            agentName: newNoteAgentId.trim() || __t('agent-w5o8jq'),
+            role: newNoteRole.trim() || __t('specjalista-mcp-nay2ui'),
             color: newNoteColor,
             priority: newNotePriority,
           },
@@ -845,7 +845,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5 font-semibold text-accent">
                 <Radio className="w-3.5 h-3.5" />
-                <span>Real-Time A2A Routing</span>
+                <span>{__t('routing-a2a-w-czasie-rzeczywistym-v6nojv')}</span>
               </span>
               <span className="text-muted-ink">·</span>
               <span className="font-mono tabular-nums text-ink">
@@ -1383,7 +1383,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                             : 'text-ok'
                         }`}
                       >
-                        {pkt.status === 'in_transit' ? 'IN TRANSIT' : 'DELIVERED'}
+                        {pkt.status === 'in_transit' ? __t('in-transit-sbq595') : 'DELIVERED'}
                       </span>
                       <span className="text-micro text-muted-ink">
                         {pkt.latencyMs} ms · {pkt.tokensTransferred} tok
@@ -1562,8 +1562,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                       htmlFor="edit-note-agent"
                       className="block text-xs font-medium text-ink mb-1"
                     >
-                      Agent ID
-                    </label>
+                      {__t('id-agenta-td8v5s')}</label>
                     <input
                       id="edit-note-agent"
                       type="text"

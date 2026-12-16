@@ -36,7 +36,7 @@ const VAULT_CATEGORY_LABELS: Record<KnowledgeVaultCategory, string> = {
   architecture_decision: __t('ui.architecturalDecision'),
   verified_protocol: __t('zweryfikowany-protokol-aut2l0'),
   domain_invariant: __t('niezmiennik-domenowy-eld240'),
-  incident_postmortem: 'Postmortem incydentu',
+  incident_postmortem: __t('postmortem-incydentu-8ewi1y'),
 }
 
 export const AgentCostAttributionView: React.FC<{
@@ -357,7 +357,7 @@ export const AgentCostAttributionView: React.FC<{
                 {__t('systemowe-powiadomienia-budzetowe-fdpzvq')}{report.futureCostPredictor.activeAlerts.length} {__t('aktywne-alerty-prognozy-kosztow-rsy73r')}{' '}</span>
             </div>
             <span className="text-xs font-mono tabular-nums text-warn">
-              Horyzont predykcji: {report.futureCostPredictor.projectionHorizonDays} {__t('dni-przekroczenia-limitow-lwmhbh')}{' '}{report.futureCostPredictor.summary.projectsExceedingLimitCount}
+              {__t('horyzont-predykcji-fsdfyx')}{' '}{report.futureCostPredictor.projectionHorizonDays} {__t('dni-przekroczenia-limitow-lwmhbh')}{' '}{report.futureCostPredictor.summary.projectsExceedingLimitCount}
             </span>
           </div>
           <div className="space-y-2.5">
@@ -379,7 +379,7 @@ export const AgentCostAttributionView: React.FC<{
                           : 'text-warn'
                       }`}
                     >
-                      [{alert.severity === 'critical' ? 'CRITICAL BUDGET OVERAGE' : 'BUDGET THRESHOLD WARNING'}]
+                      [{alert.severity === 'critical' ? __t('critical-budget-overage-mmyyhk') : __t('budget-threshold-warning-bgk70z')}]
                     </span>
                     <span className="font-semibold">{alert.projectName}</span>
                     <span className="text-muted-ink">({alert.projectId})</span>
@@ -460,8 +460,7 @@ export const AgentCostAttributionView: React.FC<{
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-medium text-ink mb-1">
-                Agent ID
-              </label>
+                {__t('id-agenta-td8v5s')}</label>
               <input aria-label={__t('systemowe-powiadomienia-alertow-budzetowych-a8u2ml')}
                 type="text"
                 value={recAgentId}
@@ -629,7 +628,7 @@ export const AgentCostAttributionView: React.FC<{
                 <div>
                   <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-accent">
                     <TrendingUp className="w-3.5 h-3.5" />
-                    <span>Future Cost Predictor · Horyzont {report.futureCostPredictor.projectionHorizonDays} {__t('dni-mxs1fu')}</span>
+                    <span>{__t('future-cost-predictor-horyzont-dd4v9r')}{' '}{report.futureCostPredictor.projectionHorizonDays} {__t('dni-mxs1fu')}</span>
                   </div>
                   <h2 className="text-sm font-semibold text-ink mt-0.5">
                     {__t('predyktor-przyszlych-kosztow-i-alerty-jgib7y')}</h2>
@@ -1038,8 +1037,7 @@ export const AgentCostAttributionView: React.FC<{
                                 {__t('wysoki-pobor-uzasadniony-t0x5x2')}</span>
                             ) : (
                               <span className="text-ok">
-                                Optymalne ROI
-                              </span>
+                                {__t('optymalne-roi-56ng5q')}</span>
                             )}
                           </td>
                         </tr>
@@ -1071,19 +1069,19 @@ export const AgentCostAttributionView: React.FC<{
 
                   <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
                     <div className="p-2.5 rounded border border-line bg-raised">
-                      <div className="text-muted-ink">Prompt</div>
+                      <div className="text-muted-ink">{__t('prompt-lmzxp7')}</div>
                       <div className="text-ink font-semibold mt-0.5">
                         {selectedAgent.promptTokens.toLocaleString()}
                       </div>
                     </div>
                     <div className="p-2.5 rounded border border-line bg-raised">
-                      <div className="text-muted-ink">Completion</div>
+                      <div className="text-muted-ink">{__t('completion-tatcxz')}</div>
                       <div className="text-ink font-semibold mt-0.5">
                         {selectedAgent.completionTokens.toLocaleString()}
                       </div>
                     </div>
                     <div className="p-2.5 rounded border border-line bg-raised">
-                      <div className="text-muted-ink">Tool Result</div>
+                      <div className="text-muted-ink">{__t('tool-result-s0ns1w')}</div>
                       <div className="text-ink font-semibold mt-0.5">
                         {selectedAgent.toolResultTokens.toLocaleString()}
                       </div>
@@ -1132,7 +1130,7 @@ export const AgentCostAttributionView: React.FC<{
                           onChange={(e) => setBudgetTargetType(e.target.value as 'agent' | 'project')}
                           className="w-full px-2 py-1 rounded border border-line bg-raised text-xs"
                         >
-                          <option value="agent">Agent</option>
+                          <option value="agent">{__t('agent-w5o8jq')}</option>
                           <option value="project">{__t('projekt-trrpme')}</option>
                         </select>
                       </div>
@@ -1675,7 +1673,7 @@ export const KnowledgeVaultView: React.FC<{
                 <option value="security_finding">{__t('ustalenie-bezpieczenstwa-bnn8jj')}</option>
                 <option value="architecture_decision">{__t('ui.architecturalDecision')}</option>
                 <option value="domain_invariant">{__t('niezmiennik-domenowy-eld240')}</option>
-                <option value="incident_postmortem">Postmortem incydentu</option>
+                <option value="incident_postmortem">{__t('postmortem-incydentu-8ewi1y')}</option>
               </select>
             </div>
             <div>
@@ -1918,7 +1916,7 @@ export const KnowledgeVaultView: React.FC<{
 
               {/* Provenance & Evidence References */}
               <div className="text-xs font-mono text-ink flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>Run: {activeVersionRecord.sourceRunId ?? '—'}</span>
+                <span>{__t('run-m3dddc')}{' '}{activeVersionRecord.sourceRunId ?? '—'}</span>
                 <span>·</span>
                 <span>{__t('sesja-bl52wj')}{' '}{activeVersionRecord.sourceSessionId ?? '—'}</span>
                 {activeVersionRecord.sourceMemoryKey && (

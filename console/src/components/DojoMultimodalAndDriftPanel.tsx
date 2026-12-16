@@ -48,7 +48,7 @@ const MODALITY_LABELS: Record<MultimodalGrounderModality, string> = {
 
 const CHANNEL_LABELS: Record<MultimodalGrounderSourceChannel, string> = {
   file_upload: __t('plik-lokalny-v89kpb'),
-  camera_capture: 'Camera (snapshot)',
+  camera_capture: __t('camera-snapshot-6sln49'),
   clipboard_paste: __t('schowek-clipboard-cwnklu'),
 }
 
@@ -625,7 +625,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                 ~{overview.totalGrounderTokens} tok
               </p>
               <p className="text-xs text-muted-ink font-mono tabular-nums">
-                Kamera: {overview.summaryStats.bySourceChannel.camera_capture} {__t('schowek-3ox0zo')}{' '}
+                {__t('kamera-xht9x0')}{' '}{overview.summaryStats.bySourceChannel.camera_capture} {__t('schowek-3ox0zo')}{' '}
                 {overview.summaryStats.bySourceChannel.clipboard_paste}
               </p>
             </div>
@@ -713,8 +713,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                 }`}
               >
                 <Camera className="w-3.5 h-3.5" />
-                Kamera
-              </button>
+                {__t('kamera-xu78qu')}{' '}</button>
               <button
                 type="button"
                 onClick={() => setActiveIntakeChannel('file_upload')}
@@ -1173,7 +1172,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                       <th className="py-2 px-3 font-medium">{__t('krok-7keyi2')}</th>
                       <th className="py-2 px-3 font-medium">{__t('wejscie-sesji-wywolanie-bid7l9')}</th>
                       <th className="py-2 px-3 font-medium text-right">{__t('zgodnosc-orht5o')}</th>
-                      <th className="py-2 px-3 font-medium text-right">Delta</th>
+                      <th className="py-2 px-3 font-medium text-right">{__t('delta-gx5ltt')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -1184,7 +1183,7 @@ export function assertDojoResourceScope(callerScopes: string[], requiredScope: '
                           <div className="line-clamp-1">{turn.inputOrToolSummary}</div>
                           {turn.flaggedCategory && (
                             <span className="text-micro text-danger">
-                              Flaga: {DRIFT_CATEGORY_LABELS[turn.flaggedCategory]}
+                              {__t('flaga-2lwkp4')}{' '}{DRIFT_CATEGORY_LABELS[turn.flaggedCategory]}
                             </span>
                           )}
                         </td>

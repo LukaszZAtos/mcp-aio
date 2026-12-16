@@ -1102,7 +1102,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                           skillVersion: optResult.optimization.recommendedSkillVersion,
                           allowedToolGroups: optResult.optimization.recommendedToolGroups,
                           maxSteps: optResult.optimization.recommendedMaxSteps,
-                          sourceLabel: `Trace Auto-Optimizer (-${optResult.optimization.tokenSavingsPct}% tok)`,
+                          sourceLabel: __t('trace-auto-optimizer-0-tok-dygvzg', { 0: optResult.optimization.tokenSavingsPct }),
                         })
                       }
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer shrink-0"

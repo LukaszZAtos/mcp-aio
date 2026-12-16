@@ -24,12 +24,12 @@ documentation only, never the console bundle, so the numbers still hold.
 `npm test` prints, from suite 83:
 
 ```
-ok   i18n: 5922 keys in both catalogs, 0 gaps, 0 dead keys, 0 Polish words in English
+ok   i18n: 6915 keys in both catalogs, 0 gaps, 0 dead keys, 0 Polish words in English
 ok   i18n: Polish left in 1 of 88 source files, 14 letters (backlog 14)
 ALL 83 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED
 ```
 
-- 5 922 keys in `pl.ts`, 5 922 in `en.ts`, 0 keys on one side only.
+- 6 915 keys in `pl.ts`, 6 915 in `en.ts`, 0 keys on one side only.
 - 0 English values that still carry a Polish letter.
 - 0 dead keys, 0 `t()` calls naming a key the catalog does not have.
 - Plural forms picked by `Intl.PluralRules`: Polish `1 wstrzymane` / `5 wstrzymanych`,
@@ -80,8 +80,14 @@ npx tsx scripts/i18n-widths.mts --widths=375 --langs=en
   `sendRedactedJson` in `server.ts` runs every response body through
   `localizeSeed`, whose English table is
   `agent-env-mcp-server/src/lib/seed-lang.ts`. Any route, any store.
-- **Server text.** Messages, prompts and demo reports are written in English in
-  the code, so there is no second Polish copy to keep in step.
+- **Server text.** API error messages in `server.ts` and `src/server/*.ts` are
+  mapped to catalog keys in `src/server/error-sources.json` and translated by
+  `localizeServerErrorPayload` / `localizeServerText` in the request language.
+  The hardcoded-text gate (`npm run i18n:gate`) scans both UI and server error
+  messages; `scripts/i18n-allow-hardcoded.json` lists the exceptions with reasons.
+- **Screens.** PL/UK screenshots of the same `overview` screen and the axe result
+  are in `pl/README.md`, `pl/overview-pl-1440.png`, `uk/overview-uk-1440.png`
+  and `uk/overview-a11y.md`.
 - **The Git view.** `src/server/demo-git.ts` builds a fixed English demo
   repository inside the agent home. The view never renders a `git diff` of the
   product checkout, which differs between machines and can carry any language.

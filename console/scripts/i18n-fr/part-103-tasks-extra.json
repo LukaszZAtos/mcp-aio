@@ -1,0 +1,8 @@
+{
+ "tasks.skipped": "Tâches ignorées pour erreur de lecture ou de format",
+ "tasks.noMatches": "Aucune tâche ne correspond aux critères.",
+ "tasks.cancelUnconfirmed": "Annulation non confirmée. Vérifiez l’état de la tâche avant de réessayer.",
+ "tasks.cancelFailed": "Impossible d’annuler la tâche.",
+ "tasks.requestTimedOut": "Délai d’attente de la requête dépassé",
+ "tasks.expiredError": "La tâche a expiré."
+}

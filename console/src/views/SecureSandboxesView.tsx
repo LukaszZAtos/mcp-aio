@@ -532,7 +532,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   disabled={creating}
                   className="px-4 py-1.5 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
-                  {creating ? 'Tworzenie…' : __t('utworz-klatke-jdkm6c')}
+                  {creating ? __t('tworzenie-7m7gqy') : __t('utworz-klatke-jdkm6c')}
                 </button>
               </div>
             </div>
@@ -1065,7 +1065,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
 
                       <div className="space-y-1 text-xs">
                         <div className="flex flex-wrap gap-2">
-                          <span className="text-muted-ink">Program:</span>
+                          <span className="text-muted-ink">{__t('program-6jubgj')}</span>
                           <code className="font-mono font-semibold">{activeExecution.program}</code>
                           <span className="text-muted-ink ml-2">{__t('tryb-1w88je')}</span>
                           <code className="font-mono">{activeExecution.mode}</code>

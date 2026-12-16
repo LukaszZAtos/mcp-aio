@@ -197,7 +197,7 @@ export function AutonomousSwarmPanel({
                     : 'border-line bg-raised text-ink'
                 }`}
               >
-                {isEnabled ? 'SWARM AUTONOMOUS: ACTIVE' : 'SWARM MODE: STANDBY'}
+                {isEnabled ? __t('swarm-autonomous-active-uj1qot') : __t('swarm-mode-standby-bdxdvh')}
               </span>
             </div>
             <p className="text-xs text-muted-ink mt-0.5">
@@ -491,7 +491,7 @@ export function AutonomousSwarmPanel({
                       <td className="px-3 py-2.5">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-ok/40 bg-ok/10 text-ink text-xs font-mono">
                           <ShieldCheck className="w-3 h-3" />
-                          <span>APPROVED by {asg.peerReviewSignoffAgentId}</span>
+                          <span>{__t('approved-by-l38euf')}{' '}{asg.peerReviewSignoffAgentId}</span>
                         </span>
                       </td>
                     </tr>

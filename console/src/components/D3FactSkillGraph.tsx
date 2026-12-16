@@ -666,14 +666,14 @@ interface GraphTransitionTelemetry {
 
 const KIND_LABELS: Record<GraphEntityKind, string> = {
   memory: __t('fakt-pamiec-gdnd8d'),
-  skill: 'Skill',
+  skill: __t('skills.table.skill'),
   trace: __t('slad-wykonania-bjrfuz'),
   reflection: __t('refleksja-y261su'),
   eval: __t('ewaluacja-dokvja'),
   task: __t('zadanie-j2q0f1'),
   run: __t('uruchomienie-u7t6ic'),
   session: __t('sesja-jhejvf'),
-  handover: 'Handover',
+  handover: __t('handover-asx9be'),
 }
 
 export const KIND_DOT_CLASS: Record<GraphEntityKind, string> = {
@@ -2966,8 +2966,8 @@ export function D3FactSkillGraph({
           <button
             type="button"
             onClick={() => handleZoom(0.8)}
-            aria-label="Oddal diagram"
-            title="Oddal"
+            aria-label={__t('oddal-diagram-xv9mvu')}
+            title={__t('oddal-ba6o6r')}
             className="p-1 text-ink hover:text-ink hover:bg-raised rounded cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" />
@@ -3292,8 +3292,7 @@ export function D3FactSkillGraph({
             {__t('fakt-pamiec-gdnd8d')}{' '}</span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] inline-block bg-accent" />
-            Skill
-          </span>
+            {__t('skills.table.skill')}{' '}</span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full inline-block bg-danger" />
             {__t('slad-wykonania-bjrfuz')}{' '}</span>

@@ -343,7 +343,7 @@ export function McpFleetAuditExportModal({
                       <thead>
                         <tr className="border-b border-line bg-raised text-xs text-muted-ink">
                           <th className="py-2 px-3">{__t('serwer-mcp-tabela-7gp3r')}</th>
-                          <th className="py-2 px-3 font-mono">Transport</th>
+                          <th className="py-2 px-3 font-mono">{__t('transport-13o52q')}</th>
                           <th className="py-2 px-3 font-mono">{__t('zdrowie-heartbeat-tabela-2kv9m')}</th>
                           <th className="py-2 px-3 font-mono text-right">{__t('wywolania-w5kfx2')}</th>
                           <th className="py-2 px-3 font-mono text-right">{__t('czestotliwosc-6uk9r4')}</th>

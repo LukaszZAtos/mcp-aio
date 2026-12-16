@@ -12,11 +12,11 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | High findings | 0 |
 | Medium findings | 71 |
 | Direct dependencies | 18 |
-| Dev dependencies | 12 |
-| Lockfile packages | 387 |
-| Packages with integrity hash | 381 |
-| Source files scanned | 244 |
-| Source lines scanned | 131112 |
+| Dev dependencies | 13 |
+| Lockfile packages | 391 |
+| Packages with integrity hash | 385 |
+| Source files scanned | 245 |
+| Source lines scanned | 131402 |
 | `server.registerTool(` registrations | 245 |
 | `fetch(` call sites | 76 |
 | `shell: false` occurrences | 12 |
@@ -107,7 +107,7 @@ private key / provider token literal, or non-registry dependency was found.
 
 - Registry-only resolution: every resolved URL in the lockfile points to `https://registry.npmjs.org/`.
 - Install lifecycle scripts are declared by: `node_modules/@google/genai`, `node_modules/esbuild`, `node_modules/fsevents`, `node_modules/protobufjs`. They are listed as medium findings above; CI installs with the committed lockfile.
-- Lockfile version: 3; integrity hash present on 381 of 387 installed package entries.
+- Lockfile version: 3; integrity hash present on 385 of 391 installed package entries.
 
 ## How to read this report
 

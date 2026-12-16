@@ -268,7 +268,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
         <div>
           <h2 className="text-sm font-semibold">{__t('automatyzacje-cron-webhooki-i-interaktywna-3zkcfb')}</h2>
           <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-            Cron: {cronJobs.length} {__t('webhooki-fzu9ek')}{' '}{webhooks.length} {__t('historia-7dcup5')}{' '}{executions.length} {__t('sesje-cdp-0vko9f')}{' '}{browserState?.sessions.length ?? 0}
+            {__t('cron-ux4iuh')}{' '}{cronJobs.length} {__t('webhooki-fzu9ek')}{' '}{webhooks.length} {__t('historia-7dcup5')}{' '}{executions.length} {__t('sesje-cdp-0vko9f')}{' '}{browserState?.sessions.length ?? 0}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -558,8 +558,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
               </div>
               <div>
                 <label htmlFor="wh-slug" className="block text-xs text-ink mb-1">
-                  Slug URL
-                </label>
+                  {__t('slug-url-ktpkpv')}</label>
                 <input
                   id="wh-slug"
                   required
@@ -699,8 +698,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     disabled={busy === 'browser-start' || !browserState?.browserAvailable}
                     className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
-                    Start
-                  </button>
+                    {__t('uruchom-uzlkvi')}</button>
                 </div>
               </form>
             </section>
@@ -748,7 +746,7 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
                     type="text"
                     value={selectorInput}
                     onChange={(e) => setSelectorInput(e.target.value)}
-                    placeholder="Selektor CSS (np. #submit)"
+                    placeholder={__t('selektor-css-np-submit-80hscb')}
                     className="px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                   />
                   <input

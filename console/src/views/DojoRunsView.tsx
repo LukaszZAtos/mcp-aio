@@ -965,7 +965,7 @@ export function DojoRunsView({
       await loadRunsAndCatalog()
       await handleAnalyzeSkillSuggestions(res.receipt.augmentedPrompt)
       setActionSuccess(
-        __t('zaadoptowano-sugestie-universal-registry-0-i0wybg', { 0: res.receipt.adoptedSkillSlug ?? 'MCP tools', 1: res.receipt.adoptedMcpTools.join(', '), 2: res.receipt.estimatedSuccessRateLiftPct, 3: res.receipt.receiptSha256.slice(0, 12) }),
+        __t('zaadoptowano-sugestie-universal-registry-0-i0wybg', { 0: res.receipt.adoptedSkillSlug ?? __t('ai-mcp-tools'), 1: res.receipt.adoptedMcpTools.join(', '), 2: res.receipt.estimatedSuccessRateLiftPct, 3: res.receipt.receiptSha256.slice(0, 12) }),
       )
     } catch (err) {
       setActionError(
@@ -1158,8 +1158,7 @@ export function DojoRunsView({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Multi-Modal Intake & Drift Detector
-          </button>
+            {__t('multi-modal-intake-drift-detector-sbkp9b')}{' '}</button>
           <button
             type="button"
             onClick={() => {
@@ -1212,8 +1211,7 @@ export function DojoRunsView({
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
-            Agent Profiler
-          </button>
+            {__t('agent-profiler-lqzvvr')}{' '}</button>
           <button
             type="button"
             onClick={() => setMode('toolbench')}
@@ -1262,7 +1260,7 @@ export function DojoRunsView({
                     : 'bg-raised'
                 }`}
               />
-              <span>Auto-Scale Concurrency</span>
+              <span>{__t('auto-scale-concurrency-fadzj2')}</span>
               <span className="font-mono tabular-nums font-semibold">
                 {(autoScaleData?.governor.config.autoScaleConcurrencyEnabled ?? true)
                   ? `ON (×${(simulatedGovernor ?? autoScaleData?.governor)?.effectiveConcurrencyLimit ?? 4})`
@@ -1437,7 +1435,7 @@ export function DojoRunsView({
                     <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                       <span>{__t('status-k6dje7')}{' '}{runA.status}</span>
                       <span aria-hidden="true">·</span>
-                      <span>Skill: {runA.skillSlug || __t('brak-vgti7p')}</span>
+                      <span>{__t('skill-v9fq10')}{' '}{runA.skillSlug || __t('brak-vgti7p')}</span>
                       <span aria-hidden="true">·</span>
                       <span>{__t('model-frds1s')}{' '}{runA.model || __t('domyslny-jpjhgc')}</span>
                       <span aria-hidden="true">·</span>
@@ -1526,7 +1524,7 @@ export function DojoRunsView({
                     <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                       <span>{__t('status-k6dje7')}{' '}{runB.status}</span>
                       <span aria-hidden="true">·</span>
-                      <span>Skill: {runB.skillSlug || __t('brak-vgti7p')}</span>
+                      <span>{__t('skill-v9fq10')}{' '}{runB.skillSlug || __t('brak-vgti7p')}</span>
                       <span aria-hidden="true">·</span>
                       <span>{__t('model-frds1s')}{' '}{runB.model || __t('domyslny-jpjhgc')}</span>
                       <span aria-hidden="true">·</span>
@@ -1963,7 +1961,7 @@ export function DojoRunsView({
                               ? __t('nowa-mutacja-w-b-7xwwgh')
                               : diff.status === 'missing_in_b'
                                 ? __t('pominieta-w-b-f4rsxp')
-                                : 'ZACHOWANA (A & B)'}
+                                : __t('zachowana-a-b-1n24gj')}
                           </span>
                         </div>
                         <p className="text-xs text-ink">
@@ -2342,7 +2340,7 @@ export function DojoRunsView({
                         {__t('straznik-zdrowia-agentow-przegladarka-cyklu-79u0nj')}</h2>
                     </div>
                     <p className="text-xs text-ink max-w-3xl">
-                      {__t('agreguje-zdarzenia-automatycznego-resetu-i-l8lu5q')}{' '}<strong>Recovery Efficacy Score</strong> {__t('dla-kazdej-konfiguracji-agenta-3ljb0j')}{' '}</p>
+                      {__t('agreguje-zdarzenia-automatycznego-resetu-i-l8lu5q')}{' '}<strong>{__t('recovery-efficacy-score-ar5sme')}</strong> {__t('dla-kazdej-konfiguracji-agenta-3ljb0j')}{' '}</p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -2557,8 +2555,7 @@ export function DojoRunsView({
                                 {cfg.recoveryEfficacyScore}% ({cfg.efficacyGrade.toUpperCase()})
                               </span>
                               <span className="block text-micro text-muted-ink">
-                                Recovery Efficacy
-                              </span>
+                                {__t('recovery-efficacy-35vivo')}</span>
                             </div>
                           </div>
 
@@ -2575,7 +2572,7 @@ export function DojoRunsView({
                             <span>Auto-Reset: {cfg.autoResetCount}</span>
                             <span aria-hidden="true">·</span>
                             <span className="text-ok">
-                              Odzyskane: {cfg.successfulRecoveries}
+                              {__t('odzyskane-645e4x')}{' '}{cfg.successfulRecoveries}
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>MTTR: {cfg.avgRecoveryTimeMs} ms</span>
@@ -2612,12 +2609,12 @@ export function DojoRunsView({
                                 {cycle.runTitle}
                               </p>
                               <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
-                                <span>Run: {cycle.stuckRunId}</span>
+                                <span>{__t('run-m3dddc')}{' '}{cycle.stuckRunId}</span>
                                 {cycle.retryRunId && (
                                   <>
                                     <span aria-hidden="true">→</span>
                                     <span className="text-ok">
-                                      Retry: {cycle.retryRunId}
+                                      {__t('retry-fu7w7t')}{' '}{cycle.retryRunId}
                                     </span>
                                   </>
                                 )}
@@ -2737,14 +2734,14 @@ export function DojoRunsView({
                                   : 'text-warn'
                               }`}
                             >
-                              {inc.status === 'retried' ? `RETRIED (#${inc.retryAttempt})` : 'STUCK DETECTED'}
+                              {inc.status === 'retried' ? `RETRIED (#${inc.retryAttempt})` : __t('stuck-detected-cmswvr')}
                             </span>
                           </div>
                           <p className="text-xs font-mono text-danger mt-1 truncate">
                             {inc.errorSignature}
                           </p>
                           <div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
-                            <span>Run: {inc.runId}</span>
+                            <span>{__t('run-m3dddc')}{' '}{inc.runId}</span>
                             <span aria-hidden="true">·</span>
                             <span>{__t('powtorzenia-gpwck1')}{' '}{inc.repeatingErrorCount}x</span>
                             <span aria-hidden="true">·</span>
@@ -2920,7 +2917,7 @@ export function DojoRunsView({
                           { id: 'stuck_detected', label: __t('1-detekcja-petli-2a6ojz') },
                           { id: 'auto_reset_executed', label: '2. Auto-Reset' },
                           { id: 'prompt_mutated', label: __t('3-mutacja-promptu-9fuo7e') },
-                          { id: 'retry_launched', label: '4a. Start Retry' },
+                          { id: 'retry_launched', label: __t('4a-start-retry-u7u2ee') },
                           { id: 'recovery_verified', label: __t('4b-weryfikacja-odzyskania-ed9qgw') },
                         ] as const
                       ).map((tab) => (
@@ -2964,11 +2961,11 @@ export function DojoRunsView({
                                 [ETAP {ev.stageIndex}/4 · {ev.eventType.toUpperCase()}]
                               </span>
                               <span aria-hidden="true">·</span>
-                              <span>Run: {ev.stuckRunId}</span>
+                              <span>{__t('run-m3dddc')}{' '}{ev.stuckRunId}</span>
                               {ev.retryRunId && (
                                 <>
                                   <span aria-hidden="true">→</span>
-                                  <span>Retry: {ev.retryRunId}</span>
+                                  <span>{__t('retry-fu7w7t')}{' '}{ev.retryRunId}</span>
                                 </>
                               )}
                               <span aria-hidden="true">·</span>
@@ -3027,8 +3024,8 @@ export function DojoRunsView({
           const CATEGORY_LABELS: Record<'all' | DojoTemplateCategory, string> = {
             all: __t('wszystkie-kategorie-e7nchn'),
             security_audit: __t('audyt-bezpieczenstwa-policygate-jcxhct'),
-            progressive_coding: 'Progresywne Kodowanie (L1/L2)',
-            rag_knowledge_vault: 'Hybrid RAG & Knowledge Vault',
+            progressive_coding: __t('progresywne-kodowanie-l1-l2-i18b0o'),
+            rag_knowledge_vault: __t('hybrid-rag-knowledge-vault-0nkip3'),
             multi_agent_collab: __t('orkiestracja-wieloagentowa-y0el5v'),
             finops_optimization: __t('finops-kompresja-sladow-2m2gjr'),
             custom: __t('szablony-wlasne-operatora-5gysxu'),
@@ -3187,8 +3184,8 @@ export function DojoRunsView({
                           className="w-full px-2.5 py-1.5 text-xs rounded-md bg-surface border border-line"
                         >
                           <option value="security_audit">{__t('audyt-bezpieczenstwa-policygate-jcxhct')}</option>
-                          <option value="progressive_coding">Progresywne Kodowanie (L1/L2)</option>
-                          <option value="rag_knowledge_vault">Hybrid RAG & Knowledge Vault</option>
+                          <option value="progressive_coding">{__t('progresywne-kodowanie-l1-l2-i18b0o')}</option>
+                          <option value="rag_knowledge_vault">{__t('hybrid-rag-knowledge-vault-0nkip3')}</option>
                           <option value="multi_agent_collab">{__t('orkiestracja-wieloagentowa-y0el5v')}</option>
                           <option value="finops_optimization">{__t('finops-kompresja-sladow-2m2gjr')}</option>
                           <option value="custom">{__t('szablon-wlasny-operatora-y3goar')}</option>
@@ -4058,7 +4055,7 @@ export function DojoRunsView({
                     className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line"
                   >
                     <option value="">
-                      {__t('auto-inject-domyslny-hazgvl')}{personaReport?.activeDefaultPersona?.name ?? 'Conservative Debugger'})
+                      {__t('auto-inject-domyslny-hazgvl')}{personaReport?.activeDefaultPersona?.name ?? __t('conservative-debugger-dbajn7')})
                     </option>
                     {(personaReport?.archetypes ?? []).map((p) => (
                       <option key={p.slug} value={p.slug}>
@@ -4143,7 +4140,7 @@ export function DojoRunsView({
                       <Sparkles className="w-3.5 h-3.5" />
                       {skillSuggestionLoading
                         ? __t('skanowanie-universal-registry-uxauh5')
-                        : 'Skill Suggestion Engine (Universal Registry)'}
+                        : __t('skill-suggestion-engine-universal-regist-dlpxp3')}
                     </button>
                     <button
                       type="button"
@@ -4659,7 +4656,7 @@ export function DojoRunsView({
                           ? ` · Skill: ${selectedDetail.run.skillSlug}@${selectedDetail.run.skillVersion ?? 'latest'}`
                           : ''}
                         {selectedDetail.run.personaName
-                          ? ` · Persona YAML: ${selectedDetail.run.personaName} (${selectedDetail.run.personaSlug})`
+                          ? __t('persona-yaml-0-1-mxm80f', { 0: selectedDetail.run.personaName, 1: selectedDetail.run.personaSlug })
                           : ''}
                         {selectedDetail.run.providerId || selectedDetail.run.model
                           ? ` · AI: ${selectedDetail.run.providerId ?? 'default'}${selectedDetail.run.model ? ` (${selectedDetail.run.model})` : ''}`
@@ -4698,8 +4695,7 @@ export function DojoRunsView({
                         onClick={() => setMode('multimodal-drift')}
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
                       >
-                        <ShieldAlert className="w-3.5 h-3.5 text-warn" /> Drift Detector
-                      </button>
+                        <ShieldAlert className="w-3.5 h-3.5 text-warn" /> {__t('drift-detector-3kcbj6')}{' '}</button>
 
                       <button
                         type="button"
@@ -4716,7 +4712,7 @@ export function DojoRunsView({
                           className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Square className="w-3.5 h-3.5" />
-                          {selectedDetail.run.status === 'cancelling' ? 'Zatrzymywanie (cancelling)…' : __t('anuluj-proces-0kc16o')}
+                          {selectedDetail.run.status === 'cancelling' ? __t('zatrzymywanie-cancelling-xbo4t6') : __t('anuluj-proces-0kc16o')}
                         </button>
                       )}
 
@@ -4754,10 +4750,10 @@ export function DojoRunsView({
                                 : 'text-warn'
                             }`}
                           >
-                            {selectedDetail.evalRuns[0]!.passed ? 'VERIFIED PASS' : 'ASSERTION FAIL'} (
+                            {selectedDetail.evalRuns[0]!.passed ? __t('verified-pass-gd92rm') : __t('assertion-fail-yv9lwl')} (
                             {selectedDetail.evalRuns[0]!.passedAssertions}/{selectedDetail.evalRuns[0]!.totalAssertions} {__t('asercji-igd8rt')}{' '}</p>
                           <p className="text-xs text-muted-ink truncate">
-                            Suite: {selectedDetail.evalRuns[0]!.suiteName}
+                            {__t('suite-89h073')}{' '}{selectedDetail.evalRuns[0]!.suiteName}
                           </p>
                         </div>
                       ) : (

@@ -5,6 +5,33 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Every visible console text comes from the catalog, with a CI gate
+
+Console visible text and error messages moved to the six-language catalog:
+306 frontend strings, 24 remaining English/label strings and 276 server error
+templates (252 HTTP API messages plus 24 MCP/background-runner messages) became
+602 new catalog keys; after rebasing onto `main`, 4 task-queue keys already in
+the locale files were restored to the inputs and 2 new task-queue texts were
+added, for 6 307 → 6 915 keys (277 server error sources). Four server templates
+reused existing keys.
+`t()`, `plural()` and `st()` now throw on a missing key instead of silently
+falling back to English or Polish. `AGENT_TEXT` uses getters so switching the
+language updates agent-control labels. Server errors are translated per request
+through `src/server/error-sources.json`, `localizeServerErrorPayload` and
+`localizeServerText`; the mapping lives in JSON so the source scan in `src` keeps
+its 14-letter backlog (`trace-prompt-optimizer.ts` only).
+
+New gate `npm run i18n:gate` (`scripts/i18n-hardcoded-gate.mts`, run by the
+`Operator console` CI job) scans UI files and server error messages with
+`@babel/parser` and fails on a new hardcoded text with
+`file:line:column: text`. Explicit
+exceptions live in `scripts/i18n-allow-hardcoded.json`: 128 text entries and 1
+path, each with a reason. English-equal catalog keys are allowlisted per language
+(de 111, es 58, uk 21, fr 144). Documentation and proof screenshots are in
+`docs/i18n.md` and `docs/proof-i18n/`; PL/UK screenshots of the same screen and
+the axe result are in `docs/proof-i18n/pl/` and `docs/proof-i18n/uk/`. Version
+stays 0.1.72.
+
 ### Error-class fixes for control6 and frozen control7 measurement
 
 Grouped the 16 first-run control6 misses into error classes and fixed each class with general ranking changes in `tool-search.ts` (no rule keyed to a query ID, exact query string or tool name): multilingual note-search phrase aliases with Cyrillic-safe lookarounds plus note/remember/reminder vocabulary and action intent; nightly/daily/report and pause/resume vocabulary across all six languages; schedule/remember/test domain words treated as content when they match a tool name or title; phrase aliases for French `mets en pause`; a stronger read-only preference for failure questions without a rerun request; real-word fuzzy skip for `login`; a narrower `grab` retrieval expansion (get/read/retrieve); and a morning/context rule that keeps `in the morning` from creating a scheduling intent by itself while keeping the no-tool guard active. Control6 first-run error classes (sum 16): memory note save/search paraphrases 8, cron toggle for colloquial nightly/daily report jobs 5, failure question vs test-run sibling 1, screenshot typo vs fetch/log 1, no-tool morning/taxi false positive 1. Thresholds were not lowered; control6/control7 stay `role: measurement`, non-blocking and visibly reported.

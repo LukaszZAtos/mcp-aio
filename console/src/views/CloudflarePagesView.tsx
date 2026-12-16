@@ -774,9 +774,9 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                         <tr>
                           <th className="py-2.5 px-4 font-medium">{__t('id-srodowisko-etymww')}</th>
                           <th className="py-2.5 px-3 font-medium">{__t('galaz-status-ow6f3r')}</th>
-                          <th className="py-2.5 px-3 font-medium">Publiczny Link</th>
+                          <th className="py-2.5 px-3 font-medium">{__t('publiczny-link-8sd3jp')}</th>
                           <th className="py-2.5 px-3 font-medium">{__t('data-hki9qd')}</th>
-                          <th className="py-2.5 px-4 font-medium text-right">Akcje</th>
+                          <th className="py-2.5 px-4 font-medium text-right">{__t('akcje-g30rfb')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line font-mono">

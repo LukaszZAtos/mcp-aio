@@ -274,7 +274,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Slug</label>
+                  <label className="block text-xs font-medium mb-1">{__t('slug-plkttq')}</label>
                   <input
                     type="text"
                     required
@@ -423,8 +423,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                       type="submit"
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
                     >
-                      <Play className="w-3.5 h-3.5" /> Renderuj prompt
-                    </button>
+                      <Play className="w-3.5 h-3.5" /> {__t('renderuj-prompt-rkbi74')}{' '}</button>
                     {renderedOutput && (
                       <button
                         type="button"
@@ -513,7 +512,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Podkatalog (cwd)</label>
+                  <label className="block text-xs font-medium mb-1">{__t('podkatalog-cwd-grqgly')}</label>
                   <input
                     type="text"
                     value={procCwd}
@@ -528,7 +527,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                 className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
-                {startingProc ? 'Uruchamianie…' : __t('start-procesu-eq6v2o')}
+                {startingProc ? __t('uruchamianie-1rqxaw') : __t('start-procesu-eq6v2o')}
               </button>
             </form>
 
@@ -562,8 +561,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                           }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md bg-danger hover:bg-danger text-on-accent shrink-0 cursor-pointer"
                         >
-                          <Square className="w-3 h-3" /> Stop
-                        </button>
+                          <Square className="w-3 h-3" /> {__t('stop-ky4lc5')}{' '}</button>
                       )}
                     </div>
                   ))}

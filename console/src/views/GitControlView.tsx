@@ -149,8 +149,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
               onClick={() => void handleInitRepo()}
               className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
             >
-              Inicjalizuj Git (main)
-            </button>
+              {__t('inicjalizuj-git-main-0a4m9v')}</button>
           )}
           <button
             type="button"
@@ -266,7 +265,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
                       <GitCommitHorizontal className="w-3.5 h-3.5" />
-                      <span>Commit</span>
+                      <span>{__t('commit-xoexp8')}</span>
                     </button>
                   </div>
                 </form>
@@ -334,8 +333,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                       !diffStaged ? 'bg-surface font-medium shadow-sm' : 'text-muted-ink'
                     }`}
                   >
-                    Worktree
-                  </button>
+                    {__t('worktree-c6hlwo')}</button>
                   <button
                     type="button"
                     onClick={() => setDiffStaged(true)}
@@ -343,8 +341,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                       diffStaged ? 'bg-surface font-medium shadow-sm' : 'text-muted-ink'
                     }`}
                   >
-                    Staged
-                  </button>
+                    {__t('staged-ewfthn')}</button>
                 </div>
               </div>
               <div className="p-4 bg-[var(--bg)] text-ink font-mono text-xs overflow-x-auto max-h-[520px] overflow-y-auto">

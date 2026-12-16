@@ -632,6 +632,8 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run lint
+      - name: Hardcoded text gate
+        run: npm run i18n:gate
       - name: Build the client bundle
         run: npm run build
       # The 87 suites boot the server against a temporary AGENT_ENV_HOME and

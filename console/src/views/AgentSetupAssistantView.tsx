@@ -530,7 +530,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     value={agentName}
                     onChange={(e) => setAgentName(e.target.value)}
                     className="w-full rounded-md border border-line-strong bg-raised px-3 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
-                    placeholder="np. Progressive Gateway Coder"
+                    placeholder={__t('np-progressive-gateway-coder-kjoajn')}
                   />
                 </div>
 
@@ -897,8 +897,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   />
                   <div>
                     <div className="font-semibold text-ink">
-                      Firewall Indirect Prompt Injection
-                    </div>
+                      {__t('firewall-indirect-prompt-injection-ib8feg')}</div>
                     <p className="mt-0.5 text-xs text-muted-ink">
                       {__t('skanuje-zewnetrzne-tresci-http-web-ny48rt')}</p>
                   </div>
@@ -1207,8 +1206,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   <div className="mt-0.5 font-mono text-xs text-muted-ink tabular-nums">
                     {prof.agentId} · {prof.estimatedToolCount} narz. MCP · {prof.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
                   <div className="mt-1 text-xs text-muted-ink">
-                    {__t('budzet-ajkor5')}{' '}{prof.maxTokenBudget.toLocaleString()} tok. · {Math.round(prof.maxMemoryBytes / 1024)} KB RAM
-                  </div>
+                    {__t('budzet-ajkor5')}{' '}{prof.maxTokenBudget.toLocaleString()} tok. · {Math.round(prof.maxMemoryBytes / 1024)} {__t('kb-ram-w90dio')}{' '}</div>
                 </div>
               ))}
             </div>

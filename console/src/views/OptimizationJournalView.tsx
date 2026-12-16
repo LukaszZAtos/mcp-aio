@@ -352,7 +352,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-line hover:bg-raised text-ink cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
             <Zap className="w-3.5 h-3.5" />
-            <span>{analyzing ? __t('analiza-m3rgsr') : 'Agent Insight Engine'}</span>
+            <span>{analyzing ? __t('analiza-m3rgsr') : __t('agent-insight-engine-8uyc7c')}</span>
           </button>
           <button
             type="button"
@@ -597,7 +597,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                       </span>
                     </div>
                     <div className="p-2.5 bg-raised border border-line rounded-md">
-                      <span className="text-xs font-sans text-muted-ink block">Po (Macro-Tool)</span>
+                      <span className="text-xs font-sans text-muted-ink block">{__t('po-macro-tool-0q2e30')}</span>
                       <span className="text-sm font-bold text-ok">
                         {selectedPattern.estimatedMacroLatencyMs} ms
                       </span>
@@ -667,7 +667,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                         <th className="px-3 py-2.5">{__t('lancuch-cjutyy')}</th>
                         <th className="px-3 py-2.5 text-right">{__t('zysk-latencji-5cgvus')}</th>
                         <th className="px-3 py-2.5 text-right">{__t('wywolania-w5kfx2')}</th>
-                        <th className="px-3 py-2.5 text-right">Akcje</th>
+                        <th className="px-3 py-2.5 text-right">{__t('akcje-g30rfb')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -1028,7 +1028,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                             <span className="font-mono text-xs text-ink block truncate max-w-xs">
                               {finding.tracePattern}
                             </span>
-                            <span className="text-micro text-muted-ink">Skill: {finding.skillSlug ?? __t('ogolny-pri3kt')}</span>
+                            <span className="text-micro text-muted-ink">{__t('skill-v9fq10')}{' '}{finding.skillSlug ?? __t('ogolny-pri3kt')}</span>
                           </td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums text-ok font-semibold">
                             -{finding.estimatedTokenSavingsPerRun} tok

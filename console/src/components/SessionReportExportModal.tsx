@@ -398,7 +398,7 @@ export function SessionReportExportModal({
                         <thead>
                           <tr className="border-b border-line bg-raised/50 text-xs text-muted-ink">
                             <th className="py-2 px-3 font-mono">#</th>
-                            <th className="py-2 px-3">Rodzaj</th>
+                            <th className="py-2 px-3">{__t('rodzaj-welsav')}</th>
                             <th className="py-2 px-3">{__t('operacja-krok-0qfo8w')}</th>
                             <th className="py-2 px-3 font-mono">{__t('narzedzie-mcp-kw3ijv')}</th>
                             <th className="py-2 px-3 font-mono text-right">{__t('czas-xlq0t4')}</th>

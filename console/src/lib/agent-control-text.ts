@@ -1,3 +1,4 @@
+import { __t } from '../lib/i18n'
 /**
  * Every text the Agent Control Center renders. One place, so a wording change
  * or a language switch never needs a hunt through the view.
@@ -6,110 +7,273 @@
  * keeps its Polish labels.
  */
 export const AGENT_TEXT = {
-  title: 'Agent Control Center',
-  subtitle:
-    'One place for every agent that uses this MCP server: registry, own token, live activity, command inbox and swarms. Every number comes from the existing traces, runs, outcomes and cost ledger.',
-  refresh: 'Refresh',
-  loading: 'Reading the agent registry...',
-  loadError: 'Could not read the agent registry.',
-  retry: 'Try again',
+  get title() {
+    return __t('nav.agents')
+  },
+  get subtitle() {
+    return __t('one-place-for-every-agent-that-sk5die')
+  },
+  get refresh() {
+    return __t('audit.refresh')
+  },
+  get loading() {
+    return __t('reading-the-agent-registry-4wrvvu')
+  },
+  get loadError() {
+    return __t('could-not-read-the-agent-registry-jvxxmc')
+  },
+  get retry() {
+    return __t('ponow-probe-igzocu')
+  },
 
   tiles: {
-    agents: 'Active agents',
-    calls: 'Tool calls',
-    cost: 'Cost (USD)',
-    errors: 'Errors',
-    openCommands: 'Open commands',
-    ofTotal: (enabled: number, total: number) => `${enabled} of ${total} enabled`,
-    fromTraces: 'from traces',
-    fromLedger: 'from the cost ledger',
+    get agents() {
+      return __t('active-agents-hv1fmf')
+    },
+    get calls() {
+      return __t('audit.section.calls')
+    },
+    get cost() {
+      return __t('cost-usd-3jfye3')
+    },
+    get errors() {
+      return __t('callHealth.chartErrors')
+    },
+    get openCommands() {
+      return __t('open-commands-g56xfl')
+    },
+    ofTotal: (enabled: number, total: number) => __t('agent.ofTotal', { enabled, total }),
+    get fromTraces() {
+      return __t('ze-sladow-rvcql0')
+    },
+    get fromLedger() {
+      return __t('z-rejestru-kosztow-4eoaeq')
+    },
   },
 
   charts: {
-    calls: 'Tool calls per agent',
-    cost: 'Cost per agent (USD)',
-    success: 'Success rate per agent',
-    states: 'Agent states',
-    timeline: 'Fleet activity timeline (calls per day)',
-    empty: 'No call is recorded yet. Send a command or use one agent token, then refresh.',
-    noValue: 'no data',
+    get calls() {
+      return __t('tool-calls-per-agent-rk4488')
+    },
+    get cost() {
+      return __t('cost-per-agent-usd-qf46b9')
+    },
+    get success() {
+      return __t('success-rate-per-agent-vt75d0')
+    },
+    get states() {
+      return __t('agent-states-mggay4')
+    },
+    get timeline() {
+      return __t('fleet-activity-timeline-calls-per-day-v0vfzc')
+    },
+    get empty() {
+      return __t('no-call-is-recorded-yet-send-kfl9pm')
+    },
+    get noValue() {
+      return __t('brak-danych-4bkj8y')
+    },
   },
 
   registry: {
-    heading: 'Agent registry',
-    description: 'Each agent has a stable id, its own token and a full change history.',
-    create: 'Register agent',
-    cancel: 'Cancel',
-    submit: 'Create agent and token',
+    get heading() {
+      return __t('agent-registry-95o05l')
+    },
+    get description() {
+      return __t('each-agent-has-a-stable-id-mdn4eq')
+    },
+    get create() {
+      return __t('register-agent-kwohdt')
+    },
+    get cancel() {
+      return __t('tasks.cancel')
+    },
+    get submit() {
+      return __t('create-agent-and-token-rtd6qc')
+    },
     submitting: 'Creating...',
-    emptyTitle: 'No agent is registered yet.',
-    emptyBody: 'Register the first agent. It gets a stable id and its own token in one step.',
+    get emptyTitle() {
+      return __t('no-agent-is-registered-yet-tloqpd')
+    },
+    get emptyBody() {
+      return __t('register-the-first-agent-it-gets-0bk040')
+    },
     columns: {
-      agent: 'Agent',
+      get agent() {
+
+        return __t('agent-w5o8jq')
+
+      },
       role: 'Role',
       status: 'Status',
-      calls: 'Calls',
-      success: 'Success',
-      cost: 'Cost',
-      lastActive: 'Last active',
-      token: 'Token',
-      actions: 'Actions',
+      get calls() {
+
+        return __t('costs.table.calls')
+
+      },
+      get success() {
+
+        return __t('audit.result.success')
+
+      },
+      get cost() {
+
+        return __t('cost-t05i6w')
+
+      },
+      get lastActive() {
+
+        return __t('last-active-p6iil1')
+
+      },
+      get token() {
+
+        return __t('token-g5fefm')
+
+      },
+      get actions() {
+
+        return __t('actions-rx51qc')
+
+      },
     },
-    select: 'Open',
-    disable: 'Disable',
-    enable: 'Enable',
-    rotate: 'Rotate token',
-    revoke: 'Revoke token',
-    history: 'Change history',
-    noHistory: 'No change was recorded yet.',
-    detail: 'Selected agent',
-    limits: 'Limits',
-    costLimit: 'Cost limit',
-    taskLimit: 'Tasks per day',
-    noLimit: 'no limit',
-    profile: 'MCP profile',
-    groups: 'Allowed tool groups',
+    get select() {
+      return __t('otworz-o0dqqk')
+    },
+    get disable() {
+      return __t('wylacz-tcpl7l')
+    },
+    get enable() {
+      return __t('wlacz-5by6k6')
+    },
+    get rotate() {
+      return __t('rotate-token-7fuiuj')
+    },
+    get revoke() {
+      return __t('revoke-token-k4t60u')
+    },
+    get history() {
+      return __t('change-history-7anqux')
+    },
+    get noHistory() {
+      return __t('no-change-was-recorded-yet-agwtu7')
+    },
+    get detail() {
+      return __t('selected-agent-pnbpkl')
+    },
+    get limits() {
+      return __t('limits-765wbp')
+    },
+    get costLimit() {
+      return __t('cost-limit-urrwbf')
+    },
+    get taskLimit() {
+      return __t('tasks-per-day-c0tats')
+    },
+    get noLimit() {
+      return __t('bez-limitu-8fzg3o')
+    },
+    get profile() {
+      return __t('profil-mcp-l6zvhn')
+    },
+    get groups() {
+      return __t('allowed-tool-groups-pqxwg1')
+    },
     model: 'Model',
-    session: 'Pinned session',
-    created: 'Created',
-    updated: 'Updated',
-    commands: 'Command inbox',
-    noCommands: 'No command was sent to this agent yet.',
+    get session() {
+      return __t('pinned-session-dvhupb')
+    },
+    get created() {
+      return __t('created-2qkacb')
+    },
+    get updated() {
+      return __t('zaktualizowano-cdweci')
+    },
+    get commands() {
+      return __t('command-inbox-5wsncm')
+    },
+    get noCommands() {
+      return __t('no-command-was-sent-to-this-ux91my')
+    },
   },
 
   form: {
     name: 'Name',
-    nameHint: 'Unique name, 2 to 80 characters.',
+    get nameHint() {
+      return __t('unique-name-2-to-80-characters-qt4ei4')
+    },
     role: 'Role',
-    roleHint: 'What this agent is responsible for.',
-    description: 'Description',
+    get roleHint() {
+      return __t('what-this-agent-is-responsible-for-pryp8j')
+    },
+    get description() {
+      return __t('opis-jjirfi')
+    },
     model: 'Model',
-    modelHint: 'Provider model id, or auto.',
-    profile: 'MCP profile',
-    groups: 'Allowed tool groups',
-    groupsHint: 'The token can call only these groups. Leave all unchecked for the profile default.',
-    maxCost: 'Cost limit (USD)',
-    maxTasks: 'Tasks per day',
-    expires: 'Token valid for days',
-    expiresHint: 'Leave empty for no expiry.',
+    get modelHint() {
+      return __t('provider-model-id-or-auto-7ye7k0')
+    },
+    get profile() {
+      return __t('profil-mcp-l6zvhn')
+    },
+    get groups() {
+      return __t('allowed-tool-groups-pqxwg1')
+    },
+    get groupsHint() {
+      return __t('the-token-can-call-only-these-m3dt66')
+    },
+    get maxCost() {
+      return __t('cost-limit-usd-kad9q4')
+    },
+    get maxTasks() {
+      return __t('tasks-per-day-c0tats')
+    },
+    get expires() {
+      return __t('token-valid-for-days-focsfu')
+    },
+    get expiresHint() {
+      return __t('leave-empty-for-no-expiry-sn1ocy')
+    },
   },
 
   token: {
-    onceTitle: 'Copy this token now',
-    onceBody: 'The server stores only a hash. This is the only time the secret is shown.',
-    copy: 'Copy token',
-    copied: 'Copied',
-    close: 'Close',
+    get onceTitle() {
+      return __t('copy-this-token-now-ije5kh')
+    },
+    get onceBody() {
+      return __t('the-server-stores-only-a-hash-2vda9i')
+    },
+    get copy() {
+      return __t('copy-token-xktj2h')
+    },
+    get copied() {
+      return __t('skopiowano-qkqmur')
+    },
+    get close() {
+      return __t('audit.details.close')
+    },
     prefix: 'prefix',
-    none: 'no token',
+    get none() {
+      return __t('brak-tokenu-79jcg3')
+    },
   },
 
   commands: {
-    heading: 'Send a command',
-    text: 'Command',
-    priority: 'Priority',
-    privileged: 'Privileged command (needs operator consent)',
-    send: 'Send to inbox',
+    get heading() {
+      return __t('wyslij-polecenie-utcdrb')
+    },
+    get text() {
+      return __t('polecenie-f9rq5t')
+    },
+    get priority() {
+      return __t('priorytet-6zsmwr')
+    },
+    get privileged() {
+      return __t('privileged-command-needs-operator-consen-k9vbvf')
+    },
+    get send() {
+      return __t('send-to-inbox-urcfn0')
+    },
     sending: 'Sending...',
     statuses: {
       queued: 'queued',
@@ -118,50 +282,116 @@ export const AGENT_TEXT = {
       done: 'done',
       failed: 'failed',
     },
-    sent: 'Command queued. The agent reads it with agent_inbox.',
-    empty: 'The inbox is empty. A command sent here waits for the agent.',
+    get sent() {
+      return __t('command-queued-the-agent-reads-it-isnhix')
+    },
+    get empty() {
+      return __t('the-inbox-is-empty-a-command-s2tnz6')
+    },
   },
 
   swarms: {
-    heading: 'Swarms',
-    description: 'A swarm gives one task to a group of agents. The board shows who did what.',
-    create: 'Create swarm',
+    get heading() {
+      return __t('swarms-7ux8ys')
+    },
+    get description() {
+      return __t('a-swarm-gives-one-task-to-yz0art')
+    },
+    get create() {
+      return __t('create-swarm-lx935d')
+    },
     name: 'Swarm name',
-    task: 'Shared task',
-    lead: 'Lead agent',
-    members: 'Members',
+    get task() {
+      return __t('shared-task-c4ctah')
+    },
+    get lead() {
+      return __t('lead-agent-cn1h3y')
+    },
+    get members() {
+      return __t('members-ttovjk')
+    },
     mode: 'Work mode',
     modes: {
-      parallel: 'Parallel',
-      sequential: 'Sequential',
-      lead_decides: 'Lead decides',
+      get parallel() {
+
+        return __t('parallel-lj298y')
+
+      },
+      get sequential() {
+
+        return __t('sequential-e9khv2')
+
+      },
+      get lead_decides() {
+
+        return __t('lead-decides-xoteum')
+
+      },
     },
-    run: 'Run swarm',
+    get run() {
+      return __t('run-swarm-wx7uai')
+    },
     running: 'Running...',
-    emptyTitle: 'No swarm exists yet.',
-    emptyBody: 'Create a swarm from two or more agents, then run it to split the task.',
-    board: 'Who did what',
-    noBoard: 'The swarm did not run yet.',
-    noMembers: 'Pick at least one member.',
+    get emptyTitle() {
+      return __t('no-swarm-exists-yet-nj3cqq')
+    },
+    get emptyBody() {
+      return __t('create-a-swarm-from-two-or-5xf31m')
+    },
+    get board() {
+      return __t('who-did-what-p7vz1k')
+    },
+    get noBoard() {
+      return __t('the-swarm-did-not-run-yet-3iy4ib')
+    },
+    get noMembers() {
+      return __t('pick-at-least-one-member-cg7j6w')
+    },
   },
 
   consent: {
-    title: 'Operator consent required',
-    body: 'This action is in the irreversible registry. Grant consent in the approvals gate, then send the request again.',
+    get title() {
+      return __t('operator-consent-required-ija1u0')
+    },
+    get body() {
+      return __t('this-action-is-in-the-irreversible-sni4lu')
+    },
     action: 'Action',
-    digest: 'Call digest',
-    reason: 'Reason',
-    openGate: 'Open approvals gate',
-    retry: 'I granted consent, retry',
-    close: 'Close',
+    get digest() {
+      return __t('call-digest-pwll17')
+    },
+    get reason() {
+      return __t('reason-i36sl5')
+    },
+    get openGate() {
+      return __t('open-approvals-gate-6vp2ng')
+    },
+    get retry() {
+      return __t('i-granted-consent-retry-7fnnm1')
+    },
+    get close() {
+      return __t('audit.details.close')
+    },
   },
 
   errors: {
-    generic: 'The request failed.',
-    nameRequired: 'A name needs at least 2 characters.',
-    roleRequired: 'A role needs at least 2 characters.',
-    taskRequired: 'A task needs at least 3 characters.',
-    membersRequired: 'Pick a lead and at least one member.',
-    commandRequired: 'A command needs at least 3 characters.',
+    get generic() {
+      return __t('the-request-failed-3oxeis')
+    },
+    get nameRequired() {
+      return __t('a-name-needs-at-least-2-9j4jpm')
+    },
+    get roleRequired() {
+      return __t('a-role-needs-at-least-2-orc4fr')
+    },
+    get taskRequired() {
+      return __t('a-task-needs-at-least-3-ev52qj')
+    },
+    get membersRequired() {
+      return __t('pick-a-lead-and-at-least-7yferq')
+    },
+    get commandRequired() {
+      return __t('a-command-needs-at-least-3-r41pk7')
+    },
   },
 } as const

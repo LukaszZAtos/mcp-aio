@@ -3273,5 +3273,35 @@
     "key": "palette.resultsCount",
     "pl": "Wyniki: {count}",
     "en": "Results: {count}"
+  },
+  {
+    "key": "tasks.skipped",
+    "pl": "Pominięte wpisy zadań z błędem odczytu lub formatu",
+    "en": "Task records skipped due to read or format errors"
+  },
+  {
+    "key": "tasks.noMatches",
+    "pl": "Brak zadań spełniających kryteria.",
+    "en": "No tasks match these criteria."
+  },
+  {
+    "key": "tasks.cancelUnconfirmed",
+    "pl": "Brak potwierdzenia anulowania. Sprawdź stan zadania przed ponowną próbą.",
+    "en": "Cancellation was not confirmed. Check the task status before retrying."
+  },
+  {
+    "key": "tasks.cancelFailed",
+    "pl": "Nie udało się anulować zadania.",
+    "en": "Could not cancel the task."
+  },
+  {
+    "key": "tasks.requestTimedOut",
+    "pl": "Upłynął limit czasu żądania",
+    "en": "Request timed out"
+  },
+  {
+    "key": "tasks.expiredError",
+    "pl": "Zadanie wygasło.",
+    "en": "Task has expired."
   }
 ]

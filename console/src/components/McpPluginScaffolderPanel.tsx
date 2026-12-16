@@ -180,7 +180,7 @@ export function McpPluginScaffolderPanel({
       ...prev,
       {
         name: `custom_team_tool_${prev.length + 1}`,
-        title: `Custom Team Tool #${prev.length + 1}`,
+        title: __t('custom-team-tool-0-k2gjds', { 0: prev.length + 1 }),
         description: __t('wykonywanie-dedykowanej-operacji-domenowej-dla-57onqs'),
         readOnlyHint: true,
         destructiveHint: false,
@@ -414,8 +414,7 @@ export function McpPluginScaffolderPanel({
                 htmlFor="scaffolder-transport"
                 className="block text-xs font-medium text-ink mb-1"
               >
-                Transport MCP
-              </label>
+                {__t('transport-mcp-mpuhdu')}</label>
               <select
                 id="scaffolder-transport"
                 value={transport}
@@ -466,7 +465,7 @@ export function McpPluginScaffolderPanel({
                 checked={includePolicyGateComments}
                 onChange={(e) => setIncludePolicyGateComments(e.target.checked)}
               />
-              <span>Adnotacje Policy Gate</span>
+              <span>{__t('adnotacje-policy-gate-30p94l')}</span>
             </label>
           </div>
 

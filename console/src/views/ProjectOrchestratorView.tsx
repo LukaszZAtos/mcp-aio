@@ -82,7 +82,7 @@ interface PresetTemplate {
 const MISSION_PRESETS: PresetTemplate[] = [
   {
     id: 'fullstack-squad',
-    label: 'Fullstack Feature Squad (Backend + UI + QA)',
+    label: __t('fullstack-feature-squad-backend-ui-qa-68cqi5'),
     name: __t('wdrozenie-nowej-funkcji-fullstack'),
     goal: __t('rownolegla-implementacja-nowego-modulu-api-ghmfsj'),
     workstreams: [
@@ -188,7 +188,7 @@ const STATUS_CLASS: Record<WorkstreamStatus, string> = {
 const PRIORITY_LABEL: Record<WorkstreamPriority, string> = {
   critical: __t('krytyczny-w0haow'),
   high: __t('wysoki-iu62rz'),
-  normal: 'Normalny',
+  normal: __t('normalny-95e2s7'),
   low: __t('niski-djtyad'),
 }
 
@@ -208,7 +208,7 @@ const PRESSURE_BADGE: Record<ResourcePressureLevel, { label: string; className: 
 }
 
 const MISSION_STATUS_LABEL: Record<ProjectMissionStatus, string> = {
-  planning: 'Planowanie',
+  planning: __t('planowanie-7a2g4t'),
   active: __t('aktywna-638ine'),
   paused: __t('wstrzymana-mut3rz'),
   completed: __t('zakonczona-sswwq9'),
@@ -629,7 +629,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
           workstreamId: editingWsId ?? undefined,
           agentId: wsAgentId.trim(),
           agentName: wsAgentName.trim() || wsAgentId.trim(),
-          role: wsRole.trim() || 'Specjalista MCP',
+          role: wsRole.trim() || __t('specjalista-mcp-nay2ui'),
           goal: wsGoal.trim() || __t('realizacja-przydzielonego-wycinka-projektu-5s0kdq'),
           priority: wsPriority,
           isCollaborativeWorkflow: wsCollab,
@@ -1277,7 +1277,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                       onChange={(e) => void handlePatchProject({ status: e.target.value as ProjectMissionStatus })}
                       className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                     >
-                      <option value="planning">Planowanie</option>
+                      <option value="planning">{__t('planowanie-7a2g4t')}</option>
                       <option value="active">{__t('aktywna-blokady-aktywne-eiykj6')}</option>
                       <option value="paused">{__t('wstrzymana-mut3rz')}</option>
                       <option value="completed">{__t('zakonczona-sswwq9')}</option>
@@ -1464,7 +1464,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         {(selectedGovernorSnapshot.totalMemoryBytes / 1024).toFixed(1)} KB ·{' '}
                         {selectedGovernorSnapshot.totalMemoryEntries} {__t('wpisow-o7qdrs')}{' '}</div>
                       <p className="text-xs font-mono tabular-nums text-muted-ink">
-                        Limit: {Math.round(selectedGovernorSnapshot.budget.maxMemoryBytes / 1024)} KB /{' '}
+                        {__t('limit-qvdokq')}{' '}{Math.round(selectedGovernorSnapshot.budget.maxMemoryBytes / 1024)} KB /{' '}
                         {selectedGovernorSnapshot.budget.maxMemoryEntries} {__t('wpisow-o7qdrs')}{' '}</p>
                     </div>
 
@@ -1884,7 +1884,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         >
                           <option value="critical">{__t('krytyczny-nie-wstrzymywany-5g02mp')}</option>
                           <option value="high">{__t('wysoki-iu62rz')}</option>
-                          <option value="normal">Normalny</option>
+                          <option value="normal">{__t('normalny-95e2s7')}</option>
                           <option value="low">{__t('niski-pierwszy-do-wstrzymania-8wnvrx')}</option>
                         </select>
                       </div>
@@ -1969,7 +1969,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                         : 'border-warn/40 bg-warn/10 text-warn'
                                   }`}
                                 >
-                                  Peer Review: {wsReview.status.toUpperCase()} ({wsReview.logicQualityScorePct}%)
+                                  {__t('peer-review-910dij')}{' '}{wsReview.status.toUpperCase()} ({wsReview.logicQualityScorePct}%)
                                 </span>
                               )}
                             </div>
@@ -2091,7 +2091,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                           >
                             <Play className="w-3 h-3" />
-                            {busyKey === `launch:${ws.id}` ? 'Uruchamianie…' : __t('uruchom-w-dojo-kh0n3j')}
+                            {busyKey === `launch:${ws.id}` ? __t('uruchamianie-1rqxaw') : __t('uruchom-w-dojo-kh0n3j')}
                           </button>
                           <button
                             type="button"
@@ -2105,15 +2105,14 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-accent bg-accent-soft/70 text-ink hover:bg-accent-soft cursor-pointer"
                           >
                             <ShieldCheck className="w-3 h-3" />
-                            Plan Peer Review
-                          </button>
+                            {__t('plan-peer-review-4raf1m')}{' '}</button>
                           <button
                             type="button"
                             onClick={() => void handleCopyAgentBrief(ws)}
                             className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-line hover:bg-raised cursor-pointer"
                           >
                             {copiedId === ws.id ? <Check className="w-3 h-3 text-ok" /> : <Copy className="w-3 h-3" />}
-                            {copiedId === ws.id ? __t('skopiowano-qkqmur') : 'Brief MCP'}
+                            {copiedId === ws.id ? __t('skopiowano-qkqmur') : __t('brief-mcp-1zp1xn')}
                           </button>
                         </div>
 
@@ -2377,7 +2376,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                       {__t('odblokowano-wykonanie-w-dojo-approval-ii8t01')}{' '}
                                       {rev.approvalReceiptSha256.slice(0, 24)}…
                                     </span>
-                                    <span className="text-micro uppercase font-bold">DOJO READY</span>
+                                    <span className="text-micro uppercase font-bold">{__t('dojo-ready-0k0orw')}</span>
                                   </div>
                                 )}
 
@@ -2488,8 +2487,8 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                             Recenzent: @{p.agentId} ({p.role})
                                           </option>
                                         ))}
-                                        <option value="auditor-gamma">Recenzent: @auditor-gamma (Security QA)</option>
-                                        <option value="architect-alpha">Recenzent: @architect-alpha (Lead Architect)</option>
+                                        <option value="auditor-gamma">{__t('recenzent-auditor-gamma-security-qa-fbxocu')}</option>
+                                        <option value="architect-alpha">{__t('recenzent-architect-alpha-lead-architect-1j5cer')}</option>
                                       </select>
                                     </div>
                                     <div className="sm:col-span-8">
@@ -2582,11 +2581,11 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               onChange={(e) => setCtrKind(e.target.value as SharedContractKind)}
                               className="w-full px-2 py-1.5 text-xs rounded bg-raised border border-line"
                             >
-                              <option value="api_schema">API Schema</option>
-                              <option value="types_interface">Types Interface</option>
-                              <option value="file_ready">File Ready</option>
+                              <option value="api_schema">{__t('api-schema-evqpxy')}</option>
+                              <option value="types_interface">{__t('types-interface-ntwgxx')}</option>
+                              <option value="file_ready">{__t('file-ready-wt814w')}</option>
                               <option value="test_gate">{__t('test-gate-rs8lo8')}</option>
-                              <option value="constraint">Constraint</option>
+                              <option value="constraint">{__t('constraint-9t6hyy')}</option>
                             </select>
                           </div>
                           <div className="space-y-1">
@@ -2598,10 +2597,10 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               onChange={(e) => setCtrStatus(e.target.value as SharedContractStatus)}
                               className="w-full px-2 py-1.5 text-xs rounded bg-raised border border-line"
                             >
-                              <option value="draft">Draft</option>
-                              <option value="published">Published</option>
-                              <option value="verified">Verified</option>
-                              <option value="needs_change">Needs change</option>
+                              <option value="draft">{__t('szkic-bj29vt')}</option>
+                              <option value="published">{__t('published-75k7c9')}</option>
+                              <option value="verified">{__t('verified-jnn2zp')}</option>
+                              <option value="needs_change">{__t('needs-change-subl22')}</option>
                             </select>
                           </div>
                         </div>
@@ -2619,8 +2618,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           </div>
                           <div className="space-y-1">
                             <label htmlFor="ctr-consumers" className="block text-xs font-medium">
-                              Odbiorcy
-                            </label>
+                              {__t('odbiorcy-yolhka')}</label>
                             <input
                               id="ctr-consumers"
                               type="text"
@@ -2705,8 +2703,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           </div>
                           <div className="space-y-1">
                             <label htmlFor="msg-to" className="block text-xs font-medium">
-                              Do (Agent ID / all)
-                            </label>
+                              {__t('do-agent-id-all-n9s7o3')}</label>
                             <input
                               id="msg-to"
                               type="text"
@@ -2717,18 +2714,17 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           </div>
                           <div className="space-y-1">
                             <label htmlFor="msg-kind" className="block text-xs font-medium">
-                              Rodzaj
-                            </label>
+                              {__t('rodzaj-welsav')}</label>
                             <select
                               id="msg-kind"
                               value={msgKind}
                               onChange={(e) => setMsgKind(e.target.value as OrchestratorMessageKind)}
                               className="w-full px-2 py-1.5 text-xs rounded bg-raised border border-line"
                             >
-                              <option value="directive">Directive</option>
+                              <option value="directive">{__t('directive-36tcvu')}</option>
                               <option value="handoff">Handoff</option>
-                              <option value="request_access">Request access</option>
-                              <option value="blocker">Blocker</option>
+                              <option value="request_access">{__t('request-access-4al4hc')}</option>
+                              <option value="blocker">{__t('bloker-72gmae')}</option>
                               <option value="status_update">{__t('status-update-ipow6k')}</option>
                             </select>
                           </div>

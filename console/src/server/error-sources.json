@@ -1,0 +1,1110 @@
+[
+ [
+  "Session expired: the server restarted, the session timed out, or it was evicted. Start over with a new initialize request.",
+  "sesja-wygasla-serwer-zostal-uruchomiony-sx6a28"
+ ],
+ [
+  "CLAIM_LOCKED: Token administratora jest zarządzany przez zmienną środowiskową AGENT_ENV_UI_TOKEN.",
+  "claim-locked-token-administratora-jest-gz4jau"
+ ],
+ [
+  "Podaj patternId lub pełną specyfikację Macro-Toola (macroName, title, sequence, steps).",
+  "podaj-patternid-lub-pelna-specyfikacje-ptmkl8"
+ ],
+ [
+  "CLAIM_LOCKED: Hasło operatora zostało już zainicjalizowane. Użyj formularza logowania.",
+  "claim-locked-haslo-operatora-zostalo-74697h"
+ ],
+ [
+  "The node \"{0}\" already belongs to the namespace \"{0}\". Drop it in another agent zone.",
+  "wezel-0-nalezy-juz-do-01ubj4"
+ ],
+ [
+  "Invalid task id \"{0}\". Letters, digits, \"-\" and \"_\" are allowed (1–40 characters).",
+  "nieprawidlowy-identyfikator-zadania-0-dozwolone-myeeor"
+ ],
+ [
+  "Wymagany jest podpis Peer Review planu zadań przed uruchomieniem w Dojo.",
+  "wymagany-jest-podpis-peer-review-tcsc29"
+ ],
+ [
+  "Nieprawidłowe parametry łatki Fuzzy Patch (wymagane path i targetBlock).",
+  "nieprawidlowe-parametry-latki-fuzzy-patch-we2cxp"
+ ],
+ [
+  "Dependency cycle found (a DAG cannot contain a loop) in the tasks: {0}.",
+  "wykryto-cykl-zaleznosci-dag-nie-irq123"
+ ],
+ [
+  "Podaj co najmniej jedną ścieżkę pliku do analizy promienia rażenia.",
+  "podaj-co-najmniej-jedna-sciezke-clf5ch"
+ ],
+ [
+  "Bad Request: Last-Event-ID is unknown or its replay buffer expired.",
+  "nieprawidlowe-zadanie-last-event-id-m9mmhp"
+ ],
+ [
+  "Nieprawidłowe parametry impulsu routingu na kanwie Brainstorming.",
+  "nieprawidlowe-parametry-impulsu-routingu-na-sdtebr"
+ ],
+ [
+  "Podaj przynajmniej jedno pole: \"enabled\" lub \"exposeNativeTools\".",
+  "podaj-przynajmniej-jedno-pole-enabled-it3tzo"
+ ],
+ [
+  "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za {0} s.",
+  "zbyt-wiele-nieudanych-prob-logowania-r6ym74"
+ ],
+ [
+  "Nieprawidłowe parametry walidacji Skill Buildera w piaskownicy.",
+  "nieprawidlowe-parametry-walidacji-skill-buildera-5ixx8h"
+ ],
+ [
+  "Nieprawidłowe parametry eksportu raportu audytowego floty MCP.",
+  "nieprawidlowe-parametry-eksportu-raportu-audytow-tkslsa"
+ ],
+ [
+  "The shared token budget of the session was exceeded ({0}/{0}).",
+  "przekroczono-wspolny-budzet-tokenow-sesji-o2qxdg"
+ ],
+ [
+  "The session was cancelled while waiting for the tool approval.",
+  "sesja-zostala-anulowana-podczas-oczekiwania-z6nfs4"
+ ],
+ [
+  "Nieprawidłowe hasło operatora lub nieaktywny token dostępowy.",
+  "nieprawidlowe-haslo-operatora-lub-nieaktywny-xm3qb6"
+ ],
+ [
+  "Odczyt plików z sekretami przez eksplorator jest zablokowany.",
+  "odczyt-plikow-z-sekretami-przez-q34sc9"
+ ],
+ [
+  "Nieprawidłowy lub brakujący token uwierzytelniający webhooka.",
+  "nieprawidlowy-lub-brakujacy-token-uwierzytelniaj-bqzqpq"
+ ],
+ [
+  "Nieprawidłowe parametry zapylenia wiedzy (Cross-Pollination).",
+  "nieprawidlowe-parametry-zapylenia-wiedzy-cross-196350"
+ ],
+ [
+  "Nieprawidłowe parametry sterowania animacją ścieżki routingu.",
+  "nieprawidlowe-parametry-sterowania-animacja-scie-c95igu"
+ ],
+ [
+  "Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.",
+  "wymagane-uwierzytelnienie-sesji-operatora-lub-j8c28h"
+ ],
+ [
+  "Wpisz wiadomość dla współpracujących agentów (min. 2 znaki).",
+  "wpisz-wiadomosc-dla-wspolpracujacych-agentow-3yatqs"
+ ],
+ [
+  "Podaj nazwę promptu MCP oraz opcjonalne argumenty tekstowe.",
+  "podaj-nazwe-promptu-mcp-oraz-uxpqqq"
+ ],
+ [
+  "Nieprawidłowe parametry federacji pasów narzędziowych roju.",
+  "nieprawidlowe-parametry-federacji-pasow-narzedzi-26csao"
+ ],
+ [
+  "Nieprawidłowe parametry symulacji Auto-Scale Concurrency.",
+  "nieprawidlowe-parametry-symulacji-auto-scale-uy35ye"
+ ],
+ [
+  "Nieprawidłowa konfiguracja Resource Notification Service.",
+  "nieprawidlowa-konfiguracja-resource-notification-bny749"
+ ],
+ [
+  "Nieprawidłowa konfiguracja Asystenta Konfiguracji Agenta.",
+  "nieprawidlowa-konfiguracja-asystenta-konfiguracj-iw5uml"
+ ],
+ [
+  "Nieprawidłowe parametry symulacji usterki połączenia MCP.",
+  "nieprawidlowe-parametry-symulacji-usterki-polacz-i30ejg"
+ ],
+ [
+  "Wymagany jest tekst draftText do weryfikacji uziemienia.",
+  "wymagany-jest-tekst-drafttext-do-qtstqc"
+ ],
+ [
+  "Nieprawidłowa definicja skilla w MCP Universal Registry.",
+  "nieprawidlowa-definicja-skilla-w-mcp-03jzi5"
+ ],
+ [
+  "Nieprawidłowe dane pakietu wspólnego środowiska zespołu.",
+  "nieprawidlowe-dane-pakietu-wspolnego-srodowiska-yedga4"
+ ],
+ [
+  "Podaj etykietę punktu synchronizacji środowiska (label).",
+  "podaj-etykiete-punktu-synchronizacji-srodowiska-q7hi4b"
+ ],
+ [
+  "Nieprawidłowe parametry cyklu Ephemeral Memory Sweeper.",
+  "nieprawidlowe-parametry-cyklu-ephemeral-memory-80udmh"
+ ],
+ [
+  "Nie znaleziono wskazanych wersji skilla do porównania.",
+  "nie-znaleziono-wskazanych-wersji-skilla-5ihwhk"
+ ],
+ [
+  "Podaj slug skilla oraz targetAgentId do operacji Pull.",
+  "podaj-slug-skilla-oraz-targetagentid-ib9iua"
+ ],
+ [
+  "Podaj slug oraz verifierAgentId do weryfikacji skilla.",
+  "podaj-slug-oraz-verifieragentid-do-cnraal"
+ ],
+ [
+  "The collaboration session was stopped by the operator.",
+  "sesja-wspolpracy-zostala-zatrzymana-przez-kyntie"
+ ],
+ [
+  "Podaj hasło operatora lub token dostępowy (aenv_...).",
+  "podaj-haslo-operatora-lub-token-6ntjgx"
+ ],
+ [
+  "Nieprawidłowe dane wejściowe optymalizatora promptów.",
+  "nieprawidlowe-dane-wejsciowe-optymalizatora-prom-q4q2xr"
+ ],
+ [
+  "Wymagany jest basePrompt do wstrzyknięcia uziemienia.",
+  "wymagany-jest-baseprompt-do-wstrzykniecia-4rsr6h"
+ ],
+ [
+  "Nieprawidłowe parametry przechwycenia ramki JSON-RPC.",
+  "nieprawidlowe-parametry-przechwycenia-ramki-json-zxo69c"
+ ],
+ [
+  "Wpisz treść promptu do optymalizacji (min. 4 znaki).",
+  "wpisz-tresc-promptu-do-optymalizacji-s3a231"
+ ],
+ [
+  "Nieprawidłowa konfiguracja Ephemeral Memory Sweeper.",
+  "nieprawidlowa-konfiguracja-ephemeral-memory-swee-ddou9w"
+ ],
+ [
+  "Nieprawidłowe dane epizodu RL Dojo Task Prioritizer.",
+  "nieprawidlowe-dane-epizodu-rl-dojo-da8qr9"
+ ],
+ [
+  "Nieprawidłowe parametry synchronizacji sesji agenta.",
+  "nieprawidlowe-parametry-synchronizacji-sesji-age-opu9ei"
+ ],
+ [
+  "Nieprawidłowe parametry eksportu raportu sesji Dojo.",
+  "nieprawidlowe-parametry-eksportu-raportu-sesji-ybfvku"
+ ],
+ [
+  "Nieprawidłowe parametry operacji Hypothesis Ledger.",
+  "nieprawidlowe-parametry-operacji-hypothesis-ledg-lco6by"
+ ],
+ [
+  "Wymagany jest surowy ciąg rawInput do naprawy JSON.",
+  "wymagany-jest-surowy-ciag-rawinput-n1fqag"
+ ],
+ [
+  "Nieprawidłowa konfiguracja Auto-Compliance Auditor.",
+  "nieprawidlowa-konfiguracja-auto-compliance-audit-fizp80"
+ ],
+ [
+  "Nieprawidłowe parametry materializacji wtyczki MCP.",
+  "nieprawidlowe-parametry-materializacji-wtyczki-m-u5g2y8"
+ ],
+ [
+  "A running batch cannot be deleted. Cancel it first.",
+  "nie-mozna-usunac-dzialajacego-batcha-61r247"
+ ],
+ [
+  "Brak wymaganego uprawnienia ({0}) dla tego zasobu.",
+  "brak-wymaganego-uprawnienia-0-dla-s6x5zm"
+ ],
+ [
+  "Nieprawidłowa konfiguracja Auto-Scale Concurrency.",
+  "nieprawidlowa-konfiguracja-auto-scale-concurrenc-0sd9li"
+ ],
+ [
+  "Wskaż identyfikator sesji do analizy refleksyjnej.",
+  "wskaz-identyfikator-sesji-do-analizy-rpmc4n"
+ ],
+ [
+  "Nie znaleziono punktu kontrolnego ewolucji skilla.",
+  "nie-znaleziono-punktu-kontrolnego-ewolucji-4ofwaj"
+ ],
+ [
+  "Nieprawidłowa definicja potoku wielonarzędziowego.",
+  "nieprawidlowa-definicja-potoku-wielonarzedzioweg-lx0xbm"
+ ],
+ [
+  "Name the target agent namespace (targetNamespace).",
+  "podaj-nazwe-docelowej-przestrzeni-nazw-qclj0b"
+ ],
+ [
+  "Nieprawidłowe parametry ewaluacji Load Balancera.",
+  "nieprawidlowe-parametry-ewaluacji-load-balancera-agmm6i"
+ ],
+ [
+  "Plik nie istnieje lub nie jest plikiem tekstowym.",
+  "plik-nie-istnieje-lub-nie-q4v413"
+ ],
+ [
+  "Nieprawidłowe parametry aktualizacji dostawcy AI.",
+  "nieprawidlowe-parametry-aktualizacji-dostawcy-ai-9p6y84"
+ ],
+ [
+  "Nieprawidłowe parametry uruchomienia w sandboxie.",
+  "nieprawidlowe-parametry-uruchomienia-w-sandboxie-t7n2l3"
+ ],
+ [
+  "Podaj narzędzie źródłowe i ładunek do skanowania.",
+  "podaj-narzedzie-zrodlowe-i-ladunek-ux37ij"
+ ],
+ [
+  "Nieprawidłowe parametry uruchomienia workstreamu.",
+  "nieprawidlowe-parametry-uruchomienia-workstreamu-pte5qj"
+ ],
+ [
+  "Nieprawidłowe parametry Global Resource Governor.",
+  "nieprawidlowe-parametry-global-resource-governor-g5kxtv"
+ ],
+ [
+  "Wymagany jest identyfikator runId lub incidentId.",
+  "wymagany-jest-identyfikator-runid-lub-c80gjd"
+ ],
+ [
+  "Nieprawidłowe dane rozgłoszenia Agent State Sync.",
+  "nieprawidlowe-dane-rozgloszenia-agent-state-udvge1"
+ ],
+ [
+  "Nieprawidłowe parametry pre-flight budget guard.",
+  "nieprawidlowe-parametry-pre-flight-budget-nt161m"
+ ],
+ [
+  "Nieprawidłowe parametry Checkpoint Cursor Queue.",
+  "nieprawidlowe-parametry-checkpoint-cursor-queue-i8z2sp"
+ ],
+ [
+  "Nieprawidłowe parametry adopcji sugestii skilla.",
+  "nieprawidlowe-parametry-adopcji-sugestii-skilla-b0du5n"
+ ],
+ [
+  "Nieprawidłowe parametry uruchomienia benchmarku.",
+  "nieprawidlowe-parametry-uruchomienia-benchmarku-my1cav"
+ ],
+ [
+  "Hasło operatora musi mieć co najmniej 6 znaków.",
+  "haslo-operatora-musi-miec-co-nz42d9"
+ ],
+ [
+  "Wygasły lub nieprawidłowy bilet strumienia SSE.",
+  "wygasly-lub-nieprawidlowy-bilet-strumienia-8rm7ak"
+ ],
+ [
+  "Nieprawidłowa konfiguracja Strażnika Kontekstu.",
+  "nieprawidlowa-konfiguracja-straznika-kontekstu-lb6vae"
+ ],
+ [
+  "Nieprawidłowe parametry rozwiązania komunikatu.",
+  "nieprawidlowe-parametry-rozwiazania-komunikatu-q975pr"
+ ],
+ [
+  "Nieprawidłowy próg alertu budżetowego projektu.",
+  "nieprawidlowy-prog-alertu-budzetowego-projektu-3qzwgn"
+ ],
+ [
+  "Wymagany jest klucz idempotencyKey oraz action.",
+  "wymagany-jest-klucz-idempotencykey-oraz-byqph1"
+ ],
+ [
+  "Podaj resolvedByAgentId oraz resolutionSummary.",
+  "podaj-resolvedbyagentid-oraz-resolutionsummary-x2o486"
+ ],
+ [
+  "No failed, blocked or cancelled tasks to retry.",
+  "brak-nieudanych-zablokowanych-lub-anulowanych-ykkq83"
+ ],
+ [
+  "No session or execution frames found for \"{0}\".",
+  "nie-znaleziono-sesji-ani-klatek-ghjvym"
+ ],
+ [
+  "Nieprawidłowe argumenty wywołania Macro-Toola.",
+  "nieprawidlowe-argumenty-wywolania-macro-toola-9joqzy"
+ ],
+ [
+  "Podaj nazwę punktu kontrolnego (min. 2 znaki).",
+  "podaj-nazwe-punktu-kontrolnego-min-pxu55n"
+ ],
+ [
+  "Nieprawidłowe parametry symulacji Dojo Replay.",
+  "nieprawidlowe-parametry-symulacji-dojo-replay-ni9tma"
+ ],
+ [
+  "Nieprawidłowe dane planu zadań do Peer Review.",
+  "nieprawidlowe-dane-planu-zadan-do-6ky6am"
+ ],
+ [
+  "Nieprawidłowa konfiguracja monitora Heartbeat.",
+  "nieprawidlowa-konfiguracja-monitora-heartbeat-5ewjh8"
+ ],
+ [
+  "Nieprawidłowe parametry Autonomous Swarm Mode.",
+  "nieprawidlowe-parametry-autonomous-swarm-mode-4l8zot"
+ ],
+ [
+  "Nieprawidłowa konfiguracja Resource Governor.",
+  "nieprawidlowa-konfiguracja-resource-governor-lzk0vn"
+ ],
+ [
+  "Nieprawidłowa aktualizacja harmonogramu Dojo.",
+  "nieprawidlowa-aktualizacja-harmonogramu-dojo-4oy6h5"
+ ],
+ [
+  "Nieprawidłowe parametry Auto-Assign Training.",
+  "nieprawidlowe-parametry-auto-assign-training-913635"
+ ],
+ [
+  "Podaj opis zadania do routingu semantycznego.",
+  "podaj-opis-zadania-do-routingu-5d3xq7"
+ ],
+ [
+  "Nieprawidłowy szablon YAML archetypu persony.",
+  "nieprawidlowy-szablon-yaml-archetypu-persony-q28bni"
+ ],
+ [
+  "Nieprawidłowe parametry kreatora wtyczki MCP.",
+  "nieprawidlowe-parametry-kreatora-wtyczki-mcp-s6dgdc"
+ ],
+ [
+  "Nieprawidłowe parametry sondowania floty MCP.",
+  "nieprawidlowe-parametry-sondowania-floty-mcp-mq4w15"
+ ],
+ [
+  "Event buffer expired or unknown Last-Event-ID",
+  "bufor-zdarzen-wygasl-lub-last-3v9jiu"
+ ],
+ [
+  "Nieprawidłowe parametry konsolidacji skilli.",
+  "nieprawidlowe-parametry-konsolidacji-skilli-f4gmb2"
+ ],
+ [
+  "Nieprawidłowe dane propozycji optymalizacji.",
+  "nieprawidlowe-dane-propozycji-optymalizacji-6kbjum"
+ ],
+ [
+  "Nieprawidłowa konfiguracja sesji współpracy.",
+  "nieprawidlowa-konfiguracja-sesji-wspolpracy-p8pr07"
+ ],
+ [
+  "Nie znaleziono projektu orkiestratora \"{0}\".",
+  "nie-znaleziono-projektu-orkiestratora-0-1gpk5u"
+ ],
+ [
+  "Nieprawidłowe dane planowanego zadania Dojo.",
+  "nieprawidlowe-dane-planowanego-zadania-dojo-ih16l2"
+ ],
+ [
+  "Nie znaleziono wpisu '{0}' w Skarbcu Wiedzy.",
+  "nie-znaleziono-wpisu-0-w-rw2yyi"
+ ],
+ [
+  "Wymagana jest niepusta tablica plannedSteps.",
+  "wymagana-jest-niepusta-tablica-plannedsteps-boyxbu"
+ ],
+ [
+  "Nieprawidłowe dane slotu tablicy Blackboard.",
+  "nieprawidlowe-dane-slotu-tablicy-blackboard-baa295"
+ ],
+ [
+  "Nieprawidłowa definicja pakietu roli agenta.",
+  "nieprawidlowa-definicja-pakietu-roli-agenta-n8ebxn"
+ ],
+ [
+  "Podaj slug skilla do rozwiązania zależności.",
+  "podaj-slug-skilla-do-rozwiazania-wryz5y"
+ ],
+ [
+  "Nieprawidłowe dane telemetrii użycia skilla.",
+  "nieprawidlowe-dane-telemetrii-uzycia-skilla-0diob4"
+ ],
+ [
+  "Provide Authorization: Bearer <aenv_token>.",
+  "podaj-uwierzytelnienie-authorization-bearer-aenv-6vx5gp"
+ ],
+ [
+  "Obsługiwane są wyłącznie zasoby agentenv://",
+  "obslugiwane-sa-wylacznie-zasoby-agentenv-sir3iv"
+ ],
+ [
+  "Opisz intencję wyszukiwania (min. 2 znaki).",
+  "opisz-intencje-wyszukiwania-min-2-ar0a0a"
+ ],
+ [
+  "Nieprawidłowa definicja celu lub kryteriów.",
+  "nieprawidlowa-definicja-celu-lub-kryteriow-dupjdk"
+ ],
+ [
+  "Nieprawidłowe parametry wejściowe workflow.",
+  "nieprawidlowe-parametry-wejsciowe-workflow-c132tz"
+ ],
+ [
+  "Podaj etykietę i ścieżki plików transakcji.",
+  "podaj-etykiete-i-sciezki-plikow-ecvan0"
+ ],
+ [
+  "Nieprawidłowe parametry alertu budżetowego.",
+  "nieprawidlowe-parametry-alertu-budzetowego-pnr5ue"
+ ],
+ [
+  "Nieprawidłowe dane Multi-Modal Data Intake.",
+  "nieprawidlowe-dane-multi-modal-data-24oaz8"
+ ],
+ [
+  "Nieprawidłowe dane karteczki (Sticky Note).",
+  "nieprawidlowe-dane-karteczki-sticky-note-vqe8uz"
+ ],
+ [
+  "Nieprawidłowe żądanie blokady semantycznej.",
+  "nieprawidlowe-zadanie-blokady-semantycznej-wtr7mg"
+ ],
+ [
+  "Nieprawidłowe dane zgłoszenia pomocy Swarm.",
+  "nieprawidlowe-dane-zgloszenia-pomocy-swarm-pskbe4"
+ ],
+ [
+  "A batch must contain at least 1 agent task.",
+  "batch-musi-zawierac-co-najmniej-33vr84"
+ ],
+ [
+  "The source memory node \"{0}\" was not found.",
+  "nie-znaleziono-zrodlowego-wezla-pamieci-snctyv"
+ ],
+ [
+  "Token lacks the \"mcp:call\" scope for /mcp.",
+  "token-nie-ma-zakresu-mcp-nfqk6j"
+ ],
+ [
+  "Podaj wzorzec wyszukiwania (1–200 znaków).",
+  "podaj-wzorzec-wyszukiwania-1-200-ggzczc"
+ ],
+ [
+  "Nieprawidłowa definicja harmonogramu Dojo.",
+  "nieprawidlowa-definicja-harmonogramu-dojo-z2jpgk"
+ ],
+ [
+  "Nieprawidłowa definicja zestawu testowego.",
+  "nieprawidlowa-definicja-zestawu-testowego-iuar12"
+ ],
+ [
+  "Podaj nazwę narzędzia i obiekt argumentów.",
+  "podaj-nazwe-narzedzia-i-obiekt-tzq7iu"
+ ],
+ [
+  "Nieprawidłowe dane punktu ewolucji skilla.",
+  "nieprawidlowe-dane-punktu-ewolucji-skilla-rl0lem"
+ ],
+ [
+  "Nieprawidłowe dane wymagania projektowego.",
+  "nieprawidlowe-dane-wymagania-projektowego-kkbhjr"
+ ],
+ [
+  "Nieprawidłowe dane wpisu atrybucji kosztu.",
+  "nieprawidlowe-dane-wpisu-atrybucji-kosztu-yp1l40"
+ ],
+ [
+  "Podaj opis zadania Dojo (taskDescription).",
+  "podaj-opis-zadania-dojo-taskdescription-08hf1o"
+ ],
+ [
+  "Opisz proponowane zadanie (min. 4 znaki).",
+  "opisz-proponowane-zadanie-min-4-02b5fs"
+ ],
+ [
+  "Nie znaleziono sesji ani przebiegu \"{0}\".",
+  "nie-znaleziono-sesji-ani-przebiegu-r4nbh5"
+ ],
+ [
+  "Nieprawidłowa konfiguracja Auto-Snapshot.",
+  "nieprawidlowa-konfiguracja-auto-snapshot-ansywf"
+ ],
+ [
+  "Podaj treść wpisu postępu (min. 2 znaki).",
+  "podaj-tresc-wpisu-postepu-min-rpfbbs"
+ ],
+ [
+  "Nie znaleziono skilla \"{0}\" w tym źródle.",
+  "nie-znaleziono-skilla-0-w-t43i8v"
+ ],
+ [
+  "Nieprawidłowe dane projektu orkiestracji.",
+  "nieprawidlowe-dane-projektu-orkiestracji-cnrisl"
+ ],
+ [
+  "Podaj klucz pamięci roboczej do promocji.",
+  "podaj-klucz-pamieci-roboczej-do-o84922"
+ ],
+ [
+  "Wymagany klucz węzła pamięci (memoryKey).",
+  "wymagany-klucz-wezla-pamieci-memorykey-6cohxb"
+ ],
+ [
+  "Nieprawidłowe żądanie zwolnienia blokady.",
+  "nieprawidlowe-zadanie-zwolnienia-blokady-ajl6wt"
+ ],
+ [
+  "Nieprawidłowa akcja na alercie floty MCP.",
+  "nieprawidlowa-akcja-na-alercie-floty-35c4e9"
+ ],
+ [
+  "Nieprawidłowe parametry zapytania cache.",
+  "nieprawidlowe-parametry-zapytania-cache-mvjmf3"
+ ],
+ [
+  "Webhook nie istnieje lub jest wyłączony.",
+  "webhook-nie-istnieje-lub-jest-qpcfso"
+ ],
+ [
+  "Nieprawidłowe parametry kompresji sesji.",
+  "nieprawidlowe-parametry-kompresji-sesji-v8ju02"
+ ],
+ [
+  "Nieprawidłowe dane wpisu Skarbca Wiedzy.",
+  "nieprawidlowe-dane-wpisu-skarbca-wiedzy-k7p4nu"
+ ],
+ [
+  "Nie znaleziono powiadomienia zasobowego.",
+  "nie-znaleziono-powiadomienia-zasobowego-p818j2"
+ ],
+ [
+  "Wymagany jest prompt zadania taskPrompt.",
+  "wymagany-jest-prompt-zadania-taskprompt-w855x7"
+ ],
+ [
+  "Nieprawidłowe dane Agent Drift Detector.",
+  "nieprawidlowe-dane-agent-drift-detector-42w8qd"
+ ],
+ [
+  "Nieprawidłowa propozycja konsensusu RFC.",
+  "nieprawidlowa-propozycja-konsensusu-rfc-lp8at7"
+ ],
+ [
+  "Nieprawidłowa definicja potoku Playbook.",
+  "nieprawidlowa-definicja-potoku-playbook-yb3439"
+ ],
+ [
+  "Podaj wartość logiczną autoInjectInDojo.",
+  "podaj-wartosc-logiczna-autoinjectindojo-361z10"
+ ],
+ [
+  "Collaboration session {0} was not found.",
+  "nie-znaleziono-sesji-wspolpracy-0-n03od8"
+ ],
+ [
+  "Nieprawidłowa specyfikacja Macro-Toola.",
+  "nieprawidlowa-specyfikacja-macro-toola-baaqwq"
+ ],
+ [
+  "Nie znaleziono wniosku o zatwierdzenie.",
+  "nie-znaleziono-wniosku-o-zatwierdzenie-x43ubm"
+ ],
+ [
+  "Nieprawidłowa definicja krawędzi grafu.",
+  "nieprawidlowa-definicja-krawedzi-grafu-1qdobg"
+ ],
+ [
+  "Nieprawidłowa konfiguracja serwera MCP.",
+  "nieprawidlowa-konfiguracja-serwera-mcp-f3l68w"
+ ],
+ [
+  "Nieprawidłowa akcja sesji przeglądarki.",
+  "nieprawidlowa-akcja-sesji-przegladarki-srvmpj"
+ ],
+ [
+  "Nieprawidłowa konfiguracja dostawcy AI.",
+  "nieprawidlowa-konfiguracja-dostawcy-ai-rjtdod"
+ ],
+ [
+  "Nieprawidłowe parametry sondy latencji.",
+  "nieprawidlowe-parametry-sondy-latencji-j3ri71"
+ ],
+ [
+  "Nie znaleziono projektu lub wiadomości.",
+  "nie-znaleziono-projektu-lub-wiadomosci-b0aagc"
+ ],
+ [
+  "Nieprawidłowe dane podpisu Peer Review.",
+  "nieprawidlowe-dane-podpisu-peer-review-9cdpdv"
+ ],
+ [
+  "Podaj szablon YAML persony do podglądu.",
+  "podaj-szablon-yaml-persony-do-014hmu"
+ ],
+ [
+  "Nie znaleziono wzorca sekwencji \"{0}\".",
+  "nie-znaleziono-wzorca-sekwencji-0-l41rkd"
+ ],
+ [
+  "Nieprawidłowe parametry finansowe ROI.",
+  "nieprawidlowe-parametry-finansowe-roi-enn3jq"
+ ],
+ [
+  "Podaj decyzję (approved lub rejected).",
+  "podaj-decyzje-approved-lub-rejected-7o0cr2"
+ ],
+ [
+  "Nieprawidłowe dane symulacji polityki.",
+  "nieprawidlowe-dane-symulacji-polityki-lnt3i1"
+ ],
+ [
+  "Nie znaleziono sesji współpracy \"{0}\".",
+  "nie-znaleziono-sesji-wspolpracy-0-ql9tq8"
+ ],
+ [
+  "Nieprawidłowa aktualizacja mostka MCP.",
+  "nieprawidlowa-aktualizacja-mostka-mcp-ktc94u"
+ ],
+ [
+  "Nieprawidłowe parametry narzędzia MCP.",
+  "nieprawidlowe-parametry-narzedzia-mcp-vvfceg"
+ ],
+ [
+  "Invalid behavior audit config payload.",
+  "nieprawidlowy-ladunek-konfiguracji-audytu-zachow-xr8bv0"
+ ],
+ [
+  "Nieprawidłowe dane estymacji kosztów.",
+  "nieprawidlowe-dane-estymacji-kosztow-qkkrlz"
+ ],
+ [
+  "Nie znaleziono zestawu ewaluacyjnego.",
+  "nie-znaleziono-zestawu-ewaluacyjnego-na5htx"
+ ],
+ [
+  "Nie znaleziono propozycji w raporcie.",
+  "nie-znaleziono-propozycji-w-raporcie-ot06mh"
+ ],
+ [
+  "Podaj nazwę skilla do zaimportowania.",
+  "podaj-nazwe-skilla-do-zaimportowania-dyvoqk"
+ ],
+ [
+  "Nieprawidłowa nazwa gałęzi domyślnej.",
+  "nieprawidlowa-nazwa-galezi-domyslnej-cfs8gj"
+ ],
+ [
+  "Nieprawidłowe parametry indeksowania.",
+  "nieprawidlowe-parametry-indeksowania-6zq0yv"
+ ],
+ [
+  "Nieprawidłowa aktualizacja karteczki.",
+  "nieprawidlowa-aktualizacja-karteczki-2so0ld"
+ ],
+ [
+  "Nieprawidłowe dane strzałki łączącej.",
+  "nieprawidlowe-dane-strzalki-laczacej-odpglu"
+ ],
+ [
+  "Nieprawidłowy głos w konsensusie RFC.",
+  "nieprawidlowy-glos-w-konsensusie-rfc-ru02n7"
+ ],
+ [
+  "Duplicate task id \"{0}\" in the batch.",
+  "zduplikowany-identyfikator-zadania-0-w-5e7r21"
+ ],
+ [
+  "Nieprawidłowe zapytanie semantyczne.",
+  "nieprawidlowe-zapytanie-semantyczne-d61nvf"
+ ],
+ [
+  "Nieprawidłowa konfiguracja sandboxa.",
+  "nieprawidlowa-konfiguracja-sandboxa-wq69dp"
+ ],
+ [
+  "Nieprawidłowe parametry workstreamu.",
+  "nieprawidlowe-parametry-workstreamu-b2kaso"
+ ],
+ [
+  "Nie znaleziono tablicy burzy mózgów.",
+  "nie-znaleziono-tablicy-burzy-mozgow-jqa36d"
+ ],
+ [
+  "Nieprawidłowe dane obecności agenta.",
+  "nieprawidlowe-dane-obecnosci-agenta-la36py"
+ ],
+ [
+  "Invalid behavior audit scan payload.",
+  "nieprawidlowy-ladunek-skanowania-audytu-zachowan-okwrmy"
+ ],
+ [
+  "The wait for approval {0} timed out.",
+  "oczekiwanie-na-zatwierdzenie-0-przekroczylo-jv994j"
+ ],
+ [
+  "No orchestrator project \"{0}\" found.",
+  "nie-znaleziono-projektu-orkiestratora-0-1gpk5u"
+ ],
+ [
+  "Wymagana decyzja: apply lub reject.",
+  "wymagana-decyzja-apply-lub-reject-ejqv1e"
+ ],
+ [
+  "Nieprawidłowa aktualizacja zadania.",
+  "nieprawidlowa-aktualizacja-zadania-djudlj"
+ ],
+ [
+  "Podaj parametr ścieżki \"?path=...\".",
+  "podaj-parametr-sciezki-path-ry50zm"
+ ],
+ [
+  "Nieprawidłowe dane błędu narzędzia.",
+  "nieprawidlowe-dane-bledu-narzedzia-e0kqiv"
+ ],
+ [
+  "Nieprawidłowa alokacja budżetu USD.",
+  "nieprawidlowa-alokacja-budzetu-usd-qsekpm"
+ ],
+ [
+  "Nieprawidłowy format szablonu Dojo.",
+  "nieprawidlowy-format-szablonu-dojo-p4hye0"
+ ],
+ [
+  "Nieprawidłowe dane kapsuły Handoff.",
+  "nieprawidlowe-dane-kapsuly-handoff-7l3jle"
+ ],
+ [
+  "Nieprawidłowe wywołanie narzędzia.",
+  "nieprawidlowe-wywolanie-narzedzia-nvy9ck"
+ ],
+ [
+  "Nieprawidłowy identyfikator sesji.",
+  "nieprawidlowy-identyfikator-sesji-u2n3c4"
+ ],
+ [
+  "Nieprawidłowe parametry wdrożenia.",
+  "nieprawidlowe-parametry-wdrozenia-xkb1gn"
+ ],
+ [
+  "Podaj cel zadania (taskObjective).",
+  "podaj-cel-zadania-taskobjective-nuyyec"
+ ],
+ [
+  "Nieprawidłowe dane aukcji zadania.",
+  "nieprawidlowe-dane-aukcji-zadania-dfi7pk"
+ ],
+ [
+  "Nieprawidłowa etykieta snapshotu.",
+  "nieprawidlowa-etykieta-snapshotu-h7olj8"
+ ],
+ [
+  "Nie znaleziono raportu refleksji.",
+  "nie-znaleziono-raportu-refleksji-khd3f2"
+ ],
+ [
+  "IRREVERSIBLE_CONSENT_REQUIRED:{0}",
+  "irreversible-consent-required-0-2ajdv8"
+ ],
+ [
+  "Podaj poprawną nazwę bazy danych.",
+  "podaj-poprawna-nazwe-bazy-danych-52wibf"
+ ],
+ [
+  "Nieprawidłowe dane dokumentu RAG.",
+  "nieprawidlowe-dane-dokumentu-rag-q89ls1"
+ ],
+ [
+  "Nieprawidłowa definicja workflow.",
+  "nieprawidlowa-definicja-workflow-46ysu7"
+ ],
+ [
+  "Podaj poprawne polecenie procesu.",
+  "podaj-poprawne-polecenie-procesu-j1uqqk"
+ ],
+ [
+  "Nieprawidłowe parametry projektu.",
+  "nieprawidlowe-parametry-projektu-af7v4c"
+ ],
+ [
+  "Wymagana jest ścieżka pliku path.",
+  "wymagana-jest-sciezka-pliku-path-m144kg"
+ ],
+ [
+  "Podaj nazwę tablicy burzy mózgów.",
+  "podaj-nazwe-tablicy-burzy-mozgow-pfqskn"
+ ],
+ [
+  "Nieprawidłowe parametry zadania.",
+  "nieprawidlowe-parametry-zadania-9npv7a"
+ ],
+ [
+  "Nieprawidłowa aktualizacja celu.",
+  "nieprawidlowa-aktualizacja-celu-ebg4cu"
+ ],
+ [
+  "Nieprawidłowe dane zadania cron.",
+  "nieprawidlowe-dane-zadania-cron-whketn"
+ ],
+ [
+  "Podaj wartość boolean \"enabled\".",
+  "podaj-wartosc-boolean-enabled-6j03ll"
+ ],
+ [
+  "Nie znaleziono szablonu promptu.",
+  "nie-znaleziono-szablonu-promptu-0207g3"
+ ],
+ [
+  "Podaj ścieżkę i zawartość pliku.",
+  "podaj-sciezke-i-zawartosc-pliku-gfi05h"
+ ],
+ [
+  "Nieprawidłowa definicja batcha.",
+  "nieprawidlowa-definicja-batcha-49u5j5"
+ ],
+ [
+  "Nieprawidłowe dane wpisu cache.",
+  "nieprawidlowe-dane-wpisu-cache-5a5lqj"
+ ],
+ [
+  "Wskaż docelową wersję (np. v1).",
+  "wskaz-docelowa-wersje-np-v1-vuvgad"
+ ],
+ [
+  "Nie znaleziono snapshotu \"{0}\".",
+  "nie-znaleziono-snapshotu-0-5c91k9"
+ ],
+ [
+  "Nie znaleziono źródła katalogu.",
+  "nie-znaleziono-zrodla-katalogu-tpqoqe"
+ ],
+ [
+  "Nieprawidłowe parametry tokenu.",
+  "nieprawidlowe-parametry-tokenu-xmq18o"
+ ],
+ [
+  "Nieprawidłowe parametry gałęzi.",
+  "nieprawidlowe-parametry-galezi-ejp5zs"
+ ],
+ [
+  "Nieprawidłowa treść komunikatu.",
+  "nieprawidlowa-tresc-komunikatu-sm393w"
+ ],
+ [
+  "Nie znaleziono workstreamu {0}.",
+  "nie-znaleziono-workstreamu-0-id26gs"
+ ],
+ [
+  "A batch holds at most 24 tasks.",
+  "batch-moze-zawierac-maksymalnie-24-ke7p7n"
+ ],
+ [
+  "Nieprawidłowa reguła polityki.",
+  "nieprawidlowa-regula-polityki-och6sg"
+ ],
+ [
+  "Nieprawidłowa notatka pamięci.",
+  "nieprawidlowa-notatka-pamieci-jufl4n"
+ ],
+ [
+  "Nieprawidłowy szablon promptu.",
+  "nieprawidlowy-szablon-promptu-paho0h"
+ ],
+ [
+  "Wymagane jest zapytanie query.",
+  "wymagane-jest-zapytanie-query-9f3vsn"
+ ],
+ [
+  "Nieprawidłowy URI zasobu MCP.",
+  "nieprawidlowy-uri-zasobu-mcp-jp641x"
+ ],
+ [
+  "Podaj ścieżkę względną pliku.",
+  "podaj-sciezke-wzgledna-pliku-0yytgq"
+ ],
+ [
+  "Nieprawidłowa nazwa projektu.",
+  "nieprawidlowa-nazwa-projektu-ovrl1k"
+ ],
+ [
+  "Nieprawidłowe dane kontraktu.",
+  "nieprawidlowe-dane-kontraktu-dy776k"
+ ],
+ [
+  "Nie znaleziono szablonu Dojo.",
+  "nie-znaleziono-szablonu-dojo-1k67ia"
+ ],
+ [
+  "Nie znaleziono persony \"{0}\".",
+  "nie-znaleziono-persony-0-t066fo"
+ ],
+ [
+  "Wymagany parametr \"selector\".",
+  "wymagany-parametr-selector-w0p6sn"
+ ],
+ [
+  "Nie znaleziono skilla \"{0}\".",
+  "nie-znaleziono-skilla-0-q3zb6c"
+ ],
+ [
+  "Nieprawidłowe zapytanie SQL.",
+  "nieprawidlowe-zapytanie-sql-pypp9m"
+ ],
+ [
+  "Nieprawidłowe polecenie SQL.",
+  "nieprawidlowe-polecenie-sql-oc3bn5"
+ ],
+ [
+  "Nie znaleziono zadania cron.",
+  "nie-znaleziono-zadania-cron-vwa8cw"
+ ],
+ [
+  "Nieprawidłowe dane webhooka.",
+  "nieprawidlowe-dane-webhooka-5guvo9"
+ ],
+ [
+  "Nie znaleziono projektu {0}.",
+  "nie-znaleziono-projektu-0-ufp3x8"
+ ],
+ [
+  "Nie znaleziono procesu {0}.",
+  "ai-process-not-found"
+ ],
+ [
+  "Nie znaleziono dostawcy AI.",
+  "nie-znaleziono-dostawcy-ai-rvgbhq"
+ ],
+ [
+  "Nieprawidłowe dane tablicy.",
+  "nieprawidlowe-dane-tablicy-ropohb"
+ ],
+ [
+  "Nie znaleziono batcha {0}.",
+  "nie-znaleziono-batcha-0-wwkfe1"
+ ],
+ [
+  "Nieprawidłowe dane skilla.",
+  "nieprawidlowe-dane-skilla-0k9zwp"
+ ],
+ [
+  "Brak identyfikatora śladu.",
+  "brak-identyfikatora-sladu-9wvo70"
+ ],
+ [
+  "Podaj poprawny URL strony.",
+  "podaj-poprawny-url-strony-w2kzer"
+ ],
+ [
+  "Nie znaleziono artefaktu.",
+  "nie-znaleziono-artefaktu-g8lb99"
+ ],
+ [
+  "Nie znaleziono śladu {0}.",
+  "nie-znaleziono-sladu-0-yauk9j"
+ ],
+ [
+  "Invalid agent parameters.",
+  "nieprawidlowe-parametry-agenta-g73i50"
+ ],
+ [
+  "Podaj frazę wyszukiwania.",
+  "podaj-fraze-wyszukiwania-30efi7"
+ ],
+ [
+  "Nie znaleziono workflow.",
+  "nie-znaleziono-workflow-h373rl"
+ ],
+ [
+  "Nie znaleziono sandboxa.",
+  "nie-znaleziono-sandboxa-rctftw"
+ ],
+ [
+  "Wymagany parametr \"url\".",
+  "wymagany-parametr-url-t9ovg3"
+ ],
+ [
+  "Nie znaleziono zadania.",
+  "nie-znaleziono-zadania-aa073s"
+ ],
+ [
+  "Nie znaleziono batcha.",
+  "nie-znaleziono-batcha-n0najr"
+ ],
+ [
+  "Podaj frazę zapytania.",
+  "podaj-fraze-zapytania-s2qvg8"
+ ],
+ [
+  "Nieprawidłowe zadanie.",
+  "nieprawidlowe-zadanie-26deap"
+ ],
+ [
+  "Nie znaleziono źródła.",
+  "nie-znaleziono-zrodla-opr1ao"
+ ],
+ [
+  "Nie znaleziono tokenu.",
+  "nie-znaleziono-tokenu-3fyt0i"
+ ],
+ [
+  "Nieznany endpoint API.",
+  "nieznany-endpoint-api-kr8r4y"
+ ],
+ [
+  "Nieprawidłowy sekret.",
+  "nieprawidlowy-sekret-ak52ux"
+ ],
+ [
+  "Brak klucza notatki.",
+  "brak-klucza-notatki-waqhm9"
+ ],
+ [
+  "Nie znaleziono celu.",
+  "nie-znaleziono-celu-yu5okj"
+ ],
+ [
+  "Podaj treść commita.",
+  "podaj-tresc-commita-1h08pe"
+ ],
+ [
+  "Podaj treść promptu.",
+  "podaj-tresc-promptu-wnubu1"
+ ],
+ [
+  "Nieprawidłowe dane.",
+  "nieprawidlowe-dane-q2aan7"
+ ],
+ [
+  "Skill nie istnieje.",
+  "skill-nie-istnieje-9ncg23"
+ ],
+ [
+  "cancelled by client",
+  "anulowane-przez-klienta-fqcur0"
+ ],
+ [
+  "Agent not found.",
+  "nie-znaleziono-agenta-1vxp36"
+ ],
+ [
+  "Invalid command.",
+  "nieprawidlowe-polecenie-6j5bx1"
+ ],
+ [
+  "Swarm not found.",
+  "nie-znaleziono-roju-79q4ss"
+ ],
+ [
+  "Task has expired.",
+  "tasks.expiredError"
+],
+[
+  "Task not found.",
+  "nie-znaleziono-zadania-aa073s"
+],
+ [
+  "Invalid result.",
+  "nieprawidlowy-wynik-p9xqr5"
+ ],
+ [
+  "Invalid swarm.",
+  "nieprawidlowy-roj-vlvkvq"
+ ]
+]
