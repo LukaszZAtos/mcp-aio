@@ -14,6 +14,10 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.68 - 2026-12-16
 
+### Console "Zdrowie wywołań" view shows tool-call resilience
+
+The console adds the `call-health` route (`?view=call-health`, shown as "Zdrowie wywołań" in the sidebar): six summary cards (calls, errors, timeouts, retries, circuit opens, idempotent replays) each compared with the previous read, a per-dependency circuit table (`web`, `http`, `browser`, `deploy`, `bridge`, `mail`) with the circuit state as a colour and a word, reopen time, error and block counts, and a 12-hour call/error chart read from trace data with the empty state "brak wywołań w tym okresie" when there are no calls. The page refreshes manually and every 30 seconds and shows the time of the last read. All fields from `GET /api/mcp/resilience` and `GET /api/traces` are parsed defensively: a missing or changed field shows "brak danych" instead of breaking the view. All new strings are in the six catalogs, and `i18n-widths`, `ui-density` and the axe scans now cover 40 routes. `docs/proof-security/README.md` describes the page and how to read an open circuit. No version bump.
+
 ### Token cost control: budgets, trace cost and savings report (R9)
 
 Every tool call now has a token price: the result size in tokens (output chars / 4) is stored in `TraceStore` as `resultTokens` together with the tool name and the MCP profile (now also set for stdio). A per-call budget (default 25,000 tokens, `AGENT_ENV_TOKEN_BUDGET_PER_CALL`) withholds an oversized result with `TOOL_TOKEN_BUDGET_EXCEEDED` and a hint; a per-session budget (default 2,000,000 tokens, `AGENT_ENV_TOKEN_BUDGET_PER_SESSION`) is counted from the same trace events, warns at 80% in the result JSON, `structuredContent` and `_meta`, and refuses calls at 100% with `TOKEN_BUDGET_EXCEEDED` and a hint. The warning and hard-stop thresholds are configurable (`AGENT_ENV_TOKEN_BUDGET_WARNING_PCT`, `AGENT_ENV_TOKEN_BUDGET_HARD_STOP_PCT`).
@@ -45,10 +49,6 @@ the `mcp:write` access check. Host guide and runbook documentation plus the
 security proof are updated; locale files and UI views are untouched.
 
 ## 0.1.67 - 2026-12-15
-
-### Console "Zdrowie wywołań" view shows tool-call resilience
-
-The console adds the `call-health` route (`?view=call-health`, shown as "Zdrowie wywołań" in the sidebar): six summary cards (calls, errors, timeouts, retries, circuit opens, idempotent replays) each compared with the previous read, a per-dependency circuit table (`web`, `http`, `browser`, `deploy`, `bridge`, `mail`) with the circuit state as a colour and a word, reopen time, error and block counts, and a 12-hour call/error chart read from trace data with the empty state "brak wywołań w tym okresie" when there are no calls. The page refreshes manually and every 30 seconds and shows the time of the last read. All fields from `GET /api/mcp/resilience` and `GET /api/traces` are parsed defensively: a missing or changed field shows "brak danych" instead of breaking the view. All new strings are in the six catalogs, and `i18n-widths`, `ui-density` and the axe scans now cover 40 routes. `docs/proof-security/README.md` describes the page and how to read an open circuit. No version bump.
 
 ### Console "Ocena" view reads the agent UX evaluation
 
