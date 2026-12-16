@@ -24,12 +24,12 @@ documentation only, never the console bundle, so the numbers still hold.
 `npm test` prints, from suite 83:
 
 ```
-ok   i18n: 7111 keys in both catalogs, 0 gaps, 0 dead keys, 0 Polish words in English
+ok   i18n: 7138 keys in both catalogs, 0 gaps, 0 dead keys, 0 Polish words in English
 ok   i18n: Polish left in 1 of 88 source files, 14 letters (backlog 14)
 ALL 83 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED
 ```
 
-- 7 111 keys in `pl.ts`, 7 111 in `en.ts`, 0 keys on one side only.
+- 7 138 keys in `pl.ts`, 7 138 in `en.ts`, 0 keys on one side only.
 - 0 English values that still carry a Polish letter.
 - 0 dead keys, 0 `t()` calls naming a key the catalog does not have.
 - Plural forms picked by `Intl.PluralRules`: Polish `1 wstrzymane` / `5 wstrzymanych`,

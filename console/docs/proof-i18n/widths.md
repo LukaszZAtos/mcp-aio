@@ -13,7 +13,7 @@ npx tsx scripts/i18n-widths.mts
 `culprit` is the widest element that crosses the right edge and
 that no scroll container clips.
 
-Run of 2026-12-16T22:03:09.812Z: 46 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
+Run of 2026-12-16T22:51:52.854Z: 46 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
 
 Overflow: **0** of 1104 measurements read over 0 px.
 Polish in English: **0** Polish words and **0** letters on 0 routes (46 routes read clean).

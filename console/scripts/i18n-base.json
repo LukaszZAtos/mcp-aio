@@ -3815,6 +3815,141 @@
     "en": "Hints are off (AGENT_ENV_USAGE_HINTS=0); transition pairs are still counted."
   },
   {
+    "key": "learning.failures.title",
+    "pl": "Nieudane wywołania",
+    "en": "Failed calls"
+  },
+  {
+    "key": "learning.failures.help",
+    "pl": "Prawdziwe nieudane wywołania z R69: nieznane narzędzie, błędne argumenty, brakujące pole lub zły typ. Liczby pochodzą z tego serwera.",
+    "en": "Real failed calls from R69: unknown tool, invalid arguments, missing field or wrong type. Numbers come from this server."
+  },
+  {
+    "key": "learning.failures.total",
+    "pl": "Wszystkie nieudane wywołania",
+    "en": "All failed calls"
+  },
+  {
+    "key": "learning.failures.inTtl",
+    "pl": "W okresie TTL",
+    "en": "Within TTL"
+  },
+  {
+    "key": "learning.failures.withHint",
+    "pl": "Z podpowiedzią (TTL)",
+    "en": "With a hint (TTL)"
+  },
+  {
+    "key": "learning.failures.withHintTotal",
+    "pl": "Z podpowiedzią (łącznie)",
+    "en": "With a hint (all time)"
+  },
+  {
+    "key": "learning.failures.hintShare",
+    "pl": "Udział z podpowiedzią",
+    "en": "Share with a hint"
+  },
+  {
+    "key": "learning.failures.hintShareHelp",
+    "pl": "Udział nieudanych wywołań w TTL, które dostały podpowiedź.",
+    "en": "Share of failed calls within the TTL that got a hint."
+  },
+  {
+    "key": "learning.failures.byKindTitle",
+    "pl": "Według rodzaju błędu",
+    "en": "By error kind"
+  },
+  {
+    "key": "learning.failures.byToolTitle",
+    "pl": "Według narzędzia",
+    "en": "By tool"
+  },
+  {
+    "key": "learning.failures.byToolEmpty",
+    "pl": "Brak danych o narzędziach.",
+    "en": "No tool data yet."
+  },
+  {
+    "key": "learning.failures.kind.unknown_tool",
+    "pl": "Nieznane narzędzie",
+    "en": "Unknown tool"
+  },
+  {
+    "key": "learning.failures.kind.invalid_arguments",
+    "pl": "Błędne argumenty",
+    "en": "Invalid arguments"
+  },
+  {
+    "key": "learning.failures.kind.missing_field",
+    "pl": "Brakujące pole",
+    "en": "Missing field"
+  },
+  {
+    "key": "learning.failures.kind.wrong_type",
+    "pl": "Zły typ wartości",
+    "en": "Wrong value type"
+  },
+  {
+    "key": "learning.failures.pairsTitle",
+    "pl": "Najczęstsze pary nieudanych wywołań",
+    "en": "Most frequent failed-call pairs"
+  },
+  {
+    "key": "learning.failures.pairsHelp",
+    "pl": "Rodzaj błędu, narzędzie, klasa zapytania, liczba wywołań i liczba z podpowiedzią.",
+    "en": "Error kind, tool, query class, call count and hinted count."
+  },
+  {
+    "key": "learning.failures.pairsEmpty",
+    "pl": "Brak par w okresie TTL.",
+    "en": "No pairs within the TTL."
+  },
+  {
+    "key": "learning.failures.queryClass",
+    "pl": "Klasa zapytania",
+    "en": "Query class"
+  },
+  {
+    "key": "learning.failures.calls",
+    "pl": "Liczba",
+    "en": "Count"
+  },
+  {
+    "key": "learning.failures.pairHinted",
+    "pl": "{hinted} z {count} z podpowiedzią",
+    "en": "{hinted} of {count} hinted"
+  },
+  {
+    "key": "learning.failures.exampleTitle",
+    "pl": "Przykład opisu błędu",
+    "en": "Example error description"
+  },
+  {
+    "key": "learning.failures.exampleHelp",
+    "pl": "Opis po angielsku z serwera dla najczęstszej pary; nie zawiera argumentów ani zapytań użytkownika.",
+    "en": "English description from the server for the top pair; it contains no arguments or user queries."
+  },
+  {
+    "key": "learning.failures.emptyTitle",
+    "pl": "Brak nieudanych wywołań",
+    "en": "No failed calls yet"
+  },
+  {
+    "key": "learning.failures.emptyHelp",
+    "pl": "Serwer nie ma jeszcze danych o nieudanych wywołaniach albo używa starszego API bez sekcji failures. Dane pojawią się po pierwszym błędzie narzędzia.",
+    "en": "The server has no failed-call data yet, or uses an older API without a failures section. Data appears after the first tool error."
+  },
+  {
+    "key": "learning.failures.disabled",
+    "pl": "Nauka jest wyłączona (AGENT_ENV_USAGE_LEARNING=0), więc serwer nie zapisuje nieudanych wywołań ani podpowiedzi.",
+    "en": "Learning is off (AGENT_ENV_USAGE_LEARNING=0), so the server does not save failed calls or hints."
+  },
+  {
+    "key": "learning.failures.hintsOff",
+    "pl": "Podpowiedzi są wyłączone (AGENT_ENV_USAGE_HINTS=0); nieudane wywołania są nadal liczone, ale bez podpowiedzi.",
+    "en": "Hints are off (AGENT_ENV_USAGE_HINTS=0); failed calls are still counted, but without hints."
+  },
+  {
     "key": "learning.empty.title",
     "pl": "Brak zapisanych danych nauki",
     "en": "No saved usage learning data yet"

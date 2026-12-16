@@ -10,8 +10,14 @@ Checked on the production build with a seeded local `usage-learning.json` on
   statistics (565 shown, 508 followed, 0 missed, 57 expired, 100%, 508 saved
   steps) under the separate **Server data** badge, next to the **Report
   simulation** badge on the report section.
+- **R69 failed-calls section**: the same seeded store shows 297 all failed
+  calls, 214 within TTL, 200 with a hint, 218 with a hint all time, 93.5% hint
+  share, four error kinds, five tools, six failure pairs (for example 56 of 60
+  hinted) and the English example description, under the **Server data** badge.
+  Empty, disabled and hints-off states are covered by the unit tests.
 - **375 px width**: 0 px document overflow in all 8 themes × 6 languages = 48
-  checks; the transition pair cards wrap tool names and do not scroll sideways.
+  checks; the transition and failure pair cards wrap tool names and do not
+  scroll sideways.
 - **1024 px width**: 0 px document overflow in every language; the tables use
   horizontal scroll wrappers and no view text is clipped.
 - **Ctrl/Cmd+K palette**: typing `learning` shows the route option

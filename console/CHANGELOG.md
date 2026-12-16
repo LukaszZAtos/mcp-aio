@@ -36,6 +36,37 @@ learning chunk within the unchanged budget. Proof captures refreshed in place:
 ### Persistent next-step hints across process restarts (R72)
 
 R72 makes the R63 next-step state survive a process restart in the same `usage-learning.json` inside `AGENT_ENV_HOME` (same 30-day TTL, 256 KB cap and `AGENT_ENV_USAGE_LEARNING=0` off switch). The file now also stores `lastSuccess`, `pendingHint`, pair rows and `hintStats` (`shown`, `followed`, `missed`, `expired`, `estimatedStepsSaved`); it stores only tool names, timestamps and counters, never arguments or results. Pair rows use the 30-day TTL and the gap between two consecutive calls stays 5 minutes (`AGENT_ENV_USAGE_TASK_GAP_MS`) in one process and across a restart; a longer gap starts a new task and never glues distant calls. Pairs are written after every successful call (debounced atomic write; `close()` flushes); an error breaks the pair and adds no pair observation. Thresholds are unchanged (5 observations in the TTL, 1.5x decayed lead, at most 2 names), and pairs loaded from the file use the same rule. `usage_learning_report` and `GET /api/usage-learning` now expose `transitions.sources` (`process`, `persisted`, `mixed`, `processObservations`, `persistedObservations`) and per-pair `source: "process" | "persisted" | "mixed"`, `processCount` and `persistedCount`. The 256 KB byte cap now drops the oldest pairs first. Tests cover restart pairs and hint counters, TTL expiry, damaged file, 256 KB trim and the off switch. The R72 simulation (`scripts/next-step-restart-sim.mts`, 200 evaluation tasks in 4 processes and 72 warmup tasks in 4 processes) gives 286 -> 9 wrong next steps (-277, 96.9%), 304908 -> 183019 task tokens (net saving 121889, 40.0%, hint overhead 10517), 644 hints shown, 569 helpful, 0 misleading and 0 missed (0.0%, below the 10% rule); a fresh process reads 48 pairs as persisted and keeps the hint counters. Control1-control10, hard and scale match the current committed proof values (control.json, hard.json, scale.json) with no drop; `tool_search` and ranking do not change. Proof: `docs/proof-agent-ux/next-step-restart.md` and `next-step-restart.json`; docs updated in `docs/usage-learning.md` and `README.md`; tests in `tests/usage-learning.test.ts`. Version stays 0.1.72.
+
+### Usage learning route shows R69 failed calls (R74)
+
+The `?view=learning` route now renders the R69 `failures` block from live
+`GET /api/usage-learning` in a **Failed calls** section under the separate
+**Server data** badge. It shows all failed calls, calls within the TTL, calls
+with a hint in the TTL and all time, the hint share as a percent, counts by
+error kind (`unknown_tool`, `invalid_arguments`, `missing_field`, `wrong_type`)
+and by tool, the most frequent failure pairs (kind, tool, query class, call
+count and how many were hinted) and the English example description from the
+server. Tool names wrap in cards, so the section reads at 375 px and in dark
+themes without horizontal scroll. The console type keeps `failures` optional
+and reads it defensively: missing, null or zero values show a human empty
+state without an error; invalid entries are skipped, numbers are clamped, and
+pairs and tools are limited to 20. With `AGENT_ENV_USAGE_LEARNING=0` the section
+shows the disabled state, and with `AGENT_ENV_USAGE_HINTS=0` it notes that
+failed calls are still counted but without hints. Ranking and the MCP server
+are unchanged; the route only reads the API. `tests/usage-learning-view.test.ts`
+covers full failures, missing failures, empty values, defensive clamping and
+limits, disabled state, and the rendered full, empty, disabled, ranking-off and
+hints-off states. All UI text is in the six-language catalog (27 new keys,
+7 111 -> 7 138); `i18n:gate` is green. axe reports 0 violations on
+`?view=learning` in all 8 themes × 6 languages (48 scans), and 375 px checks
+show 0 overflow in all 48 theme/language combinations; the full `Console
+widths` gate passed on 46 routes × 4 widths × 6 languages = 1104 measurements
+with 0 overflow, 0 Polish in English and 0 layout QA findings. Refreshed
+screenshots: `docs/proof/learning-route-pl-1440.png` and
+`docs/proof/learning-route-en-1440.png` (site screenshots `learning-pl/en-1440.png`
+untouched); proof details are in `docs/proof/learning-a11y.md` and the route is
+described in `docs/usage-learning.md`. Version stays 0.1.72.
+
 ### Product page learning section adds the next-tool hint stage (R71)
 
 The `#learning` section now shows the R63 second learning stage in a subblock

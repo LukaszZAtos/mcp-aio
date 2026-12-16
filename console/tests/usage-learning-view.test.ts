@@ -26,6 +26,7 @@ import {
 import {
   isUsageLearningEmpty,
   summarizeLiveUsage,
+  type UsageFailures,
   type UsageLearningApiReport,
   type UsageLearningApiResponse,
 } from '../src/lib/usage-learning.ts'
@@ -219,6 +220,165 @@ assert.equal(rankingOffSummary.rankingEnabled, false)
 assert.equal(rankingOffSummary.enabled, true)
 assert.equal(rankingOffSummary.transitions?.pairs.length, 2, 'ranking off keeps transitions visible')
 
+// --- R69 failures: full, missing, empty, defensive, limits, disabled -------
+const fullFailures: UsageFailures = {
+  total: 297,
+  inTtl: 214,
+  withHint: 200,
+  withHintTotal: 218,
+  byKind: { unknown_tool: 60, invalid_arguments: 70, missing_field: 80, wrong_type: 87 },
+  byTool: [
+    { tool: 'tool_dispatch', count: 120, hinted: 100, lastSeen: '2026-12-16T17:00:00.000Z' },
+    { tool: 'tool_search', count: 80, hinted: 70, lastSeen: '2026-12-16T16:00:00.000Z' },
+  ],
+  pairs: [
+    {
+      kind: 'unknown_tool',
+      tool: 'tool_dispatch',
+      queryClass: null,
+      count: 60,
+      hinted: 55,
+      lastSeen: '2026-12-16T17:00:00.000Z',
+    },
+    {
+      kind: 'invalid_arguments',
+      tool: 'tool_search',
+      queryClass: 'task:list',
+      count: 40,
+      hinted: 35,
+      lastSeen: '2026-12-16T16:30:00.000Z',
+    },
+  ],
+  example: {
+    kind: 'unknown_tool',
+    tool: 'tool_dispatch',
+    queryClass: null,
+    count: 60,
+    description: 'The agent called a tool name that is not in the catalog or is blocked; when the name is close, the error suggests up to 2 catalog tools.',
+  },
+}
+
+const failuresSummary = summarizeLiveUsage(liveReport({ failures: fullFailures }))
+assert.ok(failuresSummary.failures, 'full failures are read')
+assert.equal(failuresSummary.failures.total, 297)
+assert.equal(failuresSummary.failures.inTtl, 214)
+assert.equal(failuresSummary.failures.withHint, 200)
+assert.equal(failuresSummary.failures.withHintTotal, 218)
+assert.deepEqual(failuresSummary.failures.byKind, {
+  unknown_tool: 60,
+  invalid_arguments: 70,
+  missing_field: 80,
+  wrong_type: 87,
+})
+assert.equal(failuresSummary.failures.byTool.length, 2)
+assert.equal(failuresSummary.failures.byTool[0]?.tool, 'tool_dispatch')
+assert.equal(failuresSummary.failures.byTool[0]?.count, 120)
+assert.equal(failuresSummary.failures.byTool[0]?.hinted, 100)
+assert.equal(failuresSummary.failures.pairs.length, 2)
+assert.equal(failuresSummary.failures.pairs[0]?.kind, 'unknown_tool')
+assert.equal(failuresSummary.failures.pairs[0]?.tool, 'tool_dispatch')
+assert.equal(failuresSummary.failures.pairs[0]?.queryClass, null)
+assert.equal(failuresSummary.failures.pairs[0]?.count, 60)
+assert.equal(failuresSummary.failures.pairs[0]?.hinted, 55)
+assert.equal(failuresSummary.failures.pairs[0]?.lastSeen, '2026-12-16T17:00:00.000Z')
+assert.equal(failuresSummary.failures.pairs[1]?.queryClass, 'task:list')
+assert.equal(failuresSummary.failures.example?.kind, 'unknown_tool')
+assert.equal(failuresSummary.failures.example?.tool, 'tool_dispatch')
+assert.equal(failuresSummary.failures.example?.count, 60)
+assert.ok(failuresSummary.failures.example?.description.startsWith('The agent called a tool name'))
+
+assert.equal(emptySummary.failures, null, 'response without failures reads as null')
+assert.equal(summarizeLiveUsage(liveReport({ failures: null })).failures, null)
+
+const emptyFailuresSummary = summarizeLiveUsage(
+  liveReport({
+    failures: {
+      total: 0,
+      inTtl: 0,
+      withHint: 0,
+      withHintTotal: 0,
+      byKind: {},
+      byTool: [],
+      pairs: [],
+      example: null,
+    },
+  }),
+)
+assert.ok(emptyFailuresSummary.failures, 'empty failures still produce a block')
+assert.equal(emptyFailuresSummary.failures.total, 0)
+assert.equal(emptyFailuresSummary.failures.inTtl, 0)
+assert.equal(emptyFailuresSummary.failures.pairs.length, 0)
+assert.equal(emptyFailuresSummary.failures.byTool.length, 0)
+assert.equal(emptyFailuresSummary.failures.example, null)
+
+const defensiveFailuresSummary = summarizeLiveUsage(
+  liveReport({
+    failures: {
+      total: -5,
+      inTtl: 3,
+      withHint: 99,
+      withHintTotal: -2,
+      byKind: { unknown_tool: -2, missing_field: 4 },
+      byTool: [
+        { tool: 'ok', count: 2, hinted: 5 },
+        { tool: '', count: 1 },
+        { tool: 'other', count: -1, hinted: -3 },
+      ],
+      pairs: [
+        { kind: 'unknown_tool', tool: 'tool_dispatch', queryClass: null, count: 5, hinted: 9, lastSeen: '2026-12-16T17:00:00.000Z' },
+        { kind: 'bogus' as never, tool: 'x', count: 1 },
+        { kind: 'wrong_type', tool: '', count: 1 },
+        { kind: 'missing_field', tool: 'task_list', queryClass: 42 as never, count: -1, hinted: -2 },
+      ],
+      example: { kind: 'bogus' as never, tool: 'x', description: 'nope' },
+    },
+  }),
+)
+assert.ok(defensiveFailuresSummary.failures)
+assert.equal(defensiveFailuresSummary.failures.total, 0)
+assert.equal(defensiveFailuresSummary.failures.withHint, 3, 'withHint clamps to inTtl')
+assert.equal(defensiveFailuresSummary.failures.withHintTotal, 0)
+assert.deepEqual(defensiveFailuresSummary.failures.byKind, {
+  unknown_tool: 0,
+  invalid_arguments: 0,
+  missing_field: 4,
+  wrong_type: 0,
+})
+assert.equal(defensiveFailuresSummary.failures.byTool.length, 2, 'bad tool rows are skipped')
+assert.equal(defensiveFailuresSummary.failures.byTool[0]?.hinted, 2, 'tool hinted clamps to count')
+assert.equal(defensiveFailuresSummary.failures.byTool[1]?.count, 0)
+assert.equal(defensiveFailuresSummary.failures.pairs.length, 2, 'bad pairs are skipped')
+assert.equal(defensiveFailuresSummary.failures.pairs[0]?.hinted, 5, 'pair hinted clamps to count')
+assert.equal(defensiveFailuresSummary.failures.pairs[1]?.queryClass, null)
+assert.equal(defensiveFailuresSummary.failures.pairs[1]?.count, 0)
+assert.equal(defensiveFailuresSummary.failures.pairs[1]?.lastSeen, null)
+assert.equal(defensiveFailuresSummary.failures.example, null, 'bad example is skipped')
+
+const manyFailurePairs = summarizeLiveUsage(
+  liveReport({
+    failures: {
+      ...fullFailures,
+      pairs: Array.from({ length: 25 }, (_, index) => ({
+        kind: 'wrong_type',
+        tool: `tool_${index}`,
+        queryClass: null,
+        count: 25 - index,
+        hinted: 1,
+        lastSeen: '2026-12-16T17:00:00.000Z',
+      })),
+      byTool: Array.from({ length: 25 }, (_, index) => ({ tool: `tool_${index}`, count: 25 - index, hinted: 1 })),
+    },
+  }),
+)
+assert.equal(manyFailurePairs.failures?.pairs.length, 20, 'pair limit is 20')
+assert.equal(manyFailurePairs.failures?.byTool.length, 20, 'tool limit is 20')
+
+const disabledFailuresSummary = summarizeLiveUsage(
+  liveReport({ enabled: false, rankingEnabled: false, failures: fullFailures }),
+)
+assert.equal(disabledFailuresSummary.enabled, false)
+assert.equal(disabledFailuresSummary.failures?.total, 297, 'disabled store keeps the read-only summary')
+
 // --- route registration -----------------------------------------------------
 const appSource = readFileSync(join(consoleRoot, 'src', 'App.tsx'), 'utf8')
 assert.ok(appSource.includes("id: 'learning'"), 'sidebar has the learning route')
@@ -313,16 +473,24 @@ try {
   assert.ok(text.includes('npx tsx scripts/usage-learning-sim.mts'), 'empty state gives the simulation command')
   assert.ok(text.includes('Learning on'), 'read-only switch shows the server state')
   assert.ok(text.includes('No transition data yet'), 'missing transitions show the human empty state')
+  assert.ok(text.includes('No failed calls yet'), 'missing failures show the human empty state')
+  assert.ok(text.includes('failed-call data'), 'empty failures explain the missing section')
   assert.ok(text.includes('Server data'), 'live section carries the server-data badge')
+  assert.equal(
+    win.document.querySelector('[aria-labelledby="learning-failures-heading"]')?.textContent?.includes('Server data'),
+    true,
+    'failures section carries the server-data badge',
+  )
   assert.equal(win.document.querySelector('[role="switch"]')?.getAttribute('aria-checked'), 'true')
   assert.equal(win.document.querySelector('[role="alert"]'), null, 'empty state is not an error')
   await act(async () => {
     root.unmount()
   })
 
-  root = await mount(liveReport({ transitions: fullTransitions }))
+  root = await mount(liveReport({ transitions: fullTransitions, failures: fullFailures }))
   const fullText = win.document.body.textContent ?? ''
   assert.ok(fullText.includes('Next-tool hint'), 'transitions section title is visible')
+  assert.ok(fullText.includes('Failed calls'), 'failures section title is visible')
   assert.ok(fullText.includes('Server data'), 'transitions section carries the server-data badge')
   assert.ok(fullText.includes('Report simulation'), 'simulation badge stays separate')
   assert.ok(fullText.includes('orchestrator_status'), 'previous tool name is visible')
@@ -333,7 +501,23 @@ try {
   assert.ok(fullText.includes('508'), 'followed hint count is visible')
   assert.ok(fullText.includes('100%'), 'effectiveness is formatted as a percent')
   assert.ok(fullText.includes('Steps saved'), 'steps saved label is visible')
-  assert.equal(win.document.querySelector('[role="alert"]'), null, 'full transitions render without an error')
+  assert.ok(fullText.includes('All failed calls'), 'failures total label is visible')
+  assert.ok(fullText.includes('Within TTL'), 'failures TTL label is visible')
+  assert.ok(fullText.includes('297'), 'failures total value is visible')
+  assert.ok(fullText.includes('214'), 'failures TTL value is visible')
+  assert.ok(fullText.includes('200'), 'failures hinted value is visible')
+  assert.ok(fullText.includes('93.5%'), 'failures hint share is formatted as a percent')
+  assert.ok(fullText.includes('Unknown tool'), 'unknown_tool kind label is visible')
+  assert.ok(fullText.includes('Invalid arguments'), 'invalid_arguments kind label is visible')
+  assert.ok(fullText.includes('Missing field'), 'missing_field kind label is visible')
+  assert.ok(fullText.includes('Wrong value type'), 'wrong_type kind label is visible')
+  assert.ok(fullText.includes('tool_dispatch'), 'failed tool name is visible')
+  assert.ok(fullText.includes('task:list'), 'failed query class is visible')
+  assert.ok(fullText.includes('55 of 60 hinted'), 'pair hinted count is visible')
+  assert.ok(fullText.includes('35 of 40 hinted'), 'second pair hinted count is visible')
+  assert.ok(fullText.includes('Example error description'), 'example description block is visible')
+  assert.ok(fullText.includes('The agent called a tool name'), 'English example description is visible')
+  assert.equal(win.document.querySelector('[role="alert"]'), null, 'full transitions and failures render without an error')
   await act(async () => {
     root.unmount()
   })
@@ -345,17 +529,30 @@ try {
         pairs: [],
         hint: { enabled: true, shown: 0, followed: 0, missed: 0, expired: 0, followedRate: 0, estimatedStepsSaved: 0 },
       },
+      failures: {
+        total: 0,
+        inTtl: 0,
+        withHint: 0,
+        withHintTotal: 0,
+        byKind: {},
+        byTool: [],
+        pairs: [],
+        example: null,
+      },
     }),
   )
   const emptyPairsText = win.document.body.textContent ?? ''
   assert.ok(emptyPairsText.includes('No transition data yet'), 'empty pairs show the human empty state')
+  assert.ok(emptyPairsText.includes('No failed calls yet'), 'empty failures show the human empty state')
   assert.ok(emptyPairsText.includes('No saved usage learning data yet'), 'rest of the view keeps its empty state')
-  assert.equal(win.document.querySelector('[role="alert"]'), null, 'empty pairs are not an error')
+  assert.equal(win.document.querySelector('[role="alert"]'), null, 'empty pairs and failures are not errors')
   await act(async () => {
     root.unmount()
   })
 
-  root = await mount(liveReport({ enabled: false, rankingEnabled: false, transitions: fullTransitions }))
+  root = await mount(
+    liveReport({ enabled: false, rankingEnabled: false, transitions: fullTransitions, failures: fullFailures }),
+  )
   const disabledText = win.document.body.textContent ?? ''
   assert.ok(disabledText.includes('Learning off'), 'disabled switch is visible')
   assert.ok(disabledText.includes('Ranking boost and auto-pinning: off'), 'disabled ranking is visible')
@@ -363,16 +560,37 @@ try {
     disabledText.includes('Learning is off (AGENT_ENV_USAGE_LEARNING=0), so the server does not save transition pairs or hints.'),
     'transitions section shows the disabled state',
   )
+  assert.ok(
+    disabledText.includes('Learning is off (AGENT_ENV_USAGE_LEARNING=0), so the server does not save failed calls or hints.'),
+    'failures section shows the disabled state',
+  )
   assert.equal(win.document.querySelector('[role="switch"]')?.getAttribute('aria-checked'), 'false')
   await act(async () => {
     root.unmount()
   })
 
-  root = await mount(liveReport({ rankingEnabled: false, transitions: fullTransitions }))
+  root = await mount(liveReport({ rankingEnabled: false, transitions: fullTransitions, failures: fullFailures }))
   const rankingOffText = win.document.body.textContent ?? ''
   assert.ok(rankingOffText.includes('Ranking boost and auto-pinning: off'), 'ranking off is visible')
   assert.ok(rankingOffText.includes('Next-tool hint'), 'transitions stay visible with ranking off')
   assert.ok(rankingOffText.includes('orchestrator_status'), 'pairs stay visible with ranking off')
+  assert.ok(rankingOffText.includes('Failed calls'), 'failures stay visible with ranking off')
+  await act(async () => {
+    root.unmount()
+  })
+
+  root = await mount(
+    liveReport({
+      transitions: { ...fullTransitions, hint: { ...fullTransitions.hint, enabled: false } },
+      failures: fullFailures,
+    }),
+  )
+  const hintsOffText = win.document.body.textContent ?? ''
+  assert.ok(
+    hintsOffText.includes('Hints are off (AGENT_ENV_USAGE_HINTS=0); failed calls are still counted, but without hints.'),
+    'hints-off note is visible in the failures section',
+  )
+  assert.ok(hintsOffText.includes('55 of 60 hinted'), 'failure pairs stay visible with hints off')
   await act(async () => {
     root.unmount()
   })
@@ -380,4 +598,4 @@ try {
   globalThis.fetch = originalFetch
 }
 
-console.log('usage-learning-view: report, transitions, empty/disabled states and route checks OK')
+console.log('usage-learning-view: report, transitions, failures, empty/disabled states and route checks OK')

@@ -49,6 +49,50 @@ export interface UsageTransitions {
   hint?: UsageTransitionHint
 }
 
+export const USAGE_FAILURE_KINDS = [
+  'unknown_tool',
+  'invalid_arguments',
+  'missing_field',
+  'wrong_type',
+] as const
+
+export type UsageFailureKind = (typeof USAGE_FAILURE_KINDS)[number]
+
+export interface UsageFailurePair {
+  kind: UsageFailureKind
+  tool: string
+  queryClass?: string | null
+  count: number
+  hinted?: number
+  lastSeen?: string
+}
+
+export interface UsageFailureToolRow {
+  tool: string
+  count?: number
+  hinted?: number
+  lastSeen?: string
+}
+
+export interface UsageFailureExample {
+  kind: UsageFailureKind
+  tool: string
+  queryClass?: string | null
+  count?: number
+  description?: string
+}
+
+export interface UsageFailures {
+  total?: number
+  inTtl?: number
+  withHint?: number
+  withHintTotal?: number
+  byKind?: Partial<Record<UsageFailureKind, number>>
+  byTool?: UsageFailureToolRow[]
+  pairs?: UsageFailurePair[]
+  example?: UsageFailureExample | null
+}
+
 export interface UsageLearningApiReport {
   generatedAt: string
   enabled: boolean
@@ -84,6 +128,8 @@ export interface UsageLearningApiReport {
   }
   /** R63: optional so an older API or a disabled store still reads cleanly. */
   transitions?: UsageTransitions | null
+  /** R69: optional for the same reason. */
+  failures?: UsageFailures | null
 }
 
 type AlignLeftUnknown = Record<string, unknown>
@@ -114,6 +160,47 @@ export interface UsageTransitionsSummary {
   hint: UsageTransitionHintSummary
 }
 
+export interface UsageFailureByKindSummary {
+  unknown_tool: number
+  invalid_arguments: number
+  missing_field: number
+  wrong_type: number
+}
+
+export interface UsageFailurePairSummary {
+  kind: UsageFailureKind
+  tool: string
+  queryClass: string | null
+  count: number
+  hinted: number
+  lastSeen: string | null
+}
+
+export interface UsageFailureToolSummary {
+  tool: string
+  count: number
+  hinted: number
+}
+
+export interface UsageFailureExampleSummary {
+  kind: UsageFailureKind
+  tool: string
+  queryClass: string | null
+  count: number
+  description: string
+}
+
+export interface UsageFailuresSummary {
+  total: number
+  inTtl: number
+  withHint: number
+  withHintTotal: number
+  byKind: UsageFailureByKindSummary
+  byTool: UsageFailureToolSummary[]
+  pairs: UsageFailurePairSummary[]
+  example: UsageFailureExampleSummary | null
+}
+
 export interface UsageLearningLiveSummary {
   isEmpty: boolean
   enabled: boolean
@@ -131,12 +218,15 @@ export interface UsageLearningLiveSummary {
   avgSearchTokens: number
   wastedTokensEstimate: number
   transitions: UsageTransitionsSummary | null
+  failures: UsageFailuresSummary | null
 }
 
 const TOP_TOOLS_LIMIT = 10
 const NEVER_USED_SAMPLE_LIMIT = 12
 const ZERO_HITS_LIMIT = 10
 const TRANSITION_PAIRS_LIMIT = 20
+const FAILURE_PAIRS_LIMIT = 20
+const FAILURE_TOOLS_LIMIT = 20
 
 function nonNegativeNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0
@@ -170,6 +260,89 @@ export function readTransitions(raw: unknown): UsageTransitionsSummary | null {
   }
   const totalPairs = Math.max(nonNegativeNumber(source.totalPairs), pairs.length)
   return { totalPairs, pairs, hint }
+}
+
+export function isUsageFailureKind(value: unknown): value is UsageFailureKind {
+  return typeof value === 'string' && (USAGE_FAILURE_KINDS as readonly string[]).includes(value)
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === 'string' && value ? value : null
+}
+
+/** Defensive read of the optional R69 `failures` block. */
+export function readFailures(raw: unknown): UsageFailuresSummary | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const source = raw as Record<string, unknown>
+  const rawByKind =
+    source.byKind && typeof source.byKind === 'object' && !Array.isArray(source.byKind)
+      ? (source.byKind as Record<string, unknown>)
+      : {}
+  const byKind: UsageFailureByKindSummary = {
+    unknown_tool: nonNegativeNumber(rawByKind.unknown_tool),
+    invalid_arguments: nonNegativeNumber(rawByKind.invalid_arguments),
+    missing_field: nonNegativeNumber(rawByKind.missing_field),
+    wrong_type: nonNegativeNumber(rawByKind.wrong_type),
+  }
+  const rawByTool = Array.isArray(source.byTool) ? source.byTool : []
+  const byTool: UsageFailureToolSummary[] = []
+  for (const item of rawByTool) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const row = item as Record<string, unknown>
+    if (typeof row.tool !== 'string' || !row.tool.trim()) continue
+    const count = nonNegativeNumber(row.count)
+    byTool.push({ tool: row.tool, count, hinted: Math.min(count, nonNegativeNumber(row.hinted)) })
+    if (byTool.length >= FAILURE_TOOLS_LIMIT) break
+  }
+  const rawPairs = Array.isArray(source.pairs) ? source.pairs : []
+  const pairs: UsageFailurePairSummary[] = []
+  for (const item of rawPairs) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const row = item as Record<string, unknown>
+    if (!isUsageFailureKind(row.kind)) continue
+    if (typeof row.tool !== 'string' || !row.tool.trim()) continue
+    const count = nonNegativeNumber(row.count)
+    pairs.push({
+      kind: row.kind,
+      tool: row.tool,
+      queryClass: optionalString(row.queryClass),
+      count,
+      hinted: Math.min(count, nonNegativeNumber(row.hinted)),
+      lastSeen: optionalString(row.lastSeen),
+    })
+    if (pairs.length >= FAILURE_PAIRS_LIMIT) break
+  }
+  let example: UsageFailureExampleSummary | null = null
+  if (source.example && typeof source.example === 'object' && !Array.isArray(source.example)) {
+    const row = source.example as Record<string, unknown>
+    if (
+      isUsageFailureKind(row.kind) &&
+      typeof row.tool === 'string' &&
+      row.tool.trim() &&
+      typeof row.description === 'string' &&
+      row.description.trim()
+    ) {
+      example = {
+        kind: row.kind,
+        tool: row.tool,
+        queryClass: optionalString(row.queryClass),
+        count: nonNegativeNumber(row.count),
+        description: row.description,
+      }
+    }
+  }
+  const inTtl = nonNegativeNumber(source.inTtl)
+  const withHint = Math.min(inTtl, nonNegativeNumber(source.withHint))
+  return {
+    total: nonNegativeNumber(source.total),
+    inTtl,
+    withHint,
+    withHintTotal: nonNegativeNumber(source.withHintTotal),
+    byKind,
+    byTool,
+    pairs,
+    example,
+  }
 }
 
 export function isUsageLearningEmpty(report: UsageLearningApiReport): boolean {
@@ -209,5 +382,6 @@ export function summarizeLiveUsage(report: UsageLearningApiReport): UsageLearnin
     avgSearchTokens,
     wastedTokensEstimate,
     transitions: readTransitions(report.transitions),
+    failures: readFailures(report.failures),
   }
 }

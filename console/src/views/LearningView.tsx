@@ -10,6 +10,7 @@ import {
 } from '../lib/usage-learning-report'
 import {
   summarizeLiveUsage,
+  type UsageFailureKind,
   type UsageLearningApiResponse,
   type UsageLearningLiveSummary,
 } from '../lib/usage-learning'
@@ -64,6 +65,13 @@ function LiveSwitch({ summary }: { summary: UsageLearningLiveSummary }) {
       </p>
     </div>
   )
+}
+
+function failureKindLabel(kind: UsageFailureKind): string {
+  if (kind === 'unknown_tool') return __t('learning.failures.kind.unknown_tool')
+  if (kind === 'invalid_arguments') return __t('learning.failures.kind.invalid_arguments')
+  if (kind === 'missing_field') return __t('learning.failures.kind.missing_field')
+  return __t('learning.failures.kind.wrong_type')
 }
 
 function ServerBadge() {
@@ -185,6 +193,186 @@ function TransitionsSection({ summary }: { summary: UsageLearningLiveSummary }) 
               ))}
             </ul>
           </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function FailuresSection({ summary }: { summary: UsageLearningLiveSummary }) {
+  const failures = summary.failures
+  const hasFailures = Boolean(
+    failures &&
+      (failures.total > 0 ||
+        failures.inTtl > 0 ||
+        failures.withHint > 0 ||
+        failures.withHintTotal > 0 ||
+        failures.byTool.length > 0 ||
+        failures.pairs.length > 0 ||
+        failures.example),
+  )
+  const hintShare = failures && failures.inTtl > 0 ? failures.withHint / failures.inTtl : 0
+  const hintsOff = summary.transitions?.hint.enabled === false
+  return (
+    <section className="border border-line bg-surface p-4" aria-labelledby="learning-failures-heading">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id="learning-failures-heading" className="min-w-0 text-sm font-semibold text-ink">
+          {__t('learning.failures.title')}
+        </h3>
+        <ServerBadge />
+      </div>
+      <p className="mt-1 text-xs text-muted-ink">{__t('learning.failures.help')}</p>
+
+      {!summary.enabled ? (
+        <div className="mt-3 border border-line bg-raised p-3">
+          <p className="text-xs text-ink">{__t('learning.failures.disabled')}</p>
+        </div>
+      ) : !hasFailures || !failures ? (
+        <div className="mt-3 border border-line bg-raised p-3">
+          <h4 className="text-sm font-semibold text-ink">{__t('learning.failures.emptyTitle')}</h4>
+          <p className="mt-1 text-xs text-ink">{__t('learning.failures.emptyHelp')}</p>
+        </div>
+      ) : (
+        <div className="mt-3 space-y-4">
+          {hintsOff && <p className="text-xs text-muted-ink">{__t('learning.failures.hintsOff')}</p>}
+
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="min-w-0 border border-line bg-raised p-2.5">
+              <dt className="text-[11px] text-muted-ink">{__t('learning.failures.total')}</dt>
+              <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                {formatNumber(failures.total)}
+              </dd>
+            </div>
+            <div className="min-w-0 border border-line bg-raised p-2.5">
+              <dt className="text-[11px] text-muted-ink">{__t('learning.failures.inTtl')}</dt>
+              <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                {formatNumber(failures.inTtl)}
+              </dd>
+            </div>
+            <div className="min-w-0 border border-line bg-raised p-2.5">
+              <dt className="text-[11px] text-muted-ink">{__t('learning.failures.withHint')}</dt>
+              <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                {formatNumber(failures.withHint)}
+              </dd>
+            </div>
+            <div className="min-w-0 border border-line bg-raised p-2.5">
+              <dt className="text-[11px] text-muted-ink">{__t('learning.failures.withHintTotal')}</dt>
+              <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                {formatNumber(failures.withHintTotal)}
+              </dd>
+            </div>
+            <div className="min-w-0 border border-line bg-raised p-2.5">
+              <dt className="text-[11px] text-muted-ink">{__t('learning.failures.hintShare')}</dt>
+              <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                {formatPercent(hintShare, 1)}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-[11px] text-muted-ink">{__t('learning.failures.hintShareHelp')}</p>
+
+          <div>
+            <h4 className="text-sm font-semibold text-ink">{__t('learning.failures.byKindTitle')}</h4>
+            <dl className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+              {(['unknown_tool', 'invalid_arguments', 'missing_field', 'wrong_type'] as const).map((kind) => (
+                <div key={kind} className="min-w-0 border border-line bg-raised p-2.5">
+                  <dt className="text-[11px] text-muted-ink">{failureKindLabel(kind)}</dt>
+                  <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                    {formatNumber(failures.byKind[kind])}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <div>
+            <h4 className="text-sm font-semibold text-ink">{__t('learning.failures.byToolTitle')}</h4>
+            {failures.byTool.length === 0 ? (
+              <p className="mt-2 text-xs text-muted-ink">{__t('learning.failures.byToolEmpty')}</p>
+            ) : (
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {failures.byTool.map((row, index) => (
+                  <li key={`${row.tool}-${index}`} className="min-w-0 border border-line bg-raised p-2.5">
+                    <div className="min-w-0 break-all font-mono text-xs font-semibold text-ink">{row.tool}</div>
+                    <div className="mt-1 font-mono text-[11px] tabular-nums text-muted-ink">
+                      {__t('learning.failures.pairHinted', {
+                        hinted: formatNumber(row.hinted),
+                        count: formatNumber(row.count),
+                      })}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div>
+            <h4 className="text-sm font-semibold text-ink">{__t('learning.failures.pairsTitle')}</h4>
+            <p className="mt-1 text-xs text-muted-ink">{__t('learning.failures.pairsHelp')}</p>
+            {failures.pairs.length === 0 ? (
+              <p className="mt-2 text-xs text-muted-ink">{__t('learning.failures.pairsEmpty')}</p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {failures.pairs.map((pair, index) => (
+                  <li
+                    key={`${pair.kind}-${pair.tool}-${pair.queryClass ?? ''}-${index}`}
+                    className="min-w-0 border border-line bg-raised p-2.5"
+                  >
+                    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
+                          {failureKindLabel(pair.kind)}
+                        </span>
+                        <span className="min-w-0 break-all font-mono text-xs font-semibold text-ink">
+                          {pair.tool}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-ink">
+                        {__t('learning.failures.pairHinted', {
+                          hinted: formatNumber(pair.hinted),
+                          count: formatNumber(pair.count),
+                        })}
+                      </span>
+                    </div>
+                    {pair.queryClass && (
+                      <p className="mt-1 min-w-0 break-all text-[11px] text-muted-ink">
+                        <span className="font-semibold text-ink">{__t('learning.failures.queryClass')}:</span>{' '}
+                        {pair.queryClass}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {failures.example && (
+            <div>
+              <h4 className="text-sm font-semibold text-ink">{__t('learning.failures.exampleTitle')}</h4>
+              <p className="mt-1 text-xs text-muted-ink">{__t('learning.failures.exampleHelp')}</p>
+              <div className="mt-2 min-w-0 border border-line bg-raised p-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
+                    {failureKindLabel(failures.example.kind)}
+                  </span>
+                  <span className="min-w-0 break-all font-mono text-xs font-semibold text-ink">
+                    {failures.example.tool}
+                  </span>
+                  <span className="font-mono text-[11px] tabular-nums text-muted-ink">
+                    {__t('learning.failures.calls')}: {formatNumber(failures.example.count)}
+                  </span>
+                </div>
+                {failures.example.queryClass && (
+                  <p className="mt-1 min-w-0 break-all text-[11px] text-muted-ink">
+                    <span className="font-semibold text-ink">{__t('learning.failures.queryClass')}:</span>{' '}
+                    {failures.example.queryClass}
+                  </p>
+                )}
+                <p lang="en" dir="ltr" className="mt-2 min-w-0 break-words text-xs text-ink">
+                  {failures.example.description}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>
@@ -535,6 +723,7 @@ export function LearningView({ refreshSignal = 0 }: { refreshSignal?: number }) 
               {__t('learning.live.updated', { when: formatTimestamp(summary.generatedAt) })}
             </p>
             <TransitionsSection summary={summary} />
+            <FailuresSection summary={summary} />
             {summary.isEmpty ? (
               <div className="border border-line bg-raised p-4">
                 <h4 className="text-sm font-semibold text-ink">{__t('learning.empty.title')}</h4>
