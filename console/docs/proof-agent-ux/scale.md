@@ -1,6 +1,6 @@
 # R8b catalog scale report
 
-Generated: 2026-12-16T09:00:19.489Z
+Generated: 2026-12-16T13:27:10.291Z
 
 Same ranking function (`searchToolCatalog`) and the same query sets as `eval.md` (20 scenarios) and `agent-ux-bench-queries.json` (60 queries), run on x1, x3 and x5 synthetic catalogs.
 
@@ -14,9 +14,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 376 | 121,768 | 1.000 | 1.000 | 1.000 | 207 | 276 |
-| x3 | 1128 | 366,470 | 1.000 | 1.000 | 1.000 | 205 | 276 |
-| x5 | 1880 | 611,356 | 1.000 | 1.000 | 1.000 | 205 | 276 |
+| x1 | 376 | 121,768 | 1.000 | 1.000 | 1.000 | 199 | 274 |
+| x3 | 1128 | 366,470 | 1.000 | 1.000 | 1.000 | 198 | 267 |
+| x5 | 1880 | 611,356 | 1.000 | 1.000 | 1.000 | 196 | 266 |
 
 Misses per level:
 
@@ -34,15 +34,15 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 376 | 121,768 | 0.817 | 0.933 | 0.884 | 226 | 377 |
-| x3 | 1128 | 366,470 | 0.817 | 0.933 | 0.884 | 224 | 377 |
-| x5 | 1880 | 611,356 | 0.817 | 0.933 | 0.884 | 224 | 377 |
+| x1 | 376 | 121,768 | 0.833 | 0.900 | 0.872 | 224 | 395 |
+| x3 | 1128 | 366,470 | 0.850 | 0.900 | 0.884 | 223 | 395 |
+| x5 | 1880 | 611,356 | 0.850 | 0.900 | 0.881 | 221 | 395 |
 
 Misses per level:
 
-- x1: `pl-08` rank 2 predicted mcp_fleet_server_analytics, fs_edit, fs_grep; `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-20` rank 2 predicted app_deploy, deploy_run, deploy_status; `pl-21` rank 4 predicted token_list, token_create, token_revoke; `en-05` rank 5 predicted agent_setup_apply_profile, agent_setup_list_profiles, agent_blackboard_query; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_bridge_toggle, mcp_fleet_health_probe; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 4 predicted token_list, token_create, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
-- x3: `pl-08` rank 2 predicted mcp_fleet_server_analytics, fs_edit, fs_grep; `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-20` rank 2 predicted app_deploy, deploy_run, deploy_status; `pl-21` rank 4 predicted token_list, token_create, token_revoke; `en-05` rank 5 predicted agent_setup_apply_profile, agent_setup_list_profiles, agent_blackboard_query; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_bridge_toggle, mcp_fleet_health_probe; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 4 predicted token_list, token_create, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
-- x5: `pl-08` rank 2 predicted mcp_fleet_server_analytics, fs_edit, fs_grep; `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-20` rank 2 predicted app_deploy, deploy_run, deploy_status; `pl-21` rank 4 predicted token_list, token_create, token_revoke; `en-05` rank 5 predicted agent_setup_apply_profile, agent_setup_list_profiles, agent_blackboard_query; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_bridge_toggle, mcp_fleet_health_probe; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 4 predicted token_list, token_create, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
+- x1: `pl-19` rank none predicted none; `pl-20` rank 2 predicted app_deploy, deploy_run, deploy_status; `pl-21` rank 4 predicted token_list, token_create, token_revoke; `en-05` rank none predicted agent_setup_apply_profile, agent_setup_list_profiles, agent_blackboard_query; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_fleet_health_probe, mcp_fleet_heartbeat_poll; `en-17` rank none predicted none; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 4 predicted token_list, token_create, token_revoke; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
+- x3: `pl-19` rank none predicted none; `pl-21` rank 4 predicted token_list, token_create, token_revoke; `en-05` rank 5 predicted agent_setup_apply_profile, agent_setup_list_profiles, agent_blackboard_query; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_fleet_health_probe, mcp_fleet_heartbeat_poll; `en-17` rank none predicted none; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 4 predicted token_list, token_create, token_revoke; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
+- x5: `pl-19` rank none predicted none; `pl-21` rank 4 predicted token_list, token_create, token_revoke; `en-05` rank none predicted agent_blackboard_query, agent_setup_apply_profile, agent_setup_list_profiles; `en-07` rank none predicted mcp_fleet_server_analytics, mcp_fleet_health_probe, mcp_fleet_heartbeat_poll; `en-17` rank none predicted none; `en-18` rank 2 predicted app_deploy, deploy_run, deploy_status; `en-19` rank 4 predicted token_list, token_create, token_revoke; `en-26` rank 2 predicted rag_collections, rag_search, rag_collections_search_v5; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
 
 ## Hard human query set (66 queries)
 
@@ -53,12 +53,12 @@ No-tool rule: For a no_tool query the correct answer is that no tool matches: to
 | Metric | Value |
 | --- | ---: |
 | Queries | 66 |
-| Top-1 | 0.985 |
+| Top-1 | 0.970 |
 | Top-3 | 1.000 |
-| MRR | 0.990 |
+| MRR | 0.982 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 222 |
-| Max search tokens | 346 |
+| Avg search tokens | 232 |
+| Max search tokens | 331 |
 
 ### Before and after ranking fixes
 
@@ -66,13 +66,13 @@ Before: Previous ranking on the rebased 375-tool snapshot, measured on this fina
 
 | Metric | Before | After |
 | --- | ---: | ---: |
-| Top-1 (x1) | 0.788 | 0.985 |
+| Top-1 (x1) | 0.788 | 0.970 |
 | Top-3 (x1) | 0.849 | 1.000 |
-| MRR (x1) | 0.816 | 0.990 |
+| MRR (x1) | 0.816 | 0.982 |
 | No-tool accuracy (x1) | 6/6 | 6/6 |
-| Top-1 (x1) | 0.788 | 0.985 |
+| Top-1 (x1) | 0.788 | 0.970 |
 | Top-3 (x1) | 0.849 | 1.000 |
-| MRR (x1) | 0.816 | 0.990 |
+| MRR (x1) | 0.816 | 0.982 |
 | Top-1 (x3) | 0.621 | 0.970 |
 | Top-3 (x3) | 0.773 | 1.000 |
 | MRR (x3) | 0.702 | 0.982 |
@@ -94,7 +94,7 @@ By kind:
 
 | Kind | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `paraphrase` | 12 | 0.917 | 1.000 | 0.944 |
+| `paraphrase` | 12 | 0.833 | 1.000 | 0.903 |
 | `sibling` | 8 | 1.000 | 1.000 | 1.000 |
 | `multilingual` | 26 | 1.000 | 1.000 | 1.000 |
 | `goal` | 14 | 1.000 | 1.000 | 1.000 |
@@ -105,7 +105,7 @@ By language:
 | Lang | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
 | en | 17 | 1.000 | 1.000 | 1.000 |
-| pl | 26 | 0.962 | 1.000 | 0.974 |
+| pl | 26 | 0.923 | 1.000 | 0.955 |
 | de | 3 | 1.000 | 1.000 | 1.000 |
 | fr | 2 | 1.000 | 1.000 | 1.000 |
 | es | 3 | 1.000 | 1.000 | 1.000 |
@@ -124,6 +124,7 @@ By trait (a query can carry both tags):
 
 Misses:
 
+- `paraphrase-pl-where-phrase` (paraphrase, pl) "Gdzie w plikach projektu występuje fraza buildWidget?" rank 2; predicted fs_edit, fs_grep, fs_read; expected fs_grep
 - `paraphrase-pl-db-tables` (paraphrase, pl) "Jakie tabele i kolumny ma lokalna baza danych?" rank 3; predicted db_list, db_query, db_schema; expected db_schema
 
 ### Queries in the hard set
@@ -203,6 +204,6 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 376 | 0.985 | 1.000 | 0.990 | 6/6 | 222 |
-| x3 | 1128 | 0.970 | 1.000 | 0.982 | 6/6 | 220 |
-| x5 | 1880 | 0.970 | 1.000 | 0.982 | 6/6 | 218 |
+| x1 | 376 | 0.970 | 1.000 | 0.982 | 6/6 | 232 |
+| x3 | 1128 | 0.970 | 1.000 | 0.982 | 6/6 | 221 |
+| x5 | 1880 | 0.970 | 1.000 | 0.982 | 6/6 | 219 |

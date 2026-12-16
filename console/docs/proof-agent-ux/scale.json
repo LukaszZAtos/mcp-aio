@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T09:00:19.489Z",
+  "generatedAt": "2026-12-16T13:27:10.291Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -17,9 +17,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 207,
-        "maxSearchTokens": 276,
-        "totalSearchTokens": 4147,
+        "avgSearchTokens": 199,
+        "maxSearchTokens": 274,
+        "totalSearchTokens": 3983,
         "misses": []
       },
       {
@@ -29,9 +29,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 205,
-        "maxSearchTokens": 276,
-        "totalSearchTokens": 4098,
+        "avgSearchTokens": 198,
+        "maxSearchTokens": 267,
+        "totalSearchTokens": 3963,
         "misses": []
       },
       {
@@ -41,9 +41,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 205,
-        "maxSearchTokens": 276,
-        "totalSearchTokens": 4104,
+        "avgSearchTokens": 196,
+        "maxSearchTokens": 266,
+        "totalSearchTokens": 3913,
         "misses": []
       }
     ]
@@ -62,37 +62,20 @@
         "multiplier": 1,
         "tools": 376,
         "catalogTokens": 121768,
-        "top1": 0.8167,
-        "top3": 0.9333,
-        "mrr": 0.8839,
-        "avgSearchTokens": 226,
-        "maxSearchTokens": 377,
-        "totalSearchTokens": 13548,
+        "top1": 0.8333,
+        "top3": 0.9,
+        "mrr": 0.8722,
+        "avgSearchTokens": 224,
+        "maxSearchTokens": 395,
+        "totalSearchTokens": 13457,
         "misses": [
           {
-            "id": "pl-08",
-            "query": "edytuj plik server.ts i popraw błąd",
-            "rank": 2,
-            "predicted": [
-              "mcp_fleet_server_analytics",
-              "fs_edit",
-              "fs_grep"
-            ],
+            "id": "pl-19",
+            "query": "sprawdź status deploymentu",
+            "rank": null,
+            "predicted": [],
             "expected": [
-              "fs_edit"
-            ]
-          },
-          {
-            "id": "pl-12",
-            "query": "pokaż diff moich zmian",
-            "rank": 2,
-            "predicted": [
-              "mcp_apps_diff",
-              "git_diff",
-              "skill_diff"
-            ],
-            "expected": [
-              "git_diff"
+              "deploy_status"
             ]
           },
           {
@@ -124,7 +107,7 @@
           {
             "id": "en-05",
             "query": "find files mentioning agent profile",
-            "rank": 5,
+            "rank": null,
             "predicted": [
               "agent_setup_apply_profile",
               "agent_setup_list_profiles",
@@ -140,11 +123,20 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_bridge_toggle",
-              "mcp_fleet_health_probe"
+              "mcp_fleet_health_probe",
+              "mcp_fleet_heartbeat_poll"
             ],
             "expected": [
               "fs_edit"
+            ]
+          },
+          {
+            "id": "en-17",
+            "query": "check deployment status",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "deploy_status"
             ]
           },
           {
@@ -171,19 +163,6 @@
             ],
             "expected": [
               "usage_report"
-            ]
-          },
-          {
-            "id": "en-23",
-            "query": "add a task to the task list",
-            "rank": 2,
-            "predicted": [
-              "task_list",
-              "task_add",
-              "golden_task_save"
-            ],
-            "expected": [
-              "task_add"
             ]
           },
           {
@@ -218,50 +197,20 @@
         "multiplier": 3,
         "tools": 1128,
         "catalogTokens": 366470,
-        "top1": 0.8167,
-        "top3": 0.9333,
+        "top1": 0.85,
+        "top3": 0.9,
         "mrr": 0.8839,
-        "avgSearchTokens": 224,
-        "maxSearchTokens": 377,
-        "totalSearchTokens": 13443,
+        "avgSearchTokens": 223,
+        "maxSearchTokens": 395,
+        "totalSearchTokens": 13358,
         "misses": [
           {
-            "id": "pl-08",
-            "query": "edytuj plik server.ts i popraw błąd",
-            "rank": 2,
-            "predicted": [
-              "mcp_fleet_server_analytics",
-              "fs_edit",
-              "fs_grep"
-            ],
+            "id": "pl-19",
+            "query": "sprawdź status deploymentu",
+            "rank": null,
+            "predicted": [],
             "expected": [
-              "fs_edit"
-            ]
-          },
-          {
-            "id": "pl-12",
-            "query": "pokaż diff moich zmian",
-            "rank": 2,
-            "predicted": [
-              "mcp_apps_diff",
-              "git_diff",
-              "skill_diff"
-            ],
-            "expected": [
-              "git_diff"
-            ]
-          },
-          {
-            "id": "pl-20",
-            "query": "wdróż aplikację na produkcję",
-            "rank": 2,
-            "predicted": [
-              "app_deploy",
-              "deploy_run",
               "deploy_status"
-            ],
-            "expected": [
-              "deploy_run"
             ]
           },
           {
@@ -296,11 +245,20 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_bridge_toggle",
-              "mcp_fleet_health_probe"
+              "mcp_fleet_health_probe",
+              "mcp_fleet_heartbeat_poll"
             ],
             "expected": [
               "fs_edit"
+            ]
+          },
+          {
+            "id": "en-17",
+            "query": "check deployment status",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "deploy_status"
             ]
           },
           {
@@ -327,19 +285,6 @@
             ],
             "expected": [
               "usage_report"
-            ]
-          },
-          {
-            "id": "en-23",
-            "query": "add a task to the task list",
-            "rank": 2,
-            "predicted": [
-              "task_list",
-              "task_add",
-              "golden_task_save"
-            ],
-            "expected": [
-              "task_add"
             ]
           },
           {
@@ -374,50 +319,20 @@
         "multiplier": 5,
         "tools": 1880,
         "catalogTokens": 611356,
-        "top1": 0.8167,
-        "top3": 0.9333,
-        "mrr": 0.8839,
-        "avgSearchTokens": 224,
-        "maxSearchTokens": 377,
-        "totalSearchTokens": 13413,
+        "top1": 0.85,
+        "top3": 0.9,
+        "mrr": 0.8806,
+        "avgSearchTokens": 221,
+        "maxSearchTokens": 395,
+        "totalSearchTokens": 13261,
         "misses": [
           {
-            "id": "pl-08",
-            "query": "edytuj plik server.ts i popraw błąd",
-            "rank": 2,
-            "predicted": [
-              "mcp_fleet_server_analytics",
-              "fs_edit",
-              "fs_grep"
-            ],
+            "id": "pl-19",
+            "query": "sprawdź status deploymentu",
+            "rank": null,
+            "predicted": [],
             "expected": [
-              "fs_edit"
-            ]
-          },
-          {
-            "id": "pl-12",
-            "query": "pokaż diff moich zmian",
-            "rank": 2,
-            "predicted": [
-              "mcp_apps_diff",
-              "git_diff",
-              "skill_diff"
-            ],
-            "expected": [
-              "git_diff"
-            ]
-          },
-          {
-            "id": "pl-20",
-            "query": "wdróż aplikację na produkcję",
-            "rank": 2,
-            "predicted": [
-              "app_deploy",
-              "deploy_run",
               "deploy_status"
-            ],
-            "expected": [
-              "deploy_run"
             ]
           },
           {
@@ -436,11 +351,11 @@
           {
             "id": "en-05",
             "query": "find files mentioning agent profile",
-            "rank": 5,
+            "rank": null,
             "predicted": [
+              "agent_blackboard_query",
               "agent_setup_apply_profile",
-              "agent_setup_list_profiles",
-              "agent_blackboard_query"
+              "agent_setup_list_profiles"
             ],
             "expected": [
               "fs_grep"
@@ -452,11 +367,20 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_bridge_toggle",
-              "mcp_fleet_health_probe"
+              "mcp_fleet_health_probe",
+              "mcp_fleet_heartbeat_poll"
             ],
             "expected": [
               "fs_edit"
+            ]
+          },
+          {
+            "id": "en-17",
+            "query": "check deployment status",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "deploy_status"
             ]
           },
           {
@@ -486,26 +410,13 @@
             ]
           },
           {
-            "id": "en-23",
-            "query": "add a task to the task list",
-            "rank": 2,
-            "predicted": [
-              "task_list",
-              "task_add",
-              "golden_task_save"
-            ],
-            "expected": [
-              "task_add"
-            ]
-          },
-          {
             "id": "en-26",
             "query": "search RAG collections",
             "rank": 2,
             "predicted": [
               "rag_collections",
               "rag_search",
-              "rag_ingest_text"
+              "rag_collections_search_v5"
             ],
             "expected": [
               "rag_search"
@@ -1289,14 +1200,29 @@
     ],
     "base": {
       "total": 66,
-      "top1": 0.9848,
+      "top1": 0.9697,
       "top3": 1,
-      "mrr": 0.9899,
+      "mrr": 0.9823,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 222,
-      "maxSearchTokens": 346,
+      "avgSearchTokens": 232,
+      "maxSearchTokens": 331,
       "misses": [
+        {
+          "id": "paraphrase-pl-where-phrase",
+          "lang": "pl",
+          "kind": "paraphrase",
+          "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+          "rank": 2,
+          "predicted": [
+            "fs_edit",
+            "fs_grep",
+            "fs_read"
+          ],
+          "expected": [
+            "fs_grep"
+          ]
+        },
         {
           "id": "paraphrase-pl-db-tables",
           "lang": "pl",
@@ -1316,9 +1242,9 @@
       "byKind": {
         "paraphrase": {
           "total": 12,
-          "top1": 0.9167,
+          "top1": 0.8333,
           "top3": 1,
-          "mrr": 0.9444
+          "mrr": 0.9028
         },
         "sibling": {
           "total": 8,
@@ -1354,9 +1280,9 @@
         },
         "pl": {
           "total": 26,
-          "top1": 0.9615,
+          "top1": 0.9231,
           "top3": 1,
-          "mrr": 0.9744
+          "mrr": 0.9551
         },
         "de": {
           "total": 3,
@@ -1428,14 +1354,29 @@
         "tools": 376,
         "metrics": {
           "total": 66,
-          "top1": 0.9848,
+          "top1": 0.9697,
           "top3": 1,
-          "mrr": 0.9899,
+          "mrr": 0.9823,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 222,
-          "maxSearchTokens": 346,
+          "avgSearchTokens": 232,
+          "maxSearchTokens": 331,
           "misses": [
+            {
+              "id": "paraphrase-pl-where-phrase",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+              "rank": 2,
+              "predicted": [
+                "fs_edit",
+                "fs_grep",
+                "fs_read"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
             {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
@@ -1455,9 +1396,9 @@
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.9167,
+              "top1": 0.8333,
               "top3": 1,
-              "mrr": 0.9444
+              "mrr": 0.9028
             },
             "sibling": {
               "total": 8,
@@ -1493,9 +1434,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9615,
+              "top1": 0.9231,
               "top3": 1,
-              "mrr": 0.9744
+              "mrr": 0.9551
             },
             "de": {
               "total": 3,
@@ -1572,9 +1513,24 @@
           "mrr": 0.9823,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 220,
-          "maxSearchTokens": 346,
+          "avgSearchTokens": 221,
+          "maxSearchTokens": 331,
           "misses": [
+            {
+              "id": "paraphrase-pl-where-phrase",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+              "rank": 2,
+              "predicted": [
+                "fs_edit",
+                "fs_grep",
+                "fs_read"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
             {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
@@ -1589,35 +1545,20 @@
               "expected": [
                 "db_schema"
               ]
-            },
-            {
-              "id": "sibling-pr-checks-vs-status",
-              "lang": "pl",
-              "kind": "sibling",
-              "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-              "rank": 2,
-              "predicted": [
-                "pr_prepare",
-                "pr_checks",
-                "pr_status"
-              ],
-              "expected": [
-                "pr_checks"
-              ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.9167,
+              "top1": 0.8333,
               "top3": 1,
-              "mrr": 0.9444
+              "mrr": 0.9028
             },
             "sibling": {
               "total": 8,
-              "top1": 0.875,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9375
+              "mrr": 1
             },
             "multilingual": {
               "total": 26,
@@ -1726,9 +1667,24 @@
           "mrr": 0.9823,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 218,
-          "maxSearchTokens": 346,
+          "avgSearchTokens": 219,
+          "maxSearchTokens": 308,
           "misses": [
+            {
+              "id": "paraphrase-pl-where-phrase",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+              "rank": 2,
+              "predicted": [
+                "fs_edit",
+                "fs_grep",
+                "fs_read"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
             {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
@@ -1743,35 +1699,20 @@
               "expected": [
                 "db_schema"
               ]
-            },
-            {
-              "id": "sibling-pr-checks-vs-status",
-              "lang": "pl",
-              "kind": "sibling",
-              "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-              "rank": 2,
-              "predicted": [
-                "pr_prepare",
-                "pr_checks",
-                "pr_status"
-              ],
-              "expected": [
-                "pr_checks"
-              ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.9167,
+              "top1": 0.8333,
               "top3": 1,
-              "mrr": 0.9444
+              "mrr": 0.9028
             },
             "sibling": {
               "total": 8,
-              "top1": 0.875,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9375
+              "mrr": 1
             },
             "multilingual": {
               "total": 26,

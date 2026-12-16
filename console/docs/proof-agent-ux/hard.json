@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T09:00:14.085Z",
+  "generatedAt": "2026-12-16T13:27:00.031Z",
   "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact tool_search payload with limit 5.",
   "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 with the missing explanation and nearest category. It counts as a rank-1 hit; a confident tool hit is a miss.",
   "queries": 66,
@@ -760,14 +760,29 @@
   ],
   "base": {
     "total": 66,
-    "top1": 0.9848,
+    "top1": 0.9697,
     "top3": 1,
-    "mrr": 0.9899,
+    "mrr": 0.9823,
     "noToolTotal": 6,
     "noToolCorrect": 6,
-    "avgSearchTokens": 222,
-    "maxSearchTokens": 346,
+    "avgSearchTokens": 232,
+    "maxSearchTokens": 331,
     "misses": [
+      {
+        "id": "paraphrase-pl-where-phrase",
+        "lang": "pl",
+        "kind": "paraphrase",
+        "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+        "rank": 2,
+        "predicted": [
+          "fs_edit",
+          "fs_grep",
+          "fs_read"
+        ],
+        "expected": [
+          "fs_grep"
+        ]
+      },
       {
         "id": "paraphrase-pl-db-tables",
         "lang": "pl",
@@ -787,9 +802,9 @@
     "byKind": {
       "paraphrase": {
         "total": 12,
-        "top1": 0.9167,
+        "top1": 0.8333,
         "top3": 1,
-        "mrr": 0.9444
+        "mrr": 0.9028
       },
       "sibling": {
         "total": 8,
@@ -825,9 +840,9 @@
       },
       "pl": {
         "total": 26,
-        "top1": 0.9615,
+        "top1": 0.9231,
         "top3": 1,
-        "mrr": 0.9744
+        "mrr": 0.9551
       },
       "de": {
         "total": 3,
@@ -899,14 +914,29 @@
       "tools": 376,
       "metrics": {
         "total": 66,
-        "top1": 0.9848,
+        "top1": 0.9697,
         "top3": 1,
-        "mrr": 0.9899,
+        "mrr": 0.9823,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 222,
-        "maxSearchTokens": 346,
+        "avgSearchTokens": 232,
+        "maxSearchTokens": 331,
         "misses": [
+          {
+            "id": "paraphrase-pl-where-phrase",
+            "lang": "pl",
+            "kind": "paraphrase",
+            "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+            "rank": 2,
+            "predicted": [
+              "fs_edit",
+              "fs_grep",
+              "fs_read"
+            ],
+            "expected": [
+              "fs_grep"
+            ]
+          },
           {
             "id": "paraphrase-pl-db-tables",
             "lang": "pl",
@@ -926,9 +956,9 @@
         "byKind": {
           "paraphrase": {
             "total": 12,
-            "top1": 0.9167,
+            "top1": 0.8333,
             "top3": 1,
-            "mrr": 0.9444
+            "mrr": 0.9028
           },
           "sibling": {
             "total": 8,
@@ -964,9 +994,9 @@
           },
           "pl": {
             "total": 26,
-            "top1": 0.9615,
+            "top1": 0.9231,
             "top3": 1,
-            "mrr": 0.9744
+            "mrr": 0.9551
           },
           "de": {
             "total": 3,
@@ -1043,9 +1073,24 @@
         "mrr": 0.9823,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 220,
-        "maxSearchTokens": 346,
+        "avgSearchTokens": 221,
+        "maxSearchTokens": 331,
         "misses": [
+          {
+            "id": "paraphrase-pl-where-phrase",
+            "lang": "pl",
+            "kind": "paraphrase",
+            "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+            "rank": 2,
+            "predicted": [
+              "fs_edit",
+              "fs_grep",
+              "fs_read"
+            ],
+            "expected": [
+              "fs_grep"
+            ]
+          },
           {
             "id": "paraphrase-pl-db-tables",
             "lang": "pl",
@@ -1060,35 +1105,20 @@
             "expected": [
               "db_schema"
             ]
-          },
-          {
-            "id": "sibling-pr-checks-vs-status",
-            "lang": "pl",
-            "kind": "sibling",
-            "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-            "rank": 2,
-            "predicted": [
-              "pr_prepare",
-              "pr_checks",
-              "pr_status"
-            ],
-            "expected": [
-              "pr_checks"
-            ]
           }
         ],
         "byKind": {
           "paraphrase": {
             "total": 12,
-            "top1": 0.9167,
+            "top1": 0.8333,
             "top3": 1,
-            "mrr": 0.9444
+            "mrr": 0.9028
           },
           "sibling": {
             "total": 8,
-            "top1": 0.875,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.9375
+            "mrr": 1
           },
           "multilingual": {
             "total": 26,
@@ -1197,9 +1227,24 @@
         "mrr": 0.9823,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 218,
-        "maxSearchTokens": 346,
+        "avgSearchTokens": 219,
+        "maxSearchTokens": 308,
         "misses": [
+          {
+            "id": "paraphrase-pl-where-phrase",
+            "lang": "pl",
+            "kind": "paraphrase",
+            "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+            "rank": 2,
+            "predicted": [
+              "fs_edit",
+              "fs_grep",
+              "fs_read"
+            ],
+            "expected": [
+              "fs_grep"
+            ]
+          },
           {
             "id": "paraphrase-pl-db-tables",
             "lang": "pl",
@@ -1214,35 +1259,20 @@
             "expected": [
               "db_schema"
             ]
-          },
-          {
-            "id": "sibling-pr-checks-vs-status",
-            "lang": "pl",
-            "kind": "sibling",
-            "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-            "rank": 2,
-            "predicted": [
-              "pr_prepare",
-              "pr_checks",
-              "pr_status"
-            ],
-            "expected": [
-              "pr_checks"
-            ]
           }
         ],
         "byKind": {
           "paraphrase": {
             "total": 12,
-            "top1": 0.9167,
+            "top1": 0.8333,
             "top3": 1,
-            "mrr": 0.9444
+            "mrr": 0.9028
           },
           "sibling": {
             "total": 8,
-            "top1": 0.875,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.9375
+            "mrr": 1
           },
           "multilingual": {
             "total": 26,
