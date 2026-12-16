@@ -38,7 +38,10 @@ type GalleryData = {
   viewport: { width: number; height: number; deviceScaleFactor: number }
   themes: string[]
   routes: string[]
+  newViewTheme: string
+  newViewRoutes: string[]
   shots: GalleryShot[]
+  newViews: GalleryShot[]
 }
 
 /* One lazy JSON slice per site language. Vite emits one small chunk per
@@ -86,6 +89,7 @@ export function ConsoleGallery({ copy }: Props) {
   const { lang, t } = useI18n()
   const [data, setData] = useState<GalleryData | null>(null)
   const [failed, setFailed] = useState(false)
+  const [failedNew, setFailedNew] = useState<Record<string, boolean>>({})
   const [loadFailed, setLoadFailed] = useState(false)
   const [theme, setTheme] = useState('phosphor')
   const [route, setRoute] = useState('overview')
@@ -94,12 +98,20 @@ export function ConsoleGallery({ copy }: Props) {
     let alive = true
     setData(null)
     setFailed(false)
+    setFailedNew({})
     setLoadFailed(false)
     loaders[lang]()
       .then((module) => {
         if (!alive) return
         const slice = module.default as unknown as GalleryData
-        if (!slice || slice.lang !== lang || !Array.isArray(slice.shots) || slice.shots.length === 0) {
+        if (
+          !slice ||
+          slice.lang !== lang ||
+          !Array.isArray(slice.shots) ||
+          slice.shots.length === 0 ||
+          !Array.isArray(slice.newViews) ||
+          slice.newViews.length === 0
+        ) {
           setLoadFailed(true)
           return
         }
@@ -165,6 +177,7 @@ export function ConsoleGallery({ copy }: Props) {
 
   const themes = activeData.themes
   const routes = activeData.routes
+  const newViews = activeData.newViews.filter((item) => item.lang === lang)
   const themeName = copy.themeNames[theme as keyof typeof copy.themeNames] ?? theme
   const routeName = copy.routeNames[route as keyof typeof copy.routeNames] ?? route
   const captureLang = shot.lang.toUpperCase()
@@ -309,6 +322,79 @@ export function ConsoleGallery({ copy }: Props) {
           </figcaption>
         </figure>
       </div>
+
+      <section
+        aria-labelledby="console-gallery-new-views-title"
+        className="min-w-0 border-t border-line pt-6 lg:col-span-12"
+        data-gallery-new-views=""
+      >
+        <h3
+          id="console-gallery-new-views-title"
+          className="t-mono text-[13px] tracking-[0.14em] uppercase text-faint"
+        >
+          {copy.newViewsGroup}
+        </h3>
+        <div className="mt-4 grid min-w-0 gap-6 sm:grid-cols-2">
+          {newViews.map((item) => {
+            const largeNew = item.files['1280'] ?? item.files[String(item.widths[item.widths.length - 1])]
+            const srcSetNew = item.widths
+              .map((width) => `${item.files[String(width)]} ${width}w`)
+              .filter((entry) => !entry.startsWith('undefined '))
+              .join(', ')
+            const routeName = copy.routeNames[item.route as keyof typeof copy.routeNames] ?? item.route
+            const description =
+              copy.newViewDescriptions[item.route as keyof typeof copy.newViewDescriptions] ?? ''
+            return (
+              <figure
+                key={item.id}
+                className="min-w-0"
+                data-new-view={item.route}
+                data-shot={item.id}
+                data-theme={item.theme}
+                data-version={item.version}
+                data-capture-lang={item.lang}
+              >
+                <div
+                  className="overflow-hidden rounded-card-sm bg-page ring-1 ring-inset ring-line-strong"
+                  style={{ aspectRatio: `${item.width} / ${item.height}` }}
+                >
+                  {failedNew[item.id] ? (
+                    <div
+                      role="img"
+                      aria-label={`${item.alt} ${t.ui.screenshotFailed}`}
+                      className="grid h-full w-full place-items-center px-6 text-center t-mono text-faint"
+                    >
+                      <span>
+                        {t.ui.screenshotNotLoaded}
+                        <br />
+                        {item.width} × {item.height}
+                      </span>
+                    </div>
+                  ) : (
+                    <img
+                      data-gallery-image=""
+                      src={largeNew}
+                      srcSet={srcSetNew}
+                      sizes="(min-width: 640px) 420px, calc(100vw - 48px)"
+                      alt={item.alt}
+                      width={item.width}
+                      height={item.height}
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => setFailedNew((previous) => ({ ...previous, [item.id]: true }))}
+                      className="block h-full w-full object-cover"
+                    />
+                  )}
+                </div>
+                <figcaption className="mt-3">
+                  <p className="t-body-sm font-medium text-fg">{routeName}</p>
+                  <p className="mt-1 break-words t-body-sm text-muted">{description}</p>
+                </figcaption>
+              </figure>
+            )
+          })}
+        </div>
+      </section>
     </div>
   )
 }

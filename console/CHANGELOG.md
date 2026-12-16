@@ -5,6 +5,34 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Console gallery adds the two new views in six languages
+
+The `#console` gallery now shows the two new console routes as a **New views**
+group with two 16:10 tiles per site language: `?view=quality` (tool search
+quality: first-run chart, measurement sets `control4`–`control9`, tuning sets
+`control1`–`control3`) and `?view=learning` (usage learning: 20% → 90%
+simulation, before/after per control set and live `/api/usage-learning` data).
+`scripts/capture-console-gallery.mjs` captured both routes in all six languages
+(`en`, `pl`, `de`, `es`, `fr`, `uk`) in the default phosphor theme at 1440×900
+with `deviceScaleFactor: 2`, validated the localized navigation, route heading
+and table headers, and seeded a small temporary `usage-learning.json` so the
+live section shows data instead of the empty state. That adds 12 captures and
+24 WebP files at 640 and 1280 (156 captures and 312 WebP files in total). The
+canonical manifest `src/console-gallery.generated.json` and every lazy
+`src/console-gallery-data/gallery-<lang>.json` slice carry the new `newViews`,
+`newViewRoutes` and `newViewTheme` fields; `ConsoleGallery` renders the group
+from the current language slice only, with lazy images, `srcset` and localized
+titles, descriptions and alt text — no fallback to Polish. All six copy blocks
+in `src/i18n/copy/lazy-*.ts` add `newViewsGroup`, `routeNames.quality`,
+`routeNames.learning` and `newViewDescriptions` and update the capture count.
+`scripts/check-images.mjs` and `scripts/check-budget.mjs` now expect 24 theme
+shots plus 2 new views per language (52 lazy files); the 1.8 MB per-language
+lazy budget stays unchanged. A new `console/tests/site-gallery-data.test.ts`
+(part of `npm test`) checks the manifest, six slices, WebP checksums and all
+six localized copy blocks. Proof captures for the console routes themselves
+remain `console/docs/proof/quality-{pl,en}-1440.png` and
+`console/docs/proof/learning-route-{pl,en}-1440.png`. Version stays 0.1.72.
+
 ### Product page accuracy section adds control9 (six frozen sets)
 
 The `#accuracy` section now shows the first runs of six frozen measurement sets: control4 0.433 (26/60), control5 0.571 (36/63), control6 0.733 (44/60), control7 0.933 (56/60), control8 0.917 (55/60) and control9 0.900 (54/60). Control9 is the support-chat shorthand and runbook FAQ set (60 queries: 10 each EN, DE, ES, FR, UK, PL; 19 typo or missing-diacritic forms; 6 no-tool): 6 of 6 no-tool requests were handled correctly. The chart, table and all six language copies now show six sets and 363 total queries; the gain is from control4 to control9 (+0.467). Only first runs are shown, so control8 stays at its first-run 0.917 even though its after-fix rerun is 1.000. `scripts/check-facts.mjs` validates control9 against `console/docs/agent-ux.md`, `console/docs/proof-agent-ux/eval.md`, `console/docs/proof-agent-ux/control.json` and the frozen query file, and regenerates `src/accuracy-data.ts`; `console/tests/site-accuracy-data.test.ts` guards the values and the six language copies. Proof captures refreshed: `console/docs/proof/accuracy-{pl,en}-{1440,390}.png`. Version stays 0.1.72.

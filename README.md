@@ -70,7 +70,10 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   client once, starts `console/server.ts` locally in demo mode, signs in once and
   captures all 8 themes × 3 routes (Przegląd, Koszty, Dziennik) at 1440×900 with
   `deviceScaleFactor: 2` in all six console languages (`pl`, `en`, `de`, `es`,
-  `fr`, `uk`): 144 captures and 288 WebP files at 640 and 1280. Each shot checks
+  `fr`, `uk`), plus the two new console views (`quality` and `learning`) in the
+  default phosphor theme and all six languages: 156 captures and 312 WebP files
+  at 640 and 1280. The learning captures use a small temporary
+  `usage-learning.json` seed so the live section is visible. Each shot checks
   that the rendered console really uses that language: the `html lang`, the
   localized navigation, route heading and table headers must match the console
   locale catalogue. A missing language catalogue, a missing translation or a
@@ -79,31 +82,37 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `public/images/gallery/<sha256-prefix>/<lang>-<theme>-<route>-<width>.webp`,
   the canonical manifest `src/console-gallery.generated.json` (every entry has
   `lang`, `theme`, `route`, source SHA-256, 640/1280 sizes and `alt` in its own
-  language) and one lazy slice per language
+  language; the 12 new views live in `newViews` beside the 144 theme shots) and
+  one lazy slice per language
   `src/console-gallery-data/gallery-<lang>.json`. `ConsoleGallery` imports only
   the slice for the current site language; there is no language switch in the
   gallery and no fallback to another language. Only the selected theme and
   route image for that language is mounted, inside one fixed 16:10 frame, with
-  `loading="lazy"`; the caption is an `aria-live` region. Its six language
-  labels and caption templates live in `console.gallery` of
-  `src/i18n/copy/lazy-*.ts`.
+  `loading="lazy"`; the caption is an `aria-live` region. Below it, a **New
+  views** group shows the two new views for the current language as lazy 16:10
+  tiles with localized titles and descriptions and 640/1280 `srcset`. Its six
+  language labels, descriptions and caption templates live in
+  `console.gallery` of `src/i18n/copy/lazy-*.ts`.
 - `scripts/check-images.mjs` runs at the end of `bun run build` and in
   `.github/workflows/site-images.yml`: it reads every `/images/...` literal in
   `dist`, every `file:` in `src/content.ts`, the canonical
   `src/console-gallery.generated.json` and each
   `src/console-gallery-data/gallery-*.json` slice, then fails when a language,
-  slice, file, checksum, size, capture pair or localized alt text is missing or
-  disagrees with the build. A missing figure or language cannot reach a reader.
+  slice, file, checksum, size, capture pair, new view or localized alt text is
+  missing or disagrees with the build. A missing figure or language cannot
+  reach a reader. `console/tests/site-gallery-data.test.ts` checks the manifest,
+  the six slices, the 312 WebP checksums and all six gallery copy blocks.
 - `scripts/check-budget.mjs` measures the gallery as one page actually loads it,
   not as the whole six-language catalogue. For each language it reports: the
   initial gallery payload (selected 1280px image for the default theme and view
   plus the `Console-*.js` chunk and that language's `gallery-<lang>-*.js`
   slice; image bytes plus gzip JS, limit 150 kB); the largest 1280px image a
-  theme switch can request (limit 250 kB); and the lazy set of 24 shots × 2
-  widths (48 files per language; the original 1.8 MB limit, kept per language).
-  One page loads only its own language slice and selected image; the other five
-  languages and the 288-file catalogue are never charged to that page, and the
-  total catalogue is printed only as information.
+  theme switch can request (limit 250 kB); and the lazy set of 26 shots × 2
+  widths (52 files per language: 24 theme shots plus the 2 new views; the
+  original 1.8 MB limit, kept per language). One page loads only its own
+  language slice and selected image; the other five languages and the 312-file
+  catalogue are never charged to that page, and the total catalogue is printed
+  only as information.
 - Version drift: `bun run check:repo` compares `src/facts.ts` and
   `src/product.ts` with `console/package.json` and the registry, prints what
   moved and exits 0. `.github/workflows/site-version.yml` runs it on every push

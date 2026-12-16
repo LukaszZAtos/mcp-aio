@@ -515,7 +515,8 @@ export const lazyEs: LazyCopy = {
     gallery: {
       themesGroup: 'Elige un tema de consola',
       routesGroup: 'Elige una ruta de consola',
-      countLabel: '8 temas × 3 rutas = 24 capturas de la consola local',
+      countLabel: '8 temas × 3 rutas = 24 capturas, más 2 vistas nuevas de la consola local',
+      newViewsGroup: 'Nuevas vistas',
       meta: {
         theme: 'Tema',
         route: 'Ruta',
@@ -536,6 +537,12 @@ export const lazyEs: LazyCopy = {
         overview: 'Resumen',
         costs: 'Costes',
         audit: 'Registro',
+        quality: 'Calidad de la búsqueda de herramientas',
+        learning: 'Aprendizaje por uso',
+      },
+      newViewDescriptions: {
+        quality: 'Primeras ejecuciones en conjuntos congelados, el gráfico de precisión y los conjuntos de ajuste en una vista.',
+        learning: 'La simulación 20 % → 90 %, antes y después por conjunto y datos en vivo del servidor.',
       },
       routeAlt: {
         overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',

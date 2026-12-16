@@ -18,8 +18,9 @@
   - gallery start payload for one page: the selected 1280px image for the default
     theme and view plus the Console chunk and that language's manifest slice: 150 kB
   - gallery theme switch: the largest 1280px image a switch can request: 250 kB
-  - gallery lazy set for one language: its 24 shots x 2 widths (48 files): 1.8 MB
-    (the old 1.8 MB limit, now per language; the 288-file six-language catalogue
+  - gallery lazy set for one language: its 26 shots x 2 widths (52 files: 24
+    theme shots plus the 2 new views): 1.8 MB
+    (the old 1.8 MB limit, now per language; the 312-file six-language catalogue
     is never loaded by one page and is not charged to one page)
 
   Chunks created by `import()` for a below-the-fold section (McpApps, Connect),
@@ -155,19 +156,23 @@ for (const [name, size] of images.sort((a, b) => b[1] - a[1]).slice(0, 4)) conso
 console.log(`check-budget: ${pageImages.length} page images, ${kb(pageImageBytes)} kB of ${IMAGES_KB} kB`)
 console.log(`check-budget: ${galleryImages.length} lazy gallery images across ${ALL_LANGS.length} languages, ${kb(galleryImageBytes)} kB total catalogue (never loaded by one page)`)
 
+const manifestNewViews = Array.isArray(galleryManifest.newViews) ? galleryManifest.newViews : []
 const galleryByLang = {}
 for (const { code, label } of ALL_LANGS) {
   const shots = manifestShots.filter((shot) => shot.lang === code)
-  const lazyFiles = shots.flatMap((shot) => [shot.files?.['640'], shot.files?.['1280']]).filter(Boolean)
+  const newViews = manifestNewViews.filter((shot) => shot.lang === code)
+  const lazyFiles = [...shots, ...newViews]
+    .flatMap((shot) => [shot.files?.['640'], shot.files?.['1280']])
+    .filter(Boolean)
   const lazyBytes = lazyFiles.reduce((sum, file) => sum + (imageBytesByName.get(file.replace(/^\//, '')) ?? 0), 0)
   const defaultShot = shots.find((shot) => shot.theme === 'phosphor' && shot.route === 'overview') ?? shots[0]
   const startImageBytes = defaultShot?.outputs?.['1280']?.bytes ?? 0
-  const maxSwitchBytes = shots.reduce((max, shot) => Math.max(max, shot.outputs?.['1280']?.bytes ?? 0), 0)
+  const maxSwitchBytes = [...shots, ...newViews].reduce((max, shot) => Math.max(max, shot.outputs?.['1280']?.bytes ?? 0), 0)
   const sliceChunks = gallerySliceChunks(code)
   const sliceJsBytes = sliceChunks.reduce((sum, [, size]) => sum + size, 0)
   /* Transfer bytes: WebP images are already compressed, JS chunks are gzip. */
   const startBytes = startImageBytes + consoleJsBytes + sliceJsBytes
-  galleryByLang[code] = { label, shots, lazyFiles, lazyBytes, startImageBytes, maxSwitchBytes, sliceChunks, sliceJsBytes, startBytes }
+  galleryByLang[code] = { label, shots, newViews, lazyFiles, lazyBytes, startImageBytes, maxSwitchBytes, sliceChunks, sliceJsBytes, startBytes }
 }
 
 console.log('check-budget: gallery payloads (per language; one page loads only its own language)')
@@ -204,6 +209,7 @@ if (pageImageBytes > IMAGES_KB * 1024) problems.push(`page images are ${kb(pageI
 for (const { code, label } of ALL_LANGS) {
   const g = galleryByLang[code]
   if (g.shots.length !== 24) problems.push(`${label} gallery manifest has ${g.shots.length} shots, expected 24`)
+  if (g.newViews.length !== 2) problems.push(`${label} gallery manifest has ${g.newViews.length} new views, expected 2`)
   if (g.sliceChunks.length !== 1) problems.push(`expected one gallery-${code}-*.js manifest chunk, found ${g.sliceChunks.length}`)
   for (const [name, size] of g.sliceChunks) {
     if (size > GALLERY_DATA_KB * 1024) problems.push(`${name} is ${kb(size)} kB gzip, over ${GALLERY_DATA_KB} kB`)
@@ -212,7 +218,7 @@ for (const { code, label } of ALL_LANGS) {
   if (g.startBytes > GALLERY_START_KB * 1024) problems.push(`${label} gallery start payload is ${kb(g.startBytes)} kB, over ${GALLERY_START_KB} kB`)
   if (g.maxSwitchBytes > IMAGE_KB * 1024) problems.push(`${label} gallery theme switch image is ${kb(g.maxSwitchBytes)} kB, over ${IMAGE_KB} kB`)
   if (g.lazyBytes > GALLERY_KB * 1024) problems.push(`${label} gallery lazy set is ${kb(g.lazyBytes)} kB, over ${GALLERY_KB} kB`)
-  if (g.lazyFiles.length !== 48) problems.push(`${label} gallery lazy set has ${g.lazyFiles.length} files, expected 48`)
+  if (g.lazyFiles.length !== 52) problems.push(`${label} gallery lazy set has ${g.lazyFiles.length} files, expected 52`)
 }
 
 if (problems.length) {

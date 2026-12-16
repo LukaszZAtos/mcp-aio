@@ -5,7 +5,11 @@
   loopback port in demo mode, signs in with a one-time token, and captures
   every combination of 8 themes and 3 routes in all six console languages
   (pl, en, de, es, fr, uk) at 1440x900 with deviceScaleFactor 2 (2880x1800
-  PNG). That is 144 captures and 288 WebP files at 640 and 1280 pixels.
+  PNG). It also captures the two new views (quality and learning) in the
+  default phosphor theme and all six languages. That is 156 captures and 312
+  WebP files at 640 and 1280 pixels. The temporary AGENT_ENV_HOME holds a
+  small usage-learning.json seed so the learning route shows its live server
+  section instead of the empty state.
 
   Every capture checks the rendered console DOM: the html lang, the localized
   navigation, route heading and table headers must match the console locale
@@ -49,6 +53,8 @@ const WEBP_QUALITY = 45
 
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
+const NEW_VIEW_ROUTES = ['quality', 'learning']
+const NEW_VIEW_THEME = 'phosphor'
 
 const THEME_NAMES = {
   pl: {
@@ -118,31 +124,43 @@ const ROUTE_ALT = {
     overview: 'widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP',
     costs: 'widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu',
     audit: 'widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem',
+    quality: 'widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów, tabelą zestawów pomiarowych i grupą tuningową',
+    learning: 'widok Nauki z użycia z symulacją wzrostu top-1, zestawieniem przed i po oraz żywymi danymi serwera',
   },
   en: {
     overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',
     costs: 'the Costs view with token budgets, the most expensive tools table and cost by profile',
     audit: 'the Audit log view with call filters and a table of tool calls with time, session and result',
+    quality: 'the Tool search quality view with the first-run chart, the measurement sets table and the tuning sets group',
+    learning: 'the Usage learning view with the top-1 growth simulation, the before-and-after table and live server data',
   },
   de: {
     overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',
     costs: 'die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil',
     audit: 'die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis',
+    quality: 'die Ansicht Qualität der Werkzeugsuche mit dem Diagramm der ersten Läufe, der Tabelle der Messsätze und der Tuning-Gruppe',
+    learning: 'die Ansicht Nutzungslernen mit der Top-1-Wachstumssimulation, der Vorher-Nachher-Tabelle und Live-Daten des Servers',
   },
   es: {
     overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',
     costs: 'la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil',
     audit: 'la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado',
+    quality: 'la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones, la tabla de conjuntos de medición y el grupo de ajuste',
+    learning: 'la vista Aprendizaje por uso con la simulación de crecimiento de top-1, la tabla de antes y después y datos en vivo del servidor',
   },
   fr: {
     overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',
     costs: 'la vue Coûts avec les budgets de tokens, le tableau des outils les plus coûteux et le coût par profil',
     audit: 'la vue Journal avec les filtres d’appels et un tableau des appels d’outils avec heure, session et résultat',
+    quality: 'la vue Qualité de la recherche d’outils avec le graphique des premières exécutions, le tableau des jeux de mesure et le groupe de réglage',
+    learning: 'la vue Apprentissage par l’usage avec la simulation de croissance du top-1, le tableau avant/après et les données en direct du serveur',
   },
   uk: {
     overview: 'вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP',
     costs: 'вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем',
     audit: 'вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом',
+    quality: 'вигляд «Якість пошуку інструментів» з графіком перших запусків, таблицею наборів вимірювання та групою налаштування',
+    learning: 'вигляд «Навчання з використання» з симуляцією зростання top-1, таблицею до і після та живими даними сервера',
   },
 }
 
@@ -159,7 +177,13 @@ const altText = (lang, theme, route, version) => {
   throw new Error(`No alt template for language ${lang}`)
 }
 
-const NAV_KEYS = ['navShort.overview', 'navShort.costs', 'navShort.audit']
+const NAV_KEYS = [
+  'navShort.overview',
+  'navShort.costs',
+  'navShort.audit',
+  'navShort.quality',
+  'navShort.learning',
+]
 const ROUTE_UI = {
   overview: {
     heading: 'tools.groups.title',
@@ -185,10 +209,31 @@ const ROUTE_UI = {
       'audit.table.result',
     ],
   },
+  quality: {
+    heading: 'quality.title',
+    columns: [
+      'quality.table.set',
+      'quality.table.queries',
+      'quality.table.firstTop1',
+      'quality.table.afterFix',
+    ],
+  },
+  learning: {
+    heading: 'learning.title',
+    columns: [
+      'learning.table.set',
+      'learning.table.role',
+      'learning.table.before',
+      'learning.table.after',
+      'learning.table.delta',
+    ],
+    liveTool: 'memory_get',
+  },
 }
 const UI_CATALOG_KEYS = [
   ...NAV_KEYS,
   ...Object.values(ROUTE_UI).flatMap((route) => [route.heading, ...route.columns]),
+  'learning.live.loading',
 ]
 const THEME_NAME_KEYS = THEMES.map((id) => `theme.${id}.name`)
 const REQUIRED_CATALOG_KEYS = [...UI_CATALOG_KEYS, ...THEME_NAME_KEYS]
@@ -319,6 +364,35 @@ async function main() {
   const token = `gallery-${Math.random().toString(36).slice(2, 10)}`
   const home = join(tmpdir(), `console-gallery-${Date.now()}`)
   await mkdir(home, { recursive: true })
+  /* Seed a small local usage-learning state in the temporary home so the
+     learning view shows its live server section in the captures. The file is
+     removed with the temporary home after the run. */
+  const seedAt = new Date()
+  const seedIso = seedAt.toISOString()
+  const seedOlder = new Date(seedAt.getTime() - 4 * 60_000).toISOString()
+  const seedLater = new Date(seedAt.getTime() - 2 * 60_000).toISOString()
+  const usageSeed = {
+    version: 1,
+    updatedAt: seedIso,
+    config: { rankingWeight: 0.15, decayHalfLifeMs: 7 * 24 * 3600_000, ttlMs: 30 * 24 * 3600_000, pinLimit: 5 },
+    tools: {
+      tool_search: { tool: 'tool_search', calls: 12, errors: 0, resultTokens: 5736, lastUsed: seedIso, usageWeight: 12, selectedWeight: 0, rejectedWeight: 0, weightUpdatedAt: seedIso },
+      memory_get: { tool: 'memory_get', calls: 8, errors: 1, resultTokens: 1200, lastUsed: seedLater, usageWeight: 8, selectedWeight: 6, rejectedWeight: 0, weightUpdatedAt: seedLater },
+      task_list: { tool: 'task_list', calls: 5, errors: 0, resultTokens: 650, lastUsed: seedOlder, usageWeight: 5, selectedWeight: 4, rejectedWeight: 0, weightUpdatedAt: seedOlder },
+    },
+    queries: {
+      'none:search+tools': { classKey: 'none:search+tools', queries: 12, zeroResults: 2, top1: 7, top3: 9, later: 1, none: 4, lastSeen: seedIso, toolWeights: {} },
+    },
+    pending: [],
+    zeroQueries: [
+      { query: 'find something unknown', classKey: 'none:search+tools', ts: seedIso },
+      { query: 'schedule a meeting on mars', classKey: 'none:search+tools', ts: seedLater },
+    ],
+    recentQueries: [],
+    callsTotal: 25,
+    queriesTotal: 12,
+  }
+  await writeFile(join(home, 'usage-learning.json'), `${JSON.stringify(usageSeed, null, 2)}\n`)
   const port = await freePort()
   const base = `http://127.0.0.1:${port}`
 
@@ -357,7 +431,153 @@ async function main() {
 
     const capturedAt = new Date().toISOString()
     const shots = []
+    const newViews = []
     const pngOutputs = new Map()
+
+    async function selectTheme(catalog, theme) {
+      const themeLabel = catalog[`theme.${theme}.name`]
+      await page.locator('aside button[aria-haspopup="dialog"]').first().click()
+      const dialog = page.locator('[role="dialog"]')
+      await dialog.waitFor({ state: 'visible', timeout: 5000 })
+      const themeRadios = dialog.locator('[role="radiogroup"] button[role="radio"]:not([lang])')
+      const radioCount = await themeRadios.count()
+      let selectedTheme = false
+      for (let i = 0; i < radioCount; i++) {
+        const label = (await themeRadios.nth(i).locator('span').first().textContent())?.trim()
+        if (label === themeLabel) {
+          await themeRadios.nth(i).click()
+          selectedTheme = true
+          break
+        }
+      }
+      if (!selectedTheme) throw new Error(`theme option "${themeLabel}" is not in the console settings`)
+      await page.keyboard.press('Escape')
+      await page.waitForFunction((id) => document.documentElement.dataset.theme === id, theme, { timeout: 5000 })
+      const themeButtonText = await page.locator('aside button[aria-haspopup="dialog"]').first().textContent()
+      if (!themeButtonText?.includes(themeLabel)) {
+        throw new Error(`sidebar shows the wrong theme label: ${themeButtonText}`)
+      }
+    }
+
+    async function captureRoute(lang, catalog, theme, route, sink) {
+      const themeLabel = catalog[`theme.${theme}.name`]
+      const ui = ROUTE_UI[route]
+      const expectedHeading = catalog[ui.heading]
+      const expectedColumns = ui.columns.map((key) => catalog[key])
+      await page.locator(`[data-nav-id="${route}"]`).first().click()
+      await page.waitForFunction(
+        ({ id, language, heading, columns }) => {
+          if (document.documentElement.lang !== language) return false
+          if (!document.querySelector(`[data-nav-id="${id}"][aria-current="page"]`)) return false
+          const main = document.querySelector('main')
+          if (!main) return false
+          const text = main.textContent || ''
+          if (!text.includes(heading)) return false
+          const headers = [...document.querySelectorAll('main table thead th')].map((el) => el.textContent || '')
+          if (!columns.every((column) => headers.some((header) => header.includes(column)))) return false
+          return [...document.querySelectorAll('main table tbody tr')].some((row) => row.querySelectorAll('td').length > 0)
+        },
+        { id: route, language: lang, heading: expectedHeading, columns: expectedColumns },
+        { timeout: 30_000 },
+      )
+      if (ui.liveTool) {
+        await page.waitForFunction(
+          ({ tool, loading }) => {
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            return text.includes(tool) && !text.includes(loading)
+          },
+          { tool: ui.liveTool, loading: catalog['learning.live.loading'] },
+          { timeout: 30_000 },
+        )
+      }
+      await page.waitForTimeout(350)
+      await page.evaluate(() => document.fonts.ready)
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      })
+      await page.mouse.move(VIEWPORT.width - 20, 20)
+
+      const info = await page.evaluate(() => {
+        const main = document.querySelector('main')
+        const headers = [...document.querySelectorAll('main table thead th')].map((el) => (el.textContent || '').trim())
+        return {
+          lang: document.documentElement.lang,
+          theme: document.documentElement.dataset.theme,
+          themeButton: document.querySelector('aside button[aria-haspopup="dialog"]')?.textContent?.trim() ?? '',
+          authVisible: Boolean(document.querySelector('#auth-credential')),
+          view: new URL(location.href).searchParams.get('view'),
+          text: main?.textContent ?? '',
+          visibleText: main?.innerText ?? '',
+          headers,
+        }
+      })
+      if (info.lang !== lang) throw new Error(`${lang}/${theme}/${route}: console language is ${info.lang}`)
+      if (info.theme !== theme) throw new Error(`${lang}/${theme}/${route}: console theme is ${info.theme}`)
+      if (!info.themeButton.includes(themeLabel)) {
+        throw new Error(`${lang}/${theme}/${route}: sidebar theme label is "${info.themeButton}", expected "${themeLabel}"`)
+      }
+      if (info.authVisible) throw new Error(`${lang}/${theme}/${route}: capture landed on the login screen`)
+      if (route !== 'overview' && info.view !== route) throw new Error(`${lang}/${theme}/${route}: url view is ${info.view}`)
+      if (!info.text.includes(expectedHeading)) {
+        throw new Error(`${lang}/${theme}/${route}: rendered page lacks "${expectedHeading}"`)
+      }
+      for (const column of expectedColumns) {
+        if (!info.headers.some((header) => header.includes(column))) {
+          throw new Error(`${lang}/${theme}/${route}: rendered table lacks "${column}"`)
+        }
+      }
+      if (lang !== 'pl' && /[ąćęłńśźż]/i.test(info.visibleText)) {
+        throw new Error(`${lang}/${theme}/${route}: rendered page contains Polish text`)
+      }
+
+      const png = await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' })
+      const meta = await sharp(png).metadata()
+      if (meta.width !== 2880 || meta.height !== 1800) {
+        throw new Error(`${lang}/${theme}/${route}: screenshot is ${meta.width}x${meta.height}, expected 2880x1800`)
+      }
+      const hash = sha256(png)
+      const folder = hash.slice(0, 12)
+      const files = {}
+      const outputs = {}
+      for (const width of WIDTHS) {
+        const converted = await sharp(png)
+          .resize({ width, withoutEnlargement: true })
+          .webp({ quality: WEBP_QUALITY, effort: 6, smartSubsample: true })
+          .toBuffer({ resolveWithObject: true })
+        const file = `${lang}-${theme}-${route}-${width}.webp`
+        files[width] = `/images/gallery/${folder}/${file}`
+        outputs[width] = {
+          file,
+          bytes: converted.data.length,
+          sha256: sha256(converted.data),
+          width: converted.info.width,
+          height: converted.info.height,
+        }
+        pngOutputs.set(files[width].slice(1), converted.data)
+      }
+
+      sink.push({
+        id: `${lang}-${theme}-${route}`,
+        lang,
+        theme,
+        route,
+        version,
+        width: 2880,
+        height: 1800,
+        widths: WIDTHS,
+        folder,
+        files,
+        outputs,
+        sha256: hash,
+        capturedAt,
+        heading: expectedHeading,
+        alt: altText(lang, theme, route, version),
+      })
+      console.log(
+        `capture-console-gallery: ${lang}/${theme}/${route} — ${WIDTHS.map((w) => `${w}w ${Math.round(outputs[w].bytes / 1024)} kB`).join(', ')}`,
+      )
+    }
 
     for (const lang of LANGS) {
       const catalog = catalogs[lang]
@@ -398,152 +618,40 @@ async function main() {
 
       const langStart = shots.length
       for (const theme of THEMES) {
-        const themeLabel = catalog[`theme.${theme}.name`]
-        await page.locator('aside button[aria-haspopup="dialog"]').first().click()
-        const dialog = page.locator('[role="dialog"]')
-        await dialog.waitFor({ state: 'visible', timeout: 5000 })
-        const themeRadios = dialog.locator('[role="radiogroup"] button[role="radio"]:not([lang])')
-        const radioCount = await themeRadios.count()
-        let selectedTheme = false
-        for (let i = 0; i < radioCount; i++) {
-          const label = (await themeRadios.nth(i).locator('span').first().textContent())?.trim()
-          if (label === themeLabel) {
-            await themeRadios.nth(i).click()
-            selectedTheme = true
-            break
-          }
-        }
-        if (!selectedTheme) throw new Error(`${lang}/${theme}: theme option "${themeLabel}" is not in the console settings`)
-        await page.keyboard.press('Escape')
-        await page.waitForFunction((id) => document.documentElement.dataset.theme === id, theme, { timeout: 5000 })
-        const themeButtonText = await page.locator('aside button[aria-haspopup="dialog"]').first().textContent()
-        if (!themeButtonText?.includes(themeLabel)) {
-          throw new Error(`${lang}/${theme}: sidebar shows the wrong theme label: ${themeButtonText}`)
-        }
-
-        for (const route of ROUTES) {
-          const ui = ROUTE_UI[route]
-          const expectedHeading = catalog[ui.heading]
-          const expectedColumns = ui.columns.map((key) => catalog[key])
-          await page.locator(`[data-nav-id="${route}"]`).first().click()
-          await page.waitForFunction(
-            ({ id, language, heading, columns }) => {
-              if (document.documentElement.lang !== language) return false
-              if (!document.querySelector(`[data-nav-id="${id}"][aria-current="page"]`)) return false
-              const main = document.querySelector('main')
-              if (!main) return false
-              const text = main.textContent || ''
-              if (!text.includes(heading)) return false
-              const headers = [...document.querySelectorAll('main table thead th')].map((el) => el.textContent || '')
-              if (!columns.every((column) => headers.some((header) => header.includes(column)))) return false
-              return [...document.querySelectorAll('main table tbody tr')].some((row) => row.querySelectorAll('td').length > 0)
-            },
-            { id: route, language: lang, heading: expectedHeading, columns: expectedColumns },
-            { timeout: 30_000 },
-          )
-          await page.waitForTimeout(350)
-          await page.evaluate(() => document.fonts.ready)
-          await page.evaluate(() => {
-            if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-          })
-          await page.mouse.move(VIEWPORT.width - 20, 20)
-
-          const info = await page.evaluate(() => {
-            const main = document.querySelector('main')
-            const headers = [...document.querySelectorAll('main table thead th')].map((el) => (el.textContent || '').trim())
-            return {
-              lang: document.documentElement.lang,
-              theme: document.documentElement.dataset.theme,
-              themeButton: document.querySelector('aside button[aria-haspopup="dialog"]')?.textContent?.trim() ?? '',
-              authVisible: Boolean(document.querySelector('#auth-credential')),
-              view: new URL(location.href).searchParams.get('view'),
-              text: main?.textContent ?? '',
-              visibleText: main?.innerText ?? '',
-              headers,
-            }
-          })
-          if (info.lang !== lang) throw new Error(`${lang}/${theme}/${route}: console language is ${info.lang}`)
-          if (info.theme !== theme) throw new Error(`${lang}/${theme}/${route}: console theme is ${info.theme}`)
-          if (!info.themeButton.includes(themeLabel)) {
-            throw new Error(`${lang}/${theme}/${route}: sidebar theme label is "${info.themeButton}", expected "${themeLabel}"`)
-          }
-          if (info.authVisible) throw new Error(`${lang}/${theme}/${route}: capture landed on the login screen`)
-          if (route !== 'overview' && info.view !== route) throw new Error(`${lang}/${theme}/${route}: url view is ${info.view}`)
-          if (!info.text.includes(expectedHeading)) {
-            throw new Error(`${lang}/${theme}/${route}: rendered page lacks "${expectedHeading}"`)
-          }
-          for (const column of expectedColumns) {
-            if (!info.headers.some((header) => header.includes(column))) {
-              throw new Error(`${lang}/${theme}/${route}: rendered table lacks "${column}"`)
-            }
-          }
-          if (lang !== 'pl' && /[ąćęłńśźż]/i.test(info.visibleText)) {
-            throw new Error(`${lang}/${theme}/${route}: rendered page contains Polish text`)
-          }
-
-          const png = await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' })
-          const meta = await sharp(png).metadata()
-          if (meta.width !== 2880 || meta.height !== 1800) {
-            throw new Error(`${lang}/${theme}/${route}: screenshot is ${meta.width}x${meta.height}, expected 2880x1800`)
-          }
-          const hash = sha256(png)
-          const folder = hash.slice(0, 12)
-          const files = {}
-          const outputs = {}
-          for (const width of WIDTHS) {
-            const converted = await sharp(png)
-              .resize({ width, withoutEnlargement: true })
-              .webp({ quality: WEBP_QUALITY, effort: 6, smartSubsample: true })
-              .toBuffer({ resolveWithObject: true })
-            const file = `${lang}-${theme}-${route}-${width}.webp`
-            files[width] = `/images/gallery/${folder}/${file}`
-            outputs[width] = {
-              file,
-              bytes: converted.data.length,
-              sha256: sha256(converted.data),
-              width: converted.info.width,
-              height: converted.info.height,
-            }
-            pngOutputs.set(files[width].slice(1), converted.data)
-          }
-
-          shots.push({
-            id: `${lang}-${theme}-${route}`,
-            lang,
-            theme,
-            route,
-            version,
-            width: 2880,
-            height: 1800,
-            widths: WIDTHS,
-            folder,
-            files,
-            outputs,
-            sha256: hash,
-            capturedAt,
-            heading: expectedHeading,
-            alt: altText(lang, theme, route, version),
-          })
-          console.log(
-            `capture-console-gallery: ${lang}/${theme}/${route} — ${WIDTHS.map((w) => `${w}w ${Math.round(outputs[w].bytes / 1024)} kB`).join(', ')}`,
-          )
-        }
+        await selectTheme(catalog, theme)
+        for (const route of ROUTES) await captureRoute(lang, catalog, theme, route, shots)
       }
       const langCount = shots.length - langStart
       if (langCount !== THEMES.length * ROUTES.length) {
         throw new Error(`${lang}: captured ${langCount} shots, expected ${THEMES.length * ROUTES.length}`)
       }
-      console.log(`capture-console-gallery: ${lang.toUpperCase()} done (${langCount} shots)`)
+
+      await selectTheme(catalog, NEW_VIEW_THEME)
+      const newViewStart = newViews.length
+      for (const route of NEW_VIEW_ROUTES) await captureRoute(lang, catalog, NEW_VIEW_THEME, route, newViews)
+      const newViewCount = newViews.length - newViewStart
+      if (newViewCount !== NEW_VIEW_ROUTES.length) {
+        throw new Error(`${lang}: captured ${newViewCount} new views, expected ${NEW_VIEW_ROUTES.length}`)
+      }
+      console.log(
+        `capture-console-gallery: ${lang.toUpperCase()} done (${langCount} theme shots + ${newViewCount} new views)`,
+      )
     }
 
     if (errors.length) throw new Error(`console page errors during capture:\n${errors.join('\n')}`)
     const expectedTotal = LANGS.length * THEMES.length * ROUTES.length
     if (shots.length !== expectedTotal) throw new Error(`captured ${shots.length} shots, expected ${expectedTotal}`)
-    const unique = new Set(shots.map((shot) => shot.sha256))
-    if (unique.size !== shots.length) throw new Error('two gallery shots produced identical pixels')
+    const expectedNewViews = LANGS.length * NEW_VIEW_ROUTES.length
+    if (newViews.length !== expectedNewViews) {
+      throw new Error(`captured ${newViews.length} new views, expected ${expectedNewViews}`)
+    }
+    const unique = new Set([...shots, ...newViews].map((shot) => shot.sha256))
+    if (unique.size !== shots.length + newViews.length) throw new Error('two gallery shots produced identical pixels')
     for (const lang of LANGS) {
       const forLang = shots.filter((shot) => shot.lang === lang)
       if (forLang.length !== THEMES.length * ROUTES.length) throw new Error(`${lang}: missing shots before write`)
+      const newForLang = newViews.filter((shot) => shot.lang === lang)
+      if (newForLang.length !== NEW_VIEW_ROUTES.length) throw new Error(`${lang}: missing new views before write`)
     }
 
     await rm(PUBLIC_GALLERY, { recursive: true, force: true })
@@ -561,7 +669,10 @@ async function main() {
       viewport: { ...VIEWPORT, deviceScaleFactor: DEVICE_SCALE },
       themes: THEMES,
       routes: ROUTES,
+      newViewTheme: NEW_VIEW_THEME,
+      newViewRoutes: NEW_VIEW_ROUTES,
       shots,
+      newViews,
     }
     await writeFile(MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`)
 
@@ -576,7 +687,10 @@ async function main() {
         viewport: manifest.viewport,
         themes: THEMES,
         routes: ROUTES,
+        newViewTheme: NEW_VIEW_THEME,
+        newViewRoutes: NEW_VIEW_ROUTES,
         shots: shots.filter((shot) => shot.lang === lang),
+        newViews: newViews.filter((shot) => shot.lang === lang),
       }
       await writeFile(join(LANGUAGE_DATA_DIR, `gallery-${lang}.json`), `${JSON.stringify(slice, null, 2)}\n`)
     }
@@ -585,7 +699,7 @@ async function main() {
     const langBytes = {}
     for (const lang of LANGS) {
       let bytes = 0
-      for (const shot of shots.filter((item) => item.lang === lang)) {
+      for (const shot of [...shots, ...newViews].filter((item) => item.lang === lang)) {
         for (const width of WIDTHS) bytes += shot.outputs[String(width)].bytes
       }
       langBytes[lang] = bytes
@@ -600,7 +714,7 @@ async function main() {
     }
     if (writtenBytes !== totalBytes) throw new Error(`wrote ${writtenBytes} bytes, expected ${totalBytes}`)
     console.log(
-      `capture-console-gallery: wrote ${shots.length} shots, ${WIDTHS.length * shots.length} WebP files (${Math.round(totalBytes / 1024)} kB) and ${MANIFEST_FILE.replace(`${ROOT}/`, '')}`,
+      `capture-console-gallery: wrote ${shots.length} theme shots + ${newViews.length} new views, ${WIDTHS.length * (shots.length + newViews.length)} WebP files (${Math.round(totalBytes / 1024)} kB) and ${MANIFEST_FILE.replace(`${ROOT}/`, '')}`,
     )
     console.log(
       `capture-console-gallery: per language kB — ${LANGS.map((lang) => `${lang.toUpperCase()} ${Math.round(langBytes[lang] / 1024)}`).join(', ')}`,
