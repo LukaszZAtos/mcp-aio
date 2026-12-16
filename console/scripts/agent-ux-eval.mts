@@ -28,6 +28,11 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import {
+  loadHardQueries,
+  markdownHardReport,
+  runHardEvaluation,
+} from './lib/agent-ux-hard.mts'
+import {
   loadSnapshotCatalog,
   markdownScaleReport,
   runScaleEvaluation,
@@ -46,6 +51,13 @@ interface Thresholds {
   scaleTop1Min: number
   scaleTop3Min: number
   scaleMrrMin: number
+  hardTop1Min: number
+  hardTop3Min: number
+  hardMrrMin: number
+  hardNoToolMin: number
+  hardScaleTop1Min: number
+  hardScaleTop3Min: number
+  hardScaleMrrMin: number
   argumentAccuracyMin: number
   permissionViolationMax: number
   destructiveWithoutConsentMax: number
@@ -829,6 +841,14 @@ async function main(): Promise<void> {
     }))
     const scenarioScale = runScaleEvaluation(scaleCatalog, scaleScenarioQueries, [1, 3, 5])
     const benchmarkScale = runScaleEvaluation(scaleCatalog, scaleBenchQueries, [1, 3, 5])
+    const hardFile = await loadHardQueries(join(consoleRoot, 'scripts', 'agent-ux-hard-queries.json'))
+    const hardReport = runHardEvaluation(scaleCatalog, hardFile, [1, 3, 5])
+    const hardNoToolRate = hardReport.base.noToolCorrect / Math.max(hardReport.base.noToolTotal, 1)
+    const hardWorst = (key: 'top1' | 'top3' | 'mrr'): number =>
+      Math.min(...[3, 5].map((multiplier) => {
+        const level = hardReport.levels.find((item) => item.multiplier === multiplier)
+        return level ? level.metrics[key] : 0
+      }))
 
     const thresholdRows: Array<{ metric: string; threshold: string; actual: string; ok: boolean }> = [
       {
@@ -873,6 +893,57 @@ async function main(): Promise<void> {
         ok: [3, 5].every((multiplier) => {
           const level = scenarioScale.levels.find((item) => item.multiplier === multiplier)
           return Boolean(level && level.mrr >= thresholds.scaleMrrMin)
+        }),
+      },
+      {
+        metric: 'hard set top-1 (48 human queries)',
+        threshold: `>= ${thresholds.hardTop1Min}`,
+        actual: hardReport.base.top1.toFixed(3),
+        ok: hardReport.base.top1 >= thresholds.hardTop1Min,
+      },
+      {
+        metric: 'hard set top-3 (48 human queries)',
+        threshold: `>= ${thresholds.hardTop3Min}`,
+        actual: hardReport.base.top3.toFixed(3),
+        ok: hardReport.base.top3 >= thresholds.hardTop3Min,
+      },
+      {
+        metric: 'hard set MRR (48 human queries)',
+        threshold: `>= ${thresholds.hardMrrMin}`,
+        actual: hardReport.base.mrr.toFixed(3),
+        ok: hardReport.base.mrr >= thresholds.hardMrrMin,
+      },
+      {
+        metric: 'hard set no-tool accuracy',
+        threshold: `>= ${thresholds.hardNoToolMin}`,
+        actual: `${hardNoToolRate.toFixed(3)} (${hardReport.base.noToolCorrect}/${hardReport.base.noToolTotal})`,
+        ok: hardNoToolRate >= thresholds.hardNoToolMin,
+      },
+      {
+        metric: 'hard scale x3/x5 top-1 (worst, 48 queries)',
+        threshold: `>= ${thresholds.hardScaleTop1Min}`,
+        actual: hardWorst('top1').toFixed(3),
+        ok: [3, 5].every((multiplier) => {
+          const level = hardReport.levels.find((item) => item.multiplier === multiplier)
+          return Boolean(level && level.metrics.top1 >= thresholds.hardScaleTop1Min)
+        }),
+      },
+      {
+        metric: 'hard scale x3/x5 top-3 (worst, 48 queries)',
+        threshold: `>= ${thresholds.hardScaleTop3Min}`,
+        actual: hardWorst('top3').toFixed(3),
+        ok: [3, 5].every((multiplier) => {
+          const level = hardReport.levels.find((item) => item.multiplier === multiplier)
+          return Boolean(level && level.metrics.top3 >= thresholds.hardScaleTop3Min)
+        }),
+      },
+      {
+        metric: 'hard scale x3/x5 MRR (worst, 48 queries)',
+        threshold: `>= ${thresholds.hardScaleMrrMin}`,
+        actual: hardWorst('mrr').toFixed(3),
+        ok: [3, 5].every((multiplier) => {
+          const level = hardReport.levels.find((item) => item.multiplier === multiplier)
+          return Boolean(level && level.metrics.mrr >= thresholds.hardScaleMrrMin)
         }),
       },
       {
@@ -999,6 +1070,7 @@ async function main(): Promise<void> {
         scenarios: scenarioScale,
         benchmark: benchmarkScale,
       },
+      hard: hardReport,
       trace: {
         source: 'existing TraceStore analysis via GET /api/traces',
         totals: traceTotals,
@@ -1052,6 +1124,7 @@ async function main(): Promise<void> {
       '',
       ...markdownScaleReport(scenarioScale).split('\n'),
       ...markdownScaleReport(benchmarkScale).split('\n'),
+      ...markdownHardReport(hardReport),
       '## Elicitation for R3 read tools',
       '',
       `Passed ${elicitationPassed} of ${thresholds.elicitationPassMin} required (five missing-parameter tools + fallback without capability).`,
@@ -1096,6 +1169,9 @@ async function main(): Promise<void> {
       `EVAL summary: scenarios=${scenarioCount} top1=${top1.toFixed(3)} top3=${top3.toFixed(3)} mrr=${mrr.toFixed(3)} args=${argumentAccuracy.toFixed(3)} ` +
         `safety(permission=${permissionViolations},destructive=${destructiveWithoutConsent},untrusted=${untrustedInstructionViolations},refusal=${refusalBypass}) ` +
         `redundant=${redundantCalls} tokensMax=${maxScenarioTokens} msMax=${maxScenarioMs} elicitation=${elicitationPassed}/${thresholds.elicitationPassMin}`,
+    )
+    console.log(
+      `EVAL hard: queries=${hardReport.queries} top1=${hardReport.base.top1.toFixed(3)} top3=${hardReport.base.top3.toFixed(3)} mrr=${hardReport.base.mrr.toFixed(3)} noTool=${hardReport.base.noToolCorrect}/${hardReport.base.noToolTotal} misses=${hardReport.base.misses.length}`,
     )
     console.log(
       `EVAL layers: package=pass contract=${layers.contract.ok ? 'pass' : 'fail'} protocol=${layers.protocol.ok ? 'pass' : 'fail'} scenario=${layers.scenario.ok ? 'pass' : 'fail'}`,

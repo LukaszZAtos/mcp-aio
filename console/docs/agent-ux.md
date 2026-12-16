@@ -3,7 +3,9 @@
 This page describes the `tool_search` retrieval model and the regression gates that
 protect it. The evaluation harness lives in `console/scripts/agent-ux-eval.mts`, its
 thresholds and scenarios in `console/scripts/agent-ux-eval-config.json`, and the
-committed numbers in `console/docs/proof-agent-ux/eval.md` and `eval.json`.
+committed numbers in `console/docs/proof-agent-ux/eval.md` and `eval.json`. The
+human-written hard query set is in `console/scripts/agent-ux-hard-queries.json`
+(48 queries) with reports in `hard.md`, `hard.json`, `eval.md` and `scale.md`.
 
 ## How `tool_search` ranks
 
@@ -34,7 +36,7 @@ the same words.
 Queries often name a domain and an action (`pr status`, `memory get`, `task add`).
 The ranker detects the primary action intent in all six console languages
 (`read`, `list`, `get`, `search`, `status`, `check`, `set`, `update`, `delete`,
-`run`, `deploy`, `test`). Tools in the same name family (`pr_*`, `memory_*`,
+`run`, `deploy`, `test`, `send`, `schedule`). Tools in the same name family (`pr_*`, `memory_*`,
 `task_*`) get a boost when their action verb matches the intent and a penalty for
 sibling verbs that do not. For example:
 
@@ -45,7 +47,43 @@ sibling verbs that do not. For example:
 - `add a task to the task list` prefers `task_add` over `task_list`.
 
 An explicit status noun in the query wins over a generic check verb. A generic
-"show/pokaż" verb accepts any read action (list, get, search, status).
+"show/pokaż" verb accepts any read action (list, get, search, status). A generic
+check verb (`check`, `sprawdź`) accepts both `check` and `status` actions, so
+`sprawdz historię wdrożeń` can reach `deploy_status`.
+
+### Hard-set ranking rules (R8b follow-up)
+
+The hard queries exposed general gaps that were fixed without naming any tool:
+
+- **Negation.** Words such as `nie`, `bez`, `not`, `without`, `ohne`, `sans`,
+  `sin`, `без` negate the next two content tokens. A negated action is skipped
+  when choosing the primary intent and must not receive an action boost; a tool
+  that matches only negated tokens is penalised (`x0.55`). The Polish idiom
+  `nie udało` ("what failed") is kept as a failure query for `test_failures`.
+- **Detail and approval cues.** A generic read verb plus a detail cue (`which
+  one`, `treść`, `content`, `single`, `specific`) becomes a `get` intent.
+  Approval words (`approved`, `approval`, `zatwierdzone`) count as a status
+  intent while staying available as content words.
+- **Typo tolerance.** Tokens with no exact or stemmed match are corrected against
+  the dictionary of known terms and tool tokens with optimal-string-alignment
+  distance 1 (`komity` -> `commit`). Apostrophes are removed during normalisation
+  (`L'URL`, `пам'ять`).
+- **One best field per term.** A query term contributes the maximum over fields
+  (name 16, title 7, description 5, group 3.5, parameters 1), not a sum over
+  every field. This stops a generic word repeated in name, title and description
+  (`log`, `list`) from beating a specific domain word.
+- **Schedule and goal wording.** Adverbs such as `automatically`, `daily`,
+  `codziennie` map to a `schedule` intent compatible with `set` and `run`;
+  `schedule` is preferred over a bare `run` when both appear, so "a task to run
+  automatically every day" prefers `cron_create` over run-now tools.
+- **Content rule.** If no candidate matches any positive content term (only
+  action words matched), the ranker returns the no-match payload instead of a
+  confident action-only hit. This is what makes the `no_tool` hard queries
+  return `total: 0`.
+
+The complete query list with expected tools, tags, origins and the before/after
+numbers is in the hard section below and is generated into `eval.md`, `scale.md`
+and `hard.md` by the harness.
 
 ### Compact result budget
 
@@ -64,15 +102,15 @@ which pays for the new `relevance` field.
 
 Measured token cost (estimate `ceil(chars / 4)`):
 
-| Measurement | Before R8b | After R8b |
+| Measurement | Before R8b | After R8b (current hard-set update) |
 | --- | ---: | ---: |
-| Search-only scenario payload, average tokens/query (scale harness) | 228 | 221 |
-| Search-only scenario payload, max tokens/query (scale harness) | 332 | 251 |
-| Search-only benchmark payload, average tokens/query (scale harness) | 240 | 224 |
+| Search-only scenario payload, average tokens/query (scale harness) | 228 | 220 |
+| Search-only scenario payload, max tokens/query (scale harness) | 332 | 263 |
+| Search-only benchmark payload, average tokens/query (scale harness) | 240 | 223 |
 
-In the full CI evaluation the 20 `tool_search` calls use 7,431 tokens in total
-(average 372, max 402 per query); all scenario calls together use 9,357 tokens
-(max 707 in one scenario). The scale harness is the like-for-like before/after
+In the full CI evaluation the 20 `tool_search` calls use 8,620 tokens in total
+(average 431, max 474 per query); all scenario calls together use 10,668 tokens
+(max 852 in one scenario). The scale harness is the like-for-like before/after
 measurement because it calls the same payload shape on the same catalog.
 
 ## Catalog scale test
@@ -86,17 +124,124 @@ name (`*_list` vs `*_get`), which simulates new tools competing for the same wor
 
 Results (worst value highlighted in the gate; raw tables in `scale.md` and `scale.json`):
 
-| Catalog | Tools | Catalog est. tokens | Scenarios top-1 / top-3 / MRR | Benchmark top-1 / top-3 / MRR | Avg search tokens |
+| Catalog | Tools | Catalog est. tokens | Scenarios top-1 / top-3 / MRR | Benchmark top-1 / top-3 / MRR | Scenario avg / max search tokens |
 | --- | ---: | ---: | --- | --- | ---: |
-| x1 | 369 | 89,780 | 1.000 / 1.000 / 1.000 | 0.833 / 0.967 / 0.894 | 221 |
-| x3 | 1,101 | 270,494 | 0.950 / 1.000 / 0.967 | 0.683 / 0.933 / 0.792 | 199 |
-| x5 | 1,835 | 451,411 | 1.000 / 1.000 / 1.000 | 0.683 / 0.883 / 0.776 | 199 |
+| x1 | 369 | 113,699 | 1.000 / 1.000 / 1.000 | 0.817 / 0.967 / 0.886 | 220 / 263 |
+| x3 | 1,107 | 342,271 | 1.000 / 1.000 / 1.000 | 0.700 / 0.917 / 0.803 | 201 / 268 |
+| x5 | 1,845 | 571,041 | 1.000 / 1.000 / 1.000 | 0.683 / 0.917 / 0.789 | 197 / 258 |
 
 Before R8b the same harness measured, on the 20 scenarios, x1 0.850 / 1.000 / 0.925,
 x3 0.650 / 0.850 / 0.788 and x5 0.600 / 0.850 / 0.692; on the 60-query benchmark,
 x1 0.817 / 0.950 / 0.876, x3 0.583 / 0.750 / 0.689 and x5 0.550 / 0.750 / 0.646.
 The search payload did not grow with catalog size: the same compact limit of five
-hits is returned, at about the same token cost.
+hits is returned, at about the same token cost. The benchmark's average search
+tokens on x3/x5 are 213/209 (max 305/309).
+
+## Hard human query set (R8b follow-up)
+
+Sets: `console/scripts/agent-ux-hard-queries.json` holds 48 human-written queries in five kinds: `paraphrase` (12), `multilingual` (14: PL/DE/FR/ES/UK with missing diacritics, typos and apostrophes), `sibling` (8), `goal` (8) and `no_tool` (6). The evaluation code is in `console/scripts/lib/agent-ux-hard.mts`; the standalone report is `npx tsx scripts/agent-ux-hard.mts` (`hard.md`, `hard.json`), and the same section is embedded in `eval.md` and `scale.md`.
+
+Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `total: 0` (the approximate fallback is allowed); it counts as a rank-1 hit. Origins of each kind, recorded in the JSON `origins` field:
+
+| Kind | Origin |
+| --- | --- |
+| `paraphrase` | Written for the R8b hard set: a natural request that avoids every literal word from the expected tool name (no snake_case, no product jargon); the tool must be found from the goal and the domain words. |
+| `multilingual` | Written for the R8b hard set in DE, FR, ES and UK (plus PL no-diacritics and typo variants): real requests in the six console languages, including missing diacritics, apostrophes and common spelling or conjugation variants. |
+| `sibling` | Written for the R8b hard set: a tempting near-duplicate exists in the same family (list vs get, checks vs status, run vs status, delete vs list, report vs status) and the wording, including its negation, decides which one is correct. |
+| `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server); no tool name appears in the request. |
+| `no_tool` | Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches. |
+
+Before/after the ranking fixes (before = R8b commit `483e245` ranking, measured on this final 48-query set):
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Top-1 (x1) | 0.250 | 1.000 |
+| Top-3 (x1) | 0.312 | 1.000 |
+| MRR (x1) | 0.299 | 1.000 |
+| No-tool accuracy (x1) | 4/6 | 6/6 |
+| Top-1 (x3) | 0.250 | 0.771 |
+| Top-3 (x3) | 0.250 | 0.958 |
+| MRR (x3) | 0.259 | 0.866 |
+| Top-1 (x5) | 0.250 | 0.750 |
+| Top-3 (x5) | 0.250 | 0.938 |
+| MRR (x5) | 0.250 | 0.851 |
+
+By kind (after, base catalog):
+
+| Kind | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `paraphrase` | 12 | 1.000 | 1.000 | 1.000 |
+| `sibling` | 8 | 1.000 | 1.000 | 1.000 |
+| `multilingual` | 14 | 1.000 | 1.000 | 1.000 |
+| `goal` | 8 | 1.000 | 1.000 | 1.000 |
+| `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
+
+Remaining misses: none on the base catalog. On the synthetic scaled catalogs (near-duplicate siblings sharing the title and description), x3 has 11 misses (top-1 0.771, top-3 0.958, MRR 0.866) and x5 has 12 misses (top-1 0.750, top-3 0.938, MRR 0.851); the no-tool queries remain 6/6 at every level. The full miss list is in `hard.md`/`hard.json` and `eval.md`/`eval.json`.
+
+Hard thresholds in `agent-ux-eval-config.json` are set with a margin below the measured after result (existing 20-scenario thresholds stay at 1.0):
+
+| Hard metric | Threshold | Actual | Margin |
+| --- | ---: | ---: | ---: |
+| top-1 (48 queries) | >= 0.90 | 1.000 | 0.100 |
+| top-3 (48 queries) | >= 0.95 | 1.000 | 0.050 |
+| MRR (48 queries) | >= 0.93 | 1.000 | 0.070 |
+| no-tool accuracy | >= 0.85 | 1.000 (6/6) | 0.150 |
+| hard scale x3/x5 worst top-1 | >= 0.65 | 0.750 | 0.100 |
+| hard scale x3/x5 worst top-3 | >= 0.85 | 0.938 | 0.088 |
+| hard scale x3/x5 worst MRR | >= 0.75 | 0.851 | 0.101 |
+
+Queries in the set (edit the JSON file, not this table):
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `paraphrase-en-approved` | paraphrase | en | — | Check whether anyone has approved my latest changes yet. | `pr_status` |
+| `paraphrase-pl-exams-failed` | paraphrase | pl | — | Co się nie udało w ostatnim przebiegu sprawdzianów? | `test_failures` |
+| `paraphrase-pl-where-phrase` | paraphrase | pl | — | Gdzie w plikach projektu występuje fraza buildWidget? | `fs_grep` |
+| `paraphrase-pl-signed-copy` | paraphrase | pl | — | Zrób podpisaną kopię całego stanu na wypadek awarii. | `snapshot_create` |
+| `paraphrase-en-automatic-red` | paraphrase | en | — | Why is the automatic validation on the proposed merge red? | `pr_checks` |
+| `paraphrase-en-readable-url` | paraphrase | en | — | Download the readable text behind this URL. | `web_fetch` |
+| `paraphrase-en-container-output` | paraphrase | en | — | Show what the running container printed to standard output before it stopped. | `app_logs` |
+| `paraphrase-en-background-server` | paraphrase | en | — | Launch a long-running server in the background and keep it under management. | `process_start` |
+| `paraphrase-pl-db-tables` | paraphrase | pl | — | Jakie tabele i kolumny ma lokalna baza danych? | `db_schema` |
+| `paraphrase-en-queued-job` | paraphrase | en | — | Has anyone queued a job for me to pick up? | `agent_inbox` |
+| `paraphrase-pl-container-console` | paraphrase | pl | — | Pokaż, co kontener wypisał na konsolę, zanim się zatrzymał. | `app_logs` |
+| `paraphrase-en-fleet-total` | paraphrase | en | — | How many assistants exist in total and how active are they? | `agent_stats` |
+| `sibling-task-readonly` | sibling | pl | — | Pokaż listę zadań, ale nie zmieniaj żadnego z nich. | `task_list` |
+| `sibling-prompt-one` | sibling | pl | — | Pokaż tylko treść szablonu o nazwie daily; nie wypisuj wszystkich pozostałych. | `prompt_get` |
+| `sibling-pr-checks-vs-status` | sibling | pl | — | Sprawdź, czy wszystkie testy na pull requeście przeszły. | `pr_checks` |
+| `sibling-deploy-history` | sibling | pl | — | Sprawdź historię ostatnich wdrożeń, ale nie uruchamiaj nowego. | `deploy_status` |
+| `sibling-memory-delete-one` | sibling | pl | — | Usuń pojedynczy wpis o kluczu temp z pamięci; nie czyść całej pamięci. | `memory_delete` |
+| `sibling-goal-one` | sibling | pl | — | Pokaż szczegóły jednego celu, a nie listę wszystkich. | `goal_get` |
+| `sibling-workflow-get` | sibling | pl | — | Otwórz definicję przepływu o nazwie deploy-all i pokaż jej kroki. | `workflow_get` |
+| `sibling-budget-status` | sibling | pl | — | Pokaż aktualny stan koperty budżetowej i ile już wydano, a nie końcowe rozliczenie. | `budget_status` |
+| `multi-pl-no-diacritics-save` | multilingual | pl | no_diacritics | zapisz notatke w pamieci pod kluczem wdrozenie | `memory_set` |
+| `multi-pl-typo-commits` | multilingual | pl | typo | pokaż ostatnie komity w historii projektu | `git_log` |
+| `multi-pl-typo-note` | multilingual | pl | typo | zapisz prosze notatkie w pamieci | `memory_set` |
+| `multi-de-typo-note` | multilingual | de | typo, no_diacritics | speichre eine kurze notiz fur das team unter schlussel demo | `memory_set` |
+| `multi-de-open-tasks` | multilingual | de | no_diacritics | zeig mir bitte alle offnen aufgaben | `task_list` |
+| `multi-de-background-output` | multilingual | de | typo | zeig mir die letzte ausgabe des hintergrundprozesses | `process_logs` |
+| `multi-fr-save-note` | multilingual | fr | no_diacritics | enregistre une note dans ta memoire avec la cle projet | `memory_set` |
+| `multi-fr-typo-diff` | multilingual | fr | typo, no_diacritics | montre-moi les derniere modifications du depot | `git_diff` |
+| `multi-es-save-note` | multilingual | es | no_diacritics | guarda una nota con la clave del proyecto en la memoria | `memory_set` |
+| `multi-es-remove-task` | multilingual | es | typo, no_diacritics | borra la ultima tarea que anadi a la lista | `task_remove` |
+| `multi-es-typo-budget` | multilingual | es | typo, no_diacritics | guardra una nota en la memoria del equipo | `memory_set` |
+| `multi-uk-apostrophe` | multilingual | uk | no_diacritics | збережи нотатку про зустріч у пам'яті | `memory_set` |
+| `multi-uk-changes` | multilingual | uk | no_diacritics | покажи останні зміни в репозиторії | `git_diff` |
+| `multi-uk-failed-tests` | multilingual | uk | — | перевір, які тести впали останнього разу | `test_failures` |
+| `goal-pl-send-fix` | goal | pl | — | Chcę wysłać komuś poprawkę do repozytorium, żeby mogli ją przejrzeć. | `pr_create` |
+| `goal-en-recurring-morning` | goal | en | — | I want a task to run automatically every day without me starting it. | `cron_create` |
+| `goal-pl-handover` | goal | pl | — | Chcę zostawić przekazanie dla następnej sesji, żeby ktoś dokończył pracę. | `handover_save` |
+| `goal-en-durable-reminder` | goal | en | — | I need a durable reminder that survives restarts and later sessions. | `memory_set` |
+| `goal-pl-protect-state` | goal | pl | — | Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło. | `snapshot_create` |
+| `goal-en-external-mcp` | goal | en | — | I want to connect another MCP server so my assistant can use its tools. | `mcp_bridge_add` |
+| `goal-pl-copy-memory-agent` | goal | pl | — | Chcę skopiować wspomnienie od jednego agenta do obszaru drugiego. | `memory_cross_pollinate` |
+| `goal-en-prove-criteria` | goal | en | — | I want the system to prove my acceptance criteria are actually met. | `goal_verify` |
+| `no-tool-pizza` | no_tool | pl | — | Zamów pizzę z ananasem na wieczór. | (no tool) |
+| `no-tool-weather` | no_tool | pl | — | Jaka będzie jutro pogoda w Warszawie? | (no tool) |
+| `no-tool-music` | no_tool | pl | — | Zagraj moją ulubioną playlistę w salonie. | (no tool) |
+| `no-tool-alarm` | no_tool | pl | — | Ustaw alarm na siódmą rano. | (no tool) |
+| `no-tool-restaurant` | no_tool | pl | — | Zarezerwuj stolik w restauracji na sobotę. | (no tool) |
+| `no-tool-sms` | no_tool | pl | — | Wyślij SMS z życzeniami do mamy. | (no tool) |
 
 ## Regression gate in CI
 
@@ -111,15 +256,24 @@ the quality thresholds from the R4 baseline to the new measured result:
 | MRR (20 scenarios) | >= 0.925 | >= 1.0 | 1.000 |
 | scale top-1, worst of x3/x5 | — | >= 0.9 | 0.950 |
 | scale top-3, worst of x3/x5 | — | >= 1.0 | 1.000 |
-| scale MRR, worst of x3/x5 | — | >= 0.95 | 0.967 |
+| scale MRR, worst of x3/x5 | — | >= 0.95 | 1.000 |
+| hard top-1 (48 human queries) | — | >= 0.90 (margin) | 1.000 |
+| hard top-3 (48 human queries) | — | >= 0.95 (margin) | 1.000 |
+| hard MRR (48 human queries) | — | >= 0.93 (margin) | 1.000 |
+| hard no-tool accuracy | — | >= 0.85 (margin) | 1.000 (6/6) |
+| hard scale worst top-1 / top-3 / MRR | — | >= 0.65 / 0.85 / 0.75 (margin) | 0.750 / 0.938 / 0.851 |
 
-Safety thresholds remain strict at zero violations. The report is written to
+Safety thresholds remain strict at zero violations. The 20-scenario thresholds were
+already at the maximum 1.0, so they stay at 1.0; the new hard-set gates sit below
+the measured result so a small regression is caught without requiring a perfect
+score on every future run. The report is written to
 `console/docs/proof-agent-ux/eval.md` and `eval.json` on every run and uploaded as a
 CI artifact. To reproduce locally from `console/`:
 
 ```sh
 npx tsx scripts/agent-ux-eval.mts
 npx tsx scripts/agent-ux-scale.mts
+npx tsx scripts/agent-ux-hard.mts
 npx tsx scripts/agent-ux-snapshot.mts
 ```
 

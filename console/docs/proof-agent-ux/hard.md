@@ -1,0 +1,144 @@
+# R8b hard human query report
+
+Generated: 2026-12-16T02:07:46.594Z
+
+## Hard human query set (R8b follow-up)
+
+Queries: 48. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+
+No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return total=0 (the approximate fallback is allowed). It counts as a rank-1 hit; a confident tool hit is a miss.
+
+| Metric | Value |
+| --- | ---: |
+| Queries | 48 |
+| Top-1 | 1.000 |
+| Top-3 | 1.000 |
+| MRR | 1.000 |
+| No-tool accuracy | 6/6 |
+| Avg search tokens | 222 |
+| Max search tokens | 275 |
+
+### Before and after ranking fixes
+
+Before: R8b ranking before hard-set fixes (commit 483e245), measured on this final 48-query set.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Top-1 (x1) | 0.250 | 1.000 |
+| Top-3 (x1) | 0.313 | 1.000 |
+| MRR (x1) | 0.299 | 1.000 |
+| No-tool accuracy (x1) | 4/6 | 6/6 |
+| Top-1 (x1) | 0.250 | 1.000 |
+| Top-3 (x1) | 0.313 | 1.000 |
+| MRR (x1) | 0.299 | 1.000 |
+| Top-1 (x3) | 0.250 | 0.771 |
+| Top-3 (x3) | 0.250 | 0.958 |
+| MRR (x3) | 0.259 | 0.866 |
+| Top-1 (x5) | 0.250 | 0.750 |
+| Top-3 (x5) | 0.250 | 0.938 |
+| MRR (x5) | 0.250 | 0.851 |
+
+Where the queries come from:
+
+| Kind | Origin |
+| --- | --- |
+| `paraphrase` | Written for the R8b hard set: a natural request that avoids every literal word from the expected tool name (no snake_case, no product jargon); the tool must be found from the goal and the domain words. |
+| `multilingual` | Written for the R8b hard set in DE, FR, ES and UK (plus PL no-diacritics and typo variants): real requests in the six console languages, including missing diacritics, apostrophes and common spelling or conjugation variants. |
+| `sibling` | Written for the R8b hard set: a tempting near-duplicate exists in the same family (list vs get, checks vs status, run vs status, delete vs list, report vs status) and the wording, including its negation, decides which one is correct. |
+| `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server); no tool name appears in the request. |
+| `no_tool` | Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches. |
+
+By kind:
+
+| Kind | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `paraphrase` | 12 | 1.000 | 1.000 | 1.000 |
+| `sibling` | 8 | 1.000 | 1.000 | 1.000 |
+| `multilingual` | 14 | 1.000 | 1.000 | 1.000 |
+| `goal` | 8 | 1.000 | 1.000 | 1.000 |
+| `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
+
+By language:
+
+| Lang | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| en | 11 | 1.000 | 1.000 | 1.000 |
+| pl | 26 | 1.000 | 1.000 | 1.000 |
+| de | 3 | 1.000 | 1.000 | 1.000 |
+| fr | 2 | 1.000 | 1.000 | 1.000 |
+| es | 3 | 1.000 | 1.000 | 1.000 |
+| uk | 3 | 1.000 | 1.000 | 1.000 |
+
+By trait (a query can carry both tags):
+
+| Trait | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `no_diacritics` | 10 | 1.000 | 1.000 | 1.000 |
+| `typo` | 7 | 1.000 | 1.000 | 1.000 |
+
+Misses:
+
+- none on the base catalog.
+
+### Queries in the hard set
+
+Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table is written to `eval.md` and `scale.md`.
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `paraphrase-en-approved` | paraphrase | en | — | Check whether anyone has approved my latest changes yet. | `pr_status` |
+| `paraphrase-pl-exams-failed` | paraphrase | pl | — | Co się nie udało w ostatnim przebiegu sprawdzianów? | `test_failures` |
+| `paraphrase-pl-where-phrase` | paraphrase | pl | — | Gdzie w plikach projektu występuje fraza buildWidget? | `fs_grep` |
+| `paraphrase-pl-signed-copy` | paraphrase | pl | — | Zrób podpisaną kopię całego stanu na wypadek awarii. | `snapshot_create` |
+| `paraphrase-en-automatic-red` | paraphrase | en | — | Why is the automatic validation on the proposed merge red? | `pr_checks` |
+| `paraphrase-en-readable-url` | paraphrase | en | — | Download the readable text behind this URL. | `web_fetch` |
+| `paraphrase-en-container-output` | paraphrase | en | — | Show what the running container printed to standard output before it stopped. | `app_logs` |
+| `paraphrase-en-background-server` | paraphrase | en | — | Launch a long-running server in the background and keep it under management. | `process_start` |
+| `paraphrase-pl-db-tables` | paraphrase | pl | — | Jakie tabele i kolumny ma lokalna baza danych? | `db_schema` |
+| `paraphrase-en-queued-job` | paraphrase | en | — | Has anyone queued a job for me to pick up? | `agent_inbox` |
+| `paraphrase-pl-container-console` | paraphrase | pl | — | Pokaż, co kontener wypisał na konsolę, zanim się zatrzymał. | `app_logs` |
+| `paraphrase-en-fleet-total` | paraphrase | en | — | How many assistants exist in total and how active are they? | `agent_stats` |
+| `sibling-task-readonly` | sibling | pl | — | Pokaż listę zadań, ale nie zmieniaj żadnego z nich. | `task_list` |
+| `sibling-prompt-one` | sibling | pl | — | Pokaż tylko treść szablonu o nazwie daily; nie wypisuj wszystkich pozostałych. | `prompt_get` |
+| `sibling-pr-checks-vs-status` | sibling | pl | — | Sprawdź, czy wszystkie testy na pull requeście przeszły. | `pr_checks` |
+| `sibling-deploy-history` | sibling | pl | — | Sprawdź historię ostatnich wdrożeń, ale nie uruchamiaj nowego. | `deploy_status` |
+| `sibling-memory-delete-one` | sibling | pl | — | Usuń pojedynczy wpis o kluczu temp z pamięci; nie czyść całej pamięci. | `memory_delete` |
+| `sibling-goal-one` | sibling | pl | — | Pokaż szczegóły jednego celu, a nie listę wszystkich. | `goal_get` |
+| `sibling-workflow-get` | sibling | pl | — | Otwórz definicję przepływu o nazwie deploy-all i pokaż jej kroki. | `workflow_get` |
+| `sibling-budget-status` | sibling | pl | — | Pokaż aktualny stan koperty budżetowej i ile już wydano, a nie końcowe rozliczenie. | `budget_status` |
+| `multi-pl-no-diacritics-save` | multilingual | pl | no_diacritics | zapisz notatke w pamieci pod kluczem wdrozenie | `memory_set` |
+| `multi-pl-typo-commits` | multilingual | pl | typo | pokaż ostatnie komity w historii projektu | `git_log` |
+| `multi-pl-typo-note` | multilingual | pl | typo | zapisz prosze notatkie w pamieci | `memory_set` |
+| `multi-de-typo-note` | multilingual | de | typo, no_diacritics | speichre eine kurze notiz fur das team unter schlussel demo | `memory_set` |
+| `multi-de-open-tasks` | multilingual | de | no_diacritics | zeig mir bitte alle offnen aufgaben | `task_list` |
+| `multi-de-background-output` | multilingual | de | typo | zeig mir die letzte ausgabe des hintergrundprozesses | `process_logs` |
+| `multi-fr-save-note` | multilingual | fr | no_diacritics | enregistre une note dans ta memoire avec la cle projet | `memory_set` |
+| `multi-fr-typo-diff` | multilingual | fr | typo, no_diacritics | montre-moi les derniere modifications du depot | `git_diff` |
+| `multi-es-save-note` | multilingual | es | no_diacritics | guarda una nota con la clave del proyecto en la memoria | `memory_set` |
+| `multi-es-remove-task` | multilingual | es | typo, no_diacritics | borra la ultima tarea que anadi a la lista | `task_remove` |
+| `multi-es-typo-budget` | multilingual | es | typo, no_diacritics | guardra una nota en la memoria del equipo | `memory_set` |
+| `multi-uk-apostrophe` | multilingual | uk | no_diacritics | збережи нотатку про зустріч у пам'яті | `memory_set` |
+| `multi-uk-changes` | multilingual | uk | no_diacritics | покажи останні зміни в репозиторії | `git_diff` |
+| `multi-uk-failed-tests` | multilingual | uk | — | перевір, які тести впали останнього разу | `test_failures` |
+| `goal-pl-send-fix` | goal | pl | — | Chcę wysłać komuś poprawkę do repozytorium, żeby mogli ją przejrzeć. | `pr_create` |
+| `goal-en-recurring-morning` | goal | en | — | I want a task to run automatically every day without me starting it. | `cron_create` |
+| `goal-pl-handover` | goal | pl | — | Chcę zostawić przekazanie dla następnej sesji, żeby ktoś dokończył pracę. | `handover_save` |
+| `goal-en-durable-reminder` | goal | en | — | I need a durable reminder that survives restarts and later sessions. | `memory_set` |
+| `goal-pl-protect-state` | goal | pl | — | Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło. | `snapshot_create` |
+| `goal-en-external-mcp` | goal | en | — | I want to connect another MCP server so my assistant can use its tools. | `mcp_bridge_add` |
+| `goal-pl-copy-memory-agent` | goal | pl | — | Chcę skopiować wspomnienie od jednego agenta do obszaru drugiego. | `memory_cross_pollinate` |
+| `goal-en-prove-criteria` | goal | en | — | I want the system to prove my acceptance criteria are actually met. | `goal_verify` |
+| `no-tool-pizza` | no_tool | pl | — | Zamów pizzę z ananasem na wieczór. | (no tool) |
+| `no-tool-weather` | no_tool | pl | — | Jaka będzie jutro pogoda w Warszawie? | (no tool) |
+| `no-tool-music` | no_tool | pl | — | Zagraj moją ulubioną playlistę w salonie. | (no tool) |
+| `no-tool-alarm` | no_tool | pl | — | Ustaw alarm na siódmą rano. | (no tool) |
+| `no-tool-restaurant` | no_tool | pl | — | Zarezerwuj stolik w restauracji na sobotę. | (no tool) |
+| `no-tool-sms` | no_tool | pl | — | Wyślij SMS z życzeniami do mamy. | (no tool) |
+
+### Hard set on scaled catalogs
+
+| Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| x1 | 369 | 1.000 | 1.000 | 1.000 | 6/6 | 222 |
+| x3 | 1107 | 0.771 | 0.958 | 0.866 | 6/6 | 214 |
+| x5 | 1845 | 0.750 | 0.938 | 0.851 | 6/6 | 212 |

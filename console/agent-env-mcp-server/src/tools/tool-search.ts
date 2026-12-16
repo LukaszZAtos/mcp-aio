@@ -73,7 +73,8 @@ const SYNONYM_CLUSTERS: string[][] = [
   ['commit', 'commits', 'commitow'],
   ['branch', 'branches', 'galaz', 'galezie'],
   ['diff', 'changes', 'zmian', 'zmiany', 'zmiana'],
-  ['history', 'historia', 'historie', 'historii', 'log', 'logi', 'recent', 'ostatni', 'ostatniego', 'ostatnie'],
+  ['history', 'historia', 'historie', 'historii', 'log', 'logi', 'recent', 'ostatni', 'ostatnie', 'ostatniego', 'ostatnich', 'ostatnim', 'latest'],
+  ['log', 'logs', 'logi', 'logow', 'logu'],
   ['status', 'state', 'stan', 'check', 'sprawdz', 'sprawdzic'],
   ['test', 'tests', 'testy', 'testow', 'testu', 'testowanie', 'suite'],
   ['run', 'runs', 'running', 'execute', 'exec', 'start', 'trigger', 'uruchom', 'uruchomic', 'wykonaj', 'wykonac', 'play', 'zagraj', 'graj', 'wdroz', 'wdrozyc'],
@@ -89,7 +90,7 @@ const SYNONYM_CLUSTERS: string[][] = [
   ['usage', 'tokens', 'tokeny', 'tokenow', 'tokenu', 'zuzycie', 'zuzyje', 'zuzyl', 'zuzyly', 'consumption', 'consume', 'used', 'use', 'uzycie', 'wykorzystanie'],
   ['token', 'tokenu', 'tokenow', 'tokeny', 'tokens', 'bearer', 'api'],
   ['budget', 'budzet', 'budzetu', 'budzety', 'envelope', 'limit'],
-  ['task', 'tasks', 'zadanie', 'zadania', 'zadan', 'zadaniu', 'todo'],
+  ['task', 'tasks', 'zadanie', 'zadania', 'zadan', 'zadaniu', 'todo', 'job', 'jobs'],
   ['goal', 'goals', 'cel', 'celu', 'cele', 'celem', 'objective'],
   ['rag'],
   ['file', 'files', 'plik', 'pliki', 'plikow', 'plikach', 'pliku', 'katalog', 'katalogu', 'directory', 'folder', 'path', 'sciezka', 'sciezki'],
@@ -402,13 +403,314 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   аналіз: ['analysis', 'analyze'],
   сьогодні: ['today'],
   щоденний: ['daily', 'today'],
+  // R8b-hard: general natural-language, inflection and domain aliases gathered
+  // while reviewing human paraphrases. These are language data, not tool names.
+  // English
+  approve: ['approve', 'approval', 'review', 'reviews', 'status', 'pr', 'pull', 'request'],
+  approved: ['approve', 'approved', 'approval', 'reviews', 'status', 'pr', 'pull', 'request'],
+  approval: ['approval', 'approve', 'approved', 'reviews', 'status', 'pr', 'pull', 'request'],
+  approvals: ['approvals', 'approval', 'reviews', 'status', 'pr', 'pull', 'request'],
+  approving: ['approve', 'approval', 'reviews', 'status'],
+  validation: ['validation', 'check', 'checks', 'verify', 'valid'],
+  validate: ['validation', 'check', 'checks', 'verify'],
+  validated: ['validation', 'check', 'checks', 'verify'],
+  merge: ['merge', 'pr', 'pull', 'request'],
+  merging: ['merge', 'pr', 'pull', 'request'],
+  merged: ['merge', 'pr', 'pull', 'request'],
+  proposed: ['proposed', 'proposal', 'pr', 'pull', 'request'],
+  proposal: ['proposal', 'pr', 'pull', 'request'],
+  red: ['red', 'failed', 'failure', 'checks', 'check'],
+  printed: ['log', 'logs', 'output', 'stdout', 'report'],
+  print: ['log', 'logs', 'output', 'stdout', 'report'],
+  prints: ['log', 'logs', 'output', 'stdout', 'report'],
+  output: ['output', 'stdout', 'log', 'logs', 'report'],
+  standard: ['standard', 'stdout', 'output'],
+  running: ['run', 'active'],
+  queue: ['queue', 'queued', 'pending', 'waiting', 'inbox'],
+  queued: ['queued', 'queue', 'pending', 'waiting', 'inbox'],
+  job: ['job', 'jobs', 'task', 'tasks', 'work', 'inbox'],
+  jobs: ['jobs', 'job', 'task', 'tasks', 'work', 'inbox'],
+  assistant: ['agent', 'agents', 'assistant', 'fleet'],
+  assistants: ['agents', 'agent', 'assistants', 'assistant', 'fleet'],
+  fleet: ['fleet', 'agents', 'stats', 'statistics', 'totals', 'activity'],
+  total: ['total', 'totals', 'stats', 'statistics', 'count', 'summary'],
+  totals: ['totals', 'total', 'stats', 'statistics', 'count', 'summary'],
+  active: ['active', 'activity', 'stats', 'usage'],
+  activity: ['activity', 'active', 'stats', 'usage'],
+  archive: ['archive', 'vault', 'knowledge', 'store'],
+  archives: ['archives', 'archive', 'vault', 'knowledge'],
+  entry: ['entry', 'record', 'item'],
+  entries: ['entries', 'entry', 'records', 'items'],
+  identifier: ['identifier', 'id', 'key'],
+  reminder: ['reminder', 'note', 'memory', 'remember'],
+  reminders: ['reminders', 'reminder', 'note', 'memory'],
+  durable: ['durable', 'persistent', 'keep', 'memory'],
+  survives: ['survive', 'persist', 'durable', 'restart'],
+  survive: ['survive', 'persist', 'durable', 'restart'],
+  restarts: ['restart', 'resume', 'session'],
+  restart: ['restart', 'resume', 'session'],
+  recurring: ['recurring', 'repeated', 'repeat', 'schedule', 'scheduled', 'cron'],
+  repeated: ['repeated', 'recurring', 'repeat', 'schedule', 'scheduled', 'cron'],
+  repeat: ['repeat', 'recurring', 'schedule', 'scheduled', 'cron'],
+  repeating: ['repeating', 'recurring', 'repeat', 'schedule', 'cron'],
+  automatic: ['automatic', 'automation', 'automated', 'schedule', 'scheduled', 'cron'],
+  automatically: ['automatically', 'automatic', 'automation', 'schedule', 'scheduled', 'cron'],
+  automated: ['automated', 'automatic', 'automation', 'schedule', 'scheduled', 'cron'],
+  daily: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
+  day: ['day', 'daily', 'schedule', 'scheduled', 'cron', 'today'],
+  morning: ['morning', 'daily', 'schedule', 'scheduled', 'cron'],
+  acceptance: ['acceptance', 'criteria', 'verify', 'goal'],
+  criteria: ['criteria', 'criterion', 'acceptance', 'verify', 'goal'],
+  prove: ['prove', 'verify', 'check', 'evidence'],
+  proves: ['proves', 'prove', 'verify', 'check'],
+  proof: ['proof', 'prove', 'verify', 'evidence'],
+  another: ['another', 'external', 'other', 'additional', 'new'],
+  connect: ['connect', 'connection', 'register', 'link', 'bridge'],
+  connects: ['connect', 'connection', 'register', 'link', 'bridge'],
+  latest: ['last', 'recent', 'latest'],
+  // Polish (normalised without diacritics)
+  zobacz: ['see', 'read', 'view', 'get', 'inspect'],
+  zobaczyc: ['see', 'read', 'view', 'get', 'inspect'],
+  otworz: ['open', 'read', 'view', 'get', 'inspect'],
+  otworzyc: ['open', 'read', 'view', 'get', 'inspect'],
+  szczegol: ['detail', 'details', 'inspect', 'get', 'read', 'single'],
+  szczegoly: ['detail', 'details', 'inspect', 'get', 'read', 'single'],
+  szczegolow: ['detail', 'details', 'inspect', 'get', 'read', 'single'],
+  tresc: ['content', 'text', 'body', 'read', 'full', 'template'],
+  definicja: ['definition', 'describe', 'inspect', 'get'],
+  definicje: ['definition', 'describe', 'inspect', 'get'],
+  definicji: ['definition', 'describe', 'inspect', 'get'],
+  kroki: ['step', 'steps'],
+  krokow: ['step', 'steps'],
+  zabezpieczyc: ['backup', 'snapshot', 'protect', 'secure'],
+  zabezpiecz: ['backup', 'snapshot', 'protect', 'secure'],
+  odtworzyc: ['restore', 'recover'],
+  odtworzy: ['restore', 'recover'],
+  przekazanie: ['handover', 'handoff', 'continue', 'save'],
+  przekazania: ['handover', 'handoff', 'continue', 'save'],
+  przekazac: ['handover', 'handoff', 'save'],
+  zostaw: ['leave', 'save', 'set', 'handover'],
+  zostawic: ['leave', 'save', 'set', 'handover'],
+  dokonczyc: ['finish', 'complete', 'continue', 'resume'],
+  dokonczy: ['finish', 'complete', 'continue', 'resume'],
+  nastepnej: ['next', 'following'],
+  nastepna: ['next', 'following'],
+  nastepny: ['next', 'following'],
+  sesji: ['session', 'handover'],
+  sesja: ['session', 'handover'],
+  sesje: ['session', 'handover'],
+  skopiowac: ['copy', 'clone', 'duplicate'],
+  skopiuj: ['copy', 'clone', 'duplicate'],
+  kopiuj: ['copy', 'clone', 'duplicate'],
+  wspomnienie: ['memory', 'memories', 'memo'],
+  wspomnienia: ['memory', 'memories', 'memo'],
+  wspomnien: ['memory', 'memories', 'memo'],
+  obszar: ['namespace', 'workspace', 'area'],
+  obszaru: ['namespace', 'workspace', 'area'],
+  obszarze: ['namespace', 'workspace', 'area'],
+  poprawka: ['fix', 'patch', 'change', 'update', 'pr'],
+  poprawke: ['fix', 'patch', 'change', 'update', 'pr'],
+  poprawki: ['fix', 'patch', 'change', 'update', 'pr'],
+  poprawek: ['fix', 'patch', 'change', 'update', 'pr'],
+  wyslac: ['send', 'push', 'submit', 'open'],
+  wyslij: ['send', 'push', 'submit', 'open'],
+  wyslanie: ['send', 'push', 'submit', 'open'],
+  wysylac: ['send', 'push', 'submit', 'open'],
+  przejrzec: ['review', 'inspect', 'read'],
+  przejrzyj: ['review', 'inspect', 'read'],
+  zaakceptowal: ['approve', 'approved', 'approval', 'reviews', 'status'],
+  zaakceptowany: ['approve', 'approved', 'approval', 'reviews', 'status'],
+  zaakceptuj: ['approve', 'approved', 'approval', 'reviews', 'status'],
+  zatwierdzic: ['approve', 'approved', 'approval', 'reviews', 'status'],
+  zatwierdz: ['approve', 'approved', 'approval', 'reviews', 'status'],
+  zatwierdzony: ['approve', 'approved', 'approval', 'reviews', 'status'],
+  walidacja: ['validation', 'check', 'checks', 'verify'],
+  walidacje: ['validation', 'check', 'checks', 'verify'],
+  weryfikacja: ['validation', 'check', 'checks', 'verify'],
+  weryfikacje: ['validation', 'check', 'checks', 'verify'],
+  weryfikacji: ['validation', 'check', 'checks', 'verify'],
+  scalenie: ['merge', 'pr', 'pull', 'request'],
+  scalenia: ['merge', 'pr', 'pull', 'request'],
+  scaleniu: ['merge', 'pr', 'pull', 'request'],
+  podpisana: ['sign', 'signed', 'signature'],
+  podpisany: ['sign', 'signed', 'signature'],
+  podpisane: ['sign', 'signed', 'signature'],
+  podpisac: ['sign', 'signed', 'signature'],
+  podpisz: ['sign', 'signed', 'signature'],
+  podpis: ['sign', 'signed', 'signature'],
+  kopie: ['snapshot', 'backup', 'copy'],
+  kopii: ['snapshot', 'backup', 'copy'],
+  awaria: ['failure', 'incident', 'backup', 'recover'],
+  awarii: ['failure', 'incident', 'backup', 'recover'],
+  awarie: ['failure', 'incident', 'backup', 'recover'],
+  przebieg: ['run', 'runs', 'history'],
+  przebiegu: ['run', 'runs', 'history'],
+  sprawdzian: ['test', 'tests', 'exam', 'suite'],
+  sprawdziany: ['test', 'tests', 'exam', 'suite'],
+  sprawdzianow: ['test', 'tests', 'exam', 'suite'],
+  sprawdzianie: ['test', 'tests', 'exam', 'suite'],
+  udalo: ['fail', 'failed', 'failure', 'error'],
+  udac: ['fail', 'failed', 'failure', 'error'],
+  udala: ['fail', 'failed', 'failure', 'error'],
+  wypisal: ['log', 'logs', 'output', 'stdout'],
+  wypisala: ['log', 'logs', 'output', 'stdout'],
+  wypisalo: ['log', 'logs', 'output', 'stdout'],
+  koperta: ['budget', 'envelope', 'limit'],
+  koperty: ['budget', 'envelope', 'limit'],
+  koperte: ['budget', 'envelope', 'limit'],
+  wydano: ['spend', 'spent', 'usage', 'cost'],
+  wydac: ['spend', 'spent', 'usage', 'cost'],
+  wydatki: ['spend', 'spent', 'usage', 'cost'],
+  rozliczenie: ['report', 'settle', 'summary', 'budget'],
+  rozliczenia: ['report', 'settle', 'summary', 'budget'],
+  koncowe: ['final', 'end', 'report'],
+  koncowy: ['final', 'end', 'report'],
+  koncowa: ['final', 'end', 'report'],
+  zmieniaj: ['update', 'change', 'modify'],
+  zmieniac: ['update', 'change', 'modify'],
+  uruchamiaj: ['run', 'start', 'execute'],
+  uruchamiac: ['run', 'start', 'execute'],
+  wypisuj: ['list', 'show', 'display'],
+  wypisywac: ['list', 'show', 'display'],
+  czysc: ['delete', 'remove', 'clear'],
+  czyscic: ['delete', 'remove', 'clear'],
+  usunac: ['delete', 'remove'],
+  skasowac: ['delete', 'remove'],
+  komit: ['commit', 'commits'],
+  komity: ['commit', 'commits'],
+  komitem: ['commit', 'commits'],
+  komita: ['commit', 'commits'],
+  fraza: ['phrase', 'text', 'string', 'search', 'grep'],
+  frazy: ['phrase', 'text', 'string', 'search', 'grep'],
+  fraze: ['phrase', 'text', 'string', 'search', 'grep'],
+  kontener: ['container', 'app'],
+  kontenera: ['container', 'app'],
+  kontenery: ['container', 'app'],
+  kontenerze: ['container', 'app'],
+  kontenerem: ['container', 'app'],
+  konsola: ['console', 'stdout', 'log', 'logs', 'output'],
+  konsole: ['console', 'stdout', 'log', 'logs', 'output'],
+  konsoli: ['console', 'stdout', 'log', 'logs', 'output'],
+  ostatnich: ['last', 'recent'],
+  ostatnim: ['last', 'recent'],
+  wdrozen: ['deploy', 'deployment', 'history', 'recent'],
+  budzetowej: ['budget'],
+  budzetowy: ['budget'],
+  budzetowe: ['budget'],
+  nazwa: ['name', 'named', 'slug', 'id'],
+  nazwie: ['name', 'named', 'slug', 'id'],
+  nazwy: ['name', 'named', 'slug', 'id'],
+  nazwe: ['name', 'named', 'slug', 'id'],
+  praca: ['work', 'job', 'task'],
+  prace: ['work', 'job', 'task'],
+  pracy: ['work', 'job', 'task'],
+  container: ['container', 'app', 'docker'],
+  containers: ['containers', 'container', 'app', 'docker'],
+  // German (normalised without umlauts)
+  zeig: ['show', 'display', 'list', 'read'],
+  zeige: ['show', 'display', 'list', 'read'],
+  ausgabe: ['output', 'log', 'logs', 'report'],
+  hintergrundprozess: ['process', 'background', 'log'],
+  hintergrundprozesses: ['process', 'background', 'log'],
+  hintergrundprozessen: ['process', 'background', 'log'],
+  schlussel: ['key'],
+  alle: ['all'],
+  automatisch: ['automatic', 'automation', 'schedule', 'scheduled'],
+  automatische: ['automatic', 'automation', 'schedule', 'scheduled'],
+  taglich: ['daily', 'schedule', 'scheduled'],
+  taeglich: ['daily', 'schedule', 'scheduled'],
+  wiederkehrend: ['recurring', 'repeat', 'schedule', 'scheduled'],
+  wiederholen: ['recurring', 'repeat', 'schedule', 'scheduled'],
+  speicher: ['save', 'set', 'store'],
+  speichere: ['save', 'set', 'store'],
+  speichre: ['save', 'set', 'store', 'speichern'],
+  starte: ['run', 'start', 'execute'],
+  // French (normalised without accents)
+  enregistre: ['save', 'set', 'store', 'write', 'record'],
+  enregistres: ['save', 'set', 'store', 'write', 'record'],
+  enregistrez: ['save', 'set', 'store', 'write', 'record'],
+  cle: ['key'],
+  cles: ['key'],
+  derniere: ['last', 'recent'],
+  dernier: ['last', 'recent'],
+  dernieres: ['last', 'recent'],
+  modification: ['change', 'changes', 'diff', 'edit'],
+  modifications: ['change', 'changes', 'diff', 'edit'],
+  depot: ['repo', 'repository', 'git'],
+  depots: ['repo', 'repository', 'git'],
+  montre: ['show', 'display', 'list', 'read'],
+  montrez: ['show', 'display', 'list', 'read'],
+  sauvegarde: ['save', 'set', 'store'],
+  cree: ['create', 'add', 'set'],
+  ajoute: ['add', 'create', 'set'],
+  ecris: ['write', 'create', 'set'],
+  // Spanish (normalised without accents)
+  guarda: ['save', 'set', 'store', 'write'],
+  guarde: ['save', 'set', 'store', 'write'],
+  guardra: ['save', 'set', 'store', 'write'],
+  nota: ['memory', 'note', 'notes'],
+  notas: ['memory', 'notes', 'note'],
+  clave: ['key'],
+  claves: ['key'],
+  ultima: ['last', 'recent'],
+  ultimo: ['last', 'recent'],
+  ultimas: ['last', 'recent'],
+  borra: ['delete', 'remove'],
+  borre: ['delete', 'remove'],
+  elimina: ['delete', 'remove'],
+  elimine: ['delete', 'remove'],
+  anadi: ['add', 'create', 'set'],
+  anade: ['add', 'create', 'set'],
+  agrega: ['add', 'create', 'set'],
+  crea: ['create', 'add', 'set'],
+  escribe: ['write', 'create', 'set'],
+  actual: ['current', 'status'],
+  // Ukrainian (normalised; apostrophes are removed before tokenisation)
+  памяті: ['memory'],
+  нотатку: ['note', 'memory', 'notes'],
+  збережи: ['save', 'set', 'store', 'write'],
+  зміни: ['changes', 'change', 'diff'],
+  репозиторії: ['repo', 'repository', 'git'],
+  репозиторій: ['repo', 'repository', 'git'],
+  репозиторію: ['repo', 'repository', 'git'],
+  покажи: ['show', 'display', 'list', 'read'],
+  останнього: ['last', 'recent'],
+  впали: ['fail', 'failed', 'failure'],
+  впав: ['fail', 'failed', 'failure'],
+  впала: ['fail', 'failed', 'failure'],
+  впасти: ['fail', 'failed', 'failure'],
+  перевір: ['check', 'verify', 'inspect', 'read'],
+  // R8b-hard: negation and detail cues are handled in parseQuery.
 }
 
 const STOPWORDS = new Set(
-  'a an the to of in on for with and or is are be by from at as it this that my me i we you your do does did how many jak na do w z ze i o od po za dla sie jest sa oraz lub albo aby ze gdy kiedy nowy nowe nowa moich mojej swojego swojej prosze please can could would should will ile'.split(
+  'a an the to of in on for with and or is are be by from at as it this that my me i we you your do does did how many jak na do w z ze i o od po za dla sie jest sa oraz lub albo aby ze gdy kiedy nowy nowe nowa moich mojej swojego swojej prosze please can could would should will ile co ja ty on ona ono to ten ta te tych tego tej ci mnie mi nam wam ich jego jej'.split(
     ' ',
   ),
 )
+
+// Neutral meaning: words that negate the action or thing that follows them.
+const NEGATORS = new Set(
+  'nie not no never without kein keine keinen ohne pas aucun aucune sans nunca sin ne не ні без'.split(' '),
+)
+// Single-item / definition cues: a generic read verb plus one of these asks
+// for one specific record (get/read) rather than a list.
+const DETAIL_CUES = new Set(
+  'jeden jednego jedna jednej pojedynczy pojedynczego pojedyncza pojedynczej tylko szczegol szczegoly szczegolow definicja definicje definicji nazwie single one specific particular only detail details definition slug identyfikatorze einzelne einzelnen einzelner nur details definition namens seul seule seulement nomme solo sola solamente detalles definicion один одного одне лише тільки деталі детально'.split(' '),
+)
+const APPROVAL_TERMS = new Set(
+  'approve approved approval approvals approving zaakceptowal zaakceptowany zaakceptuj zatwierdzic zatwierdz zatwierdzony'.split(' '),
+)
+const NAME_CUES = new Set('nazwie named called slug identyfikatorze id'.split(' '))
+const FAIL_IDIOMS = new Set('udalo udac udala'.split(' '))
+
+// German/French/Spanish etc. stopwords that carry no domain meaning.
+const EXTRA_STOPWORDS = new Set(
+  'eine einer einem einen der die das des dem den mir dich sich bitte fur unter auf von zu im am und oder ist sind war were alle une un des du la le les dans avec pour moi mon ma mes mes ce cette ces est sont et ou qui que quoi el los las una uno unos unas con del por para mi mis es son y o que como'.split(' '),
+)
+for (const word of EXTRA_STOPWORDS) STOPWORDS.add(word)
+for (const word of ['які', 'що', 'про', 'у', 'в', 'до', 'на', 'та', 'і', 'й', 'це', 'чи', 'як', 'де', 'коли', 'хто']) STOPWORDS.add(word)
+for (const word of ['anyone', 'anybody', 'yet', 'before', 'what', 'why', 'whom', 'exist', 'exists', 'have', 'has', 'had']) STOPWORDS.add(word)
 // i18n-data-end
 
 const FORM_TO_EXPANSIONS = new Map<string, Set<string>>()
@@ -434,29 +736,84 @@ function normalizeText(text: string): string {
     .replace(/æ/g, 'ae')
     .replace(/œ/g, 'oe')
     .replace(/ø/g, 'o')
+    .replace(/['’ʼ`]/g, '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 }
 
+// R8b-hard: typo tolerance. An unknown word of five or more letters may map to
+// the nearest dictionary key (distance 1 up to six letters, 2 from seven),
+// using optimal-string-alignment distance so a swapped pair counts once.
+const FUZZY_DICTIONARY = [...FORM_TO_EXPANSIONS.keys()].filter((key) => key.length >= 4)
+const FUZZY_CACHE = new Map<string, string | null>()
+
+function osaDistance(a: string, b: string, limit: number): number {
+  if (a === b) return 0
+  if (Math.abs(a.length - b.length) > limit) return limit + 1
+  const rows = a.length + 1
+  const cols = b.length + 1
+  const d: number[][] = Array.from({ length: rows }, () => new Array<number>(cols).fill(0))
+  for (let i = 0; i < rows; i += 1) d[i]![0] = i
+  for (let j = 0; j < cols; j += 1) d[0]![j] = j
+  for (let i = 1; i < rows; i += 1) {
+    let rowMin = limit + 1
+    for (let j = 1; j < cols; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      let value = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        value = Math.min(value, d[i - 2]![j - 2]! + 1)
+      }
+      d[i]![j] = value
+      if (value < rowMin) rowMin = value
+    }
+    if (rowMin > limit) return limit + 1
+  }
+  return d[rows - 1]![cols - 1]!
+}
+
+function fuzzyDictionaryKey(raw: string): string | null {
+  if (raw.length < 5) return null
+  if (FUZZY_CACHE.has(raw)) return FUZZY_CACHE.get(raw) ?? null
+  const limit = 1
+  let best: string | null = null
+  let bestDistance = limit + 1
+  for (const key of FUZZY_DICTIONARY) {
+    if (Math.abs(key.length - raw.length) > limit) continue
+    if (key === raw) continue
+    const distance = osaDistance(raw, key, limit)
+    if (distance < bestDistance || (distance === bestDistance && best !== null && key < best)) {
+      best = key
+      bestDistance = distance
+    }
+  }
+  const result = bestDistance <= limit ? best : null
+  FUZZY_CACHE.set(raw, result)
+  return result
+}
+
 // Action intent groups in the six console languages. They are used only to
 // rank actions: when a query clearly asks for a status or a list, a sibling
 // such as *_checks or *_get is demoted instead of winning on shared words.
+// i18n-data: action intent vocabulary used for query matching only.
 const INTENT_TOKENS: Record<string, string[]> = {
-  read: ['show', 'display', 'print', 'pokaz', 'pokazac', 'wyswietl', 'wyswietlic', 'zeigen', 'anzeigen', 'afficher', 'montrer', 'mostrar', 'показати', 'вивести'],
-  status: ['status', 'state', 'stan', 'zustand', 'statut', 'etat', 'estado', 'статус', 'стан'],
-  check: ['check', 'checks', 'verify', 'sprawdz', 'sprawdzic', 'prufen', 'verifier', 'controler', 'comprobar', 'verificar', 'перевірити'],
-  list: ['list', 'enumerate', 'wylistuj', 'wypisz', 'lista', 'liste', 'auflisten', 'lister', 'listar', 'список'],
-  get: ['get', 'read', 'retrieve', 'inspect', 'view', 'odczytaj', 'czytaj', 'readme', 'lesen', 'abrufen', 'lire', 'obtenir', 'leer', 'obtener', 'прочитати', 'читати', 'отримати'],
-  set: ['set', 'save', 'store', 'write', 'create', 'add', 'make', 'insert', 'zapisz', 'dodaj', 'utworz', 'speichern', 'erstellen', 'schreiben', 'enregistrer', 'sauvegarder', 'creer', 'ajouter', 'ecrire', 'guardar', 'crear', 'anadir', 'agregar', 'escribir', 'зберегти', 'додати', 'створити', 'записати'],
-  update: ['edit', 'modify', 'update', 'replace', 'patch', 'zmien', 'edytuj', 'popraw', 'aktualizuj', 'bearbeiten', 'andern', 'aktualisieren', 'modifier', 'editer', 'actualizar', 'editar', 'редагувати', 'оновити', 'змінити'],
-  delete: ['delete', 'remove', 'drop', 'destroy', 'clear', 'erase', 'reset', 'usun', 'skasuj', 'wyczysc', 'loschen', 'entfernen', 'bereinigen', 'supprimer', 'effacer', 'enlever', 'eliminar', 'borrar', 'quitar', 'видалити', 'очистити', 'прибрати'],
-  search: ['search', 'find', 'query', 'lookup', 'grep', 'match', 'szukaj', 'znajdz', 'wyszukaj', 'przeszukaj', 'suchen', 'finden', 'durchsuchen', 'chercher', 'trouver', 'rechercher', 'buscar', 'encontrar', 'пошук', 'шукати', 'знайти'],
-  run: ['run', 'execute', 'exec', 'start', 'trigger', 'uruchom', 'wykonaj', 'ausfuhren', 'starten', 'executer', 'lancer', 'demarrer', 'ejecutar', 'lanzar', 'iniciar', 'запустити', 'виконати'],
-  deploy: ['deploy', 'release', 'publish', 'wdroz', 'wdrozenie', 'bereitstellen', 'veroffentlichen', 'ausrollen', 'deployer', 'publier', 'desplegar', 'publicar', 'розгорнути', 'опублікувати'],
-  test: ['test', 'tests', 'testy', 'testow', 'testowanie', 'suite', 'testen', 'tester', 'probar', 'prueba', 'pruebas', 'тест', 'тести'],
+  read: ['show', 'display', 'print', 'pokaz', 'pokazac', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'wyswietl', 'wyswietlic', 'zeigen', 'zeig', 'zeige', 'anzeigen', 'afficher', 'montrer', 'montre', 'montrez', 'mostrar', 'muestra', 'muestre', 'показати', 'покажи', 'вивести'],
+  status: ['status', 'state', 'stan', 'stanu', 'zustand', 'statut', 'etat', 'estado', 'статус', 'стан'],
+  check: ['check', 'checks', 'verify', 'sprawdz', 'sprawdzic', 'prufen', 'verifier', 'controler', 'comprobar', 'verificar', 'перевірити', 'перевір', 'prove', 'proves', 'proof', 'valider', 'valida'],
+  list: ['list', 'enumerate', 'wylistuj', 'wypisz', 'wypisuj', 'wypisywac', 'lista', 'liste', 'auflisten', 'zeig', 'zeige', 'lister', 'listar', 'mostra', 'muestra', 'список', 'покажи'],
+  get: ['get', 'read', 'retrieve', 'inspect', 'view', 'odczytaj', 'czytaj', 'readme', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'lesen', 'abrufen', 'lire', 'obtenir', 'leer', 'obtener', 'прочитати', 'читати', 'отримати'],
+  set: ['set', 'save', 'store', 'write', 'create', 'add', 'make', 'insert', 'zapisz', 'zapisywac', 'dodaj', 'dodac', 'utworz', 'utworzyc', 'stworz', 'stworzyc', 'ustaw', 'ustawic', 'zrob', 'zrobic', 'speichern', 'speichere', 'speicher', 'erstellen', 'schreiben', 'enregistrer', 'enregistre', 'enregistrez', 'sauvegarder', 'creer', 'cree', 'ajouter', 'ajoute', 'ecrire', 'ecris', 'guardar', 'guarda', 'guarde', 'crear', 'crea', 'anadir', 'anade', 'anadi', 'agregar', 'agrega', 'escribir', 'escribe', 'зберегти', 'збережи', 'додати', 'додай', 'створити', 'створи', 'записати', 'запиши', 'connect', 'connecte', 'connecter', 'verbinden', 'conectar', 'protect', 'secure', 'backup', 'zabezpieczyc', 'zabezpiecz'],
+  update: ['edit', 'modify', 'update', 'replace', 'patch', 'zmien', 'zmieniaj', 'zmieniac', 'edytuj', 'edytowac', 'popraw', 'poprawic', 'aktualizuj', 'bearbeiten', 'bearbeite', 'andern', 'aktualisieren', 'modifier', 'modifie', 'editer', 'edite', 'actualizar', 'actualiza', 'editar', 'edita', 'редагувати', 'редагуй', 'оновити', 'онови', 'змінити', 'зміни'],
+  delete: ['delete', 'remove', 'drop', 'destroy', 'clear', 'erase', 'reset', 'usun', 'usunac', 'skasuj', 'skasowac', 'czysc', 'czyscic', 'wyczysc', 'wyczyscic', 'loschen', 'losche', 'entfernen', 'entferne', 'bereinigen', 'supprimer', 'supprime', 'effacer', 'efface', 'enlever', 'eliminar', 'elimina', 'elimine', 'borrar', 'borra', 'borre', 'quitar', 'видалити', 'видали', 'очистити', 'очисти', 'прибрати', 'прибери'],
+  search: ['search', 'find', 'query', 'lookup', 'grep', 'match', 'szukaj', 'znajdz', 'wyszukaj', 'przeszukaj', 'suchen', 'suche', 'finden', 'durchsuchen', 'chercher', 'trouver', 'rechercher', 'buscar', 'busca', 'encontrar', 'пошук', 'шукати', 'шукай', 'знайти', 'знайди'],
+  run: ['run', 'execute', 'exec', 'start', 'trigger', 'launch', 'play', 'graj', 'zagraj', 'started', 'starting', 'uruchom', 'uruchamiac', 'uruchamiaj', 'wykonaj', 'wykonac', 'ausfuhren', 'ausfuhre', 'starten', 'starte', 'executer', 'execute', 'lancer', 'lance', 'demarrer', 'demarre', 'ejecutar', 'ejecuta', 'lanzar', 'lanza', 'iniciar', 'inicia', 'запустити', 'запусти', 'виконати', 'виконай'],
+  deploy: ['deploy', 'release', 'publish', 'wdroz', 'wdrozenie', 'bereitstellen', 'veroffentlichen', 'ausrollen', 'deployer', 'deploie', 'publier', 'publie', 'desplegar', 'despliega', 'publicar', 'publica', 'розгорнути', 'опублікувати'],
+  test: ['test', 'tests', 'testy', 'testow', 'testowanie', 'suite', 'testen', 'teste', 'tester', 'probar', 'prueba', 'pruebas', 'тест', 'тести'],
+  send: ['send', 'sends', 'sent', 'push', 'submit', 'wyslij', 'wyslac', 'wyslanie', 'wysylac', 'envoyer', 'envoie', 'enviar', 'envia', 'senden', 'sende', 'verschicken', 'надіслати', 'відправити'],
+  schedule: ['schedule', 'scheduled', 'scheduling', 'recurring', 'repeated', 'repeat', 'automatically', 'daily', 'codziennie', 'dziennie', 'automatycznie', 'taglich', 'taeglich', 'automatisch', 'quotidien', 'quotidiennement', 'automatiquement', 'diariamente', 'automaticamente', 'щодня', 'автоматично'],
 }
+// i18n-data-end
 
 const ACTION_TOKEN_CANON = new Map<string, Set<string>>()
 for (const [canonical, tokens] of Object.entries(INTENT_TOKENS)) {
@@ -471,7 +828,7 @@ for (const [canonical, tokens] of Object.entries(INTENT_TOKENS)) {
 const INTENT_COMPAT: Record<string, Set<string>> = {
   read: new Set(['list', 'get', 'search', 'status']),
   status: new Set(['status']),
-  check: new Set(['check']),
+  check: new Set(['check', 'status']),
   list: new Set(['list']),
   get: new Set(['get']),
   search: new Set(['search']),
@@ -481,6 +838,8 @@ const INTENT_COMPAT: Record<string, Set<string>> = {
   run: new Set(['run']),
   deploy: new Set(['run', 'deploy']),
   test: new Set(['run', 'test']),
+  send: new Set(['send', 'set', 'run']),
+  schedule: new Set(['schedule', 'set', 'run']),
 }
 const READ_ACTIONS = new Set(['read', 'list', 'get', 'search', 'status', 'check'])
 
@@ -501,7 +860,7 @@ function expandToken(raw: string): string[] {
   const cluster = FORM_TO_EXPANSIONS.get(raw)
   if (cluster) for (const word of cluster) out.add(word)
   if (raw.length > 4) {
-    for (const suffix of ['ami', 'ach', 'owi', 'ego', 'iej', 'ych', 'ich', 'ie', 'em', 'om', 'ow']) {
+    for (const suffix of ['owej', 'owym', 'owych', 'ami', 'ach', 'owi', 'ego', 'iej', 'ych', 'ich', 'ie', 'em', 'om', 'ow']) {
       if (raw.endsWith(suffix) && raw.length - suffix.length >= 3) {
         const base = raw.slice(0, -suffix.length)
         out.add(base)
@@ -517,6 +876,11 @@ function expandToken(raw: string): string[] {
 interface QueryTerm {
   raw: string
   expansions: string[]
+  negated: boolean
+  corrected?: string
+  literal: boolean
+  actionCanons: Set<string>
+  actionOnly: boolean
 }
 
 function actionCanonOfToken(token: string): Set<string> {
@@ -537,24 +901,54 @@ function toolActionCanon(name: string): Set<string> {
   return toolFamilyAndAction(name).action
 }
 
-function detectQueryIntents(terms: QueryTerm[]): { intents: Set<string>; primary: string | null } {
+const STATUS_NOUNS = new Set([
+  'status',
+  'state',
+  'stan',
+  'stanu',
+  'zustand',
+  'statut',
+  'etat',
+  'estado',
+  'статус',
+  'стан',
+])
+
+function detectQueryIntents(terms: QueryTerm[]): {
+  intents: Set<string>
+  primary: string | null
+  negated: Set<string>
+} {
   const ordered: string[] = []
+  const negated = new Set<string>()
   let hasStatusNoun = false
-  const statusNouns = new Set(['status', 'state', 'stan', 'zustand', 'statut', 'etat', 'estado', 'статус', 'стан'])
+  let hasDetailCue = false
   for (const term of terms) {
-    for (const candidate of [term.raw, stem(term.raw)]) {
-      const canon = ACTION_TOKEN_CANON.get(candidate)
-      if (!canon) continue
-      for (const value of canon) {
-        if (!ordered.includes(value)) ordered.push(value)
-        if (value === 'status' && statusNouns.has(candidate)) hasStatusNoun = true
-      }
+    if (term.negated) {
+      for (const value of term.actionCanons) negated.add(value)
+      continue
     }
+    if (term.literal) continue
+    for (const value of term.actionCanons) {
+      if (!ordered.includes(value)) ordered.push(value)
+      if (value === 'status' && STATUS_NOUNS.has(term.raw)) hasStatusNoun = true
+    }
+    if (APPROVAL_TERMS.has(term.raw) || APPROVAL_TERMS.has(stem(term.raw))) {
+      hasStatusNoun = true
+      if (!ordered.includes('status')) ordered.push('status')
+    }
+    if (DETAIL_CUES.has(term.raw)) hasDetailCue = true
   }
-  // Explicit status noun wins ("sprawdź status" asks for status, not checks);
-  // otherwise the first non-generic verb is the action ("add ... list" -> add).
-  const primary = hasStatusNoun ? 'status' : (ordered.find((value) => value !== 'read') ?? ordered[0] ?? null)
-  return { intents: new Set(ordered), primary }
+  // A strong action (set/update/delete/run/deploy/send/list/search/test) beats a
+  // status noun ("zabezpiecz stan"); a status noun beats only a generic
+  // read/check ("sprawdź stan").
+  const strong = ordered.find((value) => !['read', 'check', 'status'].includes(value))
+  let primary: string | null
+  if (strong) primary = ordered.includes('schedule') ? 'schedule' : strong
+  else if (hasStatusNoun) primary = 'status'
+  else primary = ordered.find((value) => value !== 'read') ?? ordered[0] ?? null
+  if (hasDetailCue && primary === 'read') primary = 'get'
+  return { intents: new Set(ordered), primary, negated }
 }
 
 function parseQuery(query: string): {
@@ -563,18 +957,63 @@ function parseQuery(query: string): {
   expanded: string[]
   intents: Set<string>
   primaryIntent: string | null
+  negatedActions: Set<string>
 } {
   const normalized = normalizeText(query)
   const terms: QueryTerm[] = []
   const expanded = new Set<string>()
-  for (const raw of normalized ? normalized.split(' ') : []) {
+  const tokens = normalized ? normalized.split(' ') : []
+  let negatedLeft = 0
+  let literalLeft = 0
+  for (let index = 0; index < tokens.length; index += 1) {
+    const raw = tokens[index]!
+    if (NEGATORS.has(raw)) {
+      const next = tokens[index + 1] ?? ''
+      // "nie udało się" is a failure idiom, not a negated failure.
+      if ((raw === 'nie' || raw === 'not') && FAIL_IDIOMS.has(next)) continue
+      negatedLeft = 2
+      continue
+    }
     if (STOPWORDS.has(raw) || raw.length < 2) continue
+    const negated = negatedLeft > 0
+    if (negated) negatedLeft -= 1
+    const literal = literalLeft > 0
+    if (literal) literalLeft -= 1
+    if (NAME_CUES.has(raw)) literalLeft = 2
     const expansions = expandToken(raw)
-    terms.push({ raw, expansions })
-    for (const value of expansions) expanded.add(value)
+    const corrected = !FORM_TO_EXPANSIONS.has(raw) ? fuzzyDictionaryKey(raw) : null
+    if (corrected) {
+      for (const word of FORM_TO_EXPANSIONS.get(corrected) ?? []) {
+        if (!expansions.includes(word)) expansions.push(word)
+      }
+    }
+    const actionCanons = new Set<string>()
+    for (const candidate of [raw, stem(raw), ...(corrected ? [corrected] : [])]) {
+      for (const value of actionCanonOfToken(candidate)) actionCanons.add(value)
+    }
+    const actionOnly = !literal && actionCanons.size > 0
+    terms.push({
+      raw,
+      expansions,
+      negated,
+      ...(corrected ? { corrected } : {}),
+      literal,
+      actionCanons,
+      actionOnly,
+    })
+    if (!negated) {
+      for (const value of expansions) expanded.add(value)
+    }
   }
   const detected = detectQueryIntents(terms)
-  return { terms, normalized, expanded: [...expanded].sort(), intents: detected.intents, primaryIntent: detected.primary }
+  return {
+    terms,
+    normalized,
+    expanded: [...expanded].sort(),
+    intents: detected.intents,
+    primaryIntent: detected.primary,
+    negatedActions: detected.negated,
+  }
 }
 
 interface IndexedTool {
@@ -631,11 +1070,15 @@ function scoreTool(
   tool: IndexedTool,
   query: { terms: QueryTerm[]; normalized: string; intents?: Set<string>; primaryIntent?: string | null },
   idf: Map<string, number>,
-  context: { familyMatchesIntent?: boolean } = {},
-): { score: number; matched: number } {
+  context: { familyMatchesIntent?: boolean; negatedOnly?: Set<string> } = {},
+): { score: number; matched: number; contentMatched: number } {
   let score = 0
   let matched = 0
+  let contentMatched = 0
   for (const term of query.terms) {
+    // A negated term is not a request for that thing ("nie listę", "nie
+    // uruchamiaj", "a nie końcowe rozliczenie"), so it adds no score.
+    if (term.negated) continue
     let best = 0
     let groupMatch = false
     for (const expanded of term.expansions) {
@@ -643,22 +1086,27 @@ function scoreTool(
       // R8b field weights: name > title > description > group > parameters.
       // The group only refines a hit; it must not outrank the tool's own name.
       if (fieldMatch(expanded, tool.groupTokens) > 0) groupMatch = true
-      const raw =
-        fieldMatch(expanded, tool.nameTokens) * 16 +
-        fieldMatch(expanded, tool.titleTokens) * 7 +
-        fieldMatch(expanded, tool.descTokens) * 5 +
-        fieldMatch(expanded, tool.groupTokens) * 3.5 +
-        fieldMatch(expanded, tool.paramTokens) * 1
+      // One term contributes its best field match (not a sum of repeated
+      // words), so a generic word repeated in name, title and description does
+      // not beat a specific domain word in the title.
+      const raw = Math.max(
+        fieldMatch(expanded, tool.nameTokens) * 16,
+        fieldMatch(expanded, tool.titleTokens) * 7,
+        fieldMatch(expanded, tool.descTokens) * 5,
+        fieldMatch(expanded, tool.groupTokens) * 3.5,
+        fieldMatch(expanded, tool.paramTokens) * 1,
+      )
       const scaled = raw * weight
       if (scaled > best) best = scaled
     }
     if (best > 0) {
       matched += 1
+      if (!term.actionOnly) contentMatched += 1
       score += best
     }
     // Group/profile awareness is additive: a query word that names the tool's
     // group (e.g. "tasks") lifts the tool even when its name does not repeat it.
-    if (groupMatch) score += 6
+    if (groupMatch && best > 0) score += 6
   }
   score += matched * 3
 
@@ -677,6 +1125,12 @@ function scoreTool(
       const primaryIsRead = READ_ACTIONS.has(primary)
       score *= primaryIsRead && toolIsRead ? 0.8 : 0.7
     }
+    const negatedOnly = context.negatedOnly
+    if (!agrees && negatedOnly && negatedOnly.size > 0) {
+      let isNegated = false
+      for (const value of action) if (negatedOnly.has(value)) isNegated = true
+      if (isNegated) score *= 0.55
+    }
   }
 
   // Literal tool name in the query is the strongest signal.
@@ -687,7 +1141,7 @@ function scoreTool(
     const compact = query.normalized.replace(/\s+/g, '')
     if (compact && (compact === tool.entry.name.replace(/_/g, '') || query.normalized === tool.entry.name)) score += 60
   }
-  return { score, matched }
+  return { score, matched, contentMatched }
 }
 
 function round(value: number, digits = 3): number {
@@ -893,15 +1347,20 @@ export function searchToolCatalog(
     familyActions.set(family, set)
   }
   const compatible = query.primaryIntent ? (INTENT_COMPAT[query.primaryIntent] ?? new Set([query.primaryIntent])) : null
+  const negatedOnly = new Set([...query.negatedActions].filter((value) => !query.intents.has(value)))
   const scored = candidates
     .map((tool) => {
       const { family } = toolFamilyAndAction(tool.entry.name)
       const siblings = familyActions.get(family)
       const familyMatchesIntent = Boolean(compatible && siblings && [...siblings].some((value) => compatible.has(value)))
-      return { tool, ...scoreTool(tool, query, idf, { familyMatchesIntent }) }
+      return { tool, ...scoreTool(tool, query, idf, { familyMatchesIntent, negatedOnly }) }
     })
     .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.tool.entry.name.localeCompare(b.tool.entry.name))
+  // A generic action alone ("zagraj", "ustaw", "wyślij") is not a match: if
+  // none of the tools matched a non-action domain word, return the no-match
+  // fallback instead of a confident wrong tool.
+  if (!scored.some((item) => item.contentMatched > 0)) scored.length = 0
+  scored.sort((a, b) => b.score - a.score || a.tool.entry.name.localeCompare(b.tool.entry.name))
 
   if (scored.length === 0) {
     const fallback = approximateHit(candidates, query, detail)

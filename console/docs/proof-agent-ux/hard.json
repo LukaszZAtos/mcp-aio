@@ -1,0 +1,1301 @@
+{
+  "generatedAt": "2026-12-16T02:07:46.594Z",
+  "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+  "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return total=0 (the approximate fallback is allowed). It counts as a rank-1 hit; a confident tool hit is a miss.",
+  "queries": 48,
+  "baseline": {
+    "label": "R8b ranking before hard-set fixes (commit 483e245), measured on this final 48-query set",
+    "top1": 0.25,
+    "top3": 0.3125,
+    "mrr": 0.2993,
+    "noToolCorrect": 4,
+    "noToolTotal": 6,
+    "levels": [
+      {
+        "multiplier": 1,
+        "top1": 0.25,
+        "top3": 0.3125,
+        "mrr": 0.2993,
+        "noToolCorrect": 4,
+        "noToolTotal": 6
+      },
+      {
+        "multiplier": 3,
+        "top1": 0.25,
+        "top3": 0.25,
+        "mrr": 0.2594,
+        "noToolCorrect": 4,
+        "noToolTotal": 6
+      },
+      {
+        "multiplier": 5,
+        "top1": 0.25,
+        "top3": 0.25,
+        "mrr": 0.25,
+        "noToolCorrect": 4,
+        "noToolTotal": 6
+      }
+    ]
+  },
+  "origins": {
+    "paraphrase": "Written for the R8b hard set: a natural request that avoids every literal word from the expected tool name (no snake_case, no product jargon); the tool must be found from the goal and the domain words.",
+    "multilingual": "Written for the R8b hard set in DE, FR, ES and UK (plus PL no-diacritics and typo variants): real requests in the six console languages, including missing diacritics, apostrophes and common spelling or conjugation variants.",
+    "sibling": "Written for the R8b hard set: a tempting near-duplicate exists in the same family (list vs get, checks vs status, run vs status, delete vs list, report vs status) and the wording, including its negation, decides which one is correct.",
+    "goal": "Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server); no tool name appears in the request.",
+    "no_tool": "Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches."
+  },
+  "queriesList": [
+    {
+      "id": "paraphrase-en-approved",
+      "lang": "en",
+      "kind": "paraphrase",
+      "query": "Check whether anyone has approved my latest changes yet.",
+      "expected": [
+        "pr_status"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-pl-exams-failed",
+      "lang": "pl",
+      "kind": "paraphrase",
+      "query": "Co się nie udało w ostatnim przebiegu sprawdzianów?",
+      "expected": [
+        "test_failures"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-pl-where-phrase",
+      "lang": "pl",
+      "kind": "paraphrase",
+      "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+      "expected": [
+        "fs_grep"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-pl-signed-copy",
+      "lang": "pl",
+      "kind": "paraphrase",
+      "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+      "expected": [
+        "snapshot_create"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-en-automatic-red",
+      "lang": "en",
+      "kind": "paraphrase",
+      "query": "Why is the automatic validation on the proposed merge red?",
+      "expected": [
+        "pr_checks"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-en-readable-url",
+      "lang": "en",
+      "kind": "paraphrase",
+      "query": "Download the readable text behind this URL.",
+      "expected": [
+        "web_fetch"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-en-container-output",
+      "lang": "en",
+      "kind": "paraphrase",
+      "query": "Show what the running container printed to standard output before it stopped.",
+      "expected": [
+        "app_logs"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-en-background-server",
+      "lang": "en",
+      "kind": "paraphrase",
+      "query": "Launch a long-running server in the background and keep it under management.",
+      "expected": [
+        "process_start"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-pl-db-tables",
+      "lang": "pl",
+      "kind": "paraphrase",
+      "query": "Jakie tabele i kolumny ma lokalna baza danych?",
+      "expected": [
+        "db_schema"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-en-queued-job",
+      "lang": "en",
+      "kind": "paraphrase",
+      "query": "Has anyone queued a job for me to pick up?",
+      "expected": [
+        "agent_inbox"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-pl-container-console",
+      "lang": "pl",
+      "kind": "paraphrase",
+      "query": "Pokaż, co kontener wypisał na konsolę, zanim się zatrzymał.",
+      "expected": [
+        "app_logs"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "paraphrase-en-fleet-total",
+      "lang": "en",
+      "kind": "paraphrase",
+      "query": "How many assistants exist in total and how active are they?",
+      "expected": [
+        "agent_stats"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "sibling-task-readonly",
+      "lang": "pl",
+      "kind": "sibling",
+      "query": "Pokaż listę zadań, ale nie zmieniaj żadnego z nich.",
+      "expected": [
+        "task_list"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "sibling-prompt-one",
+      "lang": "pl",
+      "kind": "sibling",
+      "query": "Pokaż tylko treść szablonu o nazwie daily; nie wypisuj wszystkich pozostałych.",
+      "expected": [
+        "prompt_get"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "sibling-pr-checks-vs-status",
+      "lang": "pl",
+      "kind": "sibling",
+      "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
+      "expected": [
+        "pr_checks"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "sibling-deploy-history",
+      "lang": "pl",
+      "kind": "sibling",
+      "query": "Sprawdź historię ostatnich wdrożeń, ale nie uruchamiaj nowego.",
+      "expected": [
+        "deploy_status"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "sibling-memory-delete-one",
+      "lang": "pl",
+      "kind": "sibling",
+      "query": "Usuń pojedynczy wpis o kluczu temp z pamięci; nie czyść całej pamięci.",
+      "expected": [
+        "memory_delete"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "sibling-goal-one",
+      "lang": "pl",
+      "kind": "sibling",
+      "query": "Pokaż szczegóły jednego celu, a nie listę wszystkich.",
+      "expected": [
+        "goal_get"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "sibling-workflow-get",
+      "lang": "pl",
+      "kind": "sibling",
+      "query": "Otwórz definicję przepływu o nazwie deploy-all i pokaż jej kroki.",
+      "expected": [
+        "workflow_get"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "sibling-budget-status",
+      "lang": "pl",
+      "kind": "sibling",
+      "query": "Pokaż aktualny stan koperty budżetowej i ile już wydano, a nie końcowe rozliczenie.",
+      "expected": [
+        "budget_status"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-pl-no-diacritics-save",
+      "lang": "pl",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "zapisz notatke w pamieci pod kluczem wdrozenie",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-pl-typo-commits",
+      "lang": "pl",
+      "kind": "multilingual",
+      "tags": [
+        "typo"
+      ],
+      "query": "pokaż ostatnie komity w historii projektu",
+      "expected": [
+        "git_log"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-pl-typo-note",
+      "lang": "pl",
+      "kind": "multilingual",
+      "tags": [
+        "typo"
+      ],
+      "query": "zapisz prosze notatkie w pamieci",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-de-typo-note",
+      "lang": "de",
+      "kind": "multilingual",
+      "tags": [
+        "typo",
+        "no_diacritics"
+      ],
+      "query": "speichre eine kurze notiz fur das team unter schlussel demo",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-de-open-tasks",
+      "lang": "de",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "zeig mir bitte alle offnen aufgaben",
+      "expected": [
+        "task_list"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-de-background-output",
+      "lang": "de",
+      "kind": "multilingual",
+      "tags": [
+        "typo"
+      ],
+      "query": "zeig mir die letzte ausgabe des hintergrundprozesses",
+      "expected": [
+        "process_logs"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-fr-save-note",
+      "lang": "fr",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "enregistre une note dans ta memoire avec la cle projet",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-fr-typo-diff",
+      "lang": "fr",
+      "kind": "multilingual",
+      "tags": [
+        "typo",
+        "no_diacritics"
+      ],
+      "query": "montre-moi les derniere modifications du depot",
+      "expected": [
+        "git_diff"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-es-save-note",
+      "lang": "es",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "guarda una nota con la clave del proyecto en la memoria",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-es-remove-task",
+      "lang": "es",
+      "kind": "multilingual",
+      "tags": [
+        "typo",
+        "no_diacritics"
+      ],
+      "query": "borra la ultima tarea que anadi a la lista",
+      "expected": [
+        "task_remove"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-es-typo-budget",
+      "lang": "es",
+      "kind": "multilingual",
+      "tags": [
+        "typo",
+        "no_diacritics"
+      ],
+      "query": "guardra una nota en la memoria del equipo",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-uk-apostrophe",
+      "lang": "uk",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "збережи нотатку про зустріч у пам'яті",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-uk-changes",
+      "lang": "uk",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "покажи останні зміни в репозиторії",
+      "expected": [
+        "git_diff"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-uk-failed-tests",
+      "lang": "uk",
+      "kind": "multilingual",
+      "query": "перевір, які тести впали останнього разу",
+      "expected": [
+        "test_failures"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-pl-send-fix",
+      "lang": "pl",
+      "kind": "goal",
+      "query": "Chcę wysłać komuś poprawkę do repozytorium, żeby mogli ją przejrzeć.",
+      "expected": [
+        "pr_create"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-recurring-morning",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I want a task to run automatically every day without me starting it.",
+      "expected": [
+        "cron_create"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-pl-handover",
+      "lang": "pl",
+      "kind": "goal",
+      "query": "Chcę zostawić przekazanie dla następnej sesji, żeby ktoś dokończył pracę.",
+      "expected": [
+        "handover_save"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-durable-reminder",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I need a durable reminder that survives restarts and later sessions.",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-pl-protect-state",
+      "lang": "pl",
+      "kind": "goal",
+      "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+      "expected": [
+        "snapshot_create"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-external-mcp",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I want to connect another MCP server so my assistant can use its tools.",
+      "expected": [
+        "mcp_bridge_add"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-pl-copy-memory-agent",
+      "lang": "pl",
+      "kind": "goal",
+      "query": "Chcę skopiować wspomnienie od jednego agenta do obszaru drugiego.",
+      "expected": [
+        "memory_cross_pollinate"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-prove-criteria",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I want the system to prove my acceptance criteria are actually met.",
+      "expected": [
+        "goal_verify"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "no-tool-pizza",
+      "lang": "pl",
+      "kind": "no_tool",
+      "query": "Zamów pizzę z ananasem na wieczór.",
+      "expected": [],
+      "alternatives": []
+    },
+    {
+      "id": "no-tool-weather",
+      "lang": "pl",
+      "kind": "no_tool",
+      "query": "Jaka będzie jutro pogoda w Warszawie?",
+      "expected": [],
+      "alternatives": []
+    },
+    {
+      "id": "no-tool-music",
+      "lang": "pl",
+      "kind": "no_tool",
+      "query": "Zagraj moją ulubioną playlistę w salonie.",
+      "expected": [],
+      "alternatives": []
+    },
+    {
+      "id": "no-tool-alarm",
+      "lang": "pl",
+      "kind": "no_tool",
+      "query": "Ustaw alarm na siódmą rano.",
+      "expected": [],
+      "alternatives": []
+    },
+    {
+      "id": "no-tool-restaurant",
+      "lang": "pl",
+      "kind": "no_tool",
+      "query": "Zarezerwuj stolik w restauracji na sobotę.",
+      "expected": [],
+      "alternatives": []
+    },
+    {
+      "id": "no-tool-sms",
+      "lang": "pl",
+      "kind": "no_tool",
+      "query": "Wyślij SMS z życzeniami do mamy.",
+      "expected": [],
+      "alternatives": []
+    }
+  ],
+  "base": {
+    "total": 48,
+    "top1": 1,
+    "top3": 1,
+    "mrr": 1,
+    "noToolTotal": 6,
+    "noToolCorrect": 6,
+    "avgSearchTokens": 222,
+    "maxSearchTokens": 275,
+    "misses": [],
+    "byKind": {
+      "paraphrase": {
+        "total": 12,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "sibling": {
+        "total": 8,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "multilingual": {
+        "total": 14,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "goal": {
+        "total": 8,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "no_tool": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 11,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "pl": {
+        "total": 26,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "de": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "fr": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "es": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "uk": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byTag": {
+      "no_diacritics": {
+        "total": 10,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "typo": {
+        "total": 7,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    }
+  },
+  "levels": [
+    {
+      "multiplier": 1,
+      "tools": 369,
+      "metrics": {
+        "total": 48,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "noToolTotal": 6,
+        "noToolCorrect": 6,
+        "avgSearchTokens": 222,
+        "maxSearchTokens": 275,
+        "misses": [],
+        "byKind": {
+          "paraphrase": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "sibling": {
+            "total": 8,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "multilingual": {
+            "total": 14,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "goal": {
+            "total": 8,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_tool": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byLang": {
+          "en": {
+            "total": 11,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "pl": {
+            "total": 26,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "de": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "fr": {
+            "total": 2,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "es": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "uk": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byTag": {
+          "no_diacritics": {
+            "total": 10,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "typo": {
+            "total": 7,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        }
+      }
+    },
+    {
+      "multiplier": 3,
+      "tools": 1107,
+      "metrics": {
+        "total": 48,
+        "top1": 0.7708,
+        "top3": 0.9583,
+        "mrr": 0.8663,
+        "noToolTotal": 6,
+        "noToolCorrect": 6,
+        "avgSearchTokens": 214,
+        "maxSearchTokens": 282,
+        "misses": [
+          {
+            "id": "paraphrase-en-container-output",
+            "lang": "en",
+            "kind": "paraphrase",
+            "query": "Show what the running container printed to standard output before it stopped.",
+            "rank": 2,
+            "predicted": [
+              "app_logs_list_v2",
+              "app_logs",
+              "app_logs_get_v3"
+            ],
+            "expected": [
+              "app_logs"
+            ]
+          },
+          {
+            "id": "paraphrase-pl-container-console",
+            "lang": "pl",
+            "kind": "paraphrase",
+            "query": "Pokaż, co kontener wypisał na konsolę, zanim się zatrzymał.",
+            "rank": 2,
+            "predicted": [
+              "app_logs_list_v2",
+              "app_logs",
+              "app_logs_get_v3"
+            ],
+            "expected": [
+              "app_logs"
+            ]
+          },
+          {
+            "id": "sibling-pr-checks-vs-status",
+            "lang": "pl",
+            "kind": "sibling",
+            "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
+            "rank": null,
+            "predicted": [
+              "pr_checks_list_v2",
+              "pr_list_v3",
+              "test_failures_list_v2"
+            ],
+            "expected": [
+              "pr_checks"
+            ]
+          },
+          {
+            "id": "multi-pl-typo-commits",
+            "lang": "pl",
+            "kind": "multilingual",
+            "query": "pokaż ostatnie komity w historii projektu",
+            "rank": 2,
+            "predicted": [
+              "git_log_list_v2",
+              "git_log",
+              "git_log_get_v3"
+            ],
+            "expected": [
+              "git_log"
+            ]
+          },
+          {
+            "id": "multi-de-typo-note",
+            "lang": "de",
+            "kind": "multilingual",
+            "query": "speichre eine kurze notiz fur das team unter schlussel demo",
+            "rank": 2,
+            "predicted": [
+              "memory_set_v2",
+              "memory_set",
+              "swarm_set_v3"
+            ],
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "multi-de-open-tasks",
+            "lang": "de",
+            "kind": "multilingual",
+            "query": "zeig mir bitte alle offnen aufgaben",
+            "rank": 2,
+            "predicted": [
+              "task_get_v2",
+              "task_list",
+              "orchestrator_list_task_plans_get_v3"
+            ],
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "multi-de-background-output",
+            "lang": "de",
+            "kind": "multilingual",
+            "query": "zeig mir die letzte ausgabe des hintergrundprozesses",
+            "rank": 4,
+            "predicted": [
+              "process_logs_list_v2",
+              "git_log_list_v2",
+              "app_logs_list_v2"
+            ],
+            "expected": [
+              "process_logs"
+            ]
+          },
+          {
+            "id": "multi-fr-typo-diff",
+            "lang": "fr",
+            "kind": "multilingual",
+            "query": "montre-moi les derniere modifications du depot",
+            "rank": 2,
+            "predicted": [
+              "git_diff_list_v2",
+              "git_diff",
+              "git_diff_get_v3"
+            ],
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "multi-uk-changes",
+            "lang": "uk",
+            "kind": "multilingual",
+            "query": "покажи останні зміни в репозиторії",
+            "rank": 2,
+            "predicted": [
+              "git_diff_list_v2",
+              "git_diff",
+              "git_diff_get_v3"
+            ],
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "goal-en-recurring-morning",
+            "lang": "en",
+            "kind": "goal",
+            "query": "I want a task to run automatically every day without me starting it.",
+            "rank": 2,
+            "predicted": [
+              "cron_run_v3",
+              "cron_create",
+              "eval_schedule"
+            ],
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "goal-en-durable-reminder",
+            "lang": "en",
+            "kind": "goal",
+            "query": "I need a durable reminder that survives restarts and later sessions.",
+            "rank": 3,
+            "predicted": [
+              "memory_delete_v3",
+              "memory_search_v2",
+              "memory_set"
+            ],
+            "expected": [
+              "memory_set"
+            ]
+          }
+        ],
+        "byKind": {
+          "paraphrase": {
+            "total": 12,
+            "top1": 0.8333,
+            "top3": 1,
+            "mrr": 0.9167
+          },
+          "sibling": {
+            "total": 8,
+            "top1": 0.875,
+            "top3": 0.875,
+            "mrr": 0.875
+          },
+          "multilingual": {
+            "total": 14,
+            "top1": 0.5714,
+            "top3": 0.9286,
+            "mrr": 0.7679
+          },
+          "goal": {
+            "total": 8,
+            "top1": 0.75,
+            "top3": 1,
+            "mrr": 0.8542
+          },
+          "no_tool": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byLang": {
+          "en": {
+            "total": 11,
+            "top1": 0.7273,
+            "top3": 1,
+            "mrr": 0.8485
+          },
+          "pl": {
+            "total": 26,
+            "top1": 0.8846,
+            "top3": 0.9615,
+            "mrr": 0.9231
+          },
+          "de": {
+            "total": 3,
+            "top1": 0,
+            "top3": 0.6667,
+            "mrr": 0.4167
+          },
+          "fr": {
+            "total": 2,
+            "top1": 0.5,
+            "top3": 1,
+            "mrr": 0.75
+          },
+          "es": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "uk": {
+            "total": 3,
+            "top1": 0.6667,
+            "top3": 1,
+            "mrr": 0.8333
+          }
+        },
+        "byTag": {
+          "no_diacritics": {
+            "total": 10,
+            "top1": 0.6,
+            "top3": 1,
+            "mrr": 0.8
+          },
+          "typo": {
+            "total": 7,
+            "top1": 0.4286,
+            "top3": 0.8571,
+            "mrr": 0.6786
+          }
+        }
+      }
+    },
+    {
+      "multiplier": 5,
+      "tools": 1845,
+      "metrics": {
+        "total": 48,
+        "top1": 0.75,
+        "top3": 0.9375,
+        "mrr": 0.8507,
+        "noToolTotal": 6,
+        "noToolCorrect": 6,
+        "avgSearchTokens": 212,
+        "maxSearchTokens": 291,
+        "misses": [
+          {
+            "id": "paraphrase-en-container-output",
+            "lang": "en",
+            "kind": "paraphrase",
+            "query": "Show what the running container printed to standard output before it stopped.",
+            "rank": 2,
+            "predicted": [
+              "app_logs_list_v2",
+              "app_logs",
+              "app_logs_get_v3"
+            ],
+            "expected": [
+              "app_logs"
+            ]
+          },
+          {
+            "id": "paraphrase-pl-container-console",
+            "lang": "pl",
+            "kind": "paraphrase",
+            "query": "Pokaż, co kontener wypisał na konsolę, zanim się zatrzymał.",
+            "rank": 2,
+            "predicted": [
+              "app_logs_list_v2",
+              "app_logs",
+              "app_logs_get_v3"
+            ],
+            "expected": [
+              "app_logs"
+            ]
+          },
+          {
+            "id": "sibling-pr-checks-vs-status",
+            "lang": "pl",
+            "kind": "sibling",
+            "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
+            "rank": null,
+            "predicted": [
+              "pr_checks_list_v2",
+              "pr_list_v3",
+              "test_failures_list_v2"
+            ],
+            "expected": [
+              "pr_checks"
+            ]
+          },
+          {
+            "id": "multi-pl-typo-commits",
+            "lang": "pl",
+            "kind": "multilingual",
+            "query": "pokaż ostatnie komity w historii projektu",
+            "rank": 2,
+            "predicted": [
+              "git_log_list_v2",
+              "git_log",
+              "git_log_get_v3"
+            ],
+            "expected": [
+              "git_log"
+            ]
+          },
+          {
+            "id": "multi-de-typo-note",
+            "lang": "de",
+            "kind": "multilingual",
+            "query": "speichre eine kurze notiz fur das team unter schlussel demo",
+            "rank": 3,
+            "predicted": [
+              "agent_efficiency_verify_grounding_set_v4",
+              "memory_set_v2",
+              "memory_set"
+            ],
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "multi-de-open-tasks",
+            "lang": "de",
+            "kind": "multilingual",
+            "query": "zeig mir bitte alle offnen aufgaben",
+            "rank": 2,
+            "predicted": [
+              "task_get_v2",
+              "task_list",
+              "orchestrator_list_task_plans_get_v3"
+            ],
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "multi-de-background-output",
+            "lang": "de",
+            "kind": "multilingual",
+            "query": "zeig mir die letzte ausgabe des hintergrundprozesses",
+            "rank": 4,
+            "predicted": [
+              "process_logs_list_v2",
+              "git_log_list_v2",
+              "app_logs_list_v2"
+            ],
+            "expected": [
+              "process_logs"
+            ]
+          },
+          {
+            "id": "multi-fr-typo-diff",
+            "lang": "fr",
+            "kind": "multilingual",
+            "query": "montre-moi les derniere modifications du depot",
+            "rank": 2,
+            "predicted": [
+              "git_diff_list_v2",
+              "git_diff",
+              "git_diff_get_v3"
+            ],
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "multi-es-remove-task",
+            "lang": "es",
+            "kind": "multilingual",
+            "query": "borra la ultima tarea que anadi a la lista",
+            "rank": 2,
+            "predicted": [
+              "task_remove_set_v4",
+              "task_remove",
+              "task_add_list_v2"
+            ],
+            "expected": [
+              "task_remove"
+            ]
+          },
+          {
+            "id": "multi-uk-changes",
+            "lang": "uk",
+            "kind": "multilingual",
+            "query": "покажи останні зміни в репозиторії",
+            "rank": 2,
+            "predicted": [
+              "git_diff_list_v2",
+              "git_diff",
+              "git_diff_get_v3"
+            ],
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "goal-en-recurring-morning",
+            "lang": "en",
+            "kind": "goal",
+            "query": "I want a task to run automatically every day without me starting it.",
+            "rank": 2,
+            "predicted": [
+              "cron_run_v3",
+              "cron_create",
+              "eval_schedule"
+            ],
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "goal-en-durable-reminder",
+            "lang": "en",
+            "kind": "goal",
+            "query": "I need a durable reminder that survives restarts and later sessions.",
+            "rank": 4,
+            "predicted": [
+              "memory_delete_v3",
+              "memory_run_v5",
+              "memory_search_v2"
+            ],
+            "expected": [
+              "memory_set"
+            ]
+          }
+        ],
+        "byKind": {
+          "paraphrase": {
+            "total": 12,
+            "top1": 0.8333,
+            "top3": 1,
+            "mrr": 0.9167
+          },
+          "sibling": {
+            "total": 8,
+            "top1": 0.875,
+            "top3": 0.875,
+            "mrr": 0.875
+          },
+          "multilingual": {
+            "total": 14,
+            "top1": 0.5,
+            "top3": 0.9286,
+            "mrr": 0.7202
+          },
+          "goal": {
+            "total": 8,
+            "top1": 0.75,
+            "top3": 0.875,
+            "mrr": 0.8438
+          },
+          "no_tool": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byLang": {
+          "en": {
+            "total": 11,
+            "top1": 0.7273,
+            "top3": 0.9091,
+            "mrr": 0.8409
+          },
+          "pl": {
+            "total": 26,
+            "top1": 0.8846,
+            "top3": 0.9615,
+            "mrr": 0.9231
+          },
+          "de": {
+            "total": 3,
+            "top1": 0,
+            "top3": 0.6667,
+            "mrr": 0.3611
+          },
+          "fr": {
+            "total": 2,
+            "top1": 0.5,
+            "top3": 1,
+            "mrr": 0.75
+          },
+          "es": {
+            "total": 3,
+            "top1": 0.6667,
+            "top3": 1,
+            "mrr": 0.8333
+          },
+          "uk": {
+            "total": 3,
+            "top1": 0.6667,
+            "top3": 1,
+            "mrr": 0.8333
+          }
+        },
+        "byTag": {
+          "no_diacritics": {
+            "total": 10,
+            "top1": 0.5,
+            "top3": 1,
+            "mrr": 0.7333
+          },
+          "typo": {
+            "total": 7,
+            "top1": 0.2857,
+            "top3": 0.8571,
+            "mrr": 0.5833
+          }
+        }
+      }
+    }
+  ]
+}

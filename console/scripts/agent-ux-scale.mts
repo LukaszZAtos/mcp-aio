@@ -12,6 +12,11 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  loadHardQueries,
+  markdownHardReport,
+  runHardEvaluation,
+} from './lib/agent-ux-hard.mts'
+import {
   loadSnapshotCatalog,
   markdownScaleReport,
   runScaleEvaluation,
@@ -23,6 +28,7 @@ const proofDir = join(consoleRoot, 'docs/proof-agent-ux')
 const snapshotPath = join(proofDir, 'tools-snapshot.json')
 const evalConfigPath = join(consoleRoot, 'scripts/agent-ux-eval-config.json')
 const benchQueriesPath = join(consoleRoot, 'scripts/agent-ux-bench-queries.json')
+const hardQueriesPath = join(consoleRoot, 'scripts/agent-ux-hard-queries.json')
 
 interface EvalConfig {
   scenarios: Array<{
@@ -54,10 +60,13 @@ async function main(): Promise<void> {
 
   const scenarioReport = runScaleEvaluation(baseCatalog, scenarios, [1, 3, 5])
   const benchReport = runScaleEvaluation(baseCatalog, benchQueries, [1, 3, 5])
+  const hardFile = await loadHardQueries(hardQueriesPath)
+  const hardReport = runHardEvaluation(baseCatalog, hardFile, [1, 3, 5])
   const report = {
     generatedAt: new Date().toISOString(),
     scenarios: scenarioReport,
     benchmark: benchReport,
+    hard: hardReport,
   }
 
   const md = [
@@ -73,6 +82,7 @@ async function main(): Promise<void> {
     '## Gateway benchmark queries (60)',
     '',
     markdownScaleReport(benchReport),
+    ...markdownHardReport(hardReport, 'Hard human query set (48 queries)'),
   ].join('\n')
 
   await mkdir(proofDir, { recursive: true })
@@ -92,6 +102,15 @@ async function main(): Promise<void> {
           .join(' '),
     )
   }
+  console.log(
+    `SCALE hard: ` +
+      hardReport.levels
+        .map(
+          (level) =>
+            `x${level.multiplier}(tools=${level.tools},top1=${level.metrics.top1.toFixed(3)},top3=${level.metrics.top3.toFixed(3)},mrr=${level.metrics.mrr.toFixed(3)},noTool=${level.metrics.noToolCorrect}/${level.metrics.noToolTotal})`,
+        )
+        .join(' '),
+  )
 }
 
 main().catch((error) => {
