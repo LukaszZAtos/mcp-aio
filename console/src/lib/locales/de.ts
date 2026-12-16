@@ -699,6 +699,7 @@ export const de: Record<keyof typeof pl, string> = {
   'quality.set.control6': 'Chat kleiner Teams',
   'quality.set.control7': 'Suchleisten-Phrasen',
   'quality.table.role': 'Rolle',
+  'navShort.quality': 'Qualität der Werkzeugsuche',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> Ziel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} Zeilen, {3} Zeichen)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} Aufrufe, p95 {3} ms, Fehler {4} %',

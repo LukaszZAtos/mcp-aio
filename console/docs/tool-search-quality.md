@@ -1,0 +1,43 @@
+# Tool-search quality route
+
+The console route `?view=quality` (sidebar **Search quality**) shows how often
+`tool_search` returns the right tool on the frozen control sets in the
+repository. It reads only report data; it does not run a search or invent a
+number.
+
+## Data source
+
+- `docs/proof-agent-ux/control.json` — current metrics, roles and query counts.
+- `docs/agent-ux.md` — first-run metrics for each measurement set.
+- `scripts/agent-ux-control*-queries.json` — frozen query files; the generator
+  checks that each file has the same number of queries as the report.
+
+The view imports one generated module, `src/lib/tool-search-quality.ts`. Run
+`npx tsx scripts/generate-tool-search-quality.mts` from `console/` after the
+reports change. `tests/tool-search-quality.test.ts` rebuilds the module from the
+reports and fails when any number, role, query count or first-run value drifts.
+The test is part of `npm test`.
+
+## What the screen shows
+
+- **Measurement sets** (`control4`, `control5`, `control6`, `control7`, plus any
+  newer measurement set in the reports): query count, first-run top-1/top-3/MRR
+  and no-tool, and the current after-fix score. The first run is the blind
+  number because the set was frozen before its first run and never tuned on.
+  An after-fix value is a regression measurement, not evidence for new users.
+- **First-run chart**: top-1 of each measurement set in order, on a 0–100% scale.
+- **Tuning sets** (`control1`–`control3`): shown in a separate group with the
+  note that they gate regressions and are not evidence for new users.
+- **Why the first run counts**: a short explanation of frozen sets, after-fix
+  regression values and tuning sets.
+
+All visible text comes from the six-language catalog. The route is in the
+sidebar, the Ctrl/Cmd+K palette and the width proof. It has no animation, so it
+also respects `prefers-reduced-motion`.
+
+## Proof
+
+- `docs/proof/quality-pl-1440.png` — Polish screen.
+- `docs/proof/quality-en-1440.png` — English screen.
+- `docs/proof/quality-a11y.md` — axe and width results for all themes and
+  languages.

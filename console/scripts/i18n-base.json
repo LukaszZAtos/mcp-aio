@@ -3387,7 +3387,7 @@
   {
     "key": "quality.why.tuning",
     "pl": "Zestawy tuningowe rosną razem z poprawkami, więc ich wysokie wyniki nie mówią, jak poradzi sobie nowa osoba.",
-    "en": "Tuning sets grow together with the fixes, so their high scores do not show how a new person will do."
+    "en": "Tuning sets grow together with the fixes, so their high scores do not show how a new user will do."
   },
   {
     "key": "quality.table.set",
@@ -3473,5 +3473,10 @@
     "key": "quality.table.role",
     "pl": "Rola",
     "en": "Role"
+  },
+  {
+    "key": "navShort.quality",
+    "pl": "Jakość wyszukiwania narzędzi",
+    "en": "Tool search quality"
   }
 ]

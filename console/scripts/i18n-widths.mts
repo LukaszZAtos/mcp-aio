@@ -762,7 +762,7 @@ async function main(): Promise<void> {
   } finally {
     await browser?.close().catch(() => {})
     stopServer(server)
-    rmSync(home, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 
   const overflow = rows.filter((row) => row.overflow > 0)

@@ -32,5 +32,6 @@
  "quality.set.control5": "Tickets de flujo de trabajo",
  "quality.set.control6": "Chat de equipo pequeño",
  "quality.set.control7": "Frases de la barra de búsqueda",
- "quality.table.role": "Rol"
+ "quality.table.role": "Rol",
+ "navShort.quality": "Calidad de la búsqueda de herramientas"
 }

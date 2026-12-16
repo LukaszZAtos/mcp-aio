@@ -699,6 +699,7 @@ export const es: Record<keyof typeof pl, string> = {
   'quality.set.control6': 'Chat de equipo pequeño',
   'quality.set.control7': 'Frases de la barra de búsqueda',
   'quality.table.role': 'Rol',
+  'navShort.quality': 'Calidad de la búsqueda de herramientas',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objetivo: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} líneas, {3} caracteres)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} llamadas, p95 {3} ms, errores {4}%',

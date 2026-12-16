@@ -32,5 +32,6 @@
  "quality.set.control5": "Заявки робочого процесу",
  "quality.set.control6": "Чат малої команди",
  "quality.set.control7": "Фрази з панелі пошуку",
- "quality.table.role": "Роль"
+ "quality.table.role": "Роль",
+ "navShort.quality": "Якість пошуку інструментів"
 }

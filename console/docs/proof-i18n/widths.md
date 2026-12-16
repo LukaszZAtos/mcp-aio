@@ -13,11 +13,11 @@ npx tsx scripts/i18n-widths.mts
 `culprit` is the widest element that crosses the right edge and
 that no scroll container clips.
 
-Run of 2026-12-16T15:03:26.367Z: 43 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
+Run of 2026-12-16T17:09:01.927Z: 44 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
 
-Overflow: **0** of 1032 measurements read over 0 px.
-Polish in English: **0** Polish words and **0** letters on 0 routes (43 routes read clean).
-Layout QA: **0** findings on 0 of 1032 views (3096 checks: overlap, clipped label, chrome height).
+Overflow: **0** of 1056 measurements read over 0 px.
+Polish in English: **0** Polish words and **0** letters on 0 routes (44 routes read clean).
+Layout QA: **0** findings on 0 of 1056 views (3168 checks: overlap, clipped label, chrome height).
 
 | Route | Width | Language | Overflow px | Culprit |
 | --- | ---: | --- | ---: | --- |
@@ -133,6 +133,10 @@ Layout QA: **0** findings on 0 of 1032 views (3096 checks: overlap, clipped labe
 | `agent-ux-eval` | 768 | en | 0 | — |
 | `agent-ux-eval` | 1024 | en | 0 | — |
 | `agent-ux-eval` | 1440 | en | 0 | — |
+| `quality` | 375 | en | 0 | — |
+| `quality` | 768 | en | 0 | — |
+| `quality` | 1024 | en | 0 | — |
+| `quality` | 1440 | en | 0 | — |
 | `call-health` | 375 | en | 0 | — |
 | `call-health` | 768 | en | 0 | — |
 | `call-health` | 1024 | en | 0 | — |
@@ -305,6 +309,10 @@ Layout QA: **0** findings on 0 of 1032 views (3096 checks: overlap, clipped labe
 | `agent-ux-eval` | 768 | pl | 0 | — |
 | `agent-ux-eval` | 1024 | pl | 0 | — |
 | `agent-ux-eval` | 1440 | pl | 0 | — |
+| `quality` | 375 | pl | 0 | — |
+| `quality` | 768 | pl | 0 | — |
+| `quality` | 1024 | pl | 0 | — |
+| `quality` | 1440 | pl | 0 | — |
 | `call-health` | 375 | pl | 0 | — |
 | `call-health` | 768 | pl | 0 | — |
 | `call-health` | 1024 | pl | 0 | — |
@@ -477,6 +485,10 @@ Layout QA: **0** findings on 0 of 1032 views (3096 checks: overlap, clipped labe
 | `agent-ux-eval` | 768 | de | 0 | — |
 | `agent-ux-eval` | 1024 | de | 0 | — |
 | `agent-ux-eval` | 1440 | de | 0 | — |
+| `quality` | 375 | de | 0 | — |
+| `quality` | 768 | de | 0 | — |
+| `quality` | 1024 | de | 0 | — |
+| `quality` | 1440 | de | 0 | — |
 | `call-health` | 375 | de | 0 | — |
 | `call-health` | 768 | de | 0 | — |
 | `call-health` | 1024 | de | 0 | — |
@@ -649,6 +661,10 @@ Layout QA: **0** findings on 0 of 1032 views (3096 checks: overlap, clipped labe
 | `agent-ux-eval` | 768 | es | 0 | — |
 | `agent-ux-eval` | 1024 | es | 0 | — |
 | `agent-ux-eval` | 1440 | es | 0 | — |
+| `quality` | 375 | es | 0 | — |
+| `quality` | 768 | es | 0 | — |
+| `quality` | 1024 | es | 0 | — |
+| `quality` | 1440 | es | 0 | — |
 | `call-health` | 375 | es | 0 | — |
 | `call-health` | 768 | es | 0 | — |
 | `call-health` | 1024 | es | 0 | — |
@@ -821,6 +837,10 @@ Layout QA: **0** findings on 0 of 1032 views (3096 checks: overlap, clipped labe
 | `agent-ux-eval` | 768 | uk | 0 | — |
 | `agent-ux-eval` | 1024 | uk | 0 | — |
 | `agent-ux-eval` | 1440 | uk | 0 | — |
+| `quality` | 375 | uk | 0 | — |
+| `quality` | 768 | uk | 0 | — |
+| `quality` | 1024 | uk | 0 | — |
+| `quality` | 1440 | uk | 0 | — |
 | `call-health` | 375 | uk | 0 | — |
 | `call-health` | 768 | uk | 0 | — |
 | `call-health` | 1024 | uk | 0 | — |
@@ -993,6 +1013,10 @@ Layout QA: **0** findings on 0 of 1032 views (3096 checks: overlap, clipped labe
 | `agent-ux-eval` | 768 | fr | 0 | — |
 | `agent-ux-eval` | 1024 | fr | 0 | — |
 | `agent-ux-eval` | 1440 | fr | 0 | — |
+| `quality` | 375 | fr | 0 | — |
+| `quality` | 768 | fr | 0 | — |
+| `quality` | 1024 | fr | 0 | — |
+| `quality` | 1440 | fr | 0 | — |
 | `call-health` | 375 | fr | 0 | — |
 | `call-health` | 768 | fr | 0 | — |
 | `call-health` | 1024 | fr | 0 | — |

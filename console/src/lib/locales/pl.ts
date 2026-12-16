@@ -696,6 +696,7 @@ export const pl = {
   'quality.set.control6': 'Rozmowy małego zespołu',
   'quality.set.control7': 'Frazy z paska wyszukiwania',
   'quality.table.role': 'Rola',
+  'navShort.quality': 'Jakość wyszukiwania narzędzi',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> cel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} linii, {3} zn.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} wywołań, p95 {3} ms, błędy {4}%',

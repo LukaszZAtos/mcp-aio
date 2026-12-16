@@ -49,6 +49,27 @@ Added control8, a frozen 60-query voice-dictation measurement set (10 each EN, D
 
 Control1 0.925 / 0.963 / 0.942 (+0.075 / +0.043 / +0.092), 12/12 no-tool, 6 misses; control2 0.917 / 1.000 / 0.953 (+0.067 / +0.080 / +0.103), 12/12, 5 misses; control3 0.975 / 1.000 / 0.983 (+0.125 / +0.080 / +0.133), 6/6, 1 miss; all tuning sets pass every threshold with margin >= 0.03. Control4, control5 and control6 stay 1.000 / 1.000 / 1.000 (6/6, 5/5, 6/6 no-tool). Hard set 0.939 / 1.000 / 0.962, 6/6 no-tool, 4 misses at x1/x3/x5 (unchanged, no regression); scale scenarios 1.000 at x1/x3/x5; scale benchmark 0.817 / 0.883 / 0.856 at x1, 0.833 / 0.883 / 0.867 at x3, 0.833 / 0.883 / 0.864 at x5. `docs/agent-ux.md`, generated `docs/tool-discovery.md`, `docs/proof-agent-ux/control.*`, `control-chart.svg`, `hard.*`, `scale.*` and `eval.*` are updated. Version stays 0.1.72.
 
+### Tool-search quality route in the console
+
+Added the `?view=quality` route (sidebar **Search quality**) showing real
+`tool_search` quality from the repository reports: a table of measurement sets
+with query count, first-run top-1/top-3/MRR and no-tool, current after-fix score,
+a first-run top-1 chart (`control4` 0.433 → `control5` 0.571 → `control6` 0.733
+→ `control7` 0.933, plus newer measurement sets if present), and a short
+explanation of why the first run counts. Tuning sets `control1`–`control3` are
+in a separate group marked as tuning/regression evidence, not new-user proof.
+After-fix values are marked as regression measurements. Data lives in one
+generated module, `src/lib/tool-search-quality.ts`, built by
+`scripts/generate-tool-search-quality.mts` from `docs/proof-agent-ux/control.json`,
+`docs/agent-ux.md` and the query files; `tests/tool-search-quality.test.ts`
+(part of `npm test`) fails when the module drifts from the reports. All text is
+in the six-language catalog (35 new keys, catalog 6 915 → 6 950), the route is
+in the Ctrl/Cmd+K palette and the width proof, and axe reports 0 violations in
+all 8 themes × 6 languages. Screenshots are in `docs/proof/quality-pl-1440.png`
+and `docs/proof/quality-en-1440.png`; details are in
+`docs/tool-search-quality.md` and `docs/proof/quality-a11y.md`. Version stays
+0.1.72.
+
 ### Every visible console text comes from the catalog, with a CI gate
 
 Console visible text and error messages moved to the six-language catalog:
