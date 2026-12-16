@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check } from '../components/icons'
 
 import { FeatureGlyph } from '../components/Art'
 import { StatText } from '../components/CountUp'

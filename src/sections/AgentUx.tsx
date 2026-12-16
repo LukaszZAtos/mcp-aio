@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check } from '../components/icons'
 
 import { Bars } from '../components/charts/Bars'
 import { Container } from '../components/Container'

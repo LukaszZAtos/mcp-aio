@@ -40,7 +40,6 @@ export const uk: Copy = {
     languageEs: 'Іспанська',
     languageFr: 'Французька',
     languageUk: 'Українська',
-    switchTo: (name: string) => `Перемкнути мову на ${name}`,
     openMenu: 'Відкрити меню',
     closeMenu: 'Закрити меню',
     mainNav: 'Головна',
@@ -54,9 +53,7 @@ export const uk: Copy = {
     screenshotNotLoaded: 'знімок не завантажено',
     source: 'джерело',
     tokensUnit: 'токенів',
-    groupsUnit: 'груп',
     keysUnit: 'ключів',
-    toolsUnit: 'інструментів',
   },
   brand: {
     name: 'MCP-AIO',

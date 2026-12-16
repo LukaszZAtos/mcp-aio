@@ -1,6 +1,7 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 
 import { en, type Copy } from './en'
+import { canonicalUrl, faqPageLd, jsonLdText, softwareApplicationLd } from './seo'
 
 export type Lang = 'en' | 'de' | 'es' | 'fr' | 'uk'
 
@@ -79,6 +80,11 @@ function setAttr(selector: string, attr: string, value: string) {
   document.querySelector(selector)?.setAttribute(attr, value)
 }
 
+function setJsonLd(id: string, value: unknown) {
+  const el = document.getElementById(id)
+  if (el) el.textContent = jsonLdText(value)
+}
+
 export function applyMeta(lang: Lang, t: Copy) {
   document.documentElement.lang = lang
   document.title = t.meta.title
@@ -90,6 +96,11 @@ export function applyMeta(lang: Lang, t: Copy) {
   setAttr('meta[name="twitter:title"]', 'content', t.meta.title)
   setAttr('meta[name="twitter:description"]', 'content', t.meta.description)
   setAttr('meta[name="twitter:image:alt"]', 'content', t.meta.imageAlt)
+  const canonical = canonicalUrl(lang, window.location.pathname || '/')
+  setAttr('link[rel="canonical"]', 'href', canonical)
+  setAttr('meta[property="og:url"]', 'content', canonical)
+  setJsonLd('jsonld-app', softwareApplicationLd(t))
+  setJsonLd('jsonld-faq', faqPageLd(t))
 }
 
 /* Resolve the first language before React renders, so no translation flashes English. */

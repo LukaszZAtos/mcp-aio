@@ -1,4 +1,4 @@
-import { Check, Lock } from 'lucide-react'
+import { Check, Lock } from '../components/icons'
 
 import { Container } from '../components/Container'
 import { ConsentTrace } from '../components/diagrams/ConsentTrace'

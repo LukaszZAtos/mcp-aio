@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { Search } from '../components/icons'
 import { useState } from 'react'
 
 import { Bars } from '../components/charts/Bars'

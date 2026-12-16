@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight } from '../components/icons'
 
 import { ButtonLink } from '../components/Button'
 import { Container } from '../components/Container'

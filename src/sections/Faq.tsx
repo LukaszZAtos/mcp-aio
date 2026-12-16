@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Plus } from '../components/icons'
 
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'

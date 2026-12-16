@@ -1,4 +1,4 @@
-import { Check, TriangleAlert } from 'lucide-react'
+import { Check, TriangleAlert } from '../components/icons'
 
 import { Container } from '../components/Container'
 import { SuiteMatrix } from '../components/charts/Bars'

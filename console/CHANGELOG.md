@@ -14,6 +14,27 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.72 - 2026-12-16
 
+### Five-language site weight under 130/165 kB and full SEO marking
+
+The root site's initial payload dropped under the new budget: EN 128.3 kB gzip
+(was 137.7), DE 158.5 (168.0), ES 157.8 (167.2), FR 158.7 (168.2), UK 163.7
+(173.2); HTML is 11.3 kB, the main chunk 117.0 kB. Removed the three unused keys
+`ui.switchTo`, `ui.groupsUnit` and `ui.toolsUnit` from all five catalogs, moved
+the MCP Apps and Connect content to lazy chunks loaded on demand (8.3 and 2.7 kB
+gzip) behind section placeholders, and replaced the `lucide-react` runtime with
+12 local SVG icons. The budget gate now enforces 130 kB for EN and 165 kB for
+each language, separating initial from on-demand assets.
+
+Added `hreflang` for EN, DE, ES, FR, UK and `x-default`, self-canonical links,
+Open Graph/Twitter localization and a sitemap with all five variants and their
+alternates. Language variants use `?lang=de|es|fr|uk` (already used by the
+switcher and tests, with hash section routing); EN and `x-default` stay at `/`.
+The Worker localizes title, description, canonical, `og:url`, JSON-LD and
+`html lang` for every `?lang=` request without JavaScript. Added
+`SoftwareApplication` (version 0.1.72, MIT licence, repository URL, price 0,
+USD) and `FAQPage` (all ten questions) JSON-LD, kept in sync in the browser and
+for each language. No version bump.
+
 ### Bounded server memory, load test and lower RSS (R12)
 
 The server now bounds every in-memory cache and registry and reads the limit from `AGENT_ENV_*`: `TraceStore` keeps a parsed-event cache capped by events, bytes and TTL (`AGENT_ENV_TRACE_CACHE_MAX_EVENTS`, `AGENT_ENV_TRACE_CACHE_MAX_BYTES`, `AGENT_ENV_TRACE_CACHE_TTL_MS`) and is invalidated when the trace file changes; ContextGuard caps sessions, idle TTL, failure streaks, per-session and total read-cache bytes and recent events, with LRU eviction and expiry pruning; the console caps external MCP sessions, memory sessions, SSE tickets, auth failure keys, scope elevations and the elevation log. Production (`npm start` and Docker `CMD`) starts Node with `--max-old-space-size=192 --max-semi-space-size=8`, so after 100 calls RSS stays under 450 MB and growth from 100 to 1000 calls stays under 15%; the cap costs about 5% sequential time (6.2-6.4 s to 6.6 s for 1000 mixed calls in paired runs). A `tools/call` now registers only the requested tool on its fresh SDK server (the full catalog template stays cached), which removes hundreds of tool registrations per call and cuts p95 at 50 clients from 524 ms to 247 ms in the final run (about 250-325 ms across runs). `scripts/memory-load.mts` runs 1000 mixed calls, 200 extra sessions and forced GC as a separate CI job (short 300-call run); `startup.md` carries the new before/after table with R10 as the baseline.

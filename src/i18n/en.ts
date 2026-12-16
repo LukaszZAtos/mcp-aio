@@ -29,7 +29,6 @@ export const en = {
     languageEs: 'Español',
     languageFr: 'Français',
     languageUk: 'Українська',
-    switchTo: (name: string) => `Switch language to ${name}`,
     openMenu: 'Open menu',
     closeMenu: 'Close menu',
     mainNav: 'Main',
@@ -43,9 +42,7 @@ export const en = {
     screenshotNotLoaded: 'screenshot not loaded',
     source: 'source',
     tokensUnit: 'tokens',
-    groupsUnit: 'groups',
     keysUnit: 'keys',
-    toolsUnit: 'tools',
   },
   brand: {
     name: 'MCP-AIO',

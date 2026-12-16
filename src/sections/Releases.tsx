@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check } from '../components/icons'
 
 import { Container } from '../components/Container'
 import { Fold } from '../components/Fold'

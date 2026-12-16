@@ -1,4 +1,4 @@
-import { ArrowUpRight, Menu } from 'lucide-react'
+import { ArrowUpRight, Menu } from '../components/icons'
 import { useEffect, useRef, useState } from 'react'
 
 import { ButtonLink, IconButton } from '../components/Button'

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { useI18n } from './i18n'
+import { canonicalUrl } from './i18n/seo'
 import { match, scrollToHash, useLocation } from './lib/router'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
@@ -13,7 +14,7 @@ const routes: { path: string; render: () => ReactNode }[] = [{ path: '/', render
 
 export function App() {
   const { path, hash } = useLocation()
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const hit = routes.find((r) => match(r.path, path))
   const title = hit ? t.meta.title : `${t.meta.notFoundTitle} | ${t.brand.name}`
 
@@ -22,11 +23,12 @@ export function App() {
   }, [title])
 
   /*
-    The canonical link and og:url follow the route, never the ?lang= query.
-    A 404 that claims to be `/` is a lie to a crawler, and Lighthouse says so.
+    The canonical link and og:url follow the route and the active language:
+    English stays at `/`, other variants carry their own `?lang=` address. A
+    404 that claims to be `/` is a lie to a crawler, and Lighthouse says so.
   */
   useEffect(() => {
-    const url = `${window.location.origin}${path === '/' ? '/' : path}`
+    const url = canonicalUrl(lang, path === '/' ? '/' : path)
     for (const [selector, attr, value] of [
       ['link[rel="canonical"]', 'href', url],
       ['meta[property="og:url"]', 'content', url],
@@ -34,7 +36,7 @@ export function App() {
       const el = document.querySelector(selector)
       if (el) el.setAttribute(attr, value)
     }
-  }, [path])
+  }, [path, lang])
 
   useEffect(() => {
     const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null

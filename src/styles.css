@@ -324,21 +324,6 @@
   }
 }
 
-/* One entrance: 400 ms, up 16 px, once. Nothing loops. */
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.enter {
-  animation: enter var(--motion-enter) var(--ease-out) both;
-}
-
 /*
   The depth edge: no painted border, an inset 1px edge and a highlight along
   the top so a surface reads as lit from above. Drawn on ::after so it sits

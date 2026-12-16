@@ -1,14 +1,20 @@
 /*
-  The size gate. Reads the build and fails when the page gets heavier than the
-  budget allows, so weight cannot creep back in without a red job.
+  The size gate. Reads the build and fails when the initial page gets heavier
+  than the budget allows, so weight cannot creep back in without a red job.
 
-  - English (HTML + CSS + main JS, without any translation chunk): 180 kB gzip
-  - German (English + the dynamic de-*.js chunk): 180 kB gzip
-  - Spanish (English + the dynamic es-*.js chunk): 180 kB gzip
-  - French (English + the dynamic fr-*.js chunk): 180 kB gzip
-  - Ukrainian (English + the dynamic uk-*.js chunk): 180 kB gzip
+  - English (HTML + inline CSS + main JS, without translation or on-demand chunks): 130 kB gzip
+  - German (English + the dynamic de-*.js chunk): 165 kB gzip
+  - Spanish (English + the dynamic es-*.js chunk): 165 kB gzip
+  - French (English + the dynamic fr-*.js chunk): 165 kB gzip
+  - Ukrainian (English + the dynamic uk-*.js chunk): 165 kB gzip
   - every image file: 250 kB
   - every image file together: 1.2 MB
+
+  Chunks created by `import()` for a below-the-fold section (McpApps, Connect)
+  are not in the initial page: the browser fetches them only when the reader
+  approaches that section. They are printed separately as on-demand chunks.
+  Locale chunks are also dynamic on the page, but each one is charged to its
+  own language page because choosing that language is the page's payload.
 
   Run by `bun run build` and by the Lighthouse job.
 */
@@ -17,29 +23,52 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 const DIST = 'dist/client'
-const PAGE_KB = 180
+const EN_KB = 130
+const LANG_KB = 165
 const IMAGE_KB = 250
 const IMAGES_KB = 1200
 
 const gz = async (path) => gzipSync(await readFile(path), { level: 9 }).length
 const kb = (bytes) => Math.round((bytes / 1024) * 10) / 10
 
+const htmlText = await readFile(join(DIST, 'index.html'), 'utf8')
 const html = ['index.html', await gz(join(DIST, 'index.html'))]
 const assets = []
 for (const name of (await readdir(join(DIST, 'assets'))).sort()) {
   if (/\.(js|css)$/.test(name)) assets.push([`assets/${name}`, await gz(join(DIST, `assets/${name}`))])
 }
 
-/* The translation catalogs are the only dynamic chunks: de-<hash>.js and so on. */
 const LOCALES = [
   { code: 'de', label: 'DE' },
   { code: 'es', label: 'ES' },
   { code: 'fr', label: 'FR' },
   { code: 'uk', label: 'UK' },
 ]
-const matchChunk = (name, code) => new RegExp(`^assets/${code}-[^/]+\\.js$`).test(name)
+const matchChunk = (name, code) => name.startsWith(`assets/${code}-`) && name.endsWith('.js')
 const localeChunks = Object.fromEntries(LOCALES.map(({ code }) => [code, assets.filter(([name]) => matchChunk(name, code))]))
-const shared = assets.filter(([name]) => LOCALES.every(({ code }) => !matchChunk(name, code)))
+
+/* Follow static imports from the entry script in index.html. */
+const entryMatch = htmlText.match(/<script[^>]+src="\/assets\/([^"]+\.js)"/)
+if (!entryMatch) throw new Error('check-budget: cannot find the entry script in dist/client/index.html')
+const entry = entryMatch[1]
+const initialJs = new Set([entry])
+const queue = [entry]
+while (queue.length) {
+  const name = queue.pop()
+  const code = await readFile(join(DIST, 'assets', name), 'utf8')
+  for (const match of code.matchAll(/\b(?:from|import)\s*["']\.\/([^"']+\.js)["']/g)) {
+    const dep = match[1]
+    if (initialJs.has(dep)) continue
+    initialJs.add(dep)
+    queue.push(dep)
+  }
+}
+
+const isLocale = (name) => LOCALES.some(({ code }) => matchChunk(name, code))
+const isJs = (name) => name.endsWith('.js')
+const initial = assets.filter(([name]) => initialJs.has(name.replace(/^assets\//, '')))
+const onDemand = assets.filter(([name]) => isJs(name) && !initialJs.has(name.replace(/^assets\//, '')) && !isLocale(name))
+const shared = initial
 
 const enBytes = [html, ...shared].reduce((sum, [, size]) => sum + size, 0)
 const localeBytes = Object.fromEntries(
@@ -62,13 +91,14 @@ const imageBytes = images.reduce((sum, [, size]) => sum + size, 0)
 
 console.log(`check-budget: ${html[0]} ${kb(html[1])} kB gzip`)
 for (const [name, size] of shared) console.log(`check-budget: ${name} ${kb(size)} kB gzip (EN)`)
+for (const [name, size] of onDemand) console.log(`check-budget: ${name} ${kb(size)} kB gzip (on-demand, not initial)`)
 for (const { code, label } of LOCALES) {
   for (const [name, size] of localeChunks[code]) console.log(`check-budget: ${name} ${kb(size)} kB gzip (${label} chunk)`)
 }
-console.log(`check-budget: EN page ${kb(enBytes)} kB gzip of ${PAGE_KB} kB`)
+console.log(`check-budget: EN page ${kb(enBytes)} kB gzip of ${EN_KB} kB`)
 for (const { code, label } of LOCALES) {
   const bytes = localeBytes[code]
-  console.log(`check-budget: ${label} page ${kb(bytes)} kB gzip of ${PAGE_KB} kB (EN + ${kb(bytes - enBytes)} kB)`)
+  console.log(`check-budget: ${label} page ${kb(bytes)} kB gzip of ${LANG_KB} kB (EN + ${kb(bytes - enBytes)} kB)`)
 }
 for (const [name, size] of images.sort((a, b) => b[1] - a[1]).slice(0, 4)) console.log(`check-budget: ${name} ${kb(size)} kB`)
 console.log(`check-budget: ${images.length} images, ${kb(imageBytes)} kB of ${IMAGES_KB} kB`)
@@ -76,9 +106,9 @@ console.log(`check-budget: ${images.length} images, ${kb(imageBytes)} kB of ${IM
 const problems = []
 for (const { code, label } of LOCALES) {
   if (localeChunks[code].length !== 1) problems.push(`expected one ${code}-*.js chunk, found ${localeChunks[code].length}`)
-  if (localeBytes[code] > PAGE_KB * 1024) problems.push(`${label} page is ${kb(localeBytes[code])} kB gzip, over ${PAGE_KB} kB`)
+  if (localeBytes[code] > LANG_KB * 1024) problems.push(`${label} page is ${kb(localeBytes[code])} kB gzip, over ${LANG_KB} kB`)
 }
-if (enBytes > PAGE_KB * 1024) problems.push(`EN page is ${kb(enBytes)} kB gzip, over ${PAGE_KB} kB`)
+if (enBytes > EN_KB * 1024) problems.push(`EN page is ${kb(enBytes)} kB gzip, over ${EN_KB} kB`)
 for (const [name, size] of images) {
   if (size > IMAGE_KB * 1024) problems.push(`${name} is ${kb(size)} kB, over ${IMAGE_KB} kB`)
 }

@@ -36,7 +36,6 @@ export const es: Copy = {
     languageEs: 'Español',
     languageFr: 'Francés',
     languageUk: 'Ucraniano',
-    switchTo: (name: string) => `Cambiar el idioma a ${name}`,
     openMenu: 'Abrir menú',
     closeMenu: 'Cerrar menú',
     mainNav: 'Principal',
@@ -50,9 +49,7 @@ export const es: Copy = {
     screenshotNotLoaded: 'captura de pantalla no cargada',
     source: 'fuente',
     tokensUnit: 'tokens',
-    groupsUnit: 'grupos',
     keysUnit: 'claves',
-    toolsUnit: 'herramientas',
   },
   brand: {
     name: 'MCP-AIO',
