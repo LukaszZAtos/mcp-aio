@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T04:45:35.615Z",
+  "generatedAt": "2026-12-16T06:32:26.273Z",
   "environment": {
     "node": "v24.22.1",
     "platform": "linux",
@@ -15,102 +15,108 @@
     "tool": "memory_list",
     "arguments": {},
     "coldStart": "3 fresh child processes from spawn to first successful initialize response; median",
-    "memory": "child process RSS from /proc/<pid>/status (fallback ps); after initialize, after the first 100 calls, after all calls",
+    "memory": "child process RSS from /proc/<pid>/status (fallback ps); after initialize, after the first tools/call, after the first 100 calls, after all calls",
     "latency": "100 calls per concurrency level (1, 10, 50), nearest-rank p50/p95/p99, one warm-up call excluded",
     "toolsList": "3 runs per profile, median",
     "callsPerLevel": 100,
     "coldStartRuns": 3,
     "toolsListRuns": 3
   },
-  "coldStartMs": 1143.4,
+  "coldStartMs": 1098.79,
   "coldStartSamplesMs": [
-    1194.83,
-    1067.28,
-    1143.4
+    1135.1,
+    1098.79,
+    921.94
   ],
-  "rssAfterStartMb": 264.76,
+  "rssAfterStartMb": 227.84,
   "rssAfterStartSamplesMb": [
-    265.61,
-    262.55,
-    264.76
+    227.84,
+    240.18,
+    226.87
   ],
-  "rssAfter100CallsMb": 335.75,
-  "rssAfterAllCallsMb": 341.26,
+  "rssAfterFirstToolCallMb": 228.77,
+  "rssAfterFirstToolCallSamplesMb": [
+    228.77,
+    241.18,
+    228.55
+  ],
+  "rssAfter100CallsMb": 261.82,
+  "rssAfterAllCallsMb": 267.76,
   "toolsList": [
     {
       "profile": "gateway",
-      "tools": 3,
-      "bytes": 5627,
-      "ms": 27.78
+      "tools": 4,
+      "bytes": 7644,
+      "ms": 6.14
     },
     {
       "profile": "minimal",
       "tools": 21,
-      "bytes": 40120,
-      "ms": 7.34
+      "bytes": 40218,
+      "ms": 6.79
     },
     {
       "profile": "coding",
       "tools": 40,
       "bytes": 71470,
-      "ms": 35.98
+      "ms": 10.16
     },
     {
       "profile": "orchestrator",
       "tools": 56,
       "bytes": 111930,
-      "ms": 14.74
+      "ms": 11.06
     },
     {
       "profile": "research",
       "tools": 175,
-      "bytes": 293261,
-      "ms": 44.46
+      "bytes": 293359,
+      "ms": 20.07
     },
     {
       "profile": "ops",
       "tools": 221,
       "bytes": 373976,
-      "ms": 30.28
+      "ms": 24.46
     },
     {
       "profile": "full",
-      "tools": 375,
-      "bytes": 628701,
-      "ms": 58.85
+      "tools": 376,
+      "bytes": 630718,
+      "ms": 38.11
     }
   ],
   "latency": [
     {
       "concurrency": 1,
       "calls": 100,
-      "p50Ms": 4.49,
-      "p95Ms": 6.42,
-      "p99Ms": 10.14,
-      "meanMs": 5.22,
-      "maxMs": 45.79
+      "p50Ms": 4.58,
+      "p95Ms": 7.14,
+      "p99Ms": 9.08,
+      "meanMs": 5,
+      "maxMs": 25.8
     },
     {
       "concurrency": 10,
       "calls": 100,
-      "p50Ms": 32.13,
-      "p95Ms": 37.31,
-      "p99Ms": 44.17,
-      "meanMs": 32.77,
-      "maxMs": 46.08
+      "p50Ms": 30.38,
+      "p95Ms": 51.26,
+      "p99Ms": 53.05,
+      "meanMs": 32.66,
+      "maxMs": 54
     },
     {
       "concurrency": 50,
       "calls": 100,
-      "p50Ms": 146.15,
-      "p95Ms": 247.21,
-      "p99Ms": 257.51,
-      "meanMs": 158.06,
-      "maxMs": 259.55
+      "p50Ms": 134.38,
+      "p95Ms": 210.11,
+      "p99Ms": 218.11,
+      "meanMs": 138.93,
+      "maxMs": 219.74
     }
   ],
   "memoryLoad": {
-    "generatedAt": "2026-12-16T04:45:27.098Z",
+    "generatedAt": "2026-12-16T06:31:32.856Z",
     "environment": {
       "node": "v24.22.1",
       "platform": "linux",
@@ -136,72 +142,72 @@
       "serverCommand": "node --enable-source-maps --max-old-space-size=192 --max-semi-space-size=8 dist-server/server.mjs",
       "measurement": "child RSS from /proc/<pid>/status (fallback ps); mixed tools/call; extra sessions call memory_list; GC through the inspector after /api/mcp/guards/reset"
     },
-    "rssAfterStartMb": 263.96,
+    "rssAfterStartMb": 237.74,
     "rssByCall": [
       {
         "calls": 100,
-        "rssMb": 294.05
+        "rssMb": 258.73
       },
       {
         "calls": 200,
-        "rssMb": 298.45
+        "rssMb": 262.51
       },
       {
         "calls": 300,
-        "rssMb": 299.76
+        "rssMb": 263.15
       },
       {
         "calls": 400,
-        "rssMb": 301.93
+        "rssMb": 263.4
       },
       {
         "calls": 500,
-        "rssMb": 302.81
+        "rssMb": 269.99
       },
       {
         "calls": 600,
-        "rssMb": 319.29
+        "rssMb": 284.3
       },
       {
         "calls": 700,
-        "rssMb": 319.29
+        "rssMb": 284.3
       },
       {
         "calls": 800,
-        "rssMb": 319.29
+        "rssMb": 284.3
       },
       {
         "calls": 900,
-        "rssMb": 319.54
+        "rssMb": 285.55
       },
       {
         "calls": 1000,
-        "rssMb": 319.54
+        "rssMb": 288.55
       }
     ],
-    "rssAfter100Mb": 294.05,
-    "rssAfter500Mb": 302.81,
-    "rssAfter1000Mb": 319.54,
-    "rssAfterFinalCallsMb": 319.54,
-    "rssAfterSessionsMb": 319.54,
-    "rssAfterGcMb": 283.25,
-    "growthFinalVs100Pct": 8.67,
+    "rssAfter100Mb": 258.73,
+    "rssAfter500Mb": 269.99,
+    "rssAfter1000Mb": 288.55,
+    "rssAfterFinalCallsMb": 288.55,
+    "rssAfterSessionsMb": 288.55,
+    "rssAfterGcMb": 252.21,
+    "growthFinalVs100Pct": 11.53,
     "checks": [
       {
         "metric": "rssAfter100Mb",
-        "actual": 294.05,
+        "actual": 258.73,
         "limit": 450,
         "ok": true
       },
       {
         "metric": "growthFinalVs100Pct",
-        "actual": 8.67,
+        "actual": 11.53,
         "limit": 15,
         "ok": true
       },
       {
         "metric": "rssAfterGcVsStartPct",
-        "actual": 7.31,
+        "actual": 6.09,
         "limit": 20,
         "ok": true
       }
@@ -217,31 +223,37 @@
   "checks": [
     {
       "metric": "coldStartMs",
-      "actual": 1143.4,
+      "actual": 1098.79,
       "limit": 3000,
       "ok": true
     },
     {
       "metric": "rssAfterStartMb",
-      "actual": 264.76,
+      "actual": 227.84,
       "limit": 450,
       "ok": true
     },
     {
+      "metric": "rssAfterFirstToolCallMb",
+      "actual": 228.77,
+      "limit": 700,
+      "ok": true
+    },
+    {
       "metric": "rssAfter100CallsMb",
-      "actual": 335.75,
+      "actual": 261.82,
       "limit": 700,
       "ok": true
     },
     {
       "metric": "callP95Ms",
-      "actual": 247.21,
+      "actual": 210.11,
       "limit": 1000,
       "ok": true
     },
     {
       "metric": "callP95RegressionPct",
-      "actual": -52.78,
+      "actual": -15.01,
       "limit": 5,
       "ok": true
     }

@@ -14,14 +14,56 @@
  *
  * Run from console/: `npm run build:server` (also part of `npm run build`).
  */
-import { build } from 'esbuild'
+import { build, type Plugin } from 'esbuild'
 import { copyFile, cp, mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
+
+import { generateToolCatalogJson } from './generate-tool-catalog.mts'
 import { fileURLToPath } from 'node:url'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = join(consoleRoot, 'dist-server')
 const packageJson = JSON.parse(await readFile(join(consoleRoot, 'package.json'), 'utf8')) as { version: string }
+
+/**
+ * R13: makes every tool file's `server.registerTool('name', ...)` conditional
+ * on the server's lazy filter. The full registration path leaves `__onlyTool`
+ * unset and behaves as before; the lazy path evaluates only the config and
+ * handler of the requested tool, not the other 374 schemas.
+ */
+function lazyToolRegistrationPlugin(): Plugin {
+  return {
+    name: 'lazy-tool-registration',
+    setup(pluginBuild) {
+      pluginBuild.onLoad(
+        { filter: /agent-env-mcp-server[\\/]src[\\/]tools[\\/].*\.ts$/ },
+        async (args) => {
+          let source = await readFile(args.path, 'utf8')
+          if (source.includes('.registerTool(')) {
+            const pattern = /server\.registerTool\(\s*(['"])([A-Za-z0-9_]+)\1/g
+            const inserts: Array<{ pos: number; name: string }> = []
+            for (const match of source.matchAll(pattern)) {
+              if (match.index === undefined) continue
+              inserts.push({ pos: match.index, name: match[2]! })
+            }
+            if (inserts.length === 0) {
+              throw new Error(`lazy-tool-registration: no literal registerTool calls found in ${args.path}`)
+            }
+            for (const insert of inserts.sort((a, b) => b.pos - a.pos)) {
+              source =
+                source.slice(0, insert.pos) +
+                `if (!(server as any).__onlyTool || (server as any).__onlyTool === ${JSON.stringify(insert.name)}) ` +
+                source.slice(insert.pos)
+            }
+          }
+          return { contents: source, loader: 'ts' }
+        },
+      )
+    },
+  }
+}
+
+const toolCatalogJson = await generateToolCatalogJson()
 
 await rm(outDir, { recursive: true, force: true })
 await mkdir(outDir, { recursive: true })
@@ -53,12 +95,22 @@ const shared = {
 
 await build({
   ...shared,
+  plugins: [lazyToolRegistrationPlugin()],
+  define: {
+    ...shared.define,
+    __TOOL_CATALOG_JSON__: JSON.stringify(toolCatalogJson),
+  },
   entryPoints: [join(consoleRoot, 'server.ts')],
   outfile: join(outDir, 'server.mjs'),
 })
 
 await build({
   ...shared,
+  plugins: [lazyToolRegistrationPlugin()],
+  define: {
+    ...shared.define,
+    __TOOL_CATALOG_JSON__: 'undefined',
+  },
   entryPoints: [join(consoleRoot, 'agent-env-mcp-server', 'src', 'index.ts')],
   outfile: join(outDir, 'stdio.mjs'),
 })

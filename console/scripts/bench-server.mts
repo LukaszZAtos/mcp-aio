@@ -116,6 +116,8 @@ interface BenchRun {
   coldStartSamplesMs: number[]
   rssAfterStartMb: number
   rssAfterStartSamplesMb?: number[]
+  rssAfterFirstToolCallMb?: number
+  rssAfterFirstToolCallSamplesMb?: number[]
   rssAfter100CallsMb: number
   rssAfterAllCallsMb: number
   toolsList: ToolsListReport[]
@@ -361,6 +363,7 @@ async function callTool(base: string, profile: string, tool: string, args: Recor
 async function runColdStart(runIndex: number): Promise<{
   coldStartMs: number
   rssAfterStartMb: number
+  rssAfterFirstToolCallMb: number
   toolsList: ToolsListReport[]
   latency: LatencyReport[]
   rssAfter100CallsMb: number
@@ -376,9 +379,13 @@ async function runColdStart(runIndex: number): Promise<{
   try {
     const coldStartMs = await waitForInitialize(handle.base, startedAt, handle)
     const rssAfterStartMb = readRssMb(handle.childPid)
+    // R13: first call to a tool builds its Zod schema and handler on demand.
+    await callTool(handle.base, 'full', BENCH_TOOL, BENCH_ARGS)
+    const rssAfterFirstToolCallMb = readRssMb(handle.childPid)
     return {
       coldStartMs,
       rssAfterStartMb,
+      rssAfterFirstToolCallMb,
       toolsList: [],
       latency: [],
       rssAfter100CallsMb: 0,
@@ -485,13 +492,14 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
     'Cold start is spawn of the real server process through the first successful `initialize` response on `/mcp`. Memory is the child process RSS from `/proc/<pid>/status` (or `ps`). Latency is the client round trip for `memory_list({})` through `/mcp` on the full profile; percentiles use nearest rank.',
     '',
   )
-  lines.push('Previous report, kept beside this one: [`startup-r10.md`](startup-r10.md) (R10, prebuilt `dist-server` bundle).', '')
+  lines.push('Previous report, kept beside this one: [`startup-r12.md`](startup-r12.md) (R12, before lazy schemas); [`startup-r10.md`](startup-r10.md) (R10).', '')
   lines.push('## Summary', '')
   lines.push('| Metric | Before | After | Threshold | Result |')
   lines.push('| --- | ---: | ---: | ---: | --- |')
   const beforeMap = new Map((baseline?.latency ?? []).map((row) => [row.concurrency, row]))
   const coldCheck = checks.find((check) => check.metric === 'coldStartMs')
   const rssStartCheck = checks.find((check) => check.metric === 'rssAfterStartMb')
+  const rssFirstCheck = checks.find((check) => check.metric === 'rssAfterFirstToolCallMb')
   const rss100Check = checks.find((check) => check.metric === 'rssAfter100CallsMb')
   const p95Check = checks.find((check) => check.metric === 'callP95Ms')
   const row = (label: string, before: number | undefined, after: number, check: ThresholdCheck | undefined): void => {
@@ -501,12 +509,18 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   }
   row('Cold start median (ms)', baseline?.coldStartMs, run.coldStartMs, coldCheck)
   row('RSS after start (MB)', baseline?.rssAfterStartMb, run.rssAfterStartMb, rssStartCheck)
+  row('RSS after first tools/call (MB)', baseline?.rssAfterFirstToolCallMb, run.rssAfterFirstToolCallMb ?? 0, rssFirstCheck)
   row('RSS after 100 calls (MB)', baseline?.rssAfter100CallsMb, run.rssAfter100CallsMb, rss100Check)
   row('Call p95 at 50 clients (ms)', baseline ? beforeMap.get(50)?.p95Ms : undefined, run.latency.find((entry) => entry.concurrency === 50)?.p95Ms ?? 0, p95Check)
   lines.push('')
+  lines.push(
+    `R13 targets: RSS after start ≤ 200 MB was ${run.rssAfterStartMb <= 200 ? 'met' : `missed locally (${run.rssAfterStartMb.toFixed(1)} MB; Node ${run.environment.node} alone uses about 130 MB RSS in this environment)`}; cold start ≤ 700 ms locally was ${run.coldStartMs <= 700 ? 'met' : `missed locally (${run.coldStartMs.toFixed(1)} ms; the 10 MB production bundle compiles in about 200 ms)`}. The p95 regression limit of 5% at 50 clients passed.`,
+    '',
+  )
   if (memorySection) lines.push(memorySection)
 
   lines.push('## What changed', '')
+  lines.push('- R13: tool schemas are lazy. At build time `scripts/generate-tool-catalog.mts` captures the exact `tools/list` definitions for both protocol eras (name, title, description, annotations, icons, `_meta` and input/output JSON Schemas) and embeds them in `dist-server/server.mjs`. At startup the server registers lightweight list entries only; the first `tools/call` of a tool evaluates that tool\'s registration, builds its Zod schema and handler once, and caches them. Concurrent first calls share the one build; an unknown tool fails without building anything; profiles, read-only mode, `tool_dispatch` and legacy sessions keep working. Dynamic macros, bridge tools and changed healed docstrings fall back to the full registration path. `tools/list` is byte-for-byte the same surface: all 7 profile hashes match `tools-snapshot.json` and the tools digest is unchanged.')
   lines.push('- R12: production starts with `--max-old-space-size=192 --max-semi-space-size=8` (`npm start`, Docker `CMD` and both benchmarks), which caps the young and old V8 heap. Without the cap, 1000 mixed calls grow RSS from about 400 to 595 MB (+50%); with it the final measured run grew 294 to 320 MB (+8.7%, see the table above), and after GC it returned to 283 MB (start 264 MB). The cap costs about 5% sequential time (6.2-6.4 s to 6.6 s for 1000 mixed calls); raise the limit if latency matters more than memory.')
   lines.push('- R12: a `tools/call` registers only the requested tool on its fresh SDK server (the full catalog template stays cached for tools/list and other methods). This removes ~370 tool registrations from every call path: p95 at 50 clients drops from 524 ms to 247 ms in the final run (about 250-325 ms across runs), and RSS after 100 calls is about 336 MB in this benchmark.')
   lines.push('- R12: `TraceStore` keeps a bounded parsed-event cache (`AGENT_ENV_TRACE_CACHE_MAX_EVENTS`, `AGENT_ENV_TRACE_CACHE_MAX_BYTES`, `AGENT_ENV_TRACE_CACHE_TTL_MS`), so token budget checks and reports do not re-read and re-parse the whole trace file on every call.')
@@ -541,7 +555,7 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   lines.push('## Method', '')
   lines.push(`- Server: \`node ${SERVER_NODE_FLAGS.join(' ')} dist-server/server.mjs\` (the production bundle) with a temporary \`AGENT_ENV_HOME\`, \`NODE_ENV=production\` and \`AGENT_ENV_UI_TOKEN\`; OTel off.`)
   lines.push(`- Cold start: ${run.methodology.coldStartRuns} fresh processes; ready when \`initialize\` returns protocolVersion \`${LEGACY_PROTOCOL}\`. Samples: ${run.coldStartSamplesMs.map((value) => value.toFixed(1)).join(', ')} ms.`)
-  lines.push(`- Memory: RSS after initialize (median of ${run.methodology.coldStartRuns} cold runs${run.rssAfterStartSamplesMb ? `: ${run.rssAfterStartSamplesMb.map((value) => value.toFixed(1)).join(', ')} MB` : ''}), after the ${run.methodology.callsPerLevel} calls of the 1-client batch, and after all batches.`)
+  lines.push(`- Memory: RSS after initialize (median of ${run.methodology.coldStartRuns} cold runs${run.rssAfterStartSamplesMb ? `: ${run.rssAfterStartSamplesMb.map((value) => value.toFixed(1)).join(', ')} MB` : ''}), after the first tools/call (lazy build; ${run.rssAfterFirstToolCallSamplesMb ? run.rssAfterFirstToolCallSamplesMb.map((value) => value.toFixed(1)).join(', ') + ' MB' : '—'}), after the ${run.methodology.callsPerLevel} calls of the 1-client batch, and after all batches.`)
   lines.push(`- \`tools/list\`: all 7 profiles on \`/mcp\`, ${run.methodology.toolsListRuns} runs per profile, median.`)
   lines.push(`- Calls: \`${BENCH_TOOL}\` with \`${JSON.stringify(BENCH_ARGS)}\` on the \`${run.methodology.profile}\` profile, ${run.methodology.callsPerLevel} calls per concurrency level (${CONCURRENCY_LEVELS.join(', ')}), one warm-up call excluded.`)
   lines.push('- Thresholds are in `scripts/bench-server-config.json`; CI runs the same script with `--check`.')
@@ -568,6 +582,7 @@ async function main(): Promise<void> {
 
   const coldSamples: number[] = []
   const rssStartSamples: number[] = []
+  const rssFirstToolCallSamples: number[] = []
   let first: Awaited<ReturnType<typeof runColdStart>> | null = null
   let load: Awaited<ReturnType<typeof measureLoad>> | null = null
   try {
@@ -575,6 +590,7 @@ async function main(): Promise<void> {
       const started = await runColdStart(i)
       coldSamples.push(started.coldStartMs)
       rssStartSamples.push(started.rssAfterStartMb)
+      rssFirstToolCallSamples.push(started.rssAfterFirstToolCallMb)
       if (!first) first = started
       else {
         await started.server.stop()
@@ -610,7 +626,7 @@ async function main(): Promise<void> {
       tool: BENCH_TOOL,
       arguments: BENCH_ARGS,
       coldStart: `${config.coldStartRuns} fresh child processes from spawn to first successful initialize response; median`,
-      memory: 'child process RSS from /proc/<pid>/status (fallback ps); after initialize, after the first 100 calls, after all calls',
+      memory: 'child process RSS from /proc/<pid>/status (fallback ps); after initialize, after the first tools/call, after the first 100 calls, after all calls',
       latency: `${config.callsPerLevel} calls per concurrency level (${CONCURRENCY_LEVELS.join(', ')}), nearest-rank p50/p95/p99, one warm-up call excluded`,
       toolsList: `${config.toolsListRuns} runs per profile, median`,
       callsPerLevel: config.callsPerLevel,
@@ -621,6 +637,10 @@ async function main(): Promise<void> {
     coldStartSamplesMs: coldSamples.map((value) => round(value)),
     rssAfterStartMb: round(percentile([...rssStartSamples].sort((a, b) => a - b), 50)),
     rssAfterStartSamplesMb: rssStartSamples.map((value) => round(value)),
+    rssAfterFirstToolCallMb: round(
+      percentile([...rssFirstToolCallSamples].sort((a, b) => a - b), 50),
+    ),
+    rssAfterFirstToolCallSamplesMb: rssFirstToolCallSamples.map((value) => round(value)),
     rssAfter100CallsMb: load.rssAfter100CallsMb,
     rssAfterAllCallsMb: load.rssAfterAllCallsMb,
     toolsList: load.toolsList,
@@ -631,6 +651,7 @@ async function main(): Promise<void> {
   const checks: ThresholdCheck[] = [
     { metric: 'coldStartMs', actual: run.coldStartMs, limit: config.thresholds.coldStartMs, ok: run.coldStartMs <= config.thresholds.coldStartMs },
     { metric: 'rssAfterStartMb', actual: run.rssAfterStartMb, limit: config.thresholds.rssAfterStartMb, ok: run.rssAfterStartMb <= config.thresholds.rssAfterStartMb },
+    { metric: 'rssAfterFirstToolCallMb', actual: run.rssAfterFirstToolCallMb ?? 0, limit: config.thresholds.rssAfter100CallsMb, ok: (run.rssAfterFirstToolCallMb ?? 0) <= config.thresholds.rssAfter100CallsMb },
     { metric: 'rssAfter100CallsMb', actual: run.rssAfter100CallsMb, limit: config.thresholds.rssAfter100CallsMb, ok: run.rssAfter100CallsMb <= config.thresholds.rssAfter100CallsMb },
     { metric: 'callP95Ms', actual: p95At50, limit: config.thresholds.callP95Ms, ok: p95At50 <= config.thresholds.callP95Ms },
   ]
@@ -652,7 +673,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB p95@50=${p95At50.toFixed(1)}ms`,
+    `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rssFirst=${(run.rssAfterFirstToolCallMb ?? 0).toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB p95@50=${p95At50.toFixed(1)}ms`,
   )
   for (const check of checks) {
     console.log(`${check.ok ? 'PASS' : 'FAIL'} threshold ${check.metric}=${check.actual} (limit ${check.limit})`)

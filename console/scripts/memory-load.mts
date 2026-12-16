@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Memory load test (R12).
+ * Memory load test (R13).
  *
  * Starts the production server bundle, makes mixed tool calls, measures RSS at
  * the requested checkpoints (1000 calls by default), opens 200 extra sessions,

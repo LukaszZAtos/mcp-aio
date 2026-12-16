@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T04:45:27.098Z",
+  "generatedAt": "2026-12-16T06:31:32.856Z",
   "environment": {
     "node": "v24.22.1",
     "platform": "linux",
@@ -25,72 +25,72 @@
     "serverCommand": "node --enable-source-maps --max-old-space-size=192 --max-semi-space-size=8 dist-server/server.mjs",
     "measurement": "child RSS from /proc/<pid>/status (fallback ps); mixed tools/call; extra sessions call memory_list; GC through the inspector after /api/mcp/guards/reset"
   },
-  "rssAfterStartMb": 263.96,
+  "rssAfterStartMb": 237.74,
   "rssByCall": [
     {
       "calls": 100,
-      "rssMb": 294.05
+      "rssMb": 258.73
     },
     {
       "calls": 200,
-      "rssMb": 298.45
+      "rssMb": 262.51
     },
     {
       "calls": 300,
-      "rssMb": 299.76
+      "rssMb": 263.15
     },
     {
       "calls": 400,
-      "rssMb": 301.93
+      "rssMb": 263.4
     },
     {
       "calls": 500,
-      "rssMb": 302.81
+      "rssMb": 269.99
     },
     {
       "calls": 600,
-      "rssMb": 319.29
+      "rssMb": 284.3
     },
     {
       "calls": 700,
-      "rssMb": 319.29
+      "rssMb": 284.3
     },
     {
       "calls": 800,
-      "rssMb": 319.29
+      "rssMb": 284.3
     },
     {
       "calls": 900,
-      "rssMb": 319.54
+      "rssMb": 285.55
     },
     {
       "calls": 1000,
-      "rssMb": 319.54
+      "rssMb": 288.55
     }
   ],
-  "rssAfter100Mb": 294.05,
-  "rssAfter500Mb": 302.81,
-  "rssAfter1000Mb": 319.54,
-  "rssAfterFinalCallsMb": 319.54,
-  "rssAfterSessionsMb": 319.54,
-  "rssAfterGcMb": 283.25,
-  "growthFinalVs100Pct": 8.67,
+  "rssAfter100Mb": 258.73,
+  "rssAfter500Mb": 269.99,
+  "rssAfter1000Mb": 288.55,
+  "rssAfterFinalCallsMb": 288.55,
+  "rssAfterSessionsMb": 288.55,
+  "rssAfterGcMb": 252.21,
+  "growthFinalVs100Pct": 11.53,
   "checks": [
     {
       "metric": "rssAfter100Mb",
-      "actual": 294.05,
+      "actual": 258.73,
       "limit": 450,
       "ok": true
     },
     {
       "metric": "growthFinalVs100Pct",
-      "actual": 8.67,
+      "actual": 11.53,
       "limit": 15,
       "ok": true
     },
     {
       "metric": "rssAfterGcVsStartPct",
-      "actual": 7.31,
+      "actual": 6.09,
       "limit": 20,
       "ok": true
     }
