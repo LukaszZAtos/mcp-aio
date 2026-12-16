@@ -896,19 +896,19 @@ async function main(): Promise<void> {
         }),
       },
       {
-        metric: 'hard set top-1 (48 human queries)',
+        metric: `hard set top-1 (${hardReport.queries} human queries)`,
         threshold: `>= ${thresholds.hardTop1Min}`,
         actual: hardReport.base.top1.toFixed(3),
         ok: hardReport.base.top1 >= thresholds.hardTop1Min,
       },
       {
-        metric: 'hard set top-3 (48 human queries)',
+        metric: `hard set top-3 (${hardReport.queries} human queries)`,
         threshold: `>= ${thresholds.hardTop3Min}`,
         actual: hardReport.base.top3.toFixed(3),
         ok: hardReport.base.top3 >= thresholds.hardTop3Min,
       },
       {
-        metric: 'hard set MRR (48 human queries)',
+        metric: `hard set MRR (${hardReport.queries} human queries)`,
         threshold: `>= ${thresholds.hardMrrMin}`,
         actual: hardReport.base.mrr.toFixed(3),
         ok: hardReport.base.mrr >= thresholds.hardMrrMin,
@@ -920,7 +920,7 @@ async function main(): Promise<void> {
         ok: hardNoToolRate >= thresholds.hardNoToolMin,
       },
       {
-        metric: 'hard scale x3/x5 top-1 (worst, 48 queries)',
+        metric: `hard scale x3/x5 top-1 (worst, ${hardReport.queries} queries)`,
         threshold: `>= ${thresholds.hardScaleTop1Min}`,
         actual: hardWorst('top1').toFixed(3),
         ok: [3, 5].every((multiplier) => {
@@ -929,7 +929,7 @@ async function main(): Promise<void> {
         }),
       },
       {
-        metric: 'hard scale x3/x5 top-3 (worst, 48 queries)',
+        metric: `hard scale x3/x5 top-3 (worst, ${hardReport.queries} queries)`,
         threshold: `>= ${thresholds.hardScaleTop3Min}`,
         actual: hardWorst('top3').toFixed(3),
         ok: [3, 5].every((multiplier) => {
@@ -938,7 +938,7 @@ async function main(): Promise<void> {
         }),
       },
       {
-        metric: 'hard scale x3/x5 MRR (worst, 48 queries)',
+        metric: `hard scale x3/x5 MRR (worst, ${hardReport.queries} queries)`,
         threshold: `>= ${thresholds.hardScaleMrrMin}`,
         actual: hardWorst('mrr').toFixed(3),
         ok: [3, 5].every((multiplier) => {
@@ -1124,7 +1124,7 @@ async function main(): Promise<void> {
       '',
       ...markdownScaleReport(scenarioScale).split('\n'),
       ...markdownScaleReport(benchmarkScale).split('\n'),
-      ...markdownHardReport(hardReport),
+      ...markdownHardReport(hardReport, `Hard human query set (${hardReport.queries} queries)`),
       '## Elicitation for R3 read tools',
       '',
       `Passed ${elicitationPassed} of ${thresholds.elicitationPassMin} required (five missing-parameter tools + fallback without capability).`,

@@ -1,0 +1,57 @@
+{
+  "note": "Latency measured on the rebased full snapshot (375 tools, 51 groups), warm query pool of 146 queries, compact detail, limit 5; before = previous ranking code on the same snapshot, after = current cached ranking. p50/p95/p99/avg/max in ms.",
+  "before": {
+    "tools": 375,
+    "pool": 146,
+    "results": {
+      "100": {
+        "p50": 11.103,
+        "p95": 18.638,
+        "p99": 20.522,
+        "avg": 11.783,
+        "max": 23.152
+      },
+      "300": {
+        "p50": 9.405,
+        "p95": 11.935,
+        "p99": 14.594,
+        "avg": 9.592,
+        "max": 19.89
+      },
+      "500": {
+        "p50": 9.263,
+        "p95": 12.528,
+        "p99": 14.078,
+        "avg": 9.581,
+        "max": 14.954
+      }
+    }
+  },
+  "after": {
+    "tools": 375,
+    "pool": 146,
+    "results": {
+      "100": {
+        "p50": 1.475,
+        "p95": 4.159,
+        "p99": 4.922,
+        "avg": 1.767,
+        "max": 6.774
+      },
+      "300": {
+        "p50": 1.26,
+        "p95": 2.265,
+        "p99": 2.599,
+        "avg": 1.364,
+        "max": 2.985
+      },
+      "500": {
+        "p50": 1.25,
+        "p95": 2.284,
+        "p99": 3.083,
+        "avg": 1.36,
+        "max": 4.505
+      }
+    }
+  }
+}

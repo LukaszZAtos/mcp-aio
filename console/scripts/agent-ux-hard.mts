@@ -32,7 +32,7 @@ async function main(): Promise<void> {
     '',
     `Generated: ${payload.generatedAt}`,
     '',
-    ...markdownHardReport(report, 'Hard human query set (R8b follow-up)'),
+    ...markdownHardReport(report, `Hard human query set (R8b follow-up, ${report.queries} queries)`),
   ].join('\n')
   await mkdir(proofDir, { recursive: true })
   await writeFile(join(proofDir, 'hard.json'), `${JSON.stringify(payload, null, 2)}\n`)

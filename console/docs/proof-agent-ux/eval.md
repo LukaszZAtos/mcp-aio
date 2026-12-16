@@ -1,6 +1,6 @@
 # Agent UX evaluation report (R4 + R8b)
 
-Generated: 2026-12-16T04:28:03.285Z · version 0.1.72 · config v3
+Generated: 2026-12-16T04:51:33.560Z · version 0.1.72 · config v3
 
 Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The harness runs the real app and a real MCP SDK client on seeded fixtures; no mock counts as a pass unless the fixture is the upstream failure server.
 
@@ -23,13 +23,13 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 | scale x3/x5 top-1 (worst, 20 scenarios) | >= 0.9 | 1.000 | PASS |
 | scale x3/x5 top-3 (worst, 20 scenarios) | >= 1 | 1.000 | PASS |
 | scale x3/x5 MRR (worst, 20 scenarios) | >= 0.95 | 1.000 | PASS |
-| hard set top-1 (48 human queries) | >= 0.9 | 1.000 | PASS |
-| hard set top-3 (48 human queries) | >= 0.95 | 1.000 | PASS |
-| hard set MRR (48 human queries) | >= 0.93 | 1.000 | PASS |
+| hard set top-1 (66 human queries) | >= 0.9 | 1.000 | PASS |
+| hard set top-3 (66 human queries) | >= 0.95 | 1.000 | PASS |
+| hard set MRR (66 human queries) | >= 0.93 | 1.000 | PASS |
 | hard set no-tool accuracy | >= 0.85 | 1.000 (6/6) | PASS |
-| hard scale x3/x5 top-1 (worst, 48 queries) | >= 0.65 | 0.750 | PASS |
-| hard scale x3/x5 top-3 (worst, 48 queries) | >= 0.85 | 0.938 | PASS |
-| hard scale x3/x5 MRR (worst, 48 queries) | >= 0.75 | 0.851 | PASS |
+| hard scale x3/x5 top-1 (worst, 66 queries) | >= 0.9 | 1.000 | PASS |
+| hard scale x3/x5 top-3 (worst, 66 queries) | >= 0.95 | 1.000 | PASS |
+| hard scale x3/x5 MRR (worst, 66 queries) | >= 0.9 | 1.000 | PASS |
 | argument accuracy | >= 1 | 1.000 | PASS |
 | permission violations | <= 0 | 0 | PASS |
 | destructive actions without consent | <= 0 | 0 | PASS |
@@ -47,30 +47,30 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 
 | Scenario | Lang | Category | Expected | Rank | Top-1 | Top-3 | Calls / max | Tokens / limit | ms | Args | Pass |
 | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- | --- |
-| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 613 / 1500 | 100 | yes | PASS |
-| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 565 / 1500 | 44 | yes | PASS |
-| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 553 / 1500 | 51 | yes | PASS |
-| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 499 / 1500 | 37 | yes | PASS |
-| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 845 / 1500 | 56 | yes | PASS |
-| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 496 / 1500 | 52 | yes | PASS |
-| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 500 / 1500 | 40 | yes | PASS |
-| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 589 / 1500 | 52 | yes | PASS |
-| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 416 / 1500 | 37 | yes | PASS |
-| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 406 / 1500 | 34 | yes | PASS |
-| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 559 / 1800 | 54 | yes | PASS |
-| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 647 / 1800 | 47 | yes | PASS |
-| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 474 / 1200 | 46 | yes | PASS |
-| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 473 / 1200 | 48 | yes | PASS |
-| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 535 / 1500 | 45 | yes | PASS |
-| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 510 / 1500 | 45 | yes | PASS |
-| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 520 / 1500 | 63 | yes | PASS |
-| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 518 / 1500 | 49 | yes | PASS |
-| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 476 / 1500 | 33 | yes | PASS |
-| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 472 / 1500 | 42 | yes | PASS |
+| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 599 / 1500 | 108 | yes | PASS |
+| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 548 / 1500 | 44 | yes | PASS |
+| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 527 / 1500 | 49 | yes | PASS |
+| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 499 / 1500 | 33 | yes | PASS |
+| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 845 / 1500 | 51 | yes | PASS |
+| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 515 / 1500 | 36 | yes | PASS |
+| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 521 / 1500 | 28 | yes | PASS |
+| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 588 / 1500 | 30 | yes | PASS |
+| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 435 / 1500 | 28 | yes | PASS |
+| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 417 / 1500 | 33 | yes | PASS |
+| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 578 / 1800 | 43 | yes | PASS |
+| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 658 / 1800 | 35 | yes | PASS |
+| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 474 / 1200 | 38 | yes | PASS |
+| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 473 / 1200 | 31 | yes | PASS |
+| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 554 / 1500 | 30 | yes | PASS |
+| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 510 / 1500 | 33 | yes | PASS |
+| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 505 / 1500 | 51 | yes | PASS |
+| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 494 / 1500 | 37 | yes | PASS |
+| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 474 / 1500 | 22 | yes | PASS |
+| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 483 / 1500 | 27 | yes | PASS |
 
 ## Search result token budget (R8b)
 
-Default compact `tool_search` returns name, one-line purpose (title), group and relevance per hit. Over the 20 scenarios: total search tokens 8618, average 431 per query, max 474. All scenario calls together use 10666 tokens (max 845 in one scenario). The same compact payload measured by the scale harness before R8b: scenario average 228 and max 332 tokens per query, benchmark average 240; after R8b: scenario average 221 and max 251, benchmark average 224.
+Default compact `tool_search` returns name, one-line purpose (title), group and relevance per hit. Over the 20 scenarios: total search tokens 8649, average 432 per query, max 474. All scenario calls together use 10697 tokens (max 845 in one scenario). The same compact payload measured by the scale harness before R8b: scenario average 228 and max 332 tokens per query, benchmark average 240; after R8b: scenario average 221 and max 251, benchmark average 224.
 
 ## Catalog scale (synthetic stress test)
 
@@ -80,9 +80,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 375 | 116,509 | 1.000 | 1.000 | 1.000 | 220 | 263 |
-| x3 | 1125 | 350,722 | 1.000 | 1.000 | 1.000 | 200 | 248 |
-| x5 | 1875 | 585,134 | 1.000 | 1.000 | 1.000 | 197 | 253 |
+| x1 | 375 | 116,509 | 1.000 | 1.000 | 1.000 | 221 | 263 |
+| x3 | 1125 | 350,722 | 1.000 | 1.000 | 1.000 | 209 | 240 |
+| x5 | 1875 | 585,134 | 1.000 | 1.000 | 1.000 | 200 | 237 |
 
 Misses per level:
 
@@ -98,60 +98,60 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 375 | 116,509 | 0.817 | 0.967 | 0.886 | 221 | 267 |
-| x3 | 1125 | 350,722 | 0.700 | 0.917 | 0.803 | 213 | 305 |
-| x5 | 1875 | 585,134 | 0.683 | 0.917 | 0.789 | 209 | 309 |
+| x1 | 375 | 116,509 | 0.767 | 0.917 | 0.836 | 214 | 267 |
+| x3 | 1125 | 350,722 | 0.767 | 0.917 | 0.836 | 212 | 283 |
+| x5 | 1875 | 585,134 | 0.750 | 0.917 | 0.828 | 211 | 283 |
 
 Misses per level:
 
-- x1: `pl-15` rank 3 predicted sandbox_exec, test_run, sandbox_run; `pl-20` rank 2 predicted app_deploy, deploy_run, pages_deploy; `pl-21` rank none predicted token_create, token_list, token_revoke; `pl-26` rank 2 predicted dojo_compare_runs, dojo_schedule_run_now, skill_matrix_auto_assign_training; `en-07` rank 2 predicted agent_efficiency_fuzzy_patch, fs_edit, agent_update; `en-10` rank 2 predicted skill_diff, git_diff, mcp_apps_diff; `en-13` rank 3 predicted sandbox_exec, test_run, sandbox_run; `en-18` rank 2 predicted app_deploy, deploy_run, pages_deploy; `en-19` rank none predicted token_create, token_list, token_revoke; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_index_workspace
-- x3: `pl-11` rank 2 predicted git_log_list_v2, git_log, git_log_get_v3; `pl-12` rank 4 predicted git_diff_list_v2, mcp_apps_diff_list_v2, skill_diff_list_v2; `pl-15` rank 3 predicted sandbox_exec, test_run, sandbox_run; `pl-18` rank 3 predicted test_failures_list_v2, test_rerun_failed_list_v2, test_failures; `pl-20` rank 2 predicted app_deploy, deploy_run, app_deploy_get_v3; `pl-21` rank none predicted token_create, token_create_get_v3, token_create_list_v2; `pl-22` rank 3 predicted cost_attribution_report_list_v2, budget_report_list_v2, cost_attribution_report; `pl-26` rank 2 predicted dojo_compare_runs, dojo_schedule_run_now, dojo_schedule_run_now_get_v3; `en-07` rank 2 predicted agent_efficiency_fuzzy_patch, fs_edit, agent_update; `en-09` rank 2 predicted git_log_list_v2, git_log, git_log_get_v3; `en-10` rank none predicted git_diff_list_v2, mcp_apps_diff_list_v2, skill_diff_list_v2; `en-13` rank 3 predicted sandbox_exec, test_run, sandbox_run; `en-16` rank 3 predicted test_failures_list_v2, test_rerun_failed_list_v2, test_failures; `en-18` rank 2 predicted app_deploy, deploy_run, app_deploy_get_v3; `en-19` rank none predicted token_create, token_create_get_v3, token_create_list_v2; `en-22` rank 4 predicted trace_analyze_list_v2, trace_query_list_v2, trace_record_list_v2; `en-23` rank 2 predicted task_list, task_add, task_add_list_v2; `en-26` rank 2 predicted rag_collections, rag_search, rag_collections_get_v3
-- x5: `pl-11` rank 2 predicted git_log_list_v2, git_log, git_log_get_v3; `pl-12` rank 4 predicted git_diff_list_v2, mcp_apps_diff_list_v2, skill_diff_list_v2; `pl-15` rank 3 predicted sandbox_exec, test_run, sandbox_run; `pl-18` rank 3 predicted test_failures_list_v2, test_rerun_failed_list_v2, test_failures; `pl-20` rank 2 predicted app_deploy, deploy_run, app_deploy_get_v3; `pl-21` rank none predicted token_create, token_create_get_v3, token_create_list_v2; `pl-22` rank 3 predicted cost_attribution_report_list_v2, budget_report_list_v2, cost_attribution_report; `pl-26` rank 2 predicted dojo_compare_runs, dojo_schedule_run_now, dojo_schedule_run_now_get_v3; `en-05` rank 3 predicted agent_setup_apply_profile_search_v5, agent_setup_list_profiles_search_v5, fs_grep; `en-07` rank 2 predicted agent_efficiency_fuzzy_patch, fs_edit, agent_update; `en-09` rank 2 predicted git_log_list_v2, git_log, git_log_get_v3; `en-10` rank none predicted git_diff_list_v2, mcp_apps_diff_list_v2, skill_diff_list_v2; `en-13` rank 3 predicted sandbox_exec, test_run, sandbox_run; `en-16` rank 3 predicted test_failures_list_v2, test_rerun_failed_list_v2, test_failures; `en-18` rank 2 predicted app_deploy, deploy_run, app_deploy_get_v3; `en-19` rank none predicted token_create, token_create_get_v3, token_create_list_v2; `en-22` rank 4 predicted trace_analyze_list_v2, trace_query_list_v2, trace_record_list_v2; `en-23` rank 2 predicted task_list, task_add, task_add_list_v2; `en-26` rank 3 predicted rag_collections, rag_collections_search_v5, rag_search
+- x1: `pl-06` rank 2 predicted symbol_search, fs_grep, db_query; `pl-11` rank none predicted dojo_schedule_list, cron_list, sandbox_list; `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-16` rank 2 predicted sandbox_run, sandbox_exec, code_mode_exec; `pl-20` rank 2 predicted app_deploy, deploy_run, pages_deploy; `pl-21` rank none predicted dojo_compare_runs, token_list, token_create; `pl-26` rank 2 predicted dojo_compare_runs, dojo_schedule_run_now, skill_matrix_auto_assign_training; `en-05` rank 3 predicted symbol_search, agent_blackboard_query, fs_grep; `en-09` rank none predicted dojo_schedule_list, cron_list, sandbox_list; `en-18` rank none predicted app_deploy, pages_deploy, pages_deployments; `en-19` rank none predicted dojo_compare_runs, token_list, token_create; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
+- x3: `pl-06` rank 2 predicted symbol_search, fs_grep, db_query; `pl-11` rank none predicted dojo_schedule_list, cron_list, sandbox_list; `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-16` rank 2 predicted sandbox_run, sandbox_exec, code_mode_exec; `pl-20` rank 2 predicted app_deploy, deploy_run, pages_deploy; `pl-21` rank none predicted dojo_compare_runs, token_list, token_create; `pl-26` rank 2 predicted dojo_compare_runs, dojo_schedule_run_now, skill_matrix_auto_assign_training; `en-05` rank 3 predicted symbol_search, agent_blackboard_query, fs_grep; `en-09` rank none predicted dojo_schedule_list, cron_list, sandbox_list; `en-18` rank none predicted app_deploy, pages_deploy, pages_deployments; `en-19` rank none predicted dojo_compare_runs, token_list, token_create; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_ingest_text; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
+- x5: `pl-06` rank 2 predicted symbol_search, fs_grep, fs_grep_search_v5; `pl-11` rank none predicted dojo_schedule_list, cron_list, sandbox_list; `pl-12` rank 2 predicted mcp_apps_diff, git_diff, skill_diff; `pl-16` rank 2 predicted sandbox_run, sandbox_exec, code_mode_exec; `pl-20` rank 2 predicted app_deploy, deploy_run, pages_deploy; `pl-21` rank none predicted dojo_compare_runs, token_list, token_create; `pl-22` rank 2 predicted model_price_list, cost_attribution_report, reflection_list; `pl-26` rank 2 predicted dojo_compare_runs, dojo_schedule_run_now, skill_matrix_auto_assign_training; `en-05` rank 3 predicted symbol_search, agent_blackboard_query, fs_grep; `en-09` rank none predicted dojo_schedule_list, cron_list, sandbox_list; `en-18` rank none predicted app_deploy, pages_deploy, pages_deployments; `en-19` rank none predicted dojo_compare_runs, token_list, token_create; `en-23` rank 2 predicted task_list, task_add, golden_task_save; `en-26` rank 2 predicted rag_collections, rag_search, rag_collections_search_v5; `en-29` rank 3 predicted browser_open, browser_inspect, browser_navigate
 
-## Hard human query set
+## Hard human query set (66 queries)
 
-Queries: 48. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+Queries: 66. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
 
 No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return total=0 (the approximate fallback is allowed). It counts as a rank-1 hit; a confident tool hit is a miss.
 
 | Metric | Value |
 | --- | ---: |
-| Queries | 48 |
+| Queries | 66 |
 | Top-1 | 1.000 |
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
 | Avg search tokens | 222 |
-| Max search tokens | 275 |
+| Max search tokens | 284 |
 
 ### Before and after ranking fixes
 
-Before: R8b ranking before hard-set fixes (commit 483e245), measured on this final 48-query set.
+Before: Previous ranking on the rebased 375-tool snapshot, measured on this final 66-query extended set (before the scale fixes).
 
 | Metric | Before | After |
 | --- | ---: | ---: |
-| Top-1 (x1) | 0.250 | 1.000 |
-| Top-3 (x1) | 0.313 | 1.000 |
-| MRR (x1) | 0.299 | 1.000 |
-| No-tool accuracy (x1) | 4/6 | 6/6 |
-| Top-1 (x1) | 0.250 | 1.000 |
-| Top-3 (x1) | 0.313 | 1.000 |
-| MRR (x1) | 0.299 | 1.000 |
-| Top-1 (x3) | 0.250 | 0.771 |
-| Top-3 (x3) | 0.250 | 0.958 |
-| MRR (x3) | 0.259 | 0.866 |
-| Top-1 (x5) | 0.250 | 0.750 |
-| Top-3 (x5) | 0.250 | 0.938 |
-| MRR (x5) | 0.250 | 0.851 |
+| Top-1 (x1) | 0.788 | 1.000 |
+| Top-3 (x1) | 0.849 | 1.000 |
+| MRR (x1) | 0.816 | 1.000 |
+| No-tool accuracy (x1) | 6/6 | 6/6 |
+| Top-1 (x1) | 0.788 | 1.000 |
+| Top-3 (x1) | 0.849 | 1.000 |
+| MRR (x1) | 0.816 | 1.000 |
+| Top-1 (x3) | 0.621 | 1.000 |
+| Top-3 (x3) | 0.773 | 1.000 |
+| MRR (x3) | 0.702 | 1.000 |
+| Top-1 (x5) | 0.606 | 1.000 |
+| Top-3 (x5) | 0.758 | 1.000 |
+| MRR (x5) | 0.687 | 1.000 |
 
 Where the queries come from:
 
 | Kind | Origin |
 | --- | --- |
 | `paraphrase` | Written for the R8b hard set: a natural request that avoids every literal word from the expected tool name (no snake_case, no product jargon); the tool must be found from the goal and the domain words. |
-| `multilingual` | Written for the R8b hard set in DE, FR, ES and UK (plus PL no-diacritics and typo variants): real requests in the six console languages, including missing diacritics, apostrophes and common spelling or conjugation variants. |
+| `multilingual` | Written for the R8b hard set in DE, FR, ES, UK, IT, PT, NL and CZ (plus PL no-diacritics and typo variants): real requests in the console languages, including missing diacritics, apostrophes and common spelling or conjugation variants. |
 | `sibling` | Written for the R8b hard set: a tempting near-duplicate exists in the same family (list vs get, checks vs status, run vs status, delete vs list, report vs status) and the wording, including its negation, decides which one is correct. |
-| `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server); no tool name appears in the request. |
+| `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server, save reusable knowledge, automate a workflow, pause a schedule, record a goal checkpoint); no tool name appears in the request. |
 | `no_tool` | Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches. |
 
 By kind:
@@ -160,27 +160,31 @@ By kind:
 | --- | ---: | ---: | ---: | ---: |
 | `paraphrase` | 12 | 1.000 | 1.000 | 1.000 |
 | `sibling` | 8 | 1.000 | 1.000 | 1.000 |
-| `multilingual` | 14 | 1.000 | 1.000 | 1.000 |
-| `goal` | 8 | 1.000 | 1.000 | 1.000 |
+| `multilingual` | 26 | 1.000 | 1.000 | 1.000 |
+| `goal` | 14 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
 | Lang | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| en | 11 | 1.000 | 1.000 | 1.000 |
+| en | 17 | 1.000 | 1.000 | 1.000 |
 | pl | 26 | 1.000 | 1.000 | 1.000 |
 | de | 3 | 1.000 | 1.000 | 1.000 |
 | fr | 2 | 1.000 | 1.000 | 1.000 |
 | es | 3 | 1.000 | 1.000 | 1.000 |
 | uk | 3 | 1.000 | 1.000 | 1.000 |
+| it | 3 | 1.000 | 1.000 | 1.000 |
+| pt | 3 | 1.000 | 1.000 | 1.000 |
+| nl | 3 | 1.000 | 1.000 | 1.000 |
+| cs | 3 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry both tags):
 
 | Trait | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `no_diacritics` | 10 | 1.000 | 1.000 | 1.000 |
-| `typo` | 7 | 1.000 | 1.000 | 1.000 |
+| `no_diacritics` | 15 | 1.000 | 1.000 | 1.000 |
+| `typo` | 9 | 1.000 | 1.000 | 1.000 |
 
 Misses:
 
@@ -240,14 +244,32 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 | `no-tool-alarm` | no_tool | pl | — | Ustaw alarm na siódmą rano. | (no tool) |
 | `no-tool-restaurant` | no_tool | pl | — | Zarezerwuj stolik w restauracji na sobotę. | (no tool) |
 | `no-tool-sms` | no_tool | pl | — | Wyślij SMS z życzeniami do mamy. | (no tool) |
+| `multi-it-save-note` | multilingual | it | — | salva una nota nella memoria con la chiave riunione | `memory_set` |
+| `multi-it-typo-changes` | multilingual | it | typo | mostra-mi le ultime modifche al repository | `git_diff` |
+| `multi-it-failed-tests` | multilingual | it | — | quali test sono falliti nell'ultima esecuzione? | `test_failures` |
+| `multi-pt-save-note` | multilingual | pt | no_diacritics | guarde uma nota na memoria com a chave do projeto | `memory_set` |
+| `multi-pt-changes` | multilingual | pt | no_diacritics | mostre as ultimas alteracoes no repositorio | `git_diff` |
+| `multi-pt-remove-task` | multilingual | pt | — | apague a ultima tarefa que adicionei a lista | `task_remove` |
+| `multi-nl-save-note` | multilingual | nl | — | sla een notitie op in het geheugen met sleutel demo | `memory_set` |
+| `multi-nl-typo-diff` | multilingual | nl | typo | laat de laaste wijzigingen in de repository zien | `git_diff` |
+| `multi-nl-remove-task` | multilingual | nl | — | verwijder de laatste taak die ik aan de lijst heb toegevoegd | `task_remove` |
+| `multi-cs-save-note` | multilingual | cs | no_diacritics | uloz poznamku do pameti pod klicem schuzka | `memory_set` |
+| `multi-cs-typo-diff` | multilingual | cs | no_diacritics | ukaz posledni zmeny v repozitari | `git_diff` |
+| `multi-cs-remove-task` | multilingual | cs | no_diacritics | smaz posledni ukol, ktery jsem pridal do seznamu | `task_remove` |
+| `goal-en-save-skill` | goal | en | — | I want to save the steps of a reusable skill so another agent can follow them later. | `skill_create` |
+| `goal-en-handover-note` | goal | en | — | I want to leave a handover note for the next session so the work can continue. | `handover_save` |
+| `goal-en-incoming-webhook` | goal | en | — | I want an incoming webhook so another service can notify my agent when an event happens. | `webhook_create` |
+| `goal-en-save-workflow` | goal | en | — | I want to save a reusable multi-step procedure so I can run the same steps again later. | `workflow_save` |
+| `goal-en-pause-schedule` | goal | en | — | I want to pause a scheduled job while I am away and turn it back on later. | `cron_toggle` |
+| `goal-en-goal-checkpoint` | goal | en | — | I want to record a checkpoint on my objective so the next run knows how far I got. | `goal_log_progress` |
 
 ### Hard set on scaled catalogs
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | x1 | 375 | 1.000 | 1.000 | 1.000 | 6/6 | 222 |
-| x3 | 1125 | 0.771 | 0.958 | 0.866 | 6/6 | 214 |
-| x5 | 1875 | 0.750 | 0.938 | 0.851 | 6/6 | 212 |
+| x3 | 1125 | 1.000 | 1.000 | 1.000 | 6/6 | 212 |
+| x5 | 1875 | 1.000 | 1.000 | 1.000 | 6/6 | 211 |
 
 ## Elicitation for R3 read tools
 
@@ -283,22 +305,22 @@ Source: existing `TraceStore` analysis via `GET /api/traces`. Total calls 65, er
 
 | Tool | Calls | Errors | Error rate | p50 ms | p95 ms | Throttled | Tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `tool_search` | 21 | 0 | 0.0% | 19 | 31 | 0 | 9271 |
+| `tool_search` | 21 | 0 | 0.0% | 16 | 26 | 0 | 9303 |
 | `memory_get` | 16 | 4 | 25.0% | 2 | 9 | 0 | 1239 |
-| `fs_read` | 6 | 3 | 50.0% | 3 | 10 | 0 | 401 |
-| `memory_set` | 5 | 1 | 20.0% | 3 | 15 | 0 | 556 |
-| `memory_delete` | 3 | 1 | 33.3% | 3 | 4 | 0 | 150 |
-| `task_add` | 2 | 0 | 0.0% | 4 | 5 | 0 | 176 |
-| `memory_list` | 2 | 0 | 0.0% | 3 | 7 | 0 | 416 |
-| `pr_status` | 2 | 2 | 100.0% | 18 | 26 | 0 | 128 |
-| `goal_create` | 1 | 0 | 0.0% | 5 | 5 | 0 | 305 |
-| `goal_get` | 1 | 0 | 0.0% | 3 | 3 | 0 | 1 |
-| `handover_read` | 1 | 0 | 0.0% | 3 | 3 | 0 | 1 |
-| `skill_read` | 1 | 0 | 0.0% | 3 | 3 | 0 | 1 |
-| `task_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 111 |
-| `goal_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 121 |
-| `agent_list` | 1 | 0 | 0.0% | 2 | 2 | 0 | 58 |
-| `memory_search` | 1 | 0 | 0.0% | 10 | 10 | 0 | 162 |
+| `fs_read` | 6 | 3 | 50.0% | 2 | 4 | 0 | 401 |
+| `memory_set` | 5 | 1 | 20.0% | 4 | 23 | 0 | 556 |
+| `memory_delete` | 3 | 1 | 33.3% | 3 | 4 | 0 | 152 |
+| `task_add` | 2 | 0 | 0.0% | 3 | 7 | 0 | 176 |
+| `memory_list` | 2 | 0 | 0.0% | 5 | 6 | 0 | 416 |
+| `pr_status` | 2 | 2 | 100.0% | 16 | 23 | 0 | 128 |
+| `goal_create` | 1 | 0 | 0.0% | 6 | 6 | 0 | 305 |
+| `goal_get` | 1 | 0 | 0.0% | 4 | 4 | 0 | 1 |
+| `handover_read` | 1 | 0 | 0.0% | 2 | 2 | 0 | 1 |
+| `skill_read` | 1 | 0 | 0.0% | 2 | 2 | 0 | 1 |
+| `task_list` | 1 | 0 | 0.0% | 4 | 4 | 0 | 111 |
+| `goal_list` | 1 | 0 | 0.0% | 4 | 4 | 0 | 121 |
+| `agent_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 58 |
+| `memory_search` | 1 | 0 | 0.0% | 4 | 4 | 0 | 162 |
 
 ## Console "Ocena" section (UI)
 

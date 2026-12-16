@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Tool search holds 1.000 on 66 hard queries at x3 and x5 catalog scale
+
+The hard human query set grew from 48 to 66 queries (12 Italian, Portuguese, Dutch and Czech requests and 6 goal requests), measured on the rebased 375-tool snapshot. The previous ranking measured top-1 0.788 (x1), 0.621 (x3) and 0.606 (x5) on the extended set; the ranking now measures 1.000 top-1, top-3 and MRR on x1, x3 and x5, with 6/6 no-tool queries at every level. Action words score in a tool name only as the declared final action, versioned near-duplicate copies (`*_vN`) are stripped before action-family analysis and demoted, and generated `When to use / Returns / Side effects` description boilerplate is no longer indexed. Italian, Portuguese, Dutch and Czech vocabulary is covered, including Portuguese `no` as a preposition and goal wording without a verb. Parsed queries, per-tool indexes and catalog IDF/family maps are cached, so p50/p95 latency is lower than before at 100, 300 and 500 queries on 375 tools (p50 1.475 / 1.260 / 1.250 ms vs 11.103 / 9.405 / 9.263 ms). Hard scale gates are raised to top-1 >= 0.90, top-3 >= 0.95 and MRR >= 0.90. Version stays 0.1.72 because main already advanced past 0.1.70.
+
 ### Lighthouse gate measures the median of three runs
 
 The Lighthouse config now sets `numberOfRuns: 3` and asserts each category on

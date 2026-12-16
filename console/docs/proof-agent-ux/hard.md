@@ -1,51 +1,51 @@
 # R8b hard human query report
 
-Generated: 2026-12-16T02:07:46.594Z
+Generated: 2026-12-16T04:45:06.086Z
 
-## Hard human query set (R8b follow-up)
+## Hard human query set (R8b follow-up, 66 queries)
 
-Queries: 48. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+Queries: 66. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
 
 No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return total=0 (the approximate fallback is allowed). It counts as a rank-1 hit; a confident tool hit is a miss.
 
 | Metric | Value |
 | --- | ---: |
-| Queries | 48 |
+| Queries | 66 |
 | Top-1 | 1.000 |
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
 | Avg search tokens | 222 |
-| Max search tokens | 275 |
+| Max search tokens | 284 |
 
 ### Before and after ranking fixes
 
-Before: R8b ranking before hard-set fixes (commit 483e245), measured on this final 48-query set.
+Before: Previous ranking on the rebased 375-tool snapshot, measured on this final 66-query extended set (before the scale fixes).
 
 | Metric | Before | After |
 | --- | ---: | ---: |
-| Top-1 (x1) | 0.250 | 1.000 |
-| Top-3 (x1) | 0.313 | 1.000 |
-| MRR (x1) | 0.299 | 1.000 |
-| No-tool accuracy (x1) | 4/6 | 6/6 |
-| Top-1 (x1) | 0.250 | 1.000 |
-| Top-3 (x1) | 0.313 | 1.000 |
-| MRR (x1) | 0.299 | 1.000 |
-| Top-1 (x3) | 0.250 | 0.771 |
-| Top-3 (x3) | 0.250 | 0.958 |
-| MRR (x3) | 0.259 | 0.866 |
-| Top-1 (x5) | 0.250 | 0.750 |
-| Top-3 (x5) | 0.250 | 0.938 |
-| MRR (x5) | 0.250 | 0.851 |
+| Top-1 (x1) | 0.788 | 1.000 |
+| Top-3 (x1) | 0.849 | 1.000 |
+| MRR (x1) | 0.816 | 1.000 |
+| No-tool accuracy (x1) | 6/6 | 6/6 |
+| Top-1 (x1) | 0.788 | 1.000 |
+| Top-3 (x1) | 0.849 | 1.000 |
+| MRR (x1) | 0.816 | 1.000 |
+| Top-1 (x3) | 0.621 | 1.000 |
+| Top-3 (x3) | 0.773 | 1.000 |
+| MRR (x3) | 0.702 | 1.000 |
+| Top-1 (x5) | 0.606 | 1.000 |
+| Top-3 (x5) | 0.758 | 1.000 |
+| MRR (x5) | 0.687 | 1.000 |
 
 Where the queries come from:
 
 | Kind | Origin |
 | --- | --- |
 | `paraphrase` | Written for the R8b hard set: a natural request that avoids every literal word from the expected tool name (no snake_case, no product jargon); the tool must be found from the goal and the domain words. |
-| `multilingual` | Written for the R8b hard set in DE, FR, ES and UK (plus PL no-diacritics and typo variants): real requests in the six console languages, including missing diacritics, apostrophes and common spelling or conjugation variants. |
+| `multilingual` | Written for the R8b hard set in DE, FR, ES, UK, IT, PT, NL and CZ (plus PL no-diacritics and typo variants): real requests in the console languages, including missing diacritics, apostrophes and common spelling or conjugation variants. |
 | `sibling` | Written for the R8b hard set: a tempting near-duplicate exists in the same family (list vs get, checks vs status, run vs status, delete vs list, report vs status) and the wording, including its negation, decides which one is correct. |
-| `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server); no tool name appears in the request. |
+| `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server, save reusable knowledge, automate a workflow, pause a schedule, record a goal checkpoint); no tool name appears in the request. |
 | `no_tool` | Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches. |
 
 By kind:
@@ -54,27 +54,31 @@ By kind:
 | --- | ---: | ---: | ---: | ---: |
 | `paraphrase` | 12 | 1.000 | 1.000 | 1.000 |
 | `sibling` | 8 | 1.000 | 1.000 | 1.000 |
-| `multilingual` | 14 | 1.000 | 1.000 | 1.000 |
-| `goal` | 8 | 1.000 | 1.000 | 1.000 |
+| `multilingual` | 26 | 1.000 | 1.000 | 1.000 |
+| `goal` | 14 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
 | Lang | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| en | 11 | 1.000 | 1.000 | 1.000 |
+| en | 17 | 1.000 | 1.000 | 1.000 |
 | pl | 26 | 1.000 | 1.000 | 1.000 |
 | de | 3 | 1.000 | 1.000 | 1.000 |
 | fr | 2 | 1.000 | 1.000 | 1.000 |
 | es | 3 | 1.000 | 1.000 | 1.000 |
 | uk | 3 | 1.000 | 1.000 | 1.000 |
+| it | 3 | 1.000 | 1.000 | 1.000 |
+| pt | 3 | 1.000 | 1.000 | 1.000 |
+| nl | 3 | 1.000 | 1.000 | 1.000 |
+| cs | 3 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry both tags):
 
 | Trait | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `no_diacritics` | 10 | 1.000 | 1.000 | 1.000 |
-| `typo` | 7 | 1.000 | 1.000 | 1.000 |
+| `no_diacritics` | 15 | 1.000 | 1.000 | 1.000 |
+| `typo` | 9 | 1.000 | 1.000 | 1.000 |
 
 Misses:
 
@@ -134,11 +138,29 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 | `no-tool-alarm` | no_tool | pl | — | Ustaw alarm na siódmą rano. | (no tool) |
 | `no-tool-restaurant` | no_tool | pl | — | Zarezerwuj stolik w restauracji na sobotę. | (no tool) |
 | `no-tool-sms` | no_tool | pl | — | Wyślij SMS z życzeniami do mamy. | (no tool) |
+| `multi-it-save-note` | multilingual | it | — | salva una nota nella memoria con la chiave riunione | `memory_set` |
+| `multi-it-typo-changes` | multilingual | it | typo | mostra-mi le ultime modifche al repository | `git_diff` |
+| `multi-it-failed-tests` | multilingual | it | — | quali test sono falliti nell'ultima esecuzione? | `test_failures` |
+| `multi-pt-save-note` | multilingual | pt | no_diacritics | guarde uma nota na memoria com a chave do projeto | `memory_set` |
+| `multi-pt-changes` | multilingual | pt | no_diacritics | mostre as ultimas alteracoes no repositorio | `git_diff` |
+| `multi-pt-remove-task` | multilingual | pt | — | apague a ultima tarefa que adicionei a lista | `task_remove` |
+| `multi-nl-save-note` | multilingual | nl | — | sla een notitie op in het geheugen met sleutel demo | `memory_set` |
+| `multi-nl-typo-diff` | multilingual | nl | typo | laat de laaste wijzigingen in de repository zien | `git_diff` |
+| `multi-nl-remove-task` | multilingual | nl | — | verwijder de laatste taak die ik aan de lijst heb toegevoegd | `task_remove` |
+| `multi-cs-save-note` | multilingual | cs | no_diacritics | uloz poznamku do pameti pod klicem schuzka | `memory_set` |
+| `multi-cs-typo-diff` | multilingual | cs | no_diacritics | ukaz posledni zmeny v repozitari | `git_diff` |
+| `multi-cs-remove-task` | multilingual | cs | no_diacritics | smaz posledni ukol, ktery jsem pridal do seznamu | `task_remove` |
+| `goal-en-save-skill` | goal | en | — | I want to save the steps of a reusable skill so another agent can follow them later. | `skill_create` |
+| `goal-en-handover-note` | goal | en | — | I want to leave a handover note for the next session so the work can continue. | `handover_save` |
+| `goal-en-incoming-webhook` | goal | en | — | I want an incoming webhook so another service can notify my agent when an event happens. | `webhook_create` |
+| `goal-en-save-workflow` | goal | en | — | I want to save a reusable multi-step procedure so I can run the same steps again later. | `workflow_save` |
+| `goal-en-pause-schedule` | goal | en | — | I want to pause a scheduled job while I am away and turn it back on later. | `cron_toggle` |
+| `goal-en-goal-checkpoint` | goal | en | — | I want to record a checkpoint on my objective so the next run knows how far I got. | `goal_log_progress` |
 
 ### Hard set on scaled catalogs
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | x1 | 375 | 1.000 | 1.000 | 1.000 | 6/6 | 222 |
-| x3 | 1107 | 0.771 | 0.958 | 0.866 | 6/6 | 214 |
-| x5 | 1845 | 0.750 | 0.938 | 0.851 | 6/6 | 212 |
+| x3 | 1125 | 1.000 | 1.000 | 1.000 | 6/6 | 212 |
+| x5 | 1875 | 1.000 | 1.000 | 1.000 | 6/6 | 211 |

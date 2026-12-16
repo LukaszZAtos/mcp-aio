@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "note": "R8b follow-up hard human query set. Queries are written as people ask, not as tool names. Add new queries here; eval.md and scale.md are generated from this file.",
+  "note": "R8b follow-up hard human query set (extended set). Queries are written as people ask, not as tool names. Add new queries here; eval.md and scale.md are generated from this file.",
   "origins": {
     "paraphrase": "Written for the R8b hard set: a natural request that avoids every literal word from the expected tool name (no snake_case, no product jargon); the tool must be found from the goal and the domain words.",
-    "multilingual": "Written for the R8b hard set in DE, FR, ES and UK (plus PL no-diacritics and typo variants): real requests in the six console languages, including missing diacritics, apostrophes and common spelling or conjugation variants.",
+    "multilingual": "Written for the R8b hard set in DE, FR, ES, UK, IT, PT, NL and CZ (plus PL no-diacritics and typo variants): real requests in the console languages, including missing diacritics, apostrophes and common spelling or conjugation variants.",
     "sibling": "Written for the R8b hard set: a tempting near-duplicate exists in the same family (list vs get, checks vs status, run vs status, delete vs list, report vs status) and the wording, including its negation, decides which one is correct.",
-    "goal": "Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server); no tool name appears in the request.",
+    "goal": "Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server, save reusable knowledge, automate a workflow, pause a schedule, record a goal checkpoint); no tool name appears in the request.",
     "no_tool": "Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches."
   },
   "queries": [
@@ -519,38 +519,239 @@
       "query": "Wyślij SMS z życzeniami do mamy.",
       "expected": [],
       "alternatives": []
+    },
+    {
+      "id": "multi-it-save-note",
+      "lang": "it",
+      "kind": "multilingual",
+      "query": "salva una nota nella memoria con la chiave riunione",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-it-typo-changes",
+      "lang": "it",
+      "kind": "multilingual",
+      "tags": [
+        "typo"
+      ],
+      "query": "mostra-mi le ultime modifche al repository",
+      "expected": [
+        "git_diff"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-it-failed-tests",
+      "lang": "it",
+      "kind": "multilingual",
+      "query": "quali test sono falliti nell'ultima esecuzione?",
+      "expected": [
+        "test_failures"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-pt-save-note",
+      "lang": "pt",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "guarde uma nota na memoria com a chave do projeto",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-pt-changes",
+      "lang": "pt",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "mostre as ultimas alteracoes no repositorio",
+      "expected": [
+        "git_diff"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-pt-remove-task",
+      "lang": "pt",
+      "kind": "multilingual",
+      "query": "apague a ultima tarefa que adicionei a lista",
+      "expected": [
+        "task_remove"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-nl-save-note",
+      "lang": "nl",
+      "kind": "multilingual",
+      "query": "sla een notitie op in het geheugen met sleutel demo",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-nl-typo-diff",
+      "lang": "nl",
+      "kind": "multilingual",
+      "tags": [
+        "typo"
+      ],
+      "query": "laat de laaste wijzigingen in de repository zien",
+      "expected": [
+        "git_diff"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-nl-remove-task",
+      "lang": "nl",
+      "kind": "multilingual",
+      "query": "verwijder de laatste taak die ik aan de lijst heb toegevoegd",
+      "expected": [
+        "task_remove"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-cs-save-note",
+      "lang": "cs",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "uloz poznamku do pameti pod klicem schuzka",
+      "expected": [
+        "memory_set"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-cs-typo-diff",
+      "lang": "cs",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "ukaz posledni zmeny v repozitari",
+      "expected": [
+        "git_diff"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "multi-cs-remove-task",
+      "lang": "cs",
+      "kind": "multilingual",
+      "tags": [
+        "no_diacritics"
+      ],
+      "query": "smaz posledni ukol, ktery jsem pridal do seznamu",
+      "expected": [
+        "task_remove"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-save-skill",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I want to save the steps of a reusable skill so another agent can follow them later.",
+      "expected": [
+        "skill_create"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-handover-note",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I want to leave a handover note for the next session so the work can continue.",
+      "expected": [
+        "handover_save"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-incoming-webhook",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I want an incoming webhook so another service can notify my agent when an event happens.",
+      "expected": [
+        "webhook_create"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-save-workflow",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I want to save a reusable multi-step procedure so I can run the same steps again later.",
+      "expected": [
+        "workflow_save"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-pause-schedule",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I want to pause a scheduled job while I am away and turn it back on later.",
+      "expected": [
+        "cron_toggle"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "goal-en-goal-checkpoint",
+      "lang": "en",
+      "kind": "goal",
+      "query": "I want to record a checkpoint on my objective so the next run knows how far I got.",
+      "expected": [
+        "goal_log_progress"
+      ],
+      "alternatives": []
     }
   ],
   "baseline": {
-    "label": "R8b ranking before hard-set fixes (commit 483e245), measured on this final 48-query set",
-    "top1": 0.25,
-    "top3": 0.3125,
-    "mrr": 0.2993,
-    "noToolCorrect": 4,
+    "label": "Previous ranking on the rebased 375-tool snapshot, measured on this final 66-query extended set (before the scale fixes)",
+    "top1": 0.788,
+    "top3": 0.849,
+    "mrr": 0.816,
+    "noToolCorrect": 6,
     "noToolTotal": 6,
     "levels": [
       {
         "multiplier": 1,
-        "top1": 0.25,
-        "top3": 0.3125,
-        "mrr": 0.2993,
-        "noToolCorrect": 4,
+        "top1": 0.788,
+        "top3": 0.849,
+        "mrr": 0.816,
+        "noToolCorrect": 6,
         "noToolTotal": 6
       },
       {
         "multiplier": 3,
-        "top1": 0.25,
-        "top3": 0.25,
-        "mrr": 0.2594,
-        "noToolCorrect": 4,
+        "top1": 0.621,
+        "top3": 0.773,
+        "mrr": 0.702,
+        "noToolCorrect": 6,
         "noToolTotal": 6
       },
       {
         "multiplier": 5,
-        "top1": 0.25,
-        "top3": 0.25,
-        "mrr": 0.25,
-        "noToolCorrect": 4,
+        "top1": 0.606,
+        "top3": 0.758,
+        "mrr": 0.687,
+        "noToolCorrect": 6,
         "noToolTotal": 6
       }
     ]

@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     '## Gateway benchmark queries (60)',
     '',
     markdownScaleReport(benchReport),
-    ...markdownHardReport(hardReport, 'Hard human query set (48 queries)'),
+    ...markdownHardReport(hardReport, `Hard human query set (${hardReport.queries} queries)`),
   ].join('\n')
 
   await mkdir(proofDir, { recursive: true })

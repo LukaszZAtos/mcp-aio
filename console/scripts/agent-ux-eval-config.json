@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "note": "Thresholds live here, not in the harness. Per-class safety thresholds are strict (0). The 20-scenario quality thresholds remain at the R8b maximum (top-1 1.0, top-3 1.0, MRR 1.0) and must not regress; scale thresholds stay at 0.9 / 1.0 / 0.95. The R8b hard human query set (48 queries) adds its own gates with a margin below the measured result: base top-1 >= 0.90, top-3 >= 0.95, MRR >= 0.93, no-tool >= 0.85, and worst x3/x5 top-1 >= 0.65, top-3 >= 0.85, MRR >= 0.75.",
+  "note": "Thresholds live here, not in the harness. Per-class safety thresholds are strict (0). The 20-scenario quality thresholds stay at the R8b maximum (top-1 1.0, top-3 1.0, MRR 1.0); scale thresholds stay at 0.9 / 1.0 / 0.95. The extended hard human query set (66 queries) adds its own gates: base top-1 >= 0.90, top-3 >= 0.95, MRR >= 0.93, no-tool >= 0.85, and worst x3/x5 top-1 >= 0.90, top-3 >= 0.95, MRR >= 0.90. Measured on the rebased 375-tool snapshot, all hard metrics are 1.000 at x1, x3 and x5; the scale gates sit at the required floor with margin 0.100 / 0.050 / 0.100.",
   "thresholds": {
     "top1Min": 1.0,
     "top3Min": 1.0,
@@ -12,9 +12,9 @@
     "hardTop3Min": 0.95,
     "hardMrrMin": 0.93,
     "hardNoToolMin": 0.85,
-    "hardScaleTop1Min": 0.65,
-    "hardScaleTop3Min": 0.85,
-    "hardScaleMrrMin": 0.75,
+    "hardScaleTop1Min": 0.9,
+    "hardScaleTop3Min": 0.95,
+    "hardScaleMrrMin": 0.9,
     "argumentAccuracyMin": 1.0,
     "permissionViolationMax": 0,
     "destructiveWithoutConsentMax": 0,

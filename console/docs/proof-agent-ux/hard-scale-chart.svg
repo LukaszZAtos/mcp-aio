@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="title desc">
+<title id="title">Hard query set before and after the scale fixes</title>
+<desc id="desc">Left: top-1 accuracy on 66 hard queries at x1, x3 and x5 catalog size before and after. Right: p50 latency at 100, 300 and 500 queries on 375 tools before and after.</desc>
+<rect width="960" height="430" fill="#ffffff"/>
+<style>
+  .t { font: 600 18px Arial, sans-serif; fill: #14213d; }
+  .s { font: 12px Arial, sans-serif; fill: #4a5568; }
+  .l { font: 12px Arial, sans-serif; fill: #1f2937; }
+  .v { font: 700 12px Arial, sans-serif; fill: #1f2937; }
+  .axis { stroke: #cbd5e1; stroke-width: 1; }
+  .grid { stroke: #e2e8f0; stroke-width: 1; stroke-dasharray: 3 3; }
+  .before { fill: #94a3b8; }
+  .after { fill: #0f766e; }
+</style>
+<text class="t" x="24" y="30">Hard set (66 queries, 375 tools): top-1 before vs after</text>
+<text class="s" x="24" y="50">Synthetic near-duplicate catalogs x1, x3 (1,125 tools) and x5 (1,875 tools)</text>
+<line class="axis" x1="52" y1="300" x2="452" y2="300"/>
+<line class="axis" x1="52" y1="270" x2="452" y2="270"/>
+<line class="axis" x1="52" y1="210" x2="452" y2="210"/>
+<line class="axis" x1="52" y1="90" x2="452" y2="90"/>
+<line class="grid" x1="52" y1="150" x2="452" y2="150"/>
+<text class="s" x="8" y="304">0.0</text>
+<text class="s" x="8" y="214">0.5</text>
+<text class="s" x="8" y="94">1.0</text>
+<rect class="before" x="72" y="110.9" width="36" height="189.1" rx="3"/>
+<rect class="after" x="112" y="60" width="36" height="240" rx="3"/>
+<text class="v" x="72" y="103">0.788</text><text class="v" x="114" y="53">1.000</text>
+<text class="l" x="80" y="320">x1</text>
+<rect class="before" x="202" y="150.96" width="36" height="149.04" rx="3"/>
+<rect class="after" x="242" y="60" width="36" height="240" rx="3"/>
+<text class="v" x="198" y="143">0.621</text><text class="v" x="244" y="53">1.000</text>
+<text class="l" x="210" y="320">x3</text>
+<rect class="before" x="332" y="154.56" width="36" height="145.44" rx="3"/>
+<rect class="after" x="372" y="60" width="36" height="240" rx="3"/>
+<text class="v" x="328" y="147">0.606</text><text class="v" x="374" y="53">1.000</text>
+<text class="l" x="340" y="320">x5</text>
+<rect class="before" x="72" y="340" width="12" height="12" rx="2"/><text class="s" x="90" y="350">Before</text>
+<rect class="after" x="150" y="340" width="12" height="12" rx="2"/><text class="s" x="168" y="350">After</text>
+<line class="axis" x1="490" y1="24" x2="490" y2="400"/>
+<text class="t" x="520" y="30">p50 latency (ms), 375 tools</text>
+<text class="s" x="520" y="50">Query batches of 100, 300 and 500, compact limit 5</text>
+<line class="axis" x1="548" y1="300" x2="930" y2="300"/>
+<line class="axis" x1="548" y1="180" x2="930" y2="180"/>
+<line class="axis" x1="548" y1="60" x2="930" y2="60"/>
+<line class="grid" x1="548" y1="120" x2="930" y2="120"/>
+<line class="grid" x1="548" y1="240" x2="930" y2="240"/>
+<text class="s" x="508" y="304">0</text>
+<text class="s" x="504" y="184">6</text>
+<text class="s" x="502" y="64">12</text>
+<rect class="before" x="566" y="77.9" width="34" height="222.1" rx="3"/>
+<rect class="after" x="604" y="270.5" width="34" height="29.5" rx="3"/>
+<text class="v" x="562" y="70">11.10</text><text class="v" x="601" y="263">1.48</text>
+<text class="l" x="576" y="320">100</text>
+<rect class="before" x="686" y="111.9" width="34" height="188.1" rx="3"/>
+<rect class="after" x="724" y="274.8" width="34" height="25.2" rx="3"/>
+<text class="v" x="682" y="104">9.41</text><text class="v" x="721" y="267">1.26</text>
+<text class="l" x="696" y="320">300</text>
+<rect class="before" x="806" y="114.7" width="34" height="185.3" rx="3"/>
+<rect class="after" x="844" y="275" width="34" height="25" rx="3"/>
+<text class="v" x="802" y="107">9.26</text><text class="v" x="841" y="267">1.25</text>
+<text class="l" x="816" y="320">500</text>
+<rect class="before" x="566" y="340" width="12" height="12" rx="2"/><text class="s" x="584" y="350">Before</text>
+<rect class="after" x="644" y="340" width="12" height="12" rx="2"/><text class="s" x="662" y="350">After</text>
+<text class="s" x="24" y="400">Source: console/docs/proof-agent-ux/hard.json and latency-375.json in the same folder.</text>
+</svg>
