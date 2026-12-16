@@ -1,0 +1,658 @@
+{
+  "generatedAt": "2026-12-16T17:34:02.143Z",
+  "stream": {
+    "queries": 200,
+    "calls": 300,
+    "chunks": 10,
+    "queriesPerChunk": 20,
+    "classes": [
+      {
+        "categoryId": "capability-discovery",
+        "classKey": "none:capability+registry",
+        "baseQuery": "capability registry",
+        "intendedTool": "mcp_universal_registry_query",
+        "baselineTopTool": "capability_lookup"
+      },
+      {
+        "categoryId": "capability-discovery",
+        "classKey": "none:capability+profile",
+        "baseQuery": "capability profile",
+        "intendedTool": "agent_setup_apply_profile",
+        "baselineTopTool": "capability_lookup"
+      },
+      {
+        "categoryId": "capability-discovery",
+        "classKey": "none:profile+registry",
+        "baseQuery": "registry profile",
+        "intendedTool": "mcp_universal_registry_query",
+        "baselineTopTool": "mcp_universal_registry_pull"
+      },
+      {
+        "categoryId": "multi-agent",
+        "classKey": "none:c44+c45",
+        "baseQuery": "agent swarm",
+        "intendedTool": "swarm_run",
+        "baselineTopTool": "swarm_create"
+      },
+      {
+        "categoryId": "multi-agent",
+        "classKey": "none:c45+delegate",
+        "baseQuery": "swarm delegate",
+        "intendedTool": "swarm_list",
+        "baselineTopTool": "swarm_run"
+      },
+      {
+        "categoryId": "multi-agent",
+        "classKey": "none:delegate+orchestrator",
+        "baseQuery": "orchestrator delegate",
+        "intendedTool": "orchestrator_sync",
+        "baselineTopTool": "orchestrator_status"
+      },
+      {
+        "categoryId": "multi-agent",
+        "classKey": "none:handoff+orchestrator",
+        "baseQuery": "orchestrator handoff",
+        "intendedTool": "orchestrator_sync",
+        "baselineTopTool": "orchestrator_handoff"
+      },
+      {
+        "categoryId": "observability-cost",
+        "classKey": "none:c55+price",
+        "baseQuery": "price latency",
+        "intendedTool": "model_price_save",
+        "baselineTopTool": "model_price_list"
+      },
+      {
+        "categoryId": "skills-learning",
+        "classKey": "none:learn+reflection",
+        "baseQuery": "learn reflection",
+        "intendedTool": "reflection_verify",
+        "baselineTopTool": "reflection_list"
+      },
+      {
+        "categoryId": "skills-learning",
+        "classKey": "none:promote+reflection",
+        "baseQuery": "promote reflection",
+        "intendedTool": "reflection_evidence",
+        "baselineTopTool": "reflection_verify"
+      },
+      {
+        "categoryId": "skills-learning",
+        "classKey": "none:promote+trajectory",
+        "baseQuery": "promote trajectory",
+        "intendedTool": "skill_candidate",
+        "baselineTopTool": "skill_promote"
+      },
+      {
+        "categoryId": "skills-learning",
+        "classKey": "none:benchmark+trajectory",
+        "baseQuery": "benchmark trajectory",
+        "intendedTool": "skill_candidate",
+        "baselineTopTool": "skills_eval_benchmark_suite"
+      },
+      {
+        "categoryId": "governance-security",
+        "classKey": "none:audit+governance",
+        "baseQuery": "governance audit",
+        "intendedTool": "audit_bundle",
+        "baselineTopTool": "audit_verify"
+      },
+      {
+        "categoryId": "governance-security",
+        "classKey": "none:governance+scan",
+        "baseQuery": "governance scan",
+        "intendedTool": "mcp_booster_scan_injection",
+        "baselineTopTool": "agent_health_guardian_scan"
+      },
+      {
+        "categoryId": "governance-security",
+        "classKey": "none:compliance+health",
+        "baseQuery": "compliance health",
+        "intendedTool": "auto_compliance_auditor_scan",
+        "baselineTopTool": "auto_compliance_auditor_status"
+      },
+      {
+        "categoryId": "governance-security",
+        "classKey": "none:drift+scan",
+        "baseQuery": "scan drift",
+        "intendedTool": "auto_compliance_auditor_scan",
+        "baselineTopTool": "agent_health_guardian_scan"
+      },
+      {
+        "categoryId": "optimization-platform",
+        "classKey": "none:booster+model+tier",
+        "baseQuery": "booster model tier",
+        "intendedTool": "agent_efficiency_model_tier_route",
+        "baselineTopTool": "mcp_booster_semantic_route"
+      },
+      {
+        "categoryId": "optimization-platform",
+        "classKey": "none:json+model+repair+tier",
+        "baseQuery": "model tier json repair",
+        "intendedTool": "agent_efficiency_model_tier_route",
+        "baselineTopTool": "agent_efficiency_json_repair"
+      },
+      {
+        "categoryId": "optimization-platform",
+        "classKey": "none:idempotency+intake",
+        "baseQuery": "idempotency intake",
+        "intendedTool": "agent_efficiency_idempotency_guard",
+        "baselineTopTool": "dojo_intake_grounder_list"
+      },
+      {
+        "categoryId": "optimization-platform",
+        "classKey": "none:idempotency+scaffold",
+        "baseQuery": "idempotency scaffold",
+        "intendedTool": "mcp_plugin_scaffold_generate",
+        "baselineTopTool": "agent_efficiency_idempotency_guard"
+      }
+    ]
+  },
+  "chunks": [
+    {
+      "chunk": 1,
+      "queries": 20,
+      "top1": 0.2,
+      "top3": 1,
+      "mrr": 0.5917,
+      "top1Hits": 4,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "agent_efficiency_model_tier_route",
+        "auto_compliance_auditor_scan",
+        "skill_candidate",
+        "orchestrator_sync"
+      ]
+    },
+    {
+      "chunk": 2,
+      "queries": 20,
+      "top1": 0.7,
+      "top3": 1,
+      "mrr": 0.8333,
+      "top1Hits": 14,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "agent_efficiency_model_tier_route",
+        "auto_compliance_auditor_scan",
+        "skill_candidate",
+        "orchestrator_sync"
+      ]
+    },
+    {
+      "chunk": 3,
+      "queries": 20,
+      "top1": 0.8,
+      "top3": 1,
+      "mrr": 0.9,
+      "top1Hits": 16,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "agent_efficiency_model_tier_route",
+        "auto_compliance_auditor_scan",
+        "skill_candidate",
+        "orchestrator_sync"
+      ]
+    },
+    {
+      "chunk": 4,
+      "queries": 20,
+      "top1": 0.9,
+      "top3": 1,
+      "mrr": 0.95,
+      "top1Hits": 18,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "auto_compliance_auditor_scan",
+        "agent_efficiency_model_tier_route",
+        "skill_candidate",
+        "orchestrator_sync"
+      ]
+    },
+    {
+      "chunk": 5,
+      "queries": 20,
+      "top1": 0.85,
+      "top3": 1,
+      "mrr": 0.925,
+      "top1Hits": 17,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "auto_compliance_auditor_scan",
+        "agent_efficiency_model_tier_route",
+        "skill_candidate",
+        "orchestrator_sync"
+      ]
+    },
+    {
+      "chunk": 6,
+      "queries": 20,
+      "top1": 0.9,
+      "top3": 1,
+      "mrr": 0.95,
+      "top1Hits": 18,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "auto_compliance_auditor_scan",
+        "agent_efficiency_model_tier_route",
+        "skill_candidate",
+        "orchestrator_sync"
+      ]
+    },
+    {
+      "chunk": 7,
+      "queries": 20,
+      "top1": 0.85,
+      "top3": 1,
+      "mrr": 0.925,
+      "top1Hits": 17,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "auto_compliance_auditor_scan",
+        "skill_candidate",
+        "agent_efficiency_model_tier_route",
+        "orchestrator_sync"
+      ]
+    },
+    {
+      "chunk": 8,
+      "queries": 20,
+      "top1": 0.9,
+      "top3": 1,
+      "mrr": 0.95,
+      "top1Hits": 18,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "auto_compliance_auditor_scan",
+        "skill_candidate",
+        "agent_efficiency_model_tier_route",
+        "orchestrator_sync"
+      ]
+    },
+    {
+      "chunk": 9,
+      "queries": 20,
+      "top1": 0.85,
+      "top3": 1,
+      "mrr": 0.925,
+      "top1Hits": 17,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "auto_compliance_auditor_scan",
+        "skill_candidate",
+        "agent_efficiency_model_tier_route",
+        "orchestrator_sync"
+      ]
+    },
+    {
+      "chunk": 10,
+      "queries": 20,
+      "top1": 0.9,
+      "top3": 1,
+      "mrr": 0.95,
+      "top1Hits": 18,
+      "pinned": [
+        "mcp_universal_registry_query",
+        "auto_compliance_auditor_scan",
+        "skill_candidate",
+        "agent_efficiency_model_tier_route",
+        "orchestrator_sync"
+      ]
+    }
+  ],
+  "totals": {
+    "top1": 0.785,
+    "baselineTop1": 0,
+    "firstChunkTop1": 0.2,
+    "lastChunkTop1": 0.9,
+    "growthPct": 70
+  },
+  "controlSets": [
+    {
+      "id": "control1",
+      "label": "Blind control set 1 (80 queries, written before any ranking run)",
+      "role": "tuning",
+      "before": {
+        "total": 80,
+        "top1": 0.925,
+        "top3": 0.9625,
+        "mrr": 0.9421,
+        "hitsTop1": 74,
+        "hitsTop3": 77,
+        "noToolTotal": 12,
+        "noToolCorrect": 12
+      },
+      "after": {
+        "total": 80,
+        "top1": 0.925,
+        "top3": 0.9625,
+        "mrr": 0.9421,
+        "hitsTop1": 74,
+        "hitsTop3": 77,
+        "noToolTotal": 12,
+        "noToolCorrect": 12
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control2",
+      "label": "Blind control set 2 (60 queries, written before fixes for set 1)",
+      "role": "tuning",
+      "before": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 1,
+        "mrr": 0.9528,
+        "hitsTop1": 55,
+        "hitsTop3": 60,
+        "noToolTotal": 12,
+        "noToolCorrect": 12
+      },
+      "after": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 1,
+        "mrr": 0.9528,
+        "hitsTop1": 55,
+        "hitsTop3": 60,
+        "noToolTotal": 12,
+        "noToolCorrect": 12
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control3",
+      "label": "Blind control set 3 (40 queries, written before fixes for set 2)",
+      "role": "tuning",
+      "before": {
+        "total": 40,
+        "top1": 0.975,
+        "top3": 1,
+        "mrr": 0.9833,
+        "hitsTop1": 39,
+        "hitsTop3": 40,
+        "noToolTotal": 6,
+        "noToolCorrect": 6
+      },
+      "after": {
+        "total": 40,
+        "top1": 0.975,
+        "top3": 1,
+        "mrr": 0.9833,
+        "hitsTop1": 39,
+        "hitsTop3": 40,
+        "noToolTotal": 6,
+        "noToolCorrect": 6
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control4",
+      "label": "First-time-user measurement set (60 queries, never tuned on, frozen before first run)",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "hitsTop1": 60,
+        "hitsTop3": 60,
+        "noToolTotal": 6,
+        "noToolCorrect": 6
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "hitsTop1": 60,
+        "hitsTop3": 60,
+        "noToolTotal": 6,
+        "noToolCorrect": 6
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control5",
+      "label": "Workflow-ticket measurement set (63 queries, written after control4, never tuned on, frozen before first run)",
+      "role": "measurement",
+      "before": {
+        "total": 63,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "hitsTop1": 63,
+        "hitsTop3": 63,
+        "noToolTotal": 5,
+        "noToolCorrect": 5
+      },
+      "after": {
+        "total": 63,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "hitsTop1": 63,
+        "hitsTop3": 63,
+        "noToolTotal": 5,
+        "noToolCorrect": 5
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control6",
+      "label": "Conversational small-team chat measurement set (60 queries, written after control5, never tuned on, frozen before first run)",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "hitsTop1": 60,
+        "hitsTop3": 60,
+        "noToolTotal": 6,
+        "noToolCorrect": 6
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "hitsTop1": 60,
+        "hitsTop3": 60,
+        "noToolTotal": 6,
+        "noToolCorrect": 6
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control7",
+      "label": "Command-bar/search-log measurement set (60 queries, written after control6, never tuned on, frozen before first run)",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "hitsTop1": 60,
+        "hitsTop3": 60,
+        "noToolTotal": 6,
+        "noToolCorrect": 6
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "hitsTop1": 60,
+        "hitsTop3": 60,
+        "noToolTotal": 6,
+        "noToolCorrect": 6
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control8",
+      "label": "Voice-dictation measurement set (60 queries, written after control7, never tuned on, frozen before first run)",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 0.9333,
+        "mrr": 0.9297,
+        "hitsTop1": 55,
+        "hitsTop3": 56,
+        "noToolTotal": 6,
+        "noToolCorrect": 5
+      },
+      "after": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 0.9333,
+        "mrr": 0.9297,
+        "hitsTop1": 55,
+        "hitsTop3": 56,
+        "noToolTotal": 6,
+        "noToolCorrect": 5
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    }
+  ],
+  "hard": {
+    "before": {
+      "total": 66,
+      "top1": 0.9394,
+      "top3": 1,
+      "mrr": 0.9621,
+      "hitsTop1": 62,
+      "hitsTop3": 66,
+      "noToolTotal": 6,
+      "noToolCorrect": 6
+    },
+    "after": {
+      "total": 66,
+      "top1": 0.9394,
+      "top3": 1,
+      "mrr": 0.9621,
+      "hitsTop1": 62,
+      "hitsTop3": 66,
+      "noToolTotal": 6,
+      "noToolCorrect": 6
+    },
+    "deltaTop1": 0,
+    "deltaTop3": 0,
+    "deltaMrr": 0,
+    "dropped": false
+  },
+  "noDropOnExisting": true,
+  "tokenReport": {
+    "savedBytes": 70560,
+    "maxBytes": 262144,
+    "reportTotals": {
+      "toolsUsed": 15,
+      "calls": 300,
+      "queries": 200,
+      "zeroResultQueries": 0,
+      "top1": 157,
+      "top3": 43,
+      "later": 0,
+      "none": 0
+    },
+    "topTokenTools": [
+      {
+        "tool": "mcp_universal_registry_query",
+        "calls": 40,
+        "errors": 4,
+        "resultTokens": 2800,
+        "avgResultTokens": 70,
+        "lastUsed": "2026-12-16T15:08:51.500Z",
+        "weight": 39.712
+      },
+      {
+        "tool": "auto_compliance_auditor_scan",
+        "calls": 30,
+        "errors": 2,
+        "resultTokens": 2800,
+        "avgResultTokens": 93,
+        "lastUsed": "2026-12-16T15:21:06.500Z",
+        "weight": 29.913
+      },
+      {
+        "tool": "agent_efficiency_model_tier_route",
+        "calls": 30,
+        "errors": 2,
+        "resultTokens": 2600,
+        "avgResultTokens": 87,
+        "lastUsed": "2026-12-16T15:23:09.000Z",
+        "weight": 29.808
+      },
+      {
+        "tool": "orchestrator_sync",
+        "calls": 30,
+        "errors": 2,
+        "resultTokens": 2200,
+        "avgResultTokens": 73,
+        "lastUsed": "2026-12-16T15:12:56.500Z",
+        "weight": 29.786
+      },
+      {
+        "tool": "skill_candidate",
+        "calls": 30,
+        "errors": 2,
+        "resultTokens": 2200,
+        "avgResultTokens": 73,
+        "lastUsed": "2026-12-16T15:17:01.500Z",
+        "weight": 29.82
+      }
+    ],
+    "zeroHitQueries": 0,
+    "neverUsedCount": 358,
+    "neverUsedSample": [
+      "agent_activity",
+      "agent_behavior_audit_module",
+      "agent_blackboard_query",
+      "agent_blackboard_upsert",
+      "agent_brainstorming_list_boards",
+      "agent_brainstorming_serialize_to_orchestrator",
+      "agent_brainstorming_upsert_board",
+      "agent_bundle_assemble",
+      "agent_bundle_list",
+      "agent_bundle_match_task"
+    ],
+    "pinned": [
+      "mcp_universal_registry_query",
+      "auto_compliance_auditor_scan",
+      "skill_candidate",
+      "agent_efficiency_model_tier_route",
+      "orchestrator_sync"
+    ],
+    "searchTokensAveragePerQuery": 478,
+    "baselineTop1": 0,
+    "baselineMisses": 200,
+    "learnedMisses": 43,
+    "retryTokensAvoidedEstimate": 75046
+  }
+}

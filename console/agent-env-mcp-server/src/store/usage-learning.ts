@@ -1,0 +1,768 @@
+/**
+ * R54: local usage learning.
+ *
+ * Counts tool calls and tool_search queries inside AGENT_ENV_HOME, keeps a
+ * small decaying weight for ranking and a pinned list for the gateway profile,
+ * and builds the "where tokens are burned" report. Nothing leaves the machine.
+ *
+ * The store is bounded: a fixed number of tools, query classes and pending
+ * searches, a byte cap, a TTL and an off switch (AGENT_ENV_USAGE_LEARNING=0).
+ */
+import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+
+export const USAGE_META_TOOLS = new Set(['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec'])
+export const USAGE_PENDING_TTL_MS = 5 * 60_000
+const MAX_TOOLS = 400
+const MAX_QUERIES = 200
+const MAX_PENDING = 40
+const MAX_ZERO_QUERIES = 30
+const MAX_RECENT = 50
+const MAX_CLASS_TOOLS = 30
+
+export type SearchOutcome = 'top1' | 'top3' | 'later' | 'none'
+
+export interface UsageLearningSettings {
+  enabled: boolean
+  ranking: boolean
+  rankingWeight: number
+  decayHalfLifeMs: number
+  ttlMs: number
+  maxBytes: number
+  pinLimit: number
+}
+
+export interface ToolUsageEntry {
+  tool: string
+  calls: number
+  errors: number
+  resultTokens: number
+  lastUsed: string | null
+  /** Decaying usage weight; incremented on every call and decayed on use. */
+  usageWeight: number
+  /** Decaying weight of calls that picked this tool after a search. */
+  selectedWeight: number
+  /** Decaying weight of searches that showed this tool but never called it. */
+  rejectedWeight: number
+  weightUpdatedAt: string | null
+}
+
+export interface ClassToolWeight {
+  picks: number
+  rejects: number
+  updatedAt: string
+}
+
+export interface QueryClassEntry {
+  classKey: string
+  queries: number
+  zeroResults: number
+  top1: number
+  top3: number
+  later: number
+  none: number
+  lastSeen: string
+  toolWeights: Record<string, ClassToolWeight>
+}
+
+export interface PendingSearch {
+  id: string
+  ts: number
+  classKey: string
+  query: string
+  matches: string[]
+}
+
+export interface RecentQueryEntry {
+  query: string
+  classKey: string
+  ts: string
+  outcome: SearchOutcome
+  chosen: string | null
+}
+
+export interface ZeroQueryEntry {
+  query: string
+  classKey: string
+  ts: string
+}
+
+export interface UsageLearningState {
+  version: 1
+  updatedAt: string
+  config: {
+    rankingWeight: number
+    decayHalfLifeMs: number
+    ttlMs: number
+    pinLimit: number
+  }
+  tools: Record<string, ToolUsageEntry>
+  queries: Record<string, QueryClassEntry>
+  pending: PendingSearch[]
+  zeroQueries: ZeroQueryEntry[]
+  recentQueries: RecentQueryEntry[]
+  callsTotal: number
+  queriesTotal: number
+}
+
+export interface UsageRankingProvider {
+  /** Small decaying bonus for a matching tool, negative for rejected ones. */
+  boost: (toolName: string, queryClass: string) => number
+  /** Up to pinLimit most used tools, in order; only filled for the gateway profile. */
+  pinned: string[]
+}
+
+export interface UsageReportTool {
+  tool: string
+  calls: number
+  errors: number
+  resultTokens: number
+  avgResultTokens: number
+  lastUsed: string | null
+  weight: number
+}
+
+export interface UsageLearningReport {
+  generatedAt: string
+  enabled: boolean
+  rankingEnabled: boolean
+  file: string
+  config: {
+    rankingWeight: number
+    decayHalfLifeMs: number
+    ttlMs: number
+    maxBytes: number
+    pinLimit: number
+  }
+  totals: {
+    toolsUsed: number
+    calls: number
+    queries: number
+    zeroResultQueries: number
+    top1: number
+    top3: number
+    later: number
+    none: number
+  }
+  topTokenTools: UsageReportTool[]
+  usage: UsageReportTool[]
+  zeroHitQueries: Array<{ query: string; ts: string }>
+  neverUsedTools: string[]
+  queryClasses: QueryClassEntry[]
+  recentQueries: RecentQueryEntry[]
+  ranking: {
+    pinned: string[]
+    weight: number
+    decayHalfLifeMs: number
+  }
+}
+
+function emptyState(settings: UsageLearningSettings, now: number): UsageLearningState {
+  return {
+    version: 1,
+    updatedAt: new Date(now).toISOString(),
+    config: {
+      rankingWeight: settings.rankingWeight,
+      decayHalfLifeMs: settings.decayHalfLifeMs,
+      ttlMs: settings.ttlMs,
+      pinLimit: settings.pinLimit,
+    },
+    tools: {},
+    queries: {},
+    pending: [],
+    zeroQueries: [],
+    recentQueries: [],
+    callsTotal: 0,
+    queriesTotal: 0,
+  }
+}
+
+function newToolStats(tool: string): ToolUsageEntry {
+  return {
+    tool,
+    calls: 0,
+    errors: 0,
+    resultTokens: 0,
+    lastUsed: null,
+    usageWeight: 0,
+    selectedWeight: 0,
+    rejectedWeight: 0,
+    weightUpdatedAt: null,
+  }
+}
+
+function truncate(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  return clean.length > max ? `${clean.slice(0, max - 1)}\u2026` : clean
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+export class UsageLearningStore {
+  private state: UsageLearningState
+  private settings: UsageLearningSettings
+  private dirty = false
+  private flushTimer: NodeJS.Timeout | null = null
+  private closed = false
+  private loaded = false
+  private readonly nowFn: () => number
+
+  constructor(
+    readonly filePath: string,
+    settings: UsageLearningSettings,
+    options?: { now?: () => number },
+  ) {
+    this.settings = { ...settings }
+    this.nowFn = options?.now ?? (() => Date.now())
+    this.state = emptyState(settings, this.nowFn())
+  }
+
+  get enabled(): boolean {
+    return this.settings.enabled
+  }
+
+  get rankingEnabled(): boolean {
+    return this.settings.enabled && this.settings.ranking
+  }
+
+  private now(): number {
+    return this.nowFn()
+  }
+
+  private iso(ts: number): string {
+    return new Date(ts).toISOString()
+  }
+
+  private decay(weight: number, updatedAt: string | null | undefined, now: number): number {
+    if (!weight) return 0
+    if (!updatedAt) return andDecayFallback(weight)
+    const at = Date.parse(updatedAt)
+    if (!Number.isFinite(at)) return weight
+    const age = Math.max(0, now - at)
+    const halfLife = Math.max(1, this.settings.decayHalfLifeMs)
+    return weight * Math.pow(0.5, age / halfLife)
+  }
+
+  /** Load the JSON file once. A broken file is ignored, never fatal. */
+  async init(): Promise<void> {
+    if (this.loaded) return
+    this.loaded = true
+    if (!this.settings.enabled) return
+    try {
+      const raw = await readFile(this.filePath, 'utf8')
+      const parsed = JSON.parse(raw) as unknown
+      if (isRecord(parsed) && parsed.version === 1) {
+        const tools: Record<string, ToolUsageEntry> = {}
+        if (isRecord(parsed.tools)) {
+          for (const [name, value] of Object.entries(parsed.tools)) {
+            if (!isRecord(value)) continue
+            tools[name] = {
+              tool: name,
+              calls: Number(value.calls) || 0,
+              errors: Number(value.errors) || 0,
+              resultTokens: Number(value.resultTokens) || 0,
+              lastUsed: typeof value.lastUsed === 'string' ? value.lastUsed : null,
+              usageWeight: Number(value.usageWeight) || 0,
+              selectedWeight: Number(value.selectedWeight) || 0,
+              rejectedWeight: Number(value.rejectedWeight) || 0,
+              weightUpdatedAt: typeof value.weightUpdatedAt === 'string' ? value.weightUpdatedAt : null,
+            }
+          }
+        }
+        const queries: Record<string, QueryClassEntry> = {}
+        if (isRecord(parsed.queries)) {
+          for (const [key, value] of Object.entries(parsed.queries)) {
+            if (!isRecord(value)) continue
+            const toolWeights: Record<string, ClassToolWeight> = {}
+            if (isRecord(value.toolWeights)) {
+              for (const [tool, w] of Object.entries(value.toolWeights)) {
+                if (!isRecord(w)) continue
+                toolWeights[tool] = {
+                  picks: Number(w.picks) || 0,
+                  rejects: Number(w.rejects) || 0,
+                  updatedAt: typeof w.updatedAt === 'string' ? w.updatedAt : this.iso(this.now()),
+                }
+              }
+            }
+            queries[key] = {
+              classKey: key,
+              queries: Number(value.queries) || 0,
+              zeroResults: Number(value.zeroResults) || 0,
+              top1: Number(value.top1) || 0,
+              top3: Number(value.top3) || 0,
+              later: Number(value.later) || 0,
+              none: Number(value.none) || 0,
+              lastSeen: typeof value.lastSeen === 'string' ? value.lastSeen : this.iso(this.now()),
+              toolWeights,
+            }
+          }
+        }
+        const pending: PendingSearch[] = []
+        if (Array.isArray(parsed.pending)) {
+          for (const item of parsed.pending) {
+            if (!isRecord(item) || typeof item.classKey !== 'string' || !Array.isArray(item.matches)) continue
+            pending.push({
+              id: typeof item.id === 'string' ? item.id : `srch_${randomBytes(4).toString('hex')}`,
+              ts: Number(item.ts) || this.now(),
+              classKey: item.classKey,
+              query: typeof item.query === 'string' ? item.query : '',
+              matches: item.matches.filter((name): name is string => typeof name === 'string').slice(0, 8),
+            })
+          }
+        }
+        const zeroQueries: ZeroQueryEntry[] = Array.isArray(parsed.zeroQueries)
+          ? parsed.zeroQueries
+              .filter((item): item is Record<string, unknown> => isRecord(item) && typeof item.query === 'string')
+              .map((item) => ({
+                query: item.query as string,
+                classKey: typeof item.classKey === 'string' ? item.classKey : 'general',
+                ts: typeof item.ts === 'string' ? item.ts : this.iso(this.now()),
+              }))
+          : []
+        const recentQueries: RecentQueryEntry[] = Array.isArray(parsed.recentQueries)
+          ? parsed.recentQueries
+              .filter((item): item is Record<string, unknown> => isRecord(item) && typeof item.query === 'string')
+              .map((item) => ({
+                query: item.query as string,
+                classKey: typeof item.classKey === 'string' ? item.classKey : 'general',
+                ts: typeof item.ts === 'string' ? item.ts : this.iso(this.now()),
+                outcome: normalizeOutcome(item.outcome),
+                chosen: typeof item.chosen === 'string' ? item.chosen : null,
+              }))
+          : []
+        this.state = {
+          version: 1,
+          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : this.iso(this.now()),
+          config: {
+            rankingWeight: this.settings.rankingWeight,
+            decayHalfLifeMs: this.settings.decayHalfLifeMs,
+            ttlMs: this.settings.ttlMs,
+            pinLimit: this.settings.pinLimit,
+          },
+          tools,
+          queries,
+          pending,
+          zeroQueries,
+          recentQueries,
+          callsTotal: Number(parsed.callsTotal) || 0,
+          queriesTotal: Number(parsed.queriesTotal) || 0,
+        }
+        this.pruneExpired(this.now())
+        this.enforceLimits()
+      }
+    } catch {
+      // No file or a damaged file: start empty. Usage data is advisory.
+    }
+  }
+
+  /** Record one tool call. Meta gateway tools are counted but never resolve a search. */
+  recordToolCall(input: {
+    tool: string
+    isError?: boolean
+    resultTokens?: number
+    now?: number
+  }): void {
+    if (!this.settings.enabled) return
+    const tool = String(input.tool ?? '').trim()
+    if (!tool) return
+    const now = input.now ?? this.now()
+    this.pruneExpired(now)
+    const stats = this.state.tools[tool] ?? newToolStats(tool)
+    this.state.tools[tool] = stats
+    const decayed = this.decay(stats.usageWeight, stats.weightUpdatedAt, now)
+    stats.calls += 1
+    if (input.isError) stats.errors += 1
+    stats.resultTokens += Math.max(0, Math.round(Number(input.resultTokens) || 0))
+    stats.lastUsed = this.iso(now)
+    stats.usageWeight = Math.min(1000, decayed + 1)
+    stats.weightUpdatedAt = this.iso(now)
+    this.state.callsTotal += 1
+    if (!USAGE_META_TOOLS.has(tool)) this.resolvePendingWithTool(tool, now)
+    this.enforceLimits()
+    this.touch()
+  }
+
+  /** Record one tool_search query and its ordered matches (best first). */
+  recordSearch(input: {
+    query: string
+    classKey: string
+    matches: string[]
+    now?: number
+  }): void {
+    if (!this.settings.enabled) return
+    const now = input.now ?? this.now()
+    this.pruneExpired(now)
+    // A new search supersedes any unresolved earlier one.
+    for (const pending of [...this.state.pending]) this.resolvePending(pending, 'none', null, now)
+    const classKey = input.classKey || 'general'
+    const entry = this.state.queries[classKey] ?? {
+      classKey,
+      queries: 0,
+      zeroResults: 0,
+      top1: 0,
+      top3: 0,
+      later: 0,
+      none: 0,
+      lastSeen: this.iso(now),
+      toolWeights: {},
+    }
+    this.state.queries[classKey] = entry
+    entry.queries += 1
+    entry.lastSeen = this.iso(now)
+    const matches = [...new Set(input.matches.filter((name) => typeof name === 'string' && name.trim()))].slice(0, 8)
+    if (matches.length === 0) {
+      entry.zeroResults += 1
+      this.state.zeroQueries.push({
+        query: truncate(input.query, 160),
+        classKey,
+        ts: this.iso(now),
+      })
+    }
+    this.state.queriesTotal += 1
+    this.state.pending.push({
+      id: `srch_${randomBytes(4).toString('hex')}`,
+      ts: now,
+      classKey,
+      query: truncate(input.query, 160),
+      matches,
+    })
+    this.enforceLimits()
+    this.touch()
+  }
+
+  private resolvePendingWithTool(tool: string, now: number): void {
+    const pending = this.state.pending.filter((item) => now - item.ts <= USAGE_PENDING_TTL_MS)
+    if (pending.length === 0) {
+      this.state.pending = []
+      return
+    }
+    for (const item of pending.slice(0, -1)) this.resolvePending(item, 'none', null, now)
+    const latest = pending[pending.length - 1]!
+    const index = latest.matches.indexOf(tool)
+    const outcome: SearchOutcome =
+      index === 0 ? 'top1' : index > 0 && index <= 2 ? 'top3' : index > 2 ? 'later' : 'none'
+    this.resolvePending(latest, outcome, index >= 0 ? tool : null, now)
+  }
+
+  private resolvePending(pending: PendingSearch, outcome: SearchOutcome, chosen: string | null, now: number): void {
+    this.state.pending = this.state.pending.filter((item) => item.id !== pending.id)
+    const entry = this.state.queries[pending.classKey]
+    if (!entry) return
+    entry.lastSeen = this.iso(now)
+    if (outcome === 'top1') entry.top1 += 1
+    else if (outcome === 'top3') entry.top3 += 1
+    else if (outcome === 'later') entry.later += 1
+    else entry.none += 1
+    const bump = (tool: string, field: 'picks' | 'rejects') => {
+      const stats = this.state.tools[tool] ?? newToolStats(tool)
+      this.state.tools[tool] = stats
+      const current = entry.toolWeights[tool] ?? { picks: 0, rejects: 0, updatedAt: this.iso(now) }
+      current.picks = this.decay(current.picks, current.updatedAt, now)
+      current.rejects = this.decay(current.rejects, current.updatedAt, now)
+      current[field] = Math.min(1000, current[field] + 1)
+      current.updatedAt = this.iso(now)
+      entry.toolWeights[tool] = current
+      if (field === 'picks') {
+        stats.selectedWeight = Math.min(1000, this.decay(stats.selectedWeight, stats.weightUpdatedAt, now) + 1)
+        stats.weightUpdatedAt = this.iso(now)
+      } else {
+        stats.rejectedWeight = Math.min(1000, this.decay(stats.rejectedWeight, stats.weightUpdatedAt, now) + 1)
+        stats.weightUpdatedAt = this.iso(now)
+      }
+      const keys = Object.keys(entry.toolWeights)
+      if (keys.length > MAX_CLASS_TOOLS) {
+        keys
+          .sort((a, b) => {
+            const wa = entry.toolWeights[a]!
+            const wb = entry.toolWeights[b]!
+            return wb.picks + wb.rejects - (wa.picks + wa.rejects)
+          })
+          .slice(MAX_CLASS_TOOLS)
+          .forEach((key) => delete entry.toolWeights[key])
+      }
+    }
+    if (chosen) bump(chosen, 'picks')
+    for (const name of pending.matches) {
+      if (name === chosen) continue
+      bump(name, 'rejects')
+    }
+    this.state.recentQueries.push({
+      query: pending.query,
+      classKey: pending.classKey,
+      ts: this.iso(now),
+      outcome,
+      chosen,
+    })
+    if (this.state.recentQueries.length > MAX_RECENT) {
+      this.state.recentQueries = this.state.recentQueries.slice(-MAX_RECENT)
+    }
+  }
+
+  private pruneExpired(now: number): void {
+    const ttl = Math.max(1, this.settings.ttlMs)
+    const fresh = (iso: string | null): boolean => {
+      if (!iso) return false
+      const at = Date.parse(iso)
+      return Number.isFinite(at) && now - at <= ttl
+    }
+    for (const [name, stats] of Object.entries(this.state.tools)) {
+      const last = stats.lastUsed ?? stats.weightUpdatedAt
+      if (!fresh(last)) delete this.state.tools[name]
+    }
+    for (const [key, entry] of Object.entries(this.state.queries)) {
+      if (!fresh(entry.lastSeen)) delete this.state.queries[key]
+    }
+    this.state.pending = this.state.pending.filter((item) => now - item.ts <= USAGE_PENDING_TTL_MS)
+    this.state.zeroQueries = this.state.zeroQueries.filter((item) => fresh(item.ts))
+    this.state.recentQueries = this.state.recentQueries.filter((item) => fresh(item.ts))
+  }
+
+  private enforceLimits(): void {
+    const now = this.now()
+    const toolEntries = Object.entries(this.state.tools)
+    if (toolEntries.length > MAX_TOOLS) {
+      toolEntries
+        .sort((a, b) => {
+          const wa = this.decay(a[1].usageWeight, a[1].weightUpdatedAt, now)
+          const wb = this.decay(b[1].usageWeight, b[1].weightUpdatedAt, now)
+          return wb - wa || a[0].localeCompare(b[0])
+        })
+        .slice(MAX_TOOLS)
+        .forEach(([name]) => delete this.state.tools[name])
+    }
+    const queryEntries = Object.entries(this.state.queries)
+    if (queryEntries.length > MAX_QUERIES) {
+      queryEntries
+        .sort((a, b) => b[1].lastSeen.localeCompare(a[1].lastSeen))
+        .slice(MAX_QUERIES)
+        .forEach(([key]) => delete this.state.queries[key])
+    }
+    if (this.state.pending.length > MAX_PENDING) {
+      this.state.pending = this.state.pending.slice(-MAX_PENDING)
+    }
+    if (this.state.zeroQueries.length > MAX_ZERO_QUERIES) {
+      this.state.zeroQueries = this.state.zeroQueries.slice(-MAX_ZERO_QUERIES)
+    }
+    if (this.state.recentQueries.length > MAX_RECENT) {
+      this.state.recentQueries = this.state.recentQueries.slice(-MAX_RECENT)
+    }
+  }
+
+  /** Ranking provider for tool_search. Pinned list is filled only when asked (gateway). */
+  rankingProvider(options?: { pin?: boolean; now?: number }): UsageRankingProvider | null {
+    if (!this.rankingEnabled) return null
+    const now = options?.now ?? this.now()
+    this.pruneExpired(now)
+    const weight = Math.max(0, this.settings.rankingWeight)
+    const provider: UsageRankingProvider = {
+      pinned: options?.pin ? this.pinnedTools(now) : [],
+      boost: (toolName: string, queryClass: string): number => {
+        let score = 0
+        const stats = this.state.tools[toolName]
+        if (stats) {
+          const usage = this.decay(stats.usageWeight, stats.weightUpdatedAt, now)
+          const selected = this.decay(stats.selectedWeight, stats.weightUpdatedAt, now)
+          const rejected = this.decay(stats.rejectedWeight, stats.weightUpdatedAt, now)
+          score += weight * 0.15 * Math.min(1, Math.log1p(usage) / Math.log(16))
+          score += weight * 0.2 * Math.min(1, selected / 4)
+          score -= weight * 0.15 * Math.min(1, rejected / 4)
+        }
+        const cls = this.state.queries[queryClass]?.toolWeights[toolName]
+        if (cls) {
+          const picks = this.decay(cls.picks, cls.updatedAt, now)
+          const rejects = this.decay(cls.rejects, cls.updatedAt, now)
+          score += weight * 0.75 * Math.min(1, picks / 3)
+          score -= weight * 0.35 * Math.min(1, rejects / 3)
+        }
+        return score
+      },
+    }
+    return provider
+  }
+
+  /** Highest-used tools (up to pinLimit), meta tools excluded. */
+  pinnedTools(now = this.now()): string[] {
+    if (!this.rankingEnabled) return []
+    this.pruneExpired(now)
+    const scored = Object.values(this.state.tools)
+      .filter((stats) => stats.calls > 0 && !USAGE_META_TOOLS.has(stats.tool))
+      .map((stats) => ({
+        tool: stats.tool,
+        weight: this.decay(stats.usageWeight, stats.weightUpdatedAt, now),
+        calls: stats.calls,
+      }))
+      .filter((item) => item.weight > 0)
+      .sort((a, b) => b.weight - a.weight || b.calls - a.calls || a.tool.localeCompare(b.tool))
+    return scored.slice(0, Math.max(0, this.settings.pinLimit)).map((item) => item.tool)
+  }
+
+  /** Report: the most expensive tools, zero-hit queries and never-used tools. */
+  report(options?: { limit?: number; catalogTools?: string[]; now?: number }): UsageLearningReport {
+    const now = options?.now ?? this.now()
+    this.pruneExpired(now)
+    const limit = Math.min(Math.max(options?.limit ?? 10, 1), 100)
+    const stats = Object.values(this.state.tools)
+    const toReportTool = (stats: ToolUsageEntry): UsageReportTool => ({
+      tool: stats.tool,
+      calls: stats.calls,
+      errors: stats.errors,
+      resultTokens: stats.resultTokens,
+      avgResultTokens: stats.calls > 0 ? Math.round(stats.resultTokens / stats.calls) : 0,
+      lastUsed: stats.lastUsed,
+      weight: Math.round(this.decay(stats.usageWeight, stats.weightUpdatedAt, now) * 1000) / 1000,
+    })
+    const usage = stats
+      .filter((item) => item.calls > 0 || item.resultTokens > 0)
+      .map(toReportTool)
+      .sort((a, b) => b.calls - a.calls || b.resultTokens - a.resultTokens || a.tool.localeCompare(b.tool))
+    const topTokenTools = [...usage]
+      .sort((a, b) => b.resultTokens - a.resultTokens || b.calls - a.calls || a.tool.localeCompare(b.tool))
+      .slice(0, limit)
+    const usedNames = new Set(stats.filter((item) => item.calls > 0).map((item) => item.tool))
+    const catalog = options?.catalogTools
+    const neverUsedTools = catalog
+      ? [...new Set(catalog)]
+          .filter((name) => !USAGE_META_TOOLS.has(name) && !usedNames.has(name))
+          .sort()
+      : []
+    const queryEntries = Object.values(this.state.queries)
+    const totals = {
+      toolsUsed: usedNames.size,
+      calls: stats.reduce((sum, item) => sum + item.calls, 0),
+      queries: queryEntries.reduce((sum, item) => sum + item.queries, 0),
+      zeroResultQueries: queryEntries.reduce((sum, item) => sum + item.zeroResults, 0),
+      top1: queryEntries.reduce((sum, item) => sum + item.top1, 0),
+      top3: queryEntries.reduce((sum, item) => sum + item.top3, 0),
+      later: queryEntries.reduce((sum, item) => sum + item.later, 0),
+      none: queryEntries.reduce((sum, item) => sum + item.none, 0),
+    }
+    return {
+      generatedAt: this.iso(now),
+      enabled: this.settings.enabled,
+      rankingEnabled: this.rankingEnabled,
+      file: this.filePath,
+      config: {
+        rankingWeight: this.settings.rankingWeight,
+        decayHalfLifeMs: this.settings.decayHalfLifeMs,
+        ttlMs: this.settings.ttlMs,
+        maxBytes: this.settings.maxBytes,
+        pinLimit: this.settings.pinLimit,
+      },
+      totals,
+      topTokenTools,
+      usage: usage.slice(0, limit),
+      zeroHitQueries: this.state.zeroQueries
+        .slice()
+        .sort((a, b) => b.ts.localeCompare(a.ts))
+        .slice(0, limit)
+        .map((item) => ({ query: item.query, ts: item.ts })),
+      neverUsedTools,
+      queryClasses: queryEntries
+        .slice()
+        .sort((a, b) => b.queries - a.queries || b.lastSeen.localeCompare(a.lastSeen))
+        .slice(0, limit),
+      recentQueries: this.state.recentQueries.slice(-limit).reverse(),
+      ranking: {
+        pinned: this.pinnedTools(now),
+        weight: Math.max(0, this.settings.rankingWeight),
+        decayHalfLifeMs: this.settings.decayHalfLifeMs,
+      },
+    }
+  }
+
+  /** Snapshot of the raw state (tests and the simulation). */
+  snapshot(): UsageLearningState {
+    return JSON.parse(JSON.stringify(this.state)) as UsageLearningState
+  }
+
+  private touch(): void {
+    if (this.closed) return
+    this.dirty = true
+    if (this.flushTimer) return
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null
+      void this.writeNow()
+    }, 100)
+    this.flushTimer.unref?.()
+  }
+
+  private serialize(): string {
+    this.state.updatedAt = this.iso(this.now())
+    this.state.config = {
+      rankingWeight: this.settings.rankingWeight,
+      decayHalfLifeMs: this.settings.decayHalfLifeMs,
+      ttlMs: this.settings.ttlMs,
+      pinLimit: this.settings.pinLimit,
+    }
+    let raw = JSON.stringify(this.state)
+    const maxBytes = Math.max(1024, this.settings.maxBytes)
+    let guard = 0
+    while (Buffer.byteLength(raw, 'utf8') > maxBytes && guard < 20) {
+      guard += 1
+      // Byte cap: keep the most valuable rows, drop oldest low-use ones.
+      const toolEntries = Object.entries(this.state.tools).sort((a, b) => b[1].usageWeight - a[1].usageWeight)
+      const queryEntries = Object.entries(this.state.queries).sort((a, b) => b[1].lastSeen.localeCompare(a[1].lastSeen))
+      const keepTools = Math.max(0, Math.min(toolEntries.length, Math.floor(toolEntries.length / 2)))
+      const keepQueries = Math.max(0, Math.min(queryEntries.length, Math.floor(queryEntries.length / 2)))
+      this.state.tools = Object.fromEntries(toolEntries.slice(0, keepTools))
+      this.state.queries = Object.fromEntries(queryEntries.slice(0, keepQueries))
+      if (this.state.zeroQueries.length > 0) this.state.zeroQueries = this.state.zeroQueries.slice(-Math.floor(this.state.zeroQueries.length / 2))
+      if (this.state.recentQueries.length > 0) this.state.recentQueries = this.state.recentQueries.slice(-Math.floor(this.state.recentQueries.length / 2))
+      if (this.state.pending.length > 0) this.state.pending = this.state.pending.slice(-Math.floor(this.state.pending.length / 2))
+      if (keepTools === 0 && keepQueries === 0 && this.state.zeroQueries.length === 0 && this.state.recentQueries.length === 0 && this.state.pending.length === 0) break
+      raw = JSON.stringify(this.state)
+    }
+    return raw
+  }
+
+  private pendingWrite: Promise<void> | null = null
+
+  private async writeNow(): Promise<void> {
+    if (!this.settings.enabled || !this.dirty || this.closed) return
+    this.dirty = false
+    const run = (async () => {
+      try {
+        await ensureDir(dirname(this.filePath))
+        await writeFileAtomic(this.filePath, `${this.serialize()}\n`)
+      } catch {
+        // A full disk or a read-only home must not break a tool call.
+      }
+    })()
+    this.pendingWrite = run
+    try {
+      await run
+    } finally {
+      if (this.pendingWrite === run) this.pendingWrite = null
+    }
+  }
+
+  /** Persist pending changes now (atomic write). */
+  async flush(): Promise<void> {
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer)
+      this.flushTimer = null
+    }
+    if (this.pendingWrite) await this.pendingWrite
+    if (this.closed) return
+    await this.writeNow()
+  }
+
+  /** Flush and stop the debounce timer so a closing app leaves no late write. */
+  async close(): Promise<void> {
+    await this.flush()
+    this.closed = true
+  }
+}
+
+function normalizeOutcome(value: unknown): SearchOutcome {
+  return value === 'top1' || value === 'top3' || value === 'later' || value === 'none' ? value : 'none'
+}
+
+function andDecayFallback(weight: number): number {
+  return weight
+}

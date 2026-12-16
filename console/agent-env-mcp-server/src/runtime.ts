@@ -103,6 +103,7 @@ import { SqliteStore } from './store/sqlite.js'
 import { TaskStore } from './store/tasks.js'
 import { TokenStore } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
+import { UsageLearningStore } from './store/usage-learning.js'
 import { WorkflowStore } from './store/workflows.js'
 import { registerAgentControlTools } from './tools/agents.js'
 import { registerAppTools } from './tools/apps.js'
@@ -172,6 +173,8 @@ export interface UnifiedStores {
   skills: SkillStore
   handovers: HandoverStore
   traces: TraceStore
+  /** R54: local usage counters, learned ranking and token-waste report. */
+  usageLearning: UsageLearningStore
   /** R10: skill promotion registry fed from the trace. */
   skillGate: SkillGateService
   tokens: TokenStore
@@ -865,6 +868,18 @@ export async function createUnifiedStores(
     maxBytes: cfg.traceCacheMaxBytes,
     ttlMs: cfg.traceCacheTtlMs,
   })
+  const usageLearningFile = process.env.AGENT_ENV_USAGE_LEARNING_FILE?.trim()
+    ? cfg.usageLearningFile
+    : join(cfg.home, 'usage-learning.json')
+  const usageLearning = new UsageLearningStore(usageLearningFile, {
+    enabled: cfg.usageLearning !== false,
+    ranking: cfg.usageRanking !== false,
+    rankingWeight: cfg.usageRankingWeight ?? 4,
+    decayHalfLifeMs: cfg.usageRankingDecayMs ?? 7 * 24 * 3600_000,
+    ttlMs: cfg.usageLearningTtlMs ?? 30 * 24 * 3600_000,
+    maxBytes: cfg.usageLearningMaxBytes ?? 262_144,
+    pinLimit: cfg.usagePinLimit ?? 5,
+  })
   const skillGate = new SkillGateService(
     cfg.skillGateFile,
     traces,
@@ -949,6 +964,7 @@ export async function createUnifiedStores(
     handovers.init(),
     resume.init(),
     traces.init(),
+    usageLearning.init(),
     skillGate.init(),
     tokens.init(),
     appStore.init(),
@@ -1021,6 +1037,7 @@ export async function createUnifiedStores(
     skills,
     handovers,
     traces,
+    usageLearning,
     skillGate,
     tokens,
     appStore,
@@ -1881,6 +1898,7 @@ function installPolicyGuardAndFilter(
         tokenBudget,
         traceProfile,
         true,
+        stores.usageLearning,
       )
       const validatedDispatchHandler = async (rawInput: unknown, ctxInput?: unknown) => {
         const ctx = ctxInput as ServerContext | undefined
@@ -2140,6 +2158,7 @@ export function buildMcpServerInstance(
     otelConfigFrom(stores.config),
     tokenBudget,
     traceProfile,
+    stores.usageLearning,
   )
   if (options?.lazyArtifactBuild) {
     ;(server as unknown as { __onlyTool?: string }).__onlyTool = options.onlyTool ?? undefined
@@ -2282,6 +2301,8 @@ export function buildMcpServerInstance(
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
     bridge: stores.bridge,
     getToolCatalog: () => dispatchCatalogRegistry,
+    usage: stores.usageLearning,
+    autoPin: traceProfile === 'gateway',
   })
   registerGatewayTools(server, {
     invokeGuardedTool,
@@ -2289,6 +2310,8 @@ export function buildMcpServerInstance(
     listDispatchableCatalog: () => dispatchCatalogRegistry,
     maxOutputChars: stores.config.maxOutputChars,
     secrets: stores.secrets,
+    usage: stores.usageLearning,
+    autoPin: traceProfile === 'gateway',
   })
   registerDiscoveryTools(server)
   registerTaskTools(server, stores.tasks, stores.traces, context, stores.resume)
@@ -2537,7 +2560,9 @@ export function buildMcpServerInstance(
     outcomes: outcomeStore,
     secrets: stores.secrets,
   })
-  registerTraceTools(server, stores.traces, context, stores.handovers, stores.config, stores.skillGate)
+  registerTraceTools(server, stores.traces, context, stores.handovers, stores.config, stores.skillGate, stores.usageLearning, () =>
+    dispatchCatalogRegistry.map((entry) => entry.name),
+  )
   // D5: one signed file that carries the trace, the consents, the results and
   // the costs out of this machine, plus the offline verifier for it.
   registerAuditTools(server, {

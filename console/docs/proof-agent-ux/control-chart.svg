@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="450" viewBox="0 0 1080 450" role="img" aria-labelledby="title desc">
 <title id="title">Blind control sets against their frozen thresholds</title>
-<desc id="desc">Left: top-1, top-3 and MRR for 8 control sets, with a line at each threshold. Right: table of set sizes, values and status; WARN means a passing set with margin below 0.03 (na granicy). Base catalog: 376 tools.</desc>
+<desc id="desc">Left: top-1, top-3 and MRR for 8 control sets, with a line at each threshold. Right: table of set sizes, values and status; WARN means a passing set with margin below 0.03 (na granicy). Base catalog: 377 tools.</desc>
 <rect width="1080" height="450" fill="#ffffff"/>
 <style>
   .t { font: 600 17px Arial, sans-serif; fill: #14213d; }
@@ -12,7 +12,7 @@
   .actual { fill: #0f766e; }
   .mark { stroke: #b45309; stroke-width: 2; stroke-dasharray: 4 2; }
 </style>
-<text class="t" x="24" y="30">Control sets (483 frozen queries, 376 tools)</text>
+<text class="t" x="24" y="30">Control sets (483 frozen queries, 377 tools)</text>
 <text class="s" x="24" y="50">Dashed line = threshold (0.85 / 0.92 / 0.85); PASS = margin >= 0.03; WARN = na granicy (margin < 0.03); MEAS = measurement-only</text>
 <line class="axis" x1="40" y1="345" x2="530" y2="345"/>
 <line class="axis" x1="40" y1="100" x2="530" y2="100"/>

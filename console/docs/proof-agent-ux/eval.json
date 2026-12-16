@@ -74,7 +74,7 @@
         {
           "name": "tools/list discovery through real client",
           "ok": true,
-          "detail": "376 tools"
+          "detail": "377 tools"
         },
         {
           "name": "call sequence (read note then list)",
@@ -532,7 +532,7 @@
     {
       "name": "tools/list discovery through real client",
       "ok": true,
-      "detail": "376 tools"
+      "detail": "377 tools"
     },
     {
       "name": "call sequence (read note then list)",

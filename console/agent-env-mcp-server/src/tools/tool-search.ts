@@ -47,6 +47,12 @@ export interface ToolSearchResult {
   nearestCategory: ToolSearchNearestCategory | null
 }
 
+/** R54: optional learning signal. An empty store returns zero boosts and no pins. */
+export interface UsageRankingProvider {
+  boost: (toolName: string, queryClass: string) => number
+  pinned: string[]
+}
+
 // i18n-data: synonym clusters and stopwords used for query matching only.
 const SYNONYM_CLUSTERS: string[][] = [
   ['memory', 'memories', 'memo', 'note', 'notes', 'pamiec', 'pamieci', 'pamiecia', 'notatka', 'notatke', 'notatki', 'notatek', 'wpis', 'wpisy', 'wpisu', 'zapamietaj', 'remember'],
@@ -1779,6 +1785,40 @@ function parseQueryCached(input: string): ReturnType<typeof parseQuery> {
   return parsed
 }
 
+let usageClusterIds: Map<string, string> | null = null
+
+function usageClusterId(word: string): string | null {
+  if (!usageClusterIds) {
+    usageClusterIds = new Map()
+    SYNONYM_CLUSTERS.forEach((cluster, index) => {
+      for (const entry of cluster) {
+        const normalized = normalizeText(entry)
+        if (normalized && !usageClusterIds!.has(normalized)) usageClusterIds!.set(normalized, `c${index}`)
+      }
+    })
+  }
+  return usageClusterIds.get(normalizeText(word)) ?? null
+}
+
+/**
+ * R54: class of a search query, built from its action intent and the synonym
+ * clusters of its content words. Paraphrases and different languages that ask
+ * for the same thing share one class. No query id, exact query text or tool
+ * name is part of the key.
+ */
+export function usageQueryClass(query: string): string {
+  const parsed = parseQueryCached(query)
+  const parts = new Set<string>()
+  for (const term of parsed.terms) {
+    if (term.negated || term.actionOnly) continue
+    const raw = term.corrected ?? term.raw
+    const key = usageClusterId(raw) ?? usageClusterId(term.raw) ?? normalizeText(raw)
+    if (key) parts.add(key)
+  }
+  const intent = parsed.primaryIntent ?? 'none'
+  return `${intent}:${[...parts].sort().slice(0, 6).join('+') || 'general'}`
+}
+
 interface IndexedTool {
   entry: SearchableTool
   nameTokens: Set<string>
@@ -2280,6 +2320,8 @@ export function searchToolCatalog(
     query: string
     group?: string | null
     limit?: number
+    /** R54: optional usage-learning boost and gateway pinned list. */
+    usage?: UsageRankingProvider | null
   },
 ): ToolSearchResult {
   const query = parseQueryCached(options.query)
@@ -2379,7 +2421,36 @@ export function searchToolCatalog(
       if (!namesFirstToken) return emptyResult(options.query)
     }
   }
+  // R54: small usage bonus/penalty after the no-match guards, so an empty or
+  // unknown request behaves exactly as before. With no usage data the boost is
+  // zero and the order is identical to the baseline.
+  const queryClass = options.usage ? usageQueryClass(options.query) : ''
+  if (options.usage) {
+    for (const item of scored) {
+      item.score += options.usage.boost(item.tool.entry.name, queryClass)
+    }
+  }
   scored.sort((a, b) => b.score - a.score || a.tool.entry.name.length - b.tool.entry.name.length || a.tool.entry.name.localeCompare(b.tool.entry.name))
+  // R54 auto-pinning (gateway profile): the most used tools that are a strong
+  // match (at least 70% of the best score) go to the front in usage order; a
+  // weak keyword overlap never displaces a clearly better tool. The tool list
+  // itself is unchanged.
+  if (options.usage && options.usage.pinned.length > 0 && scored.length > 0) {
+    const pinIndex = new Map(options.usage.pinned.map((name, index) => [name, index]))
+    const bestScore = scored[0]!.score
+    if (bestScore > 0) {
+      scored.sort((a, b) => {
+        const aPinned = (pinIndex.get(a.tool.entry.name) ?? Infinity) !== Infinity && a.score >= bestScore * 0.7
+        const bPinned = (pinIndex.get(b.tool.entry.name) ?? Infinity) !== Infinity && b.score >= bestScore * 0.7
+        const ai = aPinned ? pinIndex.get(a.tool.entry.name)! : Infinity
+        const bi = bPinned ? pinIndex.get(b.tool.entry.name)! : Infinity
+        if (ai !== Infinity && bi !== Infinity) return ai - bi
+        if (ai !== Infinity) return -1
+        if (bi !== Infinity) return 1
+        return 0
+      })
+    }
+  }
   const matches = scored.slice(0, limit).map((item) => renderCompactHit(item.tool))
   return {
     query: options.query,

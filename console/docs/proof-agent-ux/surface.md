@@ -1,6 +1,6 @@
 # Tool surface (R2): before and after
 
-Generated from the real `tools/list` on `/mcp?profile=full` (376 tools) by
+Generated from the real `tools/list` on `/mcp?profile=full` (377 tools) by
 `scripts/agent-ux-bench.mts`; the R0 snapshot is `baseline.json` / `baseline.md`,
 the R1 gateway report is archived in `gateway.json` history, and the current
 run is `gateway.json` / `gateway.md`.

@@ -17,7 +17,7 @@ export const GROUP_COUNTS: GroupCount[] = [
   { group: 'automations', tools: 7 },
   { group: 'mcp_bridge', tools: 7 },
   { group: 'sources', tools: 7 },
-  { group: 'traces', tools: 6 },
+  { group: 'traces', tools: 7 },
   { group: 'workflows', tools: 6 },
   { group: 'apps', tools: 5 },
   { group: 'budget', tools: 5 },

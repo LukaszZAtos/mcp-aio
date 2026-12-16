@@ -5,6 +5,36 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Local usage learning and token-waste report (R54)
+
+MCP now learns from its own use, locally in `AGENT_ENV_HOME`. A new store
+(`usage-learning.json`, atomic writes, 30-day TTL, 256 KB cap, 400 tool rows, 200
+query classes, 40 pending searches) counts per tool: calls, errors, average
+result tokens and last use; and per `tool_search` query class: top-1, top-3,
+later hit, or never called. A shown hit that is never called is counted as
+rejected. `AGENT_ENV_USAGE_LEARNING=0` turns counting, ranking and report off;
+`AGENT_ENV_USAGE_RANKING=0` keeps counting and the report but disables ranking.
+Ranking gets a small, decaying bonus for tools chosen after queries of the same
+class and a small penalty for often-rejected tools; the class comes from action
+intent and synonym clusters, with no query-id or tool-name rule, and an empty
+store changes nothing. On the `gateway` profile, up to 5 most-used tools are
+auto-pinned: a pinned strong match (score at least 70% of the best) moves to the
+front of `tool_search` results; `tools/list` stays at 4 meta-tools. The new
+read-only tool `usage_learning_report` (group `traces`, so `ops` and `full`;
+full catalogue 376 -> 377 tools) and `GET /api/usage-learning` report the most
+expensive tools by result tokens, zero-hit searches, never-used tools, recent
+query outcomes, learned weight and pinned list. Configuration:
+`AGENT_ENV_USAGE_LEARNING_FILE`, `AGENT_ENV_USAGE_LEARNING_TTL_MS`,
+`AGENT_ENV_USAGE_LEARNING_MAX_BYTES`, `AGENT_ENV_USAGE_RANKING_WEIGHT` (4),
+`AGENT_ENV_USAGE_RANKING_DECAY_MS` (7 days), `AGENT_ENV_USAGE_PIN_LIMIT` (5).
+The R54 proof (`docs/proof-agent-ux/usage-learning.md`,
+`scripts/usage-learning-sim.mts`) runs 200 `tool_search` queries and 300 calls
+on a simulated stream: top-1 20.0% in chunk 1 -> 90.0% in chunk 10 (78.5%
+overall vs 0.0% baseline), no drop on control1–control8 or the hard set, and
+about 75k retry tokens avoided (estimate; state file 70.6 KB). Docs: `docs/usage-learning.md`,
+`docs/proof-agent-ux/usage-learning.md`, README and
+`agent-env-mcp-server/docs/configuration.md`. Version stays 0.1.72.
+
 ### Product page accuracy section shows five frozen sets (control8)
 
 The product page now has a localized `#accuracy` section showing first-result accuracy of `tool_search` on the first runs of five frozen measurement sets: control4 0.433 (26/60), control5 0.571 (36/63), control6 0.733 (44/60), control7 0.933 (56/60) and control8 0.917 (55/60). Control8 is the new voice-dictation method (60 queries: 10 each EN, DE, ES, FR, UK, PL; 19 typo or missing-diacritic forms; 6 no-tool): 5 of 6 no-tool requests were handled correctly, and the single miss was a French request to find a restaurant that returned a confident tool match. After-fix reruns and the tuning sets control1–control3 are explicitly excluded. Values are generated into `src/accuracy-data.ts` by `scripts/check-facts.mjs` from `console/docs/agent-ux.md`, `console/docs/proof-agent-ux/eval.md`, `console/docs/proof-agent-ux/control.json` and the frozen query files, with per-row checksum and value validation. The desktop column chart and stacked narrow-screen list use page palette colours and respect `prefers-reduced-motion`, and the section is translated into all six languages. Proof captures: `console/docs/proof/accuracy-pl-1440.png`, `console/docs/proof/accuracy-en-1440.png`, `console/docs/proof/accuracy-pl-390.png`, `console/docs/proof/accuracy-en-390.png`. Version stays 0.1.72.

@@ -216,6 +216,15 @@ export interface Config {
   uiToken: string
   authMaxFailures: number
   authLockMs: number
+  /** R54: local usage learning counters, report and ranking. */
+  usageLearning: boolean
+  usageRanking: boolean
+  usageLearningFile: string
+  usageLearningTtlMs: number
+  usageLearningMaxBytes: number
+  usageRankingWeight: number
+  usageRankingDecayMs: number
+  usagePinLimit: number
 }
 
 const workspaceDir = resolve(process.env.AGENT_ENV_WORKSPACE_DIR?.trim() || process.cwd())
@@ -392,4 +401,17 @@ export const config: Config = {
   uiToken: process.env.AGENT_ENV_UI_TOKEN?.trim() || '',
   authMaxFailures: intEnv('AGENT_ENV_AUTH_MAX_FAILURES', 10),
   authLockMs: intEnv('AGENT_ENV_AUTH_LOCK_MS', 5 * 60_000),
+  // R54: learning stays local in AGENT_ENV_HOME. AGENT_ENV_USAGE_LEARNING=0
+  // turns the counters, ranking and report off; AGENT_ENV_USAGE_RANKING=0
+  // keeps the counters and report but disables the ranking bonus.
+  usageLearning: boolEnv('AGENT_ENV_USAGE_LEARNING', true),
+  usageRanking: boolEnv('AGENT_ENV_USAGE_RANKING', true),
+  usageLearningFile: resolve(
+    process.env.AGENT_ENV_USAGE_LEARNING_FILE?.trim() || join(home, 'usage-learning.json'),
+  ),
+  usageLearningTtlMs: intEnv('AGENT_ENV_USAGE_LEARNING_TTL_MS', 30 * 24 * 3600_000),
+  usageLearningMaxBytes: intEnv('AGENT_ENV_USAGE_LEARNING_MAX_BYTES', 262_144),
+  usageRankingWeight: Number.parseFloat(process.env.AGENT_ENV_USAGE_RANKING_WEIGHT ?? '') || 4,
+  usageRankingDecayMs: intEnv('AGENT_ENV_USAGE_RANKING_DECAY_MS', 7 * 24 * 3600_000),
+  usagePinLimit: intEnv('AGENT_ENV_USAGE_PIN_LIMIT', 5),
 }

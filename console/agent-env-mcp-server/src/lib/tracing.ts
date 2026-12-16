@@ -2,6 +2,7 @@ import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 
 import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
+import type { UsageLearningStore } from '../store/usage-learning.js'
 import { emitOtelSpan, type OtelConfig } from './otel.js'
 import { measurementFields, measureTokens } from './token-count.js'
 import { failCode } from './result.js'
@@ -121,6 +122,7 @@ export function wrapToolHandlerWithTracing(
   budget?: TokenBudgetSettings,
   profile = 'stdio',
   nested = false,
+  usage?: UsageLearningStore,
 ): (...callArgs: unknown[]) => Promise<unknown> {
   return async (...callArgs: unknown[]) => {
     const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
@@ -304,6 +306,10 @@ export function wrapToolHandlerWithTracing(
 
         const errorText = isError ? redactText(finalText.slice(0, 500), extraSecrets) : undefined
 
+        // R54: count every real call locally; nested dispatch calls resolve the
+        // pending tool_search outcome with the inner tool name.
+        usage?.recordToolCall({ tool: name, isError, resultTokens })
+
         const event = traces.record({
           sessionId: currentSessionId,
           agent: currentAgent,
@@ -390,6 +396,7 @@ export function wrapToolHandlerWithTracing(
             meta.tokenBudgetWarning = true
           }
         }
+        usage?.recordToolCall({ tool: name, isError: true, resultTokens })
         const event = traces.record({
           sessionId: currentSessionId,
           agent: currentAgent,
@@ -517,6 +524,7 @@ export function installToolTracing(
   otel?: OtelConfig,
   budget?: TokenBudgetSettings,
   profile = 'stdio',
+  usage?: UsageLearningStore,
 ): void {
   const target = server as unknown as PatchableServer
   const original = target.registerTool.bind(server)
@@ -534,6 +542,8 @@ export function installToolTracing(
       otel,
       budget,
       profile,
+      false,
+      usage,
     )
     return original(name, toolConfig, wrapped)
   }

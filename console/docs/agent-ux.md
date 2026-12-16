@@ -120,9 +120,9 @@ The causes and the general fixes were:
   a bare `run` when recurring wording appears. Negation, status nouns and
   approval cues keep their existing general rules.
 
-### Latency budget (376 tools)
+### Latency budget (377 tools)
 
-Measured on the rebased full snapshot (376 tools, 51 groups), warm query pool
+Measured on the rebased full snapshot (377 tools, 51 groups), warm query pool
 of 146 queries, compact payload with `limit: 5`, p50/p95 in milliseconds:
 
 | Queries | Before p50 | Before p95 | After p50 | After p95 |
@@ -172,7 +172,7 @@ measurement because it calls the same payload shape on the same catalog.
 `console/scripts/agent-ux-scale.mts` and `scripts/lib/agent-ux-scale.mts` replay the
 same 20 evaluation scenarios and the 60-query R1 benchmark against catalogs
 artificially enlarged by x3 and x5. The base catalog is the checked full-profile
-`tools-snapshot.json` (376 tools). Extra entries are near-duplicate siblings in the
+`tools-snapshot.json` (377 tools). Extra entries are near-duplicate siblings in the
 same group with the same title and description and a rotated action verb in the
 name (`*_list` vs `*_get`), which simulates new tools competing for the same words.
 
@@ -188,13 +188,13 @@ Before R8b the same harness measured, on the 20 scenarios, x1 0.850 / 1.000 / 0.
 x3 0.650 / 0.850 / 0.788 and x5 0.600 / 0.850 / 0.692; on the 60-query benchmark,
 x1 0.817 / 0.950 / 0.876, x3 0.583 / 0.750 / 0.689 and x5 0.550 / 0.750 / 0.646.
 The search payload did not grow with catalog size: the same compact limit of five
-hits is returned, at about the same token cost. After R52 the benchmark measures 0.817 / 0.883 / 0.856 at x1, 0.833 / 0.883 / 0.867 at x3 and 0.833 / 0.883 / 0.864 at x5; the average search tokens are 224/223/221 at x1/x3/x5 (max 395/395/395). The result stays close across x1, x3 and x5. The catalog now has 376 tools after the upstream R13 capability/discovery merge (was 375 at R8b). The catalog now has 376 tools after the upstream R13 capability/discovery merge (was 375 at R8b).
+hits is returned, at about the same token cost. After R52 the benchmark measures 0.817 / 0.883 / 0.856 at x1, 0.833 / 0.883 / 0.867 at x3 and 0.833 / 0.883 / 0.864 at x5; the average search tokens are 224/223/221 at x1/x3/x5 (max 395/395/395). The result stays close across x1, x3 and x5. The catalog now has 377 tools after the upstream R13 capability/discovery merge (was 375 at R8b). The catalog now has 377 tools after the upstream R13 capability/discovery merge (was 375 at R8b).
 
 ## Hard human query set (R8b follow-up, extended 66)
 
 Sets: `console/scripts/agent-ux-hard-queries.json` holds 66 human-written queries in five kinds: `paraphrase` (12), `multilingual` (26: PL/DE/FR/ES/UK plus the newer IT/PT/NL/CZ sets, with missing diacritics, typos, apostrophes and conjugation variants), `sibling` (8), `goal` (14: the original 8 plus 6 operator goals for saving a skill, leaving a handover note, creating an incoming webhook, saving a workflow, pausing a schedule and recording a goal checkpoint) and `no_tool` (6). Languages: PL 26, EN 17, DE 3, ES 3, UK 3, IT 3, PT 3, NL 3, CS 3, FR 2. The evaluation code is in `console/scripts/lib/agent-ux-hard.mts`; the standalone report is `npx tsx scripts/agent-ux-hard.mts` (`hard.md`, `hard.json`), and the same section is embedded in `eval.md` and `scale.md`.
 
-Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `count: 0` (no confident match); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **376 tools in 51 groups** (x3 1,128; x5 1,880). Origins of each kind, recorded in the JSON `origins` field:
+Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `count: 0` (no confident match); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **377 tools in 51 groups** (x3 1,128; x5 1,880). Origins of each kind, recorded in the JSON `origins` field:
 
 | Kind | Origin |
 | --- | --- |
@@ -204,7 +204,7 @@ Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 sce
 | `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server, save reusable knowledge, automate a workflow, pause a schedule, record a goal checkpoint); no tool name appears in the request. |
 | `no_tool` | Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches. |
 
-Before/after the scaling fixes (before = the previous ranking on the same rebased 376-tool snapshot, measured on this final 66-query extended set; current = after the later general ranking fixes for the blind control sets and the upstream R13 capability boost merged from main). The scaling-fix ranking measured 1.000 / 1.000 / 1.000 at x1, x3 and x5; the current ranking measures the values below on 376 tools. Hard thresholds did not change:
+Before/after the scaling fixes (before = the previous ranking on the same rebased 376-tool snapshot, measured on this final 66-query extended set; current = after the later general ranking fixes for the blind control sets and the upstream R13 capability boost merged from main). The scaling-fix ranking measured 1.000 / 1.000 / 1.000 at x1, x3 and x5; the current ranking measures the values below on 377 tools. Hard thresholds did not change:
 
 | Metric | Before scaling fixes | Current ranking |
 | --- | ---: | ---: |

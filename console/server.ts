@@ -4247,6 +4247,20 @@ export async function createMcpAioApp(
     }
   })
 
+  // R54: local usage learning report, same data as usage_learning_report.
+  // Read-only; the store lives in AGENT_ENV_HOME and nothing leaves the machine.
+  app.get('/api/usage-learning', requireScope('traces:read'), async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 10
+      const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 50) : 10
+      const catalogTools = [...new Set(TOOL_GROUPS.flatMap((group) => group.tools))]
+      const report = stores.usageLearning.report({ limit, catalogTools })
+      sendRedactedJson(res, 200, { ok: true, ...report })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   // R13 audit log: the real tool calls from the trace store with time, tool,
   // group, profile, session and result filters, keyset cursor paging (50 by
   // default), and a CSV export that applies the same filters and redaction.
@@ -12974,6 +12988,7 @@ export async function createMcpAioApp(
       batchRunner.stopAll(),
       stores.browserSessions.closeAll(),
       stores.processes.stopAll(),
+      stores.usageLearning.close(),
     ])
     await stores.traces.waitForPending()
   }

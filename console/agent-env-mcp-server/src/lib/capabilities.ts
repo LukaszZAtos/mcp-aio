@@ -815,7 +815,7 @@ export function renderCapabilityMapMarkdown(): string {
     '',
     'Tool discovery on the `gateway` profile: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, a one-sentence description, whenToUse), and `tool_describe` returns the full input schema and an example call for up to 5 tool names, so an agent can find and call any tool without loading the full catalogue. Ranking uses these same capability categories and keywords. See [tool-discovery.md](tool-discovery.md) for an example, the cost table and the 48-query evaluation.',
     '',
-    'Group links point at the source file that registers the group. The catalogue table is in [README.md](../README.md#3-mcp-tool-catalog-376-tools-across-51-groups).',
+    'Group links point at the source file that registers the group. The catalogue table is in [README.md](../README.md).',
     '',
     '| Task category | Example agent jobs | Tools | Status | Profiles | Group | Limitation and nearest alternative |',
     '| --- | --- | --- | --- | --- | --- | --- |',

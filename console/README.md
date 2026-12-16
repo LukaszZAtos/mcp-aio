@@ -2,6 +2,8 @@
 
 > **Start with the gateway profile.** New host configurations use `--profile gateway`: 4 meta-tools instead of the full catalogue, the same accuracy on the 48-query discovery evaluation at about 60x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Start with `gateway`; widen to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work, and to `--profile full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves. See [docs/tool-discovery.md](docs/tool-discovery.md).
 
+Local usage learning (R54) counts calls and `tool_search` outcomes in `AGENT_ENV_HOME`, adds a small decaying ranking bonus and pins up to 5 most-used tools in the gateway profile, and reports where tokens are wasted through the read-only `usage_learning_report` tool and `GET /api/usage-learning`; see [docs/usage-learning.md](docs/usage-learning.md).
+
 **MCP-AIO** is a unified execution environment, **Model Context Protocol (MCP)** server, and Operator Console for running, profiling, debugging, orchestrating, and evolving AI agents.
 
 The platform connects three access paths on a single shared, atomic disk store (`.agent-env`):
@@ -15,7 +17,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (376 Tools Across 51 Groups)](#3-mcp-tool-catalog-376-tools-across-51-groups)
+3. [MCP Tool Catalog (377 Tools Across 51 Groups)](#3-mcp-tool-catalog-377-tools-across-51-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -104,13 +106,13 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (376 Tools Across 51 Groups)
+## 3. MCP Tool Catalog (377 Tools Across 51 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
 | `orchestrator` | `orchestrator_sync`, `orchestrator_claim_paths`, `orchestrator_publish_contract`, `orchestrator_handoff`, `orchestrator_checkpoint_workstream`, `orchestrator_status`, `orchestrator_resource_status` | Multi-agent project coordination, exclusive write-path leases, contracts, handoffs, and dependency/resource monitoring |
 | `dojo_scheduler` | `dojo_schedule_list`, `dojo_schedule_create`, `dojo_schedule_toggle`, `dojo_schedule_run_now`, `dojo_schedule_delete` | Persistent cron/interval Dojo background tasks triggered by Project Orchestrator even offline |
-| `traces` | `trace_record`, `trace_query`, `trace_analyze`, `usage_report`, `interaction_log_query` | Tool telemetry, p50/p95 latency, token usage, and multi-agent Collaboration ID dialogue audit |
+| `traces` | `trace_record`, `trace_query`, `trace_analyze`, `usage_report`, `usage_learning_report`, `token_savings_report`, `interaction_log_query` | Tool telemetry, p50/p95 latency, token usage, usage learning and token-waste report, and multi-agent Collaboration ID dialogue audit |
 | `agent_self` | `agent_inbox`, `agent_command_ack`, `agent_command_result` | The only agent tools an agent token may reach: read its own inbox and close a command; the registry tools stay behind the `agents:write` scope |
 | `environment` | `env_overview`, `env_check`, `time_convert` | Directory roots, resource counts, open tasks, host toolchain diagnostics, and IANA timezone conversion (`time_convert`: current time, ISO or local date/time, weekday, offset, DST flag) |
 | `discovery` | `capability_lookup` | Answers whether the server can do a task: matches a natural-language question or category name against `src/lib/capabilities.ts`, returning status (pełne, częściowe, brak), tools, profiles, one-sentence limitation, missing parts and nearest alternative for partial/none categories |
@@ -398,7 +400,7 @@ npm run lint
 npm run build
 ```
 
-All 87 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 88 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
 
 What the suite therefore does not prove, and what stays a manual check:
 

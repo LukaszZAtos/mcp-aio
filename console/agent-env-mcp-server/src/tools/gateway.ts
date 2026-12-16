@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { SecretStore } from '../store/secrets.js'
+import type { UsageLearningStore } from '../store/usage-learning.js'
 import type { RegisteredToolCatalogEntry } from './sources.js'
 import { buildDescribedTool, oneSentence, whenToUseFor } from '../lib/tool-discovery.js'
 import { searchToolCatalog } from './tool-search.js'
@@ -40,6 +41,9 @@ export interface GatewayToolsDeps {
   listDispatchableCatalog: () => RegisteredToolCatalogEntry[]
   maxOutputChars: number
   secrets?: SecretStore
+  /** R54: ranking learned from local usage; autoPin only in the gateway profile. */
+  usage?: UsageLearningStore
+  autoPin?: boolean
 }
 
 function tryParseJson(text: string): unknown {
@@ -342,7 +346,11 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
               inputSchema: entry.inputSchema,
               outputSchema: entry.outputSchema,
             })),
-            { query: typeof query === 'string' ? query : '', limit },
+            {
+              query: typeof query === 'string' ? query : '',
+              limit,
+              usage: deps.usage?.rankingProvider({ pin: deps.autoPin === true }),
+            },
           )
           return {
             total: result.count,
