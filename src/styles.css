@@ -26,6 +26,7 @@
 @source '../src/components/CopyButton.tsx';
 @source '../src/components/CountUp.tsx';
 @source '../src/components/Fold.tsx';
+@source '../src/components/LanguageSwitch.tsx';
 @source '../src/components/Logo.tsx';
 @source '../src/components/SectionHeading.tsx';
 @source '../src/components/Shot.tsx';

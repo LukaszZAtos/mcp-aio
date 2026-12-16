@@ -28,7 +28,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
             type="button"
             onClick={() => setLang(code)}
             aria-pressed={on}
-            aria-label={labels[code]}
+            aria-label={`${labels[code]} (${code.toUpperCase()})`}
             className={cx(
               'inline-flex min-h-8 min-w-6 shrink-0 items-center justify-center rounded-full px-1 text-[11px] leading-none tracking-[0.06em] uppercase whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand sm:min-w-8 sm:px-2',
               on ? 'bg-brand text-on-brand' : 'text-muted hover:text-fg',
