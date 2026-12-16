@@ -36,6 +36,7 @@ import { renderMemorySection, type MemoryLoadReport } from './memory-report.mts'
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const proofDir = join(consoleRoot, 'docs/proof-agent-ux')
 const configPath = join(consoleRoot, 'scripts/bench-server-config.json')
+const startupGateConfigPath = join(consoleRoot, 'scripts/startup-gate-config.json')
 const baselinePath = join(proofDir, 'startup-baseline.json')
 const outputJsonPath = join(proofDir, 'startup.json')
 const outputMdPath = join(proofDir, 'startup.md')
@@ -63,6 +64,25 @@ interface BenchConfig {
     callP95Ms: number
     maxP95RegressionPct: number
   }
+}
+
+interface StartupGateConfig {
+  measuredOn: string
+  source: string
+  thresholds: {
+    coldStartMs: number
+    rssAfterStartMb: number
+    rssAfter100CallsMb: number
+  }
+  warnWithinPct: number
+}
+
+interface StartupGateCheck {
+  metric: string
+  actual: number
+  limit: number
+  ok: boolean
+  warning: boolean
 }
 
 interface Stats {
@@ -537,6 +557,23 @@ function formatBeforeAfter(before: number | undefined, after: number, digits = 2
   return `${before.toFixed(digits)} → ${after.toFixed(digits)} (${change})`
 }
 
+function evaluateStartupGate(run: BenchRun, config: StartupGateConfig): StartupGateCheck[] {
+  const warnFactor = 1 - config.warnWithinPct / 100
+  const entries: Array<{ metric: string; actual: number; limit: number }> = [
+    { metric: 'coldStartMs', actual: run.coldStartMs, limit: config.thresholds.coldStartMs },
+    { metric: 'rssAfterStartMb', actual: run.rssAfterStartMb, limit: config.thresholds.rssAfterStartMb },
+    { metric: 'rssAfter100CallsMb', actual: run.rssAfter100CallsMb, limit: config.thresholds.rssAfter100CallsMb },
+  ]
+  return entries.map((entry) => {
+    const ok = entry.actual <= entry.limit
+    return {
+      ...entry,
+      ok,
+      warning: ok && entry.actual >= entry.limit * warnFactor,
+    }
+  })
+}
+
 function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: ThresholdCheck[], memorySection: string | null): string {
   const lines: string[] = []
   lines.push('# Server speed and memory benchmark (before and after)', '')
@@ -606,6 +643,26 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   lines.push('| `@google/genai` and MCP client chunks | 0.0 | lazy chunks 0.67 MB and about 0.9 MB, imported only when inference or an external MCP client runs |')
   lines.push('| **RSS after initialize (diagnostic / benchmark median)** | **185.0 / 188.89** | diagnostic listening median 185.0 MB / `bench-server.mts` median (samples 193.28, 188.89, 178.44) |')
   lines.push('')
+  lines.push('## Startup and memory gate (CI)')
+  lines.push('')
+  lines.push('The `Server startup and memory gate` workflow (`.github/workflows/startup-memory-gate.yml`) runs the same benchmark on every push to `main` and on `workflow_dispatch`: `npx tsx scripts/bench-server.mts --startup-gate --no-write`. The thresholds are fixed numbers in `scripts/startup-gate-config.json`, not percentages of the current measurement. They come from the measurement on 16 December 2026 (commit `38ae8a3`, R14), with about 15% headroom above the median of three runs:')
+  lines.push('')
+  lines.push('| Gate metric | Threshold (fixed number) | 16 December 2026 median | Headroom |')
+  lines.push('| --- | ---: | ---: | ---: |')
+  lines.push('| Cold start, median of 3 fresh processes | 675 ms | 586.78 ms | ~15% |')
+  lines.push('| RSS after `initialize`, median of 3 fresh processes | 218 MB | 188.89 MB | ~15% |')
+  lines.push('| RSS after 100 `memory_list` calls, after 20 warm-up calls | 270 MB | 234.35 MB | ~15% |')
+  lines.push('')
+  lines.push('Method: cold start and RSS after start use the median of three fresh processes; p95 uses 20 excluded warm-up calls per concurrency level and the median of three trials of 300 calls. RSS after 100 calls is sampled after the 20 warm-up calls and the first 100 calls of the 1-client trial. A gate value within 10% below its threshold prints `WARN startup-gate <metric>=<number> (limit <limit>) within 10% of threshold` and a GitHub warning, and still passes; a value above the threshold prints `FAIL startup-gate <metric>=<number> (limit <limit>)` and fails the job. The job runs gate-integrity, so a rerun of a failed run cannot turn green; fix the first failure in a new commit. The p95 threshold and the 5% regression limit in `scripts/bench-server-config.json` are unchanged and are not part of this gate config.')
+  lines.push('')
+  lines.push('Reproduce locally from `console/`:')
+  lines.push('')
+  lines.push('```bash')
+  lines.push('npm ci')
+  lines.push('npm run build:server')
+  lines.push('npx tsx scripts/bench-server.mts --startup-gate --no-write')
+  lines.push('```')
+  lines.push('')
   if (memorySection) lines.push(memorySection)
 
   lines.push('## What changed', '')
@@ -669,6 +726,24 @@ async function main(): Promise<void> {
   if (callsOverride) config.callsPerLevel = Math.max(1, Number.parseInt(callsOverride, 10) || 1)
   const writeBaseline = hasFlag('write-baseline')
   const noWrite = hasFlag('no-write')
+  const startupGate = hasFlag('startup-gate')
+  let gateConfig: StartupGateConfig | null = null
+  if (startupGate) {
+    if (!existsSync(startupGateConfigPath)) throw new Error(`missing ${startupGateConfigPath}`)
+    gateConfig = JSON.parse(await readFile(startupGateConfigPath, 'utf8')) as StartupGateConfig
+    if (config.coldStartRuns < 3) {
+      throw new Error('--startup-gate needs at least 3 cold start runs (median of 3 fresh processes)')
+    }
+    if (config.warmupCalls < 1) {
+      throw new Error('--startup-gate needs at least 1 warm-up call per concurrency level')
+    }
+    if (config.trialsPerLevel < 3) {
+      throw new Error('--startup-gate needs at least 3 latency trials (median of 3)')
+    }
+    if (config.callsPerLevel < 100) {
+      throw new Error('--startup-gate needs at least 100 calls per trial to sample RSS after 100 calls')
+    }
+  }
 
   const coldSamples: number[] = []
   const rssStartSamples: number[] = []
@@ -764,12 +839,31 @@ async function main(): Promise<void> {
     })
   }
 
+  const gateChecks = gateConfig ? evaluateStartupGate(run, gateConfig) : []
+
   console.log(
     `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rssFirst=${(run.rssAfterFirstToolCallMb ?? 0).toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB median_p95@50=${p95At50.toFixed(1)}ms (median of ${config.trialsPerLevel} trials, ${config.callsPerLevel} calls each, ${config.warmupCalls} warm-up calls/level excluded)`,
   )
   for (const check of checks) {
     const scope = check.metric === 'callP95Ms' || check.metric === 'callP95RegressionPct' ? ` [median of ${config.trialsPerLevel} trials]` : ''
     console.log(`${check.ok ? 'PASS' : 'FAIL'} threshold ${check.metric}=${check.actual} (limit ${check.limit})${scope}`)
+  }
+
+  if (gateConfig) {
+    for (const check of gateChecks) {
+      const base = `${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit})`
+      if (!check.ok) {
+        console.log(`FAIL startup-gate ${base}`)
+      } else if (check.warning) {
+        const line = `WARN startup-gate ${base} within ${gateConfig.warnWithinPct}% of threshold`
+        console.log(line)
+        if (process.env.GITHUB_ACTIONS === 'true') {
+          console.log(`::warning title=Startup gate near threshold::${line}`)
+        }
+      } else {
+        console.log(`PASS startup-gate ${base}`)
+      }
+    }
   }
 
   const memoryReport = existsSync(memoryLoadJsonPath)
@@ -790,7 +884,7 @@ async function main(): Promise<void> {
     console.log(`WROTE ${outputMdPath}`)
   }
 
-  if (checks.some((check) => !check.ok)) {
+  if (checks.some((check) => !check.ok) || gateChecks.some((check) => !check.ok)) {
     process.exitCode = 1
   }
 }

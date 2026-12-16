@@ -45,6 +45,26 @@ Measured on Node v24.22.1 (linux x64, 4 CPUs) with `AGENT_ENV_STARTUP_DIAGNOSTIC
 | `@google/genai` and MCP client chunks | 0.0 | lazy chunks 0.67 MB and about 0.9 MB, imported only when inference or an external MCP client runs |
 | **RSS after initialize (diagnostic / benchmark median)** | **185.0 / 188.89** | diagnostic listening median 185.0 MB / `bench-server.mts` median (samples 193.28, 188.89, 178.44) |
 
+## Startup and memory gate (CI)
+
+The `Server startup and memory gate` workflow (`.github/workflows/startup-memory-gate.yml`) runs the same benchmark on every push to `main` and on `workflow_dispatch`: `npx tsx scripts/bench-server.mts --startup-gate --no-write`. The thresholds are fixed numbers in `scripts/startup-gate-config.json`, not percentages of the current measurement. They come from the measurement on 16 December 2026 (commit `38ae8a3`, R14), with about 15% headroom above the median of three runs:
+
+| Gate metric | Threshold (fixed number) | 16 December 2026 median | Headroom |
+| --- | ---: | ---: | ---: |
+| Cold start, median of 3 fresh processes | 675 ms | 586.78 ms | ~15% |
+| RSS after `initialize`, median of 3 fresh processes | 218 MB | 188.89 MB | ~15% |
+| RSS after 100 `memory_list` calls, after 20 warm-up calls | 270 MB | 234.35 MB | ~15% |
+
+Method: cold start and RSS after start use the median of three fresh processes; p95 uses 20 excluded warm-up calls per concurrency level and the median of three trials of 300 calls. RSS after 100 calls is sampled after the 20 warm-up calls and the first 100 calls of the 1-client trial. A gate value within 10% below its threshold prints `WARN startup-gate <metric>=<number> (limit <limit>) within 10% of threshold` and a GitHub warning, and still passes; a value above the threshold prints `FAIL startup-gate <metric>=<number> (limit <limit>)` and fails the job. The job runs gate-integrity, so a rerun of a failed run cannot turn green; fix the first failure in a new commit. The p95 threshold and the 5% regression limit in `scripts/bench-server-config.json` are unchanged and are not part of this gate config.
+
+Reproduce locally from `console/`:
+
+```bash
+npm ci
+npm run build:server
+npx tsx scripts/bench-server.mts --startup-gate --no-write
+```
+
 <!-- memory-load:start -->
 ## Memory load test (R14)
 

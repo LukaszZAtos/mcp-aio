@@ -1,0 +1,10 @@
+{
+  "measuredOn": "2026-12-16",
+  "source": "median of three runs on 2026-12-16 (R14, commit 38ae8a3): cold start 586.78 ms, RSS after start 188.89 MB, RSS after 100 calls 234.35 MB",
+  "thresholds": {
+    "coldStartMs": 675,
+    "rssAfterStartMb": 218,
+    "rssAfter100CallsMb": 270
+  },
+  "warnWithinPct": 10
+}

@@ -1,0 +1,56 @@
+name: Server startup and memory gate
+
+# Guards the R14 startup and memory result with fixed thresholds measured on
+# 2026-12-16. The gate uses the same benchmark as the Server speed and memory
+# job and refuses to turn green on a rerun through gate-integrity.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'console/**'
+      - '.github/actions/gate-integrity/**'
+      - '.github/scripts/first-failure.mjs'
+      - '.github/workflows/startup-memory-gate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  startup-memory-gate:
+    name: Server startup and memory gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Build the production server
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build:server 2>&1 | tee "$RUNNER_TEMP/startup-gate.log"
+      - name: Measure startup and memory against fixed gate thresholds
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tsx scripts/bench-server.mts --startup-gate --no-write 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+      - name: Name the first gate failure (no masking)
+        if: failure()
+        shell: bash
+        run: |
+          line="$(node "$GITHUB_WORKSPACE/.github/scripts/first-failure.mjs" "$RUNNER_TEMP/startup-gate.log" "Server startup and memory gate")"
+          echo "::error title=Server startup and memory gate failed::${line}"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
