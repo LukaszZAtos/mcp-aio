@@ -1,0 +1,22 @@
+name: apply-r73
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply R73 bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/assets/r73.bundle -o /tmp/r73.bundle
+          git bundle verify /tmp/r73.bundle
+          git fetch /tmp/r73.bundle main:r73
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          git checkout r73
+          git rebase origin/main
+          git push origin HEAD:main
