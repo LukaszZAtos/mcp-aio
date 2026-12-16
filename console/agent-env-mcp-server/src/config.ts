@@ -147,6 +147,8 @@ export interface Config {
   dockerBin: string
   dockerTimeoutMs: number
   publicHost: string
+  /** Browser origins explicitly allowed to call /mcp (besides the request's own origin). */
+  mcpAllowedOrigins: string[]
   browserBin: string
   browserTimeoutMs: number
   requiredTools: string[]
@@ -297,6 +299,7 @@ export const config: Config = {
   dockerBin: process.env.AGENT_ENV_DOCKER?.trim() || 'docker',
   dockerTimeoutMs: intEnv('AGENT_ENV_DOCKER_TIMEOUT_MS', 45_000),
   publicHost: process.env.AGENT_ENV_PUBLIC_HOST?.trim() || '127.0.0.1',
+  mcpAllowedOrigins: listEnv('AGENT_ENV_MCP_ALLOWED_ORIGINS', []),
   browserBin: process.env.AGENT_ENV_BROWSER?.trim() || '',
   browserTimeoutMs: intEnv('AGENT_ENV_BROWSER_TIMEOUT_MS', 20_000),
   requiredTools: listEnv('AGENT_ENV_REQUIRED_TOOLS', ['node', 'npm', 'git']),

@@ -46,6 +46,27 @@ thresholds (cold start 6000 ms, RSS after start 600 MB, RSS after 100 calls
 800 MB, call p95 at 50 clients 1500 ms).
 
 
+### Streamable HTTP transport conformance
+
+`/mcp` now validates the `Origin` header as the MCP specification requires: a
+present foreign, `null`, malformed or non-http(s) origin gets `403 Forbidden`
+with a JSON-RPC error and no request id, checked before authentication. A
+missing `Origin` still passes so non-browser clients keep working. Allowed
+browser origins come from `APP_URL`, the deploy URL,
+`AGENT_ENV_MCP_ALLOWED_ORIGINS` and a loopback Host for local development and
+tests; they are never derived from an arbitrary Host or `X-Forwarded-Host`
+header. SSE responses are now forwarded one complete line at a time instead of
+being buffered whole, so progress events arrive live and a client disconnect
+aborts the request signal.
+
+`console/tests/transport-conformance.test.ts` checks the transport against MCP
+2026-07-28 and the legacy 2025-11-25 fallback: Origin, `MCP-Protocol-Version`
+and standard headers, version negotiation, `Accept`/`Content-Type`, SSE events
+and `Last-Event-ID`, `Mcp-Session-Id`/GET/DELETE, initialization, `ping`,
+`notifications/cancelled` and a real MCP SDK client. The requirement table and
+the deliberate omissions are in `console/docs/transport-conformance.md`.
+
+
 ## 0.1.69 - 2026-12-16
 
 ### OAuth 2.1 authorization server with PKCE, consent and dynamic public clients

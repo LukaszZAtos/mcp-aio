@@ -785,6 +785,38 @@ export async function createMcpAioApp(
     res.setHeader('Cache-Control', 'public, max-age=300')
     res.status(status).json(body)
   }
+  // Spec: Streamable HTTP servers MUST validate the Origin header and answer
+  // 403 when a present Origin is not allowed. Missing Origin stays allowed so
+  // non-browser clients keep working. Allowed browser origins come from the
+  // configured public origin (APP_URL), the deploy URL, the explicit allowlist
+  // (AGENT_ENV_MCP_ALLOWED_ORIGINS) and, for local development and tests, a
+  // loopback Host. The list is never derived from an arbitrary Host or
+  // X-Forwarded-Host header: in a DNS-rebinding request both Host and Origin
+  // name the attacker's domain.
+  const originOf = (value: string): string | null => {
+    try {
+      const parsed = new URL(value)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+      return parsed.origin
+    } catch {
+      return null
+    }
+  }
+  const allowedMcpOriginsFor = (req: Request): Set<string> => {
+    const allowed = new Set<string>()
+    const add = (value: string | undefined): void => {
+      const normalized = value ? originOf(value) : null
+      if (normalized) allowed.add(normalized)
+    }
+    add(process.env.APP_URL?.trim())
+    add(stores.config.deployUrl)
+    for (const candidate of stores.config.mcpAllowedOrigins ?? []) add(candidate)
+    const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : ''
+    if (hostHeader.startsWith('127.0.0.1') || hostHeader.startsWith('localhost') || hostHeader.startsWith('[::1]')) {
+      add(`${req.protocol || 'http'}://${hostHeader}`)
+    }
+    return allowed
+  }
   app.get('/.well-known/oauth-protected-resource', (req, res) =>
     sendWellKnown(res, 200, oauthService.protectedResourceMetadata(requestBaseUrl(req))),
   )
@@ -1004,6 +1036,21 @@ export async function createMcpAioApp(
 
   app.all('/mcp', async (req, res) => {
     try {
+      const rawOrigin = req.headers.origin
+      if (rawOrigin !== undefined) {
+        const presented = Array.isArray(rawOrigin) ? rawOrigin.join(',') : rawOrigin
+        if (presented.trim() !== '') {
+          const normalized = originOf(presented)
+          if (!normalized || !allowedMcpOriginsFor(req).has(normalized)) {
+            res.status(403).json({
+              jsonrpc: '2.0',
+              error: { code: -32000, message: 'Forbidden: Origin header is not allowed for this endpoint.' },
+              id: null,
+            })
+            return
+          }
+        }
+      }
       const caller = await extractCaller(req)
       if (!caller) {
         res.setHeader(
@@ -1203,9 +1250,14 @@ export async function createMcpAioApp(
       }
 
       const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+      const abortCtrl = new AbortController()
+      res.once('close', () => {
+        if (!res.writableEnded) abortCtrl.abort()
+      })
       const webReq = new globalThis.Request(url, {
         method: req.method,
         headers,
+        signal: abortCtrl.signal,
         ...(hasBody && req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
       })
 
@@ -1230,7 +1282,6 @@ export async function createMcpAioApp(
       if (rawSession && !sanitizedSession) {
         res.setHeader('X-MCP-Session-Warning', 'invalid-session-id-replaced')
       }
-      const text = await webRes.text()
       // Three tools exist to deliver a freshly minted secret. Their `token` field
       // is the answer, so it survives redaction; every other value is redacted.
       const requestedToolName =
@@ -1238,18 +1289,19 @@ export async function createMcpAioApp(
           ? (req.body as { method?: unknown; params?: { name?: unknown } }).params?.name
           : undefined
       const freshSecretCall = ['token_create', 'agent_create', 'agent_rotate_token'].includes(String(requestedToolName ?? ''))
-      const redactedResponse = freshSecretCall ? redactTextKeepingFreshToken(text) : redactText(text)
-
-      // Record live external MCP session telemetry
+      const redactChunk = (chunk: string): string =>
+        freshSecretCall ? redactTextKeepingFreshToken(chunk) : redactText(chunk)
+      // Record live external MCP session telemetry before headers go out: an
+      // SSE response flushes its headers before the body is complete, and a
+      // caller that queries /api/mcp/sessions after the status line must see
+      // this request already.
       const rpcBody = req.body && typeof req.body === 'object' ? (req.body as { method?: unknown; params?: { name?: unknown } }) : null
       const rpcMethod = typeof rpcBody?.method === 'string' ? rpcBody.method.slice(0, 64) : req.method
       const rpcTool = rpcMethod === 'tools/call' && typeof rpcBody?.params?.name === 'string' ? rpcBody.params.name.slice(0, 80) : null
       const nowIso = new Date().toISOString()
-      const responseHadError =
-        webRes.status >= 400 ||
-        redactedResponse.includes('"isError":true') ||
-        redactedResponse.includes('"isError": true')
+      const responseHadError = webRes.status >= 400
 
+      let sessionEntry: ExternalMcpSessionSummary
       const existing = externalMcpSessions.get(sessionId)
       if (existing) {
         existing.agent = agentLabel
@@ -1266,12 +1318,13 @@ export async function createMcpAioApp(
         existing.lastMethod = rpcMethod
         if (rpcTool) existing.lastTool = rpcTool
         existing.lastSeenAt = nowIso
+        sessionEntry = existing
       } else {
         if (externalMcpSessions.size >= 200) {
           const oldestKey = externalMcpSessions.keys().next().value
           if (oldestKey) externalMcpSessions.delete(oldestKey)
         }
-        externalMcpSessions.set(sessionId, {
+        const created: ExternalMcpSessionSummary = {
           sessionId,
           agent: agentLabel,
           tokenId: caller.tokenId ?? null,
@@ -1288,7 +1341,9 @@ export async function createMcpAioApp(
           lastTool: rpcTool,
           firstSeenAt: nowIso,
           lastSeenAt: nowIso,
-        })
+        }
+        externalMcpSessions.set(sessionId, created)
+        sessionEntry = created
       }
       if (rpcMethod === 'tools/call') {
         hub.publish('mcp_session_activity', {
@@ -1300,9 +1355,61 @@ export async function createMcpAioApp(
         })
       }
 
-      res.send(redactedResponse)
+      let redactedResponse = ''
+      const isEventStream = (webRes.headers.get('content-type') ?? '').includes('text/event-stream') && webRes.body !== null
+      if (isEventStream && webRes.body) {
+        // Forward SSE events one complete line at a time. The old full-body
+        // read held every event until the end and ignored a client disconnect,
+        // so progress events were not live and closing the stream could not
+        // cancel the request (spec: 2026-07-28 Cancellation).
+        const reader = webRes.body.getReader()
+        const decoder = new TextDecoder()
+        let pending = ''
+        const writeLine = (line: string) => {
+          const safe = redactChunk(line)
+          redactedResponse += safe
+          if (!res.writableEnded && !res.destroyed) res.write(safe)
+        }
+        res.flushHeaders()
+        for (;;) {
+          if (abortCtrl.signal.aborted) {
+            await reader.cancel().catch(() => undefined)
+            break
+          }
+          const { done, value } = await reader.read()
+          if (done) break
+          pending += decoder.decode(value, { stream: true })
+          let newline = pending.indexOf('\n')
+          while (newline >= 0) {
+            writeLine(pending.slice(0, newline + 1))
+            pending = pending.slice(newline + 1)
+            newline = pending.indexOf('\n')
+          }
+        }
+        pending += decoder.decode()
+        if (pending) writeLine(pending)
+      } else {
+        const text = await webRes.text()
+        redactedResponse = redactChunk(text)
+      }
+      if (
+        !responseHadError &&
+        (redactedResponse.includes('"isError":true') || redactedResponse.includes('"isError": true'))
+      ) {
+        sessionEntry.errorCount += 1
+      }
+
+      if (isEventStream) {
+        if (!res.writableEnded) res.end()
+      } else {
+        res.send(redactedResponse)
+      }
       await (lastServer as { close: () => Promise<void> } | null)?.close().catch(() => undefined)
     } catch (error) {
+      if (res.headersSent) {
+        if (!res.writableEnded) res.end()
+        return
+      }
       res.status(500).json({
         jsonrpc: '2.0',
         error: { code: -32603, message: describeError(error) },

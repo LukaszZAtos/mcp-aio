@@ -93,6 +93,14 @@ curl -sS -X POST 'https://mcp.zielu.uk/mcp?profile=gateway' \
 Expect three tool names in `result.tools`. The response headers include
 `X-MCP-Profile: gateway` and `X-MCP-Tool-Count: 3`.
 
+## Transport conformance
+
+The `/mcp` Streamable HTTP endpoint is checked against MCP 2026-07-28 and the
+legacy 2025-11-25 fallback in `console/tests/transport-conformance.test.ts`.
+The requirement table, the two fixes (Origin validation, live SSE forwarding)
+and the deliberate omissions (sessions, GET stream, resumability, cancellation
+notification correlation) are in [../transport-conformance.md](../transport-conformance.md).
+
 ## Sources
 
 The syntax of each host was checked against its documentation on 2026-12-15:
