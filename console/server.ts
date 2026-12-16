@@ -4839,6 +4839,7 @@ export async function createMcpAioApp(
           counts,
           handovers,
           taskJobs: queue.items,
+          taskDiagnostics: queue.diagnostics,
           taskSummary: queue.counts,
           taskPage: queue.page,
         },

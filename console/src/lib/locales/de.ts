@@ -347,6 +347,7 @@ export const de: Record<keyof typeof pl, string> = {
   'tasks.subtitle': 'Lange MCP-Werkzeuge (Build, Batch, Deploy, Auswertung) laufen als Aufgaben mit dauerhaftem Zustand und Abbrechen.',
   'tasks.active': 'aktiv',
   'tasks.refresh': 'Aktualisieren',
+  'tasks.skipped': 'Wegen Lese- oder Formatfehlern übersprungene Aufgabeneinträge',
   'tasks.empty': 'Noch keine Aufgaben. Eine Aufgabe erscheint, wenn ein Client mit der Tasks-Erweiterung ein langes Werkzeug startet.',
   'tasks.loadFailed': 'Aufgaben konnten nicht geladen werden',
   'tasks.tool': 'Werkzeug',

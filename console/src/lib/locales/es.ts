@@ -347,6 +347,7 @@ export const es: Record<keyof typeof pl, string> = {
   'tasks.subtitle': 'Las herramientas MCP largas (build, lote, despliegue, evaluación) se ejecutan como tareas con estado persistente y botón de cancelación.',
   'tasks.active': 'activas',
   'tasks.refresh': 'Actualizar',
+  'tasks.skipped': 'Tareas omitidas por errores de lectura o formato',
   'tasks.empty': 'Aún no hay tareas. Una tarea aparece cuando un cliente con la extensión de Tasks inicia una herramienta larga.',
   'tasks.loadFailed': 'No se pudieron cargar las tareas',
   'tasks.tool': 'Herramienta',

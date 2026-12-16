@@ -347,6 +347,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'tasks.subtitle': 'Les outils MCP longs (build, lot, déploiement, évaluation) s’exécutent comme des tâches avec un état persistant et un bouton d’annulation.',
   'tasks.active': 'actives',
   'tasks.refresh': 'Actualiser',
+  'tasks.skipped': 'Tâches ignorées pour erreur de lecture ou de format',
   'tasks.empty': 'Aucune tâche pour l’instant. Une tâche apparaît quand un client avec l’extension Tasks lance un outil long.',
   'tasks.loadFailed': 'Impossible de charger les tâches',
   'tasks.tool': 'Outil',

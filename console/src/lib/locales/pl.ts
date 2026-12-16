@@ -344,6 +344,7 @@ export const pl = {
   'tasks.subtitle': 'Długie narzędzia MCP (build, batch, deploy, ewaluacja) działają jako zadania z trwałym stanem i anulowaniem.',
   'tasks.active': 'aktywne',
   'tasks.refresh': 'Odśwież',
+  'tasks.skipped': 'Pominięte wpisy zadań z błędem odczytu lub formatu',
   'tasks.empty': 'Brak zadań. Zadanie pojawi się, gdy klient z rozszerzeniem Tasks uruchomi długie narzędzie.',
   'tasks.loadFailed': 'Nie udało się wczytać zadań',
   'tasks.tool': 'Narzędzie',

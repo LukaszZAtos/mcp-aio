@@ -20501,9 +20501,11 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
     const apiBody = (await api.json()) as {
       taskJobs: Array<{ taskId: string; status: string }>
       taskSummary: { total: number }
+      taskDiagnostics: { skipped: number }
     }
     assert.ok(apiBody.taskJobs.some((task) => task.taskId === created.result.taskId))
     assert.ok(apiBody.taskSummary.total >= 1)
+    assert.equal(apiBody.taskDiagnostics.skipped, 0)
     const filtered = await fetch(`${main.base}/api/tasks?jobFilter=expired&jobLimit=1`, {
       headers: { Authorization: `Bearer ${main.adminToken}` },
     })

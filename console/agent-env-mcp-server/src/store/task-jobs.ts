@@ -17,6 +17,8 @@ import { join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 
+type QueueDiagnostics = { skipped: number }
+
 export type TaskJobStatus = 'working' | 'input_required' | 'completed' | 'cancelled' | 'failed'
 
 /** The tools/call result a finished task carries. */
@@ -192,10 +194,11 @@ export class TaskJobStore {
   }
 
   async page(now: number, offset: number, limit: number, filter: QueueFilter = 'all', query = '') {
+    const diagnostics = { skipped: 0 }
     const needle = query.trim().toLowerCase()
     const counts = { total: 0, active: 0, completed: 0, cancelled: 0, failed: 0, expired: 0 }
     const matches: Array<QueueRow & { expired: boolean }> = []
-    for await (const record of this.records(true)) {
+    for await (const record of this.records(diagnostics)) {
       counts.total++
       const expired = this.isExpired(record, now)
       const active = !expired && (record.status === 'working' || record.status === 'input_required')
@@ -212,7 +215,7 @@ export class TaskJobStore {
     matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.taskId.localeCompare(b.taskId))
     const end = offset + limit
     return {
-      items: matches.slice(offset, end), counts,
+      items: matches.slice(offset, end), counts, diagnostics,
       page: { offset, limit, matched: matches.length, nextOffset: end < matches.length ? end : null },
     }
   }
@@ -369,38 +372,41 @@ export class TaskJobStore {
     return join(this.dir, `${taskId.replace(/[^A-Za-z0-9_-]/g, '_')}.json`)
   }
 
-  private async read(taskId: string): Promise<TaskJobRecord | null> {
+  private async read(taskId: string, diagnostics?: QueueDiagnostics): Promise<TaskJobRecord | null> {
     try {
       const raw = await readFile(this.fileOf(taskId), 'utf8')
       const record = normalize(JSON.parse(raw) as Partial<TaskJobRecord>)
-      return record?.taskId === taskId ? record : null
-    } catch {
-      return null
+      if (record?.taskId === taskId) return record
+    } catch (error) {
+      // A concurrent removal is normal during a scan.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     }
+    if (diagnostics) diagnostics.skipped++
+    return null
   }
 
-  private async readRow(taskId: string): Promise<QueueRow | null> {
+  private async readRow(taskId: string, diagnostics: QueueDiagnostics): Promise<QueueRow | null> {
     try {
       const file = await stat(this.fileOf(taskId), { bigint: true })
       const stamp = `${file.ino}:${file.size}:${file.mtimeNs}:${file.ctimeNs}`
       const cached = this.rows.get(taskId)
       if (cached?.stamp === stamp) return cached.row
-      const record = await this.read(taskId)
+      const record = await this.read(taskId, diagnostics)
       if (record) {
         const row = queueRow(record)
         this.rows.set(taskId, { stamp, row })
         return row
       }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') diagnostics.skipped++
     }
     this.rows.delete(taskId)
     return null
   }
 
   private records(): AsyncGenerator<TaskJobRecord>
-  private records(summary: true): AsyncGenerator<QueueRow>
-  private async *records(summary = false): AsyncGenerator<QueueRow | TaskJobRecord> {
+  private records(diagnostics: QueueDiagnostics): AsyncGenerator<QueueRow>
+  private async *records(diagnostics?: QueueDiagnostics): AsyncGenerator<QueueRow | TaskJobRecord> {
     const names = await readdir(this.dir).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return []
       throw error
@@ -410,7 +416,7 @@ export class TaskJobStore {
     for (const id of this.rows.keys()) if (!present.has(id)) this.rows.delete(id)
     // Bound file descriptors and avoid retaining every large result during startup.
     for (let i = 0; i < ids.length; i += 16) {
-      const batch = await Promise.all(ids.slice(i, i + 16).map(id => summary ? this.readRow(id) : this.read(id)))
+      const batch = await Promise.all(ids.slice(i, i + 16).map(id => diagnostics ? this.readRow(id, diagnostics) : this.read(id)))
       for (const record of batch) if (record) yield record
     }
   }
@@ -423,13 +429,16 @@ export class TaskJobStore {
 
 function normalize(parsed: Partial<TaskJobRecord> | null): TaskJobRecord | null {
   if (!parsed || typeof parsed.taskId !== 'string' || typeof parsed.tool !== 'string') return null
-  if (typeof parsed.createdAt !== 'string' || typeof parsed.status !== 'string') return null
+  if (parsed.version !== undefined && parsed.version !== 1) return null
+  if (typeof parsed.createdAt !== 'string' || !Number.isFinite(Date.parse(parsed.createdAt))) return null
+  if (parsed.ttlMs !== undefined && (!Number.isFinite(parsed.ttlMs) || parsed.ttlMs < 0)) return null
+  if (!parsed.status || !['working', 'input_required', 'completed', 'cancelled', 'failed'].includes(parsed.status)) return null
   return {
     version: 1,
     taskId: parsed.taskId,
     tool: parsed.tool,
     args: parsed.args && typeof parsed.args === 'object' ? parsed.args : {},
-    status: parsed.status as TaskJobStatus,
+    status: parsed.status,
     statusMessage: typeof parsed.statusMessage === 'string' ? parsed.statusMessage : null,
     createdAt: parsed.createdAt,
     lastUpdatedAt: typeof parsed.lastUpdatedAt === 'string' ? parsed.lastUpdatedAt : parsed.createdAt,

@@ -93,6 +93,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
   }
 
   const tasks = data?.taskJobs ?? []
+  const skipped = data?.taskDiagnostics?.skipped ?? 0
   const active = data?.taskSummary?.active ?? 0
 
   return (
@@ -154,7 +155,14 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
         </div>
       )}
 
+      {skipped > 0 && (
+        <div role="status" className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
+          {__t('tasks.skipped')} {skipped}
+        </div>
+      )}
+
       {tasks.length === 0 ? (
+        data && !skipped && !error &&
         <p className="rounded-md border border-dashed border-line px-3 py-6 text-center text-xs text-muted-ink">
           {__t('tasks.empty')}
         </p>

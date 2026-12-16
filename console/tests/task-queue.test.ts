@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -163,4 +163,34 @@ test('paused tasks release their continuation at expiry', async t => {
   t.mock.timers.tick(input.ttlMs)
   assert.equal(a['live'].size, 0)
   assert.equal((await a.answer(job.taskId, {}))?.expired, true)
+})
+
+test('queue reports skipped records across filters and recovers after repair', async t => {
+  const { a, b } = await setup(t)
+  const { taskId } = await a.create(input)
+  const path = join(a.dir, taskId + '.json')
+  const original = await readFile(path, 'utf8')
+  const record = JSON.parse(original)
+  await a.create(input)
+  const page = () => a.page(Date.now(), 0, 10)
+  assert.equal((await page()).counts.total, 2)
+  await writeFile(path, '{"args":"private"')
+  await mkdir(join(a.dir, 'task_directory.json'))
+  const partial = await page()
+  assert.equal(partial.counts.total, 1)
+  assert.deepEqual(partial.diagnostics, { skipped: 2 })
+  assert.equal(JSON.stringify(partial).includes('private'), false)
+  await rm(join(a.dir, 'task_directory.json'), { recursive: true })
+  for (const patch of [{ version: 2, owner: null }, { status: 'unknown' }, { createdAt: 'bad' },
+    { ttlMs: -1 }, { taskId: 'other' }]) {
+    const raw = JSON.stringify({ ...record, ...patch })
+    await writeFile(path, raw)
+    await b.init()
+    assert.equal(await readFile(path, 'utf8'), raw)
+    assert.equal((await a.page(Date.now(), 0, 1, 'failed')).diagnostics.skipped, 1)
+    assert.equal(await a.get(taskId), null)
+  }
+  await writeFile(path, original)
+  assert.equal((await page()).diagnostics.skipped, 0)
+  assert.equal((await page()).counts.total, 2)
 })
