@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T13:46:56.223Z",
+  "generatedAt": "2026-12-16T15:04:31.950Z",
   "tools": 376,
   "thresholds": {
     "controlTop1Min": 0.85,
@@ -11,20 +11,16 @@
   "roleRule": "Tuning sets gate CI. Measurement sets were written before their first run, are never used for tuning and never block CI. A set that passes with any metric margin below 0.03 is marked \"na granicy\" and appears as a warning, not a failure.",
   "disclosure": "Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run.",
   "combined": {
-    "queries": 363,
-    "top1": 0.9201,
-    "top3": 0.9532,
-    "mrr": 0.9344,
-    "noToolCorrect": 46,
-    "noToolTotal": 47,
-    "misses": 29
+    "queries": 423,
+    "top1": 0.9622,
+    "top3": 0.9905,
+    "mrr": 0.9745,
+    "noToolCorrect": 52,
+    "noToolTotal": 53,
+    "misses": 16
   },
   "warnings": [],
-  "measurementBelowThreshold": [
-    "POMIAR control6: control control6 top-1 (60 blind queries) = 0.733, margin -0.117 (threshold >= 0.85; measurement-only, does not block CI)",
-    "POMIAR control6: control control6 top-3 (60 blind queries) = 0.767, margin -0.153 (threshold >= 0.92; measurement-only, does not block CI)",
-    "POMIAR control6: control control6 MRR (60 blind queries) = 0.747, margin -0.103 (threshold >= 0.85; measurement-only, does not block CI)"
-  ],
+  "measurementBelowThreshold": [],
   "sets": [
     {
       "id": "control1",
@@ -2629,10 +2625,10 @@
         {
           "metric": "control control3 top-1 (40 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.950",
-          "actualValue": 0.95,
+          "actual": "0.975",
+          "actualValue": 0.975,
           "thresholdValue": 0.85,
-          "margin": 0.1,
+          "margin": 0.125,
           "ok": true,
           "nearBoundary": false
         },
@@ -2649,10 +2645,10 @@
         {
           "metric": "control control3 MRR (40 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.971",
-          "actualValue": 0.9708,
+          "actual": "0.983",
+          "actualValue": 0.9833,
           "thresholdValue": 0.85,
-          "margin": 0.1208,
+          "margin": 0.1333,
           "ok": true,
           "nearBoundary": false
         }
@@ -3146,9 +3142,9 @@
       ],
       "metrics": {
         "total": 40,
-        "top1": 0.95,
+        "top1": 0.975,
         "top3": 1,
-        "mrr": 0.9708,
+        "mrr": 0.9833,
         "noToolTotal": 6,
         "noToolCorrect": 6,
         "avgSearchTokens": 199,
@@ -3168,21 +3164,6 @@
             "expected": [
               "db_schema"
             ]
-          },
-          {
-            "id": "e26",
-            "lang": "en",
-            "kind": "no_verb",
-            "query": "last failed test run",
-            "rank": 2,
-            "predicted": [
-              "test_run",
-              "test_failures",
-              "test_rerun_failed"
-            ],
-            "expected": [
-              "test_failures"
-            ]
           }
         ],
         "byKind": {
@@ -3200,9 +3181,9 @@
           },
           "no_verb": {
             "total": 6,
-            "top1": 0.8333,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.9167
+            "mrr": 1
           },
           "typo": {
             "total": 4,
@@ -3232,9 +3213,9 @@
           },
           "en": {
             "total": 17,
-            "top1": 0.9412,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.9706
+            "mrr": 1
           },
           "mixed": {
             "total": 4,
@@ -3258,9 +3239,9 @@
           },
           "no_verb": {
             "total": 6,
-            "top1": 0.8333,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.9167
+            "mrr": 1
           },
           "typo": {
             "total": 4,
@@ -5214,37 +5195,37 @@
       "file": "scripts/agent-ux-control6-queries.json",
       "role": "measurement",
       "sha256": "017e005dea662fd75de82ad5edd61540626e052cceafd01774c907a3fa0e12e8",
-      "status": "POMIAR — poniżej progu",
+      "status": "POMIAR",
       "warnings": [],
       "thresholdRows": [
         {
           "metric": "control control6 top-1 (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.733",
-          "actualValue": 0.7333,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.1167,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control6 top-3 (60 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.767",
-          "actualValue": 0.7667,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.92,
-          "margin": -0.1533,
-          "ok": false,
+          "margin": 0.08,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control6 MRR (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.747",
-          "actualValue": 0.7472,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.1028,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         }
       ],
@@ -6062,294 +6043,1092 @@
       ],
       "metrics": {
         "total": 60,
-        "top1": 0.7333,
-        "top3": 0.7667,
-        "mrr": 0.7472,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
         "noToolTotal": 6,
-        "noToolCorrect": 5,
-        "avgSearchTokens": 196,
+        "noToolCorrect": 6,
+        "avgSearchTokens": 202,
         "maxSearchTokens": 286,
-        "misses": [
-          {
-            "id": "c6-02",
-            "lang": "en",
-            "kind": "conversational_chat_typo",
-            "query": "grab a screenshott of the login page for the bug report",
-            "rank": 3,
-            "predicted": [
-              "web_fetch",
-              "app_logs",
-              "browser_screenshot"
-            ],
-            "expected": [
-              "browser_screenshot"
-            ]
-          },
-          {
-            "id": "c6-05",
-            "lang": "en",
-            "kind": "conversational_chat",
-            "query": "what did we write down about the pricing meeting?",
-            "rank": null,
-            "predicted": [
-              "memory_set",
-              "memory_cross_pollinate",
-              "ephemeral_memory_sweeper_scan"
-            ],
-            "expected": [
-              "memory_search"
-            ]
-          },
-          {
-            "id": "c6-06",
-            "lang": "en",
-            "kind": "conversational_chat",
-            "query": "show me the failures from the last test run",
-            "rank": 2,
-            "predicted": [
-              "test_run",
-              "test_failures",
-              "test_rerun_failed"
-            ],
-            "expected": [
-              "test_failures"
-            ]
-          },
-          {
-            "id": "c6-07",
-            "lang": "en",
-            "kind": "conversational_chat",
-            "query": "put a reminder to review the invoice before friday",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "memory_set"
-            ]
-          },
-          {
-            "id": "c6-09",
-            "lang": "en",
-            "kind": "conversational_chat",
-            "query": "pause the nightly report schedule for now",
-            "rank": null,
-            "predicted": [
-              "eval_schedule",
-              "dojo_schedule_toggle",
-              "outcome_summary"
-            ],
-            "expected": [
-              "cron_toggle"
-            ]
-          },
-          {
-            "id": "c6-10",
-            "lang": "en",
-            "kind": "conversational_chat_no_tool",
-            "query": "book me a taxi to the airport at six in the morning",
-            "rank": null,
-            "predicted": [
-              "cron_create",
-              "dojo_schedule_create",
-              "cron_list"
-            ],
-            "expected": [],
-            "note": "confident match returned for an out-of-scope request"
-          },
-          {
-            "id": "c6-d05",
-            "lang": "de",
-            "kind": "conversational_chat",
-            "query": "was haben wir letzte woche zum angebot notiert?",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "memory_search"
-            ]
-          },
-          {
-            "id": "c6-d08",
-            "lang": "de",
-            "kind": "conversational_chat_typo",
-            "query": "pausiere den taglichen bericht bis montag",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "cron_toggle"
-            ]
-          },
-          {
-            "id": "c6-e05",
-            "lang": "es",
-            "kind": "conversational_chat_typo",
-            "query": "que apuntamos sobre la reunion de precios?",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "memory_search"
-            ]
-          },
-          {
-            "id": "c6-e08",
-            "lang": "es",
-            "kind": "conversational_chat",
-            "query": "pausa el informe nocturno hasta nuevo aviso",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "cron_toggle"
-            ]
-          },
-          {
-            "id": "c6-f05",
-            "lang": "fr",
-            "kind": "conversational_chat_typo",
-            "query": "qu est-ce qu on a note sur la reunion budget ?",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "memory_search"
-            ]
-          },
-          {
-            "id": "c6-f08",
-            "lang": "fr",
-            "kind": "conversational_chat",
-            "query": "mets en pause le rapport quotidien jusqu a lundi",
-            "rank": null,
-            "predicted": [
-              "autonomous_swarm_analytics_report",
-              "outcome_summary",
-              "route_report"
-            ],
-            "expected": [
-              "cron_toggle"
-            ]
-          },
-          {
-            "id": "c6-u04",
-            "lang": "uk",
-            "kind": "conversational_chat",
-            "query": "запамятай, що клієнт дзвонить у пʼятницю о десятій",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "memory_set"
-            ]
-          },
-          {
-            "id": "c6-u05",
-            "lang": "uk",
-            "kind": "conversational_chat",
-            "query": "що ми записали про зустріч щодо бюджету?",
-            "rank": null,
-            "predicted": [
-              "budget_set",
-              "budget_report",
-              "budget_forecast"
-            ],
-            "expected": [
-              "memory_search"
-            ]
-          },
-          {
-            "id": "c6-u08",
-            "lang": "uk",
-            "kind": "conversational_chat",
-            "query": "зупини щоденний звіт до понеділка",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "cron_toggle"
-            ]
-          },
-          {
-            "id": "c6-p05",
-            "lang": "pl",
-            "kind": "conversational_chat_typo",
-            "query": "co zapisalismy o spotkaniu w sprawie budzetu?",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "memory_search"
-            ]
-          }
-        ],
+        "misses": [],
         "byKind": {
           "conversational_chat": {
             "total": 28,
-            "top1": 0.6429,
-            "top3": 0.6786,
-            "mrr": 0.6607
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "conversational_chat_typo": {
             "total": 26,
-            "top1": 0.8077,
-            "top3": 0.8462,
-            "mrr": 0.8205
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "conversational_chat_no_tool": {
             "total": 6,
-            "top1": 0.8333,
-            "top3": 0.8333,
-            "mrr": 0.8333
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           }
         },
         "byLang": {
           "en": {
             "total": 10,
-            "top1": 0.4,
-            "top3": 0.6,
-            "mrr": 0.4833
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "de": {
             "total": 10,
-            "top1": 0.8,
-            "top3": 0.8,
-            "mrr": 0.8
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "es": {
             "total": 10,
-            "top1": 0.8,
-            "top3": 0.8,
-            "mrr": 0.8
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "fr": {
             "total": 10,
-            "top1": 0.8,
-            "top3": 0.8,
-            "mrr": 0.8
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "uk": {
             "total": 10,
-            "top1": 0.7,
-            "top3": 0.7,
-            "mrr": 0.7
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "pl": {
             "total": 10,
-            "top1": 0.9,
-            "top3": 0.9,
-            "mrr": 0.9
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           }
         },
         "byTag": {
           "measurement": {
             "total": 60,
-            "top1": 0.7333,
-            "top3": 0.7667,
-            "mrr": 0.7472
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "conversational": {
             "total": 60,
-            "top1": 0.7333,
-            "top3": 0.7667,
-            "mrr": 0.7472
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "typo": {
             "total": 26,
-            "top1": 0.8077,
-            "top3": 0.8462,
-            "mrr": 0.8205
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_tool": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "tricky": []
+      }
+    },
+    {
+      "id": "control7",
+      "label": "Command-bar/search-log measurement set (60 queries, written after control6, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control7-queries.json",
+      "role": "measurement",
+      "sha256": "88640300e55fedab26abbf4a8ee84b1c74afb796edfbee7411040761d91bf277",
+      "status": "POMIAR",
+      "warnings": [],
+      "thresholdRows": [
+        {
+          "metric": "control control7 top-1 (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.933",
+          "actualValue": 0.9333,
+          "thresholdValue": 0.85,
+          "margin": 0.0833,
+          "ok": true,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control7 top-3 (60 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.983",
+          "actualValue": 0.9833,
+          "thresholdValue": 0.92,
+          "margin": 0.0633,
+          "ok": true,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control7 MRR (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.956",
+          "actualValue": 0.9556,
+          "thresholdValue": 0.85,
+          "margin": 0.1056,
+          "ok": true,
+          "nearBoundary": false
+        }
+      ],
+      "note": "Command-bar/search-log measurement set (60 queries: 10 each EN, DE, ES, FR, UK, PL). Authored as terse keyword fragments from a mock internal tool-finder search log grouped by team topic (git, tests, files, memory, cron, budget), without polite sentences or personal context; a different authoring method from control4 first-time-user prompts, control5 workflow tickets and control6 conversational chat. Includes typos and missing diacritics and 6 no-tool consumer searches. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+      "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+      "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+      "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+      "queries": 60,
+      "origins": {
+        "search_box": "Terse keyword fragment typed into an internal tool-finder search box for a routine engineering or finance job.",
+        "search_box_typo": "The same keyword search with a realistic spelling mistake or missing diacritic.",
+        "search_box_no_tool": "Off-topic consumer web search typed into the same box; no covered tool should match."
+      },
+      "queriesList": [
+        {
+          "id": "c7-01",
+          "lang": "en",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "git log last commits release notes",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c7-02",
+          "lang": "en",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "run projct tests suite",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c7-03",
+          "lang": "en",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "test failurs last run",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c7-04",
+          "lang": "en",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "read workspace file",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c7-05",
+          "lang": "en",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "serach workspace text pattern",
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "c7-06",
+          "lang": "en",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "save memory note",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c7-07",
+          "lang": "en",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "search memory notes",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c7-08",
+          "lang": "en",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "pause scheduled cron job",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c7-09",
+          "lang": "en",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "budget status current project",
+          "expected": [
+            "budget_status"
+          ]
+        },
+        {
+          "id": "c7-10",
+          "lang": "en",
+          "kind": "search_box_no_tool",
+          "tags": [
+            "measurement",
+            "search_box",
+            "no_tool"
+          ],
+          "query": "cheap flights to rome tomorrow",
+          "expected": []
+        },
+        {
+          "id": "c7-11",
+          "lang": "de",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "git log letzte commits",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c7-12",
+          "lang": "de",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "testlauf projkt ausfuhren",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c7-13",
+          "lang": "de",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "test fehler letzter lauf",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c7-14",
+          "lang": "de",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "datei im workspace lesen",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c7-15",
+          "lang": "de",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "textsuche workspace suchen",
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "c7-16",
+          "lang": "de",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "notiz im gedachtnis speichern",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c7-17",
+          "lang": "de",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "notizen durchsuchen angebot",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c7-18",
+          "lang": "de",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "cron job pausieren",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c7-19",
+          "lang": "de",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "budget status projekt",
+          "expected": [
+            "budget_status"
+          ]
+        },
+        {
+          "id": "c7-20",
+          "lang": "de",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo",
+            "no_tool"
+          ],
+          "query": "gunstige kinokarten heute abend",
+          "expected": []
+        },
+        {
+          "id": "c7-21",
+          "lang": "es",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "git log ultimos commits",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c7-22",
+          "lang": "es",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "ejecutar pruebas proyecto",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c7-23",
+          "lang": "es",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "fallos ultima ejecucion pruebas",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c7-24",
+          "lang": "es",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "leer archivo workspace",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c7-25",
+          "lang": "es",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "buscar texto en archivos",
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "c7-26",
+          "lang": "es",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "guardar nota en memoria",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c7-27",
+          "lang": "es",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "buscar notas memoria",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c7-28",
+          "lang": "es",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "pausar tarea cron programada",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c7-29",
+          "lang": "es",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "estado presupuesto proyekto",
+          "expected": [
+            "budget_status"
+          ]
+        },
+        {
+          "id": "c7-30",
+          "lang": "es",
+          "kind": "search_box_no_tool",
+          "tags": [
+            "measurement",
+            "search_box",
+            "no_tool"
+          ],
+          "query": "comprar entradas concierto",
+          "expected": []
+        },
+        {
+          "id": "c7-31",
+          "lang": "fr",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "git log derniers commits",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c7-32",
+          "lang": "fr",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "lancer tests projet",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c7-33",
+          "lang": "fr",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "echecs derniers tests",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c7-34",
+          "lang": "fr",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "lire fichier workspace",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c7-35",
+          "lang": "fr",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "chercher texte dans fichiers",
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "c7-36",
+          "lang": "fr",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "enregistrer note memoire",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c7-37",
+          "lang": "fr",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "chercher notes memoire",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c7-38",
+          "lang": "fr",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "mettre en pause tache cron",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c7-39",
+          "lang": "fr",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "statut budjet projet",
+          "expected": [
+            "budget_status"
+          ]
+        },
+        {
+          "id": "c7-40",
+          "lang": "fr",
+          "kind": "search_box_no_tool",
+          "tags": [
+            "measurement",
+            "search_box",
+            "no_tool"
+          ],
+          "query": "acheter billets train",
+          "expected": []
+        },
+        {
+          "id": "c7-41",
+          "lang": "uk",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "git log останні коміти",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c7-42",
+          "lang": "uk",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "запустити тесті проєкту",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c7-43",
+          "lang": "uk",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "помилки останнього тесту",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c7-44",
+          "lang": "uk",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "прочитати файл робочої області",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c7-45",
+          "lang": "uk",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "пошук тексту у файлах",
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "c7-46",
+          "lang": "uk",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "зберегти нотатку в памʼяті",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c7-47",
+          "lang": "uk",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "знайти нотаткі про бюджет",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c7-48",
+          "lang": "uk",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "зупинити щоденне завдання cron",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c7-49",
+          "lang": "uk",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "статус бюджету проєкту",
+          "expected": [
+            "budget_status"
+          ]
+        },
+        {
+          "id": "c7-50",
+          "lang": "uk",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo",
+            "no_tool"
+          ],
+          "query": "купити квиткі на поїзд",
+          "expected": []
+        },
+        {
+          "id": "c7-51",
+          "lang": "pl",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "git log ostatnie commity",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c7-52",
+          "lang": "pl",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "uruchom testy projektu",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c7-53",
+          "lang": "pl",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "bledy ostatniego testu",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c7-54",
+          "lang": "pl",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "przeczytaj plik w workspace",
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "c7-55",
+          "lang": "pl",
+          "kind": "search_box",
+          "tags": [
+            "measurement",
+            "search_box"
+          ],
+          "query": "wyszukaj tekst w plikach",
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "c7-56",
+          "lang": "pl",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "zapisz notatke w pamieci",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c7-57",
+          "lang": "pl",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "znajdz notatki o budzecie",
+          "expected": [
+            "memory_search"
+          ]
+        },
+        {
+          "id": "c7-58",
+          "lang": "pl",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "wstrzymaj codziene zadanie cron",
+          "expected": [
+            "cron_toggle"
+          ]
+        },
+        {
+          "id": "c7-59",
+          "lang": "pl",
+          "kind": "search_box_typo",
+          "tags": [
+            "measurement",
+            "search_box",
+            "typo"
+          ],
+          "query": "stan budzetu projektu",
+          "expected": [
+            "budget_status"
+          ]
+        },
+        {
+          "id": "c7-60",
+          "lang": "pl",
+          "kind": "search_box_no_tool",
+          "tags": [
+            "measurement",
+            "search_box",
+            "no_tool"
+          ],
+          "query": "kup bilety do kina",
+          "expected": []
+        }
+      ],
+      "metrics": {
+        "total": 60,
+        "top1": 0.9333,
+        "top3": 0.9833,
+        "mrr": 0.9556,
+        "noToolTotal": 6,
+        "noToolCorrect": 5,
+        "avgSearchTokens": 203,
+        "maxSearchTokens": 273,
+        "misses": [
+          {
+            "id": "c7-18",
+            "lang": "de",
+            "kind": "search_box",
+            "query": "cron job pausieren",
+            "rank": 3,
+            "predicted": [
+              "cron_create",
+              "task_add",
+              "cron_toggle"
+            ],
+            "expected": [
+              "cron_toggle"
+            ]
+          },
+          {
+            "id": "c7-25",
+            "lang": "es",
+            "kind": "search_box",
+            "query": "buscar texto en archivos",
+            "rank": 2,
+            "predicted": [
+              "doc_to_markdown",
+              "fs_grep",
+              "symbol_search"
+            ],
+            "expected": [
+              "fs_grep"
+            ]
+          },
+          {
+            "id": "c7-35",
+            "lang": "fr",
+            "kind": "search_box",
+            "query": "chercher texte dans fichiers",
+            "rank": 2,
+            "predicted": [
+              "doc_to_markdown",
+              "fs_grep",
+              "symbol_search"
+            ],
+            "expected": [
+              "fs_grep"
+            ]
+          },
+          {
+            "id": "c7-40",
+            "lang": "fr",
+            "kind": "search_box_no_tool",
+            "query": "acheter billets train",
+            "rank": null,
+            "predicted": [
+              "skill_matrix_auto_assign_training",
+              "eval_run",
+              "skill_diff"
+            ],
+            "expected": [],
+            "note": "confident match returned for an out-of-scope request"
+          }
+        ],
+        "byKind": {
+          "search_box": {
+            "total": 37,
+            "top1": 0.9189,
+            "top3": 1,
+            "mrr": 0.955
+          },
+          "search_box_typo": {
+            "total": 19,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "search_box_no_tool": {
+            "total": 4,
+            "top1": 0.75,
+            "top3": 0.75,
+            "mrr": 0.75
+          }
+        },
+        "byLang": {
+          "en": {
+            "total": 10,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "de": {
+            "total": 10,
+            "top1": 0.9,
+            "top3": 1,
+            "mrr": 0.9333
+          },
+          "es": {
+            "total": 10,
+            "top1": 0.9,
+            "top3": 1,
+            "mrr": 0.95
+          },
+          "fr": {
+            "total": 10,
+            "top1": 0.8,
+            "top3": 0.9,
+            "mrr": 0.85
+          },
+          "uk": {
+            "total": 10,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "pl": {
+            "total": 10,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byTag": {
+          "measurement": {
+            "total": 60,
+            "top1": 0.9333,
+            "top3": 0.9833,
+            "mrr": 0.9556
+          },
+          "search_box": {
+            "total": 60,
+            "top1": 0.9333,
+            "top3": 0.9833,
+            "mrr": 0.9556
+          },
+          "typo": {
+            "total": 19,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "no_tool": {
             "total": 6,

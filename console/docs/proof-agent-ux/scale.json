@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T13:27:10.291Z",
+  "generatedAt": "2026-12-16T15:06:37.114Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -62,13 +62,26 @@
         "multiplier": 1,
         "tools": 376,
         "catalogTokens": 121768,
-        "top1": 0.8333,
-        "top3": 0.9,
-        "mrr": 0.8722,
+        "top1": 0.8167,
+        "top3": 0.8833,
+        "mrr": 0.8556,
         "avgSearchTokens": 224,
         "maxSearchTokens": 395,
-        "totalSearchTokens": 13457,
+        "totalSearchTokens": 13454,
         "misses": [
+          {
+            "id": "pl-08",
+            "query": "edytuj plik server.ts i popraw błąd",
+            "rank": null,
+            "predicted": [
+              "mcp_fleet_server_analytics",
+              "test_failures",
+              "fs_grep"
+            ],
+            "expected": [
+              "fs_edit"
+            ]
+          },
           {
             "id": "pl-19",
             "query": "sprawdź status deploymentu",
@@ -197,13 +210,26 @@
         "multiplier": 3,
         "tools": 1128,
         "catalogTokens": 366470,
-        "top1": 0.85,
-        "top3": 0.9,
-        "mrr": 0.8839,
+        "top1": 0.8333,
+        "top3": 0.8833,
+        "mrr": 0.8672,
         "avgSearchTokens": 223,
         "maxSearchTokens": 395,
-        "totalSearchTokens": 13358,
+        "totalSearchTokens": 13353,
         "misses": [
+          {
+            "id": "pl-08",
+            "query": "edytuj plik server.ts i popraw błąd",
+            "rank": null,
+            "predicted": [
+              "mcp_fleet_server_analytics",
+              "test_failures",
+              "fs_grep"
+            ],
+            "expected": [
+              "fs_edit"
+            ]
+          },
           {
             "id": "pl-19",
             "query": "sprawdź status deploymentu",
@@ -319,13 +345,26 @@
         "multiplier": 5,
         "tools": 1880,
         "catalogTokens": 611356,
-        "top1": 0.85,
-        "top3": 0.9,
-        "mrr": 0.8806,
+        "top1": 0.8333,
+        "top3": 0.8833,
+        "mrr": 0.8639,
         "avgSearchTokens": 221,
         "maxSearchTokens": 395,
-        "totalSearchTokens": 13261,
+        "totalSearchTokens": 13248,
         "misses": [
+          {
+            "id": "pl-08",
+            "query": "edytuj plik server.ts i popraw błąd",
+            "rank": null,
+            "predicted": [
+              "mcp_fleet_server_analytics",
+              "test_failures",
+              "fs_grep"
+            ],
+            "expected": [
+              "fs_edit"
+            ]
+          },
           {
             "id": "pl-19",
             "query": "sprawdź status deploymentu",
@@ -1200,12 +1239,12 @@
     ],
     "base": {
       "total": 66,
-      "top1": 0.9697,
+      "top1": 0.9394,
       "top3": 1,
-      "mrr": 0.9823,
+      "mrr": 0.9621,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 232,
+      "avgSearchTokens": 230,
       "maxSearchTokens": 331,
       "misses": [
         {
@@ -1224,6 +1263,21 @@
           ]
         },
         {
+          "id": "paraphrase-pl-signed-copy",
+          "lang": "pl",
+          "kind": "paraphrase",
+          "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+          "rank": 3,
+          "predicted": [
+            "snapshot_verify",
+            "snapshot_list",
+            "snapshot_create"
+          ],
+          "expected": [
+            "snapshot_create"
+          ]
+        },
+        {
           "id": "paraphrase-pl-db-tables",
           "lang": "pl",
           "kind": "paraphrase",
@@ -1237,14 +1291,29 @@
           "expected": [
             "db_schema"
           ]
+        },
+        {
+          "id": "goal-pl-protect-state",
+          "lang": "pl",
+          "kind": "goal",
+          "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+          "rank": 3,
+          "predicted": [
+            "snapshot_verify",
+            "snapshot_list",
+            "snapshot_create"
+          ],
+          "expected": [
+            "snapshot_create"
+          ]
         }
       ],
       "byKind": {
         "paraphrase": {
           "total": 12,
-          "top1": 0.8333,
+          "top1": 0.75,
           "top3": 1,
-          "mrr": 0.9028
+          "mrr": 0.8472
         },
         "sibling": {
           "total": 8,
@@ -1260,9 +1329,9 @@
         },
         "goal": {
           "total": 14,
-          "top1": 1,
+          "top1": 0.9286,
           "top3": 1,
-          "mrr": 1
+          "mrr": 0.9524
         },
         "no_tool": {
           "total": 6,
@@ -1280,9 +1349,9 @@
         },
         "pl": {
           "total": 26,
-          "top1": 0.9231,
+          "top1": 0.8462,
           "top3": 1,
-          "mrr": 0.9551
+          "mrr": 0.9038
         },
         "de": {
           "total": 3,
@@ -1354,12 +1423,12 @@
         "tools": 376,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
+          "top1": 0.9394,
           "top3": 1,
-          "mrr": 0.9823,
+          "mrr": 0.9621,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 232,
+          "avgSearchTokens": 230,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -1378,6 +1447,21 @@
               ]
             },
             {
+              "id": "paraphrase-pl-signed-copy",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+              "rank": 3,
+              "predicted": [
+                "snapshot_verify",
+                "snapshot_list",
+                "snapshot_create"
+              ],
+              "expected": [
+                "snapshot_create"
+              ]
+            },
+            {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
               "kind": "paraphrase",
@@ -1391,14 +1475,29 @@
               "expected": [
                 "db_schema"
               ]
+            },
+            {
+              "id": "goal-pl-protect-state",
+              "lang": "pl",
+              "kind": "goal",
+              "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+              "rank": 3,
+              "predicted": [
+                "snapshot_verify",
+                "snapshot_list",
+                "snapshot_create"
+              ],
+              "expected": [
+                "snapshot_create"
+              ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.8333,
+              "top1": 0.75,
               "top3": 1,
-              "mrr": 0.9028
+              "mrr": 0.8472
             },
             "sibling": {
               "total": 8,
@@ -1414,9 +1513,9 @@
             },
             "goal": {
               "total": 14,
-              "top1": 1,
+              "top1": 0.9286,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9524
             },
             "no_tool": {
               "total": 6,
@@ -1434,9 +1533,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
+              "top1": 0.8462,
               "top3": 1,
-              "mrr": 0.9551
+              "mrr": 0.9038
             },
             "de": {
               "total": 3,
@@ -1508,12 +1607,12 @@
         "tools": 1128,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
-          "top3": 1,
-          "mrr": 0.9823,
+          "top1": 0.9394,
+          "top3": 0.9697,
+          "mrr": 0.9558,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 221,
+          "avgSearchTokens": 219,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -1532,6 +1631,21 @@
               ]
             },
             {
+              "id": "paraphrase-pl-signed-copy",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+              "rank": 4,
+              "predicted": [
+                "snapshot_set_v3",
+                "snapshot_verify",
+                "snapshot_list"
+              ],
+              "expected": [
+                "snapshot_create"
+              ]
+            },
+            {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
               "kind": "paraphrase",
@@ -1545,14 +1659,29 @@
               "expected": [
                 "db_schema"
               ]
+            },
+            {
+              "id": "goal-pl-protect-state",
+              "lang": "pl",
+              "kind": "goal",
+              "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+              "rank": null,
+              "predicted": [
+                "snapshot_verify",
+                "snapshot_list",
+                "snapshot_set_v3"
+              ],
+              "expected": [
+                "snapshot_create"
+              ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.8333,
-              "top3": 1,
-              "mrr": 0.9028
+              "top1": 0.75,
+              "top3": 0.9167,
+              "mrr": 0.8403
             },
             "sibling": {
               "total": 8,
@@ -1568,9 +1697,9 @@
             },
             "goal": {
               "total": 14,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
+              "top1": 0.9286,
+              "top3": 0.9286,
+              "mrr": 0.9286
             },
             "no_tool": {
               "total": 6,
@@ -1588,9 +1717,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
-              "top3": 1,
-              "mrr": 0.9551
+              "top1": 0.8462,
+              "top3": 0.9231,
+              "mrr": 0.8878
             },
             "de": {
               "total": 3,
@@ -1662,12 +1791,12 @@
         "tools": 1880,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
-          "top3": 1,
-          "mrr": 0.9823,
+          "top1": 0.9394,
+          "top3": 0.9697,
+          "mrr": 0.9581,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 219,
+          "avgSearchTokens": 217,
           "maxSearchTokens": 308,
           "misses": [
             {
@@ -1686,6 +1815,21 @@
               ]
             },
             {
+              "id": "paraphrase-pl-signed-copy",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+              "rank": 5,
+              "predicted": [
+                "snapshot_set_v3",
+                "snapshot_verify_set_v4",
+                "snapshot_verify"
+              ],
+              "expected": [
+                "snapshot_create"
+              ]
+            },
+            {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
               "kind": "paraphrase",
@@ -1699,14 +1843,29 @@
               "expected": [
                 "db_schema"
               ]
+            },
+            {
+              "id": "goal-pl-protect-state",
+              "lang": "pl",
+              "kind": "goal",
+              "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+              "rank": 5,
+              "predicted": [
+                "snapshot_verify",
+                "snapshot_list",
+                "snapshot_set_v3"
+              ],
+              "expected": [
+                "snapshot_create"
+              ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.8333,
-              "top3": 1,
-              "mrr": 0.9028
+              "top1": 0.75,
+              "top3": 0.9167,
+              "mrr": 0.8361
             },
             "sibling": {
               "total": 8,
@@ -1722,9 +1881,9 @@
             },
             "goal": {
               "total": 14,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
+              "top1": 0.9286,
+              "top3": 0.9286,
+              "mrr": 0.9429
             },
             "no_tool": {
               "total": 6,
@@ -1742,9 +1901,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
-              "top3": 1,
-              "mrr": 0.9551
+              "top1": 0.8462,
+              "top3": 0.9231,
+              "mrr": 0.8936
             },
             "de": {
               "total": 3,

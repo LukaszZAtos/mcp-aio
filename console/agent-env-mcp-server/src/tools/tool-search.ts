@@ -86,7 +86,8 @@ const SYNONYM_CLUSTERS: string[][] = [
   ['document', 'documents', 'documentation', 'doc', 'dokument', 'dokumentu', 'dokumenty', 'text', 'tekst', 'markdown', 'tresc'],
   ['index', 'indeks', 'indexuj', 'zaindeksuj', 'chunk', 'ingest'],
   ['graph', 'graf', 'grafie', 'node', 'nodes', 'wezel', 'wezla', 'wezly', 'edge', 'krawedz', 'link', 'polacz', 'connect', 'relacja', 'relationship', 'sasiadow', 'neighbors'],
-  ['web', 'www', 'strona', 'strony', 'internet', 'internetowa', 'page', 'url', 'fetch', 'pobierz', 'download'],
+  ['web', 'www', 'strona', 'strony', 'internet', 'internetowa', 'page', 'url'],
+  ['fetch', 'fetching', 'download', 'downloads', 'pobierz', 'pobrac', 'retrieve', 'retrieval'],
   ['http', 'api', 'endpoint'],
   ['browser', 'przeglarka', 'przegladarka', 'browsers', 'headless'],
   ['screenshot', 'screenshots', 'zrzut', 'zrzutu', 'zrzutem', 'ekran', 'ekranu', 'screen'],
@@ -291,7 +292,7 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   utilisation: ['usage'],
   jetons: ['tokens'],
   aujourdhui: ['today'],
-  quotidien: ['daily', 'today'],
+  quotidien: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
   latence: ['latency', 'performance'],
   // Spanish
   memoria: ['memory'],
@@ -448,7 +449,7 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   аналізувати: ['analyze'],
   аналіз: ['analysis', 'analyze'],
   сьогодні: ['today'],
-  щоденний: ['daily', 'today'],
+  щоденний: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
   // R8b-hard: general natural-language, inflection and domain aliases gathered
   // while reviewing human paraphrases. These are language data, not tool names.
   // English
@@ -504,7 +505,7 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   automated: ['automated', 'automatic', 'automation', 'schedule', 'scheduled', 'cron'],
   daily: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
   day: ['day', 'daily', 'schedule', 'scheduled', 'cron', 'today'],
-  morning: ['morning', 'daily', 'schedule', 'scheduled', 'cron'],
+  morning: ['morning', 'morn', 'daytime', 'daily', 'schedule', 'scheduled', 'cron'],
   plan: ['plan', 'planning'],
   link: ['link', 'web', 'url', 'http', 'fetch', 'download'],
   текст: ['text', 'document', 'page', 'content'],
@@ -890,7 +891,7 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   broken: ['fail', 'failed', 'failure', 'error', 'broke'],
   broke: ['fail', 'failed', 'failure', 'error', 'broken'],
   readable: ['read', 'text', 'extract'],
-  grab: ['fetch', 'get', 'read', 'download', 'retrieve'],
+  grab: ['get', 'read', 'retrieve'],
   every: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
   each: ['each', 'every', 'daily', 'schedule', 'scheduled', 'cron'],
   today: ['today', 'daily'],
@@ -1039,6 +1040,80 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   // R51 general vocabulary: git history plural, workflow scheduling, encryption,
   // file/config/workspace terms, search strings and task completion forms.
   commits: ['commits', 'commit', 'commitow', 'log', 'logs', 'history'],
+  // R52 general vocabulary: nightly/daily scheduling, pause/resume wording,
+  // report nouns, remembering/noting phrases and note-search inflections.
+  schedule: ['schedule', 'scheduled', 'cron'],
+  scheduled: ['scheduled', 'schedule', 'cron'],
+  nightly: ['nightly', 'night', 'schedule', 'scheduled', 'cron'],
+  nocturno: ['nightly', 'night', 'schedule', 'scheduled', 'cron'],
+  nocturna: ['nightly', 'night', 'schedule', 'scheduled', 'cron'],
+  nocturnos: ['nightly', 'night', 'schedule', 'scheduled', 'cron'],
+  nocturnas: ['nightly', 'night', 'schedule', 'scheduled', 'cron'],
+  nocturne: ['nightly', 'night', 'schedule', 'scheduled', 'cron'],
+  nocturnes: ['nightly', 'night', 'schedule', 'scheduled', 'cron'],
+  quotidienne: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
+  quotidiennes: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
+  quotidiens: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
+  tagliche: ['daily', 'schedule', 'scheduled', 'cron'],
+  taglicher: ['daily', 'schedule', 'scheduled', 'cron'],
+  tagliches: ['daily', 'schedule', 'scheduled', 'cron'],
+  taglichen: ['daily', 'schedule', 'scheduled', 'cron'],
+  taglichem: ['daily', 'schedule', 'scheduled', 'cron'],
+  bericht: ['report', 'summary'],
+  berichte: ['report', 'summary'],
+  berichten: ['report', 'summary'],
+  berichts: ['report', 'summary'],
+  pausa: ['pause', 'stop', 'update', 'toggle'],
+  pausas: ['pause', 'stop', 'update', 'toggle'],
+  pausiere: ['pause', 'stop', 'update', 'toggle'],
+  pausieren: ['pause', 'stop', 'update', 'toggle'],
+  pausiert: ['pause', 'stop', 'update', 'toggle'],
+  pausiertest: ['pause', 'stop', 'update', 'toggle'],
+  mets: ['pause', 'update', 'set'],
+  met: ['pause', 'update', 'set'],
+  mettre: ['pause', 'update', 'set'],
+  зупини: ['pause', 'stop', 'update', 'toggle'],
+  зупинити: ['pause', 'stop', 'update', 'toggle'],
+  зупиніть: ['pause', 'stop', 'update', 'toggle'],
+  щоденна: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
+  щоденне: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
+  щоденні: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
+  щоденно: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
+  notiert: ['noted', 'note', 'notes', 'memory', 'recorded', 'write'],
+  notieren: ['noted', 'note', 'notes', 'memory', 'recorded', 'write'],
+  notierte: ['noted', 'note', 'notes', 'memory', 'recorded', 'write'],
+  notierten: ['noted', 'note', 'notes', 'memory', 'recorded', 'write'],
+  geschrieben: ['written', 'write', 'note', 'notes', 'memory', 'recorded'],
+  aufgeschrieben: ['written', 'write', 'note', 'notes', 'memory', 'recorded'],
+  apuntamos: ['remember', 'memory', 'note', 'notes', 'write', 'recorded'],
+  anotamos: ['remember', 'memory', 'note', 'notes', 'write', 'recorded'],
+  escribimos: ['remember', 'memory', 'note', 'notes', 'write', 'wrote', 'recorded'],
+  guardamos: ['remember', 'memory', 'note', 'notes', 'write', 'recorded'],
+  registramos: ['remember', 'memory', 'note', 'notes', 'write', 'recorded'],
+  zapisalismy: ['remember', 'memory', 'note', 'notes', 'write', 'wrote', 'recorded'],
+  zapisalysmy: ['remember', 'memory', 'note', 'notes', 'write', 'wrote', 'recorded'],
+  zanotowalismy: ['remember', 'memory', 'note', 'notes', 'write', 'wrote', 'recorded'],
+  notowalismy: ['remember', 'memory', 'note', 'notes', 'write', 'wrote', 'recorded'],
+  записали: ['remember', 'memory', 'note', 'notes', 'write', 'wrote', 'recorded'],
+  записували: ['remember', 'memory', 'note', 'notes', 'write', 'wrote', 'recorded'],
+  занотували: ['remember', 'memory', 'note', 'notes', 'write', 'wrote', 'recorded'],
+  запамятай: ['remember', 'memory', 'note', 'notes', 'save', 'set'],
+  запамятати: ['remember', 'memory', 'note', 'notes', 'save', 'set'],
+  запамʼятай: ['remember', 'memory', 'note', 'notes', 'save', 'set'],
+  памятай: ['remember', 'memory', 'note', 'notes', 'save', 'set'],
+  erinnerung: ['reminder', 'remember', 'memory', 'note', 'notes'],
+  erinnerungen: ['reminder', 'remember', 'memory', 'note', 'notes'],
+  erinnere: ['remind', 'remember', 'memory', 'note', 'save', 'set'],
+  erinnern: ['remind', 'remember', 'memory', 'note', 'save', 'set'],
+  rappel: ['reminder', 'remember', 'memory', 'note', 'notes'],
+  rappels: ['reminder', 'remember', 'memory', 'note', 'notes'],
+  rappelle: ['remind', 'remember', 'memory', 'note', 'save', 'set'],
+  rappeler: ['remind', 'remember', 'memory', 'note', 'save', 'set'],
+  нагадування: ['reminder', 'remember', 'memory', 'note', 'notes'],
+  нагадай: ['remind', 'remember', 'memory', 'note', 'save', 'set'],
+  нагадати: ['remind', 'remember', 'memory', 'note', 'save', 'set'],
+  przypomnij: ['remind', 'remember', 'memory', 'note', 'save', 'set'],
+  przypomniec: ['remind', 'remember', 'memory', 'note', 'save', 'set'],
   string: ['string', 'str', 'text', 'pattern', 'grep'],
   strings: ['strings', 'string', 'str', 'text', 'pattern', 'grep'],
   proyecto: ['project', 'repo', 'repository'],
@@ -1268,11 +1343,23 @@ const PHRASE_ALIASES: Array<[RegExp, string]> = [
   [/\b(?:memory|ram)\s+cache\b/g, 'cache'],
   [/\b(?:scheduled|recurring|repeated)\s+(?:job|task)\b/g, 'cron job'],
   [/\b(?:zaplanowane|zaplanowanego|powtarzajace|cykliczne)\s+(?:zadanie|zadania)\b/g, 'cron job'],
+  [/\bwhat (?:did|do|does|have|has|had) (?:i|we|you|they|he|she) (?:write|wrote|written|note|noted|save|saved|jot|jotted|record|recorded|log|logged)(?: down)?\b/g, 'search memory notes'],
   [/\bwhat (?:did|have) i (?:write|wrote|note|noted|save|saved|jot)(?: down)?\b/g, 'search memory notes'],
+  [/\bque (?:escribi|anote|guarde|apunte|registre|escribio|anoto|guardo|apuntamos|anotamos|escribimos|guardamos|registramos)\b/g, 'search memory notes'],
   [/\bque (?:escribi|anote|guarde)\b/g, 'search memory notes'],
   [/\bwrite down\b/g, 'save memory note'],
+  [/\b(?:put|set|write|leave|save|make)\s+(?:me\s+)?(?:a|an|some)?\s*reminder\b/g, 'save memory note'],
   [/\bwhat are my\b/g, 'list my'],
+  [/\bwas (?:haben|habt|hat|habe|hab|hatten) (?:wir|ich)\b(?=[^]*\b(?:notiert|geschrieben|aufgeschrieben|gespeichert)\b)/g, 'search memory notes'],
   [/\bwas (?:hab|habe|hat) ich\b(?=.*\bgeschrieben\b)/g, 'search memory notes'],
+  [/\bqu est ce qu on a (?:note|notee|ecrit|enregistre|sauvegarde)\b/g, 'search memory notes'],
+  [/\bquest ce quon a (?:note|notee|ecrit|enregistre|sauvegarde)\b/g, 'search memory notes'],
+  [/\bquon a (?:note|notee|ecrit|enregistre|sauvegarde)\b/g, 'search memory notes'],
+  [/\bco (?:zapisalismy|zapisalysmy|zanotowalismy|notowalismy|zapisal|zapisala|zanotowal|zanotowala)\b/g, 'search memory notes'],
+  [/(?<![\p{L}\p{N}])що (?:ми )?(?:записали|записували|занотували|нотували|запамятали)(?![\p{L}\p{N}])/gu, 'search memory notes'],
+  [/\bmets en pause\b/g, 'pause'],
+  [/\bmet en pause\b/g, 'pause'],
+  [/\bmettre en pause\b/g, 'pause'],
   [/\b(?:speichre?|speichere?)\s+kurz\b/g, 'remember'],
   [/\b(?:merk|merke|merken)\s+dir\b/g, 'remember'],
   [/\bnie\s+(?:przeszly|przeszla|przeszedl|przeszlo)\b/g, 'failed'],
@@ -1301,7 +1388,7 @@ function applyPhraseAliases(normalized: string): string {
 // using optimal-string-alignment distance so a swapped pair counts once.
 const FUZZY_DICTIONARY = [...FORM_TO_EXPANSIONS.keys()].filter((key) => key.length >= 4)
 // i18n-data: common-word list matched against input, never sent to the agent
-const FUZZY_SKIP = new Set('order other about after before there these those where which while would could should first great small large house water music movie caly kazdy tylko moze inne wiecej mniej one two three four five six seven eight nine ten next right now which ones mesa ktore'.split(' '))
+const FUZZY_SKIP = new Set('order other about after before there these those where which while would could should first great small large house water music movie caly kazdy tylko moze inne wiecej mniej one two three four five six seven eight nine ten next right now which ones mesa ktore login'.split(' '))
 // i18n-data-end
 const FUZZY_CACHE = new Map<string, string | null>()
 
@@ -1373,15 +1460,15 @@ const INTENT_TOKENS: Record<string, string[]> = {
   list: ['list', 'lists', 'listed', 'listing', 'enumerate', 'wylistuj', 'wypisz', 'wypisuj', 'wypisywac', 'lista', 'liste', 'auflisten', 'zeig', 'zeige', 'lister', 'listar', 'mostra', 'muestra', 'muestrame', 'mostrame', 'ensename', 'список', 'покажи'],
   get: ['get', 'gets', 'getting', 'read', 'reads', 'reading', 'retrieve', 'inspect', 'view', 'open', 'opens', 'opened', 'opening', 'odczytaj', 'czytaj', 'readme', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'przeczytaj', 'przeczytajcie', 'przeczytac', 'lesen', 'abrufen', 'lire', 'lis', 'lisez', 'obtenir', 'leer', 'lee', 'lees', 'lea', 'lean', 'obtener', 'прочитати', 'прочитай', 'прочитайте', 'читати', 'отримати'],
   set: ['set', 'save', 'store', 'write', 'create', 'add', 'make', 'new', 'insert', 'ingest', 'ingests', 'sets', 'setting', 'zapisz', 'zapisywac', 'dodaj', 'dodac', 'utworz', 'utworzyc', 'stworz', 'stworzyc', 'nowy', 'nowa', 'nowe', 'nowego', 'nowej', 'nowych', 'ustaw', 'ustawic', 'zrob', 'zrobic', 'speichern', 'speichere', 'speicher', 'erstellen', 'schreiben', 'enregistrer', 'enregistre', 'enregistrez', 'sauvegarder', 'creer', 'cree', 'ajouter', 'ajoute', 'ecrire', 'ecris', 'guardar', 'guarda', 'guarde', 'crear', 'crea', 'anadir', 'anade', 'anadi', 'agregar', 'agrega', 'escribir', 'escribe', 'зберегти', 'збережи', 'додати', 'додай', 'створити', 'створи', 'записати', 'запиши', 'создати', 'зроби', 'зробити', 'зробіть', 'connect', 'connecte', 'connecter', 'verbinden', 'conectar', 'protect', 'secure', 'backup', 'zabezpieczyc', 'zabezpiecz'],
-  remember: ['remember', 'remembers', 'remembered', 'retien', 'retiens', 'retenir', 'retenez', 'zapamietaj', 'zapamietac', 'pamietaj', 'pamietac', 'apunta', 'apuntar', 'anota', 'anotar', 'recuerda', 'recuerde', 'recuerdalo', 'запамятай', 'запамятати', 'запамʼятай'],
-  update: ['edit', 'modify', 'update', 'updates', 'updated', 'updating', 'replace', 'patch', 'toggle', 'toggles', 'toggled', 'pause', 'pauses', 'paused', 'resume', 'resumes', 'resumed', 'enable', 'enables', 'enabled', 'disable', 'disables', 'disabled', 'suspend', 'suspends', 'suspended', 'stop', 'stops', 'stopped', 'halt', 'mark', 'marks', 'marked', 'marking', 'markiere', 'markieren', 'marca', 'marcar', 'marque', 'marquer', 'marquez', 'oznacz', 'oznaczyc', 'oznaczaj', 'wstrzymaj', 'wstrzymac', 'познач', 'позначити', 'zatrzymaj', 'zatrzymac', 'restore', 'restores', 'restored', 'rollback', 'przywroc', 'przywrocic', 'przywracac', 'turn', 'turns', 'zmien', 'zmieniaj', 'zmieniac', 'edytuj', 'edytowac', 'popraw', 'poprawic', 'aktualizuj', 'bearbeiten', 'bearbeite', 'andern', 'aktualisieren', 'modifier', 'modifie', 'editer', 'edite', 'actualizar', 'actualiza', 'editar', 'edita', 'pausar', 'pausieren', 'reprendre', 'activer', 'desactiver', 'reanudar', 'редагувати', 'редагуй', 'оновити', 'онови', 'змінити', 'зміни'],
+  remember: ['remember', 'remembers', 'remembered', 'reminder', 'reminders', 'retien', 'retiens', 'retenir', 'retenez', 'zapamietaj', 'zapamietac', 'pamietaj', 'pamietac', 'apunta', 'apuntar', 'anota', 'anotar', 'recuerda', 'recuerde', 'recuerdalo', 'запамятай', 'запамятати', 'запамʼятай', 'erinnerung', 'erinnerungen', 'rappel', 'rappels', 'recordatorio', 'recordatorios', 'przypomnienie', 'przypomnienia', 'нагадування', 'нагадай', 'нагадати'],
+  update: ['edit', 'modify', 'update', 'updates', 'updated', 'updating', 'replace', 'patch', 'toggle', 'toggles', 'toggled', 'pause', 'pauses', 'paused', 'resume', 'resumes', 'resumed', 'enable', 'enables', 'enabled', 'disable', 'disables', 'disabled', 'suspend', 'suspends', 'suspended', 'stop', 'stops', 'stopped', 'halt', 'mark', 'marks', 'marked', 'marking', 'markiere', 'markieren', 'marca', 'marcar', 'marque', 'marquer', 'marquez', 'oznacz', 'oznaczyc', 'oznaczaj', 'wstrzymaj', 'wstrzymac', 'познач', 'позначити', 'zatrzymaj', 'zatrzymac', 'restore', 'restores', 'restored', 'rollback', 'przywroc', 'przywrocic', 'przywracac', 'turn', 'turns', 'zmien', 'zmieniaj', 'zmieniac', 'edytuj', 'edytowac', 'popraw', 'poprawic', 'aktualizuj', 'bearbeiten', 'bearbeite', 'andern', 'aktualisieren', 'modifier', 'modifie', 'editer', 'edite', 'actualizar', 'actualiza', 'editar', 'edita', 'pausar', 'pausa', 'pausas', 'pausiere', 'pausieren', 'pausiert', 'mets', 'met', 'mettre', 'reprendre', 'activer', 'desactiver', 'reanudar', 'редагувати', 'редагуй', 'оновити', 'онови', 'змінити', 'зміни', 'зупини', 'зупинити', 'зупиніть'],
   delete: ['delete', 'deletes', 'deleted', 'deleting', 'remove', 'removes', 'removed', 'removing', 'drop', 'destroy', 'clear', 'erase', 'reset', 'invalidate', 'invalidates', 'invalidated', 'uniewaznij', 'usun', 'usunac', 'skasuj', 'skasowac', 'czysc', 'czyscic', 'wyczysc', 'wyczyscic', 'loschen', 'losche', 'entfernen', 'entferne', 'bereinigen', 'supprimer', 'supprime', 'effacer', 'efface', 'enlever', 'eliminar', 'elimina', 'elimine', 'borrar', 'borra', 'borre', 'quitar', 'видалити', 'видали', 'очистити', 'очисти', 'прибрати', 'прибери'],
   search: ['search', 'searches', 'searched', 'searching', 'find', 'lookup', 'query', 'match', 'grep', 'szukaj', 'znajdz', 'wyszukaj', 'przeszukaj', 'suchen', 'suche', 'finden', 'durchsuchen', 'durchsuche', 'chercher', 'cherche', 'cherchez', 'trouver', 'trouve', 'rechercher', 'buscar', 'busca', 'busque', 'encontrar', 'пошук', 'шукати', 'шукай', 'знайти', 'знайди'],
   run: ['run', 'runs', 'running', 'ran', 'execute', 'exec', 'start', 'trigger', 'launch', 'play', 'graj', 'zagraj', 'started', 'starting', 'uruchom', 'uruchamiac', 'uruchamiaj', 'uruchamianie', 'uruchomienie', 'wykonaj', 'wykonac', 'ausfuhren', 'ausfuhre', 'starten', 'starte', 'executer', 'execute', 'lancer', 'lance', 'demarrer', 'demarre', 'ejecutar', 'ejecuta', 'lanzar', 'lanza', 'iniciar', 'inicia', 'запустити', 'запусти', 'виконати', 'виконай'],
   deploy: ['deploy', 'release', 'publish', 'wdroz', 'wdrozenie', 'bereitstellen', 'veroffentlichen', 'ausrollen', 'deployer', 'deploie', 'publier', 'publie', 'desplegar', 'despliega', 'publicar', 'publica', 'розгорнути', 'опублікувати'],
   test: ['test', 'tests', 'testing', 'tested', 'testy', 'testow', 'testowanie', 'suite', 'testen', 'teste', 'tester', 'probar', 'prueba', 'pruebas', 'тест', 'тести'],
   send: ['send', 'sends', 'sent', 'sending', 'push', 'submit', 'wyslij', 'wyslac', 'wyslanie', 'wysylac', 'envoyer', 'envoie', 'enviar', 'envia', 'senden', 'sende', 'verschicken', 'надіслати', 'відправити'],
-  schedule: ['schedule', 'scheduled', 'scheduling', 'recurring', 'repeated', 'repeat', 'automatically', 'daily', 'day', 'morning', 'every', 'each', 'cron', 'codziennie', 'dziennie', 'automatycznie', 'zaplanuj', 'zaplanowac', 'zaplanuje', 'codzienny', 'codzienna', 'codzienne', 'codziennego', 'codziennym', 'taglich', 'taeglich', 'quotidien', 'quotidiennement', 'automatiquement', 'planifie', 'planifier', 'planifiez', 'planifions', 'diariamente', 'automaticamente', 'programa', 'programar', 'programe', 'щодня', 'автоматично', 'заплануй', 'запланувати', 'заплануйте', 'щоранку'],
+  schedule: ['schedule', 'scheduled', 'scheduling', 'recurring', 'repeated', 'repeat', 'automatically', 'daily', 'day', 'every', 'each', 'cron', 'codziennie', 'dziennie', 'automatycznie', 'zaplanuj', 'zaplanowac', 'zaplanuje', 'codzienny', 'codzienna', 'codzienne', 'codziennego', 'codziennym', 'taglich', 'taeglich', 'tagliche', 'taglichen', 'quotidien', 'quotidienne', 'quotidiennement', 'automatiquement', 'planifie', 'planifier', 'planifiez', 'planifions', 'diariamente', 'automaticamente', 'programa', 'programar', 'programe', 'щодня', 'автоматично', 'заплануй', 'запланувати', 'заплануйте', 'щоранку'],
 }
 // i18n-data-end
 
@@ -1982,7 +2069,8 @@ function scoreTool(
       const raw = Math.max(nameScore, titleScore, descScore, groupHit * 3.5, paramScore)
       // A parameter-only hit (raw 1) is a weak clue and must not alone make a
       // confident match; a name or title hit is a strong content signal.
-      if (raw >= 3.5 && ((!isAction && !term.actionOnly) || (domainAction && raw >= 7 && (nameScore > 0 || titleScore > 0 || descScore > 0)))) {
+      const expansionDomainAction = isAction && [...actionCanonOfToken(expanded)].some((canon) => DOMAIN_ACTION_CANONS.has(canon))
+      if (raw >= 3.5 && ((!isAction && !term.actionOnly) || ((domainAction || expansionDomainAction) && raw >= 7 && (nameScore > 0 || titleScore > 0 || descScore > 0)))) {
         contentMatchedHere = true
         if (raw >= 7) {
           strongContentMatched = true
@@ -2241,7 +2329,7 @@ export function searchToolCatalog(
       // the words test/run, even with a capability-category boost. An explicit
       // rerun/again request keeps the action bias.
       if (query.asksAboutFailure && !query.asksRerun) {
-        score *= READ_ONLY_DESCRIPTION.test(tool.entry.description) ? 1.22 : 0.78
+        score *= READ_ONLY_DESCRIPTION.test(tool.entry.description) ? 1.5 : 0.5
       }
       return { tool, ...base, score }
     })

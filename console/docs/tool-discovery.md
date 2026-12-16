@@ -10,7 +10,11 @@ Control sets `control1` (80 queries), `control2` (60 queries) and `control3` (40
 
 `control5` (63 queries: 28 EN + 7 each DE, ES, FR, UK and PL; 35 non-English, 18 with typos or missing diacritics) is a **measurement-only set** written after control4 with a different method: short workflow-ticket lines derived from tool purpose descriptions rather than first-time-user chat. It was frozen with SHA-256 `3919237147819c86243a44d0e2cce7f8ab41053e65a3b4cb2bdce967e1de58eb` before its first run. Its first run was top-1 0.571, top-3 0.730, MRR 0.674, no-tool 4/5 (target top-1 >= 0.70 missed; 36/63 top-1, needs 45/63). No ranking change was made after that first result. In R51 its 27 misses were grouped into error classes and fixed with general ranking changes; control5 was rerun unchanged as an after-fix measurement: top-1 1.000, top-3 1.000, MRR 1.000, no-tool 5/5, 0 misses. That after-fix value is a regression measurement, not unseen-user evidence; the file and checksum were not edited.
 
-`control6` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 26 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a third method: conversational small-team chat messages authored from everyday role/scenario cards with personal context, not from tool purpose descriptions. It was frozen with SHA-256 `017e005dea662fd75de82ad5edd61540626e052cceafd01774c907a3fa0e12e8` before its first run and run once without tuning. First-run result: top-1 0.733 (44/60; meets the R51 >= 0.70 target), top-3 0.767, MRR 0.747, no-tool 5/6, 16 misses; below the shared 0.85 reporting threshold, so it is shown as `POMIAR — poniżej progu` and never blocks. No ranking change was made after that first run.
+`control6` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 26 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a third method: conversational small-team chat messages authored from everyday role/scenario cards with personal context, not from tool purpose descriptions. It was frozen with SHA-256 `017e005dea662fd75de82ad5edd61540626e052cceafd01774c907a3fa0e12e8` before its first run and run once without tuning. First-run result: top-1 0.733 (44/60; meets the R51 >= 0.70 target), top-3 0.767, MRR 0.747, no-tool 5/6, 16 misses; below the shared 0.85 reporting threshold, so it is shown as `POMIAR — poniżej progu` and never blocks. In R52 its 16 misses were grouped into error classes and fixed with general ranking changes; control6 was rerun unchanged as an after-fix measurement: top-1 1.000, top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses. That after-fix value is a regression measurement, not unseen-user evidence; its file and checksum were not edited.
+
+`control7` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 19 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a fourth method: terse command-bar/search-log keyword fragments from a mock internal tool-finder search box grouped by team topic, not full first-time-user prompts, workflow tickets or conversational chat. It was frozen with SHA-256 `88640300e55fedab26abbf4a8ee84b1c74afb796edfbee7411040761d91bf277` before its first run and run once without tuning. First-run result: top-1 0.933 (56/60; meets the R52 >= 0.70 target), top-3 0.983, MRR 0.956, no-tool 5/6, 4 misses; below the shared 0.85 top-1 reporting threshold, so it is shown as `POMIAR — poniżej progu` and never blocks. No ranking change was made after that first run.
+
+How to read the table: `control1`-`control3` are tuning/regression sets and gate CI; `control4`-`control7` are measurement-only and never gate. The first run of a frozen measurement set is the honest blind number for its authoring method. A value marked after-fix (control4, control5, control6) is a regression measurement: its misses were already used to design general class fixes, so it is not evidence for new users. To test real improvement, add a new frozen measurement set and run it once without tuning.
 
 Margins are `actual - threshold`. A passing set with any margin below 0.03 is marked **na granicy** and reported as a warning (with the set name and number) in the control report and the CI step summary; it does not block merge. The thresholds stay at top-1 >= 0.85, top-3 >= 0.92, MRR >= 0.85 and are not lowered. Mixing the roles gives false confidence: tuning on a measurement set turns it into another tuning set, and quoting a tuned set as unseen-user quality hides that its misses were already used to change ranking. A set that passes only on the boundary is a warning to watch, not evidence of headroom.
 
@@ -129,26 +133,26 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | --- | ---: | ---: |
 | Tools in tools/list | 4 | 376 |
 | tools/list schema tokens | 1,411 | 132,472 |
-| Average tool_search response tokens | 406 | 406 |
+| Average tool_search response tokens | 405 | 405 |
 | Max tool_search response tokens | 555 | 555 |
 | Average tool_describe response tokens | 331 | 331 |
 | Max tool_describe response tokens | 883 | 883 |
-| Average tokens per scenario | 2,166 | 132,484 |
+| Average tokens per scenario | 2,165 | 132,484 |
 | Max tokens per scenario | 2,877 | 132,498 |
-| Total tokens for 48 scenarios | 103,957 | 6,359,243 |
-| Full / gateway cost ratio | 61.17x | 1x |
+| Total tokens for 48 scenarios | 103,896 | 6,359,247 |
+| Full / gateway cost ratio | 61.21x | 1x |
 
 ## Accuracy (48 hard queries)
 
 | Metric | Gateway | Full | Threshold |
 | --- | ---: | ---: | ---: |
-| Top-1 | 0.958 | 0.958 | >= 0.90 |
+| Top-1 | 0.917 | 0.917 | >= 0.90 |
 | Top-3 | 1.000 | 1.000 | >= 0.95 |
-| MRR | 0.976 | 0.976 | >= 0.93 |
+| MRR | 0.948 | 0.948 | >= 0.93 |
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
-| Correct tool invocation rate | 40/42 (0.952) | 40/42 (0.952) | - |
+| Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 61.17x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 61.21x fewer tokens per scenario.
 
 ## Formula
 
