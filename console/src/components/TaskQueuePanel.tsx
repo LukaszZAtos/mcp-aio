@@ -5,6 +5,8 @@ import { apiRequest, formatTimestamp } from '../lib/api'
 import { __t } from '../lib/i18n'
 import type { TaskJobView, TaskListResponse } from '../types'
 
+const FILTERS = ['all', 'active', 'working', 'input_required', 'completed', 'cancelled', 'failed', 'expired'] as const
+
 const STATUS_CLASS: Record<TaskJobView['status'], string> = {
   working: 'border-accent/40 bg-accent/10 text-accent',
   input_required: 'border-warn/40 bg-warn/10 text-warn',
@@ -33,12 +35,13 @@ function age(task: TaskJobView): string {
  * through `tasks/get` and `tasks/cancel`, so both views always agree.
  */
 export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
-  const [data, setData] = useState<TaskListResponse | null>(null)
+  const [result, setResult] = useState<{ path: string, data: TaskListResponse } | null>(null)
+  const [cancelError, setCancelError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const [offset, setOffset] = useState(0)
-  const [filter, setFilter] = useState<'all' | 'active' | 'expired' | 'input_required' | 'failed'>('all')
+  const [filter, setFilter] = useState<typeof FILTERS[number]>('all')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
 
@@ -51,6 +54,8 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
     }, 250)
     return () => clearTimeout(timer)
   }, [search, query])
+  const path = `/api/tasks?jobFilter=${filter}&jobOffset=${offset}&jobQuery=${encodeURIComponent(query)}`
+  const data = result?.path === path ? result.data : null
   const [revision, setRevision] = useState(0)
   const refresh = () => setRevision(value => value + 1)
 
@@ -59,13 +64,13 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
     let timer: ReturnType<typeof setTimeout>
     const load = async () => {
       try {
-        const response = await apiRequest<TaskListResponse>(`/api/tasks?jobFilter=${filter}&jobOffset=${offset}&jobQuery=${encodeURIComponent(query)}`)
+        const response = await apiRequest<TaskListResponse>(path)
         if (stopped) return
         if (offset > 0 && !response.taskJobs.length) {
           setOffset(0)
           return
         }
-        setData(response)
+        setResult({ path, data: response })
         setError(null)
       } catch (err) {
         if (!stopped) setError(err instanceof Error ? err.message : String(err))
@@ -78,15 +83,16 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
       stopped = true
       clearTimeout(timer)
     }
-  }, [filter, offset, query, refreshSignal, revision])
+  }, [path, offset, refreshSignal, revision])
 
   const cancel = async (taskId: string): Promise<void> => {
+    setCancelError(null)
     setBusyId(taskId)
     try {
       await apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/cancel`, { method: 'POST' })
       refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setCancelError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusyId(null)
     }
@@ -125,12 +131,11 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
           placeholder={`${__t('szukaj-43ywun')} · ${__t('tasks.tool')} / ID`}
           onChange={event => setSearch(event.target.value)}
           className="min-w-0 w-full sm:w-52 rounded-md border border-line bg-surface px-2 py-1 text-ink focus:border-accent" />
-        {(['all', 'active', 'input_required', 'failed', 'expired'] as const).map(key => (
+        {FILTERS.map(key => (
           <button key={key} type="button" aria-pressed={filter === key}
             className="rounded-md border border-line px-2 py-1 text-muted-ink aria-pressed:bg-accent/10 aria-pressed:text-accent"
             onClick={() => {
               if (filter === key) return
-              setData(null)
               setFilter(key)
               setOffset(0)
             }}>
@@ -149,6 +154,12 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
         )}
       </div>
 
+      {cancelError && (
+        <div role="alert" className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
+          {__t('tasks.cancelFailed')} {cancelError}
+        </div>
+      )}
+
       {error && (
         <div className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
           {__t('tasks.loadFailed')}: {error}
@@ -164,7 +175,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
       {tasks.length === 0 ? (
         data && !skipped && !error &&
         <p className="rounded-md border border-dashed border-line px-3 py-6 text-center text-xs text-muted-ink">
-          {__t('tasks.empty')}
+          {filter !== 'all' || query ? __t('tasks.noMatches') : __t('tasks.empty')}
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -214,7 +225,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
                     {!task.expired && ACTIVE.has(task.status) && (
                       <button
                         type="button"
-                        disabled={busyId === task.taskId}
+                        disabled={busyId !== null}
                         onClick={() => void cancel(task.taskId)}
                         className="inline-flex items-center gap-1 rounded-md border border-line bg-raised px-2 py-1 text-micro font-medium text-ink transition-colors hover:border-danger/60 hover:text-danger disabled:opacity-50 cursor-pointer"
                       >

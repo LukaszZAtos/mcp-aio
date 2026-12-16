@@ -348,6 +348,8 @@ export const de: Record<keyof typeof pl, string> = {
   'tasks.active': 'aktiv',
   'tasks.refresh': 'Aktualisieren',
   'tasks.skipped': 'Wegen Lese- oder Formatfehlern übersprungene Aufgabeneinträge',
+  'tasks.noMatches': 'Keine passenden Aufgaben.',
+  'tasks.cancelFailed': 'Die Aufgabe konnte nicht abgebrochen werden.',
   'tasks.empty': 'Noch keine Aufgaben. Eine Aufgabe erscheint, wenn ein Client mit der Tasks-Erweiterung ein langes Werkzeug startet.',
   'tasks.loadFailed': 'Aufgaben konnten nicht geladen werden',
   'tasks.tool': 'Werkzeug',

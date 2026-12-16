@@ -348,6 +348,8 @@ export const uk: Record<keyof typeof pl, string> = {
   'tasks.active': 'активні',
   'tasks.refresh': 'Оновити',
   'tasks.skipped': 'Записи завдань, пропущені через помилки читання або формату',
+  'tasks.noMatches': 'Немає завдань за цими критеріями.',
+  'tasks.cancelFailed': 'Не вдалося скасувати завдання.',
   'tasks.empty': 'Завдань ще немає. Завдання з’являється, коли клієнт із розширенням Tasks запускає довгий інструмент.',
   'tasks.loadFailed': 'Не вдалося завантажити завдання',
   'tasks.tool': 'Інструмент',

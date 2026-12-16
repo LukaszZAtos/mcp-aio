@@ -348,6 +348,8 @@ export const es: Record<keyof typeof pl, string> = {
   'tasks.active': 'activas',
   'tasks.refresh': 'Actualizar',
   'tasks.skipped': 'Tareas omitidas por errores de lectura o formato',
+  'tasks.noMatches': 'Ninguna tarea coincide con los criterios.',
+  'tasks.cancelFailed': 'No se pudo cancelar la tarea.',
   'tasks.empty': 'Aún no hay tareas. Una tarea aparece cuando un cliente con la extensión de Tasks inicia una herramienta larga.',
   'tasks.loadFailed': 'No se pudieron cargar las tareas',
   'tasks.tool': 'Herramienta',
