@@ -60,27 +60,46 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
   const refresh = () => setRevision(value => value + 1)
 
   useEffect(() => {
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (document.hidden) return
     let stopped = false
+    let controller: AbortController | undefined
+    let delay = 3_000
     let timer: ReturnType<typeof setTimeout>
     const load = async () => {
+      const request = new AbortController()
+      controller = request
+      const deadline = setTimeout(() => request.abort(new DOMException('Request timed out', 'TimeoutError')), 15_000)
       try {
-        const response = await apiRequest<TaskListResponse>(path)
+        const response = await apiRequest<TaskListResponse>(path, { signal: request.signal })
         if (stopped) return
         if (offset > 0 && !response.taskJobs.length) {
           setOffset(0)
           return
         }
+        delay = 3_000
         setResult({ path, data: response })
         setError(null)
       } catch (err) {
+        delay = Math.min(delay * 2, 30_000)
         if (!stopped) setError(err instanceof Error ? err.message : String(err))
       } finally {
-        if (!stopped) timer = setTimeout(load, 3_000)
+        clearTimeout(deadline)
+        if (!stopped) timer = setTimeout(load, delay)
       }
     }
     void load()
     return () => {
       stopped = true
+      controller?.abort()
       clearTimeout(timer)
     }
   }, [path, offset, refreshSignal, revision])
@@ -225,7 +244,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
                     {!task.expired && ACTIVE.has(task.status) && (
                       <button
                         type="button"
-                        disabled={busyId !== null}
+                        disabled={busyId !== null || error !== null}
                         onClick={() => void cancel(task.taskId)}
                         className="inline-flex items-center gap-1 rounded-md border border-line bg-raised px-2 py-1 text-micro font-medium text-ink transition-colors hover:border-danger/60 hover:text-danger disabled:opacity-50 cursor-pointer"
                       >

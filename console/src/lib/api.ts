@@ -30,6 +30,7 @@ export async function apiRequest<T>(
   options?: {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
     body?: unknown
+    signal?: AbortSignal
     skipAuth?: boolean
   },
 ): Promise<T> {
@@ -67,6 +68,7 @@ export async function apiRequest<T>(
   }
 
   const response = await fetch(path, {
+    signal: options?.signal,
     method,
     headers,
     ...(serializedBody !== undefined ? { body: serializedBody } : {}),

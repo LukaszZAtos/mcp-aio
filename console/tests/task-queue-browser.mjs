@@ -23,6 +23,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage()
   const pending = Promise.withResolvers()
+  await page.clock.install()
   await page.route('http://localhost/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
@@ -40,6 +41,25 @@ try {
   await page.evaluate(() => localStorage.setItem('console.lang', 'en'))
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
   await page.getByText('all-job').waitFor()
+  // Simulate visibility changes without depending on headless window focus.
+  const visibility = hidden => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+  await page.evaluate(() => {
+    const fetch = window.fetch
+    window.queueReads = 0
+    window.fetch = (...args) => {
+      if (String(args[0]).startsWith('/api/tasks?')) window.queueReads++
+      return fetch(...args)
+    }
+  })
+  await visibility(true)
+  await page.clock.fastForward(10_000)
+  assert.equal(await page.evaluate(() => window.queueReads), 0)
+  const resumed = page.waitForResponse(/jobFilter=all/)
+  await visibility(false)
+  await resumed
   for (const name of ['completed', 'cancelled', 'working']) {
     await page.getByRole('button', { name, exact: true }).click()
     await page.getByText(name + '-job').waitFor()
@@ -51,7 +71,10 @@ try {
   await page.getByRole('searchbox').fill('slow')
   await request
   assert.equal(await page.locator('tbody button').count(), 0)
+  await page.clock.fastForward(16_000)
+  await page.getByText(/Could not load the tasks/).waitFor()
   pending.resolve()
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await page.getByText('No tasks match these criteria.').waitFor()
   console.log('Task queue browser checks passed')
 } finally {
