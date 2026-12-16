@@ -543,7 +543,7 @@ export const lazyEs: LazyCopy = {
       },
       newViewDescriptions: {
         quality: 'Primeras ejecuciones en conjuntos congelados, el gráfico de precisión y los conjuntos de ajuste en una vista.',
-        learning: 'La simulación 20 % → 90 %, antes y después por conjunto y datos en vivo del servidor.',
+        learning: 'La simulación 20 % → 90 %, antes y después por conjunto y datos en vivo del servidor con sugerencia del siguiente recurso y llamadas fallidas.',
         search: 'Una consulta en lenguaje natural, resultados puntuados y los motivos de cada resultado desde la consola local.',
       },
       routeAlt: {

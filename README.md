@@ -72,13 +72,15 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `deviceScaleFactor: 2` in all six console languages (`pl`, `en`, `de`, `es`,
   `fr`, `uk`), plus the three new console views (`quality`, `learning` and
   `search`) in the default phosphor theme and all six languages: 162 captures
-  and 324 WebP files at 640 and 1280. The learning captures use a small
-  temporary `usage-learning.json` seed so the live section is visible. The
-  search captures fill the query field with a localized example and wait for
-  real scored hits from the live catalog. Each shot checks
+  and 324 WebP files at 640 and 1280. The learning captures use a temporary
+  `usage-learning.json` seed with transitions, hint statistics and failure
+  counters, and scroll to the live server section so the R70 next-tool hint and
+  R74 failed-calls sections are visible in the 1440×900 viewport. The search
+  captures fill the query field with a localized example and wait for real
+  scored hits from the live catalog. Each shot checks
   that the rendered console really uses that language: the `html lang`, the
-  localized navigation, route heading and table headers must match the console
-  locale catalogue. A missing language catalogue, a missing translation or a
+  localized navigation, route heading, table headers and live section headings
+  must match the console locale catalogue. A missing language catalogue, a missing translation or a
   failed shot stops the script with a non-zero exit before anything is written,
   with no fallback to Polish. The script writes content-addressed files to
   `public/images/gallery/<sha256-prefix>/<lang>-<theme>-<route>-<width>.webp`,

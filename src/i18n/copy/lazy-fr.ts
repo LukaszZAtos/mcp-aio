@@ -540,7 +540,7 @@ export const lazyFr: LazyCopy = {
       },
       newViewDescriptions: {
         quality: 'Premières exécutions sur des jeux figés, le graphique de précision et les jeux de réglage dans une seule vue.',
-        learning: 'La simulation 20 % → 90 %, avant/après par jeu et données en direct du serveur.',
+        learning: 'La simulation 20 % → 90 %, avant/après par jeu et données en direct du serveur avec suggestion du prochain outil et appels échoués.',
         search: 'Une requête en langage naturel, des résultats notés et les raisons de chaque résultat depuis la console locale.',
       },
       routeAlt: {

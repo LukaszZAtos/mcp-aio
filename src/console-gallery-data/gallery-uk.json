@@ -1,6 +1,6 @@
 {
   "generatedBy": "scripts/capture-console-gallery.mjs",
-  "capturedAt": "2026-12-16T23:09:23.075Z",
+  "capturedAt": "2026-12-16T23:42:57.847Z",
   "version": "0.1.72",
   "lang": "uk",
   "viewport": {
@@ -42,29 +42,29 @@
         640,
         1280
       ],
-      "folder": "fb2ba93953ac",
+      "folder": "3e58c6ac9734",
       "files": {
-        "640": "/images/gallery/fb2ba93953ac/uk-phosphor-overview-640.webp",
-        "1280": "/images/gallery/fb2ba93953ac/uk-phosphor-overview-1280.webp"
+        "640": "/images/gallery/3e58c6ac9734/uk-phosphor-overview-640.webp",
+        "1280": "/images/gallery/3e58c6ac9734/uk-phosphor-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-phosphor-overview-640.webp",
-          "bytes": 23914,
-          "sha256": "76eb9c7e1e9aa99b0416ded35ff26ca2b0b82b57326498b62c1a7fc05a911e11",
+          "bytes": 23962,
+          "sha256": "53583b6b240ef7a442cc4958e7d858371e316da68b3f0496d83ceda2036fb246",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-phosphor-overview-1280.webp",
-          "bytes": 87118,
-          "sha256": "d60405778d3337b3abfc368656bcdbc3e0a5f17535943fedc21fd5a103b0db7f",
+          "bytes": 87116,
+          "sha256": "502238fcf98eece6849a812e847dd8ce21042cef73ffd497a19e82616843e512",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "fb2ba93953ac395adf530312bc0492cc1d5fdf5838fe13d6bc0bfb4fdd654233",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "3e58c6ac973437b868bb627805991538874803f93b6bc5abaa20ad37ef6541b8",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Інструменти MCP за групами",
       "alt": "Знімок консолі MCP-AIO у темі Ретро-термінал: вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP. Версія 0.1.72, мова знімка UK."
     },
@@ -80,29 +80,29 @@
         640,
         1280
       ],
-      "folder": "117a0c1f3db6",
+      "folder": "83e33e5ef5a5",
       "files": {
-        "640": "/images/gallery/117a0c1f3db6/uk-phosphor-costs-640.webp",
-        "1280": "/images/gallery/117a0c1f3db6/uk-phosphor-costs-1280.webp"
+        "640": "/images/gallery/83e33e5ef5a5/uk-phosphor-costs-640.webp",
+        "1280": "/images/gallery/83e33e5ef5a5/uk-phosphor-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-phosphor-costs-640.webp",
-          "bytes": 13638,
-          "sha256": "59ff292df8a5f77006793aeda96dc2ded693f43c073fcbf41dd8d4e5f6f60c31",
+          "bytes": 13582,
+          "sha256": "ed50c46091f65bf887611b178aa04822385bf54d44eab120840913fdf31215f2",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-phosphor-costs-1280.webp",
-          "bytes": 46256,
-          "sha256": "45cbf1d49fce3c68934142e860cb96dbbafb832e3871a507dea6aabe6631100e",
+          "bytes": 46006,
+          "sha256": "4482dad8d6f963fc9bc8491cbe51f6bc801181f4f50f7b71a169ac3abe1d45a8",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "117a0c1f3db6dfa737741b6d741f44bb4e7cffe51cdb9751165127aa00beef31",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "83e33e5ef5a5935e1905f13fab688725882601712840dedc0b0ef1d084a1383b",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Витрати токенів",
       "alt": "Знімок консолі MCP-AIO у темі Ретро-термінал: вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем. Версія 0.1.72, мова знімка UK."
     },
@@ -118,29 +118,29 @@
         640,
         1280
       ],
-      "folder": "36dfec0e75b6",
+      "folder": "fc2642d0f28d",
       "files": {
-        "640": "/images/gallery/36dfec0e75b6/uk-phosphor-audit-640.webp",
-        "1280": "/images/gallery/36dfec0e75b6/uk-phosphor-audit-1280.webp"
+        "640": "/images/gallery/fc2642d0f28d/uk-phosphor-audit-640.webp",
+        "1280": "/images/gallery/fc2642d0f28d/uk-phosphor-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-phosphor-audit-640.webp",
-          "bytes": 11282,
-          "sha256": "cab8234894696fd257604ae54425f14ec0e96c8a7238cd58cba5efe4c0519504",
+          "bytes": 11308,
+          "sha256": "965c788728b2e803f849672b833bdde7f8df8fff1782cc0cc140821e0e19ff70",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-phosphor-audit-1280.webp",
-          "bytes": 39144,
-          "sha256": "07935d3ce0dc716f404aba19b0f24339741dafe8729306627dac0899771d679a",
+          "bytes": 39116,
+          "sha256": "be147ea69dfe602827be820dee82e6f9a768aad11f81f17e4b24109a595f3898",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "36dfec0e75b6e3d275d1aecd8ede6f79c1ef350d23245ff99774690cd7b27c0b",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "fc2642d0f28df0f799cacee08b5ff0cfac3aa0e01e1f36aaefce3c2c2e891d36",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Журнал аудиту",
       "alt": "Знімок консолі MCP-AIO у темі Ретро-термінал: вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом. Версія 0.1.72, мова знімка UK."
     },
@@ -156,29 +156,29 @@
         640,
         1280
       ],
-      "folder": "6317784d56c2",
+      "folder": "d9bbc64b1881",
       "files": {
-        "640": "/images/gallery/6317784d56c2/uk-paper-overview-640.webp",
-        "1280": "/images/gallery/6317784d56c2/uk-paper-overview-1280.webp"
+        "640": "/images/gallery/d9bbc64b1881/uk-paper-overview-640.webp",
+        "1280": "/images/gallery/d9bbc64b1881/uk-paper-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-paper-overview-640.webp",
-          "bytes": 22148,
-          "sha256": "c9eb19048ffaaac8de832c9690d11f07615e34a2637ef28510d8b02b4a7f3694",
+          "bytes": 22142,
+          "sha256": "148269aac1490e369ac4123bf6211c23ed4777a77e35f9fe31bc8b99e64aca83",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-paper-overview-1280.webp",
-          "bytes": 72234,
-          "sha256": "8d614e2c65d5ca69910cf8fcec1a499d90f4a75e2ce283b1a67e8c440a4bfa9a",
+          "bytes": 72014,
+          "sha256": "5052d1577b9bbbafbdb0abdd4ebb92b4d9d067b160850e3e6c93119899b0f49e",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "6317784d56c24b512d2cf02a67c43fffebe038d6e8957285391139e7ec2656f8",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "d9bbc64b18815d59af91021fe7d5072cca2f842e6ec17e84ff0b1d51ad18a775",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Інструменти MCP за групами",
       "alt": "Знімок консолі MCP-AIO у темі Папір: вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP. Версія 0.1.72, мова знімка UK."
     },
@@ -194,29 +194,29 @@
         640,
         1280
       ],
-      "folder": "d3de85c08bb8",
+      "folder": "8a43a483109a",
       "files": {
-        "640": "/images/gallery/d3de85c08bb8/uk-paper-costs-640.webp",
-        "1280": "/images/gallery/d3de85c08bb8/uk-paper-costs-1280.webp"
+        "640": "/images/gallery/8a43a483109a/uk-paper-costs-640.webp",
+        "1280": "/images/gallery/8a43a483109a/uk-paper-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-paper-costs-640.webp",
-          "bytes": 11502,
-          "sha256": "6052749d91617c6fe65d83b0d44a2ad87c2149394e3ce18d13742fa0cedb1b97",
+          "bytes": 11764,
+          "sha256": "a27c1cef6ae8469b9ae22219fd398bb300c1bbbef8c5ef1fe7f8be6f1ae73def",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-paper-costs-1280.webp",
-          "bytes": 35922,
-          "sha256": "54d87cebb2ce90e8bf1fcb2656aa72c82e7fc7a68f4d952c4216fdeff019703b",
+          "bytes": 36324,
+          "sha256": "d5014be6b3537a939973201ec3c300899befb7bece6752a877059e89e77cb85f",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "d3de85c08bb86dce0080330936382ad65bf73cceecd228f64bf1dadbc049becd",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "8a43a483109a231959b1c76b45d05f317dfdac2b5ab2923e57e8f9b16e6a4520",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Витрати токенів",
       "alt": "Знімок консолі MCP-AIO у темі Папір: вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем. Версія 0.1.72, мова знімка UK."
     },
@@ -232,29 +232,29 @@
         640,
         1280
       ],
-      "folder": "ca05af00d107",
+      "folder": "80c16403977c",
       "files": {
-        "640": "/images/gallery/ca05af00d107/uk-paper-audit-640.webp",
-        "1280": "/images/gallery/ca05af00d107/uk-paper-audit-1280.webp"
+        "640": "/images/gallery/80c16403977c/uk-paper-audit-640.webp",
+        "1280": "/images/gallery/80c16403977c/uk-paper-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-paper-audit-640.webp",
-          "bytes": 9842,
-          "sha256": "f907237d6578a2aa8f8a5d01467802052a1667b8355403406d8483fcbde322a8",
+          "bytes": 9946,
+          "sha256": "977d7914e954f1c3737f3475a21839bba543025d1dce2f3eaeb6b30150bc6ba5",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-paper-audit-1280.webp",
-          "bytes": 31306,
-          "sha256": "05fa1b8896d4ab9bd32919d8df08c703c4a30fbe9177702e92a27380210d19a7",
+          "bytes": 31668,
+          "sha256": "d427b134adb27a7c89030699964229a651c11863a5807f6e77e72c9dda920b91",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "ca05af00d107df7bc36d18219e08bc50c5f7ed3f5a9e8c1744ca9b61f5568bad",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "80c16403977c0b679f9c2aca57edb0a91c14b40e348be79ef0b3ed722fb66e67",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Журнал аудиту",
       "alt": "Знімок консолі MCP-AIO у темі Папір: вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом. Версія 0.1.72, мова знімка UK."
     },
@@ -270,29 +270,29 @@
         640,
         1280
       ],
-      "folder": "f6e94d2bd4e1",
+      "folder": "86bd91fcb1f0",
       "files": {
-        "640": "/images/gallery/f6e94d2bd4e1/uk-graphite-overview-640.webp",
-        "1280": "/images/gallery/f6e94d2bd4e1/uk-graphite-overview-1280.webp"
+        "640": "/images/gallery/86bd91fcb1f0/uk-graphite-overview-640.webp",
+        "1280": "/images/gallery/86bd91fcb1f0/uk-graphite-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-graphite-overview-640.webp",
-          "bytes": 20778,
-          "sha256": "e95a44d4195fc7d197faed1817b12136452d34e4ded12f9ce78bd2b9f21ea932",
+          "bytes": 20742,
+          "sha256": "ed46be2f3bfafd83b82e1fda5e8b475557a438f48b5f90ed6acd843e067c8908",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-graphite-overview-1280.webp",
-          "bytes": 69788,
-          "sha256": "468d3cca7cacec55f20b42bf9d2601ce240ac193070d1e5bac3db2d7accd272c",
+          "bytes": 69778,
+          "sha256": "37999ca991ac67d5569375cb966fb6fed775013db0458262149cdea2f518cbdb",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "f6e94d2bd4e15e73efcf2e3bafeb509ef08a1fe0aa9272376210093cd3ff2d9d",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "86bd91fcb1f095ba094dc1fabb0af2646022cabc81cf51e9ac7da1fcef64c075",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Інструменти MCP за групами",
       "alt": "Знімок консолі MCP-AIO у темі Графіт: вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP. Версія 0.1.72, мова знімка UK."
     },
@@ -308,29 +308,29 @@
         640,
         1280
       ],
-      "folder": "4e27ba0bbe79",
+      "folder": "dbbf00baf348",
       "files": {
-        "640": "/images/gallery/4e27ba0bbe79/uk-graphite-costs-640.webp",
-        "1280": "/images/gallery/4e27ba0bbe79/uk-graphite-costs-1280.webp"
+        "640": "/images/gallery/dbbf00baf348/uk-graphite-costs-640.webp",
+        "1280": "/images/gallery/dbbf00baf348/uk-graphite-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-graphite-costs-640.webp",
-          "bytes": 11416,
-          "sha256": "d73c5ab1b526305f23743975c2a61ac122ad4c223d27845fd934c4b5b968d8be",
+          "bytes": 11408,
+          "sha256": "58d07dc214066423a2ffa674e557c318cbd8fd417c49b200c4ac6cd0bcee20ff",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-graphite-costs-1280.webp",
-          "bytes": 36048,
-          "sha256": "0fd854097be3e6bc2fdb26fe29426821e2f937dc60697fe99da59aa57c249a20",
+          "bytes": 35980,
+          "sha256": "5dac71fc48432e852f239c74b31644395c4227d4132d60e2ac34314757c21345",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "4e27ba0bbe79d234ae3b4ec0c933e126202a4454611ccc9acc633030db2057b4",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "dbbf00baf348a6ab082033ad0f639a6099e0bc171e9137c70db8ac7959ec0948",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Витрати токенів",
       "alt": "Знімок консолі MCP-AIO у темі Графіт: вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем. Версія 0.1.72, мова знімка UK."
     },
@@ -346,29 +346,29 @@
         640,
         1280
       ],
-      "folder": "399c32591a5c",
+      "folder": "646eaec27d56",
       "files": {
-        "640": "/images/gallery/399c32591a5c/uk-graphite-audit-640.webp",
-        "1280": "/images/gallery/399c32591a5c/uk-graphite-audit-1280.webp"
+        "640": "/images/gallery/646eaec27d56/uk-graphite-audit-640.webp",
+        "1280": "/images/gallery/646eaec27d56/uk-graphite-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-graphite-audit-640.webp",
-          "bytes": 9966,
-          "sha256": "97174c92c844ebf4d342277931411c093b3d7f2cd2c75f1d05d8eb6417e3479d",
+          "bytes": 9870,
+          "sha256": "9c845f00f84f0abda791d7f6d448274c89412155bbdd29f838d957631ea6906b",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-graphite-audit-1280.webp",
-          "bytes": 31186,
-          "sha256": "2fa4ac2aeaaeba42792aa642eea4002411885e493027be52307e4c8386821557",
+          "bytes": 31108,
+          "sha256": "567bf7a8571d9f6489832b8fe59e747dc29fc47dfbaa70f4d0cf20bcc29ab350",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "399c32591a5c598b8ede2baf045912f8a170bd55f50952530221dd591f237beb",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "646eaec27d5638a4577d470deb078c793e6cfa1f30d78e14db90d1740c743904",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Журнал аудиту",
       "alt": "Знімок консолі MCP-AIO у темі Графіт: вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом. Версія 0.1.72, мова знімка UK."
     },
@@ -384,29 +384,29 @@
         640,
         1280
       ],
-      "folder": "39bdf9a0e195",
+      "folder": "a97726e0805e",
       "files": {
-        "640": "/images/gallery/39bdf9a0e195/uk-sand-overview-640.webp",
-        "1280": "/images/gallery/39bdf9a0e195/uk-sand-overview-1280.webp"
+        "640": "/images/gallery/a97726e0805e/uk-sand-overview-640.webp",
+        "1280": "/images/gallery/a97726e0805e/uk-sand-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-sand-overview-640.webp",
-          "bytes": 21350,
-          "sha256": "e63ef91611bbff3f2ad3310747f4bf8f39c65773a5b60f062fabcdfe7ab36c71",
+          "bytes": 21300,
+          "sha256": "ab0de84daf33b70cdd9762dca0e2854d6b4703abab9b18425881335ecb2843a3",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-sand-overview-1280.webp",
-          "bytes": 69220,
-          "sha256": "a50dcefaded44c7436d00e32d99755498b08eeea575c98e954e063d13f9a24ba",
+          "bytes": 69208,
+          "sha256": "144bdc641960e5a095b77e35ff3af151903a8be6af90626f2b00b2a7d639cfc7",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "39bdf9a0e195be738558d9d8b6cd5e6856f26affef1df23dde9c94ae01b55ccf",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "a97726e0805ebb9b588219452fb0e83e86fe05e92563c5c36082db3e0603ef48",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Інструменти MCP за групами",
       "alt": "Знімок консолі MCP-AIO у темі Пісок: вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP. Версія 0.1.72, мова знімка UK."
     },
@@ -422,29 +422,29 @@
         640,
         1280
       ],
-      "folder": "135d8b01ead1",
+      "folder": "a2ed40ba1b15",
       "files": {
-        "640": "/images/gallery/135d8b01ead1/uk-sand-costs-640.webp",
-        "1280": "/images/gallery/135d8b01ead1/uk-sand-costs-1280.webp"
+        "640": "/images/gallery/a2ed40ba1b15/uk-sand-costs-640.webp",
+        "1280": "/images/gallery/a2ed40ba1b15/uk-sand-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-sand-costs-640.webp",
-          "bytes": 11120,
-          "sha256": "03ce1b807fd9cab01f70215bc2c2372863c46476f6dcfacb43bc0f2993eee45d",
+          "bytes": 11042,
+          "sha256": "76c02dadc1908b051e367f2d97e9331e36414a755fe63e670ea8fc674e6f5e38",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-sand-costs-1280.webp",
-          "bytes": 34884,
-          "sha256": "62185e8effb8b9434347d0523f0ad7da228e0ac8a69920022c73d28b8e8ffcf6",
+          "bytes": 34640,
+          "sha256": "97742f3e09e6bda6cbdc9bc8085f90c47e1c5e15f1b0c46c3d643d383366e8e8",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "135d8b01ead1e150e59bd0901e55aa811cd44100e1a93d7ce27ed5bd9cb4c23d",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "a2ed40ba1b157c519294bb49639586438836f76475887d7f0f1139e1871e5452",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Витрати токенів",
       "alt": "Знімок консолі MCP-AIO у темі Пісок: вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем. Версія 0.1.72, мова знімка UK."
     },
@@ -460,29 +460,29 @@
         640,
         1280
       ],
-      "folder": "3b22645c061e",
+      "folder": "3833dbc35997",
       "files": {
-        "640": "/images/gallery/3b22645c061e/uk-sand-audit-640.webp",
-        "1280": "/images/gallery/3b22645c061e/uk-sand-audit-1280.webp"
+        "640": "/images/gallery/3833dbc35997/uk-sand-audit-640.webp",
+        "1280": "/images/gallery/3833dbc35997/uk-sand-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-sand-audit-640.webp",
-          "bytes": 9340,
-          "sha256": "b2da008a3355b7b1d6b58fef10e7b5e032b5c4f163ed0797249ef57871f79352",
+          "bytes": 9306,
+          "sha256": "96319652b28ee5c7f0531bff62562595d27dc207b68a1cdd2bb0f8dd408aac85",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-sand-audit-1280.webp",
-          "bytes": 30288,
-          "sha256": "5901f1f9410f08d83b3e3574c83d74e6039a141ed97696a22cedce840e6ef78e",
+          "bytes": 30168,
+          "sha256": "5255d805ac17bb7f561dac4786be55c136f29c1d9e2d4dc5ce1a646e6a00e24e",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "3b22645c061e18888abf496bc94be45291dc2476441e4511368fd60aa241b2e4",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "3833dbc35997230f9d53334ef35ced75fbfc9e436e6c68364de1712dfacec008",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Журнал аудиту",
       "alt": "Знімок консолі MCP-AIO у темі Пісок: вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом. Версія 0.1.72, мова знімка UK."
     },
@@ -498,29 +498,29 @@
         640,
         1280
       ],
-      "folder": "5912617e9e68",
+      "folder": "411a8babb1e9",
       "files": {
-        "640": "/images/gallery/5912617e9e68/uk-nord-overview-640.webp",
-        "1280": "/images/gallery/5912617e9e68/uk-nord-overview-1280.webp"
+        "640": "/images/gallery/411a8babb1e9/uk-nord-overview-640.webp",
+        "1280": "/images/gallery/411a8babb1e9/uk-nord-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-nord-overview-640.webp",
-          "bytes": 18898,
-          "sha256": "26435f89c3f431893cf64310ba14faefd5401fca144573c532867f062857b03b",
+          "bytes": 18936,
+          "sha256": "ef637ba27d71cac298467a0de8b5bd81a85a3a4e7f3e9c9719a9cf3ae2399433",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-nord-overview-1280.webp",
-          "bytes": 64820,
-          "sha256": "837cac398996d937ed710f47ce1b7c78710292dbafdef18bbd19ebb089902afd",
+          "bytes": 64864,
+          "sha256": "80f8df8c391844d70415af110b1e059db1233112dcdad7f5a82c0f4fb6735797",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "5912617e9e6833d2a1444b56fb2ee3e1f1b6d055f615acd37a6757c6f732a50e",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "411a8babb1e9c25c722e093ae166fead4dd51d0f8674f604e20e078cc66659e9",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Інструменти MCP за групами",
       "alt": "Знімок консолі MCP-AIO у темі Nord: вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP. Версія 0.1.72, мова знімка UK."
     },
@@ -536,29 +536,29 @@
         640,
         1280
       ],
-      "folder": "ea9e062f89c5",
+      "folder": "bd2a3e70a902",
       "files": {
-        "640": "/images/gallery/ea9e062f89c5/uk-nord-costs-640.webp",
-        "1280": "/images/gallery/ea9e062f89c5/uk-nord-costs-1280.webp"
+        "640": "/images/gallery/bd2a3e70a902/uk-nord-costs-640.webp",
+        "1280": "/images/gallery/bd2a3e70a902/uk-nord-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-nord-costs-640.webp",
-          "bytes": 10948,
-          "sha256": "f7cf576fb5b3a69e0ebacdc96818903b1db0a05b662e2d54cdb9bdef13a3b68e",
+          "bytes": 11012,
+          "sha256": "2c38b8b6c35739d104f67a842f95fe8ff4ec9239607d00d47d7a22fe00136c46",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-nord-costs-1280.webp",
-          "bytes": 34380,
-          "sha256": "a3e76308cbe8c0159b9cebd7ac9eeb67e6fb60974d80c2d30c8919c9d3917462",
+          "bytes": 34496,
+          "sha256": "e831fd04e2813fa34077ed45308668dd9d63706eeb24bac847c7e8880ab7988e",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "ea9e062f89c5fc65150a30c31d9e934898275cfec05fc0a348cf307582cad4ca",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "bd2a3e70a9028a578fa015ba4dd0239329432adfc3096d78a336399582558e1e",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Витрати токенів",
       "alt": "Знімок консолі MCP-AIO у темі Nord: вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем. Версія 0.1.72, мова знімка UK."
     },
@@ -574,29 +574,29 @@
         640,
         1280
       ],
-      "folder": "51d130e65e3e",
+      "folder": "9120b41f222a",
       "files": {
-        "640": "/images/gallery/51d130e65e3e/uk-nord-audit-640.webp",
-        "1280": "/images/gallery/51d130e65e3e/uk-nord-audit-1280.webp"
+        "640": "/images/gallery/9120b41f222a/uk-nord-audit-640.webp",
+        "1280": "/images/gallery/9120b41f222a/uk-nord-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-nord-audit-640.webp",
-          "bytes": 8906,
-          "sha256": "1f6d6b57cd0c13a83372835bbd7acd644c44c6bc75410e23ae30e462000bcc86",
+          "bytes": 9186,
+          "sha256": "0737f214a627824c2b6ddedf63a80ea9c4699652feb40c05e676ce471a126c60",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-nord-audit-1280.webp",
-          "bytes": 29294,
-          "sha256": "8eb0d94e8483764f9e05f1afd44691f403e7b19366a47cd3ef678205d7240836",
+          "bytes": 29406,
+          "sha256": "83fb9babb9032020428a17c82637da3aa859d2a50d6c88ae7d64ea6c419db5ea",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "51d130e65e3e9fd34e18f175fba3bfc79a225150a9f3fde8c8b94994afccdfa8",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "9120b41f222a887c738df9ca68da8ee87422d4ba28d6c51637b2d4a85bf566c9",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Журнал аудиту",
       "alt": "Знімок консолі MCP-AIO у темі Nord: вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом. Версія 0.1.72, мова знімка UK."
     },
@@ -612,29 +612,29 @@
         640,
         1280
       ],
-      "folder": "680a1d8742db",
+      "folder": "b84123c11abf",
       "files": {
-        "640": "/images/gallery/680a1d8742db/uk-contrast-overview-640.webp",
-        "1280": "/images/gallery/680a1d8742db/uk-contrast-overview-1280.webp"
+        "640": "/images/gallery/b84123c11abf/uk-contrast-overview-640.webp",
+        "1280": "/images/gallery/b84123c11abf/uk-contrast-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-contrast-overview-640.webp",
-          "bytes": 29152,
-          "sha256": "b967bf1982a21c843abcda3e63315b31ed085218e2d4b3bc346b2b05cd5e3ef0",
+          "bytes": 29162,
+          "sha256": "5bd30464c4b6a517f0a8b64ccd7aeda01d43c5bfacd8a8cab80057b11b9e1a5a",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-contrast-overview-1280.webp",
-          "bytes": 87054,
-          "sha256": "3e497ff9647358175fa295ab7b9d9b386d47b69a0ed629027378fbd2f6df084e",
+          "bytes": 87078,
+          "sha256": "74b264f8ecb7f9aa5b55657eac441a67cbff92d9245223783e0f04115e63af56",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "680a1d8742dbde91851cdfa209f3b1b2776cd14809f88e6493e84009054ada1a",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "b84123c11abf5870158276f27ff170a5c6e3c5b9bf2ba2d62a6257caf3e3b440",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Інструменти MCP за групами",
       "alt": "Знімок консолі MCP-AIO у темі Високий контраст: вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP. Версія 0.1.72, мова знімка UK."
     },
@@ -650,29 +650,29 @@
         640,
         1280
       ],
-      "folder": "e176b3f9829d",
+      "folder": "81315342b07d",
       "files": {
-        "640": "/images/gallery/e176b3f9829d/uk-contrast-costs-640.webp",
-        "1280": "/images/gallery/e176b3f9829d/uk-contrast-costs-1280.webp"
+        "640": "/images/gallery/81315342b07d/uk-contrast-costs-640.webp",
+        "1280": "/images/gallery/81315342b07d/uk-contrast-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-contrast-costs-640.webp",
-          "bytes": 14792,
-          "sha256": "a7563ac1932132a9a3ad421c70ae92a1de862fb4e1df42d66824639e3e1fde33",
+          "bytes": 14798,
+          "sha256": "b8bbf1cddb6e8cc17bf3c8a91a5aa74dc100fe349ccc1c87a43d7221793e0c74",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-contrast-costs-1280.webp",
-          "bytes": 42454,
-          "sha256": "9a82e79ab43881cc91f0d9410b8ce41241ca22300cd1d46ed67833ec4c3d8421",
+          "bytes": 42442,
+          "sha256": "fdc91664be13fb901c5aea6e5c132db330bc6f30fe5af9a9861cfcbf9dbecd32",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "e176b3f9829d543c675dade5264a74723904e23d9fd83680bbb0c23bdc638d18",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "81315342b07df3e8480a3680abdcf71c86eb6391fd8fe507183db2a1a025d07d",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Витрати токенів",
       "alt": "Знімок консолі MCP-AIO у темі Високий контраст: вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем. Версія 0.1.72, мова знімка UK."
     },
@@ -688,29 +688,29 @@
         640,
         1280
       ],
-      "folder": "1388353743ec",
+      "folder": "62c32b4c28d5",
       "files": {
-        "640": "/images/gallery/1388353743ec/uk-contrast-audit-640.webp",
-        "1280": "/images/gallery/1388353743ec/uk-contrast-audit-1280.webp"
+        "640": "/images/gallery/62c32b4c28d5/uk-contrast-audit-640.webp",
+        "1280": "/images/gallery/62c32b4c28d5/uk-contrast-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-contrast-audit-640.webp",
-          "bytes": 13048,
-          "sha256": "83b623d03ce07d6b644c9857340b90b45e419c2aa173d2df9ec308ff7c953e7e",
+          "bytes": 13046,
+          "sha256": "d2652ae0de4fc641ad8352b779ccbc6da725b490fd625b15d5929f1b2fe09e14",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-contrast-audit-1280.webp",
-          "bytes": 37082,
-          "sha256": "c5d992db0eb53157a42704de2447ed009c0d9d4ab2cf4b92f0ed10b41cafdcc6",
+          "bytes": 36928,
+          "sha256": "7fbfa3140b2d8a640863401b84bf27e64a7a804ea9ad7acccb2a12d91170e408",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "1388353743ec3f3e759774e486a44ade3552e451f2534dfc626e7de21f9e5416",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "62c32b4c28d5f90aa752b078551fbb0c4fd8a14d6f5918d8100943897fe59118",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Журнал аудиту",
       "alt": "Знімок консолі MCP-AIO у темі Високий контраст: вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом. Версія 0.1.72, мова знімка UK."
     },
@@ -726,29 +726,29 @@
         640,
         1280
       ],
-      "folder": "945210f0f0a7",
+      "folder": "9e78a295f13f",
       "files": {
-        "640": "/images/gallery/945210f0f0a7/uk-solarized-overview-640.webp",
-        "1280": "/images/gallery/945210f0f0a7/uk-solarized-overview-1280.webp"
+        "640": "/images/gallery/9e78a295f13f/uk-solarized-overview-640.webp",
+        "1280": "/images/gallery/9e78a295f13f/uk-solarized-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-solarized-overview-640.webp",
-          "bytes": 21980,
-          "sha256": "2387d91a6157350288ad8cfd62888498ecfa76e806a920e0e1d2a64bfd0a012b",
+          "bytes": 21920,
+          "sha256": "4bdb245e307d4d8895c5fa164a9ea2df8ef121116d0f5f6fd7b5295208274812",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-solarized-overview-1280.webp",
-          "bytes": 72698,
-          "sha256": "0db73dee71828179ba3a061330f8c1bfa32657e6218f9e8ae55c605bcba6c0dd",
+          "bytes": 72600,
+          "sha256": "78da61b79b52d0ac95445112def71535ab74f5b93f3a3c285a1c6ba69d8c6dd9",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "945210f0f0a72dd55c2187b907a5950b1216165d5ef8b01a5bf9f79af61bdf51",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "9e78a295f13faf4eb5b3f80194574e510a2c8b2662b7815d8c8a8dbaee3b1241",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Інструменти MCP за групами",
       "alt": "Знімок консолі MCP-AIO у темі Solarized: вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP. Версія 0.1.72, мова знімка UK."
     },
@@ -764,29 +764,29 @@
         640,
         1280
       ],
-      "folder": "5bd1fc4afd5d",
+      "folder": "0730e4c0cbc5",
       "files": {
-        "640": "/images/gallery/5bd1fc4afd5d/uk-solarized-costs-640.webp",
-        "1280": "/images/gallery/5bd1fc4afd5d/uk-solarized-costs-1280.webp"
+        "640": "/images/gallery/0730e4c0cbc5/uk-solarized-costs-640.webp",
+        "1280": "/images/gallery/0730e4c0cbc5/uk-solarized-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-solarized-costs-640.webp",
-          "bytes": 11706,
-          "sha256": "e60247fd383d1e7179f73298b197dea8ef2b3b10d6049dec363bb16dde6c7014",
+          "bytes": 11646,
+          "sha256": "31b31204e94e9998c91328125074416880364dba2bd7dbd95edec28a694f799c",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-solarized-costs-1280.webp",
-          "bytes": 37246,
-          "sha256": "a304968e29dc4d92fff6c8b377ee1e5b4da0cd3643f7d6afdf750a9f014724f6",
+          "bytes": 36674,
+          "sha256": "e8af429090b6e3ec00a29f8c0a1d62775628fa7bc01af985ba894d056cd4c0b9",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "5bd1fc4afd5dffb26ca2b1b47c9e660b188b200a6dd959926e8bfe5bc4613959",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "0730e4c0cbc552c136f5e51c99d20556575ba5aa34754ad33809418fd7ce7f65",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Витрати токенів",
       "alt": "Знімок консолі MCP-AIO у темі Solarized: вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем. Версія 0.1.72, мова знімка UK."
     },
@@ -802,29 +802,29 @@
         640,
         1280
       ],
-      "folder": "7bd849dc787a",
+      "folder": "6691200d25a2",
       "files": {
-        "640": "/images/gallery/7bd849dc787a/uk-solarized-audit-640.webp",
-        "1280": "/images/gallery/7bd849dc787a/uk-solarized-audit-1280.webp"
+        "640": "/images/gallery/6691200d25a2/uk-solarized-audit-640.webp",
+        "1280": "/images/gallery/6691200d25a2/uk-solarized-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-solarized-audit-640.webp",
-          "bytes": 10154,
-          "sha256": "ea4bbe67fff69ec9aeabd63b684d58e64672cd93afa3fc8b27e54c5832894e37",
+          "bytes": 9872,
+          "sha256": "173f4426be1e177cd537c4d358a9c43d37c45ac0b86721fd753ecdb140947478",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-solarized-audit-1280.webp",
-          "bytes": 32670,
-          "sha256": "5baf77ca1f34a87cd78156d4b2da36d7492d9c5451648122eeffe647532247a0",
+          "bytes": 32164,
+          "sha256": "f0edc1b15cbbba5ef99bffbe9ef955fb4d47a36a09ffc3335e9974457221dfb0",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "7bd849dc787ae65567fb8ee0b97726d0d3cb59c92c4ce9041f43bbfb134718ac",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "6691200d25a208a77d59745ff3c24db7df601c2c405c04bad0cad389d1c2ce3f",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Журнал аудиту",
       "alt": "Знімок консолі MCP-AIO у темі Solarized: вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом. Версія 0.1.72, мова знімка UK."
     },
@@ -840,29 +840,29 @@
         640,
         1280
       ],
-      "folder": "88ed4f7e8291",
+      "folder": "571519a3c67f",
       "files": {
-        "640": "/images/gallery/88ed4f7e8291/uk-pastel-overview-640.webp",
-        "1280": "/images/gallery/88ed4f7e8291/uk-pastel-overview-1280.webp"
+        "640": "/images/gallery/571519a3c67f/uk-pastel-overview-640.webp",
+        "1280": "/images/gallery/571519a3c67f/uk-pastel-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-pastel-overview-640.webp",
-          "bytes": 21074,
-          "sha256": "206bcff869ecf2c45847a105d9a897e97990e3cde07fa4060c1fc400f4f0a4e4",
+          "bytes": 21068,
+          "sha256": "b357951fc5be9ad9c28f5533188b92aa55cb3e0327b2bda30034a8a35c580977",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-pastel-overview-1280.webp",
-          "bytes": 68494,
-          "sha256": "d058176fa08e6873c566d873da6f93ff44f467e6b53e4c0a82e36c1d83142ae7",
+          "bytes": 68488,
+          "sha256": "44521f0e26376c16c61dd8745d57f403c8b18440070daf3ec7110b1523b77f05",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "88ed4f7e8291f6b2b5d8153a271231ca7fc8e45cdd6e1bb8726c45df5f2e3706",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "571519a3c67f12a7909d2391f47c397b0abeb7aed16989e103ad7d847f4b6b8a",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Інструменти MCP за групами",
       "alt": "Знімок консолі MCP-AIO у темі Пастель: вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP. Версія 0.1.72, мова знімка UK."
     },
@@ -878,29 +878,29 @@
         640,
         1280
       ],
-      "folder": "90aa87e0c4c3",
+      "folder": "2d99db5a4215",
       "files": {
-        "640": "/images/gallery/90aa87e0c4c3/uk-pastel-costs-640.webp",
-        "1280": "/images/gallery/90aa87e0c4c3/uk-pastel-costs-1280.webp"
+        "640": "/images/gallery/2d99db5a4215/uk-pastel-costs-640.webp",
+        "1280": "/images/gallery/2d99db5a4215/uk-pastel-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-pastel-costs-640.webp",
-          "bytes": 11130,
-          "sha256": "0759b62d0ccba66ebc10d376a71daee98871c3110ac88fe237771a699aae9994",
+          "bytes": 11128,
+          "sha256": "356d952a49d6de8383c0297eff17d4e532528581c8600316197c6d433eb7b637",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-pastel-costs-1280.webp",
-          "bytes": 34596,
-          "sha256": "746f0e1da92abd25fdb70e2d1f6a3df81789fd6c03a3674ff3e3247ae5b52446",
+          "bytes": 34626,
+          "sha256": "7895c78beeced8f32454138c5149e87210a60614145cbff894672286889012de",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "90aa87e0c4c31438566c9d83435daccc2d0cd1abb265ed45bf19b5a2f42d4dee",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "2d99db5a4215da7cc07321527fc5e3975e25f149944d1bf9ac483d1ff51bf182",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Витрати токенів",
       "alt": "Знімок консолі MCP-AIO у темі Пастель: вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем. Версія 0.1.72, мова знімка UK."
     },
@@ -916,29 +916,29 @@
         640,
         1280
       ],
-      "folder": "d84e354b101f",
+      "folder": "3311671e5494",
       "files": {
-        "640": "/images/gallery/d84e354b101f/uk-pastel-audit-640.webp",
-        "1280": "/images/gallery/d84e354b101f/uk-pastel-audit-1280.webp"
+        "640": "/images/gallery/3311671e5494/uk-pastel-audit-640.webp",
+        "1280": "/images/gallery/3311671e5494/uk-pastel-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-pastel-audit-640.webp",
-          "bytes": 9334,
-          "sha256": "b34d4a4c1e0bbc0798cdd680e431f079c250cc674a0b1a3059d9e292854906e3",
+          "bytes": 9356,
+          "sha256": "efd7f452cb6498b380755d588dbb47a1502815078208115bbd4aa5d69e64c295",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-pastel-audit-1280.webp",
-          "bytes": 30114,
-          "sha256": "bedb53a122ae3e380fc98f8990dbac9eda170237e814891c632c55b8d8cb4159",
+          "bytes": 30062,
+          "sha256": "c111a74b5de7cf75bdef4521a036b733b7d2a5602e7d7bdec093b21ab949226f",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "d84e354b101f18ac615ccb7d8220a80e9c810d1da3bf67a08227d3957f7169da",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "3311671e54945eb230dda7832a597bef4f256788e815800a1757eb25a1b945f5",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Журнал аудиту",
       "alt": "Знімок консолі MCP-AIO у темі Пастель: вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом. Версія 0.1.72, мова знімка UK."
     }
@@ -956,29 +956,29 @@
         640,
         1280
       ],
-      "folder": "f4b0177742ba",
+      "folder": "17e9585479d5",
       "files": {
-        "640": "/images/gallery/f4b0177742ba/uk-phosphor-quality-640.webp",
-        "1280": "/images/gallery/f4b0177742ba/uk-phosphor-quality-1280.webp"
+        "640": "/images/gallery/17e9585479d5/uk-phosphor-quality-640.webp",
+        "1280": "/images/gallery/17e9585479d5/uk-phosphor-quality-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-phosphor-quality-640.webp",
-          "bytes": 17388,
-          "sha256": "8682d47f19b204a761c0e7c228b6460fb09e74f8928dbdd13339eff3d8c86e94",
+          "bytes": 17250,
+          "sha256": "1bd33bbab6c19c329f1b4d01f5db8ae62afaadaeee6c799939842bd4bcce2a2a",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-phosphor-quality-1280.webp",
-          "bytes": 60900,
-          "sha256": "11beea523c52dbc2f844a6614e3632a68a8d2ed074a7240fb8d9d01d1f29b62d",
+          "bytes": 59908,
+          "sha256": "93825e55a98c5b33145247486ad0fca36c02dd9e4a497c9ffda533485a4e4cb8",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "f4b0177742baaa4377d3cc558defea7022aa37f3ea1c18c1f4420133a8b44f77",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "17e9585479d534eb0a92516464cbab6430810e183753dd39c696e696fa69f80f",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Якість пошуку інструментів",
       "alt": "Знімок консолі MCP-AIO у темі Ретро-термінал: вигляд «Якість пошуку інструментів» з графіком перших запусків, таблицею наборів вимірювання та групою налаштування. Версія 0.1.72, мова знімка UK."
     },
@@ -994,31 +994,31 @@
         640,
         1280
       ],
-      "folder": "49918f58751f",
+      "folder": "4d6a8268067b",
       "files": {
-        "640": "/images/gallery/49918f58751f/uk-phosphor-learning-640.webp",
-        "1280": "/images/gallery/49918f58751f/uk-phosphor-learning-1280.webp"
+        "640": "/images/gallery/4d6a8268067b/uk-phosphor-learning-640.webp",
+        "1280": "/images/gallery/4d6a8268067b/uk-phosphor-learning-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-phosphor-learning-640.webp",
-          "bytes": 17448,
-          "sha256": "349933c93b773123e0d53d575cf04f86055c64ffab1744da8beeeeee5115d309",
+          "bytes": 14182,
+          "sha256": "e91069bcbeb91649d88d867f172dc1ab7b530002361606776a55b498ee0feb96",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-phosphor-learning-1280.webp",
-          "bytes": 56106,
-          "sha256": "11038cc66af8f9df1c82e140d39fcc8190604fff9aa3b1a1d8584c869f015134",
+          "bytes": 51814,
+          "sha256": "b99ac736f9c9ecc4e426843a7b778e8140dcb9c218a5833cf98b68b0fdaa0560",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "49918f58751f2c69c83569447f8e5686a4ae7466eb0f8a417b75a0dc86b21149",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "4d6a8268067b3a36b24f22304e2f491258d793dd17039a7b3a38dab738a9ceda",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Навчання з використання",
-      "alt": "Знімок консолі MCP-AIO у темі Ретро-термінал: вигляд «Навчання з використання» з симуляцією зростання top-1, таблицею до і після та живими даними сервера. Версія 0.1.72, мова знімка UK."
+      "alt": "Знімок консолі MCP-AIO у темі Ретро-термінал: вигляд «Навчання з використання» з живими даними сервера: підказка наступного інструмента, невдалі виклики та найуживаніші інструменти. Версія 0.1.72, мова знімка UK."
     },
     {
       "id": "uk-phosphor-search",
@@ -1032,29 +1032,29 @@
         640,
         1280
       ],
-      "folder": "0e23a5311a07",
+      "folder": "feb7f141ed5d",
       "files": {
-        "640": "/images/gallery/0e23a5311a07/uk-phosphor-search-640.webp",
-        "1280": "/images/gallery/0e23a5311a07/uk-phosphor-search-1280.webp"
+        "640": "/images/gallery/feb7f141ed5d/uk-phosphor-search-640.webp",
+        "1280": "/images/gallery/feb7f141ed5d/uk-phosphor-search-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "uk-phosphor-search-640.webp",
-          "bytes": 16486,
-          "sha256": "8e1373277f71336c7cdc5f55229cf82ca6600ff0550dff0e79915a9e53ea245f",
+          "bytes": 16488,
+          "sha256": "cd94ff45c9663690d40f9eec50ff2ea40b51ef180981cee6f3a856df85885464",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "uk-phosphor-search-1280.webp",
-          "bytes": 58436,
-          "sha256": "f68d7ef957830c2f4b4381468204bcf6563f3664ffe5d4c6dc2d84ad4f38c2fb",
+          "bytes": 58420,
+          "sha256": "6084cd07b3d9cb5bdd26f598de701e0a2d604ff1dc9bb79d231d24222efb338a",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "0e23a5311a0790b5570f197f70566dfad59a47a60f539a74c0b63debd67c7419",
-      "capturedAt": "2026-12-16T23:09:23.075Z",
+      "sha256": "feb7f141ed5d75c33260cdd23839d8ec207a2cb80c078e97f34ee2b87391a261",
+      "capturedAt": "2026-12-16T23:42:57.847Z",
       "heading": "Проба пошуку",
       "alt": "Знімок консолі MCP-AIO у темі Ретро-термінал: вигляд «Проба пошуку» з полем запиту, введеним запитом і списком оцінених результатів із причинами. Версія 0.1.72, мова знімка UK."
     }

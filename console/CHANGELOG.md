@@ -5,6 +5,27 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Console gallery refreshes usage-learning captures (R81)
+
+The six `?view=learning` tiles in the `#console` gallery now show the current
+route with the R70 **Next-tool hint** (`d6a65e6`) and R74 **Failed calls**
+(`95c8767`) sections. The capture script seeds `usage-learning.json` with
+transitions, hint statistics (`shown` 565, `followed` 508, `expired` 57),
+failure counters (120 total, 76 in TTL, 70 hinted, 4 failure pairs) and the
+existing tool/query data, so the sections render from the real
+`GET /api/usage-learning` server report instead of an empty state. At
+1440×900 with `deviceScaleFactor: 2` in the phosphor theme, each learning
+capture now scrolls to the live server section and checks that both localized
+section headings are visible in the viewport; the other routes are reset to
+the top first. All six localized alt texts and new-view descriptions mention
+the next-tool hint and failed-calls sections. The WebP files (640w/1280w) are
+replaced under the existing manifest entries; totals stay 162 captures, 324
+WebP files and 54 lazy files per language, and the manifest checksums in
+`src/console-gallery.generated.json` and `src/console-gallery-data/gallery-*.json`
+are regenerated. Tests, `check-images` and budgets are unchanged: gallery start
+≤ 150 kB, theme switch ≤ 250 kB, lazy set ≤ 1800 kB per language. Version stays
+0.1.72.
+
 ### Console gallery adds the search probe new view (R76)
 
 The `#console` gallery now shows the R65 `?view=search` console route as a third

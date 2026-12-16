@@ -538,7 +538,7 @@ export const lazyDe: LazyCopy = {
       },
       newViewDescriptions: {
         quality: 'Erste Läufe auf eingefrorenen Sätzen, das Genauigkeitsdiagramm und die Tuning-Sätze in einer Ansicht.',
-        learning: 'Die Simulation 20 % → 90 %, Vorher/Nachher pro Satz und Live-Daten des Servers.',
+        learning: 'Die Simulation 20 % → 90 %, Vorher/Nachher pro Satz und Live-Daten des Servers mit Hinweisen zum nächsten Werkzeug und fehlgeschlagenen Aufrufen.',
         search: 'Eine Frage in natürlicher Sprache, bewertete Treffer und die Gründe für jedes Ergebnis aus der lokalen Konsole.',
       },
       routeAlt: {

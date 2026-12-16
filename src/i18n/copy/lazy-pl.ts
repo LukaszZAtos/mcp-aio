@@ -546,7 +546,7 @@ export const lazyPl: LazyCopy = {
       },
       newViewDescriptions: {
         quality: 'Pierwsze przebiegi na zamrożonych zestawach, wykres trafności i zestawy tuningowe w jednym widoku.',
-        learning: 'Symulacja 20% → 90%, zestawienie przed i po dla każdego zestawu oraz żywe dane serwera.',
+        learning: 'Symulacja 20% → 90%, zestawienie przed i po oraz żywe dane serwera z podpowiedzią następnego narzędzia i nieudanymi wywołaniami.',
         search: 'Zapytanie po ludzku, trafienia z punktacją i powody wyniku prosto z lokalnej konsoli.',
       },
       routeAlt: {

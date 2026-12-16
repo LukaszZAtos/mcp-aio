@@ -8,10 +8,12 @@
   PNG).   It also captures the three new views (quality, learning and search) in the
   default phosphor theme and all six languages. That is 162 captures and 324
   WebP files at 640 and 1280 pixels. The temporary AGENT_ENV_HOME holds a
-  small usage-learning.json seed so the learning route shows its live server
-  section instead of the empty state. The search captures fill the query field
-  with a localized example and wait for real scored hits from the live tool
-  catalog.
+  usage-learning.json seed with transitions, hint statistics and failure
+  counters so the learning route shows the next-tool hint and failed-calls
+  sections from the real server API; those captures scroll to the live section
+  so both sections are visible in the 1440x900 viewport. The search captures
+  fill the query field with a localized example and wait for real scored hits
+  from the live tool catalog.
 
   Every capture checks the rendered console DOM: the html lang, the localized
   navigation, route heading and table headers must match the console locale
@@ -135,7 +137,7 @@ const ROUTE_ALT = {
     costs: 'widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu',
     audit: 'widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem',
     quality: 'widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów, tabelą zestawów pomiarowych i grupą tuningową',
-    learning: 'widok Nauki z użycia z symulacją wzrostu top-1, zestawieniem przed i po oraz żywymi danymi serwera',
+    learning: 'widok Nauki z użycia ze zrzutem przewiniętym do danych z serwera: podpowiedź następnego narzędzia, nieudane wywołania i najczęściej używane narzędzia',
     search: 'widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami',
   },
   en: {
@@ -143,7 +145,7 @@ const ROUTE_ALT = {
     costs: 'the Costs view with token budgets, the most expensive tools table and cost by profile',
     audit: 'the Audit log view with call filters and a table of tool calls with time, session and result',
     quality: 'the Tool search quality view with the first-run chart, the measurement sets table and the tuning sets group',
-    learning: 'the Usage learning view with the top-1 growth simulation, the before-and-after table and live server data',
+    learning: 'the Usage learning view scrolled to live server data: next-tool hint statistics, failed calls and most-used tools',
     search: 'the Search probe view with a query field, a filled query and a list of scored hits with reasons',
   },
   de: {
@@ -151,7 +153,7 @@ const ROUTE_ALT = {
     costs: 'die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil',
     audit: 'die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis',
     quality: 'die Ansicht Qualität der Werkzeugsuche mit dem Diagramm der ersten Läufe, der Tabelle der Messsätze und der Tuning-Gruppe',
-    learning: 'die Ansicht Nutzungslernen mit der Top-1-Wachstumssimulation, der Vorher-Nachher-Tabelle und Live-Daten des Servers',
+    learning: 'die Ansicht Nutzungslernen mit Live-Daten vom Server: Hinweis auf das nächste Werkzeug, fehlgeschlagene Aufrufe und meistgenutzte Werkzeuge',
     search: 'die Ansicht Suchprobe mit Abfragefeld, eingegebener Frage und einer Liste bewerteter Treffer mit Gründen',
   },
   es: {
@@ -159,7 +161,7 @@ const ROUTE_ALT = {
     costs: 'la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil',
     audit: 'la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado',
     quality: 'la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones, la tabla de conjuntos de medición y el grupo de ajuste',
-    learning: 'la vista Aprendizaje por uso con la simulación de crecimiento de top-1, la tabla de antes y después y datos en vivo del servidor',
+    learning: 'la vista Aprendizaje por uso con datos en vivo del servidor: sugerencia del siguiente recurso, llamadas fallidas y herramientas más usadas',
     search: 'la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos',
   },
   fr: {
@@ -167,7 +169,7 @@ const ROUTE_ALT = {
     costs: 'la vue Coûts avec les budgets de tokens, le tableau des outils les plus coûteux et le coût par profil',
     audit: 'la vue Journal avec les filtres d’appels et un tableau des appels d’outils avec heure, session et résultat',
     quality: 'la vue Qualité de la recherche d’outils avec le graphique des premières exécutions, le tableau des jeux de mesure et le groupe de réglage',
-    learning: 'la vue Apprentissage par l’usage avec la simulation de croissance du top-1, le tableau avant/après et les données en direct du serveur',
+    learning: 'la vue Apprentissage par l’usage avec les données en direct du serveur : suggestion du prochain outil, appels échoués et outils les plus utilisés',
     search: 'la vue Sonde de recherche avec un champ de requête, une requête saisie et une liste de résultats notés avec leurs raisons',
   },
   uk: {
@@ -175,7 +177,7 @@ const ROUTE_ALT = {
     costs: 'вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем',
     audit: 'вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом',
     quality: 'вигляд «Якість пошуку інструментів» з графіком перших запусків, таблицею наборів вимірювання та групою налаштування',
-    learning: 'вигляд «Навчання з використання» з симуляцією зростання top-1, таблицею до і після та живими даними сервера',
+    learning: 'вигляд «Навчання з використання» з живими даними сервера: підказка наступного інструмента, невдалі виклики та найуживаніші інструменти',
     search: 'вигляд «Проба пошуку» з полем запиту, введеним запитом і списком оцінених результатів із причинами',
   },
 }
@@ -245,6 +247,7 @@ const ROUTE_UI = {
       'learning.table.delta',
     ],
     liveTool: 'memory_get',
+    sections: ['learning.transitions.title', 'learning.failures.title'],
   },
   search: {
     heading: 'search.title',
@@ -259,6 +262,7 @@ const UI_CATALOG_KEYS = [
   ...Object.values(ROUTE_UI).flatMap((route) => [
     route.heading,
     ...route.columns,
+    ...(route.sections ? route.sections : []),
     ...(route.field ? [route.field] : []),
   ]),
   'learning.live.loading',
@@ -392,9 +396,10 @@ async function main() {
   const token = `gallery-${Math.random().toString(36).slice(2, 10)}`
   const home = join(tmpdir(), `console-gallery-${Date.now()}`)
   await mkdir(home, { recursive: true })
-  /* Seed a small local usage-learning state in the temporary home so the
-     learning view shows its live server section in the captures. The file is
-     removed with the temporary home after the run. */
+  /* Seed local usage-learning state in the temporary home so the learning view
+     shows the R70 next-tool hint and R74 failed-calls sections from the real
+     server API in the captures. The file is removed with the temporary home
+     after the run. */
   const seedAt = new Date()
   const seedIso = seedAt.toISOString()
   const seedOlder = new Date(seedAt.getTime() - 4 * 60_000).toISOString()
@@ -417,8 +422,35 @@ async function main() {
       { query: 'schedule a meeting on mars', classKey: 'none:search+tools', ts: seedLater },
     ],
     recentQueries: [],
+    transitions: {
+      'orchestrator_status->orchestrator_sync': { from: 'orchestrator_status', to: 'orchestrator_sync', count: 22, weight: 22, updatedAt: seedIso },
+      'orchestrator_sync->task_list': { from: 'orchestrator_sync', to: 'task_list', count: 18, weight: 18, updatedAt: seedIso },
+      'task_list->memory_get': { from: 'task_list', to: 'memory_get', count: 15, weight: 15, updatedAt: seedLater },
+    },
+    hintStats: { shown: 565, followed: 508, missed: 0, expired: 57, updatedAt: seedIso },
+    lastSuccess: null,
+    pendingHint: null,
     callsTotal: 25,
     queriesTotal: 12,
+    failureTotal: 120,
+    failureHintedTotal: 94,
+    failureByKind: {
+      unknown_tool: { count: 44, hinted: 36, lastSeen: seedIso },
+      invalid_arguments: { count: 36, hinted: 28, lastSeen: seedLater },
+      missing_field: { count: 22, hinted: 18, lastSeen: seedOlder },
+      wrong_type: { count: 18, hinted: 12, lastSeen: seedLater },
+    },
+    failureByTool: {
+      tool_dispatch: { count: 42, hinted: 36, lastSeen: seedIso },
+      tool_search: { count: 22, hinted: 20, lastSeen: seedLater },
+      task_create: { count: 12, hinted: 10, lastSeen: seedOlder },
+    },
+    failurePairs: {
+      'unknown_tool|tool_dispatch|': { kind: 'unknown_tool', tool: 'tool_dispatch', queryClass: null, count: 28, hinted: 26, lastSeen: seedIso },
+      'invalid_arguments|tool_search|task:list': { kind: 'invalid_arguments', tool: 'tool_search', queryClass: 'task:list', count: 22, hinted: 20, lastSeen: seedLater },
+      'missing_field|tool_dispatch|': { kind: 'missing_field', tool: 'tool_dispatch', queryClass: null, count: 14, hinted: 14, lastSeen: seedOlder },
+      'wrong_type|task_create|': { kind: 'wrong_type', tool: 'task_create', queryClass: null, count: 12, hinted: 10, lastSeen: seedLater },
+    },
   }
   await writeFile(join(home, 'usage-learning.json'), `${JSON.stringify(usageSeed, null, 2)}\n`)
   const port = await freePort()
@@ -492,7 +524,9 @@ async function main() {
       const ui = ROUTE_UI[route]
       const expectedHeading = catalog[ui.heading]
       const expectedColumns = ui.columns.map((key) => catalog[key])
+      const expectedSections = (ui.sections ?? []).map((key) => catalog[key])
       await page.locator(`[data-nav-id="${route}"]`).first().click()
+      await page.evaluate(() => window.scrollTo(0, 0))
       await page.waitForFunction(
         ({ id, language, heading, columns }) => {
           if (document.documentElement.lang !== language) return false
@@ -551,8 +585,44 @@ async function main() {
           { timeout: 30_000 },
         )
       }
+      if (ui.sections) {
+        await page.waitForFunction(
+          ({ titles }) => {
+            const transitions = document.querySelector('#learning-transitions-heading')
+            const failures = document.querySelector('#learning-failures-heading')
+            if (!transitions || !failures) return false
+            const text = document.querySelector('main')?.textContent ?? ''
+            if (!titles.every((title) => text.includes(title))) return false
+            return (
+              transitions.textContent?.trim() === titles[0] &&
+              failures.textContent?.trim() === titles[1]
+            )
+          },
+          { titles: expectedSections },
+          { timeout: 30_000 },
+        )
+      }
       await page.waitForTimeout(350)
       await page.evaluate(() => document.fonts.ready)
+      if (ui.sections) {
+        const sectionTop = await page.evaluate(() => {
+          const section = document.querySelector('#learning-transitions-heading')?.closest('section')
+          if (!section) return null
+          return section.getBoundingClientRect().top + window.scrollY
+        })
+        if (sectionTop === null) throw new Error(`${lang}/${route}: live sections are missing`)
+        await page.evaluate((y) => window.scrollTo(0, Math.max(0, y - 12)), sectionTop)
+        await page.waitForTimeout(150)
+        const headingsVisible = await page.evaluate(() =>
+          ['#learning-transitions-heading', '#learning-failures-heading'].every((selector) => {
+            const rect = document.querySelector(selector)?.getBoundingClientRect()
+            return Boolean(rect && rect.top >= 0 && rect.bottom <= window.innerHeight)
+          }),
+        )
+        if (!headingsVisible) {
+          throw new Error(`${lang}/${route}: next-tool hint and failed-calls sections are not both visible`)
+        }
+      }
       await page.evaluate(() => {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       })
@@ -575,6 +645,12 @@ async function main() {
           queryLabel:
             document.querySelector('label[for="search-probe-query"]')?.textContent?.trim() ?? '',
           resultRows: document.querySelectorAll('main ol li').length,
+          sections: {
+            transitions:
+              document.querySelector('#learning-transitions-heading')?.textContent?.trim() ?? '',
+            failures: document.querySelector('#learning-failures-heading')?.textContent?.trim() ?? '',
+          },
+          scrollY: Math.round(window.scrollY),
         }
       })
       if (info.lang !== lang) throw new Error(`${lang}/${theme}/${route}: console language is ${info.lang}`)
@@ -590,6 +666,17 @@ async function main() {
       for (const column of expectedColumns) {
         if (!info.headers.some((header) => header.includes(column))) {
           throw new Error(`${lang}/${theme}/${route}: rendered table lacks "${column}"`)
+        }
+      }
+      if (ui.sections) {
+        if (
+          info.sections.transitions !== expectedSections[0] ||
+          info.sections.failures !== expectedSections[1]
+        ) {
+          throw new Error(`${lang}/${theme}/${route}: live section headings are missing or not localized`)
+        }
+        if (info.scrollY <= 0) {
+          throw new Error(`${lang}/${theme}/${route}: live sections are not scrolled into view`)
         }
       }
       if (ui.query) {
