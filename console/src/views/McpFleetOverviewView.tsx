@@ -946,7 +946,7 @@ export function McpFleetOverviewView({
                               key={tool.toolName}
                               className="px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
                             >
-                              <div className="flex items-center gap-2 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -954,7 +954,7 @@ export function McpFleetOverviewView({
                                     setTracedToolServerId(srv.serverId)
                                     setTelemetryDrawerOpen(true)
                                   }}
-                                  className="font-semibold text-accent hover:underline truncate cursor-pointer"
+                                  className="font-semibold text-accent hover:underline cursor-pointer text-left break-words"
                                 >
                                   {tool.toolName}
                                 </button>
