@@ -39,6 +39,7 @@ export const uk: Copy = {
     languageEs: 'Іспанська',
     languageFr: 'Французька',
     languageUk: 'Українська',
+    languagePl: 'Польська',
     openMenu: 'Відкрити меню',
     closeMenu: 'Закрити меню',
     mainNav: 'Головна',

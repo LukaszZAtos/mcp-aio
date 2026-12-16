@@ -29,6 +29,7 @@ export const de: Copy = {
     languageEs: 'Spanisch',
     languageFr: 'Französisch',
     languageUk: 'Ukrainisch',
+    languagePl: 'Polnisch',
     openMenu: 'Menü öffnen',
     closeMenu: 'Menü schließen',
     mainNav: 'Hauptnavigation',

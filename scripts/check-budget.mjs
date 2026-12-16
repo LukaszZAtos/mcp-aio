@@ -7,6 +7,7 @@
   - Spanish (English + the dynamic es-*.js chunk): 155 kB gzip
   - French (English + the dynamic fr-*.js chunk): 155 kB gzip
   - Ukrainian (English + the dynamic uk-*.js chunk): 155 kB gzip
+  - Polish (English + the dynamic pl-*.js chunk): 155 kB gzip
   - initial main JavaScript (all statically imported JS): 100 kB gzip
   - the catalogue search chunk (CatalogSearchPanel-*.js): 45 kB gzip
   - the pricing section chunk (Pricing-*.js): 20 kB gzip
@@ -49,6 +50,7 @@ const LOCALES = [
   { code: 'es', label: 'ES' },
   { code: 'fr', label: 'FR' },
   { code: 'uk', label: 'UK' },
+  { code: 'pl', label: 'PL' },
 ]
 const matchChunk = (name, code) => name.startsWith(`assets/${code}-`) && name.endsWith('.js')
 const localeChunks = Object.fromEntries(LOCALES.map(({ code }) => [code, assets.filter(([name]) => matchChunk(name, code))]))

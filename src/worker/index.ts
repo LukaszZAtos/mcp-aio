@@ -4,6 +4,7 @@ import { de } from '../i18n/de'
 import { en, type Copy } from '../i18n/en'
 import { es } from '../i18n/es'
 import { fr } from '../i18n/fr'
+import { pl } from '../i18n/pl'
 import type { SeoLang } from '../i18n/seo'
 import { canonicalUrl, faqPageLd, jsonLdText, softwareApplicationLd } from '../i18n/seo'
 import { uk } from '../i18n/uk'
@@ -19,8 +20,8 @@ type Env = { ASSETS: Fetcher }
 
 const app = new Hono<{ Bindings: Env }>()
 
-const CATALOGS: Record<SeoLang, Copy> = { en, de, es, fr, uk }
-const isSeoLang = (value: string | null): value is Exclude<SeoLang, 'en'> => value === 'de' || value === 'es' || value === 'fr' || value === 'uk'
+const CATALOGS: Record<SeoLang, Copy> = { en, de, es, fr, uk, pl }
+const isSeoLang = (value: string | null): value is Exclude<SeoLang, 'en'> => value === 'de' || value === 'es' || value === 'fr' || value === 'uk' || value === 'pl'
 
 const escapeHtml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')

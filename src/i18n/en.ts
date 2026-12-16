@@ -28,6 +28,7 @@ export const en = {
     languageEs: 'Español',
     languageFr: 'Français',
     languageUk: 'Українська',
+    languagePl: 'Polski',
     openMenu: 'Open menu',
     closeMenu: 'Close menu',
     mainNav: 'Main',
@@ -65,24 +66,24 @@ export const en = {
   },
   shots: {
     overview: {
-      alt: 'Overview in the phosphor theme: the tools-by-group table, recent traces with 0 errors, the agent executive summary and the MCP client configuration for the coding profile.',
-      caption: 'Overview: the tools-by-group table, recent traces with 0 errors, the agent executive summary and the coding profile that keeps 40 tools in context.',
+      alt: 'Overview in phosphor: tools by group, recent traces with 0 errors, the executive summary and MCP client config for the coding profile.',
+      caption: 'Overview: tools by group, recent traces with 0 errors, the executive summary and the coding profile with 40 tools in context.',
     },
     catalog: {
-      alt: 'Catalogue and bridge: 364 registered tools in 49 groups, a search field and group and policy filters, a tool list with each tool’s group and schema cost, and the memory_set call form with its JSON input schema.',
-      caption: 'Catalogue and bridge: 364 tools in 49 groups with group, policy and schema cost, next to the memory_set schema and call form.',
+      alt: 'Catalogue and bridge: 364 tools in 49 groups, search and filters, a tool list with group and schema cost, and the memory_set call form with its JSON schema.',
+      caption: 'Catalogue and bridge: 364 tools in 49 groups with group, policy and schema cost, plus the memory_set schema and call form.',
     },
     fleet: {
-      alt: 'MCP fleet overview: 2 of 2 servers online, a 19 ms heartbeat, 100% tool success over 23 calls, 0% error rate, and a card per server with invocations, latency p50 and p95, and the error breakdown.',
-      caption: 'Fleet: two servers online, a 19 ms heartbeat, 100% success over 23 calls and one live analytics card per server.',
+      alt: 'MCP fleet: 2 of 2 servers online, a 19 ms heartbeat, 100% tool success over 23 calls, 0% errors, and a card per server with invocations, latency p50 and p95, and the error breakdown.',
+      caption: 'Fleet: two servers online, a 19 ms heartbeat, 100% success over 23 calls and a live card per server.',
     },
     coordination: {
-      alt: 'Coordination hub: 82% environment readiness, 2 of 3 board facts confirmed, 2 semantic locks, 4 agents online, 4 role packs and 7 shared memories, above the dependency doctor that lists four skills missing from the store.',
-      caption: 'Coordination hub: readiness at 82%, four agents online, seven shared memories, and the dependency doctor naming the skills that are missing.',
+      alt: 'Coordination hub: 82% readiness, 2 of 3 board facts confirmed, 2 semantic locks, 4 agents online, 4 role packs and 7 shared memories, above the dependency doctor listing four missing skills.',
+      caption: 'Coordination hub: 82% readiness, four agents online, seven shared memories, and the dependency doctor naming missing skills.',
     },
     dojo: {
-      alt: 'Dojo runner: auto-scale concurrency on with 4 slots, 3400 MB free RAM and 0 of 96 000 tokens spent, then the skill suggestion engine offering six MCP tools with a predicted +25%, +25% and +22% success gain.',
-      caption: 'Dojo: auto-scale concurrency with four slots and 3400 MB free, then six suggested tools with their predicted success gain.',
+      alt: 'Dojo: auto-scale concurrency on with 4 slots, 3400 MB free RAM and 0 of 96 000 tokens spent, then six suggested MCP tools with predicted +25%, +25% and +22% success gain.',
+      caption: 'Dojo: auto-scale with four slots and 3400 MB free, then six suggested tools with predicted success gain.',
     },
   },
   hero: {
@@ -202,7 +203,7 @@ export const en = {
     head: {
       eyebrow: 'The catalogue',
       title: `${FACTS.tools} tools in ${FACTS.groups} groups`,
-      sub: 'Every group, every count, every client profile, and what each one pays for before the task.',
+      sub: 'Every group, count, client profile, and what each pays for before the task.',
       note: `The registry lists ${entries} entries because three tools sit in two groups; ${FACTS.tools} is the number of distinct tools.`,
     },
     compare: {
@@ -428,7 +429,7 @@ export const en = {
     },
   },
   footer: {
-    blurb: 'An MCP server and console that give a coding agent memory, skills, files, a sandbox, goals, hosting and an audit trail, with a view for the human watching it.',
+    blurb: 'An MCP server and console that give a coding agent memory, skills, files, a sandbox, goals, hosting and an audit trail, with a human view.',
     columns: [
       {
         title: 'Product',

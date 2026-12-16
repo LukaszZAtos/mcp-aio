@@ -3,7 +3,7 @@ import { createContext, useContext, useRef, useState, type ReactNode } from 'rea
 import { en, type Copy } from './en'
 import { canonicalUrl, faqPageLd, jsonLdText, softwareApplicationLd } from './seo'
 
-export type Lang = 'en' | 'de' | 'es' | 'fr' | 'uk'
+export type Lang = 'en' | 'de' | 'es' | 'fr' | 'uk' | 'pl'
 
 type State = { lang: Lang; t: Copy }
 type ContextValue = State & { setLang: (lang: Lang) => void }
@@ -12,7 +12,7 @@ const STORAGE_KEY = 'site.lang'
 const I18nContext = createContext<ContextValue | null>(null)
 
 const isLang = (value: string | null): value is Lang =>
-  value === 'en' || value === 'de' || value === 'es' || value === 'fr' || value === 'uk'
+  value === 'en' || value === 'de' || value === 'es' || value === 'fr' || value === 'uk' || value === 'pl'
 
 /* Query wins, then a saved choice, then the first supported browser language. */
 export function detectLang(): Lang {
@@ -33,6 +33,7 @@ export function detectLang(): Lang {
     if (tag.startsWith('es')) return 'es'
     if (tag.startsWith('fr')) return 'fr'
     if (tag.startsWith('uk')) return 'uk'
+    if (tag.startsWith('pl')) return 'pl'
     if (tag.startsWith('en')) return 'en'
   }
   return 'en'
@@ -47,7 +48,7 @@ export function formatNumber(value: number, lang: Lang, digits = 0): string {
     const body = fraction ? `${grouped},${fraction}` : grouped
     return value < 0 ? `-${body}` : body
   }
-  const locale = lang === 'de' ? 'de-DE' : lang === 'fr' ? 'fr-FR' : lang === 'uk' ? 'uk-UA' : 'en-US'
+  const locale = lang === 'de' ? 'de-DE' : lang === 'fr' ? 'fr-FR' : lang === 'uk' ? 'uk-UA' : lang === 'pl' ? 'pl-PL' : 'en-US'
   return value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
 }
 
@@ -56,6 +57,7 @@ async function load(lang: Lang): Promise<Copy> {
   if (lang === 'es') return (await import('./es')).es
   if (lang === 'fr') return (await import('./fr')).fr
   if (lang === 'uk') return (await import('./uk')).uk
+  if (lang === 'pl') return (await import('./pl')).pl
   return en
 }
 

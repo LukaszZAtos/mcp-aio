@@ -1,8 +1,8 @@
 /*
   Writes robots.txt and sitemap.xml at build time from one URL, so the host in
-  the sitemap and the canonical link cannot drift apart. The five language
+  the sitemap and the canonical link cannot drift apart. The six language
   variants live on the same page as `?lang=` addresses; each one is listed with
-  its xhtml:link alternates (five languages plus x-default).
+  its xhtml:link alternates (six languages plus x-default).
 */
 import { writeFile } from 'node:fs/promises'
 
@@ -13,6 +13,7 @@ const LANGS = [
   { code: 'es', path: '/?lang=es', priority: '0.9' },
   { code: 'fr', path: '/?lang=fr', priority: '0.9' },
   { code: 'uk', path: '/?lang=uk', priority: '0.9' },
+  { code: 'pl', path: '/?lang=pl', priority: '0.9' },
 ]
 const HOME = `${SITE}/`
 

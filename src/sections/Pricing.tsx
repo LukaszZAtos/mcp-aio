@@ -51,7 +51,12 @@ export function Pricing() {
     tone: row.id === 'gateway' ? ('proof' as const) : row.id === 'coding' ? ('brand' as const) : ('faint' as const),
   }))
   const measuredDate = TASK_FACTS.measuredAt
-    ? new Date(TASK_FACTS.measuredAt).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    ? new Date(TASK_FACTS.measuredAt).toLocaleDateString(lang === 'pl' ? 'pl-PL' : lang, {
+        day: 'numeric',
+        month: lang === 'pl' ? 'long' : 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
     : ''
   const missingLabels = TASK_FACTS.missing.map((id) => profileLabel(id as ProfileId)).join(', ')
   const sourceLink = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'

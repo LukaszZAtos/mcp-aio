@@ -68,7 +68,7 @@ export function Nav() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-4 px-[var(--grid-margin)] lg:gap-2 xl:gap-3 min-[1700px]:max-w-[1700px]">
+      <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-2 px-[var(--grid-margin)] sm:gap-4 lg:gap-2 xl:gap-3 min-[1700px]:max-w-[1700px]">
         <Logo className="shrink-0 whitespace-nowrap" />
         <nav aria-label={t.ui.mainNav} className="hidden items-center gap-1.5 lg:flex xl:gap-3">
           {navItems.map((n, i) => {

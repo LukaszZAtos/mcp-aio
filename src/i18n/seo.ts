@@ -4,15 +4,16 @@ import type { Copy } from './en'
 
 /*
   One set of SEO facts for the browser, the Worker and the static HTML. The
-  language variants stay on the single page as `?lang=de|es|fr|uk`, the address
-  the switcher has always used and the one the section hashes already share.
-  English is the default at `/` and x-default; every variant has a self-canonical
-  and all five plus x-default are listed in the sitemap and hreflang links.
+  language variants stay on the single page as `?lang=de|es|fr|uk|pl`, the
+  address the switcher has always used and the one the section hashes already
+  share. English is the default at `/` and x-default; every variant has a
+  self-canonical and all six plus x-default are listed in the sitemap and
+  hreflang links.
 */
-export type SeoLang = 'en' | 'de' | 'es' | 'fr' | 'uk'
+export type SeoLang = 'en' | 'de' | 'es' | 'fr' | 'uk' | 'pl'
 
 export const SITE = 'https://mcp-aio.freebuff.site'
-export const SEO_LANGS: SeoLang[] = ['en', 'de', 'es', 'fr', 'uk']
+export const SEO_LANGS: SeoLang[] = ['en', 'de', 'es', 'fr', 'uk', 'pl']
 
 export const langPath = (lang: SeoLang) => (lang === 'en' ? '/' : `/?lang=${lang}`)
 

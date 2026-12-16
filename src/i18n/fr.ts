@@ -33,6 +33,7 @@ export const fr: Copy = {
     languageEs: 'Espagnol',
     languageFr: 'Français',
     languageUk: 'Ukrainien',
+    languagePl: 'Polonais',
     openMenu: 'Ouvrir le menu',
     closeMenu: 'Fermer le menu',
     mainNav: 'Principal',

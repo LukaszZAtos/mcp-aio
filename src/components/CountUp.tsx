@@ -51,7 +51,7 @@ export function StatText({ text, className }: { text: string; className?: string
   const { lang } = useI18n()
   const normalized = text.replace(/[\u00A0\u202F]/g, ' ')
   const prefix =
-    lang === 'fr' || lang === 'uk'
+    lang === 'fr' || lang === 'uk' || lang === 'pl'
       ? normalized.match(/^\d+(?:(?:[ ,]\d{3})*)/)?.[0]
       : lang === 'en'
         ? normalized.match(/^\d+(?:,\d{3})*/)?.[0]

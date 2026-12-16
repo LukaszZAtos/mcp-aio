@@ -1,9 +1,9 @@
 import { useI18n, type Lang } from '../i18n'
 import { cx } from '../lib/cx'
 
-const CHOICES: readonly Lang[] = ['en', 'de', 'es', 'fr', 'uk']
+const CHOICES: readonly Lang[] = ['en', 'de', 'es', 'fr', 'uk', 'pl']
 
-/** Compact EN/DE/ES/FR/UK switch for the header and the footer. */
+/** Compact EN/DE/ES/FR/UK/PL switch for the header and the footer. */
 export function LanguageSwitch({ className }: { className?: string }) {
   const { lang, t, setLang } = useI18n()
   const labels: Record<Lang, string> = {
@@ -12,6 +12,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
     es: t.ui.languageEs,
     fr: t.ui.languageFr,
     uk: t.ui.languageUk,
+    pl: t.ui.languagePl,
   }
   return (
     <div
@@ -29,7 +30,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
             aria-pressed={on}
             aria-label={labels[code]}
             className={cx(
-              'inline-flex min-h-8 min-w-7 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] leading-none tracking-[0.06em] uppercase whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand sm:min-w-8 sm:px-2',
+              'inline-flex min-h-8 min-w-6 shrink-0 items-center justify-center rounded-full px-1 text-[11px] leading-none tracking-[0.06em] uppercase whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand sm:min-w-8 sm:px-2',
               on ? 'bg-brand text-on-brand' : 'text-muted hover:text-fg',
             )}
           >

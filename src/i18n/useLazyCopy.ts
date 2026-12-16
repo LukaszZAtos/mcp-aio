@@ -9,6 +9,7 @@ const loaders: Record<string, () => Promise<LazyCopy>> = {
   es: () => import('./copy/lazy-es').then((m) => m.lazyEs),
   fr: () => import('./copy/lazy-fr').then((m) => m.lazyFr),
   uk: () => import('./copy/lazy-uk').then((m) => m.lazyUk),
+  pl: () => import('./copy/lazy-pl').then((m) => m.lazyPl),
 }
 
 const cache = new Map<string, Promise<LazyCopy>>()
