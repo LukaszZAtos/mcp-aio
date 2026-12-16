@@ -520,7 +520,7 @@ function backupDirName(): string {
 export async function importState(
   archiveFile: string,
   home: string,
-  options: { force?: boolean } = {},
+  options: { force?: boolean; backup?: boolean; exact?: boolean } = {},
 ): Promise<ImportStateResult> {
   const file = resolve(archiveFile)
   const { archive } = await readArchiveFile(file)
@@ -535,7 +535,7 @@ export async function importState(
     )
   }
   let backupPath: string | null = null
-  if (nonEmpty) {
+  if (nonEmpty && options.backup !== false) {
     let name = backupDirName()
     let suffix = 1
     while (existing.some((entry) => entry.name === name)) {
@@ -563,11 +563,17 @@ export async function importState(
     written.push(rel)
   }
   let report: StoreMigrationReport
-  try {
-    report = await migrateAgentHome(target)
-  } catch (error) {
-    if (error instanceof SchemaTooNewError) throw new StateArchiveError(error.message)
-    throw error
+  if (options.exact === true) {
+    // Exact restore is for rollback: bytes on disk must match the archive, so
+    // no migration pass rewrites a file after it is written.
+    report = { home: target, dryRun: false, schemaVersion: STORE_SCHEMA_VERSION, entries: [], migrated: 0, adopted: 0, unchanged: 0, skipped: 0, refused: 0 }
+  } else {
+    try {
+      report = await migrateAgentHome(target)
+    } catch (error) {
+      if (error instanceof SchemaTooNewError) throw new StateArchiveError(error.message)
+      throw error
+    }
   }
   return {
     ok: true,

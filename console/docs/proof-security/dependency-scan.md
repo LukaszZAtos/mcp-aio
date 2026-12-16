@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 386 |
 | Packages with integrity hash | 380 |
 | Source files scanned | 236 |
-| Source lines scanned | 126321 |
+| Source lines scanned | 126327 |
 | `server.registerTool(` registrations | 243 |
 | `fetch(` call sites | 71 |
 | `shell: false` occurrences | 12 |

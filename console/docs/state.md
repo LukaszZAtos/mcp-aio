@@ -129,6 +129,17 @@ npx agent-env-mcp-server state import ~/agent-env-before-upgrade.json --force
 #    (Import the exported archive again, or copy files from the backup folder.)
 ```
 
+## Upgrade and the state archive
+
+`npx agent-env-mcp-server upgrade` always exports the state with `state export`
+before it installs a newer version. The archive is written to
+`AGENT_ENV_HOME/state-backup-<time>/state.json` (same checksum, schema versions,
+token hashes only and no secrets by default), and the folder stays after the
+upgrade, whether `doctor` passes or fails. If `doctor` fails after the install,
+the previous version is installed again and the state is restored from that
+archive byte for byte. See [upgrade.md](upgrade.md) for the steps, output and
+exit codes.
+
 ## Tests
 
 `console/tests/state.test.ts` runs in `npm test` in `console/` and

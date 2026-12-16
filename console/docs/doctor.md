@@ -50,6 +50,14 @@ file's schema version/action and the last migration result. The text output is
 unchanged. Schema versions, migration rules and the `state` commands are in
 [state.md](state.md).
 
+`npx agent-env-mcp-server upgrade` uses this `doctor` as its safety gate: after
+installing a newer version it runs `doctor --json` from the installed version,
+and if any check fails it installs the previous version again and restores the
+state archive from `state-backup-<time>/state.json` byte for byte. The archive
+is created before every real upgrade. Steps go to stderr with a timestamp and
+the result is one sentence; `0` means success, `1` failure without rollback,
+`2` rollback done. See [upgrade.md](upgrade.md).
+
 ### Good environment
 
 A local console is running on port 3000 with a valid token in `AENV_TOKEN` and
