@@ -58,6 +58,14 @@ is created before every real upgrade. Steps go to stderr with a timestamp and
 the result is one sentence; `0` means success, `1` failure without rollback,
 `2` rollback done. See [upgrade.md](upgrade.md).
 
+When something is wrong, run `doctor` first, then `support`.
+`npx agent-env-mcp-server support` builds one local `tar.gz` with a short
+`README.txt`, `doctor.json`, system/tool/profile details, state file names with
+sizes and schema versions, the last 200 log lines and configuration with
+secrets replaced by `sha256:` digests. It prints the entry sizes to stderr
+before writing, writes to stdout or `--out <file>`, and sends nothing anywhere.
+See [support.md](support.md).
+
 ### Good environment
 
 A local console is running on port 3000 with a valid token in `AENV_TOKEN` and

@@ -8,6 +8,7 @@ import { config } from './config.js'
 import { hostListText, renderConfigSnippet } from './config-snippets.js'
 import { formatDoctorJson, formatDoctorReport, runDoctor } from './doctor.js'
 import { runStateCommand } from './store/state-archive.js'
+import { runSupportCommand } from './support.js'
 import { runUpgradeCommand } from './upgrade.js'
 import { migrateAgentHome } from './store/schema.js'
 import { CloudflareDns } from './dns/cloudflare.js'
@@ -86,6 +87,7 @@ Usage:
   agent-env-mcp state verify <file>                    check checksum and schema versions
   agent-env-mcp upgrade [--check|--dry-run]           back up state, install the latest version, run doctor
                                     and roll back on failure
+  agent-env-mcp support [--out <file>] [--yes]        local support tar.gz for a problem report
   agent-env-mcp config <host>       ready host snippet (JSON/TOML) for claude-desktop,
                                     claude-code, cursor, vscode, zed, continue, gemini-cli
   agent-env-mcp --print-host-config print a ready-to-paste host registration
@@ -637,6 +639,10 @@ async function bootstrap(): Promise<void> {
   }
   if (argv[0] === 'upgrade') {
     process.exitCode = await runUpgradeCommand(argv.slice(1))
+    return
+  }
+  if (argv[0] === 'support') {
+    process.exitCode = await runSupportCommand(argv.slice(1))
     return
   }
   const { flags } = parseArgs(argv)
