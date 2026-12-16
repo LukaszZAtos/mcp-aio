@@ -121,14 +121,14 @@ export class TaskJobStore {
     return withLock(join(this.dir, '.locks'), taskId, async () => fn(await this.read(taskId)))
   }
 
-  /** Creates the directory and closes every task a dead process left working. */
+  /** Creates the directory and closes unexpired tasks a dead process left working. */
   async init(): Promise<void> {
     await ensureDir(this.dir)
     const now = new Date().toISOString()
     for await (const candidate of this.records()) {
-      if (candidate.status !== 'working' || ownerAlive(candidate.owner)) continue
+      if (candidate.status !== 'working' || ownerAlive(candidate.owner) || this.isExpired(candidate)) continue
       await this.transition(candidate.taskId, async record => {
-        if (!record || record.status !== 'working' || ownerAlive(record.owner)) return
+        if (!record || record.status !== 'working' || ownerAlive(record.owner) || this.isExpired(record)) return
         await this.write({
           ...record,
           status: 'failed',
@@ -239,9 +239,10 @@ export class TaskJobStore {
   }
 
   /** Updates to a working task are acknowledgements. Only a paused task may resume. */
-  async answer(taskId: string, responses: Record<string, unknown>, now = Date.now()): Promise<TaskJobView | null> {
+  async answer(taskId: string, responses: Record<string, unknown>, at?: number): Promise<TaskJobView | null> {
     const resume = await this.transition(taskId, async record => {
       if (!record) return null
+      const now = at ?? Date.now()
       const expired = this.isExpired(record, now)
       const view = { ...record, expired }
       if (expired || this.disposed || record.status !== 'input_required') return { view }
@@ -332,7 +333,7 @@ export class TaskJobStore {
       outcome = { status: 'failed', statusMessage: message, error: { code: -32603, message } }
     }
     await this.transition(taskId, async record => {
-      if (!record || this.disposed || record.status !== 'working' || record.owner !== this.owner) return
+      if (!record || this.disposed || record.status !== 'working' || record.owner !== this.owner || this.isExpired(record)) return
       const now = new Date().toISOString()
       await this.write({ ...record, ...outcome, lastUpdatedAt: now, finishedAt: now })
     })

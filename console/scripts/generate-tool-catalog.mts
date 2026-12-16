@@ -94,9 +94,11 @@ function sameJson(a: unknown, b: unknown): boolean {
 
 export async function generateToolCatalog(): Promise<GeneratedToolCatalog> {
   const home = await mkdtemp(join(tmpdir(), 'mcp-aio-tool-catalog-'))
+  let drainTraces: (() => Promise<void>) | undefined
   try {
     const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
     const stores = await createUnifiedStores(homeConfig(home), { allowLocalBridge: false, allowLocalInference: false })
+    drainTraces = () => stores.traces.waitForPending()
     const healedSignature = stores.mcpValueBooster.cachedHealedDocSignature()
     const byEra: Record<'modern' | 'legacy', { tools: WireTool[]; digest: string; order: string[] }> = {
       modern: { tools: [], digest: '', order: [] },
@@ -177,7 +179,8 @@ export async function generateToolCatalog(): Promise<GeneratedToolCatalog> {
       tools,
     }
   } finally {
-    // A pending trace write can briefly recreate the directory during cleanup.
+    // Trace appends run asynchronously after the handler returns.
+    await drainTraces?.()
     await rm(home, { recursive: true, force: true, maxRetries: 5 })
   }
 }

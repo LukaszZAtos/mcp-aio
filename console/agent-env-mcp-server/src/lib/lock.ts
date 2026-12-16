@@ -1,4 +1,4 @@
-import { open, stat, unlink } from 'node:fs/promises'
+import { open, readFile, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, slugify } from './fsx.js'
@@ -7,6 +7,25 @@ const inProcessQueues = new Map<string, Promise<unknown>>()
 
 async function delay(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+// Only stale locks need a process check. A long-running local writer can
+// legitimately hold the lock beyond the stale threshold.
+async function hasLiveOwner(path: string): Promise<boolean> {
+  const raw = await readFile(path, 'utf8')
+  let pid: number
+  try {
+    pid = JSON.parse(raw)?.pid
+  } catch {
+    return false // A crashed writer may leave a partial lock file.
+  }
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+  }
 }
 
 async function acquireFileLock(lockPath: string, timeoutMs = 15_000, staleMs = 30_000): Promise<() => Promise<void>> {
@@ -23,13 +42,17 @@ async function acquireFileLock(lockPath: string, timeoutMs = 15_000, staleMs = 3
       const code = (error as NodeJS.ErrnoException)?.code
       if (code !== 'EEXIST') throw error
       const info = await stat(lockPath).catch(() => null)
-      if (info && Date.now() - info.mtimeMs > staleMs) {
-        await unlink(lockPath).catch(() => {})
-        continue
+      if (info && Date.now() - info.mtimeMs > staleMs && !(await hasLiveOwner(lockPath).catch(() => true))) {
+        const current = await stat(lockPath).catch(() => null)
+        if (current?.ino === info.ino && current.ctimeMs === info.ctimeMs) {
+          await unlink(lockPath).catch((err: NodeJS.ErrnoException) => {
+            if (err.code !== 'ENOENT') throw err
+          })
+          continue
+        }
       }
-      if (Date.now() > deadline) {
-        await unlink(lockPath).catch(() => {})
-        continue
+      if (Date.now() >= deadline) {
+        throw Object.assign(new Error('Timed out waiting for file lock'), { code: 'ETIMEDOUT' })
       }
       await delay(15)
     }

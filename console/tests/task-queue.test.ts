@@ -194,3 +194,37 @@ test('queue reports skipped records across filters and recovers after repair', a
   assert.equal((await page()).diagnostics.skipped, 0)
   assert.equal((await page()).counts.total, 2)
 })
+
+test('restart leaves expired jobs unchanged', async t => {
+  const { a, b } = await setup(t)
+  const job = await a.create({ ...input, now: Date.now() - input.ttlMs })
+  a.dispose()
+  await b.init()
+  assert.deepEqual(await b.get(job.taskId), { ...job, expired: true })
+})
+
+test('answer checks expiry when entering the transition, not when queued', async t => {
+  const { a } = await setup(t)
+  const now = Date.now()
+  t.mock.timers.enable({ apis: ['Date'], now })
+  const { taskId } = await a.create(input)
+  const paused = await a.pause(taskId, {}, null, async () => ({}))
+  const pending = a.answer(taskId, { choice: true })
+  t.mock.timers.tick(input.ttlMs)
+  assert.deepEqual(await pending, { ...paused, expired: true })
+  assert.deepEqual(await a.get(taskId), { ...paused, expired: true })
+})
+
+test('late results and errors cannot rewrite expired jobs', async t => {
+  const { a } = await setup(t)
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  for (const fail of [false, true]) {
+    const job = await a.create(input)
+    await a['execute'](job.taskId, async () => {
+      t.mock.timers.tick(input.ttlMs)
+      if (fail) throw new Error('late error')
+      return { content: [] }
+    })
+    assert.deepEqual(await a.get(job.taskId), { ...job, expired: true })
+  }
+})
