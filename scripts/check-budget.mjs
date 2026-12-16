@@ -9,6 +9,7 @@
   - Ukrainian (English + the dynamic uk-*.js chunk): 155 kB gzip
   - initial main JavaScript (all statically imported JS): 100 kB gzip
   - the catalogue search chunk (CatalogSearchPanel-*.js): 45 kB gzip
+  - the pricing section chunk (Pricing-*.js): 20 kB gzip
   - every image file: 250 kB
   - every image file together: 1.2 MB
 
@@ -29,6 +30,7 @@ const EN_KB = 120
 const LANG_KB = 155
 const MAIN_KB = 100
 const CATALOG_KB = 45
+const PRICING_KB = 20
 const IMAGE_KB = 250
 const IMAGES_KB = 1200
 
@@ -75,6 +77,7 @@ const onDemand = assets.filter(([name]) => isJs(name) && !initialJs.has(name.rep
 const shared = initial
 const mainJsBytes = initial.filter(([name]) => isJs(name)).reduce((sum, [, size]) => sum + size, 0)
 const catalogChunks = onDemand.filter(([name]) => /\/CatalogSearchPanel-[^/]+\.js$/.test(name))
+const pricingChunks = onDemand.filter(([name]) => /\/Pricing-[^/]+\.js$/.test(name))
 
 const enBytes = [html, ...shared].reduce((sum, [, size]) => sum + size, 0)
 const localeBytes = Object.fromEntries(
@@ -98,7 +101,11 @@ const imageBytes = images.reduce((sum, [, size]) => sum + size, 0)
 console.log(`check-budget: ${html[0]} ${kb(html[1])} kB gzip`)
 for (const [name, size] of shared) console.log(`check-budget: ${name} ${kb(size)} kB gzip (EN)`)
 for (const [name, size] of onDemand) {
-  const kind = /\/CatalogSearchPanel-[^/]+\.js$/.test(name) ? 'catalogue chunk' : 'on-demand, not initial'
+  const kind = /\/CatalogSearchPanel-[^/]+\.js$/.test(name)
+    ? 'catalogue chunk'
+    : /\/Pricing-[^/]+\.js$/.test(name)
+      ? 'pricing chunk'
+      : 'on-demand, not initial'
   console.log(`check-budget: ${name} ${kb(size)} kB gzip (${kind})`)
 }
 console.log(`check-budget: main JS ${kb(mainJsBytes)} kB gzip of ${MAIN_KB} kB`)
@@ -118,6 +125,10 @@ if (mainJsBytes > MAIN_KB * 1024) problems.push(`main JS is ${kb(mainJsBytes)} k
 if (catalogChunks.length !== 1) problems.push(`expected one CatalogSearchPanel-*.js chunk, found ${catalogChunks.length}`)
 for (const [name, size] of catalogChunks) {
   if (size > CATALOG_KB * 1024) problems.push(`${name} is ${kb(size)} kB gzip, over ${CATALOG_KB} kB`)
+}
+if (pricingChunks.length !== 1) problems.push(`expected one Pricing-*.js chunk, found ${pricingChunks.length}`)
+for (const [name, size] of pricingChunks) {
+  if (size > PRICING_KB * 1024) problems.push(`${name} is ${kb(size)} kB gzip, over ${PRICING_KB} kB`)
 }
 for (const { code, label } of LOCALES) {
   if (localeChunks[code].length !== 1) problems.push(`expected one ${code}-*.js chunk, found ${localeChunks[code].length}`)

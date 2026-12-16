@@ -26,6 +26,10 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.72 - 2026-12-16
 
+### What it costs: generated profile bars, measured task comparison and a token estimate
+
+The new lazy section `#pricing` ("What it costs") shows a seven-profile `tools/list` bar chart, the measured task cost and a small call-count estimate for a chosen profile. Everything comes from one generated file, `src/cost-data.ts`: profile schema tokens are `ceil(JSON.stringify(tools).length / 4)` from `console/docs/proof-agent-ux/tools-snapshot.json` (`gateway` 1,411 to `full` 132,472 tokens; tools 4 to 376), and the task figures come from `console/docs/proof-agent-ux/eval.json` discovery (`gateway` 2,190 and `full` 132,484 average tokens per task over 48 hard queries; `full / gateway` ratio 60.5×). `check:facts` now regenerates and checks this file, validates that all seven profile costs match the snapshot and the registry, checks that `eval.json` schema tokens match the snapshot, and fails when `MEASURED.manifest` in `src/facts.ts` drifts from the snapshot; the manifest numbers were refreshed to the current R13 profile sizes. The coding task cost is not measured in the repository yet, so its bar and number are omitted (the section says so) and no 127,641 or 2,126 figures are invented. The estimate multiplies the selected profile schema by the call count, states in every language that it is an estimate at 4 characters per token rather than a bill and includes no dollar prices. Both charts use the existing SVG `Bars` component: they draw once when they reach the viewport and do not move under `prefers-reduced-motion`. EN, DE, ES, FR and UK copy is included. The `Pricing` chunk is 2.4 kB gzip of the new 20 kB `check-budget` limit (main 99.9 kB of 100, EN 111.6 of 120, DE 126.1, ES 125.9, FR 126.3, UK 128.7 of 155). Proof screenshots are in `console/docs/proof/pricing-*.png`. Version stays 0.1.72.
+
 ### Catalogue search: honest nearest group, shareable tool links and readable proof
 
 The catalogue panel no longer picks a nearest group by size: a group is proposed

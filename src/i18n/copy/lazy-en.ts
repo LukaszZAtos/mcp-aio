@@ -21,6 +21,7 @@ export type LazyCopy = {
   agentUx: (typeof lazyEn)['agentUx']
   install: (typeof lazyEn)['install']
   profileGuide: (typeof lazyEn)['profileGuide']
+  pricing: (typeof lazyEn)['pricing']
   knowledge: (typeof lazyEn)['knowledge']
   console: (typeof lazyEn)['console']
   mcpApps: (typeof lazyEn)['mcpApps']
@@ -432,6 +433,46 @@ export const lazyEn = {
       and: 'and',
       code: 'src/profile-data.ts',
       suffix: '. Token estimates use 4 characters per token; the meta-tool text is included.',
+    },
+  },
+  pricing: {
+    head: {
+      eyebrow: 'Cost in tokens',
+      title: 'What it costs',
+      sub: 'Measured from repository files: schema cost for seven profiles, the measured cost of a task and a small estimate for your own call count. All numbers are tokens; no dollar prices.',
+    },
+    chart: {
+      heading: 'Tool schema cost per profile',
+      unit: 'profiles',
+      sub: 'Estimated tools/list schema tokens paid on every turn, from the current repository snapshot.',
+      chartTitle: 'tools/list schema tokens per turn for seven client profiles',
+      note: 'log scale · 4 characters per token · gateway and full also match the measured schema in eval.json',
+      snapshotHref: `${REPO}/blob/main/console/docs/proof-agent-ux/tools-snapshot.json`,
+      tableCaption: 'tools/list schema tokens for all seven client profiles, generated from tools-snapshot.json.',
+      columns: { profile: 'Profile', tools: 'Tools', tokens: 'Tokens' },
+    },
+    task: {
+      heading: 'One task, measured',
+      sub: (queries: string) => `Average tokens per task across ${queries} hard queries: schema plus one tool call.`,
+      ratioLabel: 'full ÷ gateway',
+      ratioNote: 'more tokens per task on the full profile',
+      chartTitle: 'Measured average tokens per task: gateway and full',
+      fixture: (queries: string) => `${queries} hard queries · average tokens per task`,
+      missing: (profiles: string) => `Not measured yet, so left out: ${profiles}.`,
+      none: 'No task-cost measurement is in the repository yet, so no task cost or ratio is shown.',
+      sourcePrefix: 'Source ·',
+      sourceHref: `${REPO}/blob/main/console/docs/proof-agent-ux/eval.json`,
+    },
+    calc: {
+      heading: 'Estimate your own calls',
+      sub: 'Pick a profile and a number of calls. Each call pays that profile’s tools/list schema once.',
+      profileLabel: 'Profile',
+      callsLabel: 'Calls',
+      callsNote: '1 to 10,000',
+      resultLabel: 'Estimated tokens',
+      tokensUnit: 'tokens',
+      basis: (perCall: string, calls: string) => `${perCall} tokens per call × ${calls}`,
+      disclaimer: 'This is an estimate from our repository measurements at 4 characters per token, not a bill for a specific usage. Tool results, conversation history, retries and your provider’s prices are not included.',
     },
   },
   knowledge: {

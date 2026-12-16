@@ -22,6 +22,7 @@ export const SECTIONS: SectionSpec[] = [
   s('install', 'Install', 'split', 'tall', 'Three ways to get the package, then three steps to a registered server.'),
   s('connect', 'Connect', 'duo', 'short', 'Six host configs for the remote gateway profile, 3 tools and 1,153 tokens, beside Docker.'),
   s('profiles', 'ProfileGuide', 'table', 'mid', 'A goal switcher and all seven profiles sorted from cheapest to most expensive.'),
+  s('pricing', 'Pricing', 'metrics', 'mid', 'Measured token costs per profile and task, plus a call-count estimate.'),
   s('faq', 'Faq', 'faq', 'mid', 'Ten questions folded into one column.'),
   s('cta', 'Cta', 'cta', 'short', 'One panel, two buttons, no more.'),
 ]

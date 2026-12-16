@@ -57,6 +57,9 @@ const LazyInstall = deferred('install', 'scroll-mt-24 band-panel rhythm-tall', (
 const LazyProfileGuide = deferred('profiles', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/ProfileGuide').then((m) => ({ default: m.ProfileGuide })),
 )
+const LazyPricing = deferred('pricing', 'scroll-mt-24 band-page rhythm-mid', () =>
+  import('../sections/Pricing').then((m) => ({ default: m.Pricing })),
+)
 const LazyKnowledge = deferred('knowledge', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Knowledge').then((m) => ({ default: m.Knowledge })),
 )
@@ -82,6 +85,7 @@ const RENDER: Record<string, () => ReactElement> = {
   install: LazyInstall,
   connect: LazyConnect,
   profiles: LazyProfileGuide,
+  pricing: LazyPricing,
   faq: LazyFaq,
   cta: LazyCta,
 }
