@@ -19,6 +19,7 @@ export type NavSection =
   | 'skills'
   | 'training'
   | 'agent-ux-eval'
+  | 'quality'
   | 'call-health'
   | 'costs'
   | 'audit'

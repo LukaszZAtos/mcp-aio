@@ -3303,5 +3303,175 @@
     "key": "tasks.expiredError",
     "pl": "Zadanie wygasło.",
     "en": "Task has expired."
+  },
+  {
+    "key": "nav.quality",
+    "pl": "Jakość wyszukiwania",
+    "en": "Search quality"
+  },
+  {
+    "key": "quality.title",
+    "pl": "Jakość wyszukiwania narzędzi",
+    "en": "Tool search quality"
+  },
+  {
+    "key": "quality.subtitle",
+    "pl": "Ile razy tool_search wskazał właściwe narzędzie na zamrożonych zestawach zapytań. Liczby pochodzą z raportów repozytorium.",
+    "en": "How often tool_search returned the right tool on frozen query sets. The numbers come from the repository reports."
+  },
+  {
+    "key": "quality.generated",
+    "pl": "Raport wygenerowany: {when}",
+    "en": "Report generated: {when}"
+  },
+  {
+    "key": "quality.sourceLabel",
+    "pl": "Źródło danych: {source}",
+    "en": "Data source: {source}"
+  },
+  {
+    "key": "quality.role.tuning",
+    "pl": "tuning",
+    "en": "tuning"
+  },
+  {
+    "key": "quality.role.measurement",
+    "pl": "pomiar",
+    "en": "measurement"
+  },
+  {
+    "key": "quality.group.tuning.title",
+    "pl": "Zestawy tuningowe",
+    "en": "Tuning sets"
+  },
+  {
+    "key": "quality.group.tuning.help",
+    "pl": "Te zestawy służą do dostrajania i łapania regresji. Nie są dowodem jakości dla nowych użytkowników, bo poprawki powstawały z ich wynikami przed oczami.",
+    "en": "These sets support tuning and catch regressions. They are not evidence of quality for new users, because fixes were made with their results in view."
+  },
+  {
+    "key": "quality.group.measurement.title",
+    "pl": "Zestawy pomiarowe",
+    "en": "Measurement sets"
+  },
+  {
+    "key": "quality.group.measurement.help",
+    "pl": "Każdy zestaw powstał inną metodą i został zamrożony przed pierwszym przebiegiem. Pierwszy przebieg to wynik bez dostrajania; późniejsze „po poprawkach” to pomiar regresyjny, nie dowód na nowych użytkownikach.",
+    "en": "Each set used a different method and was frozen before its first run. The first run is the untuned result; a later after-fix value is a regression measurement, not evidence for new users."
+  },
+  {
+    "key": "quality.chart.title",
+    "pl": "Pierwszy przebieg na kolejnych zestawach pomiarowych",
+    "en": "First run across consecutive measurement sets"
+  },
+  {
+    "key": "quality.chart.help",
+    "pl": "Słupki pokazują top-1 z pierwszego przebiegu każdego zestawu. Skala 0–100%.",
+    "en": "Bars show top-1 from the first run of each set. Scale 0–100%."
+  },
+  {
+    "key": "quality.why.title",
+    "pl": "Dlaczego liczy się pierwszy przebieg",
+    "en": "Why the first run counts"
+  },
+  {
+    "key": "quality.why.firstRun",
+    "pl": "Zestaw jest zamrożony z sumą kontrolną przed pierwszym uruchomieniem. Nikt nie zmienia zapytań po zobaczeniu wyniku, więc pierwszy przebieg pokazuje jakość bez dostrajania pod ten zestaw.",
+    "en": "The set is frozen with a checksum before its first run. Nobody edits queries after seeing the result, so the first run shows quality without tuning for that set."
+  },
+  {
+    "key": "quality.why.afterFix",
+    "pl": "Wynik „po poprawkach” jest mierzony po naprawieniu błędów, które ujawnił pierwszy przebieg. To przydatny pomiar regresyjny, ale nie jest dowodem na nowych użytkownikach.",
+    "en": "An after-fix value is measured after fixing errors found by the first run. It is a useful regression measurement, but not evidence for new users."
+  },
+  {
+    "key": "quality.why.tuning",
+    "pl": "Zestawy tuningowe rosną razem z poprawkami, więc ich wysokie wyniki nie mówią, jak poradzi sobie nowa osoba.",
+    "en": "Tuning sets grow together with the fixes, so their high scores do not show how a new person will do."
+  },
+  {
+    "key": "quality.table.set",
+    "pl": "Zestaw",
+    "en": "Set"
+  },
+  {
+    "key": "quality.table.queries",
+    "pl": "Zapytania",
+    "en": "Queries"
+  },
+  {
+    "key": "quality.table.firstTop1",
+    "pl": "Pierwszy top-1",
+    "en": "First-run top-1"
+  },
+  {
+    "key": "quality.table.firstTop3",
+    "pl": "Pierwszy top-3",
+    "en": "First-run top-3"
+  },
+  {
+    "key": "quality.table.firstMrr",
+    "pl": "Pierwszy MRR",
+    "en": "First-run MRR"
+  },
+  {
+    "key": "quality.table.firstNoTool",
+    "pl": "Pierwszy no-tool",
+    "en": "First-run no-tool"
+  },
+  {
+    "key": "quality.table.current",
+    "pl": "Bieżący wynik",
+    "en": "Current score"
+  },
+  {
+    "key": "quality.table.afterFix",
+    "pl": "Po poprawkach",
+    "en": "After fix"
+  },
+  {
+    "key": "quality.table.noTool",
+    "pl": "No-tool",
+    "en": "No-tool"
+  },
+  {
+    "key": "quality.set.control1",
+    "pl": "Zestaw tuningowy 1 (pierwsze zapytania)",
+    "en": "Tuning set 1 (first queries)"
+  },
+  {
+    "key": "quality.set.control2",
+    "pl": "Zestaw tuningowy 2 (przed poprawkami do zestawu 1)",
+    "en": "Tuning set 2 (before fixes for set 1)"
+  },
+  {
+    "key": "quality.set.control3",
+    "pl": "Zestaw tuningowy 3 (przed poprawkami do zestawu 2)",
+    "en": "Tuning set 3 (before fixes for set 2)"
+  },
+  {
+    "key": "quality.set.control4",
+    "pl": "Pierwszy kontakt nowego użytkownika",
+    "en": "First-time user contact"
+  },
+  {
+    "key": "quality.set.control5",
+    "pl": "Zgłoszenia z workflow",
+    "en": "Workflow tickets"
+  },
+  {
+    "key": "quality.set.control6",
+    "pl": "Rozmowy małego zespołu",
+    "en": "Small-team chat"
+  },
+  {
+    "key": "quality.set.control7",
+    "pl": "Frazy z paska wyszukiwania",
+    "en": "Command-bar phrases"
+  },
+  {
+    "key": "quality.table.role",
+    "pl": "Rola",
+    "en": "Role"
   }
 ]

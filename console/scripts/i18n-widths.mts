@@ -72,6 +72,7 @@ const ROUTES: Route[] = [
   { id: 'skill-matrix', file: 'src/views/TeamSkillMatrixView.tsx' },
   { id: 'training', file: 'src/views/TrainingSessionsView.tsx' },
   { id: 'agent-ux-eval', file: 'src/views/AgentEvalView.tsx' },
+  { id: 'quality', file: 'src/views/QualityView.tsx' },
   { id: 'call-health', file: 'src/views/CallHealthView.tsx' },
   { id: 'costs', file: 'src/views/CostsView.tsx' },
   { id: 'skills', file: 'src/views/SkillsGateView.tsx' },
