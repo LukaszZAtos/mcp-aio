@@ -20,6 +20,10 @@ Added `console/docs/capability-map.md`, comparing common agent task categories f
 
 Closed three gaps with no duplicate in the catalogue and no API key or external service: `time_convert` in the `environment` group converts current time or an ISO/local time between IANA time zones and returns ISO, local date/time, weekday, offset, epoch milliseconds and DST state; `doc_to_markdown` in the `files` group converts local PDF, DOCX, XLSX, PPTX, HTML, CSV, TSV, JSON and text files to Markdown with Node built-ins only; `archive_read` in the `files` group lists or reads entries from zip, tar, tar.gz and gz archives without extracting to disk. Each tool declares an input and output schema, a model-facing description, path-traversal protection and a test in `console/tests/capability-gaps.test.ts`. The README group table, snapshot, evaluation, facts and security scan were refreshed.
 
+### Console "Koszty" view shows token budgets, tool/profile cost and full vs gateway saving
+
+The console adds the `costs` route (`?view=costs`, shown as "Koszty" next to "Ocena" and "Zdrowie wywołań"). It reads `GET /api/costs`, which calls the existing `TraceStore` methods behind `usage_report` and `token_savings_report` without changing the MCP tool responses. The page shows two budget cards with progress bars and the warning threshold marked on the bar (per-call using the last call result tokens, per-session using the latest session usage), a most-expensive-tools table sortable by tokens, result cost and calls, a cost-by-profile table, the full vs gateway comparison with schema tokens, dispatch overhead and estimated saving in tokens and percent, and the report's single recommendation sentence unchanged. A fresh session, no trace, no full-profile tasks and a missing dispatch measurement have visible empty states, and missing fields show "brak danych". All new strings are in the six catalogs, and `i18n-widths`, `ui-density` and the axe scans now cover 41 routes. `docs/proof-security/README.md` describes the page and how to read the budget bar. No version bump.
+
 ### OAuth state survives restarts and is shared by replicas
 
 Pending authorizations, authorization codes, operator sign-in sessions and
@@ -152,10 +156,6 @@ the deliberate omissions are in `console/docs/transport-conformance.md`.
 
 
 ## 0.1.69 - 2026-12-16
-
-### Console "Koszty" view shows token budgets, tool/profile cost and full vs gateway saving
-
-The console adds the `costs` route (`?view=costs`, shown as "Koszty" next to "Ocena" and "Zdrowie wywołań"). It reads `GET /api/costs`, which calls the existing `TraceStore` methods behind `usage_report` and `token_savings_report` without changing the MCP tool responses. The page shows two budget cards with progress bars and the warning threshold marked on the bar (per-call using the last call result tokens, per-session using the latest session usage), a most-expensive-tools table sortable by tokens, result cost and calls, a cost-by-profile table, the full vs gateway comparison with schema tokens, dispatch overhead and estimated saving in tokens and percent, and the report's single recommendation sentence unchanged. A fresh session, no trace, no full-profile tasks and a missing dispatch measurement have visible empty states, and missing fields show "brak danych". All new strings are in the six catalogs, and `i18n-widths`, `ui-density` and the axe scans now cover 41 routes. `docs/proof-security/README.md` describes the page and how to read the budget bar. No version bump.
 
 ### OAuth 2.1 authorization server with PKCE, consent and dynamic public clients
 
