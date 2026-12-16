@@ -183,9 +183,22 @@ jobs:
           # exiting 0 without reading the file. The verdict comes from the
           # registry API, so an unreachable registry fails this job too: the
           # entry is never called valid on a run that did not reach the schema.
+          # Retry only transport errors (TLS timeout, reset, DNS failure); a
+          # schema or semantic verdict fails at once and still fails after the
+          # last attempt.
           set -o pipefail
-          mcp-publisher validate server.json 2>&1 | tee "$RUNNER_TEMP/validate.log"
-          grep -F 'server.json is valid' "$RUNNER_TEMP/validate.log"
+          attempt=1
+          while true; do
+            if mcp-publisher validate server.json 2>&1 | tee "$RUNNER_TEMP/validate.log" && grep -F 'server.json is valid' "$RUNNER_TEMP/validate.log"; then
+              break
+            fi
+            if [ "$attempt" -ge 3 ] || ! grep -Eq 'error sending request|TLS handshake timeout|i/o timeout|connection reset|temporary failure' "$RUNNER_TEMP/validate.log"; then
+              exit 1
+            fi
+            echo "Transient registry transport error (attempt $attempt of 3); retrying validation."
+            attempt=$((attempt + 1))
+            sleep 5
+          done
 
   hosting:
     name: Real Docker
