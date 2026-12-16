@@ -5932,7 +5932,9 @@ async function checkPackageFacts() {
   if (sizeClaims.length === 0) return
   let packed
   try {
-    const output = execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    // `--ignore-scripts` stops prepack from running `tsc` and rewriting dist
+    // while test:gate is spawning CLI processes from dist in parallel.
+    const output = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
     const [entry] = JSON.parse(output)
     packed = { files: entry.entryCount ?? entry.files.length, bytes: entry.size }
   } catch (error) {

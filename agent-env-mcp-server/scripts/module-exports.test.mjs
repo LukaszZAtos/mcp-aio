@@ -195,3 +195,11 @@ test('support, upgrade and state modules load and expose their commands', async 
     assert.equal(typeof state[name], 'function', `dist/store/state-archive.js exports ${name}`)
   }
 })
+
+test('smoke.mjs inspects the tarball without rebuilding dist', async () => {
+  const source = await readFile(join(packageRoot, 'scripts/smoke.mjs'), 'utf8')
+  const packLine = source.split('\n').find((line) => line.includes("'npm', ['pack'") && line.includes('--dry-run'))
+  assert.ok(packLine, 'smoke.mjs runs npm pack --dry-run')
+  assert.match(packLine, /'--ignore-scripts'/, 'dry-run pack must not run prepack and rewrite dist during tests')
+  assert.match(packLine, /'--json'/)
+})
