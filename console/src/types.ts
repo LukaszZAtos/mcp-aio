@@ -21,6 +21,7 @@ export type NavSection =
   | 'agent-ux-eval'
   | 'call-health'
   | 'costs'
+  | 'audit'
   | 'reflections'
   | 'health'
   | 'heatmap'

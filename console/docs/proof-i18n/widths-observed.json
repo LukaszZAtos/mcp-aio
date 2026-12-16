@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-16T04:29:33.279Z",
-  "rows": 1008,
+  "measuredAt": "2026-12-16T05:56:41.028Z",
+  "rows": 1032,
   "overflow": 0,
   "polishLettersInEnglish": 0,
   "polishWordsInEnglish": 0,
@@ -36,6 +36,7 @@
     "call-health",
     "costs",
     "skills",
+    "audit",
     "heatmap",
     "health",
     "reflections",

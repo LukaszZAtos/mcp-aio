@@ -37,6 +37,7 @@ import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
 import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
 import { redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
+import { auditCsv, buildAudit, parseAuditQuery } from './audit.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
 import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib/list-order.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
@@ -4166,6 +4167,65 @@ export async function createMcpAioApp(
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R13 audit log: the real tool calls from the trace store with time, tool,
+  // group, profile, session and result filters, keyset cursor paging (50 by
+  // default), and a CSV export that applies the same filters and redaction.
+  app.get('/api/audit', requireScope('traces:read'), async (req, res) => {
+    try {
+      const parsed = parseAuditQuery(req.query as Record<string, unknown>)
+      if (!parsed.ok) {
+        sendRedactedJson(res, 400, { ok: false, error: parsed.error })
+        return
+      }
+      const [events, extraSecrets] = await Promise.all([
+        stores.traces.read({ limit: 5000 }),
+        stores.secrets.rawValues().catch(() => [] as string[]),
+      ])
+      const page = buildAudit(events, parsed.query, { extraSecrets, cursor: parsed.cursor })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        range: { preset: parsed.query.range, from: new Date(parsed.query.fromMs).toISOString(), to: new Date(parsed.query.toMs).toISOString() },
+        limit: parsed.query.limit,
+        filters: {
+          tool: parsed.query.tool ?? null,
+          group: parsed.query.group ?? null,
+          profile: parsed.query.profile ?? null,
+          session: parsed.query.session ?? null,
+          result: parsed.query.result ?? null,
+        },
+        ...page,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.get('/api/audit/export.csv', requireScope('traces:read'), async (req, res) => {
+    try {
+      const parsed = parseAuditQuery(req.query as Record<string, unknown>)
+      if (!parsed.ok) {
+        res.status(400).json({ ok: false, error: parsed.error })
+        return
+      }
+      const [events, extraSecrets] = await Promise.all([
+        stores.traces.read({ limit: 5000 }),
+        stores.secrets.rawValues().catch(() => [] as string[]),
+      ])
+      const page = buildAudit(events, { ...parsed.query, limit: 5000 }, { extraSecrets, cursor: null })
+      const csv = redactText(auditCsv(page.items), extraSecrets)
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
+      res
+        .status(200)
+        .setHeader('Content-Type', 'text/csv; charset=utf-8')
+        .setHeader('Content-Disposition', `attachment; filename="audit-${stamp}.csv"`)
+        .setHeader('Cache-Control', 'no-store')
+        .send(csv)
+    } catch (error) {
+      res.status(500).json({ ok: false, error: describeError(error) })
     }
   })
 

@@ -10,17 +10,17 @@
 | Table cell | 12px/16px |
 | Route title | 24px/30px |
 | Navigation label | 13px |
-| Navigation labels clipped | 0 of 42 |
-| Page height | 2214 px |
+| Navigation labels clipped | 0 of 43 |
+| Page height | 2246 px |
 
 ## Keyboard walk, Tab on every route
 
-- 448 stops showed a visible focus ring, 0 did not.
+- 455 stops showed a visible focus ring, 0 did not.
 - No route lost the focus ring.
 
-## axe, all 42 routes
+## axe, all 43 routes
 
-- 0 violations across 42 routes.
+- 0 violations across 43 routes.
 - Most table rows fully visible on one screen: 20 (route `overview`, row height — px, 1440x900).
 - No rule fired on any route.
 
@@ -33,11 +33,10 @@
 | `agent-efficiency` | 2 | 151 |
 | `orchestrator` | 1 | 151 |
 | `approvals` | 1 | 185 |
-| `git` | 1 | 37 |
-| `skills-evals` | 2 | 85 |
 | `skill-matrix` | 4 | 107 |
 | `call-health` | 6 | 33 |
 | `costs` | 4 | 32 |
+| `audit` | 3 | 33 |
 | `optimization-journal` | 4 | 75 |
 
 ## Colour contrast in eight themes, Overview

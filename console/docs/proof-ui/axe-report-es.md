@@ -4,7 +4,7 @@ Run with `npx tsx scripts/axe-scan.mts` on the built console, signed in,
 at 1440x900, Spanish, theme `all`. Every route is scanned, no rule is filtered and no
 route is skipped. `axe-es.json` in this folder holds every failing node.
 
-- Routes: 42
+- Routes: 43
 - Violations: **0** nodes across 0 route/rule pairs
 
 | Theme | Failing nodes on 42 routes |

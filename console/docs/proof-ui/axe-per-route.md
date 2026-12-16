@@ -75,6 +75,7 @@ first listed these nodes. The 0.1.45 nodes per palette, route and rule are in
 | `call-health` | 0 | 0 | — | 0 |
 | `costs` | 0 | 0 | — | 0 |
 | `skills` | 2 | 16 | `landmark-unique`, `scrollable-region-focusable` | 0 |
+| `audit` | 0 | 0 | — | 0 |
 | `heatmap` | 3 | 24 | `label-content-name-mismatch`, `landmark-unique` | 0 |
 | `health` | 0 | 0 | — | 0 |
 | `reflections` | 1 | 8 | `landmark-unique` | 0 |

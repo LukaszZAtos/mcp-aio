@@ -89,8 +89,8 @@ What the page shows:
 All fields are parsed defensively (`isRecord`, finite-number, string and array
 guards): a changed response shape from `/api/mcp/resilience` cannot crash the
 view; missing or invalid fields render "brak danych". The route is covered by
-`i18n-widths`, `ui-density` and the axe scans in all six languages (42 routes,
-1008 width views).
+`i18n-widths`, `ui-density` and the axe scans in all six languages (43 routes,
+1032 width views).
 
 ## Console "Koszty" view (costs)
 
@@ -144,7 +144,7 @@ What the page shows:
 All fields from `/api/costs` and the report are parsed defensively (record,
 finite-number, string and array checks). A missing or changed field renders
 "brak danych" and cannot crash the view. The route is covered by `i18n-widths`,
-`ui-density` and the axe scans in all six languages (42 routes, 1008 width views).
+`ui-density` and the axe scans in all six languages (43 routes, 1032 width views).
 
 ## Console "Skille" view (skills)
 
@@ -165,6 +165,46 @@ defensively and missing fields show "brak danych". Tests in
 `console/tests/console-views.test.ts` boot the real console and check that
 `/api/costs` and `/api/skills/gate` return the same numbers as `usage_report`,
 `token_savings_report` and `skill_gate_report` on the same data.
+
+## Console "Dziennik" view (audit)
+
+The console route `audit` (`?view=audit`, sidebar "Dziennik") shows the real
+tool calls from the trace store: time, tool, session, duration and result
+(success, error or refusal). A click on a row opens the call details: arguments
+with secrets removed, result length, error code and error text, plus group,
+profile, agent and trace id. The page reads `GET /api/audit` (scope
+`traces:read`; `console/audit.ts` and `console/src/views/AuditView.tsx`).
+
+- **Filters** — time range `range=hour|day|week|custom` (custom uses `from` and
+  `to` ISO dates), `tool`, `group` (from the shared `TOOL_GROUPS` mapping),
+  `profile`, `session` and `result=success|error|refusal`. A call counts as a
+  refusal when its error code or trace `meta` marks a budget stop, approval,
+  policy denial or similar refusal; a plain tool error is `error`.
+- **Cursor paging** — newest first, 50 items by default (`limit` up to 200).
+  The response carries `items`, `total`, `facets`, `installationCalls` and an
+  opaque `nextCursor`; the next page starts after that item, so pages never
+  overlap even when new calls arrive.
+- **CSV export** — `GET /api/audit/export.csv` accepts the same filters and
+  returns `text/csv` with the header row `time,tool,group,profile,session,agent,result,status,duration_ms,result_chars,result_bytes,result_tokens,error_code,error,arguments`
+  and a `Content-Disposition` filename. The view's "Eksport CSV" button downloads
+  exactly the visible filter range.
+- **Secret redaction** — arguments, errors and every CSV cell pass through the
+  shared redactor `redactText` (the same one the dependency scan and tool exits
+  use) plus stored secret values from `stores.secrets.rawValues()`. A token in
+  arguments comes back as `[REDACTED:aenv_token]` or `[REDACTED:api_key]`, never
+  raw.
+- **Live mode** — the "Tryb na żywo" button polls `/api/audit` every 3 seconds
+  with the same filters and merges new rows by id, without a page reload.
+- **Empty state** — a fresh installation says "W tej instalacji nie ma jeszcze
+  wywołań narzędzi." and suggests calling any MCP tool, for example
+  `task_list`. A filtered empty answer shows a separate no-match sentence.
+
+`console/tests/audit.test.ts` boots the real console on a seeded trace store and
+checks the time, tool, group, profile, session and result filters, cursor
+paging, CSV export and that a raw API key and `aenv_` token placed in arguments
+never appear in `/api/audit` or the CSV while their markers do. The route is
+covered by `i18n-widths`, `ui-density` and the axe scans in all six languages
+(43 routes, 1032 width views).
 
 ## Remaining open items
 

@@ -2515,6 +2515,16 @@
     "en": "Costs"
   },
   {
+    "key": "nav.audit",
+    "pl": "Dziennik",
+    "en": "Audit log"
+  },
+  {
+    "key": "navShort.audit",
+    "pl": "Dziennik",
+    "en": "Audit"
+  },
+  {
     "key": "costs.title",
     "pl": "Koszty tokenów",
     "en": "Token costs"
@@ -2918,5 +2928,280 @@
     "key": "skills.emptyFilter",
     "pl": "Brak skilli w tym filtrze.",
     "en": "No skills match this filter."
+  },
+  {
+    "key": "audit.title",
+    "pl": "Dziennik",
+    "en": "Audit log"
+  },
+  {
+    "key": "audit.subtitle",
+    "pl": "Rzeczywiste wywołania narzędzi z magazynu śladów: kto, kiedy, w jakiej sesji i z jakim wynikiem.",
+    "en": "Real tool calls from the trace store: who called what, when, in which session and with what result."
+  },
+  {
+    "key": "audit.lastRead",
+    "pl": "Ostatni odczyt: {when}",
+    "en": "Last read: {when}"
+  },
+  {
+    "key": "audit.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "audit.loading",
+    "pl": "Wczytywanie wywołań…",
+    "en": "Loading calls…"
+  },
+  {
+    "key": "audit.loadError",
+    "pl": "Nie udało się wczytać dziennika wywołań.",
+    "en": "Could not load the call log."
+  },
+  {
+    "key": "audit.noData",
+    "pl": "brak danych",
+    "en": "no data"
+  },
+  {
+    "key": "audit.filters.label",
+    "pl": "Filtry dziennika",
+    "en": "Audit filters"
+  },
+  {
+    "key": "audit.filter.range",
+    "pl": "Zakres czasu",
+    "en": "Time range"
+  },
+  {
+    "key": "audit.filter.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "audit.filter.group",
+    "pl": "Grupa",
+    "en": "Group"
+  },
+  {
+    "key": "audit.filter.profile",
+    "pl": "Profil",
+    "en": "Profile"
+  },
+  {
+    "key": "audit.filter.session",
+    "pl": "Sesja",
+    "en": "Session"
+  },
+  {
+    "key": "audit.filter.result",
+    "pl": "Wynik",
+    "en": "Result"
+  },
+  {
+    "key": "audit.filter.all",
+    "pl": "Wszystkie",
+    "en": "All"
+  },
+  {
+    "key": "audit.range.hour",
+    "pl": "Ostatnia godzina",
+    "en": "Last hour"
+  },
+  {
+    "key": "audit.range.day",
+    "pl": "Ostatnia doba",
+    "en": "Last day"
+  },
+  {
+    "key": "audit.range.week",
+    "pl": "Ostatni tydzień",
+    "en": "Last week"
+  },
+  {
+    "key": "audit.range.custom",
+    "pl": "Własny zakres",
+    "en": "Custom range"
+  },
+  {
+    "key": "audit.range.from",
+    "pl": "Od",
+    "en": "From"
+  },
+  {
+    "key": "audit.range.to",
+    "pl": "Do",
+    "en": "To"
+  },
+  {
+    "key": "audit.range.apply",
+    "pl": "Zastosuj zakres",
+    "en": "Apply range"
+  },
+  {
+    "key": "audit.range.invalid",
+    "pl": "Podaj poprawny zakres: data początkowa nie może być później niż końcowa.",
+    "en": "Enter a valid range: the start must not be after the end."
+  },
+  {
+    "key": "audit.result.success",
+    "pl": "Sukces",
+    "en": "Success"
+  },
+  {
+    "key": "audit.result.error",
+    "pl": "Błąd",
+    "en": "Error"
+  },
+  {
+    "key": "audit.result.refusal",
+    "pl": "Odmowa",
+    "en": "Refusal"
+  },
+  {
+    "key": "audit.live",
+    "pl": "Tryb na żywo",
+    "en": "Live mode"
+  },
+  {
+    "key": "audit.liveActive",
+    "pl": "Na żywo",
+    "en": "Live"
+  },
+  {
+    "key": "audit.export",
+    "pl": "Eksport CSV",
+    "en": "Export CSV"
+  },
+  {
+    "key": "audit.exporting",
+    "pl": "Eksportowanie…",
+    "en": "Exporting…"
+  },
+  {
+    "key": "audit.exportError",
+    "pl": "Nie udało się pobrać pliku CSV.",
+    "en": "Could not download the CSV file."
+  },
+  {
+    "key": "audit.section.calls",
+    "pl": "Wywołania narzędzi",
+    "en": "Tool calls"
+  },
+  {
+    "key": "audit.count",
+    "pl": "{shown} z {total} wywołań",
+    "en": "{shown} of {total} calls"
+  },
+  {
+    "key": "audit.loadMore",
+    "pl": "Pokaż kolejne",
+    "en": "Load more"
+  },
+  {
+    "key": "audit.rowHint",
+    "pl": "Kliknij wiersz, aby zobaczyć szczegóły wywołania.",
+    "en": "Click a row to see the call details."
+  },
+  {
+    "key": "audit.clearFilters",
+    "pl": "Wyczyść filtry",
+    "en": "Clear filters"
+  },
+  {
+    "key": "audit.empty",
+    "pl": "W tej instalacji nie ma jeszcze wywołań narzędzi.",
+    "en": "This installation has no tool calls yet."
+  },
+  {
+    "key": "audit.emptyHint",
+    "pl": "Wywołaj dowolne narzędzie MCP, na przykład task_list, a pojawi się tutaj.",
+    "en": "Call any MCP tool, for example task_list, and it will appear here."
+  },
+  {
+    "key": "audit.emptyFilter",
+    "pl": "Brak wywołań w wybranym zakresie i filtrach.",
+    "en": "No calls match the selected range and filters."
+  },
+  {
+    "key": "audit.table.time",
+    "pl": "Czas",
+    "en": "Time"
+  },
+  {
+    "key": "audit.table.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "audit.table.session",
+    "pl": "Sesja",
+    "en": "Session"
+  },
+  {
+    "key": "audit.table.duration",
+    "pl": "Czas trwania",
+    "en": "Duration"
+  },
+  {
+    "key": "audit.table.result",
+    "pl": "Wynik",
+    "en": "Result"
+  },
+  {
+    "key": "audit.details.title",
+    "pl": "Szczegóły wywołania",
+    "en": "Call details"
+  },
+  {
+    "key": "audit.details.close",
+    "pl": "Zamknij",
+    "en": "Close"
+  },
+  {
+    "key": "audit.details.args",
+    "pl": "Argumenty (bez sekretów)",
+    "en": "Arguments (secrets removed)"
+  },
+  {
+    "key": "audit.details.resultLength",
+    "pl": "Długość wyniku",
+    "en": "Result length"
+  },
+  {
+    "key": "audit.details.resultLengthValue",
+    "pl": "{chars} znaków / {bytes} B",
+    "en": "{chars} chars / {bytes} B"
+  },
+  {
+    "key": "audit.details.errorCode",
+    "pl": "Kod błędu",
+    "en": "Error code"
+  },
+  {
+    "key": "audit.details.error",
+    "pl": "Treść błędu",
+    "en": "Error message"
+  },
+  {
+    "key": "audit.details.group",
+    "pl": "Grupa narzędzia",
+    "en": "Tool group"
+  },
+  {
+    "key": "audit.details.profile",
+    "pl": "Profil",
+    "en": "Profile"
+  },
+  {
+    "key": "audit.details.agent",
+    "pl": "Nazwa agenta",
+    "en": "Agent name"
+  },
+  {
+    "key": "audit.details.trace",
+    "pl": "Identyfikator śladu",
+    "en": "Trace id"
   }
 ]

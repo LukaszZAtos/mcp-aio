@@ -3078,3 +3078,17 @@ AGENT_ENV_TOKEN_BUDGET_PER_SESSION=1000 ...
 ```
 
 Ograniczenia: koszt jest szacunkiem z rozmiaru wyniku (4 znaki na token), a nie rozliczeniem faktury dostawcy, dlatego `lastCall.measured` jest `false`, a `lastCall.source` ma wartość `estimated` (zdarzenie trace może wskazać `meta.tokensMeasured: true`, wtedy raport pokazuje `measured`); budżet sesji czyta zdarzenia z retention trace, więc po rotacji najstarsze wywołania znikają z licznika. Profile i koszt per zadanie są tak dobre jak etykieta profilu przekazana przez klienta (`?profile=` w `/mcp` albo `AGENT_ENV_PROFILE` w stdio).
+
+## 45. Dziennik wywołań (R14)
+
+Konsola pokazuje rzeczywiste wywołania narzędzi z magazynu śladów na trasie `audit` (`?view=audit`, „Dziennik” w menu). Strona czyta `GET /api/audit` i `GET /api/audit/export.csv` (zakres `traces:read`); logika filtrów, kursora i CSV siedzi w `console/audit.ts`, widok w `console/src/views/AuditView.tsx`.
+
+- **Filtry.** `range` przyjmuje `hour`, `day` (domyślnie), `week` albo `custom` z `from` i `to` (ISO). Dodatkowo `tool`, `group` (mapowanie z `TOOL_GROUPS`), `profile`, `session` oraz `result`: `success`, `error` albo `refusal`. Odmowa to błąd z kodem lub `meta` oznaczającym stop budżetu, zgodę, politykę lub inne odmowę; zwykły błąd narzędzia ma wynik `error`.
+- **Stronicowanie.** Najnowsze wywołania pierwsze, domyślnie 50 wpisów (`limit` do 200). Odpowiedź zawiera `items`, `total`, `facets` (listy do filtrów), `installationCalls` i nieprzejrzysty `nextCursor`; następna strona zaczyna się po ostatnim wpisie, więc strony się nie nakładają.
+- **CSV.** `GET /api/audit/export.csv` przyjmuje ten sam zestaw filtrów i zwraca `text/csv` z nagłówkiem `time,tool,group,profile,session,agent,result,status,duration_ms,result_chars,result_bytes,result_tokens,error_code,error,arguments`. Przycisk „Eksport CSV” w widoku pobiera dokładnie widoczny zakres filtrów.
+- **Sekrety.** Argumenty, błędy i każda komórka CSV przechodzą przez wspólny filtr `redactText` (ten sam, którego używa skan i wyjścia narzędzi) oraz wartości z `stores.secrets.rawValues()`. Token w argumentach wraca jako `[REDACTED:aenv_token]` albo `[REDACTED:api_key]`, nigdy jawnie.
+- **Tryb „na żywo”.** Przycisk „Tryb na żywo” odpytuje `/api/audit` co 3 sekundy z tymi samymi filtrami i dokłada nowe wiersze po `id`, bez przeładowania strony.
+- **Pusty stan.** Świeża instalacja pokazuje „W tej instalacji nie ma jeszcze wywołań narzędzi.” i podpowiedź, żeby wywołać dowolne narzędzie MCP, np. `task_list`. Pusty wynik filtrów ma osobny komunikat.
+
+Test `console/tests/audit.test.ts` uruchamia prawdziwą konsolę na zaseedowanym trace i sprawdza filtry, kursor, CSV oraz to, że klucz API i token `aenv_` w argumentach nie pojawiają się w `/api/audit` ani w CSV, a ich znaczniki tak.
+

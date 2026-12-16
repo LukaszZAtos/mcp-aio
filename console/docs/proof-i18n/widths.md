@@ -13,11 +13,11 @@ npx tsx scripts/i18n-widths.mts
 `culprit` is the widest element that crosses the right edge and
 that no scroll container clips.
 
-Run of 2026-12-16T04:18:43.044Z: 42 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
+Run of 2026-12-16T05:48:03.947Z: 43 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
 
-Overflow: **0** of 1008 measurements read over 0 px.
-Polish in English: **0** Polish words and **0** letters on 0 routes (42 routes read clean).
-Layout QA: **0** findings on 0 of 1008 views (3024 checks: overlap, clipped label, chrome height).
+Overflow: **0** of 1032 measurements read over 0 px.
+Polish in English: **0** Polish words and **0** letters on 0 routes (43 routes read clean).
+Layout QA: **0** findings on 0 of 1032 views (3096 checks: overlap, clipped label, chrome height).
 
 | Route | Width | Language | Overflow px | Culprit |
 | --- | ---: | --- | ---: | --- |
@@ -145,6 +145,10 @@ Layout QA: **0** findings on 0 of 1008 views (3024 checks: overlap, clipped labe
 | `skills` | 768 | en | 0 | — |
 | `skills` | 1024 | en | 0 | — |
 | `skills` | 1440 | en | 0 | — |
+| `audit` | 375 | en | 0 | — |
+| `audit` | 768 | en | 0 | — |
+| `audit` | 1024 | en | 0 | — |
+| `audit` | 1440 | en | 0 | — |
 | `heatmap` | 375 | en | 0 | — |
 | `heatmap` | 768 | en | 0 | — |
 | `heatmap` | 1024 | en | 0 | — |
@@ -313,6 +317,10 @@ Layout QA: **0** findings on 0 of 1008 views (3024 checks: overlap, clipped labe
 | `skills` | 768 | pl | 0 | — |
 | `skills` | 1024 | pl | 0 | — |
 | `skills` | 1440 | pl | 0 | — |
+| `audit` | 375 | pl | 0 | — |
+| `audit` | 768 | pl | 0 | — |
+| `audit` | 1024 | pl | 0 | — |
+| `audit` | 1440 | pl | 0 | — |
 | `heatmap` | 375 | pl | 0 | — |
 | `heatmap` | 768 | pl | 0 | — |
 | `heatmap` | 1024 | pl | 0 | — |
@@ -481,6 +489,10 @@ Layout QA: **0** findings on 0 of 1008 views (3024 checks: overlap, clipped labe
 | `skills` | 768 | de | 0 | — |
 | `skills` | 1024 | de | 0 | — |
 | `skills` | 1440 | de | 0 | — |
+| `audit` | 375 | de | 0 | — |
+| `audit` | 768 | de | 0 | — |
+| `audit` | 1024 | de | 0 | — |
+| `audit` | 1440 | de | 0 | — |
 | `heatmap` | 375 | de | 0 | — |
 | `heatmap` | 768 | de | 0 | — |
 | `heatmap` | 1024 | de | 0 | — |
@@ -649,6 +661,10 @@ Layout QA: **0** findings on 0 of 1008 views (3024 checks: overlap, clipped labe
 | `skills` | 768 | es | 0 | — |
 | `skills` | 1024 | es | 0 | — |
 | `skills` | 1440 | es | 0 | — |
+| `audit` | 375 | es | 0 | — |
+| `audit` | 768 | es | 0 | — |
+| `audit` | 1024 | es | 0 | — |
+| `audit` | 1440 | es | 0 | — |
 | `heatmap` | 375 | es | 0 | — |
 | `heatmap` | 768 | es | 0 | — |
 | `heatmap` | 1024 | es | 0 | — |
@@ -817,6 +833,10 @@ Layout QA: **0** findings on 0 of 1008 views (3024 checks: overlap, clipped labe
 | `skills` | 768 | uk | 0 | — |
 | `skills` | 1024 | uk | 0 | — |
 | `skills` | 1440 | uk | 0 | — |
+| `audit` | 375 | uk | 0 | — |
+| `audit` | 768 | uk | 0 | — |
+| `audit` | 1024 | uk | 0 | — |
+| `audit` | 1440 | uk | 0 | — |
 | `heatmap` | 375 | uk | 0 | — |
 | `heatmap` | 768 | uk | 0 | — |
 | `heatmap` | 1024 | uk | 0 | — |
@@ -985,6 +1005,10 @@ Layout QA: **0** findings on 0 of 1008 views (3024 checks: overlap, clipped labe
 | `skills` | 768 | fr | 0 | — |
 | `skills` | 1024 | fr | 0 | — |
 | `skills` | 1440 | fr | 0 | — |
+| `audit` | 375 | fr | 0 | — |
+| `audit` | 768 | fr | 0 | — |
+| `audit` | 1024 | fr | 0 | — |
+| `audit` | 1440 | fr | 0 | — |
 | `heatmap` | 375 | fr | 0 | — |
 | `heatmap` | 768 | fr | 0 | — |
 | `heatmap` | 1024 | fr | 0 | — |
