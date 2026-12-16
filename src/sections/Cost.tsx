@@ -47,15 +47,15 @@ export function Cost() {
             ))}
           </ol>
 
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <ul className="grid grid-cols-3 gap-4 border-t border-line pt-6">
               {t.cost.stats.map((s) => (
-                <li key={s.label}>
-                  <p className="t-h2 text-brand-text">
+                <li key={s.label} className="min-w-0">
+                  <p className="t-h2 break-words text-brand-text">
                     <StatText text={s.value} />
                   </p>
-                  <p className="mt-1.5 t-body-sm text-fg">{s.label}</p>
-                  <p className="mt-1 t-body-sm leading-[1.4] text-faint">{s.note}</p>
+                  <p className="mt-1.5 t-body-sm break-words text-fg">{s.label}</p>
+                  <p className="mt-1 t-body-sm leading-[1.4] break-words text-faint">{s.note}</p>
                 </li>
               ))}
             </ul>

@@ -4,7 +4,7 @@ import { Container } from '../components/Container'
 import { RichText } from '../components/RichText'
 import { SectionHeading } from '../components/SectionHeading'
 import { MEASURED } from '../facts'
-import { useI18n } from '../i18n'
+import { formatNumber, useI18n } from '../i18n'
 import { cx } from '../lib/cx'
 import { CLIENT_PROFILES } from '../profile-data'
 
@@ -29,7 +29,7 @@ export function ProfileGuide() {
   const g = t.profileGuide
   const [goalId, setGoalId] = useState<GoalId>('chat')
   const goal = GOALS.find((item) => item.id === goalId) ?? GOALS[0]!
-  const num = (value: number) => value.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US')
+  const num = (value: number) => formatNumber(value, lang)
 
   const rows = CLIENT_PROFILES.map((profile) => {
     const id = profile.id as ProfileId

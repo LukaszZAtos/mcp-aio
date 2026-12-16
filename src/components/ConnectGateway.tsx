@@ -1,5 +1,5 @@
 import { MEASURED } from '../facts'
-import { useI18n } from '../i18n'
+import { formatNumber, useI18n } from '../i18n'
 import { RichText } from './RichText'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
@@ -9,7 +9,7 @@ export function ConnectGateway() {
   const { t, lang } = useI18n()
   const g = t.connect.gateway
   const gateway = MEASURED.manifest.gateway
-  const num = (value: number) => value.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US')
+  const num = (value: number) => formatNumber(value, lang)
 
   return (
     <div className="min-w-0">

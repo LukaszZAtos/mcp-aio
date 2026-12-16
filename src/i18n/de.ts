@@ -27,6 +27,7 @@ export const de: Copy = {
     language: 'Sprache',
     languageEn: 'Englisch',
     languageDe: 'Deutsch',
+    languageEs: 'Spanisch',
     switchTo: (name: string) => `Sprache auf ${name} umschalten`,
     openMenu: 'Menü öffnen',
     closeMenu: 'Menü schließen',

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { formatNumber, useI18n } from '../i18n'
+
 /*
   A number that counts from zero when it first scrolls into view, once. Under
   `prefers-reduced-motion: reduce` it shows the final value at once, with no
@@ -7,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 */
 export function CountUp({ value, suffix = '', className, duration = 800 }: { value: number; suffix?: string; className?: string; duration?: number }) {
   const ref = useRef<HTMLSpanElement>(null)
+  const { lang } = useI18n()
   const [shown, setShown] = useState(0)
 
   useEffect(() => {
@@ -37,7 +40,7 @@ export function CountUp({ value, suffix = '', className, duration = 800 }: { val
 
   return (
     <span ref={ref} className={className} style={{ fontVariantNumeric: 'tabular-nums' }}>
-      {shown.toLocaleString('en-US')}
+      {formatNumber(shown, lang)}
       {suffix}
     </span>
   )

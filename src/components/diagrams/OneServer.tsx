@@ -63,7 +63,7 @@ export function OneServer({ className }: { className?: string }) {
               y={height / 2 + 8}
               fill="var(--color-brand-text)"
               fontFamily={DIAGRAM_FONT}
-              fontSize={d.tools.length > 11 ? 26 : 34}
+              fontSize={d.tools.length > 14 ? 22 : d.tools.length > 11 ? 26 : 34}
             >
               {d.tools}
             </text>

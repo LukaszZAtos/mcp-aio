@@ -68,9 +68,9 @@ export function Nav() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-4 px-[var(--grid-margin)] lg:gap-3 xl:gap-5">
+      <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-4 px-[var(--grid-margin)] lg:gap-2 xl:gap-3">
         <Logo className="shrink-0 whitespace-nowrap" />
-        <nav aria-label={t.ui.mainNav} className="hidden items-center gap-2 lg:flex xl:gap-4">
+        <nav aria-label={t.ui.mainNav} className="hidden items-center gap-1.5 lg:flex xl:gap-3">
           {navItems.map((n) => {
             const id = n.href.split('#')[1]
             const on = active === id
@@ -87,7 +87,7 @@ export function Nav() {
             )
           })}
         </nav>
-        <div className="ml-auto hidden items-center gap-3 lg:flex">
+        <div className="ml-auto hidden items-center gap-2 lg:flex">
           <LanguageSwitch />
           <Link
             href={DOCS}

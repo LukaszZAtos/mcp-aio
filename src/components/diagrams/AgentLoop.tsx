@@ -29,7 +29,7 @@ export function AgentLoop({ className }: { className?: string }) {
           ref={ref}
           role="img"
           aria-labelledby="loop-title loop-desc"
-          viewBox="0 0 720 640"
+          viewBox="-12 0 732 640"
           className="block h-auto w-full"
         >
           <title id="loop-title">{d.title}</title>

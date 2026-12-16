@@ -3,7 +3,7 @@ import { Container } from '../components/Container'
 import { Fold } from '../components/Fold'
 import { SectionHeading } from '../components/SectionHeading'
 import { LANGUAGE_CATALOGS, LANGUAGE_KEYS, THEMES } from '../content'
-import { useI18n } from '../i18n'
+import { formatNumber, useI18n } from '../i18n'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 
@@ -14,14 +14,14 @@ const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-bra
   phone the long tables sit behind one summary line each.
 */
 export function Inside() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const inside = t.inside
   const themes = inside.themes
   const languages = inside.languages
   const looks = themes.looks as Record<string, string>
   const date = t.agentUx.playbooks.date
   const keyRows = [
-    ...LANGUAGE_CATALOGS.map((l) => ({ label: languages.keysIn(l.id), value: l.display })),
+    ...LANGUAGE_CATALOGS.map((l) => ({ label: languages.keysIn(l.id), value: lang === 'es' ? formatNumber(l.keys, lang) : l.display })),
     { label: languages.consoleRoutes, value: '38' },
     { label: languages.polishLetters, value: '14' },
   ]
@@ -59,7 +59,7 @@ export function Inside() {
                         <span className="mt-0.5 block t-body-sm leading-[1.35] text-faint">{looks[theme.id]}</span>
                       </th>
                       <td className="hidden py-2 pr-2 align-top t-mono text-muted sm:table-cell">{theme.accent}</td>
-                      <td className="py-2 align-top t-mono tabular-nums break-words text-muted">{theme.contrast.map((c) => c.toFixed(2)).join(' · ')}</td>
+                      <td className="py-2 align-top t-mono tabular-nums break-words text-muted">{theme.contrast.map((c) => (lang === 'es' ? formatNumber(c, lang, 2) : c.toFixed(2))).join(' · ')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -97,7 +97,7 @@ export function Inside() {
                 title={languages.keysChartTitle}
                 unit={t.ui.keysUnit}
                 max={LANGUAGE_KEYS}
-                bars={LANGUAGE_CATALOGS.map((l) => ({ label: l.id, value: l.keys, display: l.display, tone: l.tone }))}
+                bars={LANGUAGE_CATALOGS.map((l) => ({ label: l.id, value: l.keys, display: lang === 'es' ? formatNumber(l.keys, lang) : l.display, tone: l.tone }))}
               />
               <p className="mt-2 t-mono leading-[1.4] text-faint">
                 {t.ui.source} · console/src/lib/locales/pl.ts · en.ts · de.ts · es.ts · uk.ts · fr.ts · {date}

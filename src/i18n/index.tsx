@@ -2,7 +2,7 @@ import { createContext, useContext, useRef, useState, type ReactNode } from 'rea
 
 import { en, type Copy } from './en'
 
-export type Lang = 'en' | 'de'
+export type Lang = 'en' | 'de' | 'es'
 
 type State = { lang: Lang; t: Copy }
 type ContextValue = State & { setLang: (lang: Lang) => void }
@@ -10,7 +10,7 @@ type ContextValue = State & { setLang: (lang: Lang) => void }
 const STORAGE_KEY = 'site.lang'
 const I18nContext = createContext<ContextValue | null>(null)
 
-const isLang = (value: string | null): value is Lang => value === 'en' || value === 'de'
+const isLang = (value: string | null): value is Lang => value === 'en' || value === 'de' || value === 'es'
 
 /* Query wins, then a saved choice, then the first supported browser language. */
 export function detectLang(): Lang {
@@ -28,13 +28,27 @@ export function detectLang(): Lang {
   for (const language of nav) {
     const tag = language.toLowerCase()
     if (tag.startsWith('de')) return 'de'
+    if (tag.startsWith('es')) return 'es'
     if (tag.startsWith('en')) return 'en'
   }
   return 'en'
 }
 
+/* Formats a number for the active language. Spanish always groups thousands. */
+export function formatNumber(value: number, lang: Lang, digits = 0): string {
+  if (lang === 'es') {
+    const fixed = Math.abs(value).toFixed(digits)
+    const [whole, fraction] = fixed.split('.')
+    const grouped = (whole ?? '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+    const body = fraction ? `${grouped},${fraction}` : grouped
+    return value < 0 ? `-${body}` : body
+  }
+  return value.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
 async function load(lang: Lang): Promise<Copy> {
   if (lang === 'de') return (await import('./de')).de
+  if (lang === 'es') return (await import('./es')).es
   return en
 }
 
@@ -72,14 +86,14 @@ export function applyMeta(lang: Lang, t: Copy) {
   setAttr('meta[name="twitter:image:alt"]', 'content', t.meta.imageAlt)
 }
 
-/* Resolve the first language before React renders, so German never flashes English. */
+/* Resolve the first language before React renders, so no translation flashes English. */
 export async function bootstrap(): Promise<State> {
   const detected = detectLang()
   let lang = detected
   let t: Copy = en
-  if (detected === 'de') {
+  if (detected !== 'en') {
     try {
-      t = await load('de')
+      t = await load(detected)
     } catch {
       lang = 'en'
     }

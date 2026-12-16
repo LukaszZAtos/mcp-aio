@@ -52,6 +52,10 @@ sets `AGENT_ENV_DEPLOY_LIVE_TIMEOUT_MS` (new config, default 8000 ms, clamped
 `live.reachable: false`, `needsDeploy: true` and the "did not answer" note in
 about 130 ms. No test in the suite contacts the internet or the real domain.
 
+### Spanish joins the site as the third language
+
+The root site now carries a full Spanish catalog in `src/i18n/es.ts`, loaded as its own `es-*.js` chunk only when Spanish is chosen. The EN/DE/ES switch lives in the header and footer, `?lang=es` wins over a saved choice, and `html lang`, title, description and Open Graph metadata follow the active language. Numbers, dates and currency use `es-ES` formatting, the budget gate measures English, German and Spanish separately under 180 kB gzip, and the 375 px and 1440 px checks pass in all three languages.
+
 ## 0.1.70 - 2026-12-16
 
 ### Skill promotion gate with run counts, confidence and cost (R10)

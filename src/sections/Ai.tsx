@@ -19,12 +19,16 @@ export function Ai() {
         <div className="col-span-12 mt-12 grid gap-x-12 gap-y-10 lg:grid-cols-2">
           <div className="min-w-0">
             <h3 className="t-body font-semibold text-fg">{a.matrix.heading}</h3>
-            <table className="mt-4 w-full border-collapse text-left">
+            <table className="mt-4 w-full table-fixed border-collapse text-left">
               <caption className="sr-only">{a.matrix.caption}</caption>
               <thead>
-                <tr className="t-mono text-faint">
-                  {a.matrix.columns.map((c) => (
-                    <th key={c} scope="col" className="pb-2 pr-3 font-normal last:pr-0">
+                <tr className="font-mono text-[13px] leading-[1.5] tracking-[0.01em] text-faint sm:text-[15px]">
+                  {a.matrix.columns.map((c, i) => (
+                    <th
+                      key={c}
+                      scope="col"
+                      className={`${i === 0 ? 'w-[28%] sm:w-[32%]' : i === 1 ? 'w-[14%]' : i === 2 ? 'w-[31%] sm:w-[28%]' : 'w-[27%] sm:w-[26%]'} pb-2 pr-2 font-normal break-words last:pr-0 sm:pr-3`}
+                    >
                       {c}
                     </th>
                   ))}
@@ -33,11 +37,11 @@ export function Ai() {
               <tbody>
                 {a.matrix.rows.map((r) => (
                   <tr key={r.name} className="border-t border-line">
-                    <th scope="row" className="py-2 pr-3 text-left font-normal t-mono text-fg">
+                    <th scope="row" className="py-2 pr-2 text-left font-normal font-mono text-[13px] leading-[1.5] tracking-[0.01em] break-words text-fg sm:pr-3 sm:text-[15px]">
                       {r.name}
                     </th>
                     {[r.chat, r.stream, r.embed].map((ok, i) => (
-                      <td key={i} className="py-2 pr-3 last:pr-0">
+                      <td key={i} className="py-2 pr-2 break-words last:pr-0 sm:pr-3">
                         {ok ? <Check aria-label={t.ui.yes} className="size-4 text-brand-text" /> : <Minus aria-label={t.ui.no} className="size-4 text-faint" />}
                       </td>
                     ))}

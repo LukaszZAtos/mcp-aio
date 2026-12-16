@@ -1,6 +1,6 @@
 /*
-  Technical constants only. Every visible string lives in src/i18n/en.ts and
-  src/i18n/de.ts; counts and measurements come from src/facts.ts and the
+  Technical constants only. Every visible string lives in src/i18n/en.ts,
+  src/i18n/de.ts and src/i18n/es.ts; counts and measurements come from src/facts.ts and the
   generated data files.
 */
 

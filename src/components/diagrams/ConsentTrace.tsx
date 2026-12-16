@@ -40,7 +40,7 @@ export function ConsentTrace({ className }: { className?: string }) {
                 <text x="104" y={y + 40} fill="var(--color-fg)" fontFamily={DIAGRAM_TITLE_FONT} fontSize="34" fontWeight="500">
                   {s.title}
                 </text>
-                <text x="104" y={y + 74} fill="var(--color-muted)" fontFamily={DIAGRAM_FONT} fontSize="30">
+                <text x="104" y={y + 74} fill="var(--color-muted)" fontFamily={DIAGRAM_FONT} fontSize={s.body.length > 36 ? 24 : 30}>
                   {s.body}
                 </text>
                 {i < d.steps.length - 1 && (

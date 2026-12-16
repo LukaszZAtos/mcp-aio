@@ -9,7 +9,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { GROUP_COUNTS } from '../chart-data'
 import { TOOL_REF } from '../content'
 import { FACTS, MEASURED, RESULTS } from '../facts'
-import { useI18n } from '../i18n'
+import { formatNumber, useI18n } from '../i18n'
 import { CLIENT_PROFILES } from '../profile-data'
 import { cx } from '../lib/cx'
 
@@ -54,7 +54,7 @@ export function Catalogue() {
   const chosen = CLIENT_PROFILES.find((p) => p.id === profile)
   const meta = chosen ? t.profiles[chosen.id as ProfileId] : undefined
   const allowed = chosen ? new Set(chosen.groups) : null
-  const num = (value: number) => value.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US')
+  const num = (value: number) => formatNumber(value, lang)
   const date = t.agentUx.playbooks.date
 
   const countById = new Map(GROUP_COUNTS.map((g) => [g.group, g.tools]))
@@ -220,7 +220,7 @@ export function Catalogue() {
                     <td className="hidden py-2.5 pr-2 text-right align-middle t-mono tabular-nums text-fg sm:table-cell">{r.groups}</td>
                     <td className="py-2.5 pr-2 align-middle t-mono tabular-nums text-fg">{num(r.tokens)}</td>
                     <td className="py-2.5 text-right align-middle t-mono tabular-nums text-brand-text">
-                      {r.saved === 0 ? '—' : lang === 'de' ? `−${r.saved} %` : `−${r.saved}%`}
+                      {r.saved === 0 ? '—' : lang === 'en' ? `−${r.saved}%` : `−${r.saved} %`}
                     </td>
                   </tr>
                 ))}
