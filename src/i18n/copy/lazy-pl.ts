@@ -4,6 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
+import { LEARNING_FACTS } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -576,6 +577,36 @@ export const lazyPl: LazyCopy = {
       `W zestawie control8 (komendy głosowe) ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} z ${fmt(ACCURACY_FACTS.latestNoToolTotal)} próśb „nie mam takiego narzędzia” (no-tool) wypadło dobrze. Jedyna pomyłka to francuska prośba o restaurację, która dostała pewne dopasowanie narzędzia.`,
       'Pięć zestawów ma różne style zapytań: pytania nowego użytkownika, zgłoszenia workflow, rozmowę czatową, fragmenty paska wyszukiwania i komendy głosowe.',
       `Zestawy dostrajania control1–control3 są osobne i nie są tu liczone. To pomiar na pięciu stałych zestawach (${fmt(ACCURACY_FACTS.totalQueries)} zapytań), a nie gwarancja dla każdego zapytania.`,
+    ],
+  },
+  learning: {
+    eyebrow: 'Uczenie z użycia · symulacja',
+    title: 'Serwer liczy lokalnie, które narzędzia zostały wybrane',
+    sub: `tool_search dodaje małą, wygasającą premię narzędziom wybranym po podobnych zapytaniach. W lokalnej symulacji ${fmt(LEARNING_FACTS.queries)} zapytań trafność pierwszego wyniku wzrosła z ${pct(LEARNING_FACTS.first * 100)} do ${pct(LEARNING_FACTS.last * 100)}, a ogółem wyniosła ${pct(LEARNING_FACTS.overall * 100, 1)} wobec ${pct(LEARNING_FACTS.baseline * 100)} bez danych z użycia.`,
+    simulationBadge: 'Symulacja · lokalny strumień, nie użytkownicy na żywo',
+    simulationNote: `Wszystkie liczby w tej sekcji pochodzą z symulowanego strumienia ${fmt(LEARNING_FACTS.queries)} zapytań tool_search w ${fmt(LEARNING_FACTS.chunks)} porcjach po ${fmt(LEARNING_FACTS.queriesPerChunk)} i ${fmt(LEARNING_FACTS.calls)} wywołań narzędzi w tymczasowym katalogu lokalnym. To nie jest pomiar ruchu prawdziwych użytkowników.`,
+    chartTitle: `Trafność pierwszego wyniku w porcjach po ${fmt(LEARNING_FACTS.queriesPerChunk)} zapytań`,
+    axisLabel: 'trafność pierwszego wyniku',
+    chunkLabel: (chunk: string) => `porcja ${chunk}`,
+    overallLabel: 'trafność pierwszego wyniku ogółem z nauką',
+    overallNote: (hits: string, total: string) => `${hits} z ${total} zapytań w symulowanym strumieniu miało oczekiwane narzędzie na pierwszym miejscu.`,
+    baselineLabel: 'bez nauki',
+    baselineNote: 'Trafność pierwszego wyniku na tych samych symulowanych zapytaniach bez danych z użycia; strumień zaczyna każdą klasę zapytań od trafienia na drugim miejscu.',
+    noDropLabel: 'spadek na zestawach kontrolnych',
+    noDropNote: (sets: string, hard: string) => `control1–control${sets} i zbiór hard (${hard} zapytań) zachowują trafność pierwszego wyniku, pierwszą trójkę i MRR przed nauką i po niej.`,
+    howTitle: 'Co serwer robi z własnym użyciem',
+    how: [
+      'Liczniki zostają lokalnie w AGENT_ENV_HOME: wywołania, błędy, tokeny wyniku i to, czy zapytanie tool_search doprowadziło do wywołania pierwszego wyniku, innego z pierwszej trójki, późniejszego trafienia czy żadnego. Nic nie jest wysyłane do zewnętrznej usługi.',
+      `Narzędzie wybrane po podobnych zapytaniach dostaje małą premię, która wygasa z półtrwaniem ${fmt(LEARNING_FACTS.decayDays)} dni; pokazane, ale nigdy niewywołane narzędzie dostaje małą karę. Bez danych z użycia ranking pozostaje identyczny z bazowym.`,
+      `W profilu gateway do ${fmt(LEARNING_FACTS.pinLimit)} najczęściej używanych narzędzi trafia na początek tool_search, gdy pasują mocno (co najmniej 70% najlepszego wyniku). tools/list zachowuje mały rozmiar.`,
+      'Narzędzie tylko do odczytu usage_learning_report i GET /api/usage-learning pokazują narzędzia z największą liczbą tokenów wyniku, wyszukiwania bez trafień i narzędzia nigdy niewywołane. AGENT_ENV_USAGE_LEARNING=0 wyłącza liczenie, ranking i raport; AGENT_ENV_USAGE_RANKING=0 zostawia raport i wyłącza zmiany rankingu.',
+    ],
+    notesTitle: 'Co pokazuje symulacja, a czego nie',
+    notes: [
+      `To symulacja na lokalnym strumieniu, a nie wyniki użytkowników na żywo. Wykorzystuje ${fmt(LEARNING_FACTS.queries)} zapytań i ${fmt(LEARNING_FACTS.calls)} wywołań w tymczasowym AGENT_ENV_HOME i nigdy nie czyta prawdziwych danych użytkowników.`,
+      `Ogółem trafność pierwszego wyniku to ${pct(LEARNING_FACTS.overall * 100, 1)} (${fmt(LEARNING_FACTS.hits)} z ${fmt(LEARNING_FACTS.queries)} zapytań). Bez danych z użycia ten sam strumień daje ${pct(LEARNING_FACTS.baseline * 100)}. Pierwsza porcja to ${pct(LEARNING_FACTS.first * 100)}, ostatnia ${pct(LEARNING_FACTS.last * 100)}.`,
+      `Zero spadku na control1–control${fmt(LEARNING_FACTS.controlSets)} i zbiorze hard (${fmt(LEARNING_FACTS.hardQueries)} zapytań): trafność pierwszego wyniku, pierwsza trójka i MRR się nie zmieniają. Strumień nigdy nie wzmacnia narzędzia, które już jest w pierwszej ósemce dopasowań tych zbiorów.`,
+      'Nauka z użycia zmienia tylko kolejność rankingu i nie dodaje tokenów do tools/list. Nie sprawia, że serwer rozumie prośbę, a te liczby z symulacji nie są obietnicą trafności na prawdziwym ruchu.',
     ],
   },
   mcpApps: {

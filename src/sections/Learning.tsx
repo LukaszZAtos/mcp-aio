@@ -1,0 +1,152 @@
+import { TriangleAlert } from '../components/icons'
+
+import { LearningChart } from '../components/charts/LearningChart'
+import { Container } from '../components/Container'
+import { SectionHeading } from '../components/SectionHeading'
+import { REPO } from '../content'
+import { formatNumber, useI18n, type Lang } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
+import { LEARNING_CHUNKS, LEARNING_FACTS } from '../learning-data'
+
+const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
+const LOCALE: Record<Lang, string> = {
+  en: 'en-US',
+  pl: 'pl-PL',
+  de: 'de-DE',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  uk: 'uk-UA',
+}
+
+function formatDate(date: Date, lang: Lang) {
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString(LOCALE[lang], {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+/*
+  Local usage learning. Every value in the chart and the three numbers comes
+  from src/learning-data.ts, which check-facts regenerates and validates from
+  the committed R54 simulation report. The section labels the numbers as a
+  simulation on a local stream, not live user traffic, and never promises that
+  the server understands a request.
+*/
+export function Learning() {
+  const { lang, t } = useI18n()
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="learning" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
+  const a = lazy.learning
+  const num = (value: number, digits = 0) => formatNumber(value, lang, digits)
+  const pct = (fraction: number, digits = 0) => `${num(fraction * 100, digits)}%`
+
+  const rows = LEARNING_CHUNKS.map((row) => ({
+    chunk: row.chunk,
+    label: a.chunkLabel(num(row.chunk)),
+    value: row.top1,
+    display: pct(row.top1),
+  }))
+  const chartDesc = rows.map((row) => `${row.label}: ${row.display}`).join('; ')
+  const generated = formatDate(new Date(LEARNING_FACTS.generatedAt), lang)
+
+  return (
+    <section id="learning" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="learning-title">
+      <Container>
+        <SectionHeading id="learning-title" eyebrow={a.eyebrow} title={a.title} sub={a.sub} />
+
+        <div className="col-span-12 mt-10 grid gap-x-10 gap-y-10 border-t border-line pt-10 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-7">
+            <div className="rounded-card border border-line-strong bg-panel p-5 sm:p-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h3 className="t-body font-semibold text-fg">{a.chartTitle}</h3>
+                <p className="t-mono text-faint">{a.axisLabel}</p>
+              </div>
+              <LearningChart className="mt-4" data={rows} title={a.chartTitle} desc={chartDesc} />
+            </div>
+
+            <div className="mt-5 flex items-start gap-3 rounded-card border border-line-strong bg-panel px-4 py-3">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warn" />
+              <div className="min-w-0">
+                <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-warn">{a.simulationBadge}</p>
+                <p className="mt-1 t-body-sm leading-[1.45] text-muted">{a.simulationNote}</p>
+              </div>
+            </div>
+
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
+              <span>{t.ui.source}</span>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/console/docs/usage-learning.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                console/docs/usage-learning.md
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/usage-learning.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                console/docs/proof-agent-ux/usage-learning.md
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/usage-learning.json`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                usage-learning.json
+              </a>
+              <span aria-hidden>·</span>
+              <code className="font-mono text-[12px] text-soft">src/learning-data.ts</code>
+              {generated ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <span className="whitespace-nowrap">{generated}</span>
+                </>
+              ) : null}
+            </p>
+          </div>
+
+          <div className="min-w-0 lg:col-span-5">
+            <ul className="grid gap-5 border-t border-line pt-5 sm:grid-cols-2 lg:border-t-0 lg:pt-0">
+              <li className="min-w-0 sm:col-span-2">
+                <p className="t-h2 tabular-nums text-proof">{pct(LEARNING_FACTS.overall, 1)}</p>
+                <p className="mt-1.5 t-body-sm font-semibold leading-[1.35] text-fg">{a.overallLabel}</p>
+                <p className="mt-1 max-w-[46ch] t-body-sm leading-[1.4] text-muted">{a.overallNote(num(LEARNING_FACTS.hits), num(LEARNING_FACTS.queries))}</p>
+              </li>
+              <li className="min-w-0">
+                <p className="t-h2 tabular-nums text-fg">{pct(LEARNING_FACTS.baseline)}</p>
+                <p className="mt-1.5 t-body-sm font-semibold leading-[1.35] text-fg">{a.baselineLabel}</p>
+                <p className="mt-1 t-body-sm leading-[1.4] text-muted">{a.baselineNote}</p>
+              </li>
+              <li className="min-w-0">
+                <p className="t-h2 tabular-nums text-brand-text">{num(0)}</p>
+                <p className="mt-1.5 t-body-sm font-semibold leading-[1.35] text-fg">{a.noDropLabel}</p>
+                <p className="mt-1 t-body-sm leading-[1.4] text-muted">{a.noDropNote(num(LEARNING_FACTS.controlSets), num(LEARNING_FACTS.hardQueries))}</p>
+              </li>
+            </ul>
+
+            <div className="mt-8 border-t border-line pt-6">
+              <h3 className="t-body font-semibold text-fg">{a.howTitle}</h3>
+              <ul className="mt-3 grid gap-2.5">
+                {a.how.map((item) => (
+                  <li key={item} className="flex gap-2.5 t-body-sm leading-[1.5] text-muted">
+                    <span aria-hidden className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-brand" />
+                    <span className="min-w-0">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="mt-8 border-t border-line pt-6">
+              <h3 className="flex items-center gap-2 t-body font-semibold text-fg">
+                <TriangleAlert aria-hidden className="size-4 shrink-0 text-warn" />
+                {a.notesTitle}
+              </h3>
+              <ul className="mt-3 grid border-t border-line">
+                {a.notes.map((note) => (
+                  <li key={note} className="border-b border-line py-2.5 t-body-sm leading-[1.45] text-muted">
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </Container>
+    </section>
+  )
+}

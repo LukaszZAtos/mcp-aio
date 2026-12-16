@@ -4,6 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
+import { LEARNING_FACTS } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -573,6 +574,36 @@ export const lazyEs: LazyCopy = {
       `En el conjunto control8 (comandos dictados por voz), ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} de ${fmt(ACCURACY_FACTS.latestNoToolTotal)} peticiones no-tool («no hay tal herramienta») se resolvieron bien. El único fallo fue una petición francesa para buscar un restaurante que devolvió una coincidencia segura de herramienta.`,
       'Los cinco conjuntos usan estilos distintos: preguntas de usuario nuevo, tickets de flujo de trabajo, conversación de chat, fragmentos de barra de búsqueda y comandos dictados por voz.',
       `Los conjuntos de ajuste control1–control3 son aparte y no cuentan. Son mediciones sobre cinco conjuntos fijos (${fmt(ACCURACY_FACTS.totalQueries)} consultas), no una garantía para cualquier consulta.`,
+    ],
+  },
+  learning: {
+    eyebrow: 'Aprendizaje de uso · simulación',
+    title: 'El servidor cuenta en local qué herramientas se eligen',
+    sub: `tool_search añade un pequeño bono que decae a las herramientas elegidas tras consultas similares. En una simulación local de ${fmt(LEARNING_FACTS.queries)} consultas, top-1 subió de ${pct(LEARNING_FACTS.first * 100)} a ${pct(LEARNING_FACTS.last * 100)}, con ${pct(LEARNING_FACTS.overall * 100, 1)} en total frente a ${pct(LEARNING_FACTS.baseline * 100)} sin datos de uso.`,
+    simulationBadge: 'Simulación · flujo local, no usuarios en vivo',
+    simulationNote: `Todas las cifras de esta sección salen de un flujo simulado de ${fmt(LEARNING_FACTS.queries)} consultas tool_search en ${fmt(LEARNING_FACTS.chunks)} bloques de ${fmt(LEARNING_FACTS.queriesPerChunk)} y ${fmt(LEARNING_FACTS.calls)} llamadas a herramientas en una carpeta local temporal. No es una medición de tráfico real de usuarios.`,
+    chartTitle: `Acierto del primer resultado por bloque de ${fmt(LEARNING_FACTS.queriesPerChunk)} consultas`,
+    axisLabel: 'acierto del primer resultado',
+    chunkLabel: (chunk: string) => `bloque ${chunk}`,
+    overallLabel: 'top-1 total con aprendizaje',
+    overallNote: (hits: string, total: string) => `${hits} de ${total} consultas del flujo simulado encontraron primero la herramienta prevista.`,
+    baselineLabel: 'sin aprendizaje',
+    baselineNote: 'top-1 en las mismas consultas simuladas sin datos de uso; el flujo empieza cada clase de consulta con un acierto en el puesto 2.',
+    noDropLabel: 'caída en conjuntos de control',
+    noDropNote: (sets: string, hard: string) => `control1–control${sets} y el conjunto hard (${hard} consultas) mantienen top-1, top-3 y MRR antes y después del aprendizaje.`,
+    howTitle: 'Qué hace el servidor con su propio uso',
+    how: [
+      'Los contadores se quedan en local en AGENT_ENV_HOME: llamadas, errores, tokens de resultado y si una consulta tool_search llevó a llamar al primer resultado, a otro de los tres primeros, a un acierto posterior o a ninguno. Nada se envía a un servicio externo.',
+      `Una herramienta elegida tras consultas similares recibe un pequeño bono que decae con una vida media de ${fmt(LEARNING_FACTS.decayDays)} días; una herramienta mostrada pero nunca llamada recibe una pequeña penalización. Sin datos de uso, el ranking queda idéntico al de base.`,
+      `En el perfil gateway, hasta ${fmt(LEARNING_FACTS.pinLimit)} herramientas más usadas pasan al principio de tool_search cuando encajan con fuerza (al menos el 70% de la mejor puntuación). tools/list conserva su tamaño pequeño.`,
+      'La herramienta de solo lectura usage_learning_report y GET /api/usage-learning listan las herramientas con más tokens de resultado, las búsquedas sin aciertos y las herramientas nunca llamadas. AGENT_ENV_USAGE_LEARNING=0 apaga el conteo, el ranking y el informe; AGENT_ENV_USAGE_RANKING=0 conserva el informe y apaga los cambios de ranking.',
+    ],
+    notesTitle: 'Qué muestra la simulación y qué no',
+    notes: [
+      `Es una simulación sobre un flujo local, no resultados de usuarios en vivo. Usa ${fmt(LEARNING_FACTS.queries)} consultas y ${fmt(LEARNING_FACTS.calls)} llamadas en un AGENT_ENV_HOME temporal y nunca lee datos reales de usuarios.`,
+      `El top-1 total es ${pct(LEARNING_FACTS.overall * 100, 1)} (${fmt(LEARNING_FACTS.hits)} de ${fmt(LEARNING_FACTS.queries)} consultas). Sin datos de uso, el mismo flujo obtiene ${pct(LEARNING_FACTS.baseline * 100)}. El primer bloque marca ${pct(LEARNING_FACTS.first * 100)} y el último ${pct(LEARNING_FACTS.last * 100)}.`,
+      `Sin caída en control1–control${fmt(LEARNING_FACTS.controlSets)} ni en el conjunto hard (${fmt(LEARNING_FACTS.hardQueries)} consultas): top-1, top-3 y MRR no cambian. El flujo nunca refuerza una herramienta que ya aparece en un acierto top-8 de esos conjuntos.`,
+      'El aprendizaje de uso solo cambia el orden del ranking y no añade tokens a tools/list. No hace que el servidor entienda una petición, y estas cifras simuladas no son una promesa de acierto en tráfico real.',
     ],
   },
   mcpApps: {

@@ -21,11 +21,11 @@ bun run build       # dist/client (assets) + dist/agent_env/index.js (Worker)
 
 | Route | What it is |
 | --- | --- |
-| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the first-result accuracy section with five frozen measurement sets, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the questions list and the closing call to action |
+| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the first-result accuracy section with five frozen measurement sets, the local usage-learning section with its simulated top-1 growth, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the questions list and the closing call to action |
 | anything else | 404 |
 
 Section links use hashes: `/#savings`, `/#charts`, `/#tools`, `/#compare`,
-`/#budget`, `/#console`, `/#accuracy`, `/#security`, `/#whats-new`, `/#install`, `/#faq`.
+`/#budget`, `/#console`, `/#accuracy`, `/#learning`, `/#security`, `/#whats-new`, `/#install`, `/#faq`.
 The four sections that describe the product (`/#agents`, `/#themes`,
 `/#languages`, `/#distribution`) sit behind the header's **Product** menu, so
 ten top-level links still fit at 1024 px.
@@ -128,6 +128,21 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   range validation; `bun run check:facts` fails on any drift. Only first runs are
   shown; after-fix reruns and tuning sets `control1`–`control3` are excluded.
   Proof captures live in `console/docs/proof/accuracy-{pl,en}-{1440,390}.png`.
+- Usage-learning section: `#learning` (`src/sections/Learning.tsx`, chart
+  `src/components/charts/LearningChart.tsx`) follows `#accuracy` as a lazy
+  chunk and shows the R54 local usage-learning simulation: first-result
+  accuracy across ten 20-query chunks (20% -> 90%), 78.5% overall against 0%
+  without usage data, and no drop on `control1`–`control8` or the hard set.
+  The section states plainly that this is a simulation on a local synthetic
+  stream, not live user traffic. `scripts/check-facts.mjs` validates the stream
+  shape, every chunk value, the overall and baseline totals, the no-drop check
+  and the documented pin limit and decay half-life against
+  `console/docs/proof-agent-ux/usage-learning.json`,
+  `console/docs/proof-agent-ux/usage-learning.md` and
+  `console/docs/usage-learning.md`, then regenerates `src/learning-data.ts`;
+  `console/tests/site-learning-data.test.ts` guards the generated values and the
+  six language copies. Proof captures live in
+  `console/docs/proof/learning-{pl,en}-{1440,390}.png`.
 - Sections: `src/sections/`. Page: `src/pages/Home.tsx`.
 - Shared components: `src/components/`.
 

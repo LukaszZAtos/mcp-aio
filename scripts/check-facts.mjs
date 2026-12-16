@@ -43,6 +43,10 @@ const TASKS_JSON = 'console/docs/proof-agent-ux/tasks.json'
 const CATALOG_DATA = 'src/catalog-data.ts'
 const COST_DATA = 'src/cost-data.ts'
 const ACCURACY_DATA = 'src/accuracy-data.ts'
+const LEARNING_DATA = 'src/learning-data.ts'
+const USAGE_LEARNING_JSON = 'console/docs/proof-agent-ux/usage-learning.json'
+const USAGE_LEARNING_MD = 'console/docs/proof-agent-ux/usage-learning.md'
+const USAGE_LEARNING_DOC = 'console/docs/usage-learning.md'
 const AGENT_UX_DOC = 'console/docs/agent-ux.md'
 const EVAL_DOC = 'console/docs/proof-agent-ux/eval.md'
 const CONTROL_JSON = 'console/docs/proof-agent-ux/control.json'
@@ -507,6 +511,245 @@ export const ACCURACY_FACTS: {
 }
 `
 
+/*
+  Usage learning section data: the R54 simulation report in
+  console/docs/proof-agent-ux/usage-learning.json, sealed against the committed
+  Markdown reports. check-facts validates the stream shape, every chunk value,
+  the overall and baseline totals, the no-drop check on control1-control8 and
+  the hard set, and the documented pin limit and decay half-life, then
+  regenerates src/learning-data.ts. It is a simulation on a local stream, not
+  live user traffic, and the generated comment says so.
+*/
+const USAGE_LEARNING_QUERIES = 200
+const USAGE_LEARNING_CALLS = 300
+const USAGE_LEARNING_CHUNKS = 10
+const USAGE_LEARNING_PER_CHUNK = 20
+const learningProblems = []
+const usageLearningJson = JSON.parse(await read(USAGE_LEARNING_JSON))
+const usageLearningMd = await read(USAGE_LEARNING_MD)
+const usageLearningDoc = await read(USAGE_LEARNING_DOC)
+const usageLearningMdFlat = usageLearningMd.replace(/\s+/g, ' ')
+const usageLearningDocFlat = usageLearningDoc.replace(/\s+/g, ' ')
+const learningStream = usageLearningJson?.stream ?? {}
+const learningChunksRaw = Array.isArray(usageLearningJson?.chunks) ? usageLearningJson.chunks : []
+const learningTotals = usageLearningJson?.totals ?? {}
+const learningControls = Array.isArray(usageLearningJson?.controlSets) ? usageLearningJson.controlSets : []
+const learningHard = usageLearningJson?.hard ?? {}
+const learningTokenReport = usageLearningJson?.tokenReport ?? {}
+const learningGeneratedAt = typeof usageLearningJson?.generatedAt === 'string' ? usageLearningJson.generatedAt : ''
+if (!learningGeneratedAt || Number.isNaN(Date.parse(learningGeneratedAt)))
+  learningProblems.push(`generatedAt ${learningGeneratedAt || '(missing)'} is not an ISO date`)
+if (Number(learningStream.queries) !== USAGE_LEARNING_QUERIES)
+  learningProblems.push(`stream queries ${learningStream.queries} != ${USAGE_LEARNING_QUERIES}`)
+if (Number(learningStream.calls) !== USAGE_LEARNING_CALLS)
+  learningProblems.push(`stream calls ${learningStream.calls} != ${USAGE_LEARNING_CALLS}`)
+if (Number(learningStream.chunks) !== USAGE_LEARNING_CHUNKS)
+  learningProblems.push(`stream chunks ${learningStream.chunks} != ${USAGE_LEARNING_CHUNKS}`)
+if (Number(learningStream.queriesPerChunk) !== USAGE_LEARNING_PER_CHUNK)
+  learningProblems.push(`stream queriesPerChunk ${learningStream.queriesPerChunk} != ${USAGE_LEARNING_PER_CHUNK}`)
+if (learningChunksRaw.length !== USAGE_LEARNING_CHUNKS)
+  learningProblems.push(`chunks length ${learningChunksRaw.length} != ${USAGE_LEARNING_CHUNKS}`)
+const learningMdRows = [
+  ...usageLearningMd.matchAll(/^\|\s*(\d+)\s*\|\s*([\d.]+)%\s*\|\s*[\d.]+%\s*\|\s*[\d.]+\s*\|\s*(\d+)\/(\d+)\s*\|\s*$/gm),
+]
+if (learningMdRows.length !== learningChunksRaw.length)
+  learningProblems.push(`usage-learning.md table has ${learningMdRows.length} chunk rows, JSON has ${learningChunksRaw.length}`)
+const learningCanonical = /up to (\d+) pinned entries/.exec(usageLearningDocFlat)?.[1]
+const learningPinTable = /\|\s*`AGENT_ENV_USAGE_PIN_LIMIT`\s*\|\s*`(\d+)`\s*\|/.exec(usageLearningDocFlat)?.[1]
+const learningDecayTable = /\|\s*`AGENT_ENV_USAGE_RANKING_DECAY_MS`\s*\|\s*`(\d+)`\s*\((\d+) days\)\s*\|/.exec(usageLearningDocFlat)
+const learningPinLimit = Number(learningPinTable ?? learningCanonical)
+const learningDecayDays = Number(learningDecayTable?.[2])
+const learningDecayMs = Number(learningDecayTable?.[1])
+if (!Number.isFinite(learningPinLimit) || learningPinLimit <= 0)
+  learningProblems.push(`pinned tool limit ${learningPinLimit} is not positive`)
+else if (Number(learningCanonical) !== learningPinLimit)
+  learningProblems.push(`pinned tool limit doc ${learningCanonical} != table ${learningPinLimit}`)
+if (!Number.isFinite(learningDecayDays) || learningDecayDays <= 0 || learningDecayMs !== learningDecayDays * 86400000)
+  learningProblems.push(`decay half-life ${learningDecayMs} ms / ${learningDecayDays} days is not consistent`)
+if (learningDecayDays > 0 && !usageLearningDocFlat.includes(`${learningDecayDays}-day half-life`))
+  learningProblems.push(`usage-learning.md does not state the ${learningDecayDays}-day half-life`)
+const learningChunkRows = []
+let learningHits = 0
+let learningTop1Sum = 0
+let learningQueriesTotal = 0
+for (const [index, chunk] of learningChunksRaw.entries()) {
+  const number = Number(chunk?.chunk)
+  const queries = Number(chunk?.queries)
+  const top1 = Number(chunk?.top1)
+  const hits = Number(chunk?.top1Hits)
+  if (number !== index + 1) learningProblems.push(`chunk ${index + 1} has number ${chunk?.chunk}`)
+  if (queries !== USAGE_LEARNING_PER_CHUNK)
+    learningProblems.push(`chunk ${number}: queries ${queries} != ${USAGE_LEARNING_PER_CHUNK}`)
+  if (!Number.isFinite(top1) || top1 < 0 || top1 > 1) learningProblems.push(`chunk ${number}: top1 ${top1} is out of range`)
+  if (!Number.isInteger(hits) || hits < 0 || hits > queries) learningProblems.push(`chunk ${number}: top1Hits ${hits} is out of range`)
+  if (queries > 0 && Number((hits / queries).toFixed(3)) !== top1)
+    learningProblems.push(`chunk ${number}: top1 ${top1} does not match ${hits}/${queries}`)
+  const pinned = Array.isArray(chunk?.pinned) ? chunk.pinned : []
+  if (pinned.length > learningPinLimit)
+    learningProblems.push(`chunk ${number}: ${pinned.length} pinned tools over the limit ${learningPinLimit}`)
+  const mdRow = learningMdRows[index]
+  if (mdRow) {
+    if (Number(mdRow[1]) !== number) learningProblems.push(`chunk ${number}: md row ${mdRow[1]} is out of order`)
+    if (Number(mdRow[2]) !== Number((top1 * 100).toFixed(1)))
+      learningProblems.push(`chunk ${number}: md top1 ${mdRow[2]}% != JSON ${(top1 * 100).toFixed(1)}%`)
+    if (Number(mdRow[3]) !== hits || Number(mdRow[4]) !== queries)
+      learningProblems.push(`chunk ${number}: md hits ${mdRow[3]}/${mdRow[4]} != JSON ${hits}/${queries}`)
+  }
+  learningChunkRows.push({ chunk: number, queries, top1, hits })
+  learningHits += hits
+  learningQueriesTotal += queries
+  learningTop1Sum += top1
+}
+const learningOverall = learningQueriesTotal > 0 ? Number((learningHits / learningQueriesTotal).toFixed(3)) : 0
+const learningBaseline = Number(learningTotals.baselineTop1)
+const learningFirst = learningChunkRows[0]?.top1 ?? 0
+const learningLast = learningChunkRows[learningChunkRows.length - 1]?.top1 ?? 0
+const learningGrowthPct = Number(((learningLast - learningFirst) * 100).toFixed(1))
+const learningMean = learningChunkRows.length ? Number((learningTop1Sum / learningChunkRows.length).toFixed(3)) : 0
+if (Number(learningTotals.top1) !== learningOverall)
+  learningProblems.push(`totals top1 ${learningTotals.top1} != ${learningOverall}`)
+if (learningMean !== learningOverall)
+  learningProblems.push(`chunk mean ${learningMean} != overall ${learningOverall}`)
+if (learningBaseline !== 0) learningProblems.push(`baseline top1 ${learningTotals.baselineTop1} is not 0`)
+if (Number(learningTotals.firstChunkTop1) !== learningFirst)
+  learningProblems.push(`totals firstChunkTop1 ${learningTotals.firstChunkTop1} != ${learningFirst}`)
+if (Number(learningTotals.lastChunkTop1) !== learningLast)
+  learningProblems.push(`totals lastChunkTop1 ${learningTotals.lastChunkTop1} != ${learningLast}`)
+if (Number(learningTotals.growthPct) !== learningGrowthPct)
+  learningProblems.push(`totals growthPct ${learningTotals.growthPct} != ${learningGrowthPct}`)
+const learningReportTotals = learningTokenReport.reportTotals ?? {}
+if (Number(learningReportTotals.top1) !== learningHits)
+  learningProblems.push(`report top1 hits ${learningReportTotals.top1} != ${learningHits}`)
+if (Number(learningReportTotals.queries) !== learningQueriesTotal)
+  learningProblems.push(`report queries ${learningReportTotals.queries} != ${learningQueriesTotal}`)
+if (Number(learningTokenReport.baselineTop1) !== learningBaseline)
+  learningProblems.push(`report baselineTop1 ${learningTokenReport.baselineTop1} != ${learningBaseline}`)
+const learningMisses = learningQueriesTotal - learningHits
+if (Number(learningTokenReport.baselineMisses) !== learningQueriesTotal)
+  learningProblems.push(`report baselineMisses ${learningTokenReport.baselineMisses} != ${learningQueriesTotal}`)
+if (Number(learningTokenReport.learnedMisses) !== learningMisses)
+  learningProblems.push(`report learnedMisses ${learningTokenReport.learnedMisses} != ${learningMisses}`)
+const learningSavedBytes = Number(learningTokenReport.savedBytes)
+const learningMaxBytes = Number(learningTokenReport.maxBytes)
+const learningRetryTokens = Number(learningTokenReport.retryTokensAvoidedEstimate)
+if (!Number.isFinite(learningSavedBytes) || learningSavedBytes <= 0) learningProblems.push(`savedBytes ${learningTokenReport.savedBytes} is not positive`)
+if (!Number.isFinite(learningMaxBytes) || learningSavedBytes > learningMaxBytes)
+  learningProblems.push(`savedBytes ${learningSavedBytes} is over the byte cap ${learningMaxBytes}`)
+if (!Number.isFinite(learningRetryTokens) || learningRetryTokens < 0)
+  learningProblems.push(`retry tokens estimate ${learningTokenReport.retryTokensAvoidedEstimate} is invalid`)
+if (!usageLearningMd.includes(`${learningSavedBytes} bytes`) || !usageLearningMd.includes(`${learningMaxBytes})`))
+  learningProblems.push('usage-learning.md state size does not match the JSON report')
+if (!usageLearningMd.includes(`${learningRetryTokens} tokens`))
+  learningProblems.push('usage-learning.md retry token estimate does not match the JSON report')
+const learningControlIds = learningControls.map((row) => row?.id)
+for (let number = 1; number <= 8; number += 1) {
+  if (learningControlIds[number - 1] !== `control${number}`)
+    learningProblems.push(`control set ${number} is missing from controlSets`)
+}
+for (const row of [...learningControls, { id: 'hard', ...learningHard }]) {
+  const before = row?.before ?? {}
+  const after = row?.after ?? {}
+  if (Number(row?.deltaTop1) !== 0 || Number(row?.deltaTop3) !== 0 || Number(row?.deltaMrr) !== 0)
+    learningProblems.push(`${row?.id}: delta top1/top3/MRR is not zero`)
+  if (before.top1 !== after.top1 || before.top3 !== after.top3 || before.mrr !== after.mrr)
+    learningProblems.push(`${row?.id}: before and after values differ`)
+  if (row?.dropped !== false) learningProblems.push(`${row?.id}: dropped flag is not false`)
+  if (!Number.isFinite(Number(before.total)) || Number(before.total) <= 0)
+    learningProblems.push(`${row?.id}: query total ${before.total} is invalid`)
+}
+if (usageLearningJson?.noDropOnExisting !== true) learningProblems.push('noDropOnExisting is not true')
+const learningHardQueries = Number(learningHard?.before?.total ?? 0)
+const learningControlsCount = learningControls.length
+const learningNoDrop = usageLearningJson?.noDropOnExisting === true && learningControlsCount === 8 && learningProblems.length === 0
+const learningMdTotals = /Overall top-1 on the stream: ([\d.]+)% with learning vs ([\d.]+)% on the same 200 queries without usage data; chunk 1 ([\d.]+)% -> chunk 10 ([\d.]+)% \((\d+) percentage points\)/.exec(
+  usageLearningMdFlat,
+)
+const learningExpectedPct = (value) => Number((value * 100).toFixed(1))
+if (!learningMdTotals)
+  learningProblems.push('usage-learning.md overall/chunk summary sentence was not found')
+else {
+  if (Number(learningMdTotals[1]) !== learningExpectedPct(learningOverall)) learningProblems.push(`md overall ${learningMdTotals[1]}% != ${learningExpectedPct(learningOverall)}%`)
+  if (Number(learningMdTotals[2]) !== learningExpectedPct(learningBaseline)) learningProblems.push(`md baseline ${learningMdTotals[2]}% != ${learningExpectedPct(learningBaseline)}%`)
+  if (Number(learningMdTotals[3]) !== learningExpectedPct(learningFirst)) learningProblems.push(`md first chunk ${learningMdTotals[3]}% != ${learningExpectedPct(learningFirst)}%`)
+  if (Number(learningMdTotals[4]) !== learningExpectedPct(learningLast)) learningProblems.push(`md last chunk ${learningMdTotals[4]}% != ${learningExpectedPct(learningLast)}%`)
+  if (Number(learningMdTotals[5]) !== learningGrowthPct) learningProblems.push(`md growth ${learningMdTotals[5]}pp != ${learningGrowthPct}pp`)
+}
+if (!usageLearningMdFlat.includes('The simulated stream uses 200 `tool_search` queries (10 chunks of 20) and 300 tool calls'))
+  learningProblems.push('usage-learning.md stream shape sentence does not match 200 queries / 10 chunks of 20 / 300 calls')
+if (!usageLearningMdFlat.includes(`Overall top-1 on the stream: ${learningExpectedPct(learningOverall).toFixed(1)}%`))
+  learningProblems.push('usage-learning.md overall top-1 sentence does not match the JSON report')
+if (!usageLearningMdFlat.includes('No drop on existing sets: **yes**.'))
+  learningProblems.push('usage-learning.md does not confirm no drop on existing sets')
+const learningDocSentence = `Top-1 grows from ${learningExpectedPct(learningFirst).toFixed(1)}% in chunk 1 to ${learningExpectedPct(learningLast).toFixed(1)}% in chunk 10 (${learningExpectedPct(learningOverall).toFixed(1)}% overall vs ${learningExpectedPct(learningBaseline).toFixed(1)}% without usage data)`
+if (!usageLearningDocFlat.includes(learningDocSentence))
+  learningProblems.push('usage-learning.md summary sentence in the docs differs from the report')
+if (!usageLearningDocFlat.includes('runs a stream of 200 `tool_search` queries in 10 chunks of 20 and 300 tool calls'))
+  learningProblems.push('console/docs/usage-learning.md stream shape sentence does not match the report')
+const learningOk = learningProblems.length === 0
+const generatedLearning = `/*
+  Generated by scripts/check-facts.mjs from ${USAGE_LEARNING_JSON},
+  ${USAGE_LEARNING_MD} and ${USAGE_LEARNING_DOC}.
+  These numbers come from a simulation on a local synthetic stream of
+  ${learningQueriesTotal} queries and ${USAGE_LEARNING_CALLS} calls in a temporary
+  AGENT_ENV_HOME, not from live user traffic. Top-1 is the share of queries
+  whose intended tool was the first result of tool_search.
+  Do not edit by hand: run \`bun run check:facts --write\` after the report changes.
+*/
+export type LearningChunk = { chunk: number; queries: number; top1: number; hits: number }
+
+export const LEARNING_CHUNKS: LearningChunk[] = [
+${learningChunkRows.map((row) => `  { chunk: ${row.chunk}, queries: ${row.queries}, top1: ${row.top1}, hits: ${row.hits} },`).join('\n')}
+]
+
+export const LEARNING_FACTS: {
+  generatedAt: string
+  queries: number
+  calls: number
+  chunks: number
+  queriesPerChunk: number
+  first: number
+  last: number
+  overall: number
+  baseline: number
+  growthPct: number
+  hits: number
+  misses: number
+  controlSets: number
+  hardQueries: number
+  noDrop: boolean
+  pinLimit: number
+  decayDays: number
+  savedBytes: number
+  maxBytes: number
+  retryTokensAvoided: number
+  simulated: true
+  measured: boolean
+} = {
+  generatedAt: ${JSON.stringify(learningGeneratedAt)},
+  queries: ${learningQueriesTotal},
+  calls: ${USAGE_LEARNING_CALLS},
+  chunks: ${learningChunkRows.length},
+  queriesPerChunk: ${USAGE_LEARNING_PER_CHUNK},
+  first: ${learningFirst},
+  last: ${learningLast},
+  overall: ${learningOverall},
+  baseline: ${learningBaseline},
+  growthPct: ${learningGrowthPct},
+  hits: ${learningHits},
+  misses: ${learningMisses},
+  controlSets: ${learningControlsCount},
+  hardQueries: ${learningHardQueries},
+  noDrop: ${learningNoDrop},
+  pinLimit: ${learningPinLimit},
+  decayDays: ${learningDecayDays},
+  savedBytes: ${learningSavedBytes},
+  maxBytes: ${learningMaxBytes},
+  retryTokensAvoided: ${learningRetryTokens},
+  simulated: true,
+  measured: ${learningOk},
+}
+`
+
 async function sync(path, body) {
   let fresh = false
   try {
@@ -526,6 +769,7 @@ const profileFresh = await sync(PROFILE_DATA, generatedProfiles)
 const catalogFresh = await sync(CATALOG_DATA, generatedCatalog)
 const costFresh = await sync(COST_DATA, generatedCost)
 const accuracyFresh = await sync(ACCURACY_DATA, generatedAccuracy)
+const learningFresh = await sync(LEARNING_DATA, generatedLearning)
 const schemaTokensFresh = await sync(CONSOLE_SCHEMA_TOKENS, generatedSchema)
 
 /* Every profile in src/facts.ts must match the current snapshot tokens. */
@@ -600,6 +844,12 @@ if (!accuracyOk) failed = true
 console.log(
   `${accuracyOk ? 'ok  ' : 'FAIL'} accuracy first runs ${accuracyOk ? accuracyRows.map((row) => `${row.id} ${row.top1.toFixed(3)} (${row.hits}/${row.queries})`).join(' · ') : accuracyProblems.join('; ')}`,
 )
+if (!learningFresh) failed = true
+console.log(`${learningFresh ? 'ok  ' : 'FAIL'} learning-data ${learningFresh ? 'fresh' : 'stale'}`)
+if (!learningOk) failed = true
+console.log(
+  `${learningOk ? 'ok  ' : 'FAIL'} usage learning ${learningOk ? `${learningChunkRows.length} chunks ${learningFirst.toFixed(1)} -> ${learningLast.toFixed(1)} (${learningOverall.toFixed(3)}; ${learningHits}/${learningQueriesTotal}, baseline ${learningBaseline.toFixed(3)}, no drop ${learningNoDrop})` : learningProblems.join('; ')}`,
+)
 if (!schemaTokensFresh) failed = true
 console.log(`${schemaTokensFresh ? 'ok  ' : 'FAIL'} server schema tokens ${schemaTokensFresh ? 'fresh' : 'stale'}`)
 if (!costProfilesOk) failed = true
@@ -635,10 +885,11 @@ if (failed && WARN_ONLY) {
   if (facts.groups !== groups.length) console.log(`groups: page ${facts.groups} · registry ${groups.length}`)
   if (facts.suites !== suiteCount) console.log(`suites: page ${facts.suites} · tests ${suiteCount}`)
   if (!productOk) console.log(`footer says product ${productVersion}, repository is at ${consoleVersion}`)
-  if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh) console.log('generated data is stale: run bun run check:facts --write')
+  if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh || !learningFresh) console.log('generated data is stale: run bun run check:facts --write')
   if (!manifestProfilesOk) console.log(`profile token costs in src/facts.ts do not match the snapshot: ${manifestMismatches.join('; ')}`)
   if (!taskDataOk) console.log('task cost data does not match the snapshot or tasks.json')
   if (!accuracyOk) console.log(`first-run accuracy data does not match the reports or frozen query files: ${accuracyProblems.join('; ')}`)
+  if (!learningOk) console.log(`usage learning data does not match the reports: ${learningProblems.join('; ')}`)
   if (!catalogSnapshotOk) console.log('catalogue snapshot does not match the registry or its profile counts')
   console.log('warning only: the build is not blocked')
   process.exit(0)
@@ -646,7 +897,7 @@ if (failed && WARN_ONLY) {
 
 if (failed) {
   console.error(
-    chartFresh && profileFresh && catalogFresh && costFresh && accuracyFresh && accuracyOk && schemaTokensFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
+    chartFresh && profileFresh && catalogFresh && costFresh && accuracyFresh && accuracyOk && learningFresh && learningOk && schemaTokensFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
       ? '\nThe page and the repository disagree. Update src/facts.ts, then the copy that quotes it.'
       : '\nA generated data file is out of date or the snapshot does not match the registry. Run: bun run check:facts --write',
   )

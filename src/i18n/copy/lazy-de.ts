@@ -4,6 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
+import { LEARNING_FACTS } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -568,6 +569,36 @@ export const lazyDe: LazyCopy = {
       `Im Diktat-Satz control8 (Sprachdiktat-Befehle) wurden ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} von ${fmt(ACCURACY_FACTS.latestNoToolTotal)} no-tool-Anfragen („kein solches Werkzeug“) richtig behandelt. Der einzige Fehlgriff war eine französische Anfrage nach einem Restaurant, die eine sichere Werkzeugübereinstimmung erhielt.`,
       'Die fünf Sätze nutzen verschiedene Fragenstile: Fragen neuer Nutzer, Workflow-Tickets, Gespräch im Chat, Suchleisten-Fragmente und Sprachdiktat-Befehle.',
       `Die Tuning-Sätze control1–control3 sind getrennt und zählen nicht mit. Das ist eine Messung an fünf festen Sätzen (${fmt(ACCURACY_FACTS.totalQueries)} Abfragen), keine Garantie für jede Anfrage.`,
+    ],
+  },
+  learning: {
+    eyebrow: 'Nutzungslernen · Simulation',
+    title: 'Der Server zählt lokal, welche Werkzeuge gewählt werden',
+    sub: `tool_search gibt Werkzeugen, die nach ähnlichen Abfragen gewählt wurden, einen kleinen, abklingenden Bonus. In einer lokalen Simulation mit ${fmt(LEARNING_FACTS.queries)} Abfragen stieg top-1 von ${pct(LEARNING_FACTS.first * 100)} auf ${pct(LEARNING_FACTS.last * 100)}, insgesamt ${pct(LEARNING_FACTS.overall * 100, 1)} gegenüber ${pct(LEARNING_FACTS.baseline * 100)} ohne Nutzungsdaten.`,
+    simulationBadge: 'Simulation · lokaler Datenstrom, keine Live-Nutzer',
+    simulationNote: `Alle Zahlen in diesem Abschnitt stammen aus einem simulierten Datenstrom mit ${fmt(LEARNING_FACTS.queries)} tool_search-Abfragen in ${fmt(LEARNING_FACTS.chunks)} Blöcken zu je ${fmt(LEARNING_FACTS.queriesPerChunk)} und ${fmt(LEARNING_FACTS.calls)} Werkzeugaufrufen in einem temporären lokalen Ordner. Es ist keine Messung echten Nutzungsverkehrs.`,
+    chartTitle: `Erstes Ergebnis: Trefferquote je Block mit ${fmt(LEARNING_FACTS.queriesPerChunk)} Abfragen`,
+    axisLabel: 'Trefferquote des ersten Ergebnisses',
+    chunkLabel: (chunk: string) => `Block ${chunk}`,
+    overallLabel: 'top-1 insgesamt mit Lernen',
+    overallNote: (hits: string, total: string) => `${hits} von ${total} Abfragen im simulierten Datenstrom fanden das beabsichtigte Werkzeug zuerst.`,
+    baselineLabel: 'ohne Lernen',
+    baselineNote: 'top-1 auf denselben simulierten Abfragen ohne Nutzungsdaten; der Datenstrom beginnt jede Abfrageklasse mit einem Treffer auf Platz 2.',
+    noDropLabel: 'Rückgang bei Kontrollsets',
+    noDropNote: (sets: string, hard: string) => `control1–control${sets} und das Hard-Set (${hard} Abfragen) behalten top-1, top-3 und MRR vor und nach dem Lernen.`,
+    howTitle: 'Was der Server mit seiner eigenen Nutzung macht',
+    how: [
+      'Die Zähler bleiben lokal in AGENT_ENV_HOME: Aufrufe, Fehler, Ergebnistoken und ob eine tool_search-Abfrage zum Aufruf des ersten Ergebnisses, eines anderen Ergebnisses der ersten drei, eines späteren Treffers oder gar nicht führte. Nichts wird an einen externen Dienst gesendet.',
+      `Ein Werkzeug, das nach ähnlichen Abfragen gewählt wurde, erhält einen kleinen Bonus mit einer Halbwertszeit von ${fmt(LEARNING_FACTS.decayDays)} Tagen; ein angezeigtes, aber nie aufgerufenes Werkzeug erhält eine kleine Strafe. Ohne Nutzungsdaten bleibt das Ranking unverändert zum Ausgangswert.`,
+      `Im gateway-Profil rücken bis zu ${fmt(LEARNING_FACTS.pinLimit)} meistgenutzte Werkzeuge an den Anfang von tool_search, wenn sie stark passen (mindestens 70% der besten Bewertung). tools/list behält seine kleine Größe.`,
+      'Das schreibgeschützte Werkzeug usage_learning_report und GET /api/usage-learning listen die Werkzeuge mit den meisten Ergebnistoken, Abfragen ohne Treffer und nie aufgerufene Werkzeuge. AGENT_ENV_USAGE_LEARNING=0 schaltet Zählung, Ranking und Bericht ab; AGENT_ENV_USAGE_RANKING=0 behält den Bericht und schaltet die Ranking-Änderungen ab.',
+    ],
+    notesTitle: 'Was die Simulation zeigt und was nicht',
+    notes: [
+      `Dies ist eine Simulation auf einem lokalen Datenstrom, keine Live-Ergebnisse von Nutzern. Sie nutzt ${fmt(LEARNING_FACTS.queries)} Abfragen und ${fmt(LEARNING_FACTS.calls)} Aufrufe in einem temporären AGENT_ENV_HOME und liest nie echte Nutzerdaten.`,
+      `top-1 insgesamt ist ${pct(LEARNING_FACTS.overall * 100, 1)} (${fmt(LEARNING_FACTS.hits)} von ${fmt(LEARNING_FACTS.queries)} Abfragen). Ohne Nutzungsdaten erreicht derselbe Datenstrom ${pct(LEARNING_FACTS.baseline * 100)}. Der erste Block liegt bei ${pct(LEARNING_FACTS.first * 100)}, der letzte bei ${pct(LEARNING_FACTS.last * 100)}.`,
+      `Kein Rückgang bei control1–control${fmt(LEARNING_FACTS.controlSets)} oder dem Hard-Set (${fmt(LEARNING_FACTS.hardQueries)} Abfragen): top-1, top-3 und MRR bleiben unverändert. Der Datenstrom verstärkt nie ein Werkzeug, das bereits in einem top-8-Treffer dieser Sets vorkommt.`,
+      'Nutzungslernen ändert nur die Ranking-Reihenfolge und fügt tools/list keine Token hinzu. Es lässt den Server keine Anfrage verstehen, und diese Simulationszahlen garantieren keine Trefferquote im echten Verkehr.',
     ],
   },
   mcpApps: {

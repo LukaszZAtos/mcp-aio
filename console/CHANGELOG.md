@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Product page usage-learning section with simulated top-1 growth
+
+The product page now has a localized `#learning` section after `#accuracy`, loaded as its own lazy chunk. It explains the local usage learning in `AGENT_ENV_HOME`: local counters of tool calls and `tool_search` outcomes, a small decaying ranking bonus for tools chosen after similar queries, up to 5 most-used tools moving to the front of `tool_search` on the gateway profile when they are a strong match, while `tools/list` keeps its small size, and the `usage_learning_report` tool plus `GET /api/usage-learning` token-waste report. The chart shows first-result accuracy for ten chunks of 20 simulated queries: 20% in chunk 1, 70%, 80%, 90%, 85%, 90%, 85%, 90%, 85% and 90% in chunk 10. Three numbers state 78.5% overall (157/200), 0% without learning on the same stream, and 0 drop on control1–control8 and the hard set. The section labels these numbers as a simulation on a local synthetic stream (200 queries and 300 calls in a temporary `AGENT_ENV_HOME`), not live user results, and makes no claim that the server understands a request. `scripts/check-facts.mjs` validates the stream shape, every chunk value, the overall and baseline totals, the no-drop check and the documented pin limit and decay half-life against `console/docs/proof-agent-ux/usage-learning.json`, `console/docs/proof-agent-ux/usage-learning.md` and `console/docs/usage-learning.md`, then regenerates `src/learning-data.ts`; `console/tests/site-learning-data.test.ts` guards the values and the six language copies. Uneven chunk values and the no-drop check stay as reported. Proof captures: `console/docs/proof/learning-pl-1440.png`, `console/docs/proof/learning-en-1440.png`, `console/docs/proof/learning-pl-390.png`, `console/docs/proof/learning-en-390.png`. Version stays 0.1.72.
+
 ### Local usage learning and token-waste report (R54)
 
 MCP now learns from its own use, locally in `AGENT_ENV_HOME`. A new store

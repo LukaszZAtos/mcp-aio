@@ -4,6 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
+import { LEARNING_FACTS } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -570,6 +571,36 @@ export const lazyFr: LazyCopy = {
       `Sur l’ensemble control8 (commandes dictées à la voix), ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} demandes no-tool sur ${fmt(ACCURACY_FACTS.latestNoToolTotal)} (« pas d’outil correspondant ») ont été bien traitées. Le seul échec est une demande française pour trouver un restaurant qui a renvoyé une correspondance d’outil sûre.`,
       'Les cinq ensembles utilisent des styles différents : questions d’un nouvel utilisateur, tickets de flux de travail, conversation de chat, fragments de barre de recherche et commandes dictées à la voix.',
       `Les ensembles de réglage control1–control3 sont séparés et exclus. Ce sont des mesures sur cinq ensembles fixes (${fmt(ACCURACY_FACTS.totalQueries)} requêtes), pas une garantie pour chaque requête.`,
+    ],
+  },
+  learning: {
+    eyebrow: 'Apprentissage d’usage · simulation',
+    title: 'Le serveur compte localement quels outils sont choisis',
+    sub: `tool_search ajoute un petit bonus décroissant aux outils choisis après des requêtes similaires. Dans une simulation locale de ${fmt(LEARNING_FACTS.queries)} requêtes, le top-1 est passé de ${pct(LEARNING_FACTS.first * 100)} à ${pct(LEARNING_FACTS.last * 100)}, pour ${pct(LEARNING_FACTS.overall * 100, 1)} au total contre ${pct(LEARNING_FACTS.baseline * 100)} sans données d’usage.`,
+    simulationBadge: 'Simulation · flux local, pas d’utilisateurs en direct',
+    simulationNote: `Tous les chiffres de cette section viennent d’un flux simulé de ${fmt(LEARNING_FACTS.queries)} requêtes tool_search en ${fmt(LEARNING_FACTS.chunks)} blocs de ${fmt(LEARNING_FACTS.queriesPerChunk)} et ${fmt(LEARNING_FACTS.calls)} appels d’outils dans un dossier local temporaire. Ce n’est pas une mesure du trafic réel des utilisateurs.`,
+    chartTitle: `Taux de premier résultat par bloc de ${fmt(LEARNING_FACTS.queriesPerChunk)} requêtes`,
+    axisLabel: 'taux de premier résultat',
+    chunkLabel: (chunk: string) => `bloc ${chunk}`,
+    overallLabel: 'top-1 global avec apprentissage',
+    overallNote: (hits: string, total: string) => `${hits} requêtes sur ${total} du flux simulé ont trouvé l’outil prévu en premier.`,
+    baselineLabel: 'sans apprentissage',
+    baselineNote: 'top-1 sur les mêmes requêtes simulées sans données d’usage ; le flux commence chaque classe de requêtes par un résultat en deuxième position.',
+    noDropLabel: 'baisse sur les ensembles de contrôle',
+    noDropNote: (sets: string, hard: string) => `control1–control${sets} et l’ensemble hard (${hard} requêtes) gardent top-1, top-3 et MRR avant et après l’apprentissage.`,
+    howTitle: 'Ce que le serveur fait de son propre usage',
+    how: [
+      'Les compteurs restent en local dans AGENT_ENV_HOME : appels, erreurs, jetons de résultat et si une requête tool_search a mené à appeler le premier résultat, un autre des trois premiers, un résultat plus loin ou aucun. Rien n’est envoyé à un service externe.',
+      `Un outil choisi après des requêtes similaires reçoit un petit bonus qui décroît avec une demi-vie de ${fmt(LEARNING_FACTS.decayDays)} jours ; un outil affiché mais jamais appelé reçoit une petite pénalité. Sans données d’usage, le classement reste identique à la base.`,
+      `Sur le profil gateway, jusqu’à ${fmt(LEARNING_FACTS.pinLimit)} outils les plus utilisés passent au début de tool_search lorsqu’ils correspondent fortement (au moins 70 % du meilleur score). tools/list garde sa petite taille.`,
+      'L’outil en lecture seule usage_learning_report et GET /api/usage-learning listent les outils qui coûtent le plus de jetons de résultat, les recherches sans résultat et les outils jamais appelés. AGENT_ENV_USAGE_LEARNING=0 coupe le comptage, le classement et le rapport ; AGENT_ENV_USAGE_RANKING=0 garde le rapport et coupe les changements de classement.',
+    ],
+    notesTitle: 'Ce que la simulation montre, et ce qu’elle ne montre pas',
+    notes: [
+      `C’est une simulation sur un flux local, pas des résultats d’utilisateurs en direct. Elle utilise ${fmt(LEARNING_FACTS.queries)} requêtes et ${fmt(LEARNING_FACTS.calls)} appels dans un AGENT_ENV_HOME temporaire et ne lit jamais de vraies données d’utilisateurs.`,
+      `Le top-1 global est de ${pct(LEARNING_FACTS.overall * 100, 1)} (${fmt(LEARNING_FACTS.hits)} requêtes sur ${fmt(LEARNING_FACTS.queries)}). Sans données d’usage, le même flux obtient ${pct(LEARNING_FACTS.baseline * 100)}. Le premier bloc est à ${pct(LEARNING_FACTS.first * 100)} et le dernier à ${pct(LEARNING_FACTS.last * 100)}.`,
+      `Aucune baisse sur control1–control${fmt(LEARNING_FACTS.controlSets)} ni sur l’ensemble hard (${fmt(LEARNING_FACTS.hardQueries)} requêtes) : top-1, top-3 et MRR sont inchangés. Le flux ne renforce jamais un outil déjà présent dans un résultat top-8 de ces ensembles.`,
+      'L’apprentissage d’usage change seulement l’ordre du classement et n’ajoute aucun jeton à tools/list. Il ne fait pas comprendre une demande au serveur, et ces chiffres simulés ne promettent pas le taux de réussite sur le trafic réel.',
     ],
   },
   mcpApps: {

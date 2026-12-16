@@ -4,6 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
+import { LEARNING_FACTS } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 
 const date = MEASURED.date
@@ -26,6 +27,7 @@ export type LazyCopy = {
   knowledge: (typeof lazyEn)['knowledge']
   console: (typeof lazyEn)['console']
   accuracy: (typeof lazyEn)['accuracy']
+  learning: (typeof lazyEn)['learning']
   mcpApps: (typeof lazyEn)['mcpApps']
   connect: (typeof lazyEn)['connect']
   cta: (typeof lazyEn)['cta']
@@ -590,6 +592,36 @@ export const lazyEn = {
       `On control8's voice-dictation set, ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} of ${fmt(ACCURACY_FACTS.latestNoToolTotal)} no-tool requests ("no such tool") were handled correctly. The one miss was a French request to find a restaurant that returned a confident tool match.`,
       'The five sets use different query styles: first-time user prompts, workflow tickets, conversational chat, command-bar fragments and voice-dictation commands.',
       `Tuning sets control1–control3 are separate and excluded. These are measurements on five fixed sets (${fmt(ACCURACY_FACTS.totalQueries)} queries), not a guarantee for every query.`,
+    ],
+  },
+  learning: {
+    eyebrow: 'Usage learning · simulation',
+    title: 'The server counts locally which tools get chosen',
+    sub: `tool_search adds a small, decaying bonus to tools chosen after similar queries. In a local simulation of ${fmt(LEARNING_FACTS.queries)} queries, top-1 rose from ${fmt(LEARNING_FACTS.first * 100)}% to ${fmt(LEARNING_FACTS.last * 100)}%, with ${fmt(LEARNING_FACTS.overall * 100, 1)}% overall against ${fmt(LEARNING_FACTS.baseline * 100)}% without usage data.`,
+    simulationBadge: 'Simulation · local stream, not live users',
+    simulationNote: `Every number in this section comes from a simulated stream of ${fmt(LEARNING_FACTS.queries)} tool_search queries in ${fmt(LEARNING_FACTS.chunks)} chunks of ${fmt(LEARNING_FACTS.queriesPerChunk)} and ${fmt(LEARNING_FACTS.calls)} tool calls in a temporary local folder. It is not a measurement of real user traffic.`,
+    chartTitle: `First-result accuracy by chunk of ${fmt(LEARNING_FACTS.queriesPerChunk)} queries`,
+    axisLabel: 'first-result accuracy',
+    chunkLabel: (chunk: string) => `chunk ${chunk}`,
+    overallLabel: 'top-1 overall with learning',
+    overallNote: (hits: string, total: string) => `${hits} of ${total} queries in the simulated stream found the intended tool first.`,
+    baselineLabel: 'without learning',
+    baselineNote: 'Top-1 on the same simulated queries with usage data turned off; the stream starts each query class with a rank-2 hit.',
+    noDropLabel: 'drop on control sets',
+    noDropNote: (sets: string, hard: string) => `control1–control${sets} and the hard set (${hard} queries) keep their top-1, top-3 and MRR before and after learning.`,
+    howTitle: 'What the server does with its own use',
+    how: [
+      'Counters stay local in AGENT_ENV_HOME: calls, errors, result tokens and whether a tool_search query led to a call of the top result, another top-3 hit, a later hit or no call. Nothing is sent to an external service.',
+      `A tool chosen after similar queries gets a small bonus that decays with a ${fmt(LEARNING_FACTS.decayDays)}-day half-life; a tool shown but never called gets a small penalty. With no usage data, the ranking stays byte-for-byte the baseline.`,
+      `On the gateway profile, up to ${fmt(LEARNING_FACTS.pinLimit)} most-used tools move to the front of tool_search when they are a strong match (at least 70% of the best score). tools/list keeps its small size.`,
+      'The read-only usage_learning_report tool and GET /api/usage-learning list the tools with the highest result-token cost, zero-hit searches and tools never called. AGENT_ENV_USAGE_LEARNING=0 turns counting, ranking and the report off; AGENT_ENV_USAGE_RANKING=0 keeps the report and turns ranking changes off.',
+    ],
+    notesTitle: 'What the simulation shows, and what it does not',
+    notes: [
+      `This is a simulation on a local stream, not live user results. It uses ${fmt(LEARNING_FACTS.queries)} queries and ${fmt(LEARNING_FACTS.calls)} calls in a temporary AGENT_ENV_HOME and never reads real user data.`,
+      `Overall top-1 is ${fmt(LEARNING_FACTS.overall * 100, 1)}% (${fmt(LEARNING_FACTS.hits)} of ${fmt(LEARNING_FACTS.queries)} queries). Without usage data the same stream scores ${fmt(LEARNING_FACTS.baseline * 100)}%. The first chunk is ${fmt(LEARNING_FACTS.first * 100)}% and the last is ${fmt(LEARNING_FACTS.last * 100)}%.`,
+      `No drop on control1–control${fmt(LEARNING_FACTS.controlSets)} or the hard set (${fmt(LEARNING_FACTS.hardQueries)} queries): top-1, top-3 and MRR are unchanged. The stream never reinforces a tool that already appears in a top-8 match of those sets.`,
+      'Usage learning changes ranking order and adds no tokens to tools/list. It does not make the server understand a request, and these simulation numbers are not a promise of accuracy on real traffic.',
     ],
   },
   mcpApps: {

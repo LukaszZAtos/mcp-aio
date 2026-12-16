@@ -69,6 +69,9 @@ const LazyConsole = deferred('console', 'scroll-mt-24 band-panel rhythm-mid', ()
 const LazyAccuracy = deferred('accuracy', 'scroll-mt-24 band-page rhythm-mid', () =>
   import('../sections/Accuracy').then((m) => ({ default: m.Accuracy })),
 )
+const LazyLearning = deferred('learning', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Learning').then((m) => ({ default: m.Learning })),
+)
 
 const RENDER: Record<string, () => ReactElement> = {
   hero: Hero,
@@ -81,6 +84,7 @@ const RENDER: Record<string, () => ReactElement> = {
   security: LazyControl,
   console: LazyConsole,
   accuracy: LazyAccuracy,
+  learning: LazyLearning,
   inside: Inside,
   proof: LazyProof,
   'agent-ux': LazyAgentUx,

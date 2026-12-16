@@ -4,6 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
+import { LEARNING_FACTS } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -576,6 +577,36 @@ export const lazyUk: LazyCopy = {
       `У наборі control8 (команди, продиктовані голосом) ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} із ${fmt(ACCURACY_FACTS.latestNoToolTotal)} запитів no-tool («немає такого інструмента») оброблено правильно. Єдина помилка — французький запит знайти ресторан, який отримав упевнений збіг інструмента.`,
       'П’ять наборів мають різні стилі: запити нового користувача, тікети робочого процесу, розмова в чаті, фрагменти панелі пошуку та команди, продиктовані голосом.',
       `Набори для налаштування control1–control3 окремі й сюди не входять. Це вимірювання на п’яти фіксованих наборах (${fmt(ACCURACY_FACTS.totalQueries)} запитів), а не гарантія для кожного запиту.`,
+    ],
+  },
+  learning: {
+    eyebrow: 'Навчання з використання · симуляція',
+    title: 'Сервер локально рахує, які інструменти обирають',
+    sub: `tool_search додає невеликий бонус із затуханням інструментам, обраним після схожих запитів. У локальній симуляції з ${fmt(LEARNING_FACTS.queries)} запитів top-1 зріс із ${pct(LEARNING_FACTS.first * 100)} до ${pct(LEARNING_FACTS.last * 100)}, а загалом становив ${pct(LEARNING_FACTS.overall * 100, 1)} проти ${pct(LEARNING_FACTS.baseline * 100)} без даних про використання.`,
+    simulationBadge: 'Симуляція · локальний потік, не живі користувачі',
+    simulationNote: `Усі числа в цьому розділі походять із симульованого потоку з ${fmt(LEARNING_FACTS.queries)} запитів tool_search у ${fmt(LEARNING_FACTS.chunks)} блоках по ${fmt(LEARNING_FACTS.queriesPerChunk)} та ${fmt(LEARNING_FACTS.calls)} викликів інструментів у тимчасовій локальній папці. Це не вимірювання справжнього трафіку користувачів.`,
+    chartTitle: `Точність першого результату за блоками по ${fmt(LEARNING_FACTS.queriesPerChunk)} запитів`,
+    axisLabel: 'точність першого результату',
+    chunkLabel: (chunk: string) => `блок ${chunk}`,
+    overallLabel: 'top-1 загалом із навчанням',
+    overallNote: (hits: string, total: string) => `${hits} із ${total} запитів симульованого потоку знайшли потрібний інструмент першим.`,
+    baselineLabel: 'без навчання',
+    baselineNote: 'top-1 на тих самих симульованих запитах без даних про використання; потік починає кожен клас запитів із влучання на другому місці.',
+    noDropLabel: 'падіння на контрольних наборах',
+    noDropNote: (sets: string, hard: string) => `control1–control${sets} і набір hard (${hard} запитів) зберігають top-1, top-3 і MRR до й після навчання.`,
+    howTitle: 'Що сервер робить із власним використанням',
+    how: [
+      'Лічильники залишаються локально в AGENT_ENV_HOME: виклики, помилки, токени результату та чи запит tool_search привів до виклику першого результату, іншого з першої трійки, пізнішого влучання або жодного. Нічого не надсилається до зовнішнього сервісу.',
+      `Інструмент, обраний після схожих запитів, отримує невеликий бонус, що затухає з періодом напіврозпаду ${fmt(LEARNING_FACTS.decayDays)} днів; показаний, але ніколи не викликаний інструмент отримує невеликий штраф. Без даних про використання рейтинг залишається таким самим, як базовий.`,
+      `У профілі gateway до ${fmt(LEARNING_FACTS.pinLimit)} найуживаніших інструментів переміщуються на початок tool_search, якщо вони добре підходять (щонайменше 70% найкращої оцінки). tools/list зберігає малий розмір.`,
+      'Інструмент лише для читання usage_learning_report і GET /api/usage-learning показують інструменти з найбільшою кількістю токенів результату, пошуки без влучань і інструменти, які ніколи не викликали. AGENT_ENV_USAGE_LEARNING=0 вимикає лічбу, рейтинг і звіт; AGENT_ENV_USAGE_RANKING=0 залишає звіт і вимикає зміни рейтингу.',
+    ],
+    notesTitle: 'Що показує симуляція, а що ні',
+    notes: [
+      `Це симуляція на локальному потоці, а не результати живих користувачів. Вона використовує ${fmt(LEARNING_FACTS.queries)} запитів і ${fmt(LEARNING_FACTS.calls)} викликів у тимчасовому AGENT_ENV_HOME і ніколи не читає справжніх даних користувачів.`,
+      `Загальний top-1 становить ${pct(LEARNING_FACTS.overall * 100, 1)} (${fmt(LEARNING_FACTS.hits)} із ${fmt(LEARNING_FACTS.queries)} запитів). Без даних про використання той самий потік дає ${pct(LEARNING_FACTS.baseline * 100)}. Перший блок — ${pct(LEARNING_FACTS.first * 100)}, останній — ${pct(LEARNING_FACTS.last * 100)}.`,
+      `Без падіння на control1–control${fmt(LEARNING_FACTS.controlSets)} і наборі hard (${fmt(LEARNING_FACTS.hardQueries)} запитів): top-1, top-3 і MRR не змінюються. Потік ніколи не підсилює інструмент, який уже є серед перших 8 збігів цих наборів.`,
+      'Навчання з використання змінює лише порядок рейтингу й не додає токенів до tools/list. Воно не змушує сервер розуміти запит, а ці числа симуляції не є обіцянкою точності на справжньому трафіку.',
     ],
   },
   mcpApps: {
