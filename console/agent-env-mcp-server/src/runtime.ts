@@ -398,7 +398,11 @@ export async function createUnifiedStores(
   const skills = new SkillStore(cfg.skillsDir)
   const handovers = new HandoverStore(cfg.handoversDir)
   const resume = new ResumeStore(join(cfg.home, 'resume.json'))
-  const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention)
+  const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention, {
+    maxEntries: cfg.traceCacheMaxEntries,
+    maxBytes: cfg.traceCacheMaxBytes,
+    ttlMs: cfg.traceCacheTtlMs,
+  })
   const skillGate = new SkillGateService(
     cfg.skillGateFile,
     traces,
@@ -448,7 +452,15 @@ export async function createUnifiedStores(
   const dojoScheduler = new DojoScheduleStore(cfg.dojoSchedulesFile ?? join(cfg.home, 'dojo-schedules.json'))
   const goals = new GoalStore(cfg.goalsFile ?? join(cfg.home, 'goals.json'))
   const artifacts = new ArtifactSpillStore(cfg.artifactsDir ?? join(cfg.home, 'artifacts'))
-  const contextGuard = new ContextGuardService(cfg.guardConfigFile ?? join(cfg.home, 'context-guard.json'), artifacts)
+  const contextGuard = new ContextGuardService(cfg.guardConfigFile ?? join(cfg.home, 'context-guard.json'), artifacts, {
+    maxSessions: cfg.contextGuardMaxSessions,
+    maxFailuresPerSession: cfg.contextGuardMaxFailures,
+    maxCacheEntriesPerSession: cfg.contextGuardCacheMaxEntries,
+    maxCacheBytesPerSession: cfg.contextGuardCacheMaxBytes,
+    maxCacheBytesTotal: cfg.contextGuardCacheMaxTotalBytes,
+    recentEvents: cfg.contextGuardRecentEvents,
+    sessionTtlMs: cfg.contextGuardSessionTtlMs,
+  })
   const optimizationJournal = new OptimizationJournalStore(join(cfg.home, 'optimization-journal.json'))
   const skillPruning = new SkillPruningEngine()
   const resourceGovernor = new GlobalResourceGovernor(join(cfg.home, 'resource-governor.json'))
@@ -1491,6 +1503,8 @@ export function buildMcpServerInstance(
     skipToolsDigest?: boolean
     /** Reuse the registered tool catalog across HTTP requests (console path). */
     cacheRegistrations?: boolean
+    /** R12: a tools/call only needs the requested tool registered on the SDK server. */
+    onlyTool?: string | null
   },
 ): {
   server: McpServer
@@ -1690,7 +1704,12 @@ export function buildMcpServerInstance(
       config: unknown,
       handler: (...args: unknown[]) => unknown,
     ) => unknown
-    for (const entry of template.registrations) {
+    let registrations = template.registrations
+    if (options?.onlyTool) {
+      const matched = template.registrations.filter((entry) => entry.name === options.onlyTool)
+      if (matched.length > 0) registrations = matched
+    }
+    for (const entry of registrations) {
       register(entry.name, entry.config, entry.handler)
     }
   } else {

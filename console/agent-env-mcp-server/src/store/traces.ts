@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { appendFile } from 'node:fs/promises'
+import { appendFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
@@ -188,15 +188,35 @@ function percentile(values: number[], p: number): number {
   return Math.round(sorted[idx] ?? 0)
 }
 
+export interface TraceCacheOptions {
+  maxEntries?: number
+  maxBytes?: number
+  ttlMs?: number
+}
+
+interface TraceCache {
+  events: TraceEvent[]
+  size: number
+  loadedAt: number
+}
+
 export class TraceStore {
   private readonly filePath: string
   private writeQueue: Promise<void> = Promise.resolve()
+  private readonly cacheOptions: Required<TraceCacheOptions>
+  private cache: TraceCache | null = null
 
   constructor(
     private readonly dir: string,
     private readonly retention = 4000,
+    options: TraceCacheOptions = {},
   ) {
     this.filePath = join(dir, 'events.jsonl')
+    this.cacheOptions = {
+      maxEntries: Math.max(1, Math.floor(options.maxEntries ?? 5000)),
+      maxBytes: Math.max(1, Math.floor(options.maxBytes ?? 8_000_000)),
+      ttlMs: Math.max(1_000, Math.floor(options.ttlMs ?? 30_000)),
+    }
   }
 
   async init(): Promise<void> {
@@ -228,7 +248,22 @@ export class TraceStore {
       .catch(() => {})
       .then(async () => {
         await ensureDir(this.dir)
-        await appendFile(this.filePath, `${JSON.stringify(event)}\n`, 'utf8')
+        const line = `${JSON.stringify(event)}\n`
+        await appendFile(this.filePath, line, 'utf8')
+        // Keep the bounded parsed cache in step with this append so the next
+        // tool call does not re-read and re-parse the whole trace file.
+        if (this.cache) {
+          this.cache.events.push(event)
+          const lineBytes = Buffer.byteLength(line, 'utf8')
+          this.cache.size += lineBytes
+          this.cache.loadedAt = Date.now()
+          if (
+            this.cache.events.length > this.cacheOptions.maxEntries ||
+            this.cache.size > this.cacheOptions.maxBytes
+          ) {
+            this.cache = null
+          }
+        }
       })
 
     return event
@@ -240,8 +275,20 @@ export class TraceStore {
 
   private async loadAll(): Promise<TraceEvent[]> {
     await this.waitForPending()
+    const info = await stat(this.filePath).catch(() => null)
+    if (!info) {
+      this.cache = null
+      return []
+    }
+    const now = Date.now()
+    if (this.cache && this.cache.size === info.size && now - this.cache.loadedAt <= this.cacheOptions.ttlMs) {
+      return this.cache.events.slice()
+    }
     const raw = await readTextFile(this.filePath)
-    if (!raw) return []
+    if (!raw) {
+      this.cache = null
+      return []
+    }
     const events: TraceEvent[] = []
     for (const line of raw.split('\n')) {
       const trimmed = line.trim()
@@ -255,7 +302,13 @@ export class TraceStore {
     if (events.length > this.retention * 1.25) {
       const kept = events.slice(-this.retention)
       await writeFileAtomic(this.filePath, `${kept.map((e) => JSON.stringify(e)).join('\n')}\n`).catch(() => {})
+      this.cache = null
       return kept
+    }
+    if (info.size <= this.cacheOptions.maxBytes && events.length <= this.cacheOptions.maxEntries) {
+      this.cache = { events: events.slice(), size: info.size, loadedAt: now }
+    } else {
+      this.cache = null
     }
     return events
   }

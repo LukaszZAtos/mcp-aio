@@ -13,7 +13,10 @@ const args = process.argv.slice(2)
 const cli = args[0] === 'doctor' || args[0] === 'config'
 const child = cli
   ? spawn(process.execPath, [join(root, 'dist-server', 'stdio.mjs'), ...args], { cwd: root, stdio: 'inherit', env: process.env })
-  : spawn(process.execPath, ['--enable-source-maps', join(root, 'dist-server', 'server.mjs'), ...args], {
+  : spawn(
+      process.execPath,
+      ['--enable-source-maps', '--max-old-space-size=128', '--max-semi-space-size=8', join(root, 'dist-server', 'server.mjs'), ...args],
+      {
       cwd: root,
       stdio: 'inherit',
       env: process.env,

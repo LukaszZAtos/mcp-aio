@@ -382,6 +382,17 @@ export async function createMcpAioApp(
     const now = Date.now()
     const found = authFailures.get(key)
     if (!found || found.resetAt <= now) {
+      const maxKeys = Math.max(1, stores.config.authFailureKeysMax)
+      if (authFailures.size >= maxKeys) {
+        for (const [k, v] of authFailures.entries()) {
+          if (v.resetAt <= now) authFailures.delete(k)
+        }
+        while (authFailures.size >= maxKeys) {
+          const oldest = authFailures.keys().next().value
+          if (!oldest) break
+          authFailures.delete(oldest)
+        }
+      }
       authFailures.set(key, { failures: 1, resetAt: now + stores.config.authLockMs })
       return
     }
@@ -537,10 +548,16 @@ export async function createMcpAioApp(
   }
 
   function mintMemorySession(role: 'admin' | 'agent', label: string, scopes: Scope[]): ActiveSessionGrant {
-    // Prune expired sessions
+    // Prune expired sessions, then evict the oldest if the cap is reached.
     const now = Date.now()
     for (const [k, v] of memorySessions.entries()) {
       if (v.expiresAt <= now) memorySessions.delete(k)
+    }
+    const maxSessions = Math.max(1, stores.config.memorySessionsMax)
+    while (memorySessions.size >= maxSessions) {
+      const oldest = memorySessions.keys().next().value
+      if (!oldest) break
+      memorySessions.delete(oldest)
     }
     const token = `sess_${randomBytes(24).toString('hex')}`
     const grant: ActiveSessionGrant = {
@@ -860,6 +877,12 @@ export async function createMcpAioApp(
     for (const [k, v] of sseTickets.entries()) {
       if (v.expiresAt <= now) sseTickets.delete(k)
     }
+    const maxTickets = Math.max(1, stores.config.sseTicketsMax)
+    while (sseTickets.size >= maxTickets) {
+      const oldest = sseTickets.keys().next().value
+      if (!oldest) break
+      sseTickets.delete(oldest)
+    }
     const ticket = `tkt_${randomBytes(16).toString('hex')}`
     sseTickets.set(ticket, { ticket, expiresAt: now + 60_000 })
     sendRedactedJson(res, 200, { ticket })
@@ -1065,13 +1088,23 @@ export async function createMcpAioApp(
         ttlSeconds,
         source: 'POST /api/mcp/elevate',
       }
+      for (const [k, v] of scopeElevations.entries()) {
+        if (v.expiresAt <= now) scopeElevations.delete(k)
+      }
+      const maxElevations = Math.max(1, stores.config.scopeElevationsMax)
+      while (scopeElevations.size >= maxElevations) {
+        const oldest = scopeElevations.keys().next().value
+        if (!oldest) break
+        scopeElevations.delete(oldest)
+      }
       scopeElevations.set(key, entry)
       elevationLog.unshift({
         ...entry,
         id: `elev_${randomBytes(5).toString('hex')}`,
         expiresAtIso: new Date(entry.expiresAt).toISOString(),
       })
-      if (elevationLog.length > 100) elevationLog.length = 100
+      const maxLog = Math.max(1, stores.config.elevationLogMax)
+      if (elevationLog.length > maxLog) elevationLog.length = maxLog
       hub.publish('mcp_scope_elevated', {
         scope: entry.scope,
         label: entry.label,
@@ -1327,6 +1360,10 @@ export async function createMcpAioApp(
       const ownerKey = caller.tokenId ?? `tok_${bearerHash(req)}`
       const resilienceCallerId = ownerKey
       const requestMethod = req.body && typeof req.body === 'object' ? (req.body as { method?: unknown }).method : undefined
+      const toolCallName =
+        req.body && typeof req.body === 'object'
+          ? (req.body as { params?: { name?: unknown } }).params?.name
+          : undefined
       const skipToolsDigest = requestMethod === 'tools/call' || requestMethod === 'tools/list'
       const onApprovalRequired = (approvalId: string, tool: string, reason: string) => {
         const current = mcpExchangeStorage.getStore() ?? exchange
@@ -1364,6 +1401,7 @@ export async function createMcpAioApp(
           callerId: resilienceCallerId,
           skipToolsDigest,
           cacheRegistrations: true,
+          onlyTool: requestMethod === 'tools/call' && typeof toolCallName === 'string' ? toolCallName : null,
           // R5 part 2: AGENT_ENV_READONLY=1 hides and refuses every write tool.
           readOnly: stores.config.readOnly,
           // R5 part 2: progressive authorization for privileged write tools.
@@ -1643,9 +1681,12 @@ export async function createMcpAioApp(
         existing.lastMethod = rpcMethod
         if (rpcTool) existing.lastTool = rpcTool
         existing.lastSeenAt = nowIso
+        externalMcpSessions.delete(sessionId)
+        externalMcpSessions.set(sessionId, existing)
         sessionEntry = existing
       } else {
-        if (externalMcpSessions.size >= 200) {
+        const maxSessions = Math.max(1, stores.config.externalMcpSessionsMax)
+        if (externalMcpSessions.size >= maxSessions) {
           const oldestKey = externalMcpSessions.keys().next().value
           if (oldestKey) externalMcpSessions.delete(oldestKey)
         }

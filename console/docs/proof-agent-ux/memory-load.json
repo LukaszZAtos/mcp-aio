@@ -1,0 +1,98 @@
+{
+  "generatedAt": "2026-12-16T04:36:32.489Z",
+  "environment": {
+    "node": "v24.22.1",
+    "platform": "linux",
+    "release": "4.19.0-gvisor",
+    "arch": "x64",
+    "cpus": 4,
+    "totalMemMb": 8192
+  },
+  "methodology": {
+    "command": "npx tsx scripts/memory-load.mts --calls=1000 --sessions=200 --step=100",
+    "calls": 1000,
+    "sessions": 200,
+    "step": 100,
+    "tools": [
+      "memory_list",
+      "model_price_list",
+      "golden_task_list",
+      "mcp_apps_status",
+      "skill_list",
+      "task_list",
+      "token_savings_report"
+    ],
+    "serverCommand": "node --enable-source-maps --max-old-space-size=128 --max-semi-space-size=8 dist-server/server.mjs",
+    "measurement": "child RSS from /proc/<pid>/status (fallback ps); mixed tools/call; extra sessions call memory_list; GC through the inspector after /api/mcp/guards/reset"
+  },
+  "rssAfterStartMb": 270.49,
+  "rssByCall": [
+    {
+      "calls": 100,
+      "rssMb": 302.13
+    },
+    {
+      "calls": 200,
+      "rssMb": 321.07
+    },
+    {
+      "calls": 300,
+      "rssMb": 321.75
+    },
+    {
+      "calls": 400,
+      "rssMb": 321.25
+    },
+    {
+      "calls": 500,
+      "rssMb": 322.03
+    },
+    {
+      "calls": 600,
+      "rssMb": 337.27
+    },
+    {
+      "calls": 700,
+      "rssMb": 337.52
+    },
+    {
+      "calls": 800,
+      "rssMb": 337.52
+    },
+    {
+      "calls": 900,
+      "rssMb": 338.11
+    },
+    {
+      "calls": 1000,
+      "rssMb": 338.36
+    }
+  ],
+  "rssAfter100Mb": 302.13,
+  "rssAfter500Mb": 322.03,
+  "rssAfter1000Mb": 338.36,
+  "rssAfterFinalCallsMb": 338.36,
+  "rssAfterSessionsMb": 338.36,
+  "rssAfterGcMb": 286.93,
+  "growthFinalVs100Pct": 11.99,
+  "checks": [
+    {
+      "metric": "rssAfter100Mb",
+      "actual": 302.13,
+      "limit": 450,
+      "ok": true
+    },
+    {
+      "metric": "growthFinalVs100Pct",
+      "actual": 11.99,
+      "limit": 15,
+      "ok": true
+    },
+    {
+      "metric": "rssAfterGcVsStartPct",
+      "actual": 6.08,
+      "limit": 20,
+      "ok": true
+    }
+  ]
+}

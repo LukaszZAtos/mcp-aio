@@ -1,0 +1,144 @@
+{
+  "generatedAt": "2026-12-16T02:54:05.053Z",
+  "environment": {
+    "node": "v24.22.1",
+    "platform": "linux",
+    "release": "4.19.0-gvisor",
+    "arch": "x64",
+    "cpus": 4,
+    "totalMemMb": 8192
+  },
+  "methodology": {
+    "command": "npx tsx scripts/bench-server.mts",
+    "protocol": "2025-11-25",
+    "profile": "full",
+    "tool": "memory_list",
+    "arguments": {},
+    "coldStart": "3 fresh child processes from spawn to first successful initialize response; median",
+    "memory": "child process RSS from /proc/<pid>/status (fallback ps); after initialize, after the first 100 calls, after all calls",
+    "latency": "100 calls per concurrency level (1, 10, 50), nearest-rank p50/p95/p99, one warm-up call excluded",
+    "toolsList": "3 runs per profile, median",
+    "callsPerLevel": 100,
+    "coldStartRuns": 3,
+    "toolsListRuns": 3
+  },
+  "coldStartMs": 1163.15,
+  "coldStartSamplesMs": [
+    1163.15,
+    1155.08,
+    1183.7
+  ],
+  "rssAfterStartMb": 308.27,
+  "rssAfterStartSamplesMb": [
+    314.45,
+    308.27,
+    305.84
+  ],
+  "rssAfter100CallsMb": 568.66,
+  "rssAfterAllCallsMb": 625.27,
+  "toolsList": [
+    {
+      "profile": "gateway",
+      "tools": 3,
+      "bytes": 5627,
+      "ms": 6.99
+    },
+    {
+      "profile": "minimal",
+      "tools": 19,
+      "bytes": 35865,
+      "ms": 15.16
+    },
+    {
+      "profile": "coding",
+      "tools": 40,
+      "bytes": 71470,
+      "ms": 10.26
+    },
+    {
+      "profile": "orchestrator",
+      "tools": 50,
+      "bytes": 98129,
+      "ms": 17.48
+    },
+    {
+      "profile": "research",
+      "tools": 173,
+      "bytes": 289006,
+      "ms": 36.35
+    },
+    {
+      "profile": "ops",
+      "tools": 219,
+      "bytes": 369721,
+      "ms": 33.25
+    },
+    {
+      "profile": "full",
+      "tools": 369,
+      "bytes": 614876,
+      "ms": 47.43
+    }
+  ],
+  "latency": [
+    {
+      "concurrency": 1,
+      "calls": 100,
+      "p50Ms": 7.9,
+      "p95Ms": 21.74,
+      "p99Ms": 22.27,
+      "meanMs": 9.24,
+      "maxMs": 22.71
+    },
+    {
+      "concurrency": 10,
+      "calls": 100,
+      "p50Ms": 73.97,
+      "p95Ms": 147.74,
+      "p99Ms": 150.67,
+      "meanMs": 79.22,
+      "maxMs": 151.13
+    },
+    {
+      "concurrency": 50,
+      "calls": 100,
+      "p50Ms": 327.69,
+      "p95Ms": 523.58,
+      "p99Ms": 552.3,
+      "meanMs": 334.1,
+      "maxMs": 563.97
+    }
+  ],
+  "thresholds": {
+    "coldStartMs": 3000,
+    "rssAfterStartMb": 450,
+    "rssAfter100CallsMb": 700,
+    "callP95Ms": 1000
+  },
+  "checks": [
+    {
+      "metric": "coldStartMs",
+      "actual": 1163.15,
+      "limit": 3000,
+      "ok": true
+    },
+    {
+      "metric": "rssAfterStartMb",
+      "actual": 308.27,
+      "limit": 450,
+      "ok": true
+    },
+    {
+      "metric": "rssAfter100CallsMb",
+      "actual": 568.66,
+      "limit": 700,
+      "ok": true
+    },
+    {
+      "metric": "callP95Ms",
+      "actual": 523.58,
+      "limit": 1000,
+      "ok": true
+    }
+  ]
+}

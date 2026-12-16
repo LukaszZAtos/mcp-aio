@@ -19,6 +19,27 @@ export interface ContextGuardConfig {
   readCacheTtlMs: number
 }
 
+/** R12: process limits for the in-memory guard maps; configured by AGENT_ENV_*. */
+export interface ContextGuardLimits {
+  maxSessions: number
+  maxFailuresPerSession: number
+  maxCacheEntriesPerSession: number
+  maxCacheBytesPerSession: number
+  maxCacheBytesTotal: number
+  recentEvents: number
+  sessionTtlMs: number
+}
+
+export const DEFAULT_CONTEXT_GUARD_LIMITS: ContextGuardLimits = {
+  maxSessions: 150,
+  maxFailuresPerSession: 100,
+  maxCacheEntriesPerSession: 50,
+  maxCacheBytesPerSession: 1_000_000,
+  maxCacheBytesTotal: 8_000_000,
+  recentEvents: 60,
+  sessionTtlMs: 24 * 3600_000,
+}
+
 export type ContextGuardEventKind = 'spill' | 'loop_break' | 'cache_hit' | 'duplicate_read_warning'
 
 export interface ContextGuardEvent {
@@ -42,6 +63,8 @@ export interface ContextGuardTelemetry {
   readCacheHits: number
   duplicateReadWarnings: number
   activeSessions: number
+  readCacheEntries: number
+  readCacheBytes: number
 }
 
 export interface ContextGuardStatus {
@@ -69,11 +92,13 @@ interface ReadCacheEntry {
   expiresAt: number
   hitCount: number
   createdAt: number
+  bytes: number
 }
 
 interface SessionGuardState {
   failures: Map<string, FailureStreak>
   readCache: Map<string, ReadCacheEntry>
+  cacheBytes: number
   lastActivityAt: number
 }
 
@@ -168,6 +193,8 @@ export class ContextGuardService {
   private config: ContextGuardConfig = { ...DEFAULT_CONTEXT_GUARD_CONFIG }
   private readonly sessions = new Map<string, SessionGuardState>()
   private readonly recentEvents: ContextGuardEvent[] = []
+  private readonly limits: ContextGuardLimits
+  private readCacheBytesTotal = 0
   private spillsTriggered = 0
   private savedCharsTotal = 0
   private savedTokensTotal = 0
@@ -175,9 +202,10 @@ export class ContextGuardService {
   private readCacheHits = 0
   private duplicateReadWarnings = 0
 
-  constructor(configFile: string, artifacts: ArtifactSpillStore) {
+  constructor(configFile: string, artifacts: ArtifactSpillStore, limits?: Partial<ContextGuardLimits>) {
     this.configFile = configFile
     this.artifacts = artifacts
+    this.limits = { ...DEFAULT_CONTEXT_GUARD_LIMITS, ...(limits ?? {}) }
   }
 
   private get lockDir(): string {
@@ -210,11 +238,19 @@ export class ContextGuardService {
     })
   }
 
+  private deleteSession(sessionId: string): void {
+    const state = this.sessions.get(sessionId)
+    if (!state) return
+    this.readCacheBytesTotal = Math.max(0, this.readCacheBytesTotal - state.cacheBytes)
+    this.sessions.delete(sessionId)
+  }
+
   resetSession(sessionId?: string): void {
     if (sessionId) {
-      this.sessions.delete(sessionId)
+      this.deleteSession(sessionId)
     } else {
       this.sessions.clear()
+      this.readCacheBytesTotal = 0
       this.recentEvents.length = 0
       this.spillsTriggered = 0
       this.savedCharsTotal = 0
@@ -225,11 +261,21 @@ export class ContextGuardService {
     }
   }
 
+  private pruneExpiredSessions(now: number): void {
+    const ttl = Math.max(1_000, Math.floor(this.limits.sessionTtlMs))
+    for (const [sessionId, state] of [...this.sessions.entries()]) {
+      if (now - state.lastActivityAt > ttl) this.deleteSession(sessionId)
+    }
+  }
+
   private getSessionState(sessionId: string): SessionGuardState {
+    const now = Date.now()
+    this.pruneExpiredSessions(now)
     let state = this.sessions.get(sessionId)
     if (!state) {
-      if (this.sessions.size > 150) {
-        // Evict oldest inactive session
+      const maxSessions = Math.max(1, Math.floor(this.limits.maxSessions))
+      while (this.sessions.size >= maxSessions) {
+        // Evict the session with the oldest activity (LRU by last use).
         let oldestKey: string | null = null
         let oldestTs = Infinity
         for (const [k, s] of this.sessions.entries()) {
@@ -238,17 +284,76 @@ export class ContextGuardService {
             oldestKey = k
           }
         }
-        if (oldestKey) this.sessions.delete(oldestKey)
+        if (!oldestKey) break
+        this.deleteSession(oldestKey)
       }
       state = {
         failures: new Map(),
         readCache: new Map(),
-        lastActivityAt: Date.now(),
+        cacheBytes: 0,
+        lastActivityAt: now,
       }
       this.sessions.set(sessionId, state)
     }
-    state.lastActivityAt = Date.now()
+    state.lastActivityAt = now
     return state
+  }
+
+  private dropCacheEntry(state: SessionGuardState, key: string): void {
+    const entry = state.readCache.get(key)
+    if (!entry) return
+    state.readCache.delete(key)
+    state.cacheBytes = Math.max(0, state.cacheBytes - entry.bytes)
+    this.readCacheBytesTotal = Math.max(0, this.readCacheBytesTotal - entry.bytes)
+  }
+
+  private clearReadCache(state: SessionGuardState): void {
+    this.readCacheBytesTotal = Math.max(0, this.readCacheBytesTotal - state.cacheBytes)
+    state.readCache.clear()
+    state.cacheBytes = 0
+  }
+
+  private pruneExpiredReadCache(state: SessionGuardState, now: number): void {
+    for (const [key, entry] of [...state.readCache.entries()]) {
+      if (now >= entry.expiresAt) this.dropCacheEntry(state, key)
+    }
+  }
+
+  private estimateReadCacheBytes(result: McpToolRawResult): number {
+    try {
+      return Buffer.byteLength(JSON.stringify(result), 'utf8')
+    } catch {
+      return Math.max(1, (result.content ?? []).reduce((sum, block) => sum + String(block.text ?? '').length, 0))
+    }
+  }
+
+  private storeReadCacheEntry(state: SessionGuardState, callKey: string, entry: ReadCacheEntry): void {
+    const now = Date.now()
+    this.pruneExpiredReadCache(state, now)
+    if (state.readCache.has(callKey)) this.dropCacheEntry(state, callKey)
+    const maxEntries = Math.max(1, Math.floor(this.limits.maxCacheEntriesPerSession))
+    const maxSessionBytes = Math.max(1, Math.floor(this.limits.maxCacheBytesPerSession))
+    const maxTotalBytes = Math.max(1, Math.floor(this.limits.maxCacheBytesTotal))
+    if (entry.bytes > maxSessionBytes || entry.bytes > maxTotalBytes) return
+    while (
+      state.readCache.size >= maxEntries ||
+      state.cacheBytes + entry.bytes > maxSessionBytes ||
+      this.readCacheBytesTotal + entry.bytes > maxTotalBytes
+    ) {
+      const oldestKey = state.readCache.keys().next().value
+      if (!oldestKey) break
+      this.dropCacheEntry(state, oldestKey)
+    }
+    if (
+      state.readCache.size >= maxEntries ||
+      state.cacheBytes + entry.bytes > maxSessionBytes ||
+      this.readCacheBytesTotal + entry.bytes > maxTotalBytes
+    ) {
+      return
+    }
+    state.readCache.set(callKey, entry)
+    state.cacheBytes += entry.bytes
+    this.readCacheBytesTotal += entry.bytes
   }
 
   private pushEvent(ev: Omit<ContextGuardEvent, 'id' | 'createdAt'>): void {
@@ -257,8 +362,9 @@ export class ContextGuardService {
       id: `grd_${randomBytes(4).toString('hex')}`,
       createdAt: new Date().toISOString(),
     })
-    if (this.recentEvents.length > 60) {
-      this.recentEvents.length = 60
+    const maxEvents = Math.max(1, Math.floor(this.limits.recentEvents))
+    if (this.recentEvents.length > maxEvents) {
+      this.recentEvents.length = maxEvents
     }
   }
 
@@ -274,6 +380,8 @@ export class ContextGuardService {
         readCacheHits: this.readCacheHits,
         duplicateReadWarnings: this.duplicateReadWarnings,
         activeSessions: this.sessions.size,
+        readCacheEntries: [...this.sessions.values()].reduce((sum, state) => sum + state.readCache.size, 0),
+        readCacheBytes: this.readCacheBytesTotal,
       },
       artifactStats,
       recentEvents: [...this.recentEvents],
@@ -319,6 +427,9 @@ export class ContextGuardService {
     if (this.config.readCacheEnabled && input.readOnlyHint && !CACHE_EXEMPT_TOOLS.has(input.tool)) {
       const cached = state.readCache.get(callKey)
       if (cached && Date.now() < cached.expiresAt) {
+        // Touch on hit so eviction removes the least recently used entry.
+        state.readCache.delete(callKey)
+        state.readCache.set(callKey, cached)
         cached.hitCount += 1
         this.readCacheHits += 1
         const isRepeatedWarn = cached.hitCount >= 2
@@ -367,7 +478,7 @@ export class ContextGuardService {
         }
       }
       if (cached) {
-        state.readCache.delete(callKey)
+        this.dropCacheEntry(state, callKey)
       }
     }
 
@@ -401,12 +512,23 @@ export class ContextGuardService {
 
     // Any successful mutating tool invalidates session read cache immediately (never serve stale reads!)
     if (!input.readOnlyHint && !isError) {
-      state.readCache.clear()
+      this.clearReadCache(state)
     }
 
-    // Update Loop Breaker failure streaks
+    // Update Loop Breaker failure streaks, bounded to the newest entries per session.
     if (isError && !isApprovalGate) {
       const prev = state.failures.get(callKey)
+      if (!prev && state.failures.size >= Math.max(1, Math.floor(this.limits.maxFailuresPerSession))) {
+        let oldestKey: string | null = null
+        let oldestTs = Infinity
+        for (const [key, streak] of state.failures.entries()) {
+          if (streak.updatedAt < oldestTs) {
+            oldestTs = streak.updatedAt
+            oldestKey = key
+          }
+        }
+        if (oldestKey) state.failures.delete(oldestKey)
+      }
       state.failures.set(callKey, {
         count: (prev?.count ?? 0) + 1,
         lastError: redactText(combinedText.slice(0, 300), input.extraSecrets ?? []),
@@ -558,25 +680,24 @@ export class ContextGuardService {
       })
     }
 
-    // Store successful read-only results in short-lived session cache
+    // Store successful read-only results in a bounded, short-lived session cache.
     if (this.config.readCacheEnabled && input.readOnlyHint && !isError && !CACHE_EXEMPT_TOOLS.has(input.tool)) {
-      if (state.readCache.size >= 50) {
-        const firstKey = state.readCache.keys().next().value
-        if (firstKey) state.readCache.delete(firstKey)
+      const cachedResult: McpToolRawResult = {
+        isError: false,
+        content: (finalResult.content ?? []).map((b) => ({ ...b })),
+        // Roadmap P3: keep the structured side too, so a cache hit answers
+        // with the same object the first read returned.
+        ...(finalResult.structuredContent !== undefined
+          ? { structuredContent: finalResult.structuredContent }
+          : {}),
       }
-      state.readCache.set(callKey, {
-        result: {
-          isError: false,
-          content: (finalResult.content ?? []).map((b) => ({ ...b })),
-          // Roadmap P3: keep the structured side too, so a cache hit answers
-          // with the same object the first read returned.
-          ...(finalResult.structuredContent !== undefined
-            ? { structuredContent: finalResult.structuredContent }
-            : {}),
-        },
-        expiresAt: Date.now() + this.config.readCacheTtlMs,
+      const now = Date.now()
+      this.storeReadCacheEntry(state, callKey, {
+        result: cachedResult,
+        expiresAt: now + this.config.readCacheTtlMs,
         hitCount: 0,
-        createdAt: Date.now(),
+        createdAt: now,
+        bytes: this.estimateReadCacheBytes(cachedResult),
       })
     }
 

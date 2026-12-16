@@ -142,6 +142,25 @@ export interface Config {
   maxOutputChars: number
   allowUnsafeCommands: boolean
   traceRetention: number
+  /** R12: bounded parsed-trace cache and per-session usage limits. */
+  traceCacheMaxEntries: number
+  traceCacheMaxBytes: number
+  traceCacheTtlMs: number
+  /** R12: bounded ContextGuard sessions, failures and read cache. */
+  contextGuardMaxSessions: number
+  contextGuardMaxFailures: number
+  contextGuardCacheMaxEntries: number
+  contextGuardCacheMaxBytes: number
+  contextGuardCacheMaxTotalBytes: number
+  contextGuardRecentEvents: number
+  contextGuardSessionTtlMs: number
+  /** R12: bounded console in-memory maps. */
+  externalMcpSessionsMax: number
+  memorySessionsMax: number
+  sseTicketsMax: number
+  authFailureKeysMax: number
+  scopeElevationsMax: number
+  elevationLogMax: number
   otelEnabled: boolean
   otelEndpoint: string
   otelServiceName: string
@@ -305,6 +324,22 @@ export const config: Config = {
   maxOutputChars: intEnv('AGENT_ENV_MAX_OUTPUT_CHARS', 24_000),
   allowUnsafeCommands: boolEnv('AGENT_ENV_ALLOW_UNSAFE_COMMANDS', false),
   traceRetention: intEnv('AGENT_ENV_TRACE_RETENTION', 4000),
+  traceCacheMaxEntries: intEnv('AGENT_ENV_TRACE_CACHE_MAX_EVENTS', 5000),
+  traceCacheMaxBytes: intEnv('AGENT_ENV_TRACE_CACHE_MAX_BYTES', 8_000_000),
+  traceCacheTtlMs: intEnv('AGENT_ENV_TRACE_CACHE_TTL_MS', 30_000),
+  contextGuardMaxSessions: intEnv('AGENT_ENV_CONTEXT_GUARD_MAX_SESSIONS', 150),
+  contextGuardMaxFailures: intEnv('AGENT_ENV_CONTEXT_GUARD_MAX_FAILURES', 100),
+  contextGuardCacheMaxEntries: intEnv('AGENT_ENV_CONTEXT_GUARD_CACHE_MAX_ENTRIES', 50),
+  contextGuardCacheMaxBytes: intEnv('AGENT_ENV_CONTEXT_GUARD_CACHE_MAX_BYTES', 1_000_000),
+  contextGuardCacheMaxTotalBytes: intEnv('AGENT_ENV_CONTEXT_GUARD_CACHE_MAX_TOTAL_BYTES', 8_000_000),
+  contextGuardRecentEvents: intEnv('AGENT_ENV_CONTEXT_GUARD_RECENT_EVENTS', 60),
+  contextGuardSessionTtlMs: intEnv('AGENT_ENV_CONTEXT_GUARD_SESSION_TTL_MS', 24 * 3600_000),
+  externalMcpSessionsMax: intEnv('AGENT_ENV_EXTERNAL_MCP_SESSIONS_MAX', 200),
+  memorySessionsMax: intEnv('AGENT_ENV_MEMORY_SESSIONS_MAX', 200),
+  sseTicketsMax: intEnv('AGENT_ENV_SSE_TICKETS_MAX', 200),
+  authFailureKeysMax: intEnv('AGENT_ENV_AUTH_FAILURE_KEYS_MAX', 1000),
+  scopeElevationsMax: intEnv('AGENT_ENV_SCOPE_ELEVATIONS_MAX', 200),
+  elevationLogMax: intEnv('AGENT_ENV_ELEVATION_LOG_MAX', 100),
   otelEnabled: boolEnv('AGENT_ENV_OTEL', false),
   otelEndpoint: process.env.AGENT_ENV_OTEL_ENDPOINT?.trim() || 'http://127.0.0.1:4318/v1/traces',
   otelServiceName: process.env.AGENT_ENV_OTEL_SERVICE_NAME?.trim() || 'mcp-aio',

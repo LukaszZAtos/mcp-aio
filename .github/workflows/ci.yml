@@ -548,6 +548,26 @@ jobs:
             console/docs/proof-agent-ux/startup-baseline.json
           if-no-files-found: error
 
+  server-memory:
+    name: Server memory load
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Build the production server
+        run: npm run build:server
+      - name: Run the short memory load test
+        run: npx tsx scripts/memory-load.mts --calls=300 --sessions=50 --step=50 --no-write
+
   console:
     name: Operator console
     # The console under console/ is a second app: Express plus a React client,

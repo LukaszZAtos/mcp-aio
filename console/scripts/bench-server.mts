@@ -28,12 +28,15 @@ import { cpus, platform, release, totalmem } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { renderMemorySection, type MemoryLoadReport } from './memory-report.mts'
+
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const proofDir = join(consoleRoot, 'docs/proof-agent-ux')
 const configPath = join(consoleRoot, 'scripts/bench-server-config.json')
 const baselinePath = join(proofDir, 'startup-baseline.json')
 const outputJsonPath = join(proofDir, 'startup.json')
 const outputMdPath = join(proofDir, 'startup.md')
+const memoryLoadJsonPath = join(proofDir, 'memory-load.json')
 
 const PROFILE_IDS = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
 const BENCH_TOOL = 'memory_list'
@@ -41,6 +44,8 @@ const BENCH_ARGS = {}
 const CONCURRENCY_LEVELS = [1, 10, 50] as const
 const LEGACY_PROTOCOL = '2025-11-25'
 const TOKEN = 'bench-server-token'
+// R12: same V8 memory limits as npm start and the Docker image.
+const SERVER_NODE_FLAGS = ['--enable-source-maps', '--max-old-space-size=128', '--max-semi-space-size=8']
 
 interface BenchConfig {
   coldStartRuns: number
@@ -51,6 +56,7 @@ interface BenchConfig {
     rssAfterStartMb: number
     rssAfter100CallsMb: number
     callP95Ms: number
+    maxP95RegressionPct: number
   }
 }
 
@@ -114,6 +120,7 @@ interface BenchRun {
   rssAfterAllCallsMb: number
   toolsList: ToolsListReport[]
   latency: LatencyReport[]
+  memoryLoad?: MemoryLoadReport
 }
 
 interface ThresholdCheck {
@@ -132,6 +139,7 @@ const defaultConfig: BenchConfig = {
     rssAfterStartMb: 100000,
     rssAfter100CallsMb: 100000,
     callP95Ms: 100000,
+    maxP95RegressionPct: 5,
   },
 }
 
@@ -224,7 +232,7 @@ interface ServerHandle {
 async function startServer(home: string, port: number): Promise<ServerHandle> {
   // The production shape: the prebuilt bundle, the same command Docker and
   // `npm start` use. No tsx and no TypeScript transpilation at startup.
-  const child = spawn(process.execPath, ['--enable-source-maps', 'dist-server/server.mjs'], {
+  const child = spawn(process.execPath, [...SERVER_NODE_FLAGS, 'dist-server/server.mjs'], {
     cwd: consoleRoot,
     env: {
       ...process.env,
@@ -467,7 +475,7 @@ function formatBeforeAfter(before: number | undefined, after: number, digits = 2
   return `${before.toFixed(digits)} → ${after.toFixed(digits)} (${change})`
 }
 
-function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: ThresholdCheck[]): string {
+function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: ThresholdCheck[], memorySection: string | null): string {
   const lines: string[] = []
   lines.push('# Server speed and memory benchmark (before and after)', '')
   lines.push(
@@ -477,7 +485,7 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
     'Cold start is spawn of the real server process through the first successful `initialize` response on `/mcp`. Memory is the child process RSS from `/proc/<pid>/status` (or `ps`). Latency is the client round trip for `memory_list({})` through `/mcp` on the full profile; percentiles use nearest rank.',
     '',
   )
-  lines.push('Previous report, kept beside this one: [`startup-r9b.md`](startup-r9b.md) (R9b, `tsx server.ts`).', '')
+  lines.push('Previous report, kept beside this one: [`startup-r10.md`](startup-r10.md) (R10, prebuilt `dist-server` bundle).', '')
   lines.push('## Summary', '')
   lines.push('| Metric | Before | After | Threshold | Result |')
   lines.push('| --- | ---: | ---: | ---: | --- |')
@@ -496,13 +504,15 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   row('RSS after 100 calls (MB)', baseline?.rssAfter100CallsMb, run.rssAfter100CallsMb, rss100Check)
   row('Call p95 at 50 clients (ms)', baseline ? beforeMap.get(50)?.p95Ms : undefined, run.latency.find((entry) => entry.concurrency === 50)?.p95Ms ?? 0, p95Check)
   lines.push('')
+  if (memorySection) lines.push(memorySection)
 
   lines.push('## What changed', '')
-  lines.push('- `npm run build` now runs the client build and `build:server`; esbuild bundles `server.ts` and the stdio CLI into `dist-server/server.mjs` and `dist-server/stdio.mjs` with linked source maps that point at the real TypeScript files.')
-  lines.push('- `npm start`, the Docker image and this benchmark run `node --enable-source-maps dist-server/server.mjs`. There is no `tsx` and no TypeScript transpilation at startup; `npm run dev` stays `tsx server.ts` with the Vite middleware and HMR.')
-  lines.push('- Files the server reads at runtime are copied into `dist-server/`: `routing/prices.json`, `golden/tasks/` and `docs/proof-agent-ux/eval.json`. `/api/mcp/profiles` and host snippets point at `dist-server/stdio.mjs` when running the bundle.')
-  lines.push('- The Docker runtime installs no `node_modules` and copies no TypeScript sources: it carries only `package.json`, `dist/` and `dist-server/` and starts with the same command as `npm start`.')
-  lines.push('- Cold start and RSS after start drop because the server loads one prebuilt bundle instead of tsx and the TypeScript module graph; RSS after 100 calls is slightly higher and stays under its threshold.')
+  lines.push('- R12: production starts with `--max-old-space-size=128 --max-semi-space-size=8` (`npm start`, Docker `CMD` and both benchmarks), which caps the young and old V8 heap. Without the cap, 1000 mixed calls grow RSS from about 400 to 595 MB (+50%); with it the final measured run grew 302 to 338 MB (+12%, see the table above), and after GC it returned to 287 MB (start 271 MB). The cap costs about 5% sequential time (6.2-6.4 s to 6.6 s for 1000 mixed calls); raise the limit if latency matters more than memory.')
+  lines.push('- R12: a `tools/call` registers only the requested tool on its fresh SDK server (the full catalog template stays cached for tools/list and other methods). This removes ~370 tool registrations from every call path: p95 at 50 clients drops from 524 ms to 324 ms in the final run (about 250-325 ms across runs), and RSS after 100 calls is about 303 MB.')
+  lines.push('- R12: `TraceStore` keeps a bounded parsed-event cache (`AGENT_ENV_TRACE_CACHE_MAX_EVENTS`, `AGENT_ENV_TRACE_CACHE_MAX_BYTES`, `AGENT_ENV_TRACE_CACHE_TTL_MS`), so token budget checks and reports do not re-read and re-parse the whole trace file on every call.')
+  lines.push('- R12: every in-memory map has a cap and an `AGENT_ENV_*` override: ContextGuard sessions/read cache/failures/events, external MCP sessions, memory sessions, SSE tickets, auth failure keys, scope elevations and the elevation log. ContextGuard adds per-session and total cache byte limits with LRU eviction.')
+  lines.push('- `npm run build` runs the client build and `build:server`; esbuild bundles the server into `dist-server/server.mjs` with linked source maps. `npm run dev` stays `tsx server.ts`.')
+  lines.push('- The Docker runtime keeps only `package.json`, `dist/` and `dist-server/` and starts with the same flags as `npm start`.')
   lines.push('')
   lines.push('## `tools/list` per profile (median of runs)', '')
   lines.push('| Profile | Tools | JSON bytes | Before (ms) | After (ms) | Change |')
@@ -529,7 +539,7 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   lines.push('')
 
   lines.push('## Method', '')
-  lines.push(`- Server: \`node --enable-source-maps dist-server/server.mjs\` (the production bundle) with a temporary \`AGENT_ENV_HOME\`, \`NODE_ENV=production\` and \`AGENT_ENV_UI_TOKEN\`; OTel off.`)
+  lines.push(`- Server: \`node ${SERVER_NODE_FLAGS.join(' ')} dist-server/server.mjs\` (the production bundle) with a temporary \`AGENT_ENV_HOME\`, \`NODE_ENV=production\` and \`AGENT_ENV_UI_TOKEN\`; OTel off.`)
   lines.push(`- Cold start: ${run.methodology.coldStartRuns} fresh processes; ready when \`initialize\` returns protocolVersion \`${LEGACY_PROTOCOL}\`. Samples: ${run.coldStartSamplesMs.map((value) => value.toFixed(1)).join(', ')} ms.`)
   lines.push(`- Memory: RSS after initialize (median of ${run.methodology.coldStartRuns} cold runs${run.rssAfterStartSamplesMb ? `: ${run.rssAfterStartSamplesMb.map((value) => value.toFixed(1)).join(', ')} MB` : ''}), after the ${run.methodology.callsPerLevel} calls of the 1-client batch, and after all batches.`)
   lines.push(`- \`tools/list\`: all 7 profiles on \`/mcp\`, ${run.methodology.toolsListRuns} runs per profile, median.`)
@@ -629,6 +639,17 @@ async function main(): Promise<void> {
   if (existsSync(baselinePath)) {
     baseline = JSON.parse(await readFile(baselinePath, 'utf8')) as BenchRun
   }
+  const baselineP95At50 = baseline?.latency.find((entry) => entry.concurrency === 50)?.p95Ms
+  if (baselineP95At50 && baselineP95At50 > 0) {
+    const regressionPct = round(((p95At50 - baselineP95At50) / baselineP95At50) * 100)
+    const limit = config.thresholds.maxP95RegressionPct
+    checks.push({
+      metric: 'callP95RegressionPct',
+      actual: regressionPct,
+      limit,
+      ok: p95At50 <= baselineP95At50 * (1 + limit / 100),
+    })
+  }
 
   console.log(
     `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB p95@50=${p95At50.toFixed(1)}ms`,
@@ -637,9 +658,14 @@ async function main(): Promise<void> {
     console.log(`${check.ok ? 'PASS' : 'FAIL'} threshold ${check.metric}=${check.actual} (limit ${check.limit})`)
   }
 
+  const memoryReport = existsSync(memoryLoadJsonPath)
+    ? (JSON.parse(await readFile(memoryLoadJsonPath, 'utf8')) as MemoryLoadReport)
+    : null
+  if (memoryReport) run.memoryLoad = memoryReport
+
   if (!noWrite) {
     await mkdir(proofDir, { recursive: true })
-    const markdown = renderMarkdown(run, baseline, checks)
+    const markdown = renderMarkdown(run, baseline, checks, memoryReport ? renderMemorySection(memoryReport) : null)
     await writeFile(outputJsonPath, `${JSON.stringify({ ...run, thresholds: config.thresholds, checks }, null, 2)}\n`, 'utf8')
     await writeFile(outputMdPath, markdown, 'utf8')
     if (writeBaseline) {

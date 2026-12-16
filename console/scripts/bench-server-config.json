@@ -6,6 +6,7 @@
     "coldStartMs": 3000,
     "rssAfterStartMb": 450,
     "rssAfter100CallsMb": 700,
-    "callP95Ms": 1000
+    "callP95Ms": 1000,
+    "maxP95RegressionPct": 5
   }
 }
