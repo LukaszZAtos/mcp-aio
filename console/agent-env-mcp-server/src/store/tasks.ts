@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 
 export const TASK_STATUSES = ['todo', 'doing', 'done', 'dropped'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
@@ -29,6 +30,7 @@ export interface TaskCounts {
 }
 
 interface TasksFileShape {
+  schemaVersion: number
   version: 1
   tasks: TaskRecord[]
 }
@@ -47,16 +49,22 @@ export class TaskStore {
   private async load(): Promise<TaskRecord[]> {
     const raw = await readTextFile(this.filePath)
     if (!raw) return []
+    let parsed: Partial<TasksFileShape>
     try {
-      const parsed = JSON.parse(raw) as Partial<TasksFileShape>
-      return Array.isArray(parsed.tasks) ? parsed.tasks : []
+      parsed = JSON.parse(raw) as Partial<TasksFileShape>
     } catch {
       return []
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return []
+    assertKnownSchema(parsed, join('store', 'tasks.json'))
+    return Array.isArray(parsed.tasks) ? parsed.tasks : []
   }
 
   private async persist(tasks: TaskRecord[]): Promise<void> {
-    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tasks }, null, 2))
+    await writeFileAtomic(
+      this.filePath,
+      JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION, version: 1, tasks }, null, 2),
+    )
   }
 
   async add(input: {

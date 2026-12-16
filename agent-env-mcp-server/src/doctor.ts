@@ -5,6 +5,13 @@ import { join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 
 import { config } from './config.js'
+import {
+  inspectAgentHome,
+  readSchemaManifest,
+  STORE_SCHEMA_VERSION,
+  type SchemaManifest,
+  type StoreMigrationEntry,
+} from './store/schema.js'
 
 export type DoctorStatus = 'ok' | 'warn' | 'fail'
 
@@ -20,10 +27,36 @@ export interface DoctorOptions {
   timeoutMs?: number
 }
 
+export interface DoctorSchemaFile {
+  file: string
+  kind: StoreMigrationEntry['kind']
+  schemaVersion: number | null
+  from: number | null
+  to: number
+  action: StoreMigrationEntry['action']
+  reason?: string
+}
+
+export interface DoctorSchemaInfo {
+  supported: number
+  files: DoctorSchemaFile[]
+  migration: {
+    pending: number
+    adopted: number
+    migrated: number
+    unchanged: number
+    skipped: number
+    refused: number
+    last: SchemaManifest | null
+  }
+}
+
 export interface DoctorReport {
   lines: DoctorLine[]
   next: string
   exitCode: 0 | 1
+  schema: DoctorSchemaInfo
+  durationMs: number
 }
 
 interface TokenRecordLike {
@@ -130,6 +163,8 @@ function stateFiles(): StateFile[] {
     { name: 'secrets.json', path: pick('secretsFile', 'secrets.json'), kind: 'json' },
     { name: 'oauth-clients.json', path: join(home, 'oauth-clients.json'), kind: 'json' },
     { name: 'oauth-state.json', path: join(home, 'oauth-state.json'), kind: 'json' },
+    { name: 'resilience.json', path: join(home, 'resilience.json'), kind: 'json' },
+    { name: 'resume.json', path: join(home, 'resume.json'), kind: 'json' },
     { name: 'policies.json', path: join(home, 'policies.json'), kind: 'json' },
     { name: 'approvals.json', path: join(home, 'approvals.json'), kind: 'json' },
   ]
@@ -168,6 +203,87 @@ async function checkStateFiles(): Promise<DoctorLine> {
     return line('warn', 'state files', `none yet in ${resolve(config.home)} (fresh install)`)
   }
   return line('ok', 'state files', `${existing.length} valid (${existing.join(', ')})`)
+}
+
+async function checkSchema(home: string): Promise<{ lines: DoctorLine[]; info: DoctorSchemaInfo }> {
+  const report = await inspectAgentHome(home)
+  const manifest = await readSchemaManifest(home)
+  const lines: DoctorLine[] = []
+  const files: DoctorSchemaFile[] = []
+  for (const entry of report.entries) {
+    files.push({
+      file: entry.file,
+      kind: entry.kind,
+      schemaVersion: entry.from ?? null,
+      from: entry.from,
+      to: entry.to,
+      action: entry.action,
+      ...(entry.reason ? { reason: entry.reason } : {}),
+    })
+    if (entry.action === 'refuse') {
+      lines.push(
+        line(
+          'fail',
+          'schema',
+          `${entry.file}: schema v${entry.from} is newer than supported v${STORE_SCHEMA_VERSION}; ` +
+            'upgrade agent-env-mcp-server to a release that reads it or restore a backup; no file was changed',
+        ),
+      )
+    } else if (entry.action === 'skip') {
+      lines.push(line('warn', 'schema', `${entry.file}: ${entry.reason ?? 'skipped'}; left untouched`))
+    } else if (entry.action === 'adopt') {
+      lines.push(line('warn', 'schema', `${entry.file}: unversioned -> v${entry.to} (adopt on next start)`))
+    } else if (entry.action === 'migrate') {
+      lines.push(line('warn', 'schema', `${entry.file}: v${entry.from} -> v${entry.to} (migrate on next start)`))
+    } else if (entry.from === null) {
+      lines.push(line('ok', 'schema', `${entry.file}: current (unversioned records accepted)`))
+    } else {
+      lines.push(line('ok', 'schema', `${entry.file}: v${entry.from} (current)`))
+    }
+  }
+  if (report.entries.length === 0) {
+    lines.push(line('warn', 'schema', 'no versioned state files yet'))
+  }
+  const info: DoctorSchemaInfo = {
+    supported: STORE_SCHEMA_VERSION,
+    files,
+    migration: {
+      pending: report.adopted + report.migrated,
+      adopted: report.adopted,
+      migrated: report.migrated,
+      unchanged: report.unchanged,
+      skipped: report.skipped,
+      refused: report.refused,
+      last: manifest,
+    },
+  }
+  const lastNote =
+    manifest === null
+      ? ''
+      : `; last migration ${manifest.updatedAt} migrated ${manifest.migrated.length} file(s)` +
+        (manifest.migrated.length > 0 ? ` (${manifest.migrated.slice(0, 8).join(', ')}${manifest.migrated.length > 8 ? ', ...' : ''})` : '')
+  if (report.refused > 0) {
+    lines.push(
+      line(
+        'fail',
+        'migration',
+        `${report.refused} file(s) refused because their schema is newer than supported v${STORE_SCHEMA_VERSION}; no file was changed${lastNote}`,
+      ),
+    )
+  } else if (report.adopted + report.migrated > 0) {
+    lines.push(
+      line(
+        'warn',
+        'migration',
+        `${report.adopted} adopt + ${report.migrated} migrate pending; start the server once or run --migrate to update them${lastNote}`,
+      ),
+    )
+  } else if (manifest !== null) {
+    lines.push(line('ok', 'migration', `all ${report.unchanged} file(s) current${lastNote}`))
+  } else {
+    lines.push(line('ok', 'migration', `all ${report.unchanged} file(s) current; no migration has run yet`))
+  }
+  return { lines, info }
 }
 
 async function checkPort(url: URL | null, rawUrl: string): Promise<DoctorLine> {
@@ -399,6 +515,9 @@ function nextAction(lines: DoctorLine[], urlRaw: string): string {
         return 'Next: choose a free AGENT_ENV_UI_PORT or stop the process that holds the port.'
       case 'mcp endpoint':
         return `Next: check that the MCP server is running at ${urlRaw} (or pass the right URL to doctor).`
+      case 'schema':
+      case 'migration':
+        return 'Next: upgrade agent-env-mcp-server to a release that supports the newer schema, or restore a backup; no file was changed.'
       default:
         return `Next: fix the failed "${failed.label}" check and run doctor again.`
     }
@@ -425,18 +544,42 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   lines.push(await checkHome())
   lines.push(checkReadOnly())
   lines.push(await checkStateFiles())
+  const schema = await checkSchema(resolve(config.home))
+  lines.push(...schema.lines)
   lines.push(await checkPort(url, raw))
   lines.push(await checkToken(token))
   const mcp = await checkMcp(options, token)
   lines.push(mcp.endpoint)
   lines.push(mcp.tools)
-  lines.push(line('ok', 'timing', `doctor finished in ${Math.round(performance.now() - started)} ms`))
+  const durationMs = Math.round(performance.now() - started)
+  lines.push(line('ok', 'timing', `doctor finished in ${durationMs} ms`))
   const exitCode: 0 | 1 = lines.some((item) => item.status === 'fail') ? 1 : 0
-  return { lines, next: nextAction(lines, raw), exitCode }
+  return { lines, next: nextAction(lines, raw), exitCode, schema: schema.info, durationMs }
 }
 
 export function formatDoctorReport(report: DoctorReport): string {
   const width = 4
   const rows = report.lines.map((item) => `${item.status.padEnd(width)} ${item.label}: ${item.detail}`)
   return `${rows.join('\n')}\n${report.next}\n`
+}
+
+export function formatDoctorJson(report: DoctorReport): string {
+  return `${JSON.stringify(
+    {
+      ok: report.exitCode === 0,
+      exitCode: report.exitCode,
+      next: report.next,
+      version: config.version,
+      durationMs: report.durationMs,
+      lines: report.lines,
+      checks: report.lines,
+      state: {
+        schemaVersion: report.schema.supported,
+        files: report.schema.files,
+        migration: report.schema.migration,
+      },
+    },
+    null,
+    2,
+  )}\n`
 }

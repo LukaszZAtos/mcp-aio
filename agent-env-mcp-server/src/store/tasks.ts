@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { assertKnownSchema, documentSchemaVersion, STORE_SCHEMA_VERSION } from './schema.js'
 import { withLock } from '../lib/lock.js'
 
 export const TASK_STATUSES = ['todo', 'doing', 'done', 'dropped'] as const
@@ -64,6 +65,7 @@ export interface TaskFilter {
 }
 
 interface TaskFile {
+  schemaVersion: number
   version: 1
   tasks: Task[]
 }
@@ -147,24 +149,28 @@ export class TaskStore {
   private async read(): Promise<Task[]> {
     const raw = await readTextFile(this.file)
     if (raw === null) return []
+    let parsed: unknown
     try {
-      const parsed: unknown = JSON.parse(raw)
-      const records = Array.isArray(parsed)
-        ? parsed
-        : Array.isArray((parsed as Partial<TaskFile>)?.tasks)
-          ? (parsed as TaskFile).tasks
-          : []
-      return records
-        .map((record) => normalize(record))
-        .filter((task): task is Task => task !== null)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+      parsed = JSON.parse(raw)
     } catch {
       return []
     }
+    if (!Array.isArray(parsed) && parsed && typeof parsed === 'object' && documentSchemaVersion(parsed) !== null) {
+      assertKnownSchema(parsed, this.file)
+    }
+    const records = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray((parsed as Partial<TaskFile>)?.tasks)
+        ? (parsed as TaskFile).tasks
+        : []
+    return records
+      .map((record) => normalize(record))
+      .filter((task): task is Task => task !== null)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
   }
 
   private async write(tasks: Task[]): Promise<void> {
-    const payload: TaskFile = { version: 1, tasks }
+    const payload: TaskFile = { schemaVersion: STORE_SCHEMA_VERSION, version: 1, tasks }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 

@@ -5,7 +5,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
 import { config } from './config.js'
 import { hostListText, renderConfigSnippet } from './config-snippets.js'
-import { formatDoctorReport, runDoctor } from './doctor.js'
+import { formatDoctorJson, formatDoctorReport, runDoctor } from './doctor.js'
+import { runStateCommand } from './store/state-archive.js'
 import { checkToolchain } from './env/toolchain.js'
 import { renderHostConfig } from './hostconfig.js'
 import { createUnifiedStores } from './runtime.js'
@@ -175,8 +176,11 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts --consent grant --action <id> [--ttl 30m] [--by <name>] [--note <text>] [--params <hash>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --consent revoke --id <cns_...> [--by <name>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts doctor [url]              First-run diagnostics\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts config <host>             Ready host snippet\n`,
+        `  npx tsx agent-env-mcp-server/src/index.ts doctor [url] [--json]     First-run diagnostics\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts config <host>             Ready host snippet\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts state export <file> [--with-secrets]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts state import <file> [--force]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts state verify <file>\n`,
     )
     return
   }
@@ -188,8 +192,13 @@ async function main(): Promise<void> {
       args.slice(1).find((arg) => !arg.startsWith('--')) ??
       undefined
     const report = await runDoctor({ url })
-    process.stdout.write(formatDoctorReport(report))
+    process.stdout.write(args.includes('--json') ? formatDoctorJson(report) : formatDoctorReport(report))
     process.exitCode = report.exitCode
+    return
+  }
+
+  if (args[0] === 'state') {
+    process.exitCode = await runStateCommand(args.slice(1), config.home)
     return
   }
 

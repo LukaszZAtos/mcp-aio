@@ -1,0 +1,146 @@
+# State schema versions, migration, export and import
+
+Every state file in `AGENT_ENV_HOME` is versioned. The current store schema
+version is **1**. Old files are migrated at startup; files from a newer release
+are refused with an instruction and are never overwritten.
+
+## Files and schema versions
+
+| File or folder in `AGENT_ENV_HOME` | Version field | Current version | Migration |
+| --- | --- | --- | --- |
+| `tokens.json` | `schemaVersion` (JSON) | 1 | Adopt unversioned; migrate older `version`/`schemaVersion`; write `schemaVersion: 1` |
+| `apps.json` | `schemaVersion` (JSON) | 1 | Same as `tokens.json` |
+| `tasks.json` | `schemaVersion` (JSON) | 1 | Same as `tokens.json`; old `version: 0` moves to `schemaVersion: 1`, `version: 1` |
+| `resume.json` | `schemaVersion` (JSON) | 1 | Same as `tokens.json` |
+| `oauth-state.json` | `schemaVersion` (JSON) | 1 | Adopt/migrate at startup; written with `schemaVersion: 1` |
+| `oauth-clients.json` | `schemaVersion` (JSON) | 1 | Adopt/migrate at startup; written with `schemaVersion: 1` |
+| `resilience.json` | `schemaVersion` (JSON) | 1 | Adopt/migrate at startup; written with `schemaVersion: 1` |
+| `inbox.json`, `sources.json`, `policies.json`, `approvals.json`, `goals.json`, other root JSON stores | `schemaVersion` (JSON) | 1 | Adopt unversioned; migrate older `version`/`schemaVersion` |
+| `memory/*.json`, `handovers/*.json`, `golden/*.json` | `schemaVersion` (JSON) | 1 | Same JSON rules as root files |
+| `skills/*/SKILL.md` | `schema_version` (YAML frontmatter) | 1 | Add `schema_version: 1` as the first frontmatter line; rewrite older versions in place |
+| `traces/`, `outcomes/`, `routing/`, `optimization/`, `golden/`, `promotions/`, `trajectories/`, `reflections/` (`*.jsonl`) | `version` on each JSONL record | 1 | Append-only: checked at startup, never rewritten; a newer record refuses the home |
+| `.schema.json` | `schemaVersion` | 1 | Manifest of the last migration: time, run counters and rewritten files |
+
+Not state (skipped by migration and export): `sandbox/`, `browser/`,
+`snapshots/`, `artifacts/`, `databases/`, `sources-cache/`, `test-runs/`,
+`apps/`, `.locks/`, `.quarantine/`, and `state-backup-*/`.
+
+## Migration rules
+
+- **At startup:** the console runtime calls `migrateAgentHome(AGENT_ENV_HOME)`
+  before opening stores; the stdio package does the same before `serveMcp`.
+  A dry run is available with `npx tsx agent-env-mcp-server/src/index.ts --migrate --dry-run`.
+- **Old, unversioned file:** every field is kept and `schemaVersion: 1` is added.
+  An old SKILL.md gets `schema_version: 1` on the first frontmatter line.
+- **Older version:** moved to version 1 in one pass, data preserved, `.schema.json`
+  updated. JSONL lines are only inspected, never rewritten.
+- **Same version:** no write.
+- **Newer version:** migration stops before writing any file and throws a clear
+  error naming the file and version, with the instruction to upgrade
+  `agent-env-mcp-server` or restore a backup. Store readers apply the same
+  refusal, so a newer file is never silently overwritten.
+- **Writes:** every store writes the current version (`schemaVersion: 1` in
+  JSON, `schema_version: 1` in SKILL.md).
+
+### Three older shapes that migrate
+
+1. Unversioned JSON object, for example `tokens.json` with only `tokens` (and
+   `apps.json` with only `apps`): adopted, keeps every record, gets
+   `schemaVersion: 1`.
+2. JSON object with `version: 0` (for example old `tasks.json`): migrated to
+   `schemaVersion: 1` and `version: 1`.
+3. SKILL.md without `schema_version` in its frontmatter: adopted and rewritten
+   with `schema_version: 1` as the first line.
+
+A file with `schemaVersion: 9` or `schema_version: 3` is refused with
+`SchemaTooNewError` and its bytes stay unchanged.
+
+## doctor
+
+`npx agent-env-mcp-server doctor` shows one `schema` line per state file (its
+version and whether it is current, pending migration or refused) and one
+`migration` line with the last migration result from `.schema.json`. A refused
+file is `fail` with exit code 1.
+
+`npx agent-env-mcp-server doctor --json` prints the same data as JSON for
+scripts: `{ ok, exitCode, next, version, durationMs, lines, checks, state }`.
+`checks` (same as `lines`) is the ordered list of `{ status, label, detail }`;
+`state` has `{ schemaVersion, files: [{ file, kind, schemaVersion, from, to, action, reason }], migration: { pending, adopted, migrated, unchanged, skipped, refused, last } }`.
+Exit code is `0` when `ok` is `true`, otherwise `1`.
+
+## Export, verify and import
+
+```sh
+npx agent-env-mcp-server state export state.json
+npx agent-env-mcp-server state verify state.json
+npx agent-env-mcp-server state import state.json
+npx agent-env-mcp-server state import state.json --force
+```
+
+The archive is one JSON file:
+
+```json
+{
+  "format": "agent-env-state",
+  "version": 1,
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-16T10:00:00.000Z",
+  "withSecrets": false,
+  "excluded": ["secrets.json", "secrets.json.key"],
+  "checksum": { "algorithm": "sha256", "value": "<sha256 of canonical payload>" },
+  "tokens": [{ "id": "tok_1", "label": "agent", "prefix": "aenv_12345678", "sha256": "<token hash>" }],
+  "payload": { "files": { "tokens.json": { "content": "...", "sha256": "<file sha256>" } } }
+}
+```
+
+- `state export <file>` writes every state file with a sha256 per file and one
+  archive checksum over the payload. It never contains raw `aenv_` tokens: token
+  records keep only prefixes and hashes, and raw token strings in any file are
+  replaced with `sha256:<hash>`. `secrets.json` and `secrets.json.key` are
+  excluded by default.
+- `state export <file> --with-secrets` includes the encrypted secrets store and
+  its key file. The command prints a warning to stderr and records a
+  `WARNING: --with-secrets ...` field in the archive; keep that archive private.
+- `state verify <file>` checks the per-file checksums, the archive checksum and
+  every schema version, and writes nothing. It exits `1` on a mismatch, invalid
+  JSON, an unknown format/version or a schema newer than supported. Older files
+  are listed as pending migrations, not as errors.
+- `state import <file>` verifies first, then writes to an empty
+  `AGENT_ENV_HOME` and runs migration immediately. On a non-empty home it
+  refuses without `--force` and changes nothing.
+- `state import <file> --force` first copies the existing contents to
+  `AGENT_ENV_HOME/state-backup-<timestamp>/` (for example
+  `state-backup-2026-12-16T10-05-00-000Z/`), then replaces the state and runs
+  migration. Existing secrets files are kept when the archive was exported
+  without `--with-secrets`.
+
+### Backup example
+
+```sh
+# 1. Export the current home (no raw tokens, no secrets).
+npx agent-env-mcp-server state export ~/agent-env-before-upgrade.json
+npx agent-env-mcp-server state verify ~/agent-env-before-upgrade.json
+
+# 2. Import into a non-empty home: a backup is made first.
+npx agent-env-mcp-server state import ~/agent-env-before-upgrade.json --force
+# -> state-backup-2026-12-16T10-05-00-000Z/ in AGENT_ENV_HOME
+
+# 3. Restore from that backup if needed: move the backup contents back.
+#    (Import the exported archive again, or copy files from the backup folder.)
+```
+
+## Tests
+
+`console/tests/state.test.ts` runs in `npm test` in `console/` and
+`agent-env-mcp-server/scripts/state-cli.test.mjs` runs in `npm test` in the
+package, both offline:
+
+- migration of three older shapes: unversioned JSON, `version: 0` JSON, SKILL.md
+  without `schema_version`;
+- newer `schemaVersion`/`schema_version` refused with instruction, bytes kept;
+- corrupt archive checksum and corrupt file checksum rejected by `verify` and
+  `import`;
+- `import` without `--force` on a non-empty home refused, nothing changed;
+- full `export` -> `import` into an empty home preserves tokens (hash and
+  prefix), skills and tasks, and `--force` writes a `state-backup-*` folder;
+- startup migration visible in `doctor` and in `doctor --json`.

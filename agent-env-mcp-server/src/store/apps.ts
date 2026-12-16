@@ -1,6 +1,7 @@
 import { dirname } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { assertKnownSchema, documentSchemaVersion, STORE_SCHEMA_VERSION } from './schema.js'
 
 export type AppMode = 'container' | 'compose'
 export type AppStatus = 'running' | 'stopped' | 'missing' | 'error' | 'unknown'
@@ -40,6 +41,7 @@ export interface AppRecord {
 }
 
 interface AppFile {
+  schemaVersion: number
   version: 1
   apps: AppRecord[]
 }
@@ -54,18 +56,20 @@ export class AppStore {
   private async load(): Promise<AppRecord[]> {
     const raw = await readTextFile(this.file)
     if (!raw) return []
+    let parsed: Partial<AppFile>
     try {
-      const parsed = JSON.parse(raw) as Partial<AppFile>
-      if (!Array.isArray(parsed.apps)) return []
-      return parsed.apps.filter((app): app is AppRecord => typeof app?.name === 'string' && typeof app?.mode === 'string')
+      parsed = JSON.parse(raw) as Partial<AppFile>
     } catch {
       return []
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.apps)) return []
+    if (documentSchemaVersion(parsed) !== null) assertKnownSchema(parsed, this.file)
+    return parsed.apps.filter((app): app is AppRecord => typeof app?.name === 'string' && typeof app?.mode === 'string')
   }
 
   private async save(apps: AppRecord[]): Promise<void> {
     await this.init()
-    const payload: AppFile = { version: 1, apps }
+    const payload: AppFile = { schemaVersion: STORE_SCHEMA_VERSION, version: 1, apps }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 

@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import type { Config } from '../config.js'
 import { ensureDir, readTextFile, writeFileAtomic } from './fsx.js'
 import { withLock } from './lock.js'
+import { assertKnownSchema, STORE_SCHEMA_VERSION } from '../store/schema.js'
 import { describeError, failCode, type ToolTextResult } from './result.js'
 
 /**
@@ -86,6 +87,7 @@ interface PersistedIdempotencyEntry {
 }
 
 interface PersistedResilienceState {
+  schemaVersion: number
   version: 1
   updatedAt: string
   breakers: Record<string, PersistedBreaker>
@@ -305,29 +307,45 @@ export class ResilienceService {
   }
 
   private async readPersisted(): Promise<PersistedResilienceState> {
-    const empty: PersistedResilienceState = { version: 1, updatedAt: new Date().toISOString(), breakers: {}, idempotency: {} }
+    const empty: PersistedResilienceState = {
+      schemaVersion: STORE_SCHEMA_VERSION,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      breakers: {},
+      idempotency: {},
+    }
     const raw = await readTextFile(this.stateFile)
     if (!raw) return empty
+    if (raw.length > MAX_PERSISTED_STATE_BYTES * 2) return empty
+    let parsed: Record<string, unknown>
     try {
-      if (raw.length > MAX_PERSISTED_STATE_BYTES * 2) return empty
-      const parsed = JSON.parse(raw) as Record<string, unknown>
-      const breakers: Record<string, PersistedBreaker> = {}
-      if (parsed.breakers && typeof parsed.breakers === 'object' && !Array.isArray(parsed.breakers)) {
-        for (const [dep, value] of Object.entries(parsed.breakers as Record<string, unknown>)) {
-          const valid = this.validBreaker(value)
-          if (valid) breakers[dep] = valid
-        }
-      }
-      const idempotency: Record<string, PersistedIdempotencyEntry> = {}
-      if (parsed.idempotency && typeof parsed.idempotency === 'object' && !Array.isArray(parsed.idempotency)) {
-        for (const [key, value] of Object.entries(parsed.idempotency as Record<string, unknown>)) {
-          const valid = this.validIdempotencyEntry(value)
-          if (valid) idempotency[key] = valid
-        }
-      }
-      return { version: 1, updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(), breakers, idempotency }
+      const value = JSON.parse(raw) as unknown
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return empty
+      parsed = value as Record<string, unknown>
     } catch {
       return empty
+    }
+    assertKnownSchema(parsed, join('store', 'resilience.json'))
+    const breakers: Record<string, PersistedBreaker> = {}
+    if (parsed.breakers && typeof parsed.breakers === 'object' && !Array.isArray(parsed.breakers)) {
+      for (const [dep, value] of Object.entries(parsed.breakers as Record<string, unknown>)) {
+        const valid = this.validBreaker(value)
+        if (valid) breakers[dep] = valid
+      }
+    }
+    const idempotency: Record<string, PersistedIdempotencyEntry> = {}
+    if (parsed.idempotency && typeof parsed.idempotency === 'object' && !Array.isArray(parsed.idempotency)) {
+      for (const [key, value] of Object.entries(parsed.idempotency as Record<string, unknown>)) {
+        const valid = this.validIdempotencyEntry(value)
+        if (valid) idempotency[key] = valid
+      }
+    }
+    return {
+      schemaVersion: STORE_SCHEMA_VERSION,
+      version: 1,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+      breakers,
+      idempotency,
     }
   }
 
@@ -410,7 +428,7 @@ export class ResilienceService {
     for (const [key, entry] of allEntries) {
       idempotency[key] = { argsHash: entry.argsHash, result: entry.result!, createdAt: entry.createdAt }
     }
-    let payload: PersistedResilienceState = { version: 1, updatedAt: new Date(now).toISOString(), breakers, idempotency }
+    let payload: PersistedResilienceState = { schemaVersion: STORE_SCHEMA_VERSION, version: 1, updatedAt: new Date(now).toISOString(), breakers, idempotency }
     let text = JSON.stringify(payload)
     const keysByAge = Object.keys(idempotency).sort((a, b) => idempotency[b]!.createdAt - idempotency[a]!.createdAt)
     while (Buffer.byteLength(text, 'utf8') > MAX_PERSISTED_STATE_BYTES && keysByAge.length > 0) {

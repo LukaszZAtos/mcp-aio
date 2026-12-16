@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { dirname } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { assertKnownSchema, documentSchemaVersion, STORE_SCHEMA_VERSION } from './schema.js'
 
 export const SCOPES = ['traces:read', 'traces:write', 'handovers:read', 'handovers:write', 'memory:read', 'apps:read', 'apps:write', 'dns:read', 'dns:write', 'admin'] as const
 
@@ -51,6 +52,7 @@ export interface TokenPublic {
 }
 
 interface TokenFile {
+  schemaVersion: number
   version: 1
   tokens: TokenRecord[]
 }
@@ -110,27 +112,29 @@ export class TokenStore {
   private async load(): Promise<TokenRecord[]> {
     const raw = await readTextFile(this.file)
     if (!raw) return []
+    let parsed: Partial<TokenFile>
     try {
-      const parsed = JSON.parse(raw) as Partial<TokenFile>
-      if (!Array.isArray(parsed.tokens)) return []
-      const tokens = parsed.tokens as TokenRecordOnDisk[]
-      return tokens
-        .filter((token) => Boolean(token) && typeof token.id === 'string')
-        .map((token) => ({
-          ...token,
-          hash: typeof token.hash === 'string' ? token.hash : typeof token.tokenHash === 'string' ? token.tokenHash : '',
-        }))
-        .filter((token) => token.hash.length > 0)
+      parsed = JSON.parse(raw) as Partial<TokenFile>
     } catch {
       return []
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.tokens)) return []
+    if (documentSchemaVersion(parsed) !== null) assertKnownSchema(parsed, this.file)
+    const tokens = parsed.tokens as TokenRecordOnDisk[]
+    return tokens
+      .filter((token) => Boolean(token) && typeof token.id === 'string')
+      .map((token) => ({
+        ...token,
+        hash: typeof token.hash === 'string' ? token.hash : typeof token.tokenHash === 'string' ? token.tokenHash : '',
+      }))
+      .filter((token) => token.hash.length > 0)
   }
 
   private async save(tokens: TokenRecord[]): Promise<void> {
     await this.init()
     // `tokenHash` is the console's field; writing both keeps its tokens readable.
     const records = tokens.map((token) => ({ ...token, tokenHash: token.hash }))
-    const payload: TokenFile = { version: 1, tokens: records }
+    const payload: TokenFile = { schemaVersion: STORE_SCHEMA_VERSION, version: 1, tokens: records }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 

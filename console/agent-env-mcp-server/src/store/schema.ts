@@ -18,6 +18,7 @@ export class SchemaTooNewError extends Error {
     const first = details[0]!
     super(
       `Store schema ${first.found} in ${first.file} is newer than this release supports (${STORE_SCHEMA_VERSION}). ` +
+        `Upgrade agent-env-mcp-server to a release that supports schema ${first.found}, or restore a backup from before the upgrade. ` +
         `Refusing to open the home: a newer release must read it. No file was changed. ` +
         details.map((detail) => `${detail.file} (v${detail.found})`).join(', '),
     )
@@ -97,6 +98,69 @@ function storedVersion(document: Record<string, unknown>): number | null {
     return document.version
   }
   return null
+}
+
+/** The schema version a JSON document carries, or null when it is unversioned. */
+export function documentSchemaVersion(document: unknown): number | null {
+  if (!document || typeof document !== 'object' || Array.isArray(document)) return null
+  return storedVersion(document as Record<string, unknown>)
+}
+
+/**
+ * Store readers call this before trusting a document. A newer schema is a hard
+ * error with a recovery instruction; it is never silently ignored or overwritten.
+ */
+export function assertKnownSchema(document: unknown, file: string): number | null {
+  const found = documentSchemaVersion(document)
+  if (found !== null && found > STORE_SCHEMA_VERSION) {
+    throw new SchemaTooNewError([{ file, found, supported: STORE_SCHEMA_VERSION, kind: 'json' }])
+  }
+  return found
+}
+
+export interface SchemaManifest {
+  schemaVersion: number
+  updatedAt: string
+  migrated: string[]
+}
+
+export async function readSchemaManifest(home: string): Promise<SchemaManifest | null> {
+  const raw = await readTextFile(join(resolve(home), '.schema.json'))
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as Partial<SchemaManifest>
+    if (
+      typeof parsed.schemaVersion === 'number' &&
+      Number.isFinite(parsed.schemaVersion) &&
+      typeof parsed.updatedAt === 'string' &&
+      Array.isArray(parsed.migrated)
+    ) {
+      return {
+        schemaVersion: parsed.schemaVersion,
+        updatedAt: parsed.updatedAt,
+        migrated: parsed.migrated.filter((item): item is string => typeof item === 'string'),
+      }
+    }
+  } catch {
+    // A corrupt manifest is treated like no manifest.
+  }
+  return null
+}
+
+/** Reads the schema_version of a SKILL.md frontmatter, or null when absent/unreadable. */
+export function skillSchemaVersion(raw: string): number | null {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(raw)
+  if (!match) return null
+  const versionLine = /^schema_version:\s*(\d+)\s*$/m.exec(match[1] ?? '')
+  return versionLine ? Number.parseInt(versionLine[1]!, 10) : null
+}
+
+export function assertSkillSchemaNotNewer(raw: string, file: string): number | null {
+  const found = skillSchemaVersion(raw)
+  if (found !== null && found > STORE_SCHEMA_VERSION) {
+    throw new SchemaTooNewError([{ file, found, supported: STORE_SCHEMA_VERSION, kind: 'skill' }])
+  }
+  return found
 }
 
 async function listRootJsonFiles(home: string): Promise<string[]> {
@@ -281,6 +345,12 @@ async function planSkillDocument(home: string, filePath: string, raw: string, co
         entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'refuse', reason: 'written by a newer release' },
       }
     }
+    if (from < STORE_SCHEMA_VERSION) {
+      return {
+        entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'migrate', reason: 'older schema' },
+        next: `---\nschema_version: ${STORE_SCHEMA_VERSION}\n${body.replace(/^schema_version:\s*\d+\s*$/m, `schema_version: ${STORE_SCHEMA_VERSION}`)}\n---${rest}`,
+      }
+    }
     return { entry: { file, kind: 'skill', from, to: STORE_SCHEMA_VERSION, action: 'none' } }
   }
   if (await writtenAfterManifest(filePath, context)) {
@@ -366,6 +436,13 @@ async function planAgentHome(home: string, dryRun: boolean): Promise<{ report: S
     refused: refused.length,
   }
   return { report, writes }
+}
+
+/** Read-only view of every store: versions, actions and pending migrations. Never writes. */
+export async function inspectAgentHome(home: string): Promise<StoreMigrationReport> {
+  const target = resolve(home)
+  const { report } = await planAgentHome(target, true)
+  return report
 }
 
 /**

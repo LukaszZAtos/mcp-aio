@@ -14,6 +14,7 @@ import {
   writeFileAtomic,
 } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { assertSkillSchemaNotNewer, STORE_SCHEMA_VERSION } from './schema.js'
 
 export interface SkillMeta {
   name: string
@@ -304,6 +305,7 @@ export class SkillStore {
     for (const slug of names) {
       const raw = await readTextFile(join(this.dir, slug, 'SKILL.md'))
       if (raw === null) continue
+      assertSkillSchemaNotNewer(raw, join('skills', slug, 'SKILL.md'))
       const { data } = parseFrontmatter(raw)
       const entries = await walk(join(this.dir, slug), {
         limit: 200,
@@ -339,6 +341,7 @@ export class SkillStore {
     for (const candidate of candidates) {
       const raw = await readTextFile(candidate.file)
       if (raw === null) continue
+      assertSkillSchemaNotNewer(raw, join('skills', candidate.dirSlug, 'SKILL.md'))
       const { data, body } = parseFrontmatter(raw)
       const entries = await walk(join(this.dir, candidate.dirSlug), {
         limit: 200,
@@ -403,6 +406,7 @@ export class SkillStore {
       const sourceUrl = input.sourceUrl?.trim() || existing?.sourceUrl || ''
       const frontmatter = [
         '---',
+        `schema_version: ${STORE_SCHEMA_VERSION}`,
         `name: ${oneLine(input.name)}`,
         `description: ${cleanDescription}`,
         `updated: ${updated}`,

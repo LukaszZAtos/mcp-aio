@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 
 export interface AppRecord {
   name: string
@@ -16,6 +17,7 @@ export interface AppRecord {
 }
 
 interface AppsFileShape {
+  schemaVersion: number
   version: 1
   apps: AppRecord[]
 }
@@ -34,16 +36,19 @@ export class AppStore {
   private async load(): Promise<AppRecord[]> {
     const raw = await readTextFile(this.filePath)
     if (!raw) return []
+    let parsed: Partial<AppsFileShape>
     try {
-      const parsed = JSON.parse(raw) as Partial<AppsFileShape>
-      return Array.isArray(parsed.apps) ? parsed.apps : []
+      parsed = JSON.parse(raw) as Partial<AppsFileShape>
     } catch {
       return []
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return []
+    assertKnownSchema(parsed, join('store', 'apps.json'))
+    return Array.isArray(parsed.apps) ? parsed.apps : []
   }
 
   private async persist(apps: AppRecord[]): Promise<void> {
-    const payload: AppsFileShape = { version: 1, apps }
+    const payload: AppsFileShape = { schemaVersion: STORE_SCHEMA_VERSION, version: 1, apps }
     await writeFileAtomic(this.filePath, JSON.stringify(payload, null, 2))
   }
 

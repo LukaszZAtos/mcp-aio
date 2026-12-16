@@ -110,6 +110,12 @@ columns in `console/docs/hosts/README.md`. Tests in
 read-only and live-server doctor runs, all seven hosts as valid JSON, and
 offline timings.
 
+### State schema versions, doctor JSON and state export/import/verify
+
+Every state file in `AGENT_ENV_HOME` now carries a schema version (store schema 1): `schemaVersion` in JSON stores (`tokens.json`, `apps.json`, `tasks.json`, `resume.json`, `oauth-state.json`, `oauth-clients.json`, `resilience.json` and the other JSON stores) and `schema_version: 1` in the first line of a SKILL.md frontmatter. Startup migration runs before stores open: unversioned files are adopted, older versions are migrated in place, JSONL records are only checked, and a newer schema is refused with an instruction to upgrade or restore a backup without changing any file. Store readers and writers enforce the same rule, and `.schema.json` records the last migration.
+
+`doctor` adds one `schema` line per state file and a `migration` line with the last migration result; a newer schema is `fail` with exit 1. `npx agent-env-mcp-server doctor --json` prints the same checks, state schema versions and migration summary as JSON (`ok`, `exitCode`, `next`, `checks`/`lines`, `state`, `durationMs`). `npx agent-env-mcp-server state export <file>` writes one archive with per-file sha256, archive checksum and schema version, stripping raw `aenv_` tokens to hashes and excluding secrets by default; `--with-secrets` includes the secrets store and key with a warning. `state verify <file>` checks checksums and versions without writing; `state import <file>` restores into an empty home and requires `--force` on a non-empty home, first copying the existing state to `state-backup-<timestamp>/`. Tests cover three old file shapes, newer versions, corrupt checksums, missing `--force`, full export/import with tokens preserved and startup migration shown by doctor. Docs: `console/docs/state.md`, `console/docs/doctor.md`, README.
+
 ## 0.1.71 - 2026-12-16
 
 ### Console "Koszty" view shows token budgets, tool/profile cost and full vs gateway saving

@@ -6,7 +6,9 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { AppsManager } from './apps/manager.js'
 import { config } from './config.js'
 import { hostListText, renderConfigSnippet } from './config-snippets.js'
-import { formatDoctorReport, runDoctor } from './doctor.js'
+import { formatDoctorJson, formatDoctorReport, runDoctor } from './doctor.js'
+import { runStateCommand } from './store/state-archive.js'
+import { migrateAgentHome } from './store/schema.js'
 import { CloudflareDns } from './dns/cloudflare.js'
 import { checkToolchain } from './env/toolchain.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
@@ -75,8 +77,12 @@ Usage:
   agent-env-mcp --check             this machine's browser, Docker and toolchains: what runs,
                                     what is missing, how to fix it (--json for machines)
   agent-env-mcp --print-config      print the resolved roots and limits, then exit
-  agent-env-mcp doctor [url]         first-run diagnostics: Node, AGENT_ENV_HOME, state
-                                    files, read-only mode, port, token, /mcp and tools/list
+  agent-env-mcp doctor [url] [--json] first-run diagnostics: Node, AGENT_ENV_HOME, state
+                                    files, schema versions and migration, read-only mode,
+                                    port, token, /mcp and tools/list
+  agent-env-mcp state export <file> [--with-secrets]   one archive with checksum and versions
+  agent-env-mcp state import <file> [--force]          restore an archive (backup on overwrite)
+  agent-env-mcp state verify <file>                    check checksum and schema versions
   agent-env-mcp config <host>       ready host snippet (JSON/TOML) for claude-desktop,
                                     claude-code, cursor, vscode, zed, continue, gemini-cli
   agent-env-mcp --print-host-config print a ready-to-paste host registration
@@ -468,6 +474,7 @@ async function runCheck(flags: Map<string, string>): Promise<number> {
 
 async function serveMcp(): Promise<void> {
   await prepareHome()
+  await migrateAgentHome(config.home)
   const { memory, skills, handovers, traces, tokens, appStore, apps, sources, tasks, inbox, secrets, pages, dns } = openStores()
   await Promise.all([
     memory.init(),
@@ -605,7 +612,7 @@ async function runDoctorCommand(args: string[]): Promise<number> {
     args.find((arg) => !arg.startsWith('--') && arg !== 'doctor') ??
     undefined
   const report = await runDoctor({ url })
-  process.stdout.write(formatDoctorReport(report))
+  process.stdout.write(args.includes('--json') ? formatDoctorJson(report) : formatDoctorReport(report))
   return report.exitCode
 }
 
@@ -619,6 +626,10 @@ async function bootstrap(): Promise<void> {
   }
   if (argv[0] === 'config') {
     process.exitCode = await runConfigCommand(argv.slice(1))
+    return
+  }
+  if (argv[0] === 'state') {
+    process.exitCode = await runStateCommand(argv.slice(1), config.home)
     return
   }
   const { flags } = parseArgs(argv)

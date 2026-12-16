@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../../agent-env-mcp-server/src/lib/fsx.js'
 import { withLock } from '../../agent-env-mcp-server/src/lib/lock.js'
+import { assertKnownSchema, STORE_SCHEMA_VERSION } from '../../agent-env-mcp-server/src/store/schema.js'
 import { MCP_SCOPES, type Scope } from '../../agent-env-mcp-server/src/store/tokens.js'
 
 /**
@@ -33,6 +34,7 @@ export interface OAuthClient {
 }
 
 interface ClientsFile {
+  schemaVersion: number
   version: 1
   clients: OAuthClient[]
 }
@@ -72,6 +74,7 @@ interface RateBucket {
 }
 
 interface OAuthState {
+  schemaVersion: number
   version: 1
   updatedAt: string
   pending: Record<string, PendingAuthorization>
@@ -222,6 +225,7 @@ a{color:lightskyblue}
 
 function emptyState(now: number): OAuthState {
   return {
+    schemaVersion: STORE_SCHEMA_VERSION,
     version: 1,
     updatedAt: new Date(now).toISOString(),
     pending: {},
@@ -361,36 +365,38 @@ export class OAuthService {
     const now = this.now()
     const state = emptyState(now)
     if (raw) {
+      let parsed: unknown = null
       try {
-        const parsed = JSON.parse(raw) as unknown
-        if (isRecord(parsed)) {
-          if (isRecord(parsed.pending)) {
-            for (const [id, item] of Object.entries(parsed.pending)) {
-              const pending = normalizePending(item)
-              if (pending && pending.id === id) state.pending[id] = pending
-            }
-          }
-          if (isRecord(parsed.codes)) {
-            for (const [hash, item] of Object.entries(parsed.codes)) {
-              const code = normalizeCode(item)
-              if (code) state.codes[hash] = code
-            }
-          }
-          if (isRecord(parsed.sessions)) {
-            for (const [hash, item] of Object.entries(parsed.sessions)) {
-              const session = normalizeSession(item)
-              if (session) state.sessions[hash] = session
-            }
-          }
-          if (isRecord(parsed.rateBuckets)) {
-            for (const [key, item] of Object.entries(parsed.rateBuckets)) {
-              const bucket = normalizeBucket(item)
-              if (bucket) state.rateBuckets[key] = bucket
-            }
+        parsed = JSON.parse(raw) as unknown
+      } catch {
+        parsed = null
+      }
+      if (isRecord(parsed)) {
+        assertKnownSchema(parsed, join('store', 'oauth-state.json'))
+        if (isRecord(parsed.pending)) {
+          for (const [id, item] of Object.entries(parsed.pending)) {
+            const pending = normalizePending(item)
+            if (pending && pending.id === id) state.pending[id] = pending
           }
         }
-      } catch {
-        // A corrupt state file behaves like an empty one; the next write repairs it.
+        if (isRecord(parsed.codes)) {
+          for (const [hash, item] of Object.entries(parsed.codes)) {
+            const code = normalizeCode(item)
+            if (code) state.codes[hash] = code
+          }
+        }
+        if (isRecord(parsed.sessions)) {
+          for (const [hash, item] of Object.entries(parsed.sessions)) {
+            const session = normalizeSession(item)
+            if (session) state.sessions[hash] = session
+          }
+        }
+        if (isRecord(parsed.rateBuckets)) {
+          for (const [key, item] of Object.entries(parsed.rateBuckets)) {
+            const bucket = normalizeBucket(item)
+            if (bucket) state.rateBuckets[key] = bucket
+          }
+        }
       }
     }
     this.sanitizeState(state, now)
@@ -398,6 +404,8 @@ export class OAuthService {
   }
 
   private serializeState(state: OAuthState, now: number): string {
+    state.schemaVersion = STORE_SCHEMA_VERSION
+    state.version = 1
     state.updatedAt = new Date(now).toISOString()
     let text = JSON.stringify(state)
     if (Buffer.byteLength(text, 'utf8') <= MAX_STATE_BYTES) return text
@@ -507,34 +515,40 @@ export class OAuthService {
   private async loadClients(): Promise<OAuthClient[]> {
     const raw = await readTextFile(this.clientsFile)
     if (!raw) return []
+    let parsed: Partial<ClientsFile>
     try {
-      const parsed = JSON.parse(raw) as Partial<ClientsFile>
-      if (!parsed || !Array.isArray(parsed.clients)) return []
-      const clients: OAuthClient[] = []
-      for (const item of parsed.clients) {
-        if (!item || typeof item !== 'object') continue
-        const record = item as unknown as Record<string, unknown>
-        if (typeof record.client_id !== 'string' || typeof record.client_name !== 'string') continue
-        if (!Array.isArray(record.redirect_uris) || record.redirect_uris.some((uri) => typeof uri !== 'string')) continue
-        clients.push({
-          client_id: record.client_id,
-          client_name: record.client_name,
-          redirect_uris: record.redirect_uris as string[],
-          grant_types: ['authorization_code'],
-          response_types: ['code'],
-          token_endpoint_auth_method: 'none',
-          client_id_issued_at: typeof record.client_id_issued_at === 'number' ? record.client_id_issued_at : 0,
-        })
-      }
-      return clients
+      parsed = JSON.parse(raw) as Partial<ClientsFile>
     } catch {
       return []
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.clients)) return []
+    assertKnownSchema(parsed, join('store', 'oauth-clients.json'))
+    const clients: OAuthClient[] = []
+    for (const item of parsed.clients) {
+      if (!item || typeof item !== 'object') continue
+      const record = item as unknown as Record<string, unknown>
+      if (typeof record.client_id !== 'string' || typeof record.client_name !== 'string') continue
+      if (!Array.isArray(record.redirect_uris) || record.redirect_uris.some((uri) => typeof uri !== 'string')) continue
+      clients.push({
+        client_id: record.client_id,
+        client_name: record.client_name,
+        redirect_uris: record.redirect_uris as string[],
+        grant_types: ['authorization_code'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'none',
+        client_id_issued_at: typeof record.client_id_issued_at === 'number' ? record.client_id_issued_at : 0,
+      })
+    }
+    return clients
   }
 
   private async saveClients(clients: OAuthClient[]): Promise<void> {
     await ensureDir(dirname(this.clientsFile))
-    await writeFileAtomic(this.clientsFile, `${JSON.stringify({ version: 1, clients }, null, 2)}\n`, { mode: 0o600 })
+    await writeFileAtomic(
+      this.clientsFile,
+      `${JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION, version: 1, clients }, null, 2)}\n`,
+      { mode: 0o600 },
+    )
   }
 
   private async findClient(clientId: string): Promise<OAuthClient | null> {

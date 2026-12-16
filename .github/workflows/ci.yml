@@ -642,8 +642,32 @@ jobs:
           docker run --rm mcp-aio-console:ci doctor | tee /tmp/console-doctor.txt
           grep -q '^ok   node:' /tmp/console-doctor.txt
           grep -q '^Next: ' /tmp/console-doctor.txt
+          docker run --rm mcp-aio-console:ci doctor --json > /tmp/console-doctor.json
+          node -e '
+            const j = JSON.parse(require("fs").readFileSync("/tmp/console-doctor.json", "utf8"));
+            if (j.ok !== true || !Array.isArray(j.checks) || j.checks.length === 0) process.exit(1);
+            if (!j.state || j.state.schemaVersion !== 1 || !Array.isArray(j.state.files) || !j.state.migration) process.exit(1);
+            if (j.state.files.some((f) => typeof f.schemaVersion !== "number" || typeof f.action !== "string")) process.exit(1);
+            console.log("container doctor json: ok schema=" + j.state.schemaVersion + " checks=" + j.checks.length);
+          '
           docker run --rm mcp-aio-console:ci config claude-code > /tmp/console-config.json
           node -e 'const c=JSON.parse(require("fs").readFileSync("/tmp/console-config.json","utf8")); if(!c.mcpServers || !c.mcpServers["agent-env"]) process.exit(1); console.log("container config: agent-env ok");'
+          docker volume create mcp-aio-state-export >/dev/null
+          trap 'docker volume rm mcp-aio-state-export >/dev/null 2>&1 || true' EXIT
+          docker run --rm -v mcp-aio-state-export:/data mcp-aio-console:ci state export /data/state.json > /tmp/console-state-export.json
+          node -e '
+            const j = JSON.parse(require("fs").readFileSync("/tmp/console-state-export.json", "utf8"));
+            if (j.ok !== true || j.schemaVersion !== 1 || typeof j.checksum !== "string" || !(j.files >= 1)) process.exit(1);
+            console.log("container state export: ok files=" + j.files + " checksum=" + j.checksum.slice(0, 12));
+          '
+          docker run --rm -v mcp-aio-state-export:/data mcp-aio-console:ci state verify /data/state.json > /tmp/console-state-verify.json
+          node -e '
+            const j = JSON.parse(require("fs").readFileSync("/tmp/console-state-verify.json", "utf8"));
+            if (j.ok !== true || j.schema.supported !== 1 || !(j.files >= 1)) process.exit(1);
+            console.log("container state verify: ok supported=" + j.schema.supported);
+          '
+          docker volume rm mcp-aio-state-export >/dev/null
+          trap - EXIT
       - name: Run the container and call /mcp through the gateway profile
         shell: bash
         run: |

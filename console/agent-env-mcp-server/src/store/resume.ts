@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 
 export type ResumeAction = 'task_add' | 'task_update' | 'handover_save' | 'plan_save'
 export type ResumeKind = 'task' | 'handover' | 'plan'
@@ -18,6 +19,7 @@ export interface ResumeMarker {
 }
 
 export interface ResumeFile {
+  schemaVersion: number
   version: 1
   lastWorkedOn: ResumeMarker | null
 }
@@ -69,12 +71,21 @@ export class ResumeStore {
 
   private async load(): Promise<ResumeFile> {
     const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, lastWorkedOn: null }
+    if (!raw) return { schemaVersion: STORE_SCHEMA_VERSION, version: 1, lastWorkedOn: null }
+    let parsed: unknown
     try {
-      const parsed = JSON.parse(raw) as Record<string, unknown>
-      return { version: 1, lastWorkedOn: normalizeMarker(parsed.lastWorkedOn) }
+      parsed = JSON.parse(raw)
     } catch {
-      return { version: 1, lastWorkedOn: null }
+      return { schemaVersion: STORE_SCHEMA_VERSION, version: 1, lastWorkedOn: null }
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { schemaVersion: STORE_SCHEMA_VERSION, version: 1, lastWorkedOn: null }
+    }
+    assertKnownSchema(parsed, join('store', 'resume.json'))
+    return {
+      schemaVersion: STORE_SCHEMA_VERSION,
+      version: 1,
+      lastWorkedOn: normalizeMarker((parsed as Record<string, unknown>).lastWorkedOn),
     }
   }
 
@@ -94,7 +105,10 @@ export class ResumeStore {
         title: marker.title,
         ...(marker.status ? { status: marker.status } : {}),
       }
-      await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, lastWorkedOn: normalized }, null, 2))
+      await writeFileAtomic(
+        this.filePath,
+        JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION, version: 1, lastWorkedOn: normalized }, null, 2),
+      )
       return normalized
     })
   }

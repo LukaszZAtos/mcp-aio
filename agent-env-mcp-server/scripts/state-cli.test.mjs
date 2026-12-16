@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const entry = join(packageRoot, 'dist', 'index.js')
+const rawToken = 'aenv_12345678_0123456789abcdef0123456789abcdef'
+const tokenHash = createHash('sha256').update(rawToken).digest('hex')
+
+function run(args, home) {
+  const env = { ...process.env, AGENT_ENV_HOME: home, AGENT_ENV_UI_PORT: '0', AGENT_ENV_READONLY: '' }
+  delete env.AENV_TOKEN
+  delete env.AGENT_ENV_TOKEN
+  return spawnSync(process.execPath, [entry, ...args], { env, encoding: 'utf8', timeout: 8000 })
+}
+
+async function put(home, relative, content) {
+  const target = join(home, relative)
+  await mkdir(dirname(target), { recursive: true })
+  await writeFile(target, content, 'utf8')
+}
+
+test('CLI state export/verify/import and doctor --json work offline', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'aenv-state-cli-'))
+  try {
+    const home = join(root, 'home')
+    await put(
+      home,
+      'tokens.json',
+      JSON.stringify({
+        version: 0,
+        tokens: [
+          {
+            id: 'tok_1',
+            label: 'agent',
+            role: 'agent',
+            scopes: ['mcp:call'],
+            prefix: 'aenv_12345678',
+            hash: tokenHash,
+            token: rawToken,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            expiresAt: null,
+            lastUsedAt: null,
+            uses: 1,
+            revokedAt: null,
+          },
+        ],
+      }),
+    )
+    await put(home, 'skills/legacy/SKILL.md', '---\nname: Legacy\ndescription: Old\n---\n\nBody.\n')
+    await put(
+      home,
+      'tasks.json',
+      JSON.stringify({ version: 0, tasks: [{ id: 't1', title: 'Migrate me', status: 'todo' }] }),
+    )
+
+    const before = JSON.parse(run(['doctor', '--json'], home).stdout)
+    assert.equal(before.state.schemaVersion, 1)
+    assert.ok(before.state.files.some((file) => file.file === 'tasks.json' && file.action === 'migrate'))
+    assert.ok(before.checks.some((line) => line.label === 'migration' && /pending/.test(line.detail)))
+
+    const migrate = run(['--migrate'], home)
+    assert.equal(migrate.status, 0, migrate.stderr)
+    const doctor = run(['doctor', '--json'], home)
+    assert.equal(doctor.status, 0, doctor.stderr)
+    const report = JSON.parse(doctor.stdout)
+    assert.equal(report.ok, true)
+    assert.equal(report.exitCode, 0)
+    assert.deepEqual(report.checks, report.lines)
+    assert.ok(report.state.files.some((file) => file.file === 'tokens.json' && file.schemaVersion === 1))
+    assert.equal(report.state.migration.last.schemaVersion, 1)
+    assert.ok(report.state.migration.last.migrated.includes('tasks.json'))
+    assert.ok(report.checks.some((line) => line.label === 'migration' && /last migration/i.test(line.detail)))
+    assert.match(doctor.stdout, /"schemaVersion": 1/)
+
+    const archive = join(root, 'state.json')
+    const exported = run(['state', 'export', archive], home)
+    assert.equal(exported.status, 0, exported.stderr)
+    const exportJson = JSON.parse(exported.stdout)
+    assert.equal(exportJson.ok, true)
+    assert.equal(exportJson.withSecrets, false)
+    assert.equal(exportJson.schemaVersion, 1)
+    const archiveText = await readFile(archive, 'utf8')
+    assert.ok(!archiveText.includes(rawToken), 'default export must not contain raw tokens')
+    assert.ok(archiveText.includes(tokenHash))
+
+    const verified = run(['state', 'verify', archive], home)
+    assert.equal(verified.status, 0, verified.stderr)
+    const verifyJson = JSON.parse(verified.stdout)
+    assert.equal(verifyJson.ok, true)
+    assert.equal(verifyJson.schema.supported, 1)
+    assert.equal(verifyJson.tokens[0].sha256, tokenHash)
+
+    const target = join(root, 'target')
+    await put(target, 'old.txt', 'keep')
+    const refused = run(['state', 'import', archive], target)
+    assert.equal(refused.status, 1)
+    assert.match(refused.stdout, /--force/)
+    assert.equal(await readFile(join(target, 'old.txt'), 'utf8'), 'keep')
+
+    const imported = run(['state', 'import', archive, '--force'], target)
+    assert.equal(imported.status, 0, imported.stderr)
+    const importJson = JSON.parse(imported.stdout)
+    assert.equal(importJson.ok, true)
+    assert.ok(importJson.backup && importJson.backup.includes('state-backup-'))
+    const backups = (await readdir(target)).filter((name) => name.startsWith('state-backup-'))
+    assert.equal(backups.length, 1)
+    assert.equal(await readFile(join(target, backups[0], 'old.txt'), 'utf8'), 'keep')
+    const restoredTokens = JSON.parse(await readFile(join(target, 'tokens.json'), 'utf8'))
+    assert.equal(restoredTokens.schemaVersion, 1)
+    assert.equal(restoredTokens.tokens[0].hash, tokenHash)
+    assert.ok(!(await readFile(join(target, 'tokens.json'), 'utf8')).includes(rawToken))
+
+    const corrupt = archiveText.replace(/"value": "([0-9a-f]{63})[0-9a-f]"/, (_all, prefix) => `"value": "${prefix}${archiveText.includes(`"value": "${prefix}0"`) ? '1' : '0'}"`)
+    const corruptPath = join(root, 'corrupt.json')
+    await writeFile(corruptPath, corrupt, 'utf8')
+    const badVerify = run(['state', 'verify', corruptPath], home)
+    assert.equal(badVerify.status, 1)
+    assert.match(badVerify.stdout, /Checksum mismatch/i)
+
+    await put(home, 'skills/future/SKILL.md', '---\nschema_version: 9\nname: Future\ndescription: Newer\n---\n\nBody.\n')
+    const future = run(['doctor', '--json'], home)
+    assert.equal(future.status, 1)
+    const futureJson = JSON.parse(future.stdout)
+    assert.equal(futureJson.ok, false)
+    assert.ok(futureJson.checks.some((line) => line.status === 'fail' && line.label === 'schema'))
+    assert.match(futureJson.next, /upgrade agent-env-mcp-server/i)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

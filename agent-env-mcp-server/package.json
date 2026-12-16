@@ -47,7 +47,7 @@
     "dev": "tsx src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
-    "test:gate": "node --test scripts/smoke-gate.test.mjs scripts/storage-index.test.mjs scripts/doctor-config.test.mjs",
+    "test:gate": "node --test scripts/smoke-gate.test.mjs scripts/storage-index.test.mjs scripts/doctor-config.test.mjs scripts/state-cli.test.mjs",
     "verify:hosting": "node scripts/verify-hosting.mjs",
     "verify:docs": "node scripts/verify-docs.mjs",
     "verify:registry": "node scripts/verify-registry.mjs",

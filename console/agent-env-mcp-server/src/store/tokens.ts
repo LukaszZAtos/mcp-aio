@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 import { MCP_PROFILE_IDS, sanitizeSessionId, TOOL_GROUPS, type McpProfileId } from '../tools/env.js'
 
 /**
@@ -66,6 +67,7 @@ interface StoredTokenRecord {
 }
 
 interface TokensFileShape {
+  schemaVersion: number
   version: 1
   tokens: StoredTokenRecord[]
 }
@@ -107,19 +109,22 @@ export class TokenStore {
   private async load(): Promise<StoredTokenRecord[]> {
     const raw = await readTextFile(this.filePath)
     if (!raw) return []
+    let parsed: Partial<TokensFileShape> | null
     try {
-      const parsed = JSON.parse(raw) as Partial<TokensFileShape>
-      const tokens = Array.isArray(parsed.tokens) ? (parsed.tokens as TokenRecordOnDisk[]) : []
-      return tokens
-        .filter((record) => Boolean(record) && typeof record.id === 'string')
-        .map((record) => {
-          const hash =
-            typeof record.tokenHash === 'string' ? record.tokenHash : typeof record.hash === 'string' ? record.hash : ''
-          return { ...record, tokenHash: hash }
-        })
+      parsed = JSON.parse(raw) as Partial<TokensFileShape>
     } catch {
       return []
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return []
+    assertKnownSchema(parsed, join('store', 'tokens.json'))
+    const tokens = Array.isArray(parsed.tokens) ? (parsed.tokens as TokenRecordOnDisk[]) : []
+    return tokens
+      .filter((record) => Boolean(record) && typeof record.id === 'string')
+      .map((record) => {
+        const hash =
+          typeof record.tokenHash === 'string' ? record.tokenHash : typeof record.hash === 'string' ? record.hash : ''
+        return { ...record, tokenHash: hash }
+      })
   }
 
   private async persist(tokens: StoredTokenRecord[]): Promise<void> {
@@ -130,7 +135,11 @@ export class TokenStore {
       hash: token.tokenHash,
     }))
     // Token hashes and metadata only the owner needs: keep them owner-only.
-    await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, tokens: records }, null, 2), { mode: 0o600 })
+    await writeFileAtomic(
+      this.filePath,
+      JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION, version: 1, tokens: records }, null, 2),
+      { mode: 0o600 },
+    )
   }
 
   private toPublic(rec: StoredTokenRecord): TokenPublicRecord {

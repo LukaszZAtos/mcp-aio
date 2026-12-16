@@ -31,7 +31,9 @@ Every check is one line and starts with `ok`, `warn` or `fail`:
 | `node` | Node.js version, requires `>=20`; older is `fail`. |
 | `home` | `AGENT_ENV_HOME` exists, is a directory and accepts a write probe. Missing is `warn`, not writable is `fail`. |
 | `readonly` | `AGENT_ENV_READONLY=1` is a `warn` (read-only mode hides write tools), unset is `ok`. |
-| `state files` | Known JSON state files (`tokens.json`, `apps.json`, `tasks.json`, `inbox.json`, `sources.json`, `secrets.json`, `oauth-clients.json`, `oauth-state.json`, `policies.json`, `approvals.json`) are read and parsed; missing files on a fresh home are `warn`, broken JSON or a `tokens.json` without a `tokens` array is `fail`. |
+| `state files` | Known JSON state files (`tokens.json`, `apps.json`, `tasks.json`, `resume.json`, `inbox.json`, `sources.json`, `secrets.json`, `oauth-clients.json`, `oauth-state.json`, `resilience.json`, `policies.json`, `approvals.json`) are read and parsed; missing files on a fresh home are `warn`, broken JSON or a `tokens.json` without a `tokens` array is `fail`. |
+| `schema` | One line per state file: its schema version and whether it is current, pending migration or refused. A file with a newer schema than this release supports is `fail` with an upgrade/restore instruction; no file is changed. |
+| `migration` | Result of the last migration from `.schema.json` (time, number of migrated files), or how many files are pending; refused files are `fail`. |
 | `port` | The port of a local `/mcp` URL can be bound; in use is `warn`, an invalid or unbindable port is `fail`, remote hosts are skipped with `warn`. |
 | `token` | The token is present (missing is `warn`), has the `aenv_` shape, is active in `tokens.json`, and has the `mcp:call` (or `admin`) scope. |
 | `mcp endpoint` | One `tools/list` POST to `/mcp`: reachable is `ok`, unreachable/auth-rejected is `warn`, another HTTP error is `fail`. |
@@ -40,6 +42,13 @@ Every check is one line and starts with `ok`, `warn` or `fail`:
 
 The last line is one sentence starting with `Next:`. Exit code is `0` when there
 is no `fail`, even with `warn` lines, and `1` when any check is `fail`.
+
+`npx agent-env-mcp-server doctor --json` prints the same checks as JSON for
+scripts: `ok`, `exitCode`, `next`, `version`, `durationMs`, the ordered
+`checks`/`lines` array and `state` with the supported schema version, every
+file's schema version/action and the last migration result. The text output is
+unchanged. Schema versions, migration rules and the `state` commands are in
+[state.md](state.md).
 
 ### Good environment
 
