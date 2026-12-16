@@ -11,7 +11,8 @@
     "check:facts": "node scripts/check-facts.mjs",
     "check:repo": "node scripts/check-facts.mjs --against-repo",
     "check:images": "node scripts/check-images.mjs",
-    "check:budget": "node scripts/check-budget.mjs"
+    "check:budget": "node scripts/check-budget.mjs",
+    "seo:generate": "bun scripts/generate-structured-data.ts"
   },
   "dependencies": {
     "hono": "^4.13.0",

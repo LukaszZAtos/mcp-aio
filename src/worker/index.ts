@@ -6,7 +6,8 @@ import { es } from '../i18n/es'
 import { fr } from '../i18n/fr'
 import { pl } from '../i18n/pl'
 import type { SeoLang } from '../i18n/seo'
-import { canonicalUrl, faqPageLd, jsonLdText, softwareApplicationLd } from '../i18n/seo'
+import { canonicalUrl, injectStructuredDataHtml } from '../i18n/seo'
+import { STRUCTURED_DATA } from '../i18n/structured-data.generated'
 import { uk } from '../i18n/uk'
 
 /*
@@ -48,16 +49,7 @@ function localizeHtml(html: string, lang: Exclude<SeoLang, 'en'>, t: Copy, path:
   out = setMeta(out, 'name', 'twitter:title', t.meta.title)
   out = setMeta(out, 'name', 'twitter:description', t.meta.description)
   out = setMeta(out, 'name', 'twitter:image:alt', t.meta.imageAlt)
-
-  out = out.replace(
-    /<script type="application\/ld\+json" id="jsonld-app">[\s\S]*?<\/script>/,
-    `<script type="application/ld+json" id="jsonld-app">${jsonLdText(softwareApplicationLd(t))}</script>`,
-  )
-  out = out.replace(
-    /<script type="application\/ld\+json" id="jsonld-faq">[\s\S]*?<\/script>/,
-    `<script type="application/ld+json" id="jsonld-faq">${jsonLdText(faqPageLd(t))}</script>`,
-  )
-  return out
+  return injectStructuredDataHtml(out, STRUCTURED_DATA[lang])
 }
 
 app.get('/api/health', (c) => c.json({ ok: true }))

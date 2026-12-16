@@ -120,6 +120,29 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `scripts/product-version.mjs` writes `src/product.ts` from
   `console/package.json` at build time when the repository is next to the site,
   and the footer shows both numbers.
+- Structured data (JSON-LD): `src/i18n/seo.ts` is the single typed module
+  (`StructuredDataEntry` and the four document types). It builds
+  `SoftwareApplication` (localized name and description,
+  `applicationCategory: DeveloperApplication`, `operatingSystem: Cloud`,
+  `softwareVersion` from `PRODUCT.version` generated from `console/package.json`,
+  localized canonical `url`, `license: MIT`, `sameAs` and `codeRepository` with
+  the GitHub repository, `inLanguage`), `FAQPage` (the 10 visible questions and
+  answers from the current language copy, never another language, `inLanguage`),
+  `BreadcrumbList` (localized home and FAQ labels with canonical URLs) and
+  `WebSite` (localized name, description, canonical `url`, `inLanguage`). There
+  is no `offers` field because `#pricing` measures token costs only, says it has
+  no dollar prices and shows no free monetary plan or currency.
+  `bun scripts/generate-structured-data.ts` snapshots all six languages into the
+  typed `src/i18n/structured-data.generated.ts` (run it after changing FAQ, meta
+  copy or the product version). A Vite plugin injects the English snapshot into
+  `<head>` at build/dev time, `src/worker/index.ts` replaces all four scripts for
+  each `?lang=` SSR response, and `src/i18n/index.tsx` keeps them in sync in the
+  browser. `console/tests/site-structured-data.test.ts` (part of `console`
+  `npm test`) parses every script with `JSON.parse`, checks the types and fields,
+  compares every FAQ question and answer with the language copy and checks the
+  version against `console/package.json`, `src/product.ts` and `src/facts.ts`;
+  changing FAQ text fails the test until the snapshot is rebuilt. `index.html`
+  has no hand-written JSON-LD or version literal.
 - Lighthouse: `lighthouserc.json` sets the budget (Performance 95,
   Accessibility 100, Best practices 100, SEO 100) for the home page, all six
   language pages (`?lang=pl`, `de`, `es`, `fr`, `uk`) and the 404 page, three

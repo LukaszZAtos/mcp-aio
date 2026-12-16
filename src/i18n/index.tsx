@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 
 import { en, type Copy } from './en'
-import { canonicalUrl, faqPageLd, jsonLdText, softwareApplicationLd } from './seo'
+import { canonicalUrl, jsonLdText, structuredDataEntries, type StructuredDataId } from './seo'
 
 export type Lang = 'en' | 'de' | 'es' | 'fr' | 'uk' | 'pl'
 
@@ -82,9 +82,15 @@ function setAttr(selector: string, attr: string, value: string) {
   document.querySelector(selector)?.setAttribute(attr, value)
 }
 
-function setJsonLd(id: string, value: unknown) {
-  const el = document.getElementById(id)
-  if (el) el.textContent = jsonLdText(value)
+function setJsonLd(id: StructuredDataId, value: unknown) {
+  let el = document.getElementById(id) as HTMLScriptElement | null
+  if (!el) {
+    el = document.createElement('script')
+    el.type = 'application/ld+json'
+    el.id = id
+    document.head.appendChild(el)
+  }
+  el.textContent = jsonLdText(value)
 }
 
 export function applyMeta(lang: Lang, t: Copy) {
@@ -101,8 +107,9 @@ export function applyMeta(lang: Lang, t: Copy) {
   const canonical = canonicalUrl(lang, window.location.pathname || '/')
   setAttr('link[rel="canonical"]', 'href', canonical)
   setAttr('meta[property="og:url"]', 'content', canonical)
-  setJsonLd('jsonld-app', softwareApplicationLd(t))
-  setJsonLd('jsonld-faq', faqPageLd(t))
+  for (const entry of structuredDataEntries(lang, t, window.location.pathname || '/')) {
+    setJsonLd(entry.id, entry.data)
+  }
 }
 
 /* Resolve the first language before React renders, so no translation flashes English. */
