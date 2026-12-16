@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS } from '../../learning-data'
+import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -616,6 +616,14 @@ export const lazyUk: LazyCopy = {
       `Без падіння на control1–control${fmt(LEARNING_FACTS.controlSets)} і наборі hard (${fmt(LEARNING_FACTS.hardQueries)} запитів): top-1, top-3 і MRR не змінюються. Потік ніколи не підсилює інструмент, який уже є серед перших 8 збігів цих наборів.`,
       'Навчання з використання змінює лише порядок рейтингу й не додає токенів до tools/list. Воно не змушує сервер розуміти запит, а ці числа симуляції не є обіцянкою точності на справжньому трафіку.',
     ],
+    nextStepTitle: 'Підказка наступного інструмента',
+    nextStepChartTitle: 'Помилкові наступні кроки в симуляції',
+    nextStepChartDesc: (before: string, after: string) => `Помилкові наступні кроки: ${before} без підказок, ${after} з підказками.`,
+    nextStepBeforeLabel: 'Без підказок',
+    nextStepAfterLabel: 'З підказками',
+    nextStepWrongReductionLabel: 'менше помилкових наступних кроків',
+    nextStepTokensReductionLabel: 'менше токенів завдань загалом (нетто)',
+    nextStepWhat: `Після успішного виклику сервер додає до ${fmt(NEXT_STEP_HINT.maxTools)} імовірних наступних інструментів у _meta.next_likely, коли провідна пара має щонайменше ${fmt(NEXT_STEP_HINT.minObservations)} спостережень і щонайменше ${fmt(NEXT_STEP_HINT.leadRatio, 1)}× переваги над наступним кандидатом.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

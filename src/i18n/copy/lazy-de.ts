@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS } from '../../learning-data'
+import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -608,6 +608,14 @@ export const lazyDe: LazyCopy = {
       `Kein Rückgang bei control1–control${fmt(LEARNING_FACTS.controlSets)} oder dem Hard-Set (${fmt(LEARNING_FACTS.hardQueries)} Abfragen): top-1, top-3 und MRR bleiben unverändert. Der Datenstrom verstärkt nie ein Werkzeug, das bereits in einem top-8-Treffer dieser Sets vorkommt.`,
       'Nutzungslernen ändert nur die Ranking-Reihenfolge und fügt tools/list keine Token hinzu. Es lässt den Server keine Anfrage verstehen, und diese Simulationszahlen garantieren keine Trefferquote im echten Verkehr.',
     ],
+    nextStepTitle: 'Hinweis auf das nächste Werkzeug',
+    nextStepChartTitle: 'Falsche nächste Schritte in der Simulation',
+    nextStepChartDesc: (before: string, after: string) => `Falsche nächste Schritte: ${before} ohne Hinweise, ${after} mit Hinweisen.`,
+    nextStepBeforeLabel: 'Ohne Hinweise',
+    nextStepAfterLabel: 'Mit Hinweisen',
+    nextStepWrongReductionLabel: 'weniger falsche nächste Schritte',
+    nextStepTokensReductionLabel: 'weniger Gesamt-Tokens der Aufgaben (netto)',
+    nextStepWhat: `Nach einem erfolgreichen Aufruf hängt der Server bis zu ${fmt(NEXT_STEP_HINT.maxTools)} wahrscheinliche nächste Werkzeuge an _meta.next_likely an, wenn das führende Paar mindestens ${fmt(NEXT_STEP_HINT.minObservations)} Beobachtungen hat und mindestens ${fmt(NEXT_STEP_HINT.leadRatio, 1)}× stärker gewichtet ist als der nächste Kandidat.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

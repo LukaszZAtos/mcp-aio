@@ -1,12 +1,13 @@
 import { TriangleAlert } from '../components/icons'
 
 import { LearningChart } from '../components/charts/LearningChart'
+import { NextStepHintChart } from '../components/charts/NextStepHintChart'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
 import { REPO } from '../content'
 import { formatNumber, useI18n, type Lang } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
-import { LEARNING_CHUNKS, LEARNING_FACTS } from '../learning-data'
+import { LEARNING_CHUNKS, LEARNING_FACTS, NEXT_STEP_HINT } from '../learning-data'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 const LOCALE: Record<Lang, string> = {
@@ -42,6 +43,7 @@ export function Learning() {
   const a = lazy.learning
   const num = (value: number, digits = 0) => formatNumber(value, lang, digits)
   const pct = (fraction: number, digits = 0) => `${num(fraction * 100, digits)}%`
+  const pctPoints = (value: number, digits = 1) => `${num(value, digits)}%`
 
   const rows = LEARNING_CHUNKS.map((row) => ({
     chunk: row.chunk,
@@ -98,6 +100,58 @@ export function Learning() {
                 </>
               ) : null}
             </p>
+
+            <div className="mt-6 rounded-card border border-line-strong bg-panel p-5 sm:p-6" data-learning-next-step>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h3 className="t-body font-semibold text-fg">{a.nextStepTitle}</h3>
+                <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-warn">{a.simulationBadge}</p>
+              </div>
+              <NextStepHintChart
+                className="mt-4"
+                title={a.nextStepChartTitle}
+                desc={a.nextStepChartDesc(num(NEXT_STEP_HINT.wrongBefore), num(NEXT_STEP_HINT.wrongAfter))}
+                bars={[
+                  {
+                    key: 'before',
+                    label: a.nextStepBeforeLabel,
+                    value: NEXT_STEP_HINT.wrongBefore,
+                    display: num(NEXT_STEP_HINT.wrongBefore),
+                    tone: 'warn',
+                  },
+                  {
+                    key: 'after',
+                    label: a.nextStepAfterLabel,
+                    value: NEXT_STEP_HINT.wrongAfter,
+                    display: num(NEXT_STEP_HINT.wrongAfter),
+                    tone: 'proof',
+                  },
+                ]}
+              />
+              <ul className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+                <li className="min-w-0">
+                  <p className="t-h3 tabular-nums text-proof">{pctPoints(NEXT_STEP_HINT.wrongReductionPct)}</p>
+                  <p className="mt-1 t-body-sm font-semibold leading-[1.35] text-fg">{a.nextStepWrongReductionLabel}</p>
+                </li>
+                <li className="min-w-0">
+                  <p className="t-h3 tabular-nums text-brand-text">{pctPoints(NEXT_STEP_HINT.tokensSavedPct)}</p>
+                  <p className="mt-1 t-body-sm font-semibold leading-[1.35] text-fg">{a.nextStepTokensReductionLabel}</p>
+                </li>
+              </ul>
+              <p className="mt-4 t-body-sm leading-[1.5] text-muted">{a.nextStepWhat}</p>
+              <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[11px] leading-[1.5] text-faint">
+                <span>{t.ui.source}</span>
+                <span aria-hidden>·</span>
+                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/next-step.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  console/docs/proof-agent-ux/next-step.md
+                </a>
+                <span aria-hidden>·</span>
+                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/next-step.json`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  next-step.json
+                </a>
+                <span aria-hidden>·</span>
+                <code className="font-mono text-[11px] text-soft">src/learning-data.ts</code>
+              </p>
+            </div>
           </div>
 
           <div className="min-w-0 lg:col-span-5">

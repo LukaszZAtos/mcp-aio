@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS } from '../../learning-data'
+import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -610,6 +610,14 @@ export const lazyFr: LazyCopy = {
       `Aucune baisse sur control1–control${fmt(LEARNING_FACTS.controlSets)} ni sur l’ensemble hard (${fmt(LEARNING_FACTS.hardQueries)} requêtes) : top-1, top-3 et MRR sont inchangés. Le flux ne renforce jamais un outil déjà présent dans un résultat top-8 de ces ensembles.`,
       'L’apprentissage d’usage change seulement l’ordre du classement et n’ajoute aucun jeton à tools/list. Il ne fait pas comprendre une demande au serveur, et ces chiffres simulés ne promettent pas le taux de réussite sur le trafic réel.',
     ],
+    nextStepTitle: 'Suggestion du prochain outil',
+    nextStepChartTitle: 'Prochaines étapes erronées dans la simulation',
+    nextStepChartDesc: (before: string, after: string) => `Prochaines étapes erronées\u00A0: ${before} sans suggestions, ${after} avec suggestions.`,
+    nextStepBeforeLabel: 'Sans suggestions',
+    nextStepAfterLabel: 'Avec suggestions',
+    nextStepWrongReductionLabel: 'de prochaines étapes erronées en moins',
+    nextStepTokensReductionLabel: 'de jetons de tâches en moins au total (net)',
+    nextStepWhat: `Après un appel réussi, le serveur ajoute jusqu’à ${fmt(NEXT_STEP_HINT.maxTools)} prochains outils probables dans _meta.next_likely lorsque la paire de tête a au moins ${fmt(NEXT_STEP_HINT.minObservations)} observations et au moins ${fmt(NEXT_STEP_HINT.leadRatio, 1)}× le poids du candidat suivant.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS } from '../../learning-data'
+import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -613,6 +613,14 @@ export const lazyEs: LazyCopy = {
       `Sin caída en control1–control${fmt(LEARNING_FACTS.controlSets)} ni en el conjunto hard (${fmt(LEARNING_FACTS.hardQueries)} consultas): top-1, top-3 y MRR no cambian. El flujo nunca refuerza una herramienta que ya aparece en un acierto top-8 de esos conjuntos.`,
       'El aprendizaje de uso solo cambia el orden del ranking y no añade tokens a tools/list. No hace que el servidor entienda una petición, y estas cifras simuladas no son una promesa de acierto en tráfico real.',
     ],
+    nextStepTitle: 'Sugerencia de la siguiente herramienta',
+    nextStepChartTitle: 'Pasos siguientes erróneos en la simulación',
+    nextStepChartDesc: (before: string, after: string) => `Pasos siguientes erróneos: ${before} sin sugerencias, ${after} con sugerencias.`,
+    nextStepBeforeLabel: 'Sin sugerencias',
+    nextStepAfterLabel: 'Con sugerencias',
+    nextStepWrongReductionLabel: 'menos pasos siguientes erróneos',
+    nextStepTokensReductionLabel: 'menos tokens totales de las tareas (neto)',
+    nextStepWhat: `Tras una llamada correcta, el servidor añade hasta ${fmt(NEXT_STEP_HINT.maxTools)} herramientas siguientes probables en _meta.next_likely cuando el par líder tiene al menos ${fmt(NEXT_STEP_HINT.minObservations)} observaciones y al menos ${fmt(NEXT_STEP_HINT.leadRatio, 1)}× el peso del siguiente candidato.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

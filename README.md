@@ -176,6 +176,17 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `console/tests/site-learning-data.test.ts` guards the generated values and the
   six language copies. Proof captures live in
   `console/docs/proof/learning-{pl,en}-{1440,390}.png`.
+  The same section carries the R63 second stage, **Next-tool hint**: two bars
+  compare wrong next steps 278 -> 39, with 86.0% fewer wrong next steps and
+  34.8% fewer net task tokens, the same simulation marker and one sentence on
+  the hint rule (after a successful call, up to 2 likely next tools when the
+  leading pair has at least 5 observations and a 1.5x lead). Chart:
+  `src/components/charts/NextStepHintChart.tsx`. `scripts/check-facts.mjs`
+  validates that stage against `console/docs/proof-agent-ux/next-step.json`
+  and `next-step.md`, checks its arithmetic and chunk sums, and emits
+  `NEXT_STEP_HINT` in `src/learning-data.ts`; the test also guards the hint
+  data and the six language copies. The four proof captures above were
+  refreshed with the subblock in place.
 - Sections: `src/sections/`. Page: `src/pages/Home.tsx`.
 - Shared components: `src/components/`.
 

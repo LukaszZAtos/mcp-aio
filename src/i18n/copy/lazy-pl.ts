@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS } from '../../learning-data'
+import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -616,6 +616,14 @@ export const lazyPl: LazyCopy = {
       `Zero spadku na control1–control${fmt(LEARNING_FACTS.controlSets)} i zbiorze hard (${fmt(LEARNING_FACTS.hardQueries)} zapytań): trafność pierwszego wyniku, pierwsza trójka i MRR się nie zmieniają. Strumień nigdy nie wzmacnia narzędzia, które już jest w pierwszej ósemce dopasowań tych zbiorów.`,
       'Nauka z użycia zmienia tylko kolejność rankingu i nie dodaje tokenów do tools/list. Nie sprawia, że serwer rozumie prośbę, a te liczby z symulacji nie są obietnicą trafności na prawdziwym ruchu.',
     ],
+    nextStepTitle: 'Podpowiedź następnego narzędzia',
+    nextStepChartTitle: 'Błędne następne kroki w symulacji',
+    nextStepChartDesc: (before: string, after: string) => `Błędne następne kroki: ${before} bez podpowiedzi, ${after} z podpowiedziami.`,
+    nextStepBeforeLabel: 'Bez podpowiedzi',
+    nextStepAfterLabel: 'Z podpowiedziami',
+    nextStepWrongReductionLabel: 'mniej błędnych następnych kroków',
+    nextStepTokensReductionLabel: 'mniej tokenów zadań ogółem (netto)',
+    nextStepWhat: `Po udanym wywołaniu serwer dokłada w _meta.next_likely maks. ${fmt(NEXT_STEP_HINT.maxTools)} prawdopodobne następne narzędzia, gdy wiodąca para ma co najmniej ${fmt(NEXT_STEP_HINT.minObservations)} obserwacji i co najmniej ${fmt(NEXT_STEP_HINT.leadRatio, 1)}× przewagi nad następnym kandydatem.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

@@ -5,6 +5,30 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Product page learning section adds the next-tool hint stage (R71)
+
+The `#learning` section now shows the R63 second learning stage in a subblock
+after the 20% -> 90% chart: **Next-tool hint**, with two horizontal bars for
+wrong next steps 278 -> 39, prominent 86.0% fewer wrong next steps and 34.8%
+fewer net task tokens, the same simulation marker as the rest of the section,
+and one sentence on the rule (after a successful call, the server attaches up
+to 2 likely next tools in `_meta.next_likely` when the leading pair has at
+least 5 observations and a 1.5x lead). Values come from the R63 report
+`console/docs/proof-agent-ux/next-step.json`/`.md`: 278 -> 39 wrong steps
+(-239, 86.0%), wrong-step tokens 132884 -> 18642 (114242 avoided), hint
+overhead 9209 tokens and total task tokens 301884 -> 196851 (net 105033
+saved, 34.8%), with 200 tasks in 10 chunks. `scripts/check-facts.mjs` validates
+the report, chunks, thresholds, arithmetic and Markdown rows, then generates
+the typed `NEXT_STEP_HINT` in `src/learning-data.ts`; the component reads only
+that generated object and all six language copies read the thresholds and
+numbers through it. `console/tests/site-learning-data.test.ts` fails when the
+R63 report drifts. The chart is a labelled image with a localized description,
+uses `useDraw` so `prefers-reduced-motion` stops the bar animation, keeps 0 px
+horizontal overflow at 390 px and stays in the lazy learning chunk within the
+unchanged budget. Proof captures refreshed in place:
+`console/docs/proof/learning-pl-{1440,390}.png` and
+`console/docs/proof/learning-en-{1440,390}.png`. Version stays 0.1.72.
+
 ### Search probe console route (R65)
 
 Added the `?view=search` route (sidebar **Search probe**) with a plain-language

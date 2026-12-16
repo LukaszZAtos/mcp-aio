@@ -47,6 +47,8 @@ const LEARNING_DATA = 'src/learning-data.ts'
 const USAGE_LEARNING_JSON = 'console/docs/proof-agent-ux/usage-learning.json'
 const USAGE_LEARNING_MD = 'console/docs/proof-agent-ux/usage-learning.md'
 const USAGE_LEARNING_DOC = 'console/docs/usage-learning.md'
+const NEXT_STEP_JSON = 'console/docs/proof-agent-ux/next-step.json'
+const NEXT_STEP_MD = 'console/docs/proof-agent-ux/next-step.md'
 const AGENT_UX_DOC = 'console/docs/agent-ux.md'
 const EVAL_DOC = 'console/docs/proof-agent-ux/eval.md'
 const CONTROL_JSON = 'console/docs/proof-agent-ux/control.json'
@@ -686,9 +688,156 @@ if (!usageLearningDocFlat.includes(learningDocSentence))
 if (!usageLearningDocFlat.includes('runs a stream of 200 `tool_search` queries in 10 chunks of 20 and 300 tool calls'))
   learningProblems.push('console/docs/usage-learning.md stream shape sentence does not match the report')
 const learningOk = learningProblems.length === 0
+
+/*
+  R63 next-step hint data: the simulation report in
+  console/docs/proof-agent-ux/next-step.json, sealed against next-step.md and
+  the R63 section of console/docs/usage-learning.md. check-facts validates the
+  thresholds, the stream shape, the wrong-step and token arithmetic, every
+  chunk row and the no-drop check, then regenerates NEXT_STEP_HINT in
+  src/learning-data.ts. It is a simulation on a local stream, not live traffic.
+*/
+const NEXT_STEP_TASKS = 200
+const NEXT_STEP_CHUNKS = 10
+const NEXT_STEP_PER_CHUNK = 20
+const NEXT_STEP_STEPS = 800
+const nextStepProblems = []
+const nextStepJson = JSON.parse(await read(NEXT_STEP_JSON))
+const nextStepMd = await read(NEXT_STEP_MD)
+const nextStepMdFlat = nextStepMd.replace(/\s+/g, ' ')
+const nextStepGeneratedAt = typeof nextStepJson?.generatedAt === 'string' ? nextStepJson.generatedAt : ''
+const nextStepDef = nextStepJson?.definition ?? {}
+const nextStepStream = nextStepJson?.stream ?? {}
+const nextStepComparison = nextStepJson?.comparison ?? {}
+const nextStepBaseline = nextStepComparison?.baseline ?? {}
+const nextStepHints = nextStepComparison?.hints ?? {}
+const nextStepChunks = Array.isArray(nextStepJson?.chunks) ? nextStepJson.chunks : []
+if (!nextStepGeneratedAt || Number.isNaN(Date.parse(nextStepGeneratedAt)))
+  nextStepProblems.push(`generatedAt ${nextStepGeneratedAt || '(missing)'} is not an ISO date`)
+const nextStepMinObs = Number(nextStepDef.minObservations)
+const nextStepLeadRatio = Number(nextStepDef.leadRatio)
+const nextStepMaxTools = Number(nextStepDef.maxHintTools)
+const nextStepMinDoc = Number(/`AGENT_ENV_USAGE_HINT_MIN_OBSERVATIONS`\s*\|\s*`(\d+)`/.exec(usageLearningDocFlat)?.[1])
+const nextStepRatioDoc = Number(/`AGENT_ENV_USAGE_HINT_LEAD_RATIO`\s*\|\s*`([\d.]+)`/.exec(usageLearningDocFlat)?.[1])
+if (!Number.isFinite(nextStepMinObs) || nextStepMinObs < 1) nextStepProblems.push(`minObservations ${nextStepDef.minObservations} is invalid`)
+if (nextStepMinDoc !== nextStepMinObs) nextStepProblems.push(`minObservations ${nextStepMinObs} != docs ${nextStepMinDoc}`)
+if (!Number.isFinite(nextStepLeadRatio) || nextStepLeadRatio <= 1) nextStepProblems.push(`leadRatio ${nextStepDef.leadRatio} is invalid`)
+if (nextStepRatioDoc !== nextStepLeadRatio) nextStepProblems.push(`leadRatio ${nextStepLeadRatio} != docs ${nextStepRatioDoc}`)
+if (nextStepMaxTools !== 2) nextStepProblems.push(`maxHintTools ${nextStepDef.maxHintTools} != 2`)
+if (nextStepDef.onlySuccessful !== true) nextStepProblems.push('onlySuccessful is not true')
+if (nextStepDef.metaToolsSkipped !== true) nextStepProblems.push('metaToolsSkipped is not true')
+if (Number(nextStepStream.evaluationTasks) !== NEXT_STEP_TASKS) nextStepProblems.push(`evaluationTasks ${nextStepStream.evaluationTasks} != ${NEXT_STEP_TASKS}`)
+if (Number(nextStepStream.queries) !== NEXT_STEP_TASKS) nextStepProblems.push(`queries ${nextStepStream.queries} != ${NEXT_STEP_TASKS}`)
+if (Number(nextStepStream.successfulSteps) !== NEXT_STEP_STEPS) nextStepProblems.push(`successfulSteps ${nextStepStream.successfulSteps} != ${NEXT_STEP_STEPS}`)
+if (Number(nextStepStream.chunks) !== NEXT_STEP_CHUNKS || nextStepChunks.length !== NEXT_STEP_CHUNKS)
+  nextStepProblems.push(`chunks ${nextStepStream.chunks}/${nextStepChunks.length} != ${NEXT_STEP_CHUNKS}`)
+if (Number(nextStepStream.tasksPerChunk) !== NEXT_STEP_PER_CHUNK) nextStepProblems.push(`tasksPerChunk ${nextStepStream.tasksPerChunk} != ${NEXT_STEP_PER_CHUNK}`)
+let nextStepTasksTotal = 0
+let nextStepBaselineWrongSum = 0
+let nextStepHintedWrongSum = 0
+let nextStepRemovedSum = 0
+let nextStepHintTokensSum = 0
+let nextStepTokensSavedSum = 0
+for (const [index, chunk] of nextStepChunks.entries()) {
+  const number = Number(chunk?.chunk)
+  const tasks = Number(chunk?.tasks)
+  const baselineWrong = Number(chunk?.baselineWrong)
+  const hintedWrong = Number(chunk?.hintedWrong)
+  const removed = Number(chunk?.removed)
+  if (number !== index + 1) nextStepProblems.push(`chunk ${index + 1} has number ${chunk?.chunk}`)
+  if (tasks !== NEXT_STEP_PER_CHUNK) nextStepProblems.push(`chunk ${number}: tasks ${tasks} != ${NEXT_STEP_PER_CHUNK}`)
+  if (!Number.isInteger(baselineWrong) || baselineWrong < 0) nextStepProblems.push(`chunk ${number}: baselineWrong ${chunk?.baselineWrong} is invalid`)
+  if (!Number.isInteger(hintedWrong) || hintedWrong < 0) nextStepProblems.push(`chunk ${number}: hintedWrong ${chunk?.hintedWrong} is invalid`)
+  if (removed !== baselineWrong - hintedWrong) nextStepProblems.push(`chunk ${number}: removed ${removed} != ${baselineWrong - hintedWrong}`)
+  if (!Number.isInteger(Number(chunk?.hintTokens)) || Number(chunk?.hintTokens) < 0) nextStepProblems.push(`chunk ${number}: hintTokens ${chunk?.hintTokens} is invalid`)
+  if (!Number.isFinite(Number(chunk?.tokensSaved))) nextStepProblems.push(`chunk ${number}: tokensSaved ${chunk?.tokensSaved} is invalid`)
+  nextStepTasksTotal += tasks
+  nextStepBaselineWrongSum += baselineWrong
+  nextStepHintedWrongSum += hintedWrong
+  nextStepRemovedSum += removed
+  nextStepHintTokensSum += Number(chunk?.hintTokens)
+  nextStepTokensSavedSum += Number(chunk?.tokensSaved)
+}
+if (nextStepTasksTotal !== NEXT_STEP_TASKS) nextStepProblems.push(`chunk tasks total ${nextStepTasksTotal} != ${NEXT_STEP_TASKS}`)
+const nsWrongBefore = Number(nextStepBaseline.wrongSteps)
+const nsWrongAfter = Number(nextStepHints.wrongSteps)
+const nsWrongRemoved = Number(nextStepComparison.wrongStepsRemoved)
+const nsWrongReductionPct = Number(nextStepComparison.wrongStepReductionPct)
+const nsWrongTokensBefore = Number(nextStepBaseline.wrongTokens)
+const nsWrongTokensAfter = Number(nextStepHints.wrongTokens)
+const nsWrongTokensAvoided = Number(nextStepComparison.wrongTokensAvoided)
+const nsHintOverhead = Number(nextStepComparison.hintOverheadTokens)
+const nsHintTokens = Number(nextStepHints.hintTokens)
+const nsTokensBefore = Number(nextStepBaseline.tokens)
+const nsTokensAfter = Number(nextStepHints.tokens)
+const nsTokensSaved = Number(nextStepComparison.tokensSaved)
+const nsTokensSavedPct = Number(nextStepComparison.tokensSavedPct)
+const nsHintsShown = Number(nextStepHints.hintsShown)
+const nsHintsFollowed = Number(nextStepHints.hintsFollowed)
+if (!Number.isInteger(nsWrongBefore) || nsWrongBefore <= 0) nextStepProblems.push(`baseline wrongSteps ${nextStepBaseline.wrongSteps} is invalid`)
+if (!Number.isInteger(nsWrongAfter) || nsWrongAfter < 0 || nsWrongAfter > nsWrongBefore)
+  nextStepProblems.push(`hinted wrongSteps ${nextStepHints.wrongSteps} is invalid`)
+if (nsWrongBefore - nsWrongAfter !== nsWrongRemoved)
+  nextStepProblems.push(`wrongStepsRemoved ${nsWrongRemoved} != ${nsWrongBefore - nsWrongAfter}`)
+if (nsWrongBefore > 0 && nsWrongReductionPct !== Number(((nsWrongBefore - nsWrongAfter) / nsWrongBefore * 100).toFixed(2)))
+  nextStepProblems.push(`wrongStepReductionPct ${nextStepComparison.wrongStepReductionPct} != computed`)
+if (nsWrongBefore !== nextStepBaselineWrongSum) nextStepProblems.push(`wrong steps chunks sum ${nextStepBaselineWrongSum} != baseline ${nsWrongBefore}`)
+if (nsWrongAfter !== nextStepHintedWrongSum) nextStepProblems.push(`wrong steps chunks sum ${nextStepHintedWrongSum} != hints ${nsWrongAfter}`)
+if (nsWrongRemoved !== nextStepRemovedSum) nextStepProblems.push(`removed chunks sum ${nextStepRemovedSum} != ${nsWrongRemoved}`)
+if (nsWrongTokensBefore - nsWrongTokensAfter !== nsWrongTokensAvoided)
+  nextStepProblems.push(`wrongTokensAvoided ${nsWrongTokensAvoided} != ${nsWrongTokensBefore - nsWrongTokensAfter}`)
+if (nsHintTokens !== nsHintOverhead) nextStepProblems.push(`hint overhead ${nsHintOverhead} != hints hintTokens ${nsHintTokens}`)
+if (nsHintTokens !== nextStepHintTokensSum) nextStepProblems.push(`hint tokens chunks sum ${nextStepHintTokensSum} != ${nsHintTokens}`)
+if (Number(nextStepBaseline.hintTokens) !== 0) nextStepProblems.push(`baseline hintTokens ${nextStepBaseline.hintTokens} != 0`)
+const nextStepTokenTotal = (row) => Number(row.queryTokens) + Number(row.stepTokens) + Number(row.wrongTokens) + Number(row.hintTokens)
+if (nextStepTokenTotal(nextStepBaseline) !== nsTokensBefore)
+  nextStepProblems.push(`baseline token parts ${nextStepTokenTotal(nextStepBaseline)} != tokens ${nsTokensBefore}`)
+if (nextStepTokenTotal(nextStepHints) !== nsTokensAfter)
+  nextStepProblems.push(`hints token parts ${nextStepTokenTotal(nextStepHints)} != tokens ${nsTokensAfter}`)
+if (nsTokensBefore - nsTokensAfter !== nsTokensSaved)
+  nextStepProblems.push(`tokensSaved ${nsTokensSaved} != ${nsTokensBefore - nsTokensAfter}`)
+if (nsWrongTokensAvoided - nsHintOverhead !== nsTokensSaved)
+  nextStepProblems.push(`tokensSaved ${nsTokensSaved} != wrongTokensAvoided ${nsWrongTokensAvoided} - hint overhead ${nsHintOverhead}`)
+if (nsTokensBefore > 0 && nsTokensSavedPct !== Number(((nsTokensBefore - nsTokensAfter) / nsTokensBefore * 100).toFixed(2)))
+  nextStepProblems.push(`tokensSavedPct ${nextStepComparison.tokensSavedPct} != computed`)
+if (nsTokensSaved !== nextStepTokensSavedSum) nextStepProblems.push(`tokens saved chunks sum ${nextStepTokensSavedSum} != ${nsTokensSaved}`)
+if (!Number.isInteger(nsHintsShown) || nsHintsShown < 0 || !Number.isInteger(nsHintsFollowed) || nsHintsFollowed < 0 || nsHintsFollowed > nsHintsShown)
+  nextStepProblems.push(`hint counters shown ${nextStepHints.hintsShown} followed ${nextStepHints.hintsFollowed} are invalid`)
+if (nextStepJson?.noDropOnExisting !== true) nextStepProblems.push('noDropOnExisting is not true')
+const nextStepNoDrop = nextStepJson?.noDropOnExisting === true && nextStepProblems.length === 0
+const nextStepMdRow = (label) => {
+  const match = new RegExp(`\\|\\s*${label}\\s*\\|\\s*([+\\-]?\\d+)\\s*\\|\\s*([+\\-]?\\d+)\\s*\\|\\s*([+\\-]?\\d+)\\s*\\|`).exec(nextStepMd)
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null
+}
+const nsMdWrong = nextStepMdRow('Wrong next steps')
+const nsMdWrongTokens = nextStepMdRow('Wrong-step tokens')
+const nsMdHintTokens = nextStepMdRow('Hint overhead tokens')
+const nsMdTotalTokens = nextStepMdRow('Total task tokens \\(queries \\+ steps \\+ wrong steps \\+ hints\\)')
+const nsMdMatches = (row, before, after, delta) => !!row && row[0] === before && row[1] === after && row[2] === delta
+if (!nsMdMatches(nsMdWrong, nsWrongBefore, nsWrongAfter, -nsWrongRemoved))
+  nextStepProblems.push('next-step.md wrong steps row does not match the JSON report')
+if (!nsMdMatches(nsMdWrongTokens, nsWrongTokensBefore, nsWrongTokensAfter, -nsWrongTokensAvoided))
+  nextStepProblems.push('next-step.md wrong-step tokens row does not match the JSON report')
+if (!nsMdMatches(nsMdHintTokens, 0, nsHintTokens, nsHintOverhead))
+  nextStepProblems.push('next-step.md hint overhead row does not match the JSON report')
+if (!nsMdMatches(nsMdTotalTokens, nsTokensBefore, nsTokensAfter, -nsTokensSaved))
+  nextStepProblems.push('next-step.md total tokens row does not match the JSON report')
+if (!nextStepMdFlat.includes(`Wrong steps fall by ${nsWrongRemoved} (${nsWrongReductionPct.toFixed(2)}%)`))
+  nextStepProblems.push('next-step.md wrong-step summary does not match the JSON report')
+if (!nextStepMdFlat.includes(`Net tokens saved: ${nsTokensSaved} (${nsTokensSavedPct.toFixed(2)}% of the baseline total)`))
+  nextStepProblems.push('next-step.md token summary does not match the JSON report')
+if (!nextStepMdFlat.includes(`${NEXT_STEP_TASKS} evaluation tasks`) || !nextStepMdFlat.includes(`${NEXT_STEP_STEPS} successful calls`))
+  nextStepProblems.push('next-step.md stream shape does not match the JSON report')
+if (!nextStepMdFlat.includes(`at least ${nextStepMinObs} observations`) || !nextStepMdFlat.includes(`at least ${nextStepLeadRatio}x`) || !nextStepMdFlat.includes('at most two names are shown'))
+  nextStepProblems.push('next-step.md hint thresholds do not match the JSON report')
+const nextStepDocSentence = `Wrong next steps fall from ${nsWrongBefore} to ${nsWrongAfter} (-${nsWrongRemoved}, ${nsWrongReductionPct.toFixed(1)}%). Wrong-step tokens fall from ${nsWrongTokensBefore} to ${nsWrongTokensAfter}; hint overhead is ${nsHintOverhead} tokens; total task tokens fall from ${nsTokensBefore} to ${nsTokensAfter}, a net saving of ${nsTokensSaved} tokens (${nsTokensSavedPct.toFixed(1)}%).`
+if (!usageLearningDocFlat.includes(nextStepDocSentence))
+  nextStepProblems.push('console/docs/usage-learning.md R63 proof sentence does not match the JSON report')
+const nextStepOk = nextStepProblems.length === 0
 const generatedLearning = `/*
   Generated by scripts/check-facts.mjs from ${USAGE_LEARNING_JSON},
-  ${USAGE_LEARNING_MD} and ${USAGE_LEARNING_DOC}.
+  ${USAGE_LEARNING_MD} and ${USAGE_LEARNING_DOC}; next-step hint values
+  come from ${NEXT_STEP_JSON} and ${NEXT_STEP_MD}.
   These numbers come from a simulation on a local synthetic stream of
   ${learningQueriesTotal} queries and ${USAGE_LEARNING_CALLS} calls in a temporary
   AGENT_ENV_HOME, not from live user traffic. Top-1 is the share of queries
@@ -747,6 +896,60 @@ export const LEARNING_FACTS: {
   retryTokensAvoided: ${learningRetryTokens},
   simulated: true,
   measured: ${learningOk},
+}
+
+export type NextStepHint = {
+  generatedAt: string
+  tasks: number
+  chunks: number
+  tasksPerChunk: number
+  wrongBefore: number
+  wrongAfter: number
+  wrongRemoved: number
+  wrongReductionPct: number
+  wrongTokensBefore: number
+  wrongTokensAfter: number
+  wrongTokensAvoided: number
+  hintTokens: number
+  tokensBefore: number
+  tokensAfter: number
+  tokensSaved: number
+  tokensSavedPct: number
+  minObservations: number
+  leadRatio: number
+  maxTools: number
+  hintsShown: number
+  hintsFollowed: number
+  noDrop: boolean
+  simulated: true
+  measured: boolean
+}
+
+export const NEXT_STEP_HINT: NextStepHint = {
+  generatedAt: ${JSON.stringify(nextStepGeneratedAt)},
+  tasks: ${NEXT_STEP_TASKS},
+  chunks: ${nextStepChunks.length},
+  tasksPerChunk: ${NEXT_STEP_PER_CHUNK},
+  wrongBefore: ${nsWrongBefore},
+  wrongAfter: ${nsWrongAfter},
+  wrongRemoved: ${nsWrongRemoved},
+  wrongReductionPct: ${nsWrongReductionPct},
+  wrongTokensBefore: ${nsWrongTokensBefore},
+  wrongTokensAfter: ${nsWrongTokensAfter},
+  wrongTokensAvoided: ${nsWrongTokensAvoided},
+  hintTokens: ${nsHintTokens},
+  tokensBefore: ${nsTokensBefore},
+  tokensAfter: ${nsTokensAfter},
+  tokensSaved: ${nsTokensSaved},
+  tokensSavedPct: ${nsTokensSavedPct},
+  minObservations: ${nextStepMinObs},
+  leadRatio: ${nextStepLeadRatio},
+  maxTools: ${nextStepMaxTools},
+  hintsShown: ${nsHintsShown},
+  hintsFollowed: ${nsHintsFollowed},
+  noDrop: ${nextStepNoDrop},
+  simulated: true,
+  measured: ${nextStepOk},
 }
 `
 
@@ -850,6 +1053,10 @@ if (!learningOk) failed = true
 console.log(
   `${learningOk ? 'ok  ' : 'FAIL'} usage learning ${learningOk ? `${learningChunkRows.length} chunks ${learningFirst.toFixed(1)} -> ${learningLast.toFixed(1)} (${learningOverall.toFixed(3)}; ${learningHits}/${learningQueriesTotal}, baseline ${learningBaseline.toFixed(3)}, no drop ${learningNoDrop})` : learningProblems.join('; ')}`,
 )
+if (!nextStepOk) failed = true
+console.log(
+  `${nextStepOk ? 'ok  ' : 'FAIL'} next-step hint ${nextStepOk ? `${nsWrongBefore} -> ${nsWrongAfter} wrong steps (-${nsWrongRemoved}, ${nsWrongReductionPct.toFixed(1)}%), tokens ${nsTokensBefore} -> ${nsTokensAfter} (net -${nsTokensSaved}, ${nsTokensSavedPct.toFixed(1)}%), min ${nextStepMinObs} obs / ${nextStepLeadRatio}x / max ${nextStepMaxTools}` : nextStepProblems.join('; ')}`,
+)
 if (!schemaTokensFresh) failed = true
 console.log(`${schemaTokensFresh ? 'ok  ' : 'FAIL'} server schema tokens ${schemaTokensFresh ? 'fresh' : 'stale'}`)
 if (!costProfilesOk) failed = true
@@ -885,11 +1092,12 @@ if (failed && WARN_ONLY) {
   if (facts.groups !== groups.length) console.log(`groups: page ${facts.groups} · registry ${groups.length}`)
   if (facts.suites !== suiteCount) console.log(`suites: page ${facts.suites} · tests ${suiteCount}`)
   if (!productOk) console.log(`footer says product ${productVersion}, repository is at ${consoleVersion}`)
-  if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh || !learningFresh) console.log('generated data is stale: run bun run check:facts --write')
+  if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh || !learningFresh || !learningOk || !nextStepOk) console.log('generated data is stale: run bun run check:facts --write')
   if (!manifestProfilesOk) console.log(`profile token costs in src/facts.ts do not match the snapshot: ${manifestMismatches.join('; ')}`)
   if (!taskDataOk) console.log('task cost data does not match the snapshot or tasks.json')
   if (!accuracyOk) console.log(`first-run accuracy data does not match the reports or frozen query files: ${accuracyProblems.join('; ')}`)
   if (!learningOk) console.log(`usage learning data does not match the reports: ${learningProblems.join('; ')}`)
+  if (!nextStepOk) console.log(`next-step hint data does not match the reports: ${nextStepProblems.join('; ')}`)
   if (!catalogSnapshotOk) console.log('catalogue snapshot does not match the registry or its profile counts')
   console.log('warning only: the build is not blocked')
   process.exit(0)
@@ -897,7 +1105,7 @@ if (failed && WARN_ONLY) {
 
 if (failed) {
   console.error(
-    chartFresh && profileFresh && catalogFresh && costFresh && accuracyFresh && accuracyOk && learningFresh && learningOk && schemaTokensFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
+    chartFresh && profileFresh && catalogFresh && costFresh && accuracyFresh && accuracyOk && learningFresh && learningOk && nextStepOk && schemaTokensFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
       ? '\nThe page and the repository disagree. Update src/facts.ts, then the copy that quotes it.'
       : '\nA generated data file is out of date or the snapshot does not match the registry. Run: bun run check:facts --write',
   )

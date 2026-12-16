@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS } from '../../learning-data'
+import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 
 const date = MEASURED.date
@@ -631,6 +631,14 @@ export const lazyEn = {
       `No drop on control1–control${fmt(LEARNING_FACTS.controlSets)} or the hard set (${fmt(LEARNING_FACTS.hardQueries)} queries): top-1, top-3 and MRR are unchanged. The stream never reinforces a tool that already appears in a top-8 match of those sets.`,
       'Usage learning changes ranking order and adds no tokens to tools/list. It does not make the server understand a request, and these simulation numbers are not a promise of accuracy on real traffic.',
     ],
+    nextStepTitle: 'Next-tool hint after a successful call',
+    nextStepChartTitle: 'Wrong next steps in the simulation',
+    nextStepChartDesc: (before: string, after: string) => `Wrong next steps: ${before} without hints, ${after} with hints.`,
+    nextStepBeforeLabel: 'Without hints',
+    nextStepAfterLabel: 'With hints',
+    nextStepWrongReductionLabel: 'fewer wrong next steps',
+    nextStepTokensReductionLabel: 'fewer total task tokens (net)',
+    nextStepWhat: `After a successful call, the server attaches up to ${fmt(NEXT_STEP_HINT.maxTools)} likely next tools in _meta.next_likely when the leading pair has at least ${fmt(NEXT_STEP_HINT.minObservations)} observations and leads the next candidate by at least ${fmt(NEXT_STEP_HINT.leadRatio, 1)}x on decayed weight.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',
