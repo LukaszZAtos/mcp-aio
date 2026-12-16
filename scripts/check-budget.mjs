@@ -12,7 +12,8 @@
   - the catalogue search chunk (CatalogSearchPanel-*.js): 45 kB gzip
   - the pricing section chunk (Pricing-*.js): 20 kB gzip
   - every image file: 250 kB
-  - every image file together: 1.2 MB
+  - page images (hero + og image, everything outside the lazy gallery): 1.2 MB
+  - gallery images (48 checksummed WebP steps loaded only in #console): 1.8 MB
 
   Chunks created by `import()` for a below-the-fold section (McpApps, Connect)
   and the click-only catalogue search panel are not in the initial page. They
@@ -34,6 +35,8 @@ const CATALOG_KB = 45
 const PRICING_KB = 20
 const IMAGE_KB = 250
 const IMAGES_KB = 1200
+const GALLERY_KB = 1800
+const CONSOLE_KB = 12
 
 const gz = async (path) => gzipSync(await readFile(path), { level: 9 }).length
 const kb = (bytes) => Math.round((bytes / 1024) * 10) / 10
@@ -80,6 +83,7 @@ const shared = initial
 const mainJsBytes = initial.filter(([name]) => isJs(name)).reduce((sum, [, size]) => sum + size, 0)
 const catalogChunks = onDemand.filter(([name]) => /\/CatalogSearchPanel-[^/]+\.js$/.test(name))
 const pricingChunks = onDemand.filter(([name]) => /\/Pricing-[^/]+\.js$/.test(name))
+const consoleChunks = onDemand.filter(([name]) => /\/Console-[^/]+\.js$/.test(name))
 
 const enBytes = [html, ...shared].reduce((sum, [, size]) => sum + size, 0)
 const localeBytes = Object.fromEntries(
@@ -119,8 +123,14 @@ for (const { code, label } of LOCALES) {
   const bytes = localeBytes[code]
   console.log(`check-budget: ${label} page ${kb(bytes)} kB gzip of ${LANG_KB} kB (EN + ${kb(bytes - enBytes)} kB)`)
 }
+const galleryImages = images.filter(([name]) => name.startsWith('images/gallery/'))
+const pageImages = images.filter(([name]) => !name.startsWith('images/gallery/'))
+const pageImageBytes = pageImages.reduce((sum, [, size]) => sum + size, 0)
+const galleryImageBytes = galleryImages.reduce((sum, [, size]) => sum + size, 0)
 for (const [name, size] of images.sort((a, b) => b[1] - a[1]).slice(0, 4)) console.log(`check-budget: ${name} ${kb(size)} kB`)
-console.log(`check-budget: ${images.length} images, ${kb(imageBytes)} kB of ${IMAGES_KB} kB`)
+console.log(`check-budget: ${pageImages.length} page images, ${kb(pageImageBytes)} kB of ${IMAGES_KB} kB`)
+console.log(`check-budget: ${galleryImages.length} lazy gallery images, ${kb(galleryImageBytes)} kB of ${GALLERY_KB} kB`)
+console.log(`check-budget: ${images.length} images total, ${kb(pageImageBytes + galleryImageBytes)} kB (gallery is not on the initial page)`)
 
 const problems = []
 if (mainJsBytes > MAIN_KB * 1024) problems.push(`main JS is ${kb(mainJsBytes)} kB gzip, over ${MAIN_KB} kB`)
@@ -132,6 +142,10 @@ if (pricingChunks.length !== 1) problems.push(`expected one Pricing-*.js chunk, 
 for (const [name, size] of pricingChunks) {
   if (size > PRICING_KB * 1024) problems.push(`${name} is ${kb(size)} kB gzip, over ${PRICING_KB} kB`)
 }
+if (consoleChunks.length !== 1) problems.push(`expected one Console-*.js chunk, found ${consoleChunks.length}`)
+for (const [name, size] of consoleChunks) {
+  if (size > CONSOLE_KB * 1024) problems.push(`${name} is ${kb(size)} kB gzip, over ${CONSOLE_KB} kB`)
+}
 for (const { code, label } of LOCALES) {
   if (localeChunks[code].length !== 1) problems.push(`expected one ${code}-*.js chunk, found ${localeChunks[code].length}`)
   if (localeBytes[code] > LANG_KB * 1024) problems.push(`${label} page is ${kb(localeBytes[code])} kB gzip, over ${LANG_KB} kB`)
@@ -140,7 +154,8 @@ if (enBytes > EN_KB * 1024) problems.push(`EN page is ${kb(enBytes)} kB gzip, ov
 for (const [name, size] of images) {
   if (size > IMAGE_KB * 1024) problems.push(`${name} is ${kb(size)} kB, over ${IMAGE_KB} kB`)
 }
-if (imageBytes > IMAGES_KB * 1024) problems.push(`images are ${kb(imageBytes)} kB, over ${IMAGES_KB} kB`)
+if (pageImageBytes > IMAGES_KB * 1024) problems.push(`page images are ${kb(pageImageBytes)} kB, over ${IMAGES_KB} kB`)
+if (galleryImageBytes > GALLERY_KB * 1024) problems.push(`gallery images are ${kb(galleryImageBytes)} kB, over ${GALLERY_KB} kB`)
 
 if (problems.length) {
   console.error('check-budget: over budget')

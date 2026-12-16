@@ -74,22 +74,6 @@ export const fr: Copy = {
       alt: 'Vue d’ensemble dans le thème phosphore\u00A0: tableau des outils par groupe, traces récentes avec 0 erreur, résumé exécutif de l’agent et configuration du client MCP pour le profil programmation.',
       caption: 'Vue d’ensemble\u00A0: le tableau des outils par groupe, les traces récentes avec 0 erreur, le résumé exécutif de l’agent et le profil programmation qui garde 40 outils en contexte.',
     },
-    catalog: {
-      alt: 'Catalogue et pont\u00A0: 364 outils enregistrés dans 49 groupes, champ de recherche, filtres par groupe et par politique, liste des outils avec leur groupe et le coût de leur schéma, et formulaire d’appel memory_set avec son schéma JSON.',
-      caption: 'Catalogue et pont\u00A0: 364 outils dans 49 groupes avec groupe, politique et coût du schéma, à côté du schéma memory_set et de son formulaire d’appel.',
-    },
-    fleet: {
-      alt: 'Vue d’ensemble de la flotte MCP\u00A0: 2 serveurs en ligne sur 2, battement de 19 ms, 100\u00A0% de réussite des outils sur 23 appels, taux d’erreur de 0\u00A0%, et une carte par serveur avec appels, latence p50 et p95, et répartition des erreurs.',
-      caption: 'Flotte\u00A0: deux serveurs en ligne, un battement de 19 ms, 100\u00A0% de réussite sur 23 appels et une carte d’analyse en direct par serveur.',
-    },
-    coordination: {
-      alt: 'Hub de coordination\u00A0: préparation de l’environnement à 82\u00A0%, 2 faits du tableau confirmés sur 3, 2 verrous sémantiques, 4 agents en ligne, 4 packs de rôles et 7 mémoires partagées, au-dessus du docteur de dépendances qui signale quatre compétences absentes du magasin.',
-      caption: 'Hub de coordination\u00A0: préparation à 82\u00A0%, quatre agents en ligne, sept mémoires partagées et le docteur de dépendances qui nomme les compétences manquantes.',
-    },
-    dojo: {
-      alt: 'Exécuteur Dojo\u00A0: concurrence à mise à l’échelle automatique activée avec 4 emplacements, 3\u202F400 Mo de RAM libre et 0 jeton dépensé sur 96\u202F000, puis le moteur de suggestions de compétences proposant six outils MCP avec des gains de réussite prévus de +25\u00A0%, +25\u00A0% et +22\u00A0%.',
-      caption: 'Dojo\u00A0: concurrence à mise à l’échelle automatique avec quatre emplacements et 3\u202F400 Mo libres, puis six outils suggérés avec leur gain de réussite prévu.',
-    },
   },
   hero: {
     eyebrow: `Serveur MCP · ${FACTS.tools} outils dans ${FACTS.groups} groupes`,

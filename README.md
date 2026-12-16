@@ -57,22 +57,33 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
 - The measured manifest cost and CI result: `MEASURED` in `src/facts.ts`, with
   the command and commit that produced them in the comment above it.
 - Every other string, command and link: `src/content.ts`. Change it first.
-- Console captures: five figures of console 0.1.49, committed in `public/images`:
-  `console-overview.png` (hero), `console-catalog.png`, `console-fleet.png`,
-  `console-coordination.png` and `console-dojo.png`. Each one is a 2880×1800 PNG
-  captured from the built console at 1440×900 with `deviceScaleFactor: 2`, in the
-  phosphor theme, with demo data and no instance token; the interface is Polish
-  because that is the console's default language. `scripts/responsive-images.mjs`
-  writes the WebP steps during the build: 640, 960, 1280 and 1920 for the hero,
-  640 and 1280 for the four figures in the console section. `Shot` renders them
-  as `srcset` + `sizes`, and `scripts/postbuild.mjs` drops the PNGs from `dist`.
-  Captions and alt text live in `CONSOLE_SHOTS` and describe what each capture
-  shows. `scripts/copy-images.mjs` keeps that list and removes a capture the page
-  no longer shows. There is no cost figure and no sandbox figure.
+- Console hero capture: `public/images/console-overview.png` is a 2880×1800 PNG
+  of console 0.1.49, captured from the built console at 1440×900 with
+  `deviceScaleFactor: 2`, in the phosphor theme, with demo data and no instance
+  token; the interface is Polish because that is the console's default language.
+  `scripts/responsive-images.mjs` writes its WebP steps (640, 1280) and AVIF
+  steps (640, 960, 1280, 1920) during the build. `Shot` renders them as `srcset`
+  + `sizes`, and `scripts/postbuild.mjs` drops the PNG from `dist`. Its alt text
+  and caption live under `shots.overview` in the locale files, and
+  `scripts/copy-images.mjs` keeps that one PNG.
+- Console gallery: `node scripts/capture-console-gallery.mjs` builds the console
+  client, starts `console/server.ts` locally in demo mode, signs in once and
+  captures all 8 themes × 3 routes (Przegląd, Koszty, Dziennik) at 1440×900 with
+  `deviceScaleFactor: 2` in Polish. The script writes WebP steps at 640 and 1280
+  into content-addressed folders `public/images/gallery/<sha256-prefix>/` and
+  regenerates `src/console-gallery.generated.json`, which records the console
+  version, capture language, paths, SHA-256 digests, sizes and PL/EN alt text.
+  `ConsoleGallery` imports that manifest only inside the lazy `Console` chunk,
+  keeps one fixed 16:10 frame with `loading="lazy"` and swaps the image in place
+  on a theme or route click; the caption is an `aria-live` region. Its six
+  language labels and caption templates live in `console.gallery` of
+  `src/i18n/copy/lazy-*.ts`.
 - `scripts/check-images.mjs` runs at the end of `bun run build` and in
   `.github/workflows/site-images.yml`: it reads every `/images/...` literal in
-  `dist` and every `file:` in `src/content.ts`, and fails when one of them is not
-  in `dist/client/images`. A missing figure cannot reach a reader.
+  `dist`, every `file:` in `src/content.ts` and every entry of
+  `src/console-gallery.generated.json`, then fails when a file is missing or a
+  gallery checksum, size, pair or alt text disagrees with the build. A missing
+  figure cannot reach a reader.
 - Version drift: `bun run check:repo` compares `src/facts.ts` and
   `src/product.ts` with `console/package.json` and the registry, prints what
   moved and exits 0. `.github/workflows/site-version.yml` runs it on every push

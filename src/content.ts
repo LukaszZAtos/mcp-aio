@@ -84,13 +84,9 @@ export const LANGUAGE_CATALOGS: LanguageCatalog[] = [
 ]
 
 /* Real console captures; alt text and captions live in the catalogs under `shots`. */
-export type ShotKey = 'overview' | 'catalog' | 'fleet' | 'coordination' | 'dojo'
+export type ShotKey = 'overview'
 export type ShotDatum = { key: ShotKey; file: string; w: number; h: number }
 
 export const CONSOLE_SHOTS: ShotDatum[] = [
   { key: 'overview', file: 'console-overview.png', w: 2880, h: 1800 },
-  { key: 'catalog', file: 'console-catalog.png', w: 2880, h: 1800 },
-  { key: 'fleet', file: 'console-fleet.png', w: 2880, h: 1800 },
-  { key: 'coordination', file: 'console-coordination.png', w: 2880, h: 1800 },
-  { key: 'dojo', file: 'console-dojo.png', w: 2880, h: 1800 },
 ]

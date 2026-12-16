@@ -76,22 +76,6 @@ export const es: Copy = {
       alt: 'Vista general en el tema phosphor: la tabla de herramientas por grupo, trazas recientes con 0 errores, el resumen ejecutivo del agente y la configuración del cliente MCP para el perfil de programación.',
       caption: 'Vista general: la tabla de herramientas por grupo, trazas recientes con 0 errores, el resumen ejecutivo del agente y el perfil de programación que mantiene 40 herramientas en contexto.',
     },
-    catalog: {
-      alt: 'Catálogo y puente: 364 herramientas registradas en 49 grupos, un campo de búsqueda y filtros de grupo y política, una lista de herramientas con el grupo y el coste de esquema de cada una, y el formulario de llamada a memory_set con su esquema JSON de entrada.',
-      caption: 'Catálogo y puente: 364 herramientas en 49 grupos con grupo, política y coste de esquema, junto al esquema y el formulario de llamada de memory_set.',
-    },
-    fleet: {
-      alt: 'Vista general de la flota MCP: 2 de 2 servidores en línea, un latido de 19 ms, 100 % de éxito de herramientas en 23 llamadas, 0 % de errores y una tarjeta por servidor con invocaciones, latencia p50 y p95 y el desglose de errores.',
-      caption: 'Flota: dos servidores en línea, un latido de 19 ms, 100 % de éxito en 23 llamadas y una tarjeta de analítica en vivo por servidor.',
-    },
-    coordination: {
-      alt: 'Centro de coordinación: 82 % de preparación del entorno, 2 de 3 hechos del tablero confirmados, 2 bloqueos semánticos, 4 agentes en línea, 4 paquetes de roles y 7 memorias compartidas, sobre el diagnóstico de dependencias que enumera cuatro habilidades ausentes del almacén.',
-      caption: 'Centro de coordinación: preparación al 82 %, cuatro agentes en línea, siete memorias compartidas y el diagnóstico de dependencias que nombra las habilidades ausentes.',
-    },
-    dojo: {
-      alt: 'Ejecutor de Dojo: concurrencia con escalado automático activada con 4 ranuras, 3.400 MB de RAM libre y 0 de 96.000 tokens gastados; después, el motor de sugerencias de habilidades ofrece seis herramientas MCP con una ganancia de éxito prevista de +25 %, +25 % y +22 %.',
-      caption: 'Dojo: concurrencia con escalado automático con cuatro ranuras y 3.400 MB libres, después seis herramientas sugeridas con su ganancia de éxito prevista.',
-    },
   },
   hero: {
     eyebrow: `Servidor MCP · ${FACTS.tools} herramientas en ${FACTS.groups} grupos`,

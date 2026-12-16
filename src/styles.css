@@ -30,6 +30,7 @@
 @source '../src/components/Logo.tsx';
 @source '../src/components/SectionHeading.tsx';
 @source '../src/components/Shot.tsx';
+@source '../src/components/ConsoleGallery.tsx';
 
 /*
   Self-hosted fonts: the same Latin faces Google Fonts served to the page, now

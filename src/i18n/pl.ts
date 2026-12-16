@@ -80,22 +80,6 @@ export const pl: Copy = {
       alt: 'Przegląd w motywie fosforowym: tabela narzędzi według grup, ostatnie ślady z 0 błędów, streszczenie wykonawcze agenta i konfiguracja klienta MCP dla profilu coding.',
       caption: 'Przegląd: tabela narzędzi według grup, ostatnie ślady z 0 błędów, streszczenie wykonawcze agenta i profil coding, który utrzymuje 40 narzędzi w kontekście.',
     },
-    catalog: {
-      alt: 'Katalog i most: 364 zarejestrowane narzędzia w 49 grupach, pole wyszukiwania oraz filtry grup i polityk, lista narzędzi z grupą i kosztem schematu każdego narzędzia, a także formularz wywołania memory_set z jego schematem JSON.',
-      caption: 'Katalog i most: 364 narzędzia w 49 grupach z grupą, polityką i kosztem schematu, obok schematu i formularza wywołania memory_set.',
-    },
-    fleet: {
-      alt: 'Przegląd floty MCP: 2 z 2 serwerów online, puls 19 ms, 100% skuteczności narzędzi w 23 wywołaniach, 0% błędów oraz karta każdego serwera z liczbą wywołań, opóźnieniem p50 i p95 i podziałem błędów.',
-      caption: 'Flota: dwa serwery online, puls 19 ms, 100% skuteczności w 23 wywołaniach i jedna aktywna karta analityki na serwer.',
-    },
-    coordination: {
-      alt: 'Centrum koordynacji: 82% gotowości środowiska, 2 z 3 faktów tablicy potwierdzone, 2 blokady semantyczne, 4 agentów online, 4 pakiety ról i 7 wspólnych wspomnień, nad lekarzem zależności, który wymienia cztery umiejętności brakujące w magazynie.',
-      caption: 'Centrum koordynacji: gotowość 82%, czterech agentów online, siedem wspólnych wspomnień i lekarz zależności wskazujący brakujące umiejętności.',
-    },
-    dojo: {
-      alt: 'Uruchomienie Dojo: automatyczne skalowanie współbieżności włączone z 4 slotami, 3400 MB wolnej pamięci RAM i 0 z 96 000 tokenów zużytych, a następnie silnik sugestii umiejętności oferujący sześć narzędzi MCP z przewidywanym przyrostem skuteczności +25%, +25% i +22%.',
-      caption: 'Dojo: automatyczne skalowanie współbieżności z czterema slotami i 3 400 MB wolnej pamięci, a potem sześć sugerowanych narzędzi z przewidywanym przyrostem skuteczności.',
-    },
   },
   hero: {
     eyebrow: `Serwer MCP · ${fmt(FACTS.tools)} narzędzi w ${fmt(FACTS.groups)} grupach`,

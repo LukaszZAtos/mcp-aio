@@ -69,22 +69,6 @@ export const en = {
       alt: 'Overview in phosphor: tools by group, recent traces with 0 errors, the executive summary and MCP client config for the coding profile.',
       caption: 'Overview: tools by group, recent traces with 0 errors, the executive summary and the coding profile with 40 tools in context.',
     },
-    catalog: {
-      alt: 'Catalogue and bridge: 364 tools in 49 groups, search and filters, a tool list with group and schema cost, and the memory_set call form with its JSON schema.',
-      caption: 'Catalogue and bridge: 364 tools in 49 groups with group, policy and schema cost, plus the memory_set schema and call form.',
-    },
-    fleet: {
-      alt: 'MCP fleet: 2 of 2 servers online, a 19 ms heartbeat, 100% tool success over 23 calls, 0% errors, and a card per server with invocations, latency p50 and p95, and the error breakdown.',
-      caption: 'Fleet: two servers online, a 19 ms heartbeat, 100% success over 23 calls and a live card per server.',
-    },
-    coordination: {
-      alt: 'Coordination hub: 82% readiness, 2 of 3 board facts confirmed, 2 semantic locks, 4 agents online, 4 role packs and 7 shared memories, above the dependency doctor listing four missing skills.',
-      caption: 'Coordination hub: 82% readiness, four agents online, seven shared memories, and the dependency doctor naming missing skills.',
-    },
-    dojo: {
-      alt: 'Dojo: auto-scale concurrency on with 4 slots, 3400 MB free RAM and 0 of 96 000 tokens spent, then six suggested MCP tools with predicted +25%, +25% and +22% success gain.',
-      caption: 'Dojo: auto-scale with four slots and 3400 MB free, then six suggested tools with predicted success gain.',
-    },
   },
   hero: {
     eyebrow: `MCP server · ${FACTS.tools} tools in ${FACTS.groups} groups`,

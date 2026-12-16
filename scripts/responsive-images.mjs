@@ -4,11 +4,11 @@
 
   Input:  public/images/console-*.png, committed with the site (each capture is
           2880 px wide, already 2x for a 1440 px layout).
-  Output: public/images/resp/<name>-<width>.webp. The hero fills 1216 px on a
-          desktop and is preloaded with four steps, 640 to 1920; a figure in the
-          console section is 300 to 560 px wide and gets 640 and 1280 only. The
-          960 step is for a phone at DPR 2.6, which needs about 960 device pixels
-          for a 364 px box.
+  Output: public/images/resp/<name>-<width>.webp for the hero figure, which
+          fills 1216 px on a desktop and is preloaded with WebP steps at 640 and
+          1280 plus AVIF steps at 640, 960, 1280 and 1920. The #console gallery
+          has its own 640/1280 WebP steps written by
+          scripts/capture-console-gallery.mjs into public/images/gallery/.
 
   Run by `bun run build`, before Vite copies public/ into dist/.
 */

@@ -70,22 +70,6 @@ export const de: Copy = {
       alt: 'Übersicht im Phosphor-Theme: die Tabelle der Werkzeuge je Gruppe, aktuelle Traces mit 0 Fehlern, die Executive Summary des Agenten und die MCP-Client-Konfiguration für das Coding-Profil.',
       caption: 'Übersicht: die Tabelle der Werkzeuge je Gruppe, aktuelle Traces mit 0 Fehlern, die Executive Summary des Agenten und das Coding-Profil, das 40 Werkzeuge im Kontext hält.',
     },
-    catalog: {
-      alt: 'Katalog und Bridge: 364 registrierte Werkzeuge in 49 Gruppen, ein Suchfeld sowie Gruppen- und Richtlinienfilter, eine Werkzeugliste mit Gruppe und Schemakosten je Werkzeug und das memory_set-Aufrufformular mit seinem JSON-Eingabeschema.',
-      caption: 'Katalog und Bridge: 364 Werkzeuge in 49 Gruppen mit Gruppe, Richtlinie und Schemakosten, daneben das memory_set-Schema und das Aufrufformular.',
-    },
-    fleet: {
-      alt: 'MCP-Flottenübersicht: 2 von 2 Servern online, ein Heartbeat von 19 ms, 100 % Werkzeugerfolg bei 23 Aufrufen, 0 % Fehlerrate und je Server eine Karte mit Aufrufen, Latenz p50 und p95 sowie der Fehleraufschlüsselung.',
-      caption: 'Flotte: zwei Server online, ein Heartbeat von 19 ms, 100 % Erfolg bei 23 Aufrufen und eine Live-Analysekarte je Server.',
-    },
-    coordination: {
-      alt: 'Koordinations-Hub: 82 % Umgebungsbereitschaft, 2 von 3 Board-Fakten bestätigt, 2 semantische Sperren, 4 Agenten online, 4 Rollenpakete und 7 geteilte Erinnerungen, darüber der Abhängigkeits-Doktor, der vier im Speicher fehlende Skills auflistet.',
-      caption: 'Koordinations-Hub: Bereitschaft bei 82 %, vier Agenten online, sieben geteilte Erinnerungen und der Abhängigkeits-Doktor, der die fehlenden Skills nennt.',
-    },
-    dojo: {
-      alt: 'Dojo-Runner: Auto-Scale-Nebenläufigkeit mit 4 Slots, 3400 MB freier RAM und 0 von 96 000 Tokens verbraucht, danach die Skill-Vorschlagsmaschine mit sechs MCP-Werkzeugen und einer prognostizierten Erfolgssteigerung von +25 %, +25 % und +22 %.',
-      caption: 'Dojo: Auto-Scale-Nebenläufigkeit mit vier Slots und 3400 MB frei, danach sechs vorgeschlagene Werkzeuge mit ihrer prognostizierten Erfolgssteigerung.',
-    },
   },
   hero: {
     eyebrow: `MCP-Server · ${FACTS.tools} Werkzeuge in ${FACTS.groups} Gruppen`,
