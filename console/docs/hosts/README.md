@@ -58,6 +58,15 @@ Clients that support OAuth discovery connect without pasting a token:
    Bearer` and the granted `scope`. Use it as `Authorization: Bearer ...` on
    `/mcp`; revoke it in the console token list when needed.
 
+OAuth state is durable in `oauth-state.json` in `AGENT_ENV_HOME`: pending
+authorizations, hashed authorization codes, hashed operator sessions and rate
+counters are written atomically under a file lock, pruned by TTL (10 min
+pending, 60 s code, 15 min sign-in, 5/15 min limits), capped per category and
+kept under 1 MB. A restart does not interrupt an in-flight sign-in, and two
+replicas that share the same `AGENT_ENV_HOME` see the same consent request and
+session; a code can be redeemed only once even when both replicas receive it at
+the same moment.
+
 A `401` on `/mcp` returns `WWW-Authenticate: Bearer
 resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource"`,
 so a client can find the metadata on its own.

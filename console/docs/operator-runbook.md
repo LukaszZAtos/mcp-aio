@@ -2658,7 +2658,13 @@ tak jak reszta repo, a proces `wrangler` dostaje je w środowisku, nie w linii
 poleceń. Zmienne sterujące: `AGENT_ENV_DEPLOY_URL`,
 `AGENT_ENV_DEPLOYMENTS_FILE`, `AGENT_ENV_WRANGLER_CONFIG`,
 `AGENT_ENV_WRANGLER_CMD`, `AGENT_ENV_DEPLOY_REPO_ROOT`,
-`AGENT_ENV_DEPLOY_PLAN_TTL_MS`.
+`AGENT_ENV_DEPLOY_PLAN_TTL_MS`, `AGENT_ENV_DEPLOY_LIVE_TIMEOUT_MS` (domyślnie
+8000 ms, zakres 50–60000 ms — czas oczekiwania `deploy_status` na
+`/api/health` i stronę). Test `console/tests/r8d-output-otel.test.ts` używa
+lokalnego serwera-stubu zamiast `https://mcp.zielu.uk`, nie ma progu
+czasowego opartego na sieci, a osobna sekcja z serwerem, który nigdy nie
+odpowiada, i limitem 120 ms sprawdza deterministycznie wynik
+`live.reachable: false` i `needsDeploy: true`.
 
 ### Bramki tej wersji
 
@@ -2707,7 +2713,7 @@ Serwer OAuth 2.1 działa w konsoli (`console/src/server/oauth.ts`, trasy w `cons
 5. Zgoda tworzy kod `code_...` ważny 60 sekund i jednorazowy, przekierowuje na zarejestrowany `redirect_uri` z `code` i `state`.
 6. `POST /token` (form-urlencoded) przyjmuje `grant_type=authorization_code`, `code`, `redirect_uri` (musi być ten sam co w kodzie), `client_id` i `code_verifier`. Serwer sprawdza S256, zużywa kod przy pierwszej próbie (także przy błędnym `code_verifier`) i zwraca `access_token` (`aenv_...`), `token_type: "Bearer"`, `scope` i ewentualne `expires_in`; nagłówki mają `Cache-Control: no-store`. Brak `client_secret` w kliencie publicznym. Token to zwykły rekord `TokenStore` z etykietą `oauth:<nazwa klienta>` i tylko zatwierdzonymi zakresami, więc widnieje w konsoli, podlega tym samym limitom i można go unieważnić przez `DELETE /api/tokens/:id`.
 
-**Limity prób:** `/authorize`, `/oauth/login`, `/oauth/consent` i `/token` mają własne limity w pamięci procesu (60 żądań na 5 minut dla `/authorize`, `/oauth/consent`, `/token`; 20 na 5 minut dla `/oauth/login`; 10 rejestracji na 15 minut dla `/oauth/register`); po przekroczeniu odpowiedź to 429 z `Retry-After`. Kody autoryzacji, oczekujące zgody i liczniki żyją w pamięci procesu: restart wymaga nowej próby OAuth, a wdrożenie z wieloma replikami potrzebuje wspólnego magazynu. Tokeny w logach są maskowane przez istniejące funkcje redakcji; endpoint `/token` zwraca świeży token tylko w odpowiedzi.
+**Limity prób i trwały stan:** `/authorize`, `/oauth/login`, `/oauth/consent` i `/token` mają własne limity (60 żądań na 5 minut dla `/authorize`, `/oauth/consent`, `/token`; 20 na 5 minut dla `/oauth/login`; 10 rejestracji na 15 minut dla `/oauth/register`); po przekroczeniu odpowiedź to 429 z `Retry-After`. Oczekujące zgody, kody autoryzacji, sesje logowania operatora i liczniki limitów są w pliku `oauth-state.json` w katalogu `AGENT_ENV_HOME`, obok `oauth-clients.json`. Każda zmiana idzie przez jedną blokadę plikową (`withLock`), zapis jest atomowy (`writeFileAtomic`, tryb `0600`), a kody i tokeny sesji są przechowywane wyłącznie jako skróty SHA-256. TTL: zgoda 10 minut, kod 60 sekund, sesja operatora 15 minut (ciastko ma `Max-Age=900`), okna limitów 5 albo 15 minut. Wygasłe wpisy są czyszczone przy każdym odczycie i zapisie; kategorie mają limity 200 zgód, 500 kodów, 200 sesji i 2000 liczników, a cały plik jest przycinany poniżej 1 MB przez usuwanie najstarszych wpisów. Restart procesu nie przerywa logowania: nowy proces na tym samym katalogu kończy zgodę i wymianę kodu. Druga replika na tym samym katalogu widzi ten sam pending, tę samą sesję i ten sam kod; kod jest usuwany w blokadzie przed weryfikacją PKCE, więc gdy dwie repliki odbiorą go w tej samej chwili, tylko jedna dostanie 200, a druga 400 `invalid_grant`. Test `console/tests/oauth-discovery.test.ts` zabija proces po logowaniu i po zgodzie (trzy procesy na jednym katalogu), uruchamia dwie repliki i ściga się o jeden kod, a osobno sprawdza TTL, czyszczenie, tryb pliku i limit 1 MB na podstawionym zegarze. Ograniczenie: blokada jest lokalną blokadą systemu plików (`open` z `O_EXCL`); repliki muszą współdzielić katalog `AGENT_ENV_HOME` na jednym hoście albo na systemie plików, który poprawnie obsługuje taką blokadę. Osobne hosty bez współdzielonego katalogu wymagają zewnętrznego magazynu stanu. Tokeny w logach są maskowane przez istniejące funkcje redakcji; endpoint `/token` zwraca świeży token tylko w odpowiedzi.
 
 **Wariant z tokenem:** utwórz token w konsoli (`POST /api/tokens`) i wyślij `Authorization: Bearer aenv_...`. Token z `mcp:call` daje dostęp do `/mcp`; na profilach `gateway`/`minimal` `mcp:call` + `mcp:write` pozwala na zapis bez podnoszenia zakresu; `admin` daje wszystkie uprawnienia. Token z tymi samymi zakresami ma ten sam dostęp niezależnie od tego, czy powstał przez OAuth, czy przez `POST /api/tokens`.
 

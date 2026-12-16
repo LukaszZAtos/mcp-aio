@@ -123,6 +123,8 @@ export interface Config {
   deployWranglerConfig?: string
   deployWranglerCommand: string
   deployPlanTtlMs: number
+  /** A6: how long deploy_status waits for the live site's /api/health. */
+  deployLiveTimeoutMs: number
   cloudflareApiBase: string
   cloudflareApiToken: string
   cloudflareAccountId: string
@@ -282,6 +284,7 @@ export const config: Config = {
   deployWranglerConfig: process.env.AGENT_ENV_WRANGLER_CONFIG?.trim() || undefined,
   deployWranglerCommand: process.env.AGENT_ENV_WRANGLER_CMD?.trim() || 'npx --no-install wrangler',
   deployPlanTtlMs: intEnv('AGENT_ENV_DEPLOY_PLAN_TTL_MS', 10 * 60_000),
+  deployLiveTimeoutMs: intEnv('AGENT_ENV_DEPLOY_LIVE_TIMEOUT_MS', 8_000),
   cloudflareApiBase: process.env.CLOUDFLARE_API_BASE?.trim() || 'https://api.cloudflare.com/client/v4',
   cloudflareApiToken: process.env.CLOUDFLARE_API_TOKEN?.trim() || '',
   cloudflareAccountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '',

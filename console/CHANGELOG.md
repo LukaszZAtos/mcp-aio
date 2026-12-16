@@ -12,6 +12,46 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.71 - 2026-12-16
+
+### OAuth state survives restarts and is shared by replicas
+
+Pending authorizations, authorization codes, operator sign-in sessions and
+rate-limit counters moved from process memory to `oauth-state.json` in
+`AGENT_ENV_HOME`, next to `oauth-clients.json`. Every change runs under one
+file lock, writes atomically with mode `0600`, prunes expired records on each
+read/write (pending 10 min, code 60 s, operator session 15 min matching the
+cookie, rate windows 5 or 15 min), caps each category (200 pending, 500 codes,
+200 sessions, 2000 rate buckets) and trims the serialized file under 1 MB by
+dropping the oldest entries first. Codes and session tokens are stored as
+SHA-256 hashes only, and codes are consumed inside the locked read-modify-write
+so two replicas cannot redeem the same code twice.
+
+The operator consent cookie now resolves through the persisted session table
+instead of the console's in-memory admin session. A process can die after
+sign-in and a new process on the same home finishes consent and token exchange;
+a code issued before the restart still works once on the new process. Two
+processes that share the same `AGENT_ENV_HOME` see the same consent request and
+session, and when both receive the same code at the same moment exactly one
+gets 200 and the other 400 `invalid_grant`. Tests in
+`console/tests/oauth-discovery.test.ts` drive real child processes: kill after
+login, kill after consent, and two replicas racing on one code, plus TTL
+cleanup, hashed storage, file mode and the 1 MB size cap with a deterministic
+clock.
+
+### Deterministic deploy_status tests without the network
+
+The R8D outputSchema check used the default `https://mcp.zielu.uk` deploy URL and
+a 5 s wall-clock race around every read-only tool call, so a slow live-site
+answer made `Operator console` fail on CI while passing locally. The schema
+suite now points `deploy_url` at a local stub `/api/health` server and removed
+the wall-clock race; it measures schema shape and error handling only. A
+separate deterministic subsection starts a local server that never answers and
+sets `AGENT_ENV_DEPLOY_LIVE_TIMEOUT_MS` (new config, default 8000 ms, clamped
+50-60000 ms) to 120 ms: `deploy_status` returns valid structured content with
+`live.reachable: false`, `needsDeploy: true` and the "did not answer" note in
+about 130 ms. No test in the suite contacts the internet or the real domain.
+
 ## 0.1.70 - 2026-12-16
 
 ### Skill promotion gate with run counts, confidence and cost (R10)

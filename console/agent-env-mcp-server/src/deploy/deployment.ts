@@ -700,18 +700,23 @@ export class DeploymentService {
     return result
   }
 
+  private get liveTimeoutMs(): number {
+    return Math.max(50, Math.min(60_000, Math.floor(this.config.deployLiveTimeoutMs || 8_000)))
+  }
+
   private async liveVersion(): Promise<DeployStatusResult['live']> {
     const url = this.deployUrl
+    const timeoutMs = this.liveTimeoutMs
     try {
       const response = await fetch(`${url}/api/health`, {
         headers: { Accept: 'application/json', 'User-Agent': 'agent-env-mcp-server' },
-        signal: AbortSignal.timeout(8_000),
+        signal: AbortSignal.timeout(timeoutMs),
       })
       if (response.status === 200) {
         const body = (await response.json()) as { version?: string }
         if (body.version) return { url, version: body.version, reachable: true, note: 'Version from /api/health.' }
       }
-      const page = await fetch(url, { signal: AbortSignal.timeout(8_000) })
+      const page = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
       const html = await page.text()
       const match = /"version"\s*:\s*"([0-9]+\.[0-9]+\.[0-9]+[^"]*)"/.exec(html) ?? /v([0-9]+\.[0-9]+\.[0-9]+)/.exec(html)
       return {

@@ -524,9 +524,9 @@ export async function createMcpAioApp(
       break
     }
     if (!token) return null
-    const caller = await authenticateTokenString(token)
-    if (!caller || !hasScope(caller, 'admin')) return null
-    return { label: caller.label, token }
+    // OAuth operator sessions live in oauth-state.json, not in this process's
+    // memory: a restarted process or another replica sees the same session.
+    return oauthService.sessionFromToken(token)
   }
   const oauthClientKey = (req: Request): string => req.ip ?? req.socket.remoteAddress ?? 'unknown'
   const oauthFormBody = (req: Request): Record<string, unknown> =>
@@ -564,12 +564,6 @@ export async function createMcpAioApp(
       }
       return null
     },
-    verifySession: async (token) => {
-      const caller = await authenticateTokenString(token)
-      if (!caller || !hasScope(caller, 'admin')) return null
-      return { label: caller.label, role: caller.role }
-    },
-    mintSession: () => mintMemorySession('admin', 'operator', ['admin']).token,
     issueToken: async ({ label, scopes }) => {
       const created = await stores.tokens.create({ label, role: 'agent', scopes })
       return { token: created.token, record: { expiresAt: created.record.expiresAt } }

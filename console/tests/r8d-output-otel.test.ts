@@ -29,7 +29,7 @@ import {
 import { SURFACE_OUTPUT_TOOLS, surfaceOutputSchemaFor } from '../agent-env-mcp-server/src/lib/tool-surface.js'
 import { markUntrustedResult } from '../agent-env-mcp-server/src/lib/untrusted.js'
 
-function testConfig(home: string): Config {
+function testConfig(home: string, deployUrl: string): Config {
   return {
     ...config,
     home,
@@ -96,6 +96,8 @@ function testConfig(home: string): Config {
     uiToken: '',
     authMaxFailures: 10,
     authLockMs: 5 * 60_000,
+    deployUrl,
+    deployHistoryFile: join(home, 'deployments.jsonl'),
   }
 }
 
@@ -135,6 +137,22 @@ async function main(): Promise<void> {
   const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
   const { Client } = await import('@modelcontextprotocol/client')
   const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+
+  // A local stand-in for the live site: deploy_status reads /api/health, so
+  // the schema check must never depend on the internet or the real domain.
+  const deployStub = createServer((req, res) => {
+    if (req.url === '/api/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: true, version: '0.1.0-test' }))
+      return
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json' })
+    res.end('{}')
+  })
+  await new Promise<void>((resolve) => deployStub.listen(0, '127.0.0.1', () => resolve()))
+  const deployStubAddress = deployStub.address()
+  assert.ok(deployStubAddress && typeof deployStubAddress === 'object')
+  const deployStubBase = `http://127.0.0.1:${deployStubAddress.port}`
 
   const otelBodies: Array<Record<string, any>> = []
   const otelServer = createServer((req, res) => {
@@ -178,7 +196,7 @@ async function main(): Promise<void> {
 
   try {
     // ---- 1. outputSchema coverage and validation for read-only tools. ----
-    const disabled = await openClient({ ...testConfig(home), otelEnabled: false })
+    const disabled = await openClient({ ...testConfig(home, deployStubBase), otelEnabled: false })
     try {
       const listed = await disabled.client.listTools()
       const tools = listed.tools as ListedTool[]
@@ -221,16 +239,12 @@ async function main(): Promise<void> {
       let successfulReadOnlyCalls = 0
       for (const tool of readOnly) {
         if (skipExternal.has(tool.name)) continue
-        const result = (await Promise.race([
-          disabled.client.callTool({
-            name: tool.name,
-            arguments: sampleRequiredArgs(tool.inputSchema),
-          }),
-          new Promise<never>((_, reject) => {
-            const timer = setTimeout(() => reject(new Error(`${tool.name} took too long in the schema check`)), 5_000)
-            timer.unref?.()
-          }),
-        ])) as {
+        // No wall-clock race here: every external dependency is a local stub,
+        // so the check measures schema shape, not network latency.
+        const result = (await disabled.client.callTool({
+          name: tool.name,
+          arguments: sampleRequiredArgs(tool.inputSchema),
+        })) as {
           isError?: boolean
           content?: Array<{ type?: string; text?: string }>
           structuredContent?: unknown
@@ -281,6 +295,53 @@ async function main(): Promise<void> {
       await disabled.close()
     }
 
+    // ---- 2b. A slow live-site answer times out deterministically. ----
+    {
+      const slowHome = join(home, 'slow-deploy')
+      await mkdir(slowHome, { recursive: true })
+      const slowSockets = new Set<import('node:net').Socket>()
+      const slowDeploy = createServer((req) => {
+        slowSockets.add(req.socket)
+        req.socket.on('close', () => slowSockets.delete(req.socket))
+        // Never answer: the client's own timeout must end the request.
+      })
+      await new Promise<void>((resolve) => slowDeploy.listen(0, '127.0.0.1', () => resolve()))
+      const slowAddress = slowDeploy.address()
+      assert.ok(slowAddress && typeof slowAddress === 'object')
+      const slowBase = `http://127.0.0.1:${slowAddress.port}`
+      const slow = await openClient({
+        ...testConfig(slowHome, slowBase),
+        otelEnabled: false,
+        deployLiveTimeoutMs: 120,
+      })
+      try {
+        const started = Date.now()
+        const result = await slow.client.callTool({ name: 'deploy_status', arguments: { limit: 5 } })
+        const elapsedMs = Date.now() - started
+        assert.equal(Boolean(result.isError), false, 'a slow live site is reported as data, not a tool error')
+        assert.ok(elapsedMs < 3_000, `deploy_status must stop at its timeout, took ${elapsedMs} ms`)
+        const structured = result.structuredContent as {
+          live?: { url?: string; version?: unknown; reachable?: boolean; note?: string }
+          needsDeploy?: boolean
+          note?: string
+        }
+        assert.ok(structured, 'deploy_status must return structuredContent on timeout')
+        assert.equal(structured.live?.reachable, false, 'a timed-out live site must be marked unreachable')
+        assert.equal(structured.live?.version, null)
+        assert.equal(structured.live?.url, slowBase)
+        assert.match(String(structured.live?.note ?? ''), /did not answer/i)
+        assert.equal(structured.needsDeploy, true)
+        assert.match(String(structured.note ?? ''), /live version is unknown/i)
+        const parsed = validatorFor('deploy_status').safeParse(structured)
+        assert.ok(parsed.success, `timeout result must validate: ${parsed.success ? '' : parsed.error.message}`)
+        console.log(`R8D deploy_status timeout handled locally in ${elapsedMs} ms`)
+      } finally {
+        await slow.close()
+        for (const socket of slowSockets) socket.destroy()
+        await new Promise<void>((resolve) => slowDeploy.close(() => resolve()))
+      }
+    }
+
     // ---- 3. OTel off: no OTLP request, TraceStore still records the call. ----
     assert.equal(otelBodies.length, 0, 'OTel disabled must make no OTLP request')
 
@@ -288,7 +349,7 @@ async function main(): Promise<void> {
     const enabledHome = join(home, 'otel-on')
     await mkdir(enabledHome, { recursive: true })
     const enabled = await openClient({
-      ...testConfig(enabledHome),
+      ...testConfig(enabledHome, deployStubBase),
       otelEnabled: true,
       otelEndpoint: otelBase,
       otelServiceName: 'mcp-aio-r8d-test',
@@ -332,6 +393,8 @@ async function main(): Promise<void> {
       await enabled.close()
     }
   } finally {
+    deployStub.closeAllConnections?.()
+    await new Promise<void>((resolve) => deployStub.close(() => resolve()))
     await new Promise<void>((resolve) => otelServer.close(() => resolve()))
     await rm(home, { recursive: true, force: true })
   }

@@ -13,6 +13,13 @@ import { MCP_SCOPES, type Scope } from '../../agent-env-mcp-server/src/store/tok
  * an operator consent page, and exchange a short-lived single-use code at
  * /token. Access tokens are ordinary TokenStore records (aenv_...), so the
  * same scope checks, revocation and console token list apply.
+ *
+ * Pending authorizations, authorization codes (stored hashed), operator
+ * sessions (stored hashed) and rate-limit counters live in
+ * AGENT_ENV_HOME/oauth-state.json. Every change runs under one file lock,
+ * is written atomically, is pruned by TTL, capped per category and kept under
+ * a byte limit, so a restart keeps an in-flight login and two replicas on the
+ * same directory see the same state and cannot redeem one code twice.
  */
 
 export interface OAuthClient {
@@ -53,9 +60,24 @@ interface AuthorizationCode {
   operator: string
 }
 
+interface PersistedSession {
+  label: string
+  role: string
+  expiresAt: number
+}
+
 interface RateBucket {
   count: number
   resetAt: number
+}
+
+interface OAuthState {
+  version: 1
+  updatedAt: string
+  pending: Record<string, PendingAuthorization>
+  codes: Record<string, AuthorizationCode>
+  sessions: Record<string, PersistedSession>
+  rateBuckets: Record<string, RateBucket>
 }
 
 export interface OAuthResult {
@@ -75,14 +97,20 @@ export interface OAuthServiceOptions {
   home: string
   maxClients: number
   verifyOperatorCredential: (credential: string) => Promise<{ label: string; role: string } | null>
-  verifySession: (token: string) => Promise<{ label: string; role: string } | null>
-  mintSession: () => string
   issueToken: (input: { label: string; scopes: Scope[] }) => Promise<{ token: string; record: { expiresAt: string | null } }>
   now?: () => number
 }
 
 const PENDING_TTL_MS = 10 * 60_000
 const CODE_TTL_MS = 60_000
+const SESSION_TTL_MS = 15 * 60_000
+/** Per-category caps; oldest entries are dropped when a cap is reached. */
+const MAX_PENDING = 200
+const MAX_CODES = 500
+const MAX_SESSIONS = 200
+const MAX_RATE_BUCKETS = 2_000
+/** Max serialized size of oauth-state.json; oldest entries are dropped first. */
+const MAX_STATE_BYTES = 1_000_000
 const PKCE_PATTERN = /^[A-Za-z0-9_-]{43,128}$/
 const STATE_PATTERN = /^[A-Za-z0-9._~-]{1,512}$/
 const RATE_WINDOWS = {
@@ -192,15 +220,116 @@ a{color:lightskyblue}
 </html>`
 }
 
+function emptyState(now: number): OAuthState {
+  return {
+    version: 1,
+    updatedAt: new Date(now).toISOString(),
+    pending: {},
+    codes: {},
+    sessions: {},
+    rateBuckets: {},
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function normalizeScopes(value: unknown): Scope[] | null {
+  if (!Array.isArray(value)) return null
+  const scopes: Scope[] = []
+  for (const item of value) {
+    if (typeof item !== 'string' || !isMcpScope(item)) return null
+    if (!scopes.includes(item)) scopes.push(item)
+  }
+  return scopes
+}
+
+function normalizePending(raw: unknown): PendingAuthorization | null {
+  if (!isRecord(raw)) return null
+  const scopes = normalizeScopes(raw.scopes)
+  if (
+    typeof raw.id !== 'string' ||
+    typeof raw.clientId !== 'string' ||
+    typeof raw.redirectUri !== 'string' ||
+    typeof raw.state !== 'string' ||
+    typeof raw.resource !== 'string' ||
+    typeof raw.codeChallenge !== 'string' ||
+    typeof raw.expiresAt !== 'number' ||
+    !Number.isFinite(raw.expiresAt) ||
+    scopes === null
+  ) {
+    return null
+  }
+  return {
+    id: raw.id,
+    clientId: raw.clientId,
+    redirectUri: raw.redirectUri,
+    scopes,
+    state: raw.state,
+    resource: raw.resource,
+    codeChallenge: raw.codeChallenge,
+    codeChallengeMethod: 'S256',
+    expiresAt: raw.expiresAt,
+    sessionHash: typeof raw.sessionHash === 'string' ? raw.sessionHash : null,
+  }
+}
+
+function normalizeCode(raw: unknown): AuthorizationCode | null {
+  if (!isRecord(raw)) return null
+  const scopes = normalizeScopes(raw.scopes)
+  if (
+    typeof raw.clientId !== 'string' ||
+    typeof raw.redirectUri !== 'string' ||
+    typeof raw.resource !== 'string' ||
+    typeof raw.codeChallenge !== 'string' ||
+    typeof raw.expiresAt !== 'number' ||
+    !Number.isFinite(raw.expiresAt) ||
+    typeof raw.operator !== 'string' ||
+    scopes === null
+  ) {
+    return null
+  }
+  return {
+    clientId: raw.clientId,
+    redirectUri: raw.redirectUri,
+    scopes,
+    resource: raw.resource,
+    codeChallenge: raw.codeChallenge,
+    expiresAt: raw.expiresAt,
+    operator: raw.operator,
+  }
+}
+
+function normalizeSession(raw: unknown): PersistedSession | null {
+  if (!isRecord(raw)) return null
+  if (typeof raw.label !== 'string' || typeof raw.role !== 'string') return null
+  if (typeof raw.expiresAt !== 'number' || !Number.isFinite(raw.expiresAt)) return null
+  return { label: raw.label, role: raw.role, expiresAt: raw.expiresAt }
+}
+
+function normalizeBucket(raw: unknown): RateBucket | null {
+  if (!isRecord(raw)) return null
+  if (typeof raw.count !== 'number' || typeof raw.resetAt !== 'number') return null
+  if (!Number.isFinite(raw.count) || !Number.isFinite(raw.resetAt)) return null
+  return { count: Math.max(0, Math.floor(raw.count)), resetAt: raw.resetAt }
+}
+
+function trimRecord<T>(record: Record<string, T>, max: number, expiresAt: (value: T) => number): void {
+  const entries = Object.entries(record)
+  if (entries.length <= max) return
+  entries.sort((a, b) => expiresAt(b[1]) - expiresAt(a[1]))
+  for (const [key] of entries.slice(max)) delete record[key]
+}
+
 export class OAuthService {
   private readonly clientsFile: string
+  private readonly stateFile: string
   private readonly lockDir: string
-  private readonly pending = new Map<string, PendingAuthorization>()
-  private readonly codes = new Map<string, AuthorizationCode>()
-  private readonly buckets = new Map<string, RateBucket>()
 
   constructor(private readonly options: OAuthServiceOptions) {
     this.clientsFile = join(options.home, 'oauth-clients.json')
+    this.stateFile = join(options.home, 'oauth-state.json')
     this.lockDir = join(dirname(this.clientsFile), '.locks')
   }
 
@@ -208,25 +337,122 @@ export class OAuthService {
     return nowMs(this.options)
   }
 
-  private allow(kind: keyof typeof RATE_WINDOWS, key: string): { allowed: boolean; retryAfterSec: number } {
-    const config = RATE_WINDOWS[kind]
+  private sanitizeState(state: OAuthState, now: number): void {
+    for (const [id, pending] of Object.entries(state.pending)) {
+      if (!pending || pending.expiresAt <= now) delete state.pending[id]
+    }
+    for (const [hash, code] of Object.entries(state.codes)) {
+      if (!code || code.expiresAt <= now) delete state.codes[hash]
+    }
+    for (const [hash, session] of Object.entries(state.sessions)) {
+      if (!session || session.expiresAt <= now) delete state.sessions[hash]
+    }
+    for (const [key, bucket] of Object.entries(state.rateBuckets)) {
+      if (!bucket || bucket.resetAt <= now) delete state.rateBuckets[key]
+    }
+    trimRecord(state.pending, MAX_PENDING, (value) => value.expiresAt)
+    trimRecord(state.codes, MAX_CODES, (value) => value.expiresAt)
+    trimRecord(state.sessions, MAX_SESSIONS, (value) => value.expiresAt)
+    trimRecord(state.rateBuckets, MAX_RATE_BUCKETS, (value) => value.resetAt)
+  }
+
+  private async readState(): Promise<OAuthState> {
+    const raw = await readTextFile(this.stateFile)
     const now = this.now()
-    const bucketKey = `${kind}:${key}`
-    const current = this.buckets.get(bucketKey)
-    if (!current || current.resetAt <= now) {
-      this.buckets.set(bucketKey, { count: 1, resetAt: now + config.windowMs })
-      if (this.buckets.size > 2_000) {
-        for (const [k, v] of this.buckets.entries()) {
-          if (v.resetAt <= now) this.buckets.delete(k)
+    const state = emptyState(now)
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as unknown
+        if (isRecord(parsed)) {
+          if (isRecord(parsed.pending)) {
+            for (const [id, item] of Object.entries(parsed.pending)) {
+              const pending = normalizePending(item)
+              if (pending && pending.id === id) state.pending[id] = pending
+            }
+          }
+          if (isRecord(parsed.codes)) {
+            for (const [hash, item] of Object.entries(parsed.codes)) {
+              const code = normalizeCode(item)
+              if (code) state.codes[hash] = code
+            }
+          }
+          if (isRecord(parsed.sessions)) {
+            for (const [hash, item] of Object.entries(parsed.sessions)) {
+              const session = normalizeSession(item)
+              if (session) state.sessions[hash] = session
+            }
+          }
+          if (isRecord(parsed.rateBuckets)) {
+            for (const [key, item] of Object.entries(parsed.rateBuckets)) {
+              const bucket = normalizeBucket(item)
+              if (bucket) state.rateBuckets[key] = bucket
+            }
+          }
         }
+      } catch {
+        // A corrupt state file behaves like an empty one; the next write repairs it.
+      }
+    }
+    this.sanitizeState(state, now)
+    return state
+  }
+
+  private serializeState(state: OAuthState, now: number): string {
+    state.updatedAt = new Date(now).toISOString()
+    let text = JSON.stringify(state)
+    if (Buffer.byteLength(text, 'utf8') <= MAX_STATE_BYTES) return text
+    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets'; key: string; age: number }
+    const candidates: Drop[] = []
+    for (const [key, value] of Object.entries(state.pending)) candidates.push({ category: 'pending', key, age: value.expiresAt })
+    for (const [key, value] of Object.entries(state.codes)) candidates.push({ category: 'codes', key, age: value.expiresAt })
+    for (const [key, value] of Object.entries(state.sessions)) candidates.push({ category: 'sessions', key, age: value.expiresAt })
+    for (const [key, value] of Object.entries(state.rateBuckets)) candidates.push({ category: 'rateBuckets', key, age: value.resetAt })
+    candidates.sort((a, b) => a.age - b.age)
+    let index = 0
+    while (Buffer.byteLength(text, 'utf8') > MAX_STATE_BYTES && index < candidates.length) {
+      const chunk = Math.max(1, Math.ceil((candidates.length - index) / 5))
+      for (const drop of candidates.slice(index, index + chunk)) delete state[drop.category][drop.key]
+      index += chunk
+      text = JSON.stringify(state)
+    }
+    return text
+  }
+
+  private async writeState(state: OAuthState, now: number): Promise<void> {
+    await ensureDir(dirname(this.stateFile))
+    const text = this.serializeState(state, now)
+    await writeFileAtomic(this.stateFile, `${text}\n`, { mode: 0o600 })
+  }
+
+  /** Read, mutate and atomically write the shared OAuth state under one file lock. */
+  private async withState<T>(fn: (state: OAuthState, now: number) => Promise<T> | T): Promise<T> {
+    return withLock(this.lockDir, 'oauth-state', async () => {
+      const now = this.now()
+      const state = await this.readState()
+      const result = await fn(state, now)
+      this.sanitizeState(state, now)
+      await this.writeState(state, now)
+      return result
+    })
+  }
+
+  private async allow(kind: keyof typeof RATE_WINDOWS, key: string): Promise<{ allowed: boolean; retryAfterSec: number }> {
+    const config = RATE_WINDOWS[kind]
+    const windowMs = config.windowMs
+    const limit = config.limit
+    return this.withState((state, now) => {
+      const bucketKey = `${kind}:${key}`
+      const current = state.rateBuckets[bucketKey]
+      if (!current || current.resetAt <= now) {
+        state.rateBuckets[bucketKey] = { count: 1, resetAt: now + windowMs }
+        return { allowed: true, retryAfterSec: 0 }
+      }
+      current.count += 1
+      if (current.count > limit) {
+        return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((current.resetAt - now) / 1000)) }
       }
       return { allowed: true, retryAfterSec: 0 }
-    }
-    current.count += 1
-    if (current.count > config.limit) {
-      return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((current.resetAt - now) / 1000)) }
-    }
-    return { allowed: true, retryAfterSec: 0 }
+    })
   }
 
   private rateLimited(retryAfterSec: number): OAuthResult {
@@ -234,16 +460,6 @@ export class OAuthService {
       status: 429,
       headers: { 'Retry-After': String(retryAfterSec), 'Cache-Control': 'no-store' },
       json: { error: 'rate_limited', error_description: 'Too many OAuth requests. Wait and try again.' },
-    }
-  }
-
-  private pruneMemory(): void {
-    const now = this.now()
-    for (const [id, pending] of this.pending.entries()) {
-      if (pending.expiresAt <= now) this.pending.delete(id)
-    }
-    for (const [code, value] of this.codes.entries()) {
-      if (value.expiresAt <= now) this.codes.delete(code)
     }
   }
 
@@ -278,6 +494,16 @@ export class OAuthService {
     }
   }
 
+  /** Resolve the persisted operator session cookie token for the OAuth pages. */
+  async sessionFromToken(token: string): Promise<OAuthSession | null> {
+    const trimmed = token.trim()
+    if (!trimmed) return null
+    const state = await this.readState()
+    const record = state.sessions[sha256(trimmed)]
+    if (!record || record.expiresAt <= this.now()) return null
+    return { label: record.label, token: trimmed }
+  }
+
   private async loadClients(): Promise<OAuthClient[]> {
     const raw = await readTextFile(this.clientsFile)
     if (!raw) return []
@@ -308,7 +534,7 @@ export class OAuthService {
 
   private async saveClients(clients: OAuthClient[]): Promise<void> {
     await ensureDir(dirname(this.clientsFile))
-    await writeFileAtomic(this.clientsFile, `${JSON.stringify({ version: 1, clients }, null, 2)}\n`)
+    await writeFileAtomic(this.clientsFile, `${JSON.stringify({ version: 1, clients }, null, 2)}\n`, { mode: 0o600 })
   }
 
   private async findClient(clientId: string): Promise<OAuthClient | null> {
@@ -318,7 +544,7 @@ export class OAuthService {
   }
 
   async registerClient(input: unknown, clientKey: string): Promise<OAuthResult> {
-    const rate = this.allow('register', clientKey)
+    const rate = await this.allow('register', clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
       return { status: 400, json: { error: 'invalid_client_metadata', error_description: 'The body must be a JSON object.' } }
@@ -356,19 +582,14 @@ export class OAuthService {
     if (!Array.isArray(responseTypes) || responseTypes.length !== 1 || responseTypes[0] !== 'code') {
       return { status: 400, json: { error: 'invalid_client_metadata', error_description: 'Only response_type code is supported.' } }
     }
-    if (
-      body.token_endpoint_auth_method !== undefined &&
-      body.token_endpoint_auth_method !== 'none'
-    ) {
+    if (body.token_endpoint_auth_method !== undefined && body.token_endpoint_auth_method !== 'none') {
       return {
         status: 400,
         json: { error: 'invalid_client_metadata', error_description: 'Only public clients with token_endpoint_auth_method none are supported.' },
       }
     }
     const clientName =
-      typeof body.client_name === 'string' && body.client_name.trim()
-        ? body.client_name.trim().slice(0, 80)
-        : 'MCP client'
+      typeof body.client_name === 'string' && body.client_name.trim() ? body.client_name.trim().slice(0, 80) : 'MCP client'
 
     await ensureDir(dirname(this.clientsFile))
     return withLock<OAuthResult>(this.lockDir, 'oauth-clients', async (): Promise<OAuthResult> => {
@@ -376,7 +597,7 @@ export class OAuthService {
       if (clients.length >= this.options.maxClients) {
         return {
           status: 429,
-          headers: { 'Retry-After': '3600' },
+          headers: { 'Cache-Control': 'no-store', 'Retry-After': '3600' },
           json: {
             error: 'too_many_clients',
             error_description: `The client limit (${this.options.maxClients}) is reached. Ask the operator to revoke unused clients or raise the limit.`,
@@ -470,9 +691,8 @@ ${adminWarning}
     clientKey: string
     session: OAuthSession | null
   }): Promise<OAuthResult> {
-    const rate = this.allow('authorize', input.clientKey)
+    const rate = await this.allow('authorize', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
-    this.pruneMemory()
     const base = stripTrailingSlash(input.baseUrl)
     const get = (name: string): string | null => {
       const value = input.query[name]
@@ -526,27 +746,36 @@ ${adminWarning}
       })
     }
     const resource = `${base}/mcp`
-    const pending: PendingAuthorization = {
-      id: `req_${randomBytes(18).toString('base64url')}`,
-      clientId: client.client_id,
-      redirectUri,
-      scopes,
-      state,
-      resource,
-      codeChallenge,
-      codeChallengeMethod: 'S256',
-      expiresAt: this.now() + PENDING_TTL_MS,
-      sessionHash: input.session ? sha256(input.session.token) : null,
-    }
-    this.pending.set(pending.id, pending)
-    if (input.session && pending.sessionHash === sha256(input.session.token)) {
+    let signedIn = false
+    const pending = await this.withState((current, now) => {
+      const sessionHash = input.session ? sha256(input.session.token) : null
+      const sessionRecord = sessionHash ? current.sessions[sessionHash] : undefined
+      const sessionValid = Boolean(sessionHash && sessionRecord && sessionRecord.expiresAt > now)
+      let id = `req_${randomBytes(18).toString('base64url')}`
+      while (current.pending[id]) id = `req_${randomBytes(18).toString('base64url')}`
+      const created: PendingAuthorization = {
+        id,
+        clientId: client.client_id,
+        redirectUri,
+        scopes,
+        state,
+        resource,
+        codeChallenge,
+        codeChallengeMethod: 'S256',
+        expiresAt: now + PENDING_TTL_MS,
+        sessionHash: sessionValid ? sessionHash : null,
+      }
+      current.pending[created.id] = created
+      signedIn = sessionValid
+      return created
+    })
+    if (input.session && signedIn) {
       return {
         status: 200,
         headers: { 'Cache-Control': 'no-store' },
         html: this.renderConsentPage(pending, client, input.session),
       }
     }
-    pending.sessionHash = null
     return {
       status: 200,
       headers: { 'Cache-Control': 'no-store' },
@@ -555,11 +784,11 @@ ${adminWarning}
   }
 
   async login(input: { body: Record<string, unknown>; clientKey: string; baseUrl?: string }): Promise<OAuthResult> {
-    const rate = this.allow('login', input.clientKey)
+    const rate = await this.allow('login', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
-    this.pruneMemory()
     const requestId = typeof input.body.request_id === 'string' ? input.body.request_id : ''
-    const pending = this.pending.get(requestId)
+    const snapshot = await this.readState()
+    const pending = snapshot.pending[requestId]
     if (!pending) {
       return this.errorPage('OAuth request expired', 'Start the connection again from the client.', 400)
     }
@@ -574,9 +803,19 @@ ${adminWarning}
         html: this.renderLoginPage(pending, client, 'Incorrect operator passcode or admin token.'),
       }
     }
-    const sessionToken = this.options.mintSession()
-    const session: OAuthSession = { label: operator.label || 'operator', token: sessionToken }
-    pending.sessionHash = sha256(sessionToken)
+    const sessionToken = `sess_${randomBytes(24).toString('hex')}`
+    const sessionHash = sha256(sessionToken)
+    const label = operator.label || 'operator'
+    const stored = await this.withState((state, now) => {
+      const current = state.pending[requestId]
+      if (!current || current.expiresAt <= now) return false
+      current.sessionHash = sessionHash
+      state.sessions[sessionHash] = { label, role: operator.role || 'admin', expiresAt: now + SESSION_TTL_MS }
+      return true
+    })
+    if (!stored) {
+      return this.errorPage('OAuth request expired', 'Start the connection again from the client.', 400)
+    }
     const secure = input.baseUrl?.startsWith('https://') ? '; Secure' : ''
     return {
       status: 303,
@@ -584,17 +823,19 @@ ${adminWarning}
         'Cache-Control': 'no-store',
         'Set-Cookie': `mcp_aio_oauth_session=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=900${secure}`,
       },
-      location: `/oauth/consent?id=${encodeURIComponent(pending.id)}`,
+      location: `/oauth/consent?id=${encodeURIComponent(requestId)}`,
     }
   }
 
   async consentPage(input: { requestId: string; session: OAuthSession | null; clientKey: string }): Promise<OAuthResult> {
-    const rate = this.allow('consent', input.clientKey)
+    const rate = await this.allow('consent', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
-    this.pruneMemory()
-    const pending = this.pending.get(input.requestId)
+    const state = await this.readState()
+    const pending = state.pending[input.requestId]
     if (!pending) return this.errorPage('OAuth request expired', 'Start the connection again from the client.', 410)
-    if (!input.session || !pending.sessionHash || !safeEqual(sha256(input.session.token), pending.sessionHash)) {
+    const sessionHash = input.session ? sha256(input.session.token) : ''
+    const sessionRecord = sessionHash ? state.sessions[sessionHash] : undefined
+    if (!input.session || !pending.sessionHash || !safeEqual(sessionHash, pending.sessionHash) || !sessionRecord) {
       return this.errorPage('Operator sign-in required', 'Sign in from the OAuth authorization page to continue.', 401)
     }
     const client = await this.findClient(pending.clientId)
@@ -602,25 +843,30 @@ ${adminWarning}
     return {
       status: 200,
       headers: { 'Cache-Control': 'no-store' },
-      html: this.renderConsentPage(pending, client, input.session),
+      html: this.renderConsentPage(pending, client, { label: sessionRecord.label, token: input.session.token }),
     }
   }
 
   async decideConsent(input: { body: Record<string, unknown>; session: OAuthSession | null; clientKey: string }): Promise<OAuthResult> {
-    const rate = this.allow('consent', input.clientKey)
+    const rate = await this.allow('consent', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
-    this.pruneMemory()
     const requestId = typeof input.body.request_id === 'string' ? input.body.request_id : ''
-    const pending = this.pending.get(requestId)
+    const snapshot = await this.readState()
+    const pending = snapshot.pending[requestId]
     if (!pending) return this.errorPage('OAuth request expired', 'Start the connection again from the client.', 400)
-    if (!input.session || !pending.sessionHash || !safeEqual(sha256(input.session.token), pending.sessionHash)) {
+    const sessionHash = input.session ? sha256(input.session.token) : ''
+    const sessionRecord = sessionHash ? snapshot.sessions[sessionHash] : undefined
+    if (!input.session || !pending.sessionHash || !safeEqual(sessionHash, pending.sessionHash) || !sessionRecord) {
       return this.errorPage('Operator sign-in required', 'Sign in from the OAuth authorization page to continue.', 401)
     }
     const decision = input.body.decision
     const client = await this.findClient(pending.clientId)
     if (!client) return this.errorPage('Unknown client', 'The registered client no longer exists.', 400)
     if (decision === 'deny') {
-      this.pending.delete(requestId)
+      await this.withState((state) => {
+        const current = state.pending[requestId]
+        if (current && current.sessionHash && safeEqual(sessionHash, current.sessionHash)) delete state.pending[requestId]
+      })
       return this.redirectWith(pending.redirectUri, { error: 'access_denied', error_description: 'The operator denied this request.', state: pending.state })
     }
     if (decision !== 'approve') {
@@ -630,27 +876,35 @@ ${adminWarning}
       return {
         status: 400,
         headers: { 'Cache-Control': 'no-store' },
-        html: this.renderConsentPage(pending, client, input.session, 'The admin scope needs the explicit confirmation checkbox.'),
+        html: this.renderConsentPage(pending, client, { label: sessionRecord.label, token: input.session.token }, 'The admin scope needs the explicit confirmation checkbox.'),
       }
     }
     const code = `code_${randomBytes(24).toString('base64url')}`
-    this.codes.set(code, {
-      clientId: pending.clientId,
-      redirectUri: pending.redirectUri,
-      scopes: pending.scopes,
-      resource: pending.resource,
-      codeChallenge: pending.codeChallenge,
-      expiresAt: this.now() + CODE_TTL_MS,
-      operator: input.session.label,
+    const codeHash = sha256(code)
+    const issuedCode = await this.withState((state, now) => {
+      const current = state.pending[requestId]
+      if (!current || !current.sessionHash || !safeEqual(sessionHash, current.sessionHash)) return false
+      state.codes[codeHash] = {
+        clientId: current.clientId,
+        redirectUri: current.redirectUri,
+        scopes: current.scopes,
+        resource: current.resource,
+        codeChallenge: current.codeChallenge,
+        expiresAt: now + CODE_TTL_MS,
+        operator: sessionRecord.label,
+      }
+      delete state.pending[requestId]
+      return true
     })
-    this.pending.delete(requestId)
+    if (!issuedCode) {
+      return this.errorPage('OAuth request expired', 'Start the connection again from the client.', 400)
+    }
     return this.redirectWith(pending.redirectUri, { code, state: pending.state })
   }
 
   async exchangeToken(input: { body: Record<string, unknown>; clientKey: string }): Promise<OAuthResult> {
-    const rate = this.allow('token', input.clientKey)
+    const rate = await this.allow('token', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
-    this.pruneMemory()
     const noStore = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
     const invalid = (error: string, description: string, status = 400): OAuthResult => ({
       status,
@@ -665,26 +919,37 @@ ${adminWarning}
     const clientId = typeof input.body.client_id === 'string' ? input.body.client_id : ''
     const redirectUri = typeof input.body.redirect_uri === 'string' ? input.body.redirect_uri : ''
     const verifier = typeof input.body.code_verifier === 'string' ? input.body.code_verifier : ''
-    const code = this.codes.get(codeText)
-    if (!code || code.expiresAt <= this.now()) {
-      if (codeText) this.codes.delete(codeText)
-      return invalid('invalid_grant', 'The authorization code is invalid, expired or already used.')
-    }
     const client = await this.findClient(clientId)
-    if (!client || code.clientId !== clientId || !client.redirect_uris.includes(redirectUri) || code.redirectUri !== redirectUri) {
-      // A code is bound to its client and exact redirect URI; do not reveal which check failed.
+    if (!client) {
       return invalid('invalid_grant', 'The authorization code is invalid, expired or already used.')
     }
-    if (input.body.resource !== undefined && input.body.resource !== code.resource) {
-      return invalid('invalid_target', `The resource must be ${code.resource}.`)
-    }
-    // Consume the code before verifying PKCE so a wrong verifier cannot be retried on the same code.
-    this.codes.delete(codeText)
-    if (!PKCE_PATTERN.test(verifier) || !safeEqual(base64UrlSha256(verifier), code.codeChallenge)) {
+    const codeHash = codeText ? sha256(codeText) : ''
+    const consumed = await this.withState((state, now):
+      | { ok: false; error: string; description: string }
+      | { ok: true; code: AuthorizationCode } => {
+      const code = codeHash ? state.codes[codeHash] : undefined
+      if (!code || code.expiresAt <= now) {
+        if (codeHash) delete state.codes[codeHash]
+        return { ok: false, error: 'invalid_grant', description: 'The authorization code is invalid, expired or already used.' }
+      }
+      if (code.clientId !== clientId || !client.redirect_uris.includes(redirectUri) || code.redirectUri !== redirectUri) {
+        // A code is bound to its client and exact redirect URI; do not reveal which check failed.
+        return { ok: false, error: 'invalid_grant', description: 'The authorization code is invalid, expired or already used.' }
+      }
+      if (input.body.resource !== undefined && input.body.resource !== code.resource) {
+        return { ok: false, error: 'invalid_target', description: `The resource must be ${code.resource}.` }
+      }
+      // Consume the code under the shared lock before verifying PKCE: a wrong
+      // verifier cannot retry it, and two replicas cannot both redeem it.
+      delete state.codes[codeHash]
+      return { ok: true, code }
+    })
+    if (!consumed.ok) return invalid(consumed.error, consumed.description)
+    if (!PKCE_PATTERN.test(verifier) || !safeEqual(base64UrlSha256(verifier), consumed.code.codeChallenge)) {
       return invalid('invalid_grant', 'PKCE verification failed.')
     }
     const label = `oauth:${client.client_name}`.slice(0, 80)
-    const issued = await this.options.issueToken({ label, scopes: code.scopes })
+    const issued = await this.options.issueToken({ label, scopes: consumed.code.scopes })
     const expiresIn = issued.record.expiresAt
       ? Math.max(0, Math.floor((Date.parse(issued.record.expiresAt) - this.now()) / 1000))
       : undefined
@@ -694,7 +959,7 @@ ${adminWarning}
       json: {
         access_token: issued.token,
         token_type: 'Bearer',
-        scope: code.scopes.join(' '),
+        scope: consumed.code.scopes.join(' '),
         ...(expiresIn !== undefined ? { expires_in: expiresIn } : {}),
       },
     }

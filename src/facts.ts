@@ -6,7 +6,7 @@
   the registry moves past the page, the check fails instead of the copy drifting.
 */
 export const FACTS = {
-  version: '0.1.70',
+  version: '0.1.71',
   tools: 369,
   groups: 50,
   suites: 87,

@@ -10,8 +10,9 @@
  *   npx tsx tests/oauth-discovery.test.ts
  */
 import assert from 'node:assert/strict'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -573,4 +574,419 @@ async function main(): Promise<void> {
   }
 }
 
+type ChildReplica = {
+  base: string
+  child: ChildProcess
+  kill: () => Promise<void>
+}
+
+async function startReplica(home: string, workspace: string, label: string): Promise<ChildReplica> {
+  const child = spawn(process.execPath, ['--import', 'tsx', 'tests/oauth-replica-child.ts'], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      AGENT_ENV_HOME: home,
+      AGENT_ENV_WORKSPACE_DIR: workspace,
+      AGENT_ENV_OAUTH_MAX_CLIENTS: '10',
+      AGENT_ENV_UI_TOKEN: '',
+      NODE_ENV: 'test',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let output = ''
+  let errors = ''
+  const port = await new Promise<number>((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error(`${label} did not start: ${errors || output}`)), 25_000)
+    child.stdout?.on('data', (chunk: Buffer) => {
+      output += chunk.toString('utf8')
+      const match = /OAUTH_CHILD_READY (\d+)/.exec(output)
+      if (match) {
+        clearTimeout(timeout)
+        resolve(Number(match[1]))
+      }
+    })
+    child.stderr?.on('data', (chunk: Buffer) => {
+      errors += chunk.toString('utf8')
+    })
+    child.once('exit', (code, signal) => {
+      if (!/OAUTH_CHILD_READY/.test(output)) {
+        clearTimeout(timeout)
+        reject(new Error(`${label} exited before ready (${code ?? signal}): ${errors || output}`))
+      }
+    })
+  })
+  return {
+    base: `http://127.0.0.1:${port}`,
+    child,
+    kill: async () => {
+      if (child.exitCode !== null || child.signalCode !== null) return
+      const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+      child.kill('SIGKILL')
+      await exited
+    },
+  }
+}
+
+async function registerOn(base: string, name: string, redirectUris: string[]) {
+  const res = await fetch(`${base}/oauth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_name: name, redirect_uris: redirectUris }),
+  })
+  assert.equal(res.status, 201, `registration failed: ${await res.clone().text()}`)
+  return (await res.json()) as { client_id: string }
+}
+
+async function claimOn(base: string, passcode: string): Promise<string> {
+  const res = await fetch(`${base}/api/auth/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ passcode }),
+  })
+  assert.equal(res.status, 201, `claim failed: ${await res.clone().text()}`)
+  return ((await res.json()) as { sessionToken: string }).sessionToken
+}
+
+async function startAuthorize(base: string, params: Record<string, string>, cookie?: string) {
+  const url = new URL(`${base}/authorize`)
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
+  return fetch(url, { redirect: 'manual', headers: cookie ? { Cookie: cookie } : undefined })
+}
+
+async function runPersistenceSuite(): Promise<void> {
+  const root = join('/tmp', `oauth-persist-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(root, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const redirectUri = 'https://persist.example/callback'
+  try {
+    // ---- Restart: the process dies after login, then again after consent. ----
+    const restartHome = join(root, 'restart-home')
+    await mkdir(restartHome, { recursive: true })
+    const passcode = 'restart-flow-password'
+    const pkce = makePkce()
+    let replica = await startReplica(restartHome, workspace, 'restart-A')
+    let clientId = ''
+    let cookie = ''
+    let consentLocation = ''
+    try {
+      const client = await registerOn(replica.base, 'Restart Client', [redirectUri])
+      clientId = client.client_id
+      await claimOn(replica.base, passcode)
+      const auth = await startAuthorize(replica.base, {
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        scope: 'mcp:call',
+        state: 'state-restart-1',
+        code_challenge: pkce.challenge,
+        code_challenge_method: 'S256',
+        resource: `${replica.base}/mcp`,
+      })
+      assert.equal(auth.status, 200)
+      const authHtml = await auth.text()
+      const login = await fetch(`${replica.base}/oauth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ request_id: extractRequestId(authHtml), passcode }).toString(),
+        redirect: 'manual',
+      })
+      assert.equal(login.status, 303)
+      cookie = cookieFrom(login)
+      consentLocation = login.headers.get('location') ?? ''
+      assert.match(consentLocation, /^\/oauth\/consent\?id=/)
+      const stateAfterLogin = JSON.parse(await readFile(join(restartHome, 'oauth-state.json'), 'utf8')) as {
+        pending: Record<string, unknown>
+        sessions: Record<string, unknown>
+      }
+      assert.equal(Object.keys(stateAfterLogin.pending).length, 1, 'pending request must be on disk after login')
+      assert.equal(Object.keys(stateAfterLogin.sessions).length, 1, 'operator session must be on disk after login')
+      assert.ok(!JSON.stringify(stateAfterLogin).includes(cookie.split('=')[1]!), 'raw session token must not be stored')
+    } finally {
+      await replica.kill()
+    }
+
+    replica = await startReplica(restartHome, workspace, 'restart-B')
+    let code = ''
+    try {
+      const consent = await fetch(`${replica.base}${consentLocation}`, { headers: { Cookie: cookie } })
+      assert.equal(consent.status, 200, `consent page after restart failed: ${await consent.clone().text()}`)
+      const consentHtml = await consent.text()
+      assert.match(consentHtml, /Signed in as/)
+      assert.match(consentHtml, /Restart Client/)
+      const approve = await fetch(`${replica.base}/oauth/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
+        body: new URLSearchParams({ request_id: extractRequestId(consentHtml), decision: 'approve' }).toString(),
+        redirect: 'manual',
+      })
+      const callback = oauthRedirectUrl(approve)
+      assert.equal(callback.searchParams.get('state'), 'state-restart-1')
+      code = callback.searchParams.get('code') ?? ''
+      assert.ok(code, 'approval on the new process must issue a code')
+      const stateAfterApprove = JSON.parse(await readFile(join(restartHome, 'oauth-state.json'), 'utf8')) as {
+        pending: Record<string, unknown>
+        codes: Record<string, unknown>
+      }
+      assert.equal(Object.keys(stateAfterApprove.pending).length, 0, 'pending request is removed after approval')
+      assert.equal(Object.keys(stateAfterApprove.codes).length, 1, 'authorization code is stored on disk')
+      assert.ok(!JSON.stringify(stateAfterApprove).includes(code), 'authorization code must be stored hashed, not in clear text')
+    } finally {
+      await replica.kill()
+    }
+
+    replica = await startReplica(restartHome, workspace, 'restart-C')
+    try {
+      const tokenRes = await exchange(replica.base, {
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+        client_id: clientId,
+        code_verifier: pkce.verifier,
+      })
+      assert.equal(tokenRes.status, 200, `token exchange after restart failed: ${await tokenRes.clone().text()}`)
+      const tokenBody = (await tokenRes.json()) as { access_token?: string }
+      assert.match(String(tokenBody.access_token), /^aenv_/)
+      const list = await rpcToolsList(replica.base, String(tokenBody.access_token))
+      assert.equal(list.status, 200, 'the token issued after restart must open /mcp')
+      const stateAfterToken = JSON.parse(await readFile(join(restartHome, 'oauth-state.json'), 'utf8')) as {
+        codes: Record<string, unknown>
+      }
+      assert.equal(Object.keys(stateAfterToken.codes).length, 0, 'the code is consumed on disk after exchange')
+    } finally {
+      await replica.kill()
+    }
+
+    // ---- Two replicas on the same AGENT_ENV_HOME: shared consent and one code use. ----
+    const replicaHome = join(root, 'replica-home')
+    await mkdir(replicaHome, { recursive: true })
+    const replicaA = await startReplica(replicaHome, workspace, 'replica-A')
+    const replicaB = await startReplica(replicaHome, workspace, 'replica-B')
+    try {
+      const client = await registerOn(replicaA.base, 'Replica Client', [redirectUri])
+      const passcode2 = 'replica-flow-password'
+      await claimOn(replicaA.base, passcode2)
+      const pkce2 = makePkce()
+      const auth = await startAuthorize(replicaA.base, {
+        response_type: 'code',
+        client_id: client.client_id,
+        redirect_uri: redirectUri,
+        scope: 'mcp:call',
+        state: 'state-replica-1',
+        code_challenge: pkce2.challenge,
+        code_challenge_method: 'S256',
+        resource: `${replicaA.base}/mcp`,
+      })
+      assert.equal(auth.status, 200)
+      const login = await fetch(`${replicaA.base}/oauth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ request_id: extractRequestId(await auth.text()), passcode: passcode2 }).toString(),
+        redirect: 'manual',
+      })
+      assert.equal(login.status, 303)
+      const cookie2 = cookieFrom(login)
+      const consentLocation2 = login.headers.get('location') ?? ''
+      // Consent on replica B must see the pending request and session created by A.
+      const consentPageB = await fetch(`${replicaB.base}${consentLocation2}`, { headers: { Cookie: cookie2 } })
+      assert.equal(consentPageB.status, 200, `replica B did not see the pending consent: ${await consentPageB.clone().text()}`)
+      const consentHtmlB = await consentPageB.text()
+      assert.match(consentHtmlB, /Replica Client/)
+      const approveB = await fetch(`${replicaB.base}/oauth/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie2 },
+        body: new URLSearchParams({ request_id: extractRequestId(consentHtmlB), decision: 'approve' }).toString(),
+        redirect: 'manual',
+      })
+      const code2 = oauthRedirectUrl(approveB).searchParams.get('code') ?? ''
+      assert.ok(code2, 'replica B must issue a code')
+      // Same code, same instant, two replicas: exactly one succeeds.
+      const body = {
+        grant_type: 'authorization_code',
+        code: code2,
+        redirect_uri: redirectUri,
+        client_id: client.client_id,
+        code_verifier: pkce2.verifier,
+      }
+      const [first, second] = await Promise.all([exchange(replicaA.base, body), exchange(replicaB.base, body)])
+      const statuses = [first.status, second.status].sort((a, b) => a - b)
+      assert.deepEqual(statuses, [200, 400], `two replicas must redeem a code only once, got ${statuses.join(',')}`)
+      const failed = first.status === 400 ? first : second
+      const succeeded = first.status === 200 ? first : second
+      assert.equal(((await failed.json()) as { error?: string }).error, 'invalid_grant')
+      const tokenBody = (await succeeded.json()) as { access_token?: string }
+      assert.match(String(tokenBody.access_token), /^aenv_/)
+      const list = await rpcToolsList(replicaA.base, String(tokenBody.access_token))
+      assert.equal(list.status, 200, 'the single issued token must open /mcp from either replica')
+      const state = JSON.parse(await readFile(join(replicaHome, 'oauth-state.json'), 'utf8')) as {
+        codes: Record<string, unknown>
+      }
+      assert.equal(Object.keys(state.codes).length, 0, 'the shared code is gone after the race')
+    } finally {
+      await Promise.all([replicaA.kill(), replicaB.kill()])
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+async function runStateLimitsSuite(): Promise<void> {
+  const { OAuthService } = await import('../src/server/oauth.js')
+  const home = join('/tmp', `oauth-state-limits-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(home, { recursive: true })
+  const stateFile = join(home, 'oauth-state.json')
+  let clock = 10_000_000
+  const service = new OAuthService({
+    home,
+    maxClients: 5,
+    verifyOperatorCredential: async (credential) => (credential === 'pw' ? { label: 'operator', role: 'admin' } : null),
+    issueToken: async () => ({ token: 'aenv_test', record: { expiresAt: null } }),
+    now: () => clock,
+  })
+  try {
+    const clientRes = await service.registerClient(
+      { client_name: 'Limits Client', redirect_uris: ['https://limits.example/cb'] },
+      '10.0.0.1',
+    )
+    assert.equal(clientRes.status, 201)
+    const clientId = String((clientRes.json as { client_id: string }).client_id)
+    const pkce = makePkce()
+    const query = {
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: 'https://limits.example/cb',
+      scope: 'mcp:call',
+      state: 'state-limits-1',
+      code_challenge: pkce.challenge,
+      code_challenge_method: 'S256',
+      resource: 'https://mcp.example/mcp',
+    }
+    const begin = await service.beginAuthorization({ query, baseUrl: 'https://mcp.example', clientKey: '10.0.0.1', session: null })
+    assert.equal(begin.status, 200)
+    const requestId = extractRequestId(begin.html ?? '')
+    const login = await service.login({
+      body: { request_id: requestId, passcode: 'pw' },
+      clientKey: '10.0.0.1',
+      baseUrl: 'https://mcp.example',
+    })
+    assert.equal(login.status, 303)
+    const setCookie = login.headers?.['Set-Cookie'] ?? ''
+    const sessionToken = /mcp_aio_oauth_session=([^;]+)/.exec(setCookie)?.[1] ?? ''
+    assert.ok(sessionToken)
+    const session = await service.sessionFromToken(sessionToken)
+    assert.ok(session, 'the persisted session must resolve')
+    const persisted = await readFile(stateFile, 'utf8')
+    assert.ok(!persisted.includes(sessionToken), 'raw session token must not be on disk')
+    assert.match(persisted, new RegExp(createHash('sha256').update(sessionToken).digest('hex')))
+    assert.equal((await stat(stateFile)).mode & 0o777, 0o600, 'oauth-state.json must be private')
+
+    // Pending request TTL: 10 minutes; session TTL: 15 minutes.
+    const consentLocationMatch = /^\/oauth\/consent\?id=(.+)$/.exec(login.location ?? '')
+    assert.ok(consentLocationMatch, 'login must redirect to consent')
+    const consentId = decodeURIComponent(consentLocationMatch[1]!)
+    clock += 10 * 60_000 + 1
+    const expired = await service.consentPage({ requestId: consentId, session, clientKey: '10.0.0.1' })
+    assert.equal(expired.status, 410, 'an expired pending request must be rejected')
+    assert.ok(await service.sessionFromToken(sessionToken), 'the 15 minute session is still valid at 10 minutes')
+    // Any next request writes the cleaned state.
+    await service.registerClient(null, '10.0.0.2')
+    let state = JSON.parse(await readFile(stateFile, 'utf8')) as {
+      pending: Record<string, unknown>
+      sessions: Record<string, unknown>
+    }
+    assert.equal(Object.keys(state.pending).length, 0, 'expired pending requests are pruned from disk')
+    assert.equal(Object.keys(state.sessions).length, 1)
+    clock += 5 * 60_000 + 1
+    assert.equal(await service.sessionFromToken(sessionToken), null, 'the session expires after 15 minutes')
+    await service.registerClient(null, '10.0.0.3')
+    state = JSON.parse(await readFile(stateFile, 'utf8')) as {
+      pending: Record<string, unknown>
+      sessions: Record<string, unknown>
+    }
+    assert.equal(Object.keys(state.sessions).length, 0, 'expired sessions are pruned from disk')
+
+    // Code TTL: 60 seconds; expired codes are removed on the exchange attempt.
+    const pkce2 = makePkce()
+    const begin2 = await service.beginAuthorization({
+      query: { ...query, code_challenge: pkce2.challenge, state: 'state-limits-2' },
+      baseUrl: 'https://mcp.example',
+      clientKey: '10.0.0.4',
+      session: null,
+    })
+    const requestId2 = extractRequestId(begin2.html ?? '')
+    const login2 = await service.login({
+      body: { request_id: requestId2, passcode: 'pw' },
+      clientKey: '10.0.0.4',
+      baseUrl: 'https://mcp.example',
+    })
+    const cookie2 = /mcp_aio_oauth_session=([^;]+)/.exec(login2.headers?.['Set-Cookie'] ?? '')?.[1] ?? ''
+    const session2 = await service.sessionFromToken(cookie2)
+    assert.ok(session2)
+    const approve2 = await service.decideConsent({
+      body: { request_id: requestId2, decision: 'approve' },
+      session: session2,
+      clientKey: '10.0.0.4',
+    })
+    const code2 = new URL(approve2.location ?? '', 'https://client.example').searchParams.get('code') ?? ''
+    assert.ok(code2)
+    clock += 61_000
+    const expiredCode = await service.exchangeToken({
+      body: {
+        grant_type: 'authorization_code',
+        code: code2,
+        redirect_uri: 'https://limits.example/cb',
+        client_id: clientId,
+        code_verifier: pkce2.verifier,
+      },
+      clientKey: '10.0.0.4',
+    })
+    assert.equal(expiredCode.status, 400)
+    assert.equal((expiredCode.json as { error?: string }).error, 'invalid_grant')
+    const stateAfterExpired = JSON.parse(await readFile(stateFile, 'utf8')) as { codes: Record<string, unknown> }
+    assert.equal(Object.keys(stateAfterExpired.codes).length, 0, 'expired code is removed from disk')
+
+    // Size limit: a synthetic oversized state is trimmed under 1 MB and capped per category.
+    const future = clock + 60 * 60_000
+    const huge = 'x'.repeat(8_000)
+    const pendingRecords: Record<string, unknown> = {}
+    for (let i = 0; i < 250; i += 1) {
+      pendingRecords[`req_${i}`] = {
+        id: `req_${i}`,
+        clientId,
+        redirectUri: 'https://limits.example/cb',
+        scopes: ['mcp:call'],
+        state: huge,
+        resource: 'https://mcp.example/mcp',
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: 'S256',
+        expiresAt: future,
+        sessionHash: null,
+      }
+    }
+    pendingRecords.req_expired = {
+      ...(pendingRecords.req_0 as Record<string, unknown>),
+      id: 'req_expired',
+      expiresAt: clock - 1,
+    }
+    await writeFile(
+      stateFile,
+      `${JSON.stringify({ version: 1, updatedAt: new Date(clock).toISOString(), pending: pendingRecords, codes: {}, sessions: {}, rateBuckets: {} })}\n`,
+    )
+    await service.registerClient(null, '10.9.9.9')
+    const trimmedRaw = await readFile(stateFile, 'utf8')
+    assert.ok(
+      Buffer.byteLength(trimmedRaw, 'utf8') <= 1_000_000,
+      `oauth-state.json must be capped at 1 MB, got ${Buffer.byteLength(trimmedRaw, 'utf8')}`,
+    )
+    const trimmed = JSON.parse(trimmedRaw) as { pending: Record<string, unknown> }
+    assert.ok(Object.keys(trimmed.pending).length <= 200, 'pending requests must be capped at 200')
+    assert.equal(trimmed.pending.req_expired, undefined, 'expired records must be dropped before the size trim')
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
+
 await main()
+await runPersistenceSuite()
+await runStateLimitsSuite()
+console.log('PASS OAuth persistence: process restart, two replicas, single-use race, TTL cleanup, state caps and size limit')
