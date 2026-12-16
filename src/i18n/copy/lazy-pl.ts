@@ -518,7 +518,7 @@ export const lazyPl: LazyCopy = {
     gallery: {
       themesGroup: 'Wybierz motyw konsoli',
       routesGroup: 'Wybierz trasę konsoli',
-      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 2 nowe widoki z lokalnej konsoli',
+      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 3 nowe widoki z lokalnej konsoli',
       newViewsGroup: 'Nowe widoki',
       meta: {
         theme: 'Motyw',
@@ -542,10 +542,12 @@ export const lazyPl: LazyCopy = {
         audit: 'Dziennik',
         quality: 'Jakość wyszukiwania narzędzi',
         learning: 'Nauka z użycia',
+        search: 'Próbnik wyszukiwania',
       },
       newViewDescriptions: {
         quality: 'Pierwsze przebiegi na zamrożonych zestawach, wykres trafności i zestawy tuningowe w jednym widoku.',
         learning: 'Symulacja 20% → 90%, zestawienie przed i po dla każdego zestawu oraz żywe dane serwera.',
+        search: 'Zapytanie po ludzku, trafienia z punktacją i powody wyniku prosto z lokalnej konsoli.',
       },
       routeAlt: {
         overview: 'widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP',

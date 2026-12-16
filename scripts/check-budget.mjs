@@ -18,9 +18,9 @@
   - gallery start payload for one page: the selected 1280px image for the default
     theme and view plus the Console chunk and that language's manifest slice: 150 kB
   - gallery theme switch: the largest 1280px image a switch can request: 250 kB
-  - gallery lazy set for one language: its 26 shots x 2 widths (52 files: 24
-    theme shots plus the 2 new views): 1.8 MB
-    (the old 1.8 MB limit, now per language; the 312-file six-language catalogue
+  - gallery lazy set for one language: its 27 shots x 2 widths (54 files: 24
+    theme shots plus the 3 new views): 1.8 MB
+    (the old 1.8 MB limit, now per language; the 324-file six-language catalogue
     is never loaded by one page and is not charged to one page)
 
   Chunks created by `import()` for a below-the-fold section (McpApps, Connect),
@@ -209,7 +209,7 @@ if (pageImageBytes > IMAGES_KB * 1024) problems.push(`page images are ${kb(pageI
 for (const { code, label } of ALL_LANGS) {
   const g = galleryByLang[code]
   if (g.shots.length !== 24) problems.push(`${label} gallery manifest has ${g.shots.length} shots, expected 24`)
-  if (g.newViews.length !== 2) problems.push(`${label} gallery manifest has ${g.newViews.length} new views, expected 2`)
+  if (g.newViews.length !== 3) problems.push(`${label} gallery manifest has ${g.newViews.length} new views, expected 3`)
   if (g.sliceChunks.length !== 1) problems.push(`expected one gallery-${code}-*.js manifest chunk, found ${g.sliceChunks.length}`)
   for (const [name, size] of g.sliceChunks) {
     if (size > GALLERY_DATA_KB * 1024) problems.push(`${name} is ${kb(size)} kB gzip, over ${GALLERY_DATA_KB} kB`)
@@ -218,7 +218,7 @@ for (const { code, label } of ALL_LANGS) {
   if (g.startBytes > GALLERY_START_KB * 1024) problems.push(`${label} gallery start payload is ${kb(g.startBytes)} kB, over ${GALLERY_START_KB} kB`)
   if (g.maxSwitchBytes > IMAGE_KB * 1024) problems.push(`${label} gallery theme switch image is ${kb(g.maxSwitchBytes)} kB, over ${IMAGE_KB} kB`)
   if (g.lazyBytes > GALLERY_KB * 1024) problems.push(`${label} gallery lazy set is ${kb(g.lazyBytes)} kB, over ${GALLERY_KB} kB`)
-  if (g.lazyFiles.length !== 52) problems.push(`${label} gallery lazy set has ${g.lazyFiles.length} files, expected 52`)
+  if (g.lazyFiles.length !== 54) problems.push(`${label} gallery lazy set has ${g.lazyFiles.length} files, expected 54`)
 }
 
 if (problems.length) {

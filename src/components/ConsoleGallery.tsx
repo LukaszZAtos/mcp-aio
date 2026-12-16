@@ -334,7 +334,7 @@ export function ConsoleGallery({ copy }: Props) {
         >
           {copy.newViewsGroup}
         </h3>
-        <div className="mt-4 grid min-w-0 gap-6 sm:grid-cols-2">
+        <div className="mt-4 grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {newViews.map((item) => {
             const largeNew = item.files['1280'] ?? item.files[String(item.widths[item.widths.length - 1])]
             const srcSetNew = item.widths
@@ -375,7 +375,7 @@ export function ConsoleGallery({ copy }: Props) {
                       data-gallery-image=""
                       src={largeNew}
                       srcSet={srcSetNew}
-                      sizes="(min-width: 640px) 420px, calc(100vw - 48px)"
+                      sizes="(min-width: 1024px) 360px, (min-width: 640px) 420px, calc(100vw - 48px)"
                       alt={item.alt}
                       width={item.width}
                       height={item.height}

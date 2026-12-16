@@ -5,11 +5,13 @@
   loopback port in demo mode, signs in with a one-time token, and captures
   every combination of 8 themes and 3 routes in all six console languages
   (pl, en, de, es, fr, uk) at 1440x900 with deviceScaleFactor 2 (2880x1800
-  PNG). It also captures the two new views (quality and learning) in the
-  default phosphor theme and all six languages. That is 156 captures and 312
+  PNG).   It also captures the three new views (quality, learning and search) in the
+  default phosphor theme and all six languages. That is 162 captures and 324
   WebP files at 640 and 1280 pixels. The temporary AGENT_ENV_HOME holds a
   small usage-learning.json seed so the learning route shows its live server
-  section instead of the empty state.
+  section instead of the empty state. The search captures fill the query field
+  with a localized example and wait for real scored hits from the live tool
+  catalog.
 
   Every capture checks the rendered console DOM: the html lang, the localized
   navigation, route heading and table headers must match the console locale
@@ -49,12 +51,20 @@ const LANGS = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const VIEWPORT = { width: 1440, height: 900 }
 const DEVICE_SCALE = 2
 const WIDTHS = [640, 1280]
-const WEBP_QUALITY = 45
+const WEBP_QUALITY = 42
 
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
-const NEW_VIEW_ROUTES = ['quality', 'learning']
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search']
 const NEW_VIEW_THEME = 'phosphor'
+const NEW_VIEW_QUERIES = {
+  pl: 'zapisz notatkę w pamięci',
+  en: 'save a note in memory',
+  de: 'eine Notiz im Gedächtnis speichern',
+  es: 'guarda una nota en la memoria',
+  fr: 'enregistrer une note en mémoire',
+  uk: 'зберегти нотатку в памʼяті',
+}
 
 const THEME_NAMES = {
   pl: {
@@ -126,6 +136,7 @@ const ROUTE_ALT = {
     audit: 'widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem',
     quality: 'widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów, tabelą zestawów pomiarowych i grupą tuningową',
     learning: 'widok Nauki z użycia z symulacją wzrostu top-1, zestawieniem przed i po oraz żywymi danymi serwera',
+    search: 'widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami',
   },
   en: {
     overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',
@@ -133,6 +144,7 @@ const ROUTE_ALT = {
     audit: 'the Audit log view with call filters and a table of tool calls with time, session and result',
     quality: 'the Tool search quality view with the first-run chart, the measurement sets table and the tuning sets group',
     learning: 'the Usage learning view with the top-1 growth simulation, the before-and-after table and live server data',
+    search: 'the Search probe view with a query field, a filled query and a list of scored hits with reasons',
   },
   de: {
     overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',
@@ -140,6 +152,7 @@ const ROUTE_ALT = {
     audit: 'die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis',
     quality: 'die Ansicht Qualität der Werkzeugsuche mit dem Diagramm der ersten Läufe, der Tabelle der Messsätze und der Tuning-Gruppe',
     learning: 'die Ansicht Nutzungslernen mit der Top-1-Wachstumssimulation, der Vorher-Nachher-Tabelle und Live-Daten des Servers',
+    search: 'die Ansicht Suchprobe mit Abfragefeld, eingegebener Frage und einer Liste bewerteter Treffer mit Gründen',
   },
   es: {
     overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',
@@ -147,6 +160,7 @@ const ROUTE_ALT = {
     audit: 'la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado',
     quality: 'la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones, la tabla de conjuntos de medición y el grupo de ajuste',
     learning: 'la vista Aprendizaje por uso con la simulación de crecimiento de top-1, la tabla de antes y después y datos en vivo del servidor',
+    search: 'la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos',
   },
   fr: {
     overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',
@@ -154,6 +168,7 @@ const ROUTE_ALT = {
     audit: 'la vue Journal avec les filtres d’appels et un tableau des appels d’outils avec heure, session et résultat',
     quality: 'la vue Qualité de la recherche d’outils avec le graphique des premières exécutions, le tableau des jeux de mesure et le groupe de réglage',
     learning: 'la vue Apprentissage par l’usage avec la simulation de croissance du top-1, le tableau avant/après et les données en direct du serveur',
+    search: 'la vue Sonde de recherche avec un champ de requête, une requête saisie et une liste de résultats notés avec leurs raisons',
   },
   uk: {
     overview: 'вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP',
@@ -161,6 +176,7 @@ const ROUTE_ALT = {
     audit: 'вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом',
     quality: 'вигляд «Якість пошуку інструментів» з графіком перших запусків, таблицею наборів вимірювання та групою налаштування',
     learning: 'вигляд «Навчання з використання» з симуляцією зростання top-1, таблицею до і після та живими даними сервера',
+    search: 'вигляд «Проба пошуку» з полем запиту, введеним запитом і списком оцінених результатів із причинами',
   },
 }
 
@@ -183,6 +199,7 @@ const NAV_KEYS = [
   'navShort.audit',
   'navShort.quality',
   'navShort.learning',
+  'navShort.search',
 ]
 const ROUTE_UI = {
   overview: {
@@ -229,10 +246,21 @@ const ROUTE_UI = {
     ],
     liveTool: 'memory_get',
   },
+  search: {
+    heading: 'search.title',
+    columns: [],
+    field: 'search.form.queryLabel',
+    query: NEW_VIEW_QUERIES,
+    expectTool: 'memory_set',
+  },
 }
 const UI_CATALOG_KEYS = [
   ...NAV_KEYS,
-  ...Object.values(ROUTE_UI).flatMap((route) => [route.heading, ...route.columns]),
+  ...Object.values(ROUTE_UI).flatMap((route) => [
+    route.heading,
+    ...route.columns,
+    ...(route.field ? [route.field] : []),
+  ]),
   'learning.live.loading',
 ]
 const THEME_NAME_KEYS = THEMES.map((id) => `theme.${id}.name`)
@@ -473,6 +501,7 @@ async function main() {
           if (!main) return false
           const text = main.textContent || ''
           if (!text.includes(heading)) return false
+          if (columns.length === 0) return true
           const headers = [...document.querySelectorAll('main table thead th')].map((el) => el.textContent || '')
           if (!columns.every((column) => headers.some((header) => header.includes(column)))) return false
           return [...document.querySelectorAll('main table tbody tr')].some((row) => row.querySelectorAll('td').length > 0)
@@ -480,6 +509,37 @@ async function main() {
         { id: route, language: lang, heading: expectedHeading, columns: expectedColumns },
         { timeout: 30_000 },
       )
+      if (ui.query) {
+        const query = ui.query[lang]
+        if (!query) throw new Error(`${lang}/${route}: no localized search query configured`)
+        await page.locator('#search-probe-query').waitFor({ state: 'visible', timeout: 30_000 })
+        await page.locator('#search-probe-query').fill(query)
+        await page.locator('#search-probe-lang').selectOption(lang)
+        await page.locator('main form button[type="submit"]').click()
+        await page.waitForFunction(
+          ({ tool, expectedQuery, expectedLabel, expectedLang }) => {
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            const input = document.querySelector('#search-probe-query')
+            const label = document.querySelector('label[for="search-probe-query"]')
+            const select = document.querySelector('#search-probe-lang')
+            return (
+              input?.value === expectedQuery &&
+              label?.textContent?.trim() === expectedLabel &&
+              select?.value === expectedLang &&
+              text.includes(tool) &&
+              [...document.querySelectorAll('main ol li')].length > 0
+            )
+          },
+          {
+            tool: ui.expectTool,
+            expectedQuery: query,
+            expectedLabel: catalog[ui.field],
+            expectedLang: lang,
+          },
+          { timeout: 30_000 },
+        )
+      }
       if (ui.liveTool) {
         await page.waitForFunction(
           ({ tool, loading }) => {
@@ -510,6 +570,11 @@ async function main() {
           text: main?.textContent ?? '',
           visibleText: main?.innerText ?? '',
           headers,
+          inputValue: document.querySelector('#search-probe-query')?.value ?? '',
+          queryLang: document.querySelector('#search-probe-lang')?.value ?? '',
+          queryLabel:
+            document.querySelector('label[for="search-probe-query"]')?.textContent?.trim() ?? '',
+          resultRows: document.querySelectorAll('main ol li').length,
         }
       })
       if (info.lang !== lang) throw new Error(`${lang}/${theme}/${route}: console language is ${info.lang}`)
@@ -525,6 +590,22 @@ async function main() {
       for (const column of expectedColumns) {
         if (!info.headers.some((header) => header.includes(column))) {
           throw new Error(`${lang}/${theme}/${route}: rendered table lacks "${column}"`)
+        }
+      }
+      if (ui.query) {
+        const expectedQuery = ui.query[lang]
+        if (info.inputValue !== expectedQuery) {
+          throw new Error(`${lang}/${theme}/${route}: query field shows "${info.inputValue}"`)
+        }
+        if (info.queryLabel !== catalog[ui.field]) {
+          throw new Error(`${lang}/${theme}/${route}: query label is "${info.queryLabel}"`)
+        }
+        if (info.queryLang !== lang) {
+          throw new Error(`${lang}/${theme}/${route}: query language is "${info.queryLang}"`)
+        }
+        if (info.resultRows === 0) throw new Error(`${lang}/${theme}/${route}: no search results`)
+        if (!info.text.includes(ui.expectTool)) {
+          throw new Error(`${lang}/${theme}/${route}: results lack ${ui.expectTool}`)
         }
       }
       if (lang !== 'pl' && /[ąćęłńśźż]/i.test(info.visibleText)) {

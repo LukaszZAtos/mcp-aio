@@ -5,6 +5,33 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Console gallery adds the search probe new view (R76)
+
+The `#console` gallery now shows the R65 `?view=search` console route as a third
+tile in the **New views** group, beside `quality` and `learning`. The tile
+appears in all six site languages (EN, PL, DE, ES, FR, UK) in the default
+phosphor theme, with a localized title and description, fixed 16:10 dimensions
+and lazy 640w/1280w WebP files. Each capture at 1440×900 with
+`deviceScaleFactor: 2` fills the query field with a localized example (`zapisz
+notatkę w pamięci`, `save a note in memory`, `eine Notiz im Gedächtnis
+speichern`, `guarda una nota en la memoria`, `enregistrer une note en mémoire`,
+`зберегти нотатку в памʼяті`), selects the matching query language and waits
+for real scored hits with reasons from the live catalog rendered by the
+six-language SearchProbeView. The capture script checks the localized route
+heading, query field, query label, selected language, non-empty result list and
+`memory_set` top hit before every shot, so no language can fall back silently.
+The manifest `src/console-gallery.generated.json` and all six lazy
+`src/console-gallery-data/gallery-<lang>.json` slices now carry 162 shots and
+324 WebP files: 144 theme shots plus 18 new views (6 languages × quality,
+learning, search); each language has 27 shots and 54 lazy files. The canonical
+manifest, `scripts/check-images.mjs`, `scripts/check-budget.mjs` and
+`console/tests/site-gallery-data.test.ts` now expect three new views and 54
+lazy files per language. `src/i18n/copy/lazy-*.ts` add localized
+`routeNames.search`, `newViewDescriptions.search` and update the count label to
+3 new views; the new-view grid uses three columns on desktop. Budgets are
+unchanged: gallery start ≤ 150 kB, theme switch ≤ 250 kB and lazy set ≤ 1800 kB
+per language, and all images keep `loading="lazy"`. Version stays 0.1.72.
+
 ### Product page learning section adds the failure-learning stage (R73)
 
 The `#learning` section now shows the R69 failure-learning stage under the

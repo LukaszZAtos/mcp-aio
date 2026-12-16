@@ -533,7 +533,7 @@ export const lazyEn = {
     gallery: {
       themesGroup: 'Choose a console theme',
       routesGroup: 'Choose a console route',
-      countLabel: '8 themes × 3 routes = 24 captures, plus 2 new views from the local console',
+      countLabel: '8 themes × 3 routes = 24 captures, plus 3 new views from the local console',
       newViewsGroup: 'New views',
       meta: {
         theme: 'Theme',
@@ -557,10 +557,12 @@ export const lazyEn = {
         audit: 'Audit log',
         quality: 'Tool search quality',
         learning: 'Usage learning',
+        search: 'Search probe',
       },
       newViewDescriptions: {
         quality: 'First runs on frozen sets, the accuracy chart and the tuning sets in one view.',
         learning: 'The 20% → 90% simulation, before-and-after per set and live server data.',
+        search: 'A plain-language query, scored hits and the reasons behind each result from the local console.',
       },
       routeAlt: {
         overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',

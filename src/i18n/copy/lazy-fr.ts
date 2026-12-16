@@ -512,7 +512,7 @@ export const lazyFr: LazyCopy = {
     gallery: {
       themesGroup: 'Choisir un thème de console',
       routesGroup: 'Choisir une vue de console',
-      countLabel: '8 thèmes × 3 vues = 24 captures, plus 2 nouvelles vues de la console locale',
+      countLabel: '8 thèmes × 3 vues = 24 captures, plus 3 nouvelles vues de la console locale',
       newViewsGroup: 'Nouvelles vues',
       meta: {
         theme: 'Thème',
@@ -536,10 +536,12 @@ export const lazyFr: LazyCopy = {
         audit: 'Journal',
         quality: 'Qualité de la recherche d’outils',
         learning: 'Apprentissage par l’usage',
+        search: 'Sonde de recherche',
       },
       newViewDescriptions: {
         quality: 'Premières exécutions sur des jeux figés, le graphique de précision et les jeux de réglage dans une seule vue.',
         learning: 'La simulation 20 % → 90 %, avant/après par jeu et données en direct du serveur.',
+        search: 'Une requête en langage naturel, des résultats notés et les raisons de chaque résultat depuis la console locale.',
       },
       routeAlt: {
         overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',

@@ -510,7 +510,7 @@ export const lazyDe: LazyCopy = {
     gallery: {
       themesGroup: 'Konsolenthema wählen',
       routesGroup: 'Konsolenansicht wählen',
-      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 2 neue Ansichten der lokalen Konsole',
+      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 3 neue Ansichten der lokalen Konsole',
       newViewsGroup: 'Neue Ansichten',
       meta: {
         theme: 'Theme',
@@ -534,10 +534,12 @@ export const lazyDe: LazyCopy = {
         audit: 'Protokoll',
         quality: 'Qualität der Werkzeugsuche',
         learning: 'Nutzungslernen',
+        search: 'Suchprobe',
       },
       newViewDescriptions: {
         quality: 'Erste Läufe auf eingefrorenen Sätzen, das Genauigkeitsdiagramm und die Tuning-Sätze in einer Ansicht.',
         learning: 'Die Simulation 20 % → 90 %, Vorher/Nachher pro Satz und Live-Daten des Servers.',
+        search: 'Eine Frage in natürlicher Sprache, bewertete Treffer und die Gründe für jedes Ergebnis aus der lokalen Konsole.',
       },
       routeAlt: {
         overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',
