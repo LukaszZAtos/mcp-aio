@@ -1,6 +1,6 @@
 # R8b hard human query report
 
-Generated: 2026-12-16T09:00:14.085Z
+Generated: 2026-12-16T11:47:11.157Z
 
 ## Hard human query set (R8b follow-up, 66 queries)
 
@@ -15,8 +15,8 @@ No-tool rule: For a no_tool query the correct answer is that no tool matches: to
 | Top-3 | 1.000 |
 | MRR | 0.990 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 222 |
-| Max search tokens | 346 |
+| Avg search tokens | 215 |
+| Max search tokens | 293 |
 
 ### Before and after ranking fixes
 
@@ -31,12 +31,12 @@ Before: Previous ranking on the rebased 375-tool snapshot, measured on this fina
 | Top-1 (x1) | 0.788 | 0.985 |
 | Top-3 (x1) | 0.849 | 1.000 |
 | MRR (x1) | 0.816 | 0.990 |
-| Top-1 (x3) | 0.621 | 0.970 |
+| Top-1 (x3) | 0.621 | 0.985 |
 | Top-3 (x3) | 0.773 | 1.000 |
-| MRR (x3) | 0.702 | 0.982 |
-| Top-1 (x5) | 0.606 | 0.970 |
+| MRR (x3) | 0.702 | 0.990 |
+| Top-1 (x5) | 0.606 | 0.985 |
 | Top-3 (x5) | 0.758 | 1.000 |
-| MRR (x5) | 0.687 | 0.982 |
+| MRR (x5) | 0.687 | 0.990 |
 
 Where the queries come from:
 
@@ -161,6 +161,6 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 376 | 0.985 | 1.000 | 0.990 | 6/6 | 222 |
-| x3 | 1128 | 0.970 | 1.000 | 0.982 | 6/6 | 220 |
-| x5 | 1880 | 0.970 | 1.000 | 0.982 | 6/6 | 218 |
+| x1 | 376 | 0.985 | 1.000 | 0.990 | 6/6 | 215 |
+| x3 | 1128 | 0.985 | 1.000 | 0.990 | 6/6 | 211 |
+| x5 | 1880 | 0.985 | 1.000 | 0.990 | 6/6 | 216 |

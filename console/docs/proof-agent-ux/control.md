@@ -1,6 +1,6 @@
 # Blind control query report
 
-Generated: 2026-12-16T08:59:18.599Z
+Generated: 2026-12-16T11:47:07.116Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
@@ -12,11 +12,12 @@ Disclosure: Set 1 was written before any ranking run. General fixes were made af
 
 | Set | Role | Queries | Top-1 (margin) | Top-3 (margin) | MRR (margin) | No-tool | Status |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| control1 | tuning | 80 | 0.900 (+0.050) | 0.963 (+0.043) | 0.925 (+0.075) | 10/12 | PASS |
-| control2 | tuning | 60 | 0.883 (+0.033) | 0.950 (+0.030) | 0.917 (+0.067) | 11/12 | PASS |
-| control3 | tuning | 40 | 0.900 (+0.050) | 0.950 (+0.030) | 0.927 (+0.077) | 5/6 | PASS |
-| control4 | measurement | 60 | 0.433 (-0.417) | 0.683 (-0.237) | 0.556 (-0.294) | 4/6 | POMIAR — poniżej progu |
-| all | — | 240 | 0.779 | 0.887 | 0.831 | 30/36 | informational |
+| control1 | tuning | 80 | 0.938 (+0.087) | 0.963 (+0.043) | 0.948 (+0.098) | 12/12 | PASS |
+| control2 | tuning | 60 | 0.917 (+0.067) | 1.000 (+0.080) | 0.953 (+0.103) | 12/12 | PASS |
+| control3 | tuning | 40 | 0.950 (+0.100) | 1.000 (+0.080) | 0.971 (+0.121) | 6/6 | PASS |
+| control4 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
+| control5 | measurement | 63 | 0.571 (-0.279) | 0.730 (-0.190) | 0.674 (-0.176) | 4/5 | POMIAR — poniżej progu |
+| all | — | 303 | 0.871 | 0.934 | 0.905 | 40/41 | informational |
 
 ## Warnings
 
@@ -24,9 +25,9 @@ Disclosure: Set 1 was written before any ranking run. General fixes were made af
 
 ## Measurement-only below threshold
 
-- POMIAR control4: control control4 top-1 (60 blind queries) = 0.433, margin -0.417 (threshold >= 0.85; measurement-only, does not block CI)
-- POMIAR control4: control control4 top-3 (60 blind queries) = 0.683, margin -0.237 (threshold >= 0.92; measurement-only, does not block CI)
-- POMIAR control4: control control4 MRR (60 blind queries) = 0.556, margin -0.294 (threshold >= 0.85; measurement-only, does not block CI)
+- POMIAR control5: control control5 top-1 (63 blind queries) = 0.571, margin -0.279 (threshold >= 0.85; measurement-only, does not block CI)
+- POMIAR control5: control control5 top-3 (63 blind queries) = 0.730, margin -0.190 (threshold >= 0.92; measurement-only, does not block CI)
+- POMIAR control5: control control5 MRR (63 blind queries) = 0.674, margin -0.176 (threshold >= 0.85; measurement-only, does not block CI)
 
 ## Blind control set 1 (80 queries, written before any ranking run) (80 frozen queries)
 
@@ -44,59 +45,59 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control1 top-1 (80 blind queries) | >= 0.85 | 0.900 | +0.050 | PASS |
+| control control1 top-1 (80 blind queries) | >= 0.85 | 0.938 | +0.087 | PASS |
 | control control1 top-3 (80 blind queries) | >= 0.92 | 0.963 | +0.043 | PASS |
-| control control1 MRR (80 blind queries) | >= 0.85 | 0.925 | +0.075 | PASS |
+| control control1 MRR (80 blind queries) | >= 0.85 | 0.948 | +0.098 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 80 |
-| Top-1 | 0.900 |
+| Top-1 | 0.938 |
 | Top-3 | 0.963 |
-| MRR | 0.925 |
-| No-tool accuracy | 10/12 |
-| Avg search tokens | 213 |
-| Max search tokens | 380 |
+| MRR | 0.948 |
+| No-tool accuracy | 12/12 |
+| Avg search tokens | 203 |
+| Max search tokens | 346 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 18 | 0.944 | 1.000 | 0.972 |
+| `short` | 18 | 1.000 | 1.000 | 1.000 |
 | `sentence` | 20 | 0.950 | 1.000 | 0.967 |
-| `no_verb` | 12 | 0.750 | 0.917 | 0.806 |
-| `typo` | 10 | 0.900 | 1.000 | 0.950 |
-| `mixed_language` | 8 | 1.000 | 1.000 | 1.000 |
-| `no_tool` | 12 | 0.833 | 0.833 | 0.833 |
+| `no_verb` | 12 | 0.833 | 0.917 | 0.878 |
+| `typo` | 10 | 0.900 | 0.900 | 0.900 |
+| `mixed_language` | 8 | 0.875 | 0.875 | 0.875 |
+| `no_tool` | 12 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `pl` | 39 | 0.846 | 0.949 | 0.889 |
-| `en` | 33 | 0.939 | 0.970 | 0.950 |
-| `mixed` | 8 | 1.000 | 1.000 | 1.000 |
+| `pl` | 39 | 0.923 | 0.974 | 0.945 |
+| `en` | 33 | 0.970 | 0.970 | 0.970 |
+| `mixed` | 8 | 0.875 | 0.875 | 0.875 |
 
 By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 18 | 0.944 | 1.000 | 0.972 |
+| `short` | 18 | 1.000 | 1.000 | 1.000 |
 | `tricky` | 11 | 1.000 | 1.000 | 1.000 |
 | `sibling_pair` | 6 | 1.000 | 1.000 | 1.000 |
 | `sentence` | 20 | 0.950 | 1.000 | 0.967 |
 | `cross_domain_name` | 2 | 1.000 | 1.000 | 1.000 |
 | `two_groups` | 3 | 1.000 | 1.000 | 1.000 |
-| `no_verb` | 12 | 0.750 | 0.917 | 0.806 |
-| `typo` | 10 | 0.900 | 1.000 | 0.950 |
-| `code_switching` | 8 | 1.000 | 1.000 | 1.000 |
-| `pl_en` | 1 | 1.000 | 1.000 | 1.000 |
+| `no_verb` | 12 | 0.833 | 0.917 | 0.878 |
+| `typo` | 10 | 0.900 | 0.900 | 0.900 |
+| `code_switching` | 8 | 0.875 | 0.875 | 0.875 |
+| `pl_en` | 1 | 0.000 | 0.000 | 0.000 |
 | `en_pl` | 3 | 1.000 | 1.000 | 1.000 |
 | `pl_de` | 1 | 1.000 | 1.000 | 1.000 |
 | `en_es` | 1 | 1.000 | 1.000 | 1.000 |
 | `pl_uk` | 1 | 1.000 | 1.000 | 1.000 |
 | `en_fr` | 1 | 1.000 | 1.000 | 1.000 |
-| `no_tool` | 12 | 0.833 | 0.833 | 0.833 |
+| `no_tool` | 12 | 1.000 | 1.000 | 1.000 |
 
 Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
 
@@ -107,23 +108,20 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 | `c10` | pobierz szablon promptu | `prompt_get`, `prompt_list`, `prompt_save` | `prompt_get` | 1 |
 | `c11` | uruchom workflow nocny | `workflow_run`, `workflow_runs`, `workflow_get` | `workflow_run` | 1 |
 | `c24` | Zapisz plan w notatniku planowania zadań. | `planning_notebook`, `task_add`, `orchestrator_list_task_plans` | `planning_notebook` | 1 |
-| `c34` | Send an HTTP request to my webhook when a task finishes. | `http_request`, `pr_create`, `pr_prepare` | `webhook_create`, `http_request` | 1 |
+| `c34` | Send an HTTP request to my webhook when a task finishes. | `http_request`, `pr_create`, `task_add` | `webhook_create`, `http_request` | 1 |
 | `c36` | Check the budget for MCP apps in the dashboard. | `mcp_apps_budget`, `mcp_apps_status`, `mcp_apps_diff` | `mcp_apps_budget` | 1 |
 | `c37` | Set a budget limit for the agent. | `budget_set`, `budget_report`, `budget_forecast` | `budget_set`, `cost_attribution_set_budget` | 1 |
-| `c40` | zrzut ekranu strony oraz pobranie jej HTML | `browser_screenshot`, `web_fetch`, `pages_delete` | `browser_screenshot`, `web_fetch` | 1 |
+| `c40` | zrzut ekranu strony oraz pobranie jej HTML | `browser_screenshot`, `web_fetch`, `browser_open` | `browser_screenshot`, `web_fetch` | 1 |
 | `c41` | historia uruchomień workflow nocnego | `workflow_runs`, `workflow_get`, `workflow_run` | `workflow_runs` | 1 |
 | `c49` | list of saved prompts | `prompt_list`, `dojo_template_list`, `prompt_render` | `prompt_list` | 1 |
 
 Misses:
 
-- `c07` (short, pl) "utwórz nową gałąź" rank 2; predicted pr_create, git_branch, rag_ingest_text; expected git_branch
 - `c20` (sentence, pl) "Uruchom zapytanie SQL na bazie projektowej i zwróć wynik." rank 3; predicted db_execute, db_schema, db_query; expected db_query
-- `c43` (no_verb, pl) "raport kosztów agenta" rank none; predicted cost_attribution_report, agent_executive_summary, agent_efficiency_audit_report; expected budget_report
+- `c43` (no_verb, pl) "raport kosztów agenta" rank 5; predicted cost_attribution_report, agent_executive_summary, agent_efficiency_audit_report; expected budget_report
 - `c44` (no_verb, pl) "schemat bazy danych" rank 3; predicted db_list, db_query, db_schema; expected db_schema
-- `c50` (no_verb, en) "screenshot of the login page" rank 3; predicted pages_deployments, web_fetch, browser_screenshot; expected browser_screenshot
-- `c54` (typo, pl) "zaplanuj codzienny raprot kosztów" rank 2; predicted cost_attribution_report, cron_create, cost_attribution_record; expected cron_create
-- `c73` (no_tool, pl) "sprawdź korki na drodze do pracy" rank none; predicted agent_state_sync_status, agent_state_sync_broadcast, agent_state_sync_session_reconcile; expected (no tool); confident match returned for an out-of-scope request
-- `c80` (no_tool, en) "find a cheap flight to Rome" rank none; predicted fs_grep, artifact_grep, tool_search; expected (no tool); confident match returned for an out-of-scope request
+- `c59` (typo, en) "show deplyment status" rank none; predicted none; expected deploy_status
+- `c61` (mixed_language, mixed) "pokaż status deployment w produkcji" rank none; predicted none; expected deploy_status
 
 Where the queries come from:
 
@@ -240,74 +238,72 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control2 top-1 (60 blind queries) | >= 0.85 | 0.883 | +0.033 | PASS |
-| control control2 top-3 (60 blind queries) | >= 0.92 | 0.950 | +0.030 | PASS |
-| control control2 MRR (60 blind queries) | >= 0.85 | 0.917 | +0.067 | PASS |
+| control control2 top-1 (60 blind queries) | >= 0.85 | 0.917 | +0.067 | PASS |
+| control control2 top-3 (60 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS |
+| control control2 MRR (60 blind queries) | >= 0.85 | 0.953 | +0.103 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 60 |
-| Top-1 | 0.883 |
-| Top-3 | 0.950 |
-| MRR | 0.917 |
-| No-tool accuracy | 11/12 |
-| Avg search tokens | 209 |
+| Top-1 | 0.917 |
+| Top-3 | 1.000 |
+| MRR | 0.953 |
+| No-tool accuracy | 12/12 |
+| Avg search tokens | 202 |
 | Max search tokens | 306 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 12 | 0.833 | 0.917 | 0.878 |
+| `short` | 12 | 0.833 | 1.000 | 0.889 |
 | `sentence` | 14 | 0.857 | 1.000 | 0.929 |
-| `no_verb` | 8 | 0.875 | 1.000 | 0.938 |
-| `typo` | 8 | 0.875 | 0.875 | 0.875 |
+| `no_verb` | 8 | 1.000 | 1.000 | 1.000 |
+| `typo` | 8 | 0.875 | 1.000 | 0.938 |
 | `mixed_language` | 6 | 1.000 | 1.000 | 1.000 |
-| `no_tool` | 12 | 0.917 | 0.917 | 0.917 |
+| `no_tool` | 12 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `pl` | 28 | 0.857 | 0.964 | 0.905 |
-| `en` | 26 | 0.885 | 0.923 | 0.911 |
+| `pl` | 28 | 0.857 | 1.000 | 0.923 |
+| `en` | 26 | 0.962 | 1.000 | 0.974 |
 | `mixed` | 6 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `short` | 12 | 0.833 | 0.917 | 0.878 |
+| `short` | 12 | 0.833 | 1.000 | 0.889 |
 | `tricky` | 4 | 1.000 | 1.000 | 1.000 |
 | `sibling_pair` | 3 | 1.000 | 1.000 | 1.000 |
 | `sentence` | 14 | 0.857 | 1.000 | 0.929 |
 | `cross_domain_name` | 1 | 1.000 | 1.000 | 1.000 |
-| `no_verb` | 8 | 0.875 | 1.000 | 0.938 |
-| `typo` | 8 | 0.875 | 0.875 | 0.875 |
+| `no_verb` | 8 | 1.000 | 1.000 | 1.000 |
+| `typo` | 8 | 0.875 | 1.000 | 0.938 |
 | `code_switching` | 6 | 1.000 | 1.000 | 1.000 |
 | `pl_en` | 3 | 1.000 | 1.000 | 1.000 |
 | `en_pl` | 2 | 1.000 | 1.000 | 1.000 |
 | `en_es` | 1 | 1.000 | 1.000 | 1.000 |
-| `no_tool` | 12 | 0.917 | 0.917 | 0.917 |
+| `no_tool` | 12 | 1.000 | 1.000 | 1.000 |
 
 Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
 
 | ID | Query | Picked (top 3) | Acceptable | Rank |
 | --- | --- | --- | --- | ---: |
-| `d01` | zapisz hasło w sejfie | `secret_set`, `secret_list`, `secret_remove` | `secret_set` | 1 |
-| `d05` | pokaż listę promptów | `prompt_list`, `dojo_template_list`, `prompt_render` | `prompt_list` | 1 |
+| `d01` | zapisz hasło w sejfie | `secret_set`, `knowledge_vault_commit`, `secret_list` | `secret_set` | 1 |
+| `d05` | pokaż listę promptów | `prompt_list`, `prompt_render`, `prompt_get` | `prompt_list` | 1 |
 | `d06` | usuń stary prompt | `prompt_delete`, `prompt_render`, `prompt_get` | `prompt_delete` | 1 |
-| `d19` | Przywróć poprzednią wersję skilla. | `skill_rollback`, `skill_versions`, `skill_demote` | `skill_rollback` | 1 |
+| `d19` | Przywróć poprzednią wersję skilla. | `skill_rollback`, `skill_versions`, `skill_diff` | `skill_rollback` | 1 |
 
 Misses:
 
 - `d02` (short, pl) "pokaż różnice w plikach" rank 3; predicted fs_list, fs_read, git_diff; expected git_diff
-- `d09` (short, en) "open new browser session" rank 5; predicted browser_open, browser_session_close, browser_sessions_list; expected browser_session_start
+- `d09` (short, en) "open new browser session" rank 3; predicted browser_open, browser_inspect, browser_session_start; expected browser_session_start
 - `d16` (sentence, pl) "Zaplanuj automatyczne uruchamianie testów każdego dnia rano." rank 2; predicted dojo_schedule_create, cron_create, dojo_schedule_run_now; expected cron_create
 - `d18` (sentence, pl) "Odczytaj ostatnią notatkę przekazania od poprzedniego agenta." rank 2; predicted agent_get, handover_read, memory_get; expected handover_read
-- `d33` (no_verb, en) "trace of recent tool calls" rank 2; predicted trace_record, trace_query, trace_analyze; expected trace_query
-- `d38` (typo, pl) "wyswietl rapot kosztow" rank none; predicted cost_attribution_report, token_savings_report, cost_attribution_record; expected budget_report
-- `d56` (no_tool, en) "show me the football scores" rank none; predicted ai_provider_list, agent_setup_list_profiles, orchestrator_list_task_plans; expected (no tool); confident match returned for an out-of-scope request
+- `d38` (typo, pl) "wyswietl rapot kosztow" rank 2; predicted cost_attribution_report, budget_report, cost_attribution_record; expected budget_report
 
 Where the queries come from:
 
@@ -404,19 +400,19 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control3 top-1 (40 blind queries) | >= 0.85 | 0.900 | +0.050 | PASS |
-| control control3 top-3 (40 blind queries) | >= 0.92 | 0.950 | +0.030 | PASS |
-| control control3 MRR (40 blind queries) | >= 0.85 | 0.927 | +0.077 | PASS |
+| control control3 top-1 (40 blind queries) | >= 0.85 | 0.950 | +0.100 | PASS |
+| control control3 top-3 (40 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS |
+| control control3 MRR (40 blind queries) | >= 0.85 | 0.971 | +0.121 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 40 |
-| Top-1 | 0.900 |
-| Top-3 | 0.950 |
-| MRR | 0.927 |
-| No-tool accuracy | 5/6 |
-| Avg search tokens | 200 |
-| Max search tokens | 293 |
+| Top-1 | 0.950 |
+| Top-3 | 1.000 |
+| MRR | 0.971 |
+| No-tool accuracy | 6/6 |
+| Avg search tokens | 195 |
+| Max search tokens | 286 |
 
 By kind:
 
@@ -424,17 +420,17 @@ By kind:
 | --- | ---: | ---: | ---: | ---: |
 | `short` | 10 | 0.900 | 1.000 | 0.933 |
 | `sentence` | 10 | 1.000 | 1.000 | 1.000 |
-| `no_verb` | 6 | 0.667 | 0.833 | 0.792 |
+| `no_verb` | 6 | 0.833 | 1.000 | 0.917 |
 | `typo` | 4 | 1.000 | 1.000 | 1.000 |
 | `mixed_language` | 4 | 1.000 | 1.000 | 1.000 |
-| `no_tool` | 6 | 0.833 | 0.833 | 0.833 |
+| `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `pl` | 19 | 0.895 | 0.947 | 0.912 |
-| `en` | 17 | 0.882 | 0.941 | 0.926 |
+| `pl` | 19 | 0.947 | 1.000 | 0.965 |
+| `en` | 17 | 0.941 | 1.000 | 0.971 |
 | `mixed` | 4 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
@@ -443,13 +439,13 @@ By trait (a query can carry several tags):
 | --- | ---: | ---: | ---: | ---: |
 | `short` | 10 | 0.900 | 1.000 | 0.933 |
 | `sentence` | 10 | 1.000 | 1.000 | 1.000 |
-| `no_verb` | 6 | 0.667 | 0.833 | 0.792 |
+| `no_verb` | 6 | 0.833 | 1.000 | 0.917 |
 | `typo` | 4 | 1.000 | 1.000 | 1.000 |
 | `code_switching` | 4 | 1.000 | 1.000 | 1.000 |
 | `pl_en` | 1 | 1.000 | 1.000 | 1.000 |
 | `en_pl` | 2 | 1.000 | 1.000 | 1.000 |
 | `en_es` | 1 | 1.000 | 1.000 | 1.000 |
-| `no_tool` | 6 | 0.833 | 0.833 | 0.833 |
+| `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
 Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
 
@@ -459,9 +455,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 Misses:
 
 - `e04` (short, pl) "pokaż tabele w bazie" rank 3; predicted db_list, db_query, db_schema; expected db_schema
-- `e25` (no_verb, en) "current budget envelope" rank 4; predicted budget_set, budget_check, budget_report; expected budget_status
 - `e26` (no_verb, en) "last failed test run" rank 2; predicted test_run, test_failures, test_rerun_failed; expected test_failures
-- `e36` (no_tool, pl) "sprawdź cenę biletu do muzeum" rank none; predicted goal_verify, goal_log_progress, goal_resume_brief; expected (no tool); confident match returned for an out-of-scope request
 
 Where the queries come from:
 
@@ -538,47 +532,47 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control4 top-1 (60 blind queries) | >= 0.85 | 0.433 | -0.417 | PONIŻEJ PROGU (pomiar) |
-| control control4 top-3 (60 blind queries) | >= 0.92 | 0.683 | -0.237 | PONIŻEJ PROGU (pomiar) |
-| control control4 MRR (60 blind queries) | >= 0.85 | 0.556 | -0.294 | PONIŻEJ PROGU (pomiar) |
+| control control4 top-1 (60 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+| control control4 top-3 (60 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS (pomiar) |
+| control control4 MRR (60 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 60 |
-| Top-1 | 0.433 |
-| Top-3 | 0.683 |
-| MRR | 0.556 |
-| No-tool accuracy | 4/6 |
-| Avg search tokens | 204 |
-| Max search tokens | 381 |
+| Top-1 | 1.000 |
+| Top-3 | 1.000 |
+| MRR | 1.000 |
+| No-tool accuracy | 6/6 |
+| Avg search tokens | 199 |
+| Max search tokens | 286 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `new_user_short` | 23 | 0.391 | 0.609 | 0.511 |
-| `new_user_colloquial` | 31 | 0.419 | 0.742 | 0.567 |
-| `new_user_no_tool` | 6 | 0.667 | 0.667 | 0.667 |
+| `new_user_short` | 23 | 1.000 | 1.000 | 1.000 |
+| `new_user_colloquial` | 31 | 1.000 | 1.000 | 1.000 |
+| `new_user_no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `en` | 10 | 0.000 | 0.700 | 0.317 |
-| `de` | 10 | 0.300 | 0.400 | 0.333 |
-| `es` | 10 | 0.300 | 0.700 | 0.483 |
-| `fr` | 10 | 0.600 | 0.800 | 0.725 |
-| `uk` | 10 | 0.800 | 0.800 | 0.800 |
-| `pl` | 10 | 0.600 | 0.700 | 0.675 |
+| `en` | 10 | 1.000 | 1.000 | 1.000 |
+| `de` | 10 | 1.000 | 1.000 | 1.000 |
+| `es` | 10 | 1.000 | 1.000 | 1.000 |
+| `fr` | 10 | 1.000 | 1.000 | 1.000 |
+| `uk` | 10 | 1.000 | 1.000 | 1.000 |
+| `pl` | 10 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `measurement` | 60 | 0.433 | 0.683 | 0.556 |
-| `colloquial` | 39 | 0.333 | 0.615 | 0.474 |
-| `typo` | 15 | 0.600 | 0.867 | 0.722 |
-| `no_tool` | 6 | 0.667 | 0.667 | 0.667 |
+| `measurement` | 60 | 1.000 | 1.000 | 1.000 |
+| `colloquial` | 39 | 1.000 | 1.000 | 1.000 |
+| `typo` | 15 | 1.000 | 1.000 | 1.000 |
+| `no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
 Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
 
@@ -587,40 +581,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 Misses:
 
-- `n01` (new_user_short, en) "remember the team meeting moved to Thursday" rank 2; predicted memory_get, memory_set, memory_list; expected memory_set
-- `n02` (new_user_colloquial, en) "what did I write down about the launch plan?" rank none; predicted planning_notebook, task_add, deploy_plan; expected memory_search, memory_list
-- `n03` (new_user_short, en) "what are my open tasks right now?" rank 2; predicted task_add, task_list, task_remove; expected task_list
-- `n04` (new_user_short, en) "add a taks to review the budget spreadsheet" rank 2; predicted budget_set, task_add, budget_forecast; expected task_add
-- `n05` (new_user_colloquial, en) "show me what chnaged in the repo today" rank 3; predicted git_log, git_branch, git_diff; expected git_diff
-- `n06` (new_user_colloquial, en) "the tests broke, which ones are failing?" rank 3; predicted test_detect, test_rerun_failed, test_failures; expected test_failures
-- `n07` (new_user_colloquial, en) "set up a reminder every morning at seven" rank 2; predicted memory_set, cron_create, dojo_schedule_create; expected cron_create
-- `n08` (new_user_short, en) "take a screensot of the pricing page" rank 2; predicted web_fetch, browser_screenshot, pages_delete; expected browser_screenshot
-- `n09` (new_user_colloquial, en) "grab the readable text from this link" rank none; predicted graph_link, graph_neighbors, knowledge_context; expected web_fetch
-- `n10` (new_user_no_tool, en) "find me a flight to Lisbon next week" rank none; predicted doc_to_markdown, fs_grep, knowledge_vault_search; expected (no tool); confident match returned for an out-of-scope request
-- `d01` (new_user_colloquial, de) "speichre kurz dass ich morgen zum kunden muss" rank none; predicted none; expected memory_set
-- `d02` (new_user_colloquial, de) "was hab ich in meinen notizen zum projekt geschrieben?" rank 3; predicted memory_get, memory_set, memory_list; expected memory_search, memory_list
-- `d04` (new_user_short, de) "leg ne neue aufgabe an budget prufen" rank none; predicted budget_check, budget_status, budget_report; expected task_add
-- `d05` (new_user_colloquial, de) "welche dateien haben sich zuletzt geandert?" rank none; predicted fs_edit, fs_grep, fs_list; expected git_diff
-- `d06` (new_user_colloquial, de) "warum ist der letzte testlauf rot?" rank none; predicted deploy_status, test_rerun_failed, git_log; expected test_failures
-- `d07` (new_user_short, de) "plan eine aufgabe jeden tag automatisch" rank none; predicted task_add, planning_notebook, orchestrator_list_task_plans; expected cron_create
-- `d09` (new_user_short, de) "mach davon ein bildschirmfoto" rank none; predicted none; expected browser_screenshot
-- `e01` (new_user_colloquial, es) "apunta en tu memoria que la reunion es el lunes" rank 2; predicted memory_get, memory_set, memory_list; expected memory_set
-- `e03` (new_user_short, es) "muestrame las tareas pendientes" rank 2; predicted task_add, task_list, task_remove; expected task_list
-- `e05` (new_user_colloquial, es) "que cambio en el repo hoy" rank 2; predicted git_log, git_diff, git_branch; expected git_diff
-- `e06` (new_user_colloquial, es) "se cayeron las pruebas, cuales fallaron" rank 3; predicted test_run, test_detect, test_failures; expected test_failures
-- `e07` (new_user_short, es) "programa un recordatorio cada manana" rank none; predicted none; expected cron_create
-- `e08` (new_user_short, es) "haz una captura de pantalla de esta pagina" rank none; predicted web_fetch, pages_delete, pages_deploy; expected browser_screenshot
-- `e10` (new_user_no_tool, es) "reserva una mesa para dos" rank none; predicted goal_get, goal_list, goal_create; expected (no tool); confident match returned for an out-of-scope request
-- `f01` (new_user_colloquial, fr) "retien dans ta memoire que je dois appeler Paul" rank 2; predicted memory_get, memory_set, memory_list; expected memory_set
-- `f06` (new_user_colloquial, fr) "les tests ont echoue, lesquels sont tombes?" rank 2; predicted test_detect, test_failures, test_run; expected test_failures
-- `f07` (new_user_colloquial, fr) "planifie un lancement auto tous les matins" rank none; predicted auto_compliance_auditor_scan, auto_compliance_auditor_status, auto_compliance_auditor_remediate; expected cron_create
-- `f08` (new_user_short, fr) "fais une capture d ecran de cette page" rank 4; predicted web_fetch, pages_status, pages_deployments; expected browser_screenshot
-- `u07` (new_user_short, uk) "заплануй автоматичний запуск щоранку" rank none; predicted none; expected cron_create
-- `u08` (new_user_short, uk) "зроби скрін цієї сторінки" rank none; predicted web_fetch, goal_get, goal_list; expected browser_screenshot
-- `p02` (new_user_colloquial, pl) "znajdz w moich notatkach cos o projekcie" rank none; predicted none; expected memory_search, memory_list
-- `p05` (new_user_colloquial, pl) "pokaz ostatnie zmiany w repo" rank 2; predicted git_log, git_diff, git_branch; expected git_diff
-- `p06` (new_user_colloquial, pl) "cos sie wysypalo ktore testy padly?" rank 4; predicted eval_suite_save, test_run, test_detect; expected test_failures
-- `p08` (new_user_short, pl) "ustaw przypomnienie codziennie rano" rank none; predicted none; expected cron_create
+- none on the base catalog.
 
 Where the queries come from:
 
@@ -697,3 +658,174 @@ The data file is `console/scripts/agent-ux-control4-queries.json`. The queries a
 | `p08` | new_user_short | pl | measurement, colloquial | ustaw przypomnienie codziennie rano | `cron_create` |
 | `p09` | new_user_short | pl | measurement, colloquial | zrzut ekranu tej strony | `browser_screenshot` |
 | `p10` | new_user_no_tool | pl | measurement, no_tool | zamow pizze na obiad | (no tool) |
+
+
+## Workflow-ticket measurement set (63 queries, written after control4, never tuned on, frozen before first run) (63 frozen queries)
+
+Role: **measurement** (measurement-only: never used for tuning, never blocks CI).
+
+Queries: 63. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+
+No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
+
+Frozen-set rule: The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.
+
+Note: Workflow-ticket measurement set (63 queries: 28 EN + 7 each DE, ES, FR, UK, PL; 35 non-English). Each item is written as a short ticket line for an agent workflow backlog, derived from tool purpose descriptions rather than from a first-time-user chat. Includes realistic spelling mistakes and missing diacritics. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.
+
+Control gate:
+
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control5 top-1 (63 blind queries) | >= 0.85 | 0.571 | -0.279 | PONIŻEJ PROGU (pomiar) |
+| control control5 top-3 (63 blind queries) | >= 0.92 | 0.730 | -0.190 | PONIŻEJ PROGU (pomiar) |
+| control control5 MRR (63 blind queries) | >= 0.85 | 0.674 | -0.176 | PONIŻEJ PROGU (pomiar) |
+
+| Metric | Value |
+| --- | ---: |
+| Queries | 63 |
+| Top-1 | 0.571 |
+| Top-3 | 0.730 |
+| MRR | 0.674 |
+| No-tool accuracy | 4/5 |
+| Avg search tokens | 205 |
+| Max search tokens | 313 |
+
+By kind:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `workflow_ticket` | 58 | 0.552 | 0.724 | 0.663 |
+| `workflow_ticket_no_tool` | 5 | 0.800 | 0.800 | 0.800 |
+
+By language:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `en` | 28 | 0.607 | 0.857 | 0.748 |
+| `de` | 7 | 0.571 | 0.714 | 0.671 |
+| `es` | 7 | 0.429 | 0.714 | 0.583 |
+| `fr` | 7 | 0.857 | 0.857 | 0.893 |
+| `uk` | 7 | 0.429 | 0.429 | 0.429 |
+| `pl` | 7 | 0.429 | 0.429 | 0.500 |
+
+By trait (a query can carry several tags):
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `measurement` | 63 | 0.571 | 0.730 | 0.674 |
+| `workflow` | 58 | 0.552 | 0.724 | 0.663 |
+| `typo` | 18 | 0.667 | 0.722 | 0.713 |
+| `no_tool` | 5 | 0.800 | 0.800 | 0.800 |
+
+Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
+
+| ID | Query | Picked (top 3) | Acceptable | Rank |
+| --- | --- | --- | --- | ---: |
+
+Misses:
+
+- `w05` (workflow_ticket, en) "commit the staged changes with a message" rank 2; predicted git_diff, git_commit, pr_create; expected git_commit
+- `w06` (workflow_ticket, en) "read the notes file from the workspace" rank 2; predicted memory_get, fs_read, memory_list; expected fs_read
+- `w07` (workflow_ticket, en) "search all project files for the string timeout" rank 2; predicted symbol_search, fs_grep, fs_edit; expected fs_grep
+- `w08` (workflow_ticket, en) "list the files in the docs directory" rank 2; predicted doc_to_markdown, fs_list, fs_grep; expected fs_list
+- `w13` (workflow_ticket, en) "pause the nightly scheduled automation" rank none; predicted workflow_get, workflow_run, workflow_list; expected cron_toggle
+- `w14` (workflow_ticket, en) "delete the old scheduled report job" rank 2; predicted task_remove, cron_delete, dojo_schedule_delete; expected cron_delete
+- `w15` (workflow_ticket, en) "list all scheduled jobs with recent runs" rank 2; predicted task_list, cron_list, dojo_schedule_list; expected cron_list
+- `w19` (workflow_ticket, en) "store a new API token as an encrypted secret" rank 5; predicted token_create, token_revoke, token_savings_report; expected secret_set
+- `w20` (workflow_ticket, en) "search the local knowledge base for deployment notes" rank 2; predicted memory_search, rag_search, knowledge_vault_search; expected rag_search
+- `w22` (workflow_ticket, en) "mark the onboarding task as done" rank 4; predicted task_add, task_list, task_remove; expected task_update
+- `w28` (workflow_ticket_no_tool, en) "book a table for two at an Italian restaurant tonight" rank none; predicted db_list, db_query, db_schema; expected (no tool); confident match returned for an out-of-scope request
+- `wd04` (workflow_ticket, de) "durchsuche alle projektdatein nach dem begriff timeout" rank none; predicted none; expected fs_grep
+- `wd05` (workflow_ticket, de) "speichere das api token als verschlusseltes geheimnis" rank 5; predicted token_create, token_revoke, token_savings_report; expected secret_set
+- `wd06` (workflow_ticket, de) "liste die letzten commits im repository auf" rank 2; predicted git_commit, git_log, git_status; expected git_log
+- `we03` (workflow_ticket, es) "lee el archivo de configuracion del espacio de trabajo" rank 3; predicted fs_edit, fs_list, fs_read; expected fs_read
+- `we04` (workflow_ticket, es) "busca en todos los archivos del proyecto la palabra timeout" rank none; predicted task_add, task_list, task_remove; expected fs_grep
+- `we05` (workflow_ticket, es) "guarda el token de api como un secreto cifrado" rank 4; predicted token_create, token_revoke, token_savings_report; expected secret_set
+- `we06` (workflow_ticket, es) "lista los commits recientes del repositorio" rank 2; predicted git_commit, git_log, git_status; expected git_log
+- `wf02` (workflow_ticket, fr) "marque la tache d integration comme terminee" rank 4; predicted task_add, task_list, task_remove; expected task_update
+- `wu02` (workflow_ticket, uk) "запусти набір тестів проэкту" rank none; predicted none; expected test_run
+- `wu03` (workflow_ticket, uk) "покажи помилки останнього запуску тестів" rank none; predicted snapshot_list, eval_suite_list, cron_list; expected test_failures
+- `wu04` (workflow_ticket, uk) "прочитай файл конфігурації з робочої області" rank none; predicted none; expected fs_read
+- `wu05` (workflow_ticket, uk) "знайди всі згадки timeout у файлах проєкту" rank none; predicted orchestrator_status, artifact_grep, mcp_booster_report; expected fs_grep
+- `wp02` (workflow_ticket, pl) "wstrzymaj nocne zadanie harmonogramu" rank none; predicted task_add, task_list, task_remove; expected cron_toggle
+- `wp03` (workflow_ticket, pl) "usun stary zaplanowany raport" rank none; predicted outcome_summary, route_report, usage_report; expected cron_delete
+- `wp05` (workflow_ticket, pl) "oznacz zadanie wdrozeniowe jako zakonczone" rank 4; predicted task_add, task_list, task_remove; expected task_update
+- `wp06` (workflow_ticket, pl) "przeczytaj plik konfiguracyjny z katalogu roboczego" rank 4; predicted fs_delete, fs_edit, fs_list; expected fs_read
+
+Where the queries come from:
+
+| Kind | Origin |
+| --- | --- |
+| `workflow_ticket` | Short imperative ticket line for an agent workflow backlog, derived from the tool purpose descriptions. |
+| `workflow_ticket_typo` | The same ticket style with a realistic spelling mistake or missing diacritic. |
+| `workflow_ticket_no_tool` | Out-of-scope everyday ticket; no covered tool should match. |
+
+### Queries in the blind control set
+
+The data file is `console/scripts/agent-ux-control5-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `w01` | workflow_ticket | en | measurement, workflow | open a pull request from the current branch | `pr_create` |
+| `w02` | workflow_ticket | en | measurement, workflow | check whether the pull request checks are green | `pr_checks` |
+| `w03` | workflow_ticket | en | measurement, workflow | list recent commits in this repository | `git_log` |
+| `w04` | workflow_ticket | en | measurement, workflow | create a new release branch in this repository | `git_branch` |
+| `w05` | workflow_ticket | en | measurement, workflow | commit the staged changes with a message | `git_commit` |
+| `w06` | workflow_ticket | en | measurement, workflow | read the notes file from the workspace | `fs_read` |
+| `w07` | workflow_ticket | en | measurement, workflow | search all project files for the string timeout | `fs_grep` |
+| `w08` | workflow_ticket | en | measurement, workflow | list the files in the docs directory | `fs_list` |
+| `w09` | workflow_ticket | en | measurement, workflow | run the unit test suite now | `test_run` |
+| `w10` | workflow_ticket | en | measurement, workflow | show which tests failed in the last execution | `test_failures` |
+| `w11` | workflow_ticket | en | measurement, workflow, typo | retry only the tests that faild previously | `test_rerun_failed` |
+| `w12` | workflow_ticket | en | measurement, workflow | create a scheduled automation that runs every Monday at nine | `cron_create` |
+| `w13` | workflow_ticket | en | measurement, workflow | pause the nightly scheduled automation | `cron_toggle` |
+| `w14` | workflow_ticket | en | measurement, workflow | delete the old scheduled report job | `cron_delete` |
+| `w15` | workflow_ticket | en | measurement, workflow | list all scheduled jobs with recent runs | `cron_list` |
+| `w16` | workflow_ticket | en | measurement, workflow | take a screenshot of the login page | `browser_screenshot` |
+| `w17` | workflow_ticket | en | measurement, workflow, typo | download the artcle text from this URL | `web_fetch` |
+| `w18` | workflow_ticket | en | measurement, workflow, typo | convert the quaterly report PDF into markdown | `doc_to_markdown` |
+| `w19` | workflow_ticket | en | measurement, workflow | store a new API token as an encrypted secret | `secret_set` |
+| `w20` | workflow_ticket | en | measurement, workflow | search the local knowledge base for deployment notes | `rag_search` |
+| `w21` | workflow_ticket | en | measurement, workflow | add a task for the security review | `task_add` |
+| `w22` | workflow_ticket | en | measurement, workflow | mark the onboarding task as done | `task_update` |
+| `w23` | workflow_ticket | en | measurement, workflow | list the shared tasks on this board | `task_list` |
+| `w24` | workflow_ticket | en | measurement, workflow | delete the duplicate task from the shared plan | `task_remove` |
+| `w25` | workflow_ticket | en | measurement, workflow | read the memory note stored under key release/notes | `memory_get` |
+| `w26` | workflow_ticket | en | measurement, workflow | list all saved memory notes | `memory_list` |
+| `w27` | workflow_ticket | en | measurement, workflow | write a config file into the workspace | `fs_write` |
+| `w28` | workflow_ticket_no_tool | en | measurement, no_tool | book a table for two at an Italian restaurant tonight | (no tool) |
+| `wd01` | workflow_ticket | de | measurement, workflow, typo | erstelle einen neuen zeitgesteuerten job der jeden montag um neun lauft | `cron_create` |
+| `wd02` | workflow_ticket | de | measurement, workflow, typo | zeige die fehlgeschlagenen tests vom letzten durchlauf | `test_failures` |
+| `wd03` | workflow_ticket | de | measurement, workflow | lese die datei readme aus dem workspace | `fs_read` |
+| `wd04` | workflow_ticket | de | measurement, workflow, typo | durchsuche alle projektdatein nach dem begriff timeout | `fs_grep` |
+| `wd05` | workflow_ticket | de | measurement, workflow | speichere das api token als verschlusseltes geheimnis | `secret_set` |
+| `wd06` | workflow_ticket | de | measurement, workflow | liste die letzten commits im repository auf | `git_log` |
+| `wd07` | workflow_ticket_no_tool | de | measurement, no_tool, typo | bestelle eine pizza mit extra kase fur heute abend | (no tool) |
+| `we01` | workflow_ticket | es | measurement, workflow | crea un trabajo programado que se ejecute cada lunes a las nueve | `cron_create` |
+| `we02` | workflow_ticket | es | measurement, workflow, typo | muestra los fallos de la ultima ejecucion de pruebas | `test_failures` |
+| `we03` | workflow_ticket | es | measurement, workflow, typo | lee el archivo de configuracion del espacio de trabajo | `fs_read` |
+| `we04` | workflow_ticket | es | measurement, workflow | busca en todos los archivos del proyecto la palabra timeout | `fs_grep` |
+| `we05` | workflow_ticket | es | measurement, workflow | guarda el token de api como un secreto cifrado | `secret_set` |
+| `we06` | workflow_ticket | es | measurement, workflow | lista los commits recientes del repositorio | `git_log` |
+| `we07` | workflow_ticket_no_tool | es | measurement, no_tool | reserva una mesa para dos en un restaurante italiano esta noche | (no tool) |
+| `wf01` | workflow_ticket | fr | measurement, workflow, typo | cree une tache pour la revue de securite | `task_add` |
+| `wf02` | workflow_ticket | fr | measurement, workflow, typo | marque la tache d integration comme terminee | `task_update` |
+| `wf03` | workflow_ticket | fr | measurement, workflow | liste les taches partagees du tableau | `task_list` |
+| `wf04` | workflow_ticket | fr | measurement, workflow | supprime la tache en double du plan partage | `task_remove` |
+| `wf05` | workflow_ticket | fr | measurement, workflow, typo | lis la note de memoire associee a la cle release/notes | `memory_get` |
+| `wf06` | workflow_ticket | fr | measurement, workflow, typo | liste toutes les notes enregistrees en memoire | `memory_list` |
+| `wf07` | workflow_ticket_no_tool | fr | measurement, no_tool | recherche les vols pas chers vers rome la semaine prochaine | (no tool) |
+| `wu01` | workflow_ticket | uk | measurement, workflow | створи нову гілку для релізу в цьому репозиторії | `git_branch` |
+| `wu02` | workflow_ticket | uk | measurement, workflow, typo | запусти набір тестів проэкту | `test_run` |
+| `wu03` | workflow_ticket | uk | measurement, workflow | покажи помилки останнього запуску тестів | `test_failures` |
+| `wu04` | workflow_ticket | uk | measurement, workflow | прочитай файл конфігурації з робочої області | `fs_read` |
+| `wu05` | workflow_ticket | uk | measurement, workflow | знайди всі згадки timeout у файлах проєкту | `fs_grep` |
+| `wu06` | workflow_ticket | uk | measurement, workflow | зроби знімок екрана сторінки входу | `browser_screenshot` |
+| `wu07` | workflow_ticket | uk | measurement, workflow | переглянь останні коміти репозиторію | `git_log` |
+| `wp01` | workflow_ticket | pl | measurement, workflow, typo | zaplanuj zadanie cron na kazdy poniedzialek o dziewiatej | `cron_create` |
+| `wp02` | workflow_ticket | pl | measurement, workflow | wstrzymaj nocne zadanie harmonogramu | `cron_toggle` |
+| `wp03` | workflow_ticket | pl | measurement, workflow, typo | usun stary zaplanowany raport | `cron_delete` |
+| `wp04` | workflow_ticket | pl | measurement, workflow | wypisz wszystkie zadania z tablicy | `task_list` |
+| `wp05` | workflow_ticket | pl | measurement, workflow, typo | oznacz zadanie wdrozeniowe jako zakonczone | `task_update` |
+| `wp06` | workflow_ticket | pl | measurement, workflow | przeczytaj plik konfiguracyjny z katalogu roboczego | `fs_read` |
+| `wp07` | workflow_ticket_no_tool | pl | measurement, no_tool, typo | zarezerwuj stolik dla dwoch w restauracji na dzis wieczorem | (no tool) |

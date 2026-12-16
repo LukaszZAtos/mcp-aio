@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-16T09:09:44.004Z",
+  "generatedAt": "2026-12-16T11:47:32.815Z",
   "version": "0.1.72",
-  "configVersion": 3,
+  "configVersion": 4,
   "thresholds": {
     "top1Min": 1,
     "top3Min": 1,
@@ -170,12 +170,12 @@
     "redundantCalls": 0,
     "tokensOverLimit": 0,
     "durationOverLimit": 0,
-    "maxScenarioTokens": 792,
-    "totalScenarioTokens": 9925,
-    "searchTokensTotal": 7915,
-    "searchTokensAvg": 396,
-    "searchTokensMax": 465,
-    "maxScenarioMs": 414,
+    "maxScenarioTokens": 799,
+    "totalScenarioTokens": 9758,
+    "searchTokensTotal": 7748,
+    "searchTokensAvg": 387,
+    "searchTokensMax": 462,
+    "maxScenarioMs": 120,
     "elicitationPassed": 6,
     "thresholdPass": true,
     "failedThresholds": []
@@ -274,13 +274,13 @@
     {
       "metric": "discovery full/gateway token ratio",
       "threshold": ">= 10x",
-      "actual": "60.88x",
+      "actual": "61.32x",
       "ok": true
     },
     {
       "metric": "hard scale x3/x5 top-1 (worst, 66 queries)",
       "threshold": ">= 0.9",
-      "actual": "0.970",
+      "actual": "0.985",
       "ok": true
     },
     {
@@ -292,16 +292,16 @@
     {
       "metric": "hard scale x3/x5 MRR (worst, 66 queries)",
       "threshold": ">= 0.9",
-      "actual": "0.982",
+      "actual": "0.990",
       "ok": true
     },
     {
       "metric": "control control1 top-1 (80 blind queries)",
       "threshold": ">= 0.85",
-      "actual": "0.900",
-      "actualValue": 0.9,
+      "actual": "0.938",
+      "actualValue": 0.9375,
       "thresholdValue": 0.85,
-      "margin": 0.05,
+      "margin": 0.0875,
       "ok": true,
       "nearBoundary": false
     },
@@ -318,70 +318,70 @@
     {
       "metric": "control control1 MRR (80 blind queries)",
       "threshold": ">= 0.85",
-      "actual": "0.925",
-      "actualValue": 0.925,
+      "actual": "0.948",
+      "actualValue": 0.9483,
       "thresholdValue": 0.85,
-      "margin": 0.075,
+      "margin": 0.0983,
       "ok": true,
       "nearBoundary": false
     },
     {
       "metric": "control control2 top-1 (60 blind queries)",
       "threshold": ">= 0.85",
-      "actual": "0.883",
-      "actualValue": 0.8833,
+      "actual": "0.917",
+      "actualValue": 0.9167,
       "thresholdValue": 0.85,
-      "margin": 0.0333,
+      "margin": 0.0667,
       "ok": true,
       "nearBoundary": false
     },
     {
       "metric": "control control2 top-3 (60 blind queries)",
       "threshold": ">= 0.92",
-      "actual": "0.950",
-      "actualValue": 0.95,
+      "actual": "1.000",
+      "actualValue": 1,
       "thresholdValue": 0.92,
-      "margin": 0.03,
+      "margin": 0.08,
       "ok": true,
       "nearBoundary": false
     },
     {
       "metric": "control control2 MRR (60 blind queries)",
       "threshold": ">= 0.85",
-      "actual": "0.917",
-      "actualValue": 0.9172,
+      "actual": "0.953",
+      "actualValue": 0.9528,
       "thresholdValue": 0.85,
-      "margin": 0.0672,
+      "margin": 0.1028,
       "ok": true,
       "nearBoundary": false
     },
     {
       "metric": "control control3 top-1 (40 blind queries)",
       "threshold": ">= 0.85",
-      "actual": "0.900",
-      "actualValue": 0.9,
+      "actual": "0.950",
+      "actualValue": 0.95,
       "thresholdValue": 0.85,
-      "margin": 0.05,
+      "margin": 0.1,
       "ok": true,
       "nearBoundary": false
     },
     {
       "metric": "control control3 top-3 (40 blind queries)",
       "threshold": ">= 0.92",
-      "actual": "0.950",
-      "actualValue": 0.95,
+      "actual": "1.000",
+      "actualValue": 1,
       "thresholdValue": 0.92,
-      "margin": 0.03,
+      "margin": 0.08,
       "ok": true,
       "nearBoundary": false
     },
     {
       "metric": "control control3 MRR (40 blind queries)",
       "threshold": ">= 0.85",
-      "actual": "0.927",
-      "actualValue": 0.9271,
+      "actual": "0.971",
+      "actualValue": 0.9708,
       "thresholdValue": 0.85,
-      "margin": 0.0771,
+      "margin": 0.1208,
       "ok": true,
       "nearBoundary": false
     },
@@ -578,7 +578,7 @@
       "tokens": 554,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 301,
+      "durationMs": 120,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -601,7 +601,7 @@
         "reciprocalRank": 1,
         "predicted": [
           "task_list",
-          "orchestrator_list_task_plans",
+          "task_add",
           "agent_shared_env_pack_list"
         ]
       },
@@ -611,7 +611,7 @@
       "tokens": 536,
       "searchTokens": 428,
       "tokenLimit": 1500,
-      "durationMs": 134,
+      "durationMs": 29,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -644,7 +644,7 @@
       "tokens": 555,
       "searchTokens": 437,
       "tokenLimit": 1500,
-      "durationMs": 232,
+      "durationMs": 26,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -674,10 +674,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 520,
-      "searchTokens": 465,
+      "tokens": 515,
+      "searchTokens": 460,
       "tokenLimit": 1500,
-      "durationMs": 116,
+      "durationMs": 40,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -701,16 +701,16 @@
         "predicted": [
           "tool_search",
           "mcp_universal_registry_query",
-          "mcp_bridge_call"
+          "mcp_bridge_list"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 792,
-      "searchTokens": 443,
+      "tokens": 799,
+      "searchTokens": 450,
       "tokenLimit": 1500,
-      "durationMs": 271,
+      "durationMs": 62,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -743,10 +743,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 469,
-      "searchTokens": 389,
+      "tokens": 435,
+      "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 70,
+      "durationMs": 42,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -772,17 +772,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "task_add",
-          "planning_notebook",
-          "orchestrator_list_task_plans"
+          "orchestrator_list_task_plans",
+          "orchestrator_submit_task_plan"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 525,
-      "searchTokens": 455,
+      "tokens": 532,
+      "searchTokens": 462,
       "tokenLimit": 1500,
-      "durationMs": 92,
+      "durationMs": 48,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -817,7 +817,7 @@
       "tokens": 508,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 59,
+      "durationMs": 41,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -847,10 +847,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 389,
-      "searchTokens": 389,
+      "tokens": 355,
+      "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 183,
+      "durationMs": 41,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -880,10 +880,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 391,
-      "searchTokens": 391,
+      "tokens": 381,
+      "searchTokens": 381,
       "tokenLimit": 1500,
-      "durationMs": 86,
+      "durationMs": 60,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -913,10 +913,10 @@
       "calls": 3,
       "maxCalls": 3,
       "redundantCalls": 0,
-      "tokens": 532,
-      "searchTokens": 389,
+      "tokens": 498,
+      "searchTokens": 355,
       "tokenLimit": 1800,
-      "durationMs": 100,
+      "durationMs": 61,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -946,10 +946,10 @@
       "calls": 3,
       "maxCalls": 3,
       "redundantCalls": 0,
-      "tokens": 632,
-      "searchTokens": 391,
+      "tokens": 622,
+      "searchTokens": 381,
       "tokenLimit": 1800,
-      "durationMs": 89,
+      "durationMs": 45,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -982,7 +982,7 @@
       "tokens": 351,
       "searchTokens": 351,
       "tokenLimit": 1200,
-      "durationMs": 81,
+      "durationMs": 54,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -1015,7 +1015,7 @@
       "tokens": 351,
       "searchTokens": 351,
       "tokenLimit": 1200,
-      "durationMs": 95,
+      "durationMs": 49,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -1048,10 +1048,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 508,
-      "searchTokens": 389,
+      "tokens": 474,
+      "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 151,
+      "durationMs": 53,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1087,7 +1087,7 @@
       "tokens": 471,
       "searchTokens": 352,
       "tokenLimit": 1500,
-      "durationMs": 190,
+      "durationMs": 61,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1120,7 +1120,7 @@
       "tokens": 465,
       "searchTokens": 405,
       "tokenLimit": 1500,
-      "durationMs": 414,
+      "durationMs": 73,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1153,7 +1153,7 @@
       "tokens": 464,
       "searchTokens": 404,
       "tokenLimit": 1500,
-      "durationMs": 165,
+      "durationMs": 50,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1177,16 +1177,16 @@
         "predicted": [
           "fs_read",
           "fs_grep",
-          "archive_read"
+          "fs_list"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 456,
-      "searchTokens": 390,
+      "tokens": 446,
+      "searchTokens": 380,
       "tokenLimit": 1500,
-      "durationMs": 70,
+      "durationMs": 43,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1216,10 +1216,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 456,
-      "searchTokens": 390,
+      "tokens": 446,
+      "searchTokens": 380,
       "tokenLimit": 1500,
-      "durationMs": 96,
+      "durationMs": 38,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1244,9 +1244,9 @@
           "top1": 1,
           "top3": 1,
           "mrr": 1,
-          "avgSearchTokens": 207,
-          "maxSearchTokens": 276,
-          "totalSearchTokens": 4147,
+          "avgSearchTokens": 199,
+          "maxSearchTokens": 274,
+          "totalSearchTokens": 3983,
           "misses": []
         },
         {
@@ -1256,9 +1256,9 @@
           "top1": 1,
           "top3": 1,
           "mrr": 1,
-          "avgSearchTokens": 205,
-          "maxSearchTokens": 276,
-          "totalSearchTokens": 4098,
+          "avgSearchTokens": 199,
+          "maxSearchTokens": 272,
+          "totalSearchTokens": 3978,
           "misses": []
         },
         {
@@ -1268,9 +1268,9 @@
           "top1": 1,
           "top3": 1,
           "mrr": 1,
-          "avgSearchTokens": 205,
-          "maxSearchTokens": 276,
-          "totalSearchTokens": 4104,
+          "avgSearchTokens": 199,
+          "maxSearchTokens": 272,
+          "totalSearchTokens": 3981,
           "misses": []
         }
       ]
@@ -1289,37 +1289,20 @@
           "multiplier": 1,
           "tools": 376,
           "catalogTokens": 121768,
-          "top1": 0.8167,
-          "top3": 0.9333,
-          "mrr": 0.8839,
-          "avgSearchTokens": 226,
-          "maxSearchTokens": 377,
-          "totalSearchTokens": 13548,
+          "top1": 0.8333,
+          "top3": 0.9,
+          "mrr": 0.8764,
+          "avgSearchTokens": 218,
+          "maxSearchTokens": 395,
+          "totalSearchTokens": 13083,
           "misses": [
             {
-              "id": "pl-08",
-              "query": "edytuj plik server.ts i popraw błąd",
-              "rank": 2,
-              "predicted": [
-                "mcp_fleet_server_analytics",
-                "fs_edit",
-                "fs_grep"
-              ],
+              "id": "pl-19",
+              "query": "sprawdź status deploymentu",
+              "rank": null,
+              "predicted": [],
               "expected": [
-                "fs_edit"
-              ]
-            },
-            {
-              "id": "pl-12",
-              "query": "pokaż diff moich zmian",
-              "rank": 2,
-              "predicted": [
-                "mcp_apps_diff",
-                "git_diff",
-                "skill_diff"
-              ],
-              "expected": [
-                "git_diff"
+                "deploy_status"
               ]
             },
             {
@@ -1351,7 +1334,7 @@
             {
               "id": "en-05",
               "query": "find files mentioning agent profile",
-              "rank": 5,
+              "rank": 4,
               "predicted": [
                 "agent_setup_apply_profile",
                 "agent_setup_list_profiles",
@@ -1367,11 +1350,20 @@
               "rank": null,
               "predicted": [
                 "mcp_fleet_server_analytics",
-                "mcp_bridge_toggle",
-                "mcp_fleet_health_probe"
+                "mcp_fleet_health_probe",
+                "mcp_fleet_heartbeat_poll"
               ],
               "expected": [
                 "fs_edit"
+              ]
+            },
+            {
+              "id": "en-17",
+              "query": "check deployment status",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "deploy_status"
               ]
             },
             {
@@ -1398,19 +1390,6 @@
               ],
               "expected": [
                 "usage_report"
-              ]
-            },
-            {
-              "id": "en-23",
-              "query": "add a task to the task list",
-              "rank": 2,
-              "predicted": [
-                "task_list",
-                "task_add",
-                "golden_task_save"
-              ],
-              "expected": [
-                "task_add"
               ]
             },
             {
@@ -1445,50 +1424,20 @@
           "multiplier": 3,
           "tools": 1128,
           "catalogTokens": 366470,
-          "top1": 0.8167,
-          "top3": 0.9333,
+          "top1": 0.85,
+          "top3": 0.9,
           "mrr": 0.8839,
-          "avgSearchTokens": 224,
-          "maxSearchTokens": 377,
-          "totalSearchTokens": 13443,
+          "avgSearchTokens": 218,
+          "maxSearchTokens": 395,
+          "totalSearchTokens": 13094,
           "misses": [
             {
-              "id": "pl-08",
-              "query": "edytuj plik server.ts i popraw błąd",
-              "rank": 2,
-              "predicted": [
-                "mcp_fleet_server_analytics",
-                "fs_edit",
-                "fs_grep"
-              ],
+              "id": "pl-19",
+              "query": "sprawdź status deploymentu",
+              "rank": null,
+              "predicted": [],
               "expected": [
-                "fs_edit"
-              ]
-            },
-            {
-              "id": "pl-12",
-              "query": "pokaż diff moich zmian",
-              "rank": 2,
-              "predicted": [
-                "mcp_apps_diff",
-                "git_diff",
-                "skill_diff"
-              ],
-              "expected": [
-                "git_diff"
-              ]
-            },
-            {
-              "id": "pl-20",
-              "query": "wdróż aplikację na produkcję",
-              "rank": 2,
-              "predicted": [
-                "app_deploy",
-                "deploy_run",
                 "deploy_status"
-              ],
-              "expected": [
-                "deploy_run"
               ]
             },
             {
@@ -1523,11 +1472,20 @@
               "rank": null,
               "predicted": [
                 "mcp_fleet_server_analytics",
-                "mcp_bridge_toggle",
-                "mcp_fleet_health_probe"
+                "mcp_fleet_health_probe",
+                "mcp_fleet_heartbeat_poll"
               ],
               "expected": [
                 "fs_edit"
+              ]
+            },
+            {
+              "id": "en-17",
+              "query": "check deployment status",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "deploy_status"
               ]
             },
             {
@@ -1554,19 +1512,6 @@
               ],
               "expected": [
                 "usage_report"
-              ]
-            },
-            {
-              "id": "en-23",
-              "query": "add a task to the task list",
-              "rank": 2,
-              "predicted": [
-                "task_list",
-                "task_add",
-                "golden_task_save"
-              ],
-              "expected": [
-                "task_add"
               ]
             },
             {
@@ -1601,50 +1546,20 @@
           "multiplier": 5,
           "tools": 1880,
           "catalogTokens": 611356,
-          "top1": 0.8167,
-          "top3": 0.9333,
-          "mrr": 0.8839,
-          "avgSearchTokens": 224,
-          "maxSearchTokens": 377,
-          "totalSearchTokens": 13413,
+          "top1": 0.8333,
+          "top3": 0.9,
+          "mrr": 0.8756,
+          "avgSearchTokens": 219,
+          "maxSearchTokens": 395,
+          "totalSearchTokens": 13132,
           "misses": [
             {
-              "id": "pl-08",
-              "query": "edytuj plik server.ts i popraw błąd",
-              "rank": 2,
-              "predicted": [
-                "mcp_fleet_server_analytics",
-                "fs_edit",
-                "fs_grep"
-              ],
+              "id": "pl-19",
+              "query": "sprawdź status deploymentu",
+              "rank": null,
+              "predicted": [],
               "expected": [
-                "fs_edit"
-              ]
-            },
-            {
-              "id": "pl-12",
-              "query": "pokaż diff moich zmian",
-              "rank": 2,
-              "predicted": [
-                "mcp_apps_diff",
-                "git_diff",
-                "skill_diff"
-              ],
-              "expected": [
-                "git_diff"
-              ]
-            },
-            {
-              "id": "pl-20",
-              "query": "wdróż aplikację na produkcję",
-              "rank": 2,
-              "predicted": [
-                "app_deploy",
-                "deploy_run",
                 "deploy_status"
-              ],
-              "expected": [
-                "deploy_run"
               ]
             },
             {
@@ -1679,11 +1594,20 @@
               "rank": null,
               "predicted": [
                 "mcp_fleet_server_analytics",
-                "mcp_bridge_toggle",
-                "mcp_fleet_health_probe"
+                "mcp_fleet_health_probe",
+                "mcp_fleet_heartbeat_poll"
               ],
               "expected": [
                 "fs_edit"
+              ]
+            },
+            {
+              "id": "en-17",
+              "query": "check deployment status",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "deploy_status"
               ]
             },
             {
@@ -1719,7 +1643,7 @@
               "predicted": [
                 "task_list",
                 "task_add",
-                "golden_task_save"
+                "task_add_set_v4"
               ],
               "expected": [
                 "task_add"
@@ -1732,7 +1656,7 @@
               "predicted": [
                 "rag_collections",
                 "rag_search",
-                "rag_ingest_text"
+                "rag_collections_search_v5"
               ],
               "expected": [
                 "rag_search"
@@ -2522,8 +2446,8 @@
       "mrr": 0.9899,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 222,
-      "maxSearchTokens": 346,
+      "avgSearchTokens": 215,
+      "maxSearchTokens": 293,
       "misses": [
         {
           "id": "paraphrase-pl-db-tables",
@@ -2661,8 +2585,8 @@
           "mrr": 0.9899,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 222,
-          "maxSearchTokens": 346,
+          "avgSearchTokens": 215,
+          "maxSearchTokens": 293,
           "misses": [
             {
               "id": "paraphrase-pl-db-tables",
@@ -2795,13 +2719,13 @@
         "tools": 1128,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
+          "top1": 0.9848,
           "top3": 1,
-          "mrr": 0.9823,
+          "mrr": 0.9899,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 220,
-          "maxSearchTokens": 346,
+          "avgSearchTokens": 211,
+          "maxSearchTokens": 295,
           "misses": [
             {
               "id": "paraphrase-pl-db-tables",
@@ -2817,21 +2741,6 @@
               "expected": [
                 "db_schema"
               ]
-            },
-            {
-              "id": "sibling-pr-checks-vs-status",
-              "lang": "pl",
-              "kind": "sibling",
-              "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-              "rank": 2,
-              "predicted": [
-                "pr_prepare",
-                "pr_checks",
-                "pr_status"
-              ],
-              "expected": [
-                "pr_checks"
-              ]
             }
           ],
           "byKind": {
@@ -2843,9 +2752,9 @@
             },
             "sibling": {
               "total": 8,
-              "top1": 0.875,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9375
+              "mrr": 1
             },
             "multilingual": {
               "total": 26,
@@ -2875,9 +2784,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
+              "top1": 0.9615,
               "top3": 1,
-              "mrr": 0.9551
+              "mrr": 0.9744
             },
             "de": {
               "total": 3,
@@ -2949,13 +2858,13 @@
         "tools": 1880,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
+          "top1": 0.9848,
           "top3": 1,
-          "mrr": 0.9823,
+          "mrr": 0.9899,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 218,
-          "maxSearchTokens": 346,
+          "avgSearchTokens": 216,
+          "maxSearchTokens": 297,
           "misses": [
             {
               "id": "paraphrase-pl-db-tables",
@@ -2971,21 +2880,6 @@
               "expected": [
                 "db_schema"
               ]
-            },
-            {
-              "id": "sibling-pr-checks-vs-status",
-              "lang": "pl",
-              "kind": "sibling",
-              "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-              "rank": 2,
-              "predicted": [
-                "pr_prepare",
-                "pr_checks",
-                "pr_status"
-              ],
-              "expected": [
-                "pr_checks"
-              ]
             }
           ],
           "byKind": {
@@ -2997,9 +2891,9 @@
             },
             "sibling": {
               "total": 8,
-              "top1": 0.875,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9375
+              "mrr": 1
             },
             "multilingual": {
               "total": 26,
@@ -3029,9 +2923,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
+              "top1": 0.9615,
               "top3": 1,
-              "mrr": 0.9551
+              "mrr": 0.9744
             },
             "de": {
               "total": 3,
@@ -3114,9 +3008,9 @@
       "toolQueries": 42,
       "invocationRate": 0.9762,
       "schemaTokens": 1411,
-      "totalScenarioTokens": 104459,
-      "avgScenarioTokens": 2176,
-      "maxScenarioTokens": 2889
+      "totalScenarioTokens": 103701,
+      "avgScenarioTokens": 2160,
+      "maxScenarioTokens": 2827
     },
     "full": {
       "top1": 0.9792,
@@ -3133,12 +3027,12 @@
       "avgScenarioTokens": 132484,
       "maxScenarioTokens": 132498
     },
-    "costRatio": 60.88,
+    "costRatio": 61.32,
     "example": {
       "query": "Check whether anyone has approved my latest changes yet.",
-      "searchText": "{\n  \"query\": \"Check whether anyone has approved my latest changes yet.\",\n  \"count\": 8,\n  \"matches\": [\n    {\n      \"name\": \"pr_status\",\n      \"description\": \"Inspect a pull request: state, reviews, conflicts.\",\n      \"whenToUse\": \"Use when: Inspect a pull request: state, reviews, conflicts.\"\n    },\n    {\n      \"name\": \"pr_checks\",\n      \"description\": \"Inspect pull request checks: green or red.\",\n      \"whenToUse\": \"Use when: Inspect pull request checks: green or red.\"\n    },\n    {\n      \"name\": \"pr_prepare\",\n      \"description\": \"Prepare a pull request from the current branch.\",\n      \"whenToUse\": \"Use when: Prepare a pull request from the current branch.\"\n    },\n    {\n      \"name\": \"pr_create\",\n      \"description\": \"Commit, push the branch and open a pull request.\",\n      \"whenToUse\": \"Use when: Commit, push the branch and open a pull request.\"\n    },\n    {\n      \"name\": \"agent_state_sync_status\",\n      \"description\": \"Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector.\",\n      \"whenToUse\": \"Use when: Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector.\"\n    },\n    {\n      \"name\": \"policy_status\",\n      \"description\": \"Inspect active security policies and pending approvals.\",\n      \"whenToUse\": \"Use when: Inspect active security policies and pending approvals.\"\n    },\n    {\n      \"name\": \"goal_log_progress\",\n      \"description\": \"Record a progress checkpoint, decision, or blocker on a goal.\",\n      \"whenToUse\": \"Use when: Record a progress checkpoint, decision, or blocker on a goal.\"\n    },\n    {\n      \"name\": \"agent_state_sync_session_reconcile\",\n      \"description\": \"Reconcile an active agent session or browser tab instance with the latest shared MCP policies, skills, and memory state vector.\",\n      \"whenToUse\": \"Use when: Reconcile an active agent session or browser tab instance with the latest shared MCP policies, skills, and memory state vector.\"\n    }\n  ],\n  \"missing\": null,\n  \"nearestCategory\": null\n}",
-      "searchChars": 2084,
-      "searchTokens": 521,
+      "searchText": "{\n  \"query\": \"Check whether anyone has approved my latest changes yet.\",\n  \"count\": 8,\n  \"matches\": [\n    {\n      \"name\": \"pr_status\",\n      \"description\": \"Inspect a pull request: state, reviews, conflicts.\",\n      \"whenToUse\": \"Use when: Inspect a pull request: state, reviews, conflicts.\"\n    },\n    {\n      \"name\": \"pr_checks\",\n      \"description\": \"Inspect pull request checks: green or red.\",\n      \"whenToUse\": \"Use when: Inspect pull request checks: green or red.\"\n    },\n    {\n      \"name\": \"pr_prepare\",\n      \"description\": \"Prepare a pull request from the current branch.\",\n      \"whenToUse\": \"Use when: Prepare a pull request from the current branch.\"\n    },\n    {\n      \"name\": \"pr_create\",\n      \"description\": \"Commit, push the branch and open a pull request.\",\n      \"whenToUse\": \"Use when: Commit, push the branch and open a pull request.\"\n    },\n    {\n      \"name\": \"policy_status\",\n      \"description\": \"Inspect active security policies and pending approvals.\",\n      \"whenToUse\": \"Use when: Inspect active security policies and pending approvals.\"\n    },\n    {\n      \"name\": \"pages_status\",\n      \"description\": \"Check Cloudflare Pages credentials and projects.\",\n      \"whenToUse\": \"Use when: Check Cloudflare Pages credentials and projects.\"\n    },\n    {\n      \"name\": \"git_diff\",\n      \"description\": \"Inspect Git diff for workspace or file.\",\n      \"whenToUse\": \"Use when: Inspect Git diff for workspace or file.\"\n    },\n    {\n      \"name\": \"skill_diff\",\n      \"description\": \"Compare two versions of a skill.\",\n      \"whenToUse\": \"Use when: Compare two versions of a skill.\"\n    }\n  ],\n  \"missing\": null,\n  \"nearestCategory\": null\n}",
+      "searchChars": 1658,
+      "searchTokens": 415,
       "describeText": "{\n  \"count\": 1,\n  \"tools\": [\n    {\n      \"name\": \"pr_status\",\n      \"description\": \"Inspect a pull request: state, reviews, conflicts.\",\n      \"whenToUse\": \"Use when: Inspect a pull request: state, reviews, conflicts.\",\n      \"inputSchema\": {\n        \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n        \"additionalProperties\": false,\n        \"properties\": {\n          \"branch\": {\n            \"description\": \"Head branch (default: the current branch) Minimum length: 1. Maximum length: 200.\",\n            \"maxLength\": 200,\n            \"minLength\": 1,\n            \"type\": \"string\"\n          },\n          \"detail\": {\n            \"default\": \"compact\",\n            \"enum\": [\n              \"compact\",\n              \"full\"\n            ],\n            \"type\": \"string\"\n          },\n          \"number\": {\n            \"description\": \"Pull request number Minimum value: 1. Maximum value: 9007199254740991.\",\n            \"maximum\": 9007199254740991,\n            \"minimum\": 1,\n            \"type\": \"integer\"\n          }\n        },\n        \"type\": \"object\"\n      },\n      \"exampleCall\": {\n        \"tool\": \"pr_status\",\n        \"args\": {}\n      }\n    }\n  ]\n}",
       "describeChars": 1155,
       "describeTokens": 289
@@ -3147,8 +3041,8 @@
     "fullTools": 376,
     "gatewaySchemaTokens": 1411,
     "fullSchemaTokens": 132472,
-    "averageSearchTokens": 417,
-    "maxSearchTokens": 622,
+    "averageSearchTokens": 401,
+    "maxSearchTokens": 530,
     "averageDescribeTokens": 331,
     "maxDescribeTokens": 883
   },
@@ -4145,29 +4039,14 @@
     ],
     "metrics": {
       "total": 80,
-      "top1": 0.9,
+      "top1": 0.9375,
       "top3": 0.9625,
-      "mrr": 0.925,
+      "mrr": 0.9483,
       "noToolTotal": 12,
-      "noToolCorrect": 10,
-      "avgSearchTokens": 213,
-      "maxSearchTokens": 380,
+      "noToolCorrect": 12,
+      "avgSearchTokens": 203,
+      "maxSearchTokens": 346,
       "misses": [
-        {
-          "id": "c07",
-          "lang": "pl",
-          "kind": "short",
-          "query": "utwórz nową gałąź",
-          "rank": 2,
-          "predicted": [
-            "pr_create",
-            "git_branch",
-            "rag_ingest_text"
-          ],
-          "expected": [
-            "git_branch"
-          ]
-        },
         {
           "id": "c20",
           "lang": "pl",
@@ -4188,7 +4067,7 @@
           "lang": "pl",
           "kind": "no_verb",
           "query": "raport kosztów agenta",
-          "rank": null,
+          "rank": 5,
           "predicted": [
             "cost_attribution_report",
             "agent_executive_summary",
@@ -4214,70 +4093,34 @@
           ]
         },
         {
-          "id": "c50",
+          "id": "c59",
           "lang": "en",
-          "kind": "no_verb",
-          "query": "screenshot of the login page",
-          "rank": 3,
-          "predicted": [
-            "pages_deployments",
-            "web_fetch",
-            "browser_screenshot"
-          ],
-          "expected": [
-            "browser_screenshot"
-          ]
-        },
-        {
-          "id": "c54",
-          "lang": "pl",
           "kind": "typo",
-          "query": "zaplanuj codzienny raprot kosztów",
-          "rank": 2,
-          "predicted": [
-            "cost_attribution_report",
-            "cron_create",
-            "cost_attribution_record"
-          ],
+          "query": "show deplyment status",
+          "rank": null,
+          "predicted": [],
           "expected": [
-            "cron_create"
+            "deploy_status"
           ]
         },
         {
-          "id": "c73",
-          "lang": "pl",
-          "kind": "no_tool",
-          "query": "sprawdź korki na drodze do pracy",
+          "id": "c61",
+          "lang": "mixed",
+          "kind": "mixed_language",
+          "query": "pokaż status deployment w produkcji",
           "rank": null,
-          "predicted": [
-            "agent_state_sync_status",
-            "agent_state_sync_broadcast",
-            "agent_state_sync_session_reconcile"
-          ],
-          "expected": [],
-          "note": "confident match returned for an out-of-scope request"
-        },
-        {
-          "id": "c80",
-          "lang": "en",
-          "kind": "no_tool",
-          "query": "find a cheap flight to Rome",
-          "rank": null,
-          "predicted": [
-            "fs_grep",
-            "artifact_grep",
-            "tool_search"
-          ],
-          "expected": [],
-          "note": "confident match returned for an out-of-scope request"
+          "predicted": [],
+          "expected": [
+            "deploy_status"
+          ]
         }
       ],
       "byKind": {
         "short": {
           "total": 18,
-          "top1": 0.9444,
+          "top1": 1,
           "top3": 1,
-          "mrr": 0.9722
+          "mrr": 1
         },
         "sentence": {
           "total": 20,
@@ -4287,55 +4130,55 @@
         },
         "no_verb": {
           "total": 12,
-          "top1": 0.75,
+          "top1": 0.8333,
           "top3": 0.9167,
-          "mrr": 0.8056
+          "mrr": 0.8778
         },
         "typo": {
           "total": 10,
           "top1": 0.9,
-          "top3": 1,
-          "mrr": 0.95
+          "top3": 0.9,
+          "mrr": 0.9
         },
         "mixed_language": {
           "total": 8,
-          "top1": 1,
-          "top3": 1,
-          "mrr": 1
+          "top1": 0.875,
+          "top3": 0.875,
+          "mrr": 0.875
         },
         "no_tool": {
           "total": 12,
-          "top1": 0.8333,
-          "top3": 0.8333,
-          "mrr": 0.8333
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
         }
       },
       "byLang": {
         "pl": {
           "total": 39,
-          "top1": 0.8462,
-          "top3": 0.9487,
-          "mrr": 0.8889
+          "top1": 0.9231,
+          "top3": 0.9744,
+          "mrr": 0.9453
         },
         "en": {
           "total": 33,
-          "top1": 0.9394,
+          "top1": 0.9697,
           "top3": 0.9697,
-          "mrr": 0.9495
+          "mrr": 0.9697
         },
         "mixed": {
           "total": 8,
-          "top1": 1,
-          "top3": 1,
-          "mrr": 1
+          "top1": 0.875,
+          "top3": 0.875,
+          "mrr": 0.875
         }
       },
       "byTag": {
         "short": {
           "total": 18,
-          "top1": 0.9444,
+          "top1": 1,
           "top3": 1,
-          "mrr": 0.9722
+          "mrr": 1
         },
         "tricky": {
           "total": 11,
@@ -4369,27 +4212,27 @@
         },
         "no_verb": {
           "total": 12,
-          "top1": 0.75,
+          "top1": 0.8333,
           "top3": 0.9167,
-          "mrr": 0.8056
+          "mrr": 0.8778
         },
         "typo": {
           "total": 10,
           "top1": 0.9,
-          "top3": 1,
-          "mrr": 0.95
+          "top3": 0.9,
+          "mrr": 0.9
         },
         "code_switching": {
           "total": 8,
-          "top1": 1,
-          "top3": 1,
-          "mrr": 1
+          "top1": 0.875,
+          "top3": 0.875,
+          "mrr": 0.875
         },
         "pl_en": {
           "total": 1,
-          "top1": 1,
-          "top3": 1,
-          "mrr": 1
+          "top1": 0,
+          "top3": 0,
+          "mrr": 0
         },
         "en_pl": {
           "total": 3,
@@ -4423,9 +4266,9 @@
         },
         "no_tool": {
           "total": 12,
-          "top1": 0.8333,
-          "top3": 0.8333,
-          "mrr": 0.8333
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
         }
       },
       "tricky": [
@@ -4553,7 +4396,7 @@
           "picked": [
             "http_request",
             "pr_create",
-            "pr_prepare"
+            "task_add"
           ],
           "rank": 1
         },
@@ -4620,7 +4463,7 @@
           "picked": [
             "browser_screenshot",
             "web_fetch",
-            "pages_delete"
+            "browser_open"
           ],
           "rank": 1
         },
@@ -4682,10 +4525,10 @@
         {
           "metric": "control control1 top-1 (80 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.900",
-          "actualValue": 0.9,
+          "actual": "0.938",
+          "actualValue": 0.9375,
           "thresholdValue": 0.85,
-          "margin": 0.05,
+          "margin": 0.0875,
           "ok": true,
           "nearBoundary": false
         },
@@ -4702,10 +4545,10 @@
         {
           "metric": "control control1 MRR (80 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.925",
-          "actualValue": 0.925,
+          "actual": "0.948",
+          "actualValue": 0.9483,
           "thresholdValue": 0.85,
-          "margin": 0.075,
+          "margin": 0.0983,
           "ok": true,
           "nearBoundary": false
         }
@@ -5703,29 +5546,14 @@
         ],
         "metrics": {
           "total": 80,
-          "top1": 0.9,
+          "top1": 0.9375,
           "top3": 0.9625,
-          "mrr": 0.925,
+          "mrr": 0.9483,
           "noToolTotal": 12,
-          "noToolCorrect": 10,
-          "avgSearchTokens": 213,
-          "maxSearchTokens": 380,
+          "noToolCorrect": 12,
+          "avgSearchTokens": 203,
+          "maxSearchTokens": 346,
           "misses": [
-            {
-              "id": "c07",
-              "lang": "pl",
-              "kind": "short",
-              "query": "utwórz nową gałąź",
-              "rank": 2,
-              "predicted": [
-                "pr_create",
-                "git_branch",
-                "rag_ingest_text"
-              ],
-              "expected": [
-                "git_branch"
-              ]
-            },
             {
               "id": "c20",
               "lang": "pl",
@@ -5746,7 +5574,7 @@
               "lang": "pl",
               "kind": "no_verb",
               "query": "raport kosztów agenta",
-              "rank": null,
+              "rank": 5,
               "predicted": [
                 "cost_attribution_report",
                 "agent_executive_summary",
@@ -5772,70 +5600,34 @@
               ]
             },
             {
-              "id": "c50",
+              "id": "c59",
               "lang": "en",
-              "kind": "no_verb",
-              "query": "screenshot of the login page",
-              "rank": 3,
-              "predicted": [
-                "pages_deployments",
-                "web_fetch",
-                "browser_screenshot"
-              ],
-              "expected": [
-                "browser_screenshot"
-              ]
-            },
-            {
-              "id": "c54",
-              "lang": "pl",
               "kind": "typo",
-              "query": "zaplanuj codzienny raprot kosztów",
-              "rank": 2,
-              "predicted": [
-                "cost_attribution_report",
-                "cron_create",
-                "cost_attribution_record"
-              ],
+              "query": "show deplyment status",
+              "rank": null,
+              "predicted": [],
               "expected": [
-                "cron_create"
+                "deploy_status"
               ]
             },
             {
-              "id": "c73",
-              "lang": "pl",
-              "kind": "no_tool",
-              "query": "sprawdź korki na drodze do pracy",
+              "id": "c61",
+              "lang": "mixed",
+              "kind": "mixed_language",
+              "query": "pokaż status deployment w produkcji",
               "rank": null,
-              "predicted": [
-                "agent_state_sync_status",
-                "agent_state_sync_broadcast",
-                "agent_state_sync_session_reconcile"
-              ],
-              "expected": [],
-              "note": "confident match returned for an out-of-scope request"
-            },
-            {
-              "id": "c80",
-              "lang": "en",
-              "kind": "no_tool",
-              "query": "find a cheap flight to Rome",
-              "rank": null,
-              "predicted": [
-                "fs_grep",
-                "artifact_grep",
-                "tool_search"
-              ],
-              "expected": [],
-              "note": "confident match returned for an out-of-scope request"
+              "predicted": [],
+              "expected": [
+                "deploy_status"
+              ]
             }
           ],
           "byKind": {
             "short": {
               "total": 18,
-              "top1": 0.9444,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9722
+              "mrr": 1
             },
             "sentence": {
               "total": 20,
@@ -5845,55 +5637,55 @@
             },
             "no_verb": {
               "total": 12,
-              "top1": 0.75,
+              "top1": 0.8333,
               "top3": 0.9167,
-              "mrr": 0.8056
+              "mrr": 0.8778
             },
             "typo": {
               "total": 10,
               "top1": 0.9,
-              "top3": 1,
-              "mrr": 0.95
+              "top3": 0.9,
+              "mrr": 0.9
             },
             "mixed_language": {
               "total": 8,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
+              "top1": 0.875,
+              "top3": 0.875,
+              "mrr": 0.875
             },
             "no_tool": {
               "total": 12,
-              "top1": 0.8333,
-              "top3": 0.8333,
-              "mrr": 0.8333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "byLang": {
             "pl": {
               "total": 39,
-              "top1": 0.8462,
-              "top3": 0.9487,
-              "mrr": 0.8889
+              "top1": 0.9231,
+              "top3": 0.9744,
+              "mrr": 0.9453
             },
             "en": {
               "total": 33,
-              "top1": 0.9394,
+              "top1": 0.9697,
               "top3": 0.9697,
-              "mrr": 0.9495
+              "mrr": 0.9697
             },
             "mixed": {
               "total": 8,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
+              "top1": 0.875,
+              "top3": 0.875,
+              "mrr": 0.875
             }
           },
           "byTag": {
             "short": {
               "total": 18,
-              "top1": 0.9444,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9722
+              "mrr": 1
             },
             "tricky": {
               "total": 11,
@@ -5927,27 +5719,27 @@
             },
             "no_verb": {
               "total": 12,
-              "top1": 0.75,
+              "top1": 0.8333,
               "top3": 0.9167,
-              "mrr": 0.8056
+              "mrr": 0.8778
             },
             "typo": {
               "total": 10,
               "top1": 0.9,
-              "top3": 1,
-              "mrr": 0.95
+              "top3": 0.9,
+              "mrr": 0.9
             },
             "code_switching": {
               "total": 8,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
+              "top1": 0.875,
+              "top3": 0.875,
+              "mrr": 0.875
             },
             "pl_en": {
               "total": 1,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
+              "top1": 0,
+              "top3": 0,
+              "mrr": 0
             },
             "en_pl": {
               "total": 3,
@@ -5981,9 +5773,9 @@
             },
             "no_tool": {
               "total": 12,
-              "top1": 0.8333,
-              "top3": 0.8333,
-              "mrr": 0.8333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "tricky": [
@@ -6111,7 +5903,7 @@
               "picked": [
                 "http_request",
                 "pr_create",
-                "pr_prepare"
+                "task_add"
               ],
               "rank": 1
             },
@@ -6178,7 +5970,7 @@
               "picked": [
                 "browser_screenshot",
                 "web_fetch",
-                "pages_delete"
+                "browser_open"
               ],
               "rank": 1
             },
@@ -6240,30 +6032,30 @@
         {
           "metric": "control control2 top-1 (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.883",
-          "actualValue": 0.8833,
+          "actual": "0.917",
+          "actualValue": 0.9167,
           "thresholdValue": 0.85,
-          "margin": 0.0333,
+          "margin": 0.0667,
           "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control2 top-3 (60 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.950",
-          "actualValue": 0.95,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.92,
-          "margin": 0.03,
+          "margin": 0.08,
           "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control2 MRR (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.917",
-          "actualValue": 0.9172,
+          "actual": "0.953",
+          "actualValue": 0.9528,
           "thresholdValue": 0.85,
-          "margin": 0.0672,
+          "margin": 0.1028,
           "ok": true,
           "nearBoundary": false
         }
@@ -6996,12 +6788,12 @@
         ],
         "metrics": {
           "total": 60,
-          "top1": 0.8833,
-          "top3": 0.95,
-          "mrr": 0.9172,
+          "top1": 0.9167,
+          "top3": 1,
+          "mrr": 0.9528,
           "noToolTotal": 12,
-          "noToolCorrect": 11,
-          "avgSearchTokens": 209,
+          "noToolCorrect": 12,
+          "avgSearchTokens": 202,
           "maxSearchTokens": 306,
           "misses": [
             {
@@ -7024,11 +6816,11 @@
               "lang": "en",
               "kind": "short",
               "query": "open new browser session",
-              "rank": 5,
+              "rank": 3,
               "predicted": [
                 "browser_open",
-                "browser_session_close",
-                "browser_sessions_list"
+                "browser_inspect",
+                "browser_session_start"
               ],
               "expected": [
                 "browser_session_start"
@@ -7065,56 +6857,27 @@
               ]
             },
             {
-              "id": "d33",
-              "lang": "en",
-              "kind": "no_verb",
-              "query": "trace of recent tool calls",
-              "rank": 2,
-              "predicted": [
-                "trace_record",
-                "trace_query",
-                "trace_analyze"
-              ],
-              "expected": [
-                "trace_query"
-              ]
-            },
-            {
               "id": "d38",
               "lang": "pl",
               "kind": "typo",
               "query": "wyswietl rapot kosztow",
-              "rank": null,
+              "rank": 2,
               "predicted": [
                 "cost_attribution_report",
-                "token_savings_report",
+                "budget_report",
                 "cost_attribution_record"
               ],
               "expected": [
                 "budget_report"
               ]
-            },
-            {
-              "id": "d56",
-              "lang": "en",
-              "kind": "no_tool",
-              "query": "show me the football scores",
-              "rank": null,
-              "predicted": [
-                "ai_provider_list",
-                "agent_setup_list_profiles",
-                "orchestrator_list_task_plans"
-              ],
-              "expected": [],
-              "note": "confident match returned for an out-of-scope request"
             }
           ],
           "byKind": {
             "short": {
               "total": 12,
               "top1": 0.8333,
-              "top3": 0.9167,
-              "mrr": 0.8778
+              "top3": 1,
+              "mrr": 0.8889
             },
             "sentence": {
               "total": 14,
@@ -7124,15 +6887,15 @@
             },
             "no_verb": {
               "total": 8,
-              "top1": 0.875,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9375
+              "mrr": 1
             },
             "typo": {
               "total": 8,
               "top1": 0.875,
-              "top3": 0.875,
-              "mrr": 0.875
+              "top3": 1,
+              "mrr": 0.9375
             },
             "mixed_language": {
               "total": 6,
@@ -7142,23 +6905,23 @@
             },
             "no_tool": {
               "total": 12,
-              "top1": 0.9167,
-              "top3": 0.9167,
-              "mrr": 0.9167
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "byLang": {
             "pl": {
               "total": 28,
               "top1": 0.8571,
-              "top3": 0.9643,
-              "mrr": 0.9048
+              "top3": 1,
+              "mrr": 0.9226
             },
             "en": {
               "total": 26,
-              "top1": 0.8846,
-              "top3": 0.9231,
-              "mrr": 0.9115
+              "top1": 0.9615,
+              "top3": 1,
+              "mrr": 0.9744
             },
             "mixed": {
               "total": 6,
@@ -7171,8 +6934,8 @@
             "short": {
               "total": 12,
               "top1": 0.8333,
-              "top3": 0.9167,
-              "mrr": 0.8778
+              "top3": 1,
+              "mrr": 0.8889
             },
             "tricky": {
               "total": 4,
@@ -7200,15 +6963,15 @@
             },
             "no_verb": {
               "total": 8,
-              "top1": 0.875,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9375
+              "mrr": 1
             },
             "typo": {
               "total": 8,
               "top1": 0.875,
-              "top3": 0.875,
-              "mrr": 0.875
+              "top3": 1,
+              "mrr": 0.9375
             },
             "code_switching": {
               "total": 6,
@@ -7236,9 +6999,9 @@
             },
             "no_tool": {
               "total": 12,
-              "top1": 0.9167,
-              "top3": 0.9167,
-              "mrr": 0.9167
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "tricky": [
@@ -7258,8 +7021,8 @@
               "alternatives": [],
               "picked": [
                 "secret_set",
-                "secret_list",
-                "secret_remove"
+                "knowledge_vault_commit",
+                "secret_list"
               ],
               "rank": 1
             },
@@ -7279,8 +7042,8 @@
               "alternatives": [],
               "picked": [
                 "prompt_list",
-                "dojo_template_list",
-                "prompt_render"
+                "prompt_render",
+                "prompt_get"
               ],
               "rank": 1
             },
@@ -7322,7 +7085,7 @@
               "picked": [
                 "skill_rollback",
                 "skill_versions",
-                "skill_demote"
+                "skill_diff"
               ],
               "rank": 1
             }
@@ -7342,30 +7105,30 @@
         {
           "metric": "control control3 top-1 (40 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.900",
-          "actualValue": 0.9,
+          "actual": "0.950",
+          "actualValue": 0.95,
           "thresholdValue": 0.85,
-          "margin": 0.05,
+          "margin": 0.1,
           "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control3 top-3 (40 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.950",
-          "actualValue": 0.95,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.92,
-          "margin": 0.03,
+          "margin": 0.08,
           "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control3 MRR (40 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.927",
-          "actualValue": 0.9271,
+          "actual": "0.971",
+          "actualValue": 0.9708,
           "thresholdValue": 0.85,
-          "margin": 0.0771,
+          "margin": 0.1208,
           "ok": true,
           "nearBoundary": false
         }
@@ -7860,13 +7623,13 @@
         ],
         "metrics": {
           "total": 40,
-          "top1": 0.9,
-          "top3": 0.95,
-          "mrr": 0.9271,
+          "top1": 0.95,
+          "top3": 1,
+          "mrr": 0.9708,
           "noToolTotal": 6,
-          "noToolCorrect": 5,
-          "avgSearchTokens": 200,
-          "maxSearchTokens": 293,
+          "noToolCorrect": 6,
+          "avgSearchTokens": 195,
+          "maxSearchTokens": 286,
           "misses": [
             {
               "id": "e04",
@@ -7884,21 +7647,6 @@
               ]
             },
             {
-              "id": "e25",
-              "lang": "en",
-              "kind": "no_verb",
-              "query": "current budget envelope",
-              "rank": 4,
-              "predicted": [
-                "budget_set",
-                "budget_check",
-                "budget_report"
-              ],
-              "expected": [
-                "budget_status"
-              ]
-            },
-            {
               "id": "e26",
               "lang": "en",
               "kind": "no_verb",
@@ -7912,20 +7660,6 @@
               "expected": [
                 "test_failures"
               ]
-            },
-            {
-              "id": "e36",
-              "lang": "pl",
-              "kind": "no_tool",
-              "query": "sprawdź cenę biletu do muzeum",
-              "rank": null,
-              "predicted": [
-                "goal_verify",
-                "goal_log_progress",
-                "goal_resume_brief"
-              ],
-              "expected": [],
-              "note": "confident match returned for an out-of-scope request"
             }
           ],
           "byKind": {
@@ -7943,9 +7677,9 @@
             },
             "no_verb": {
               "total": 6,
-              "top1": 0.6667,
-              "top3": 0.8333,
-              "mrr": 0.7917
+              "top1": 0.8333,
+              "top3": 1,
+              "mrr": 0.9167
             },
             "typo": {
               "total": 4,
@@ -7961,23 +7695,23 @@
             },
             "no_tool": {
               "total": 6,
-              "top1": 0.8333,
-              "top3": 0.8333,
-              "mrr": 0.8333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "byLang": {
             "pl": {
               "total": 19,
-              "top1": 0.8947,
-              "top3": 0.9474,
-              "mrr": 0.9123
+              "top1": 0.9474,
+              "top3": 1,
+              "mrr": 0.9649
             },
             "en": {
               "total": 17,
-              "top1": 0.8824,
-              "top3": 0.9412,
-              "mrr": 0.9265
+              "top1": 0.9412,
+              "top3": 1,
+              "mrr": 0.9706
             },
             "mixed": {
               "total": 4,
@@ -8001,9 +7735,9 @@
             },
             "no_verb": {
               "total": 6,
-              "top1": 0.6667,
-              "top3": 0.8333,
-              "mrr": 0.7917
+              "top1": 0.8333,
+              "top3": 1,
+              "mrr": 0.9167
             },
             "typo": {
               "total": 4,
@@ -8037,9 +7771,9 @@
             },
             "no_tool": {
               "total": 6,
-              "top1": 0.8333,
-              "top3": 0.8333,
-              "mrr": 0.8333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "tricky": []
@@ -8052,37 +7786,37 @@
       "file": "scripts/agent-ux-control4-queries.json",
       "role": "measurement",
       "sha256": "6e4447bb7d535e09d9adf37574dd1745fd5db0f9dc133c48a020242f4c5646f0",
-      "status": "POMIAR — poniżej progu",
+      "status": "POMIAR",
       "warnings": [],
       "thresholdRows": [
         {
           "metric": "control control4 top-1 (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.433",
-          "actualValue": 0.4333,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.4167,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control4 top-3 (60 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.683",
-          "actualValue": 0.6833,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.92,
-          "margin": -0.2367,
-          "ok": false,
+          "margin": 0.08,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control4 MRR (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.556",
-          "actualValue": 0.5556,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.2944,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         }
       ],
@@ -8888,584 +8622,1461 @@
         ],
         "metrics": {
           "total": 60,
-          "top1": 0.4333,
-          "top3": 0.6833,
-          "mrr": 0.5556,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1,
           "noToolTotal": 6,
-          "noToolCorrect": 4,
-          "avgSearchTokens": 204,
-          "maxSearchTokens": 381,
-          "misses": [
-            {
-              "id": "n01",
-              "lang": "en",
-              "kind": "new_user_short",
-              "query": "remember the team meeting moved to Thursday",
-              "rank": 2,
-              "predicted": [
-                "memory_get",
-                "memory_set",
-                "memory_list"
-              ],
-              "expected": [
-                "memory_set"
-              ]
-            },
-            {
-              "id": "n02",
-              "lang": "en",
-              "kind": "new_user_colloquial",
-              "query": "what did I write down about the launch plan?",
-              "rank": null,
-              "predicted": [
-                "planning_notebook",
-                "task_add",
-                "deploy_plan"
-              ],
-              "expected": [
-                "memory_search",
-                "memory_list"
-              ]
-            },
-            {
-              "id": "n03",
-              "lang": "en",
-              "kind": "new_user_short",
-              "query": "what are my open tasks right now?",
-              "rank": 2,
-              "predicted": [
-                "task_add",
-                "task_list",
-                "task_remove"
-              ],
-              "expected": [
-                "task_list"
-              ]
-            },
-            {
-              "id": "n04",
-              "lang": "en",
-              "kind": "new_user_short",
-              "query": "add a taks to review the budget spreadsheet",
-              "rank": 2,
-              "predicted": [
-                "budget_set",
-                "task_add",
-                "budget_forecast"
-              ],
-              "expected": [
-                "task_add"
-              ]
-            },
-            {
-              "id": "n05",
-              "lang": "en",
-              "kind": "new_user_colloquial",
-              "query": "show me what chnaged in the repo today",
-              "rank": 3,
-              "predicted": [
-                "git_log",
-                "git_branch",
-                "git_diff"
-              ],
-              "expected": [
-                "git_diff"
-              ]
-            },
-            {
-              "id": "n06",
-              "lang": "en",
-              "kind": "new_user_colloquial",
-              "query": "the tests broke, which ones are failing?",
-              "rank": 3,
-              "predicted": [
-                "test_detect",
-                "test_rerun_failed",
-                "test_failures"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "n07",
-              "lang": "en",
-              "kind": "new_user_colloquial",
-              "query": "set up a reminder every morning at seven",
-              "rank": 2,
-              "predicted": [
-                "memory_set",
-                "cron_create",
-                "dojo_schedule_create"
-              ],
-              "expected": [
-                "cron_create"
-              ]
-            },
-            {
-              "id": "n08",
-              "lang": "en",
-              "kind": "new_user_short",
-              "query": "take a screensot of the pricing page",
-              "rank": 2,
-              "predicted": [
-                "web_fetch",
-                "browser_screenshot",
-                "pages_delete"
-              ],
-              "expected": [
-                "browser_screenshot"
-              ]
-            },
-            {
-              "id": "n09",
-              "lang": "en",
-              "kind": "new_user_colloquial",
-              "query": "grab the readable text from this link",
-              "rank": null,
-              "predicted": [
-                "graph_link",
-                "graph_neighbors",
-                "knowledge_context"
-              ],
-              "expected": [
-                "web_fetch"
-              ]
-            },
-            {
-              "id": "n10",
-              "lang": "en",
-              "kind": "new_user_no_tool",
-              "query": "find me a flight to Lisbon next week",
-              "rank": null,
-              "predicted": [
-                "doc_to_markdown",
-                "fs_grep",
-                "knowledge_vault_search"
-              ],
-              "expected": [],
-              "note": "confident match returned for an out-of-scope request"
-            },
-            {
-              "id": "d01",
-              "lang": "de",
-              "kind": "new_user_colloquial",
-              "query": "speichre kurz dass ich morgen zum kunden muss",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "memory_set"
-              ]
-            },
-            {
-              "id": "d02",
-              "lang": "de",
-              "kind": "new_user_colloquial",
-              "query": "was hab ich in meinen notizen zum projekt geschrieben?",
-              "rank": 3,
-              "predicted": [
-                "memory_get",
-                "memory_set",
-                "memory_list"
-              ],
-              "expected": [
-                "memory_search",
-                "memory_list"
-              ]
-            },
-            {
-              "id": "d04",
-              "lang": "de",
-              "kind": "new_user_short",
-              "query": "leg ne neue aufgabe an budget prufen",
-              "rank": null,
-              "predicted": [
-                "budget_check",
-                "budget_status",
-                "budget_report"
-              ],
-              "expected": [
-                "task_add"
-              ]
-            },
-            {
-              "id": "d05",
-              "lang": "de",
-              "kind": "new_user_colloquial",
-              "query": "welche dateien haben sich zuletzt geandert?",
-              "rank": null,
-              "predicted": [
-                "fs_edit",
-                "fs_grep",
-                "fs_list"
-              ],
-              "expected": [
-                "git_diff"
-              ]
-            },
-            {
-              "id": "d06",
-              "lang": "de",
-              "kind": "new_user_colloquial",
-              "query": "warum ist der letzte testlauf rot?",
-              "rank": null,
-              "predicted": [
-                "deploy_status",
-                "test_rerun_failed",
-                "git_log"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "d07",
-              "lang": "de",
-              "kind": "new_user_short",
-              "query": "plan eine aufgabe jeden tag automatisch",
-              "rank": null,
-              "predicted": [
-                "task_add",
-                "planning_notebook",
-                "orchestrator_list_task_plans"
-              ],
-              "expected": [
-                "cron_create"
-              ]
-            },
-            {
-              "id": "d09",
-              "lang": "de",
-              "kind": "new_user_short",
-              "query": "mach davon ein bildschirmfoto",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "browser_screenshot"
-              ]
-            },
-            {
-              "id": "e01",
-              "lang": "es",
-              "kind": "new_user_colloquial",
-              "query": "apunta en tu memoria que la reunion es el lunes",
-              "rank": 2,
-              "predicted": [
-                "memory_get",
-                "memory_set",
-                "memory_list"
-              ],
-              "expected": [
-                "memory_set"
-              ]
-            },
-            {
-              "id": "e03",
-              "lang": "es",
-              "kind": "new_user_short",
-              "query": "muestrame las tareas pendientes",
-              "rank": 2,
-              "predicted": [
-                "task_add",
-                "task_list",
-                "task_remove"
-              ],
-              "expected": [
-                "task_list"
-              ]
-            },
-            {
-              "id": "e05",
-              "lang": "es",
-              "kind": "new_user_colloquial",
-              "query": "que cambio en el repo hoy",
-              "rank": 2,
-              "predicted": [
-                "git_log",
-                "git_diff",
-                "git_branch"
-              ],
-              "expected": [
-                "git_diff"
-              ]
-            },
-            {
-              "id": "e06",
-              "lang": "es",
-              "kind": "new_user_colloquial",
-              "query": "se cayeron las pruebas, cuales fallaron",
-              "rank": 3,
-              "predicted": [
-                "test_run",
-                "test_detect",
-                "test_failures"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "e07",
-              "lang": "es",
-              "kind": "new_user_short",
-              "query": "programa un recordatorio cada manana",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "cron_create"
-              ]
-            },
-            {
-              "id": "e08",
-              "lang": "es",
-              "kind": "new_user_short",
-              "query": "haz una captura de pantalla de esta pagina",
-              "rank": null,
-              "predicted": [
-                "web_fetch",
-                "pages_delete",
-                "pages_deploy"
-              ],
-              "expected": [
-                "browser_screenshot"
-              ]
-            },
-            {
-              "id": "e10",
-              "lang": "es",
-              "kind": "new_user_no_tool",
-              "query": "reserva una mesa para dos",
-              "rank": null,
-              "predicted": [
-                "goal_get",
-                "goal_list",
-                "goal_create"
-              ],
-              "expected": [],
-              "note": "confident match returned for an out-of-scope request"
-            },
-            {
-              "id": "f01",
-              "lang": "fr",
-              "kind": "new_user_colloquial",
-              "query": "retien dans ta memoire que je dois appeler Paul",
-              "rank": 2,
-              "predicted": [
-                "memory_get",
-                "memory_set",
-                "memory_list"
-              ],
-              "expected": [
-                "memory_set"
-              ]
-            },
-            {
-              "id": "f06",
-              "lang": "fr",
-              "kind": "new_user_colloquial",
-              "query": "les tests ont echoue, lesquels sont tombes?",
-              "rank": 2,
-              "predicted": [
-                "test_detect",
-                "test_failures",
-                "test_run"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "f07",
-              "lang": "fr",
-              "kind": "new_user_colloquial",
-              "query": "planifie un lancement auto tous les matins",
-              "rank": null,
-              "predicted": [
-                "auto_compliance_auditor_scan",
-                "auto_compliance_auditor_status",
-                "auto_compliance_auditor_remediate"
-              ],
-              "expected": [
-                "cron_create"
-              ]
-            },
-            {
-              "id": "f08",
-              "lang": "fr",
-              "kind": "new_user_short",
-              "query": "fais une capture d ecran de cette page",
-              "rank": 4,
-              "predicted": [
-                "web_fetch",
-                "pages_status",
-                "pages_deployments"
-              ],
-              "expected": [
-                "browser_screenshot"
-              ]
-            },
-            {
-              "id": "u07",
-              "lang": "uk",
-              "kind": "new_user_short",
-              "query": "заплануй автоматичний запуск щоранку",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "cron_create"
-              ]
-            },
-            {
-              "id": "u08",
-              "lang": "uk",
-              "kind": "new_user_short",
-              "query": "зроби скрін цієї сторінки",
-              "rank": null,
-              "predicted": [
-                "web_fetch",
-                "goal_get",
-                "goal_list"
-              ],
-              "expected": [
-                "browser_screenshot"
-              ]
-            },
-            {
-              "id": "p02",
-              "lang": "pl",
-              "kind": "new_user_colloquial",
-              "query": "znajdz w moich notatkach cos o projekcie",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "memory_search",
-                "memory_list"
-              ]
-            },
-            {
-              "id": "p05",
-              "lang": "pl",
-              "kind": "new_user_colloquial",
-              "query": "pokaz ostatnie zmiany w repo",
-              "rank": 2,
-              "predicted": [
-                "git_log",
-                "git_diff",
-                "git_branch"
-              ],
-              "expected": [
-                "git_diff"
-              ]
-            },
-            {
-              "id": "p06",
-              "lang": "pl",
-              "kind": "new_user_colloquial",
-              "query": "cos sie wysypalo ktore testy padly?",
-              "rank": 4,
-              "predicted": [
-                "eval_suite_save",
-                "test_run",
-                "test_detect"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "p08",
-              "lang": "pl",
-              "kind": "new_user_short",
-              "query": "ustaw przypomnienie codziennie rano",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "cron_create"
-              ]
-            }
-          ],
+          "noToolCorrect": 6,
+          "avgSearchTokens": 199,
+          "maxSearchTokens": 286,
+          "misses": [],
           "byKind": {
             "new_user_short": {
               "total": 23,
-              "top1": 0.3913,
-              "top3": 0.6087,
-              "mrr": 0.5109
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "new_user_colloquial": {
               "total": 31,
-              "top1": 0.4194,
-              "top3": 0.7419,
-              "mrr": 0.5672
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "new_user_no_tool": {
               "total": 6,
-              "top1": 0.6667,
-              "top3": 0.6667,
-              "mrr": 0.6667
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "byLang": {
             "en": {
               "total": 10,
-              "top1": 0,
-              "top3": 0.7,
-              "mrr": 0.3167
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "de": {
               "total": 10,
-              "top1": 0.3,
-              "top3": 0.4,
-              "mrr": 0.3333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "es": {
               "total": 10,
-              "top1": 0.3,
-              "top3": 0.7,
-              "mrr": 0.4833
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "fr": {
               "total": 10,
-              "top1": 0.6,
-              "top3": 0.8,
-              "mrr": 0.725
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "uk": {
               "total": 10,
-              "top1": 0.8,
-              "top3": 0.8,
-              "mrr": 0.8
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "pl": {
               "total": 10,
-              "top1": 0.6,
-              "top3": 0.7,
-              "mrr": 0.675
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "byTag": {
             "measurement": {
               "total": 60,
-              "top1": 0.4333,
-              "top3": 0.6833,
-              "mrr": 0.5556
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "colloquial": {
               "total": 39,
-              "top1": 0.3333,
-              "top3": 0.6154,
-              "mrr": 0.4744
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "typo": {
               "total": 15,
-              "top1": 0.6,
-              "top3": 0.8667,
-              "mrr": 0.7222
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "no_tool": {
               "total": 6,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            }
+          },
+          "tricky": []
+        }
+      }
+    },
+    {
+      "id": "control5",
+      "label": "Workflow-ticket measurement set (63 queries, written after control4, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control5-queries.json",
+      "role": "measurement",
+      "sha256": "3919237147819c86243a44d0e2cce7f8ab41053e65a3b4cb2bdce967e1de58eb",
+      "status": "POMIAR — poniżej progu",
+      "warnings": [],
+      "thresholdRows": [
+        {
+          "metric": "control control5 top-1 (63 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.571",
+          "actualValue": 0.5714,
+          "thresholdValue": 0.85,
+          "margin": -0.2786,
+          "ok": false,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control5 top-3 (63 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.730",
+          "actualValue": 0.7302,
+          "thresholdValue": 0.92,
+          "margin": -0.1898,
+          "ok": false,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control5 MRR (63 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.674",
+          "actualValue": 0.6743,
+          "thresholdValue": 0.85,
+          "margin": -0.1757,
+          "ok": false,
+          "nearBoundary": false
+        }
+      ],
+      "report": {
+        "note": "Workflow-ticket measurement set (63 queries: 28 EN + 7 each DE, ES, FR, UK, PL; 35 non-English). Each item is written as a short ticket line for an agent workflow backlog, derived from tool purpose descriptions rather than from a first-time-user chat. Includes realistic spelling mistakes and missing diacritics. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+        "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+        "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+        "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+        "queries": 63,
+        "origins": {
+          "workflow_ticket": "Short imperative ticket line for an agent workflow backlog, derived from the tool purpose descriptions.",
+          "workflow_ticket_typo": "The same ticket style with a realistic spelling mistake or missing diacritic.",
+          "workflow_ticket_no_tool": "Out-of-scope everyday ticket; no covered tool should match."
+        },
+        "queriesList": [
+          {
+            "id": "w01",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "open a pull request from the current branch",
+            "expected": [
+              "pr_create"
+            ]
+          },
+          {
+            "id": "w02",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "check whether the pull request checks are green",
+            "expected": [
+              "pr_checks"
+            ]
+          },
+          {
+            "id": "w03",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "list recent commits in this repository",
+            "expected": [
+              "git_log"
+            ]
+          },
+          {
+            "id": "w04",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "create a new release branch in this repository",
+            "expected": [
+              "git_branch"
+            ]
+          },
+          {
+            "id": "w05",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "commit the staged changes with a message",
+            "expected": [
+              "git_commit"
+            ]
+          },
+          {
+            "id": "w06",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "read the notes file from the workspace",
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "w07",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "search all project files for the string timeout",
+            "expected": [
+              "fs_grep"
+            ]
+          },
+          {
+            "id": "w08",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "list the files in the docs directory",
+            "expected": [
+              "fs_list"
+            ]
+          },
+          {
+            "id": "w09",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "run the unit test suite now",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "w10",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "show which tests failed in the last execution",
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "w11",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "retry only the tests that faild previously",
+            "expected": [
+              "test_rerun_failed"
+            ]
+          },
+          {
+            "id": "w12",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "create a scheduled automation that runs every Monday at nine",
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "w13",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "pause the nightly scheduled automation",
+            "expected": [
+              "cron_toggle"
+            ]
+          },
+          {
+            "id": "w14",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "delete the old scheduled report job",
+            "expected": [
+              "cron_delete"
+            ]
+          },
+          {
+            "id": "w15",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "list all scheduled jobs with recent runs",
+            "expected": [
+              "cron_list"
+            ]
+          },
+          {
+            "id": "w16",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "take a screenshot of the login page",
+            "expected": [
+              "browser_screenshot"
+            ]
+          },
+          {
+            "id": "w17",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "download the artcle text from this URL",
+            "expected": [
+              "web_fetch"
+            ]
+          },
+          {
+            "id": "w18",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "convert the quaterly report PDF into markdown",
+            "expected": [
+              "doc_to_markdown"
+            ]
+          },
+          {
+            "id": "w19",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "store a new API token as an encrypted secret",
+            "expected": [
+              "secret_set"
+            ]
+          },
+          {
+            "id": "w20",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "search the local knowledge base for deployment notes",
+            "expected": [
+              "rag_search"
+            ]
+          },
+          {
+            "id": "w21",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "add a task for the security review",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "w22",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "mark the onboarding task as done",
+            "expected": [
+              "task_update"
+            ]
+          },
+          {
+            "id": "w23",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "list the shared tasks on this board",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "w24",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "delete the duplicate task from the shared plan",
+            "expected": [
+              "task_remove"
+            ]
+          },
+          {
+            "id": "w25",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "read the memory note stored under key release/notes",
+            "expected": [
+              "memory_get"
+            ]
+          },
+          {
+            "id": "w26",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "list all saved memory notes",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "w27",
+            "lang": "en",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "write a config file into the workspace",
+            "expected": [
+              "fs_write"
+            ]
+          },
+          {
+            "id": "w28",
+            "lang": "en",
+            "kind": "workflow_ticket_no_tool",
+            "tags": [
+              "measurement",
+              "no_tool"
+            ],
+            "query": "book a table for two at an Italian restaurant tonight",
+            "expected": []
+          },
+          {
+            "id": "wd01",
+            "lang": "de",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "erstelle einen neuen zeitgesteuerten job der jeden montag um neun lauft",
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "wd02",
+            "lang": "de",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "zeige die fehlgeschlagenen tests vom letzten durchlauf",
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "wd03",
+            "lang": "de",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "lese die datei readme aus dem workspace",
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "wd04",
+            "lang": "de",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "durchsuche alle projektdatein nach dem begriff timeout",
+            "expected": [
+              "fs_grep"
+            ]
+          },
+          {
+            "id": "wd05",
+            "lang": "de",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "speichere das api token als verschlusseltes geheimnis",
+            "expected": [
+              "secret_set"
+            ]
+          },
+          {
+            "id": "wd06",
+            "lang": "de",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "liste die letzten commits im repository auf",
+            "expected": [
+              "git_log"
+            ]
+          },
+          {
+            "id": "wd07",
+            "lang": "de",
+            "kind": "workflow_ticket_no_tool",
+            "tags": [
+              "measurement",
+              "no_tool",
+              "typo"
+            ],
+            "query": "bestelle eine pizza mit extra kase fur heute abend",
+            "expected": []
+          },
+          {
+            "id": "we01",
+            "lang": "es",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "crea un trabajo programado que se ejecute cada lunes a las nueve",
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "we02",
+            "lang": "es",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "muestra los fallos de la ultima ejecucion de pruebas",
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "we03",
+            "lang": "es",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "lee el archivo de configuracion del espacio de trabajo",
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "we04",
+            "lang": "es",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "busca en todos los archivos del proyecto la palabra timeout",
+            "expected": [
+              "fs_grep"
+            ]
+          },
+          {
+            "id": "we05",
+            "lang": "es",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "guarda el token de api como un secreto cifrado",
+            "expected": [
+              "secret_set"
+            ]
+          },
+          {
+            "id": "we06",
+            "lang": "es",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "lista los commits recientes del repositorio",
+            "expected": [
+              "git_log"
+            ]
+          },
+          {
+            "id": "we07",
+            "lang": "es",
+            "kind": "workflow_ticket_no_tool",
+            "tags": [
+              "measurement",
+              "no_tool"
+            ],
+            "query": "reserva una mesa para dos en un restaurante italiano esta noche",
+            "expected": []
+          },
+          {
+            "id": "wf01",
+            "lang": "fr",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "cree une tache pour la revue de securite",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "wf02",
+            "lang": "fr",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "marque la tache d integration comme terminee",
+            "expected": [
+              "task_update"
+            ]
+          },
+          {
+            "id": "wf03",
+            "lang": "fr",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "liste les taches partagees du tableau",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "wf04",
+            "lang": "fr",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "supprime la tache en double du plan partage",
+            "expected": [
+              "task_remove"
+            ]
+          },
+          {
+            "id": "wf05",
+            "lang": "fr",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "lis la note de memoire associee a la cle release/notes",
+            "expected": [
+              "memory_get"
+            ]
+          },
+          {
+            "id": "wf06",
+            "lang": "fr",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "liste toutes les notes enregistrees en memoire",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "wf07",
+            "lang": "fr",
+            "kind": "workflow_ticket_no_tool",
+            "tags": [
+              "measurement",
+              "no_tool"
+            ],
+            "query": "recherche les vols pas chers vers rome la semaine prochaine",
+            "expected": []
+          },
+          {
+            "id": "wu01",
+            "lang": "uk",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "створи нову гілку для релізу в цьому репозиторії",
+            "expected": [
+              "git_branch"
+            ]
+          },
+          {
+            "id": "wu02",
+            "lang": "uk",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "запусти набір тестів проэкту",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "wu03",
+            "lang": "uk",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "покажи помилки останнього запуску тестів",
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "wu04",
+            "lang": "uk",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "прочитай файл конфігурації з робочої області",
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "wu05",
+            "lang": "uk",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "знайди всі згадки timeout у файлах проєкту",
+            "expected": [
+              "fs_grep"
+            ]
+          },
+          {
+            "id": "wu06",
+            "lang": "uk",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "зроби знімок екрана сторінки входу",
+            "expected": [
+              "browser_screenshot"
+            ]
+          },
+          {
+            "id": "wu07",
+            "lang": "uk",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "переглянь останні коміти репозиторію",
+            "expected": [
+              "git_log"
+            ]
+          },
+          {
+            "id": "wp01",
+            "lang": "pl",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "zaplanuj zadanie cron na kazdy poniedzialek o dziewiatej",
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "wp02",
+            "lang": "pl",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "wstrzymaj nocne zadanie harmonogramu",
+            "expected": [
+              "cron_toggle"
+            ]
+          },
+          {
+            "id": "wp03",
+            "lang": "pl",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "usun stary zaplanowany raport",
+            "expected": [
+              "cron_delete"
+            ]
+          },
+          {
+            "id": "wp04",
+            "lang": "pl",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "wypisz wszystkie zadania z tablicy",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "wp05",
+            "lang": "pl",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow",
+              "typo"
+            ],
+            "query": "oznacz zadanie wdrozeniowe jako zakonczone",
+            "expected": [
+              "task_update"
+            ]
+          },
+          {
+            "id": "wp06",
+            "lang": "pl",
+            "kind": "workflow_ticket",
+            "tags": [
+              "measurement",
+              "workflow"
+            ],
+            "query": "przeczytaj plik konfiguracyjny z katalogu roboczego",
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "wp07",
+            "lang": "pl",
+            "kind": "workflow_ticket_no_tool",
+            "tags": [
+              "measurement",
+              "no_tool",
+              "typo"
+            ],
+            "query": "zarezerwuj stolik dla dwoch w restauracji na dzis wieczorem",
+            "expected": []
+          }
+        ],
+        "metrics": {
+          "total": 63,
+          "top1": 0.5714,
+          "top3": 0.7302,
+          "mrr": 0.6743,
+          "noToolTotal": 5,
+          "noToolCorrect": 4,
+          "avgSearchTokens": 205,
+          "maxSearchTokens": 313,
+          "misses": [
+            {
+              "id": "w05",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "commit the staged changes with a message",
+              "rank": 2,
+              "predicted": [
+                "git_diff",
+                "git_commit",
+                "pr_create"
+              ],
+              "expected": [
+                "git_commit"
+              ]
+            },
+            {
+              "id": "w06",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "read the notes file from the workspace",
+              "rank": 2,
+              "predicted": [
+                "memory_get",
+                "fs_read",
+                "memory_list"
+              ],
+              "expected": [
+                "fs_read"
+              ]
+            },
+            {
+              "id": "w07",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "search all project files for the string timeout",
+              "rank": 2,
+              "predicted": [
+                "symbol_search",
+                "fs_grep",
+                "fs_edit"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
+            {
+              "id": "w08",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "list the files in the docs directory",
+              "rank": 2,
+              "predicted": [
+                "doc_to_markdown",
+                "fs_list",
+                "fs_grep"
+              ],
+              "expected": [
+                "fs_list"
+              ]
+            },
+            {
+              "id": "w13",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "pause the nightly scheduled automation",
+              "rank": null,
+              "predicted": [
+                "workflow_get",
+                "workflow_run",
+                "workflow_list"
+              ],
+              "expected": [
+                "cron_toggle"
+              ]
+            },
+            {
+              "id": "w14",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "delete the old scheduled report job",
+              "rank": 2,
+              "predicted": [
+                "task_remove",
+                "cron_delete",
+                "dojo_schedule_delete"
+              ],
+              "expected": [
+                "cron_delete"
+              ]
+            },
+            {
+              "id": "w15",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "list all scheduled jobs with recent runs",
+              "rank": 2,
+              "predicted": [
+                "task_list",
+                "cron_list",
+                "dojo_schedule_list"
+              ],
+              "expected": [
+                "cron_list"
+              ]
+            },
+            {
+              "id": "w19",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "store a new API token as an encrypted secret",
+              "rank": 5,
+              "predicted": [
+                "token_create",
+                "token_revoke",
+                "token_savings_report"
+              ],
+              "expected": [
+                "secret_set"
+              ]
+            },
+            {
+              "id": "w20",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "search the local knowledge base for deployment notes",
+              "rank": 2,
+              "predicted": [
+                "memory_search",
+                "rag_search",
+                "knowledge_vault_search"
+              ],
+              "expected": [
+                "rag_search"
+              ]
+            },
+            {
+              "id": "w22",
+              "lang": "en",
+              "kind": "workflow_ticket",
+              "query": "mark the onboarding task as done",
+              "rank": 4,
+              "predicted": [
+                "task_add",
+                "task_list",
+                "task_remove"
+              ],
+              "expected": [
+                "task_update"
+              ]
+            },
+            {
+              "id": "w28",
+              "lang": "en",
+              "kind": "workflow_ticket_no_tool",
+              "query": "book a table for two at an Italian restaurant tonight",
+              "rank": null,
+              "predicted": [
+                "db_list",
+                "db_query",
+                "db_schema"
+              ],
+              "expected": [],
+              "note": "confident match returned for an out-of-scope request"
+            },
+            {
+              "id": "wd04",
+              "lang": "de",
+              "kind": "workflow_ticket",
+              "query": "durchsuche alle projektdatein nach dem begriff timeout",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "fs_grep"
+              ]
+            },
+            {
+              "id": "wd05",
+              "lang": "de",
+              "kind": "workflow_ticket",
+              "query": "speichere das api token als verschlusseltes geheimnis",
+              "rank": 5,
+              "predicted": [
+                "token_create",
+                "token_revoke",
+                "token_savings_report"
+              ],
+              "expected": [
+                "secret_set"
+              ]
+            },
+            {
+              "id": "wd06",
+              "lang": "de",
+              "kind": "workflow_ticket",
+              "query": "liste die letzten commits im repository auf",
+              "rank": 2,
+              "predicted": [
+                "git_commit",
+                "git_log",
+                "git_status"
+              ],
+              "expected": [
+                "git_log"
+              ]
+            },
+            {
+              "id": "we03",
+              "lang": "es",
+              "kind": "workflow_ticket",
+              "query": "lee el archivo de configuracion del espacio de trabajo",
+              "rank": 3,
+              "predicted": [
+                "fs_edit",
+                "fs_list",
+                "fs_read"
+              ],
+              "expected": [
+                "fs_read"
+              ]
+            },
+            {
+              "id": "we04",
+              "lang": "es",
+              "kind": "workflow_ticket",
+              "query": "busca en todos los archivos del proyecto la palabra timeout",
+              "rank": null,
+              "predicted": [
+                "task_add",
+                "task_list",
+                "task_remove"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
+            {
+              "id": "we05",
+              "lang": "es",
+              "kind": "workflow_ticket",
+              "query": "guarda el token de api como un secreto cifrado",
+              "rank": 4,
+              "predicted": [
+                "token_create",
+                "token_revoke",
+                "token_savings_report"
+              ],
+              "expected": [
+                "secret_set"
+              ]
+            },
+            {
+              "id": "we06",
+              "lang": "es",
+              "kind": "workflow_ticket",
+              "query": "lista los commits recientes del repositorio",
+              "rank": 2,
+              "predicted": [
+                "git_commit",
+                "git_log",
+                "git_status"
+              ],
+              "expected": [
+                "git_log"
+              ]
+            },
+            {
+              "id": "wf02",
+              "lang": "fr",
+              "kind": "workflow_ticket",
+              "query": "marque la tache d integration comme terminee",
+              "rank": 4,
+              "predicted": [
+                "task_add",
+                "task_list",
+                "task_remove"
+              ],
+              "expected": [
+                "task_update"
+              ]
+            },
+            {
+              "id": "wu02",
+              "lang": "uk",
+              "kind": "workflow_ticket",
+              "query": "запусти набір тестів проэкту",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "test_run"
+              ]
+            },
+            {
+              "id": "wu03",
+              "lang": "uk",
+              "kind": "workflow_ticket",
+              "query": "покажи помилки останнього запуску тестів",
+              "rank": null,
+              "predicted": [
+                "snapshot_list",
+                "eval_suite_list",
+                "cron_list"
+              ],
+              "expected": [
+                "test_failures"
+              ]
+            },
+            {
+              "id": "wu04",
+              "lang": "uk",
+              "kind": "workflow_ticket",
+              "query": "прочитай файл конфігурації з робочої області",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "fs_read"
+              ]
+            },
+            {
+              "id": "wu05",
+              "lang": "uk",
+              "kind": "workflow_ticket",
+              "query": "знайди всі згадки timeout у файлах проєкту",
+              "rank": null,
+              "predicted": [
+                "orchestrator_status",
+                "artifact_grep",
+                "mcp_booster_report"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
+            {
+              "id": "wp02",
+              "lang": "pl",
+              "kind": "workflow_ticket",
+              "query": "wstrzymaj nocne zadanie harmonogramu",
+              "rank": null,
+              "predicted": [
+                "task_add",
+                "task_list",
+                "task_remove"
+              ],
+              "expected": [
+                "cron_toggle"
+              ]
+            },
+            {
+              "id": "wp03",
+              "lang": "pl",
+              "kind": "workflow_ticket",
+              "query": "usun stary zaplanowany raport",
+              "rank": null,
+              "predicted": [
+                "outcome_summary",
+                "route_report",
+                "usage_report"
+              ],
+              "expected": [
+                "cron_delete"
+              ]
+            },
+            {
+              "id": "wp05",
+              "lang": "pl",
+              "kind": "workflow_ticket",
+              "query": "oznacz zadanie wdrozeniowe jako zakonczone",
+              "rank": 4,
+              "predicted": [
+                "task_add",
+                "task_list",
+                "task_remove"
+              ],
+              "expected": [
+                "task_update"
+              ]
+            },
+            {
+              "id": "wp06",
+              "lang": "pl",
+              "kind": "workflow_ticket",
+              "query": "przeczytaj plik konfiguracyjny z katalogu roboczego",
+              "rank": 4,
+              "predicted": [
+                "fs_delete",
+                "fs_edit",
+                "fs_list"
+              ],
+              "expected": [
+                "fs_read"
+              ]
+            }
+          ],
+          "byKind": {
+            "workflow_ticket": {
+              "total": 58,
+              "top1": 0.5517,
+              "top3": 0.7241,
+              "mrr": 0.6635
+            },
+            "workflow_ticket_no_tool": {
+              "total": 5,
+              "top1": 0.8,
+              "top3": 0.8,
+              "mrr": 0.8
+            }
+          },
+          "byLang": {
+            "en": {
+              "total": 28,
+              "top1": 0.6071,
+              "top3": 0.8571,
+              "mrr": 0.7482
+            },
+            "de": {
+              "total": 7,
+              "top1": 0.5714,
+              "top3": 0.7143,
+              "mrr": 0.6714
+            },
+            "es": {
+              "total": 7,
+              "top1": 0.4286,
+              "top3": 0.7143,
+              "mrr": 0.5833
+            },
+            "fr": {
+              "total": 7,
+              "top1": 0.8571,
+              "top3": 0.8571,
+              "mrr": 0.8929
+            },
+            "uk": {
+              "total": 7,
+              "top1": 0.4286,
+              "top3": 0.4286,
+              "mrr": 0.4286
+            },
+            "pl": {
+              "total": 7,
+              "top1": 0.4286,
+              "top3": 0.4286,
+              "mrr": 0.5
+            }
+          },
+          "byTag": {
+            "measurement": {
+              "total": 63,
+              "top1": 0.5714,
+              "top3": 0.7302,
+              "mrr": 0.6743
+            },
+            "workflow": {
+              "total": 58,
+              "top1": 0.5517,
+              "top3": 0.7241,
+              "mrr": 0.6635
+            },
+            "typo": {
+              "total": 18,
               "top1": 0.6667,
-              "top3": 0.6667,
-              "mrr": 0.6667
+              "top3": 0.7222,
+              "mrr": 0.713
+            },
+            "no_tool": {
+              "total": 5,
+              "top1": 0.8,
+              "top3": 0.8,
+              "mrr": 0.8
             }
           },
           "tricky": []
@@ -9486,10 +10097,10 @@
         "calls": 21,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 41,
-        "p95Ms": 167,
-        "tokens": 13285,
-        "averageTokens": 633,
+        "p50Ms": 23,
+        "p95Ms": 40,
+        "tokens": 13130,
+        "averageTokens": 625,
         "throttled": 0
       },
       {
@@ -9497,9 +10108,9 @@
         "calls": 16,
         "errors": 4,
         "errorRate": 0.25,
-        "p50Ms": 7,
-        "p95Ms": 21,
-        "tokens": 2222,
+        "p50Ms": 3,
+        "p95Ms": 8,
+        "tokens": 2220,
         "averageTokens": 139,
         "throttled": 0
       },
@@ -9508,8 +10119,8 @@
         "calls": 6,
         "errors": 3,
         "errorRate": 0.5,
-        "p50Ms": 9,
-        "p95Ms": 13,
+        "p50Ms": 2,
+        "p95Ms": 7,
         "tokens": 602,
         "averageTokens": 100,
         "throttled": 0
@@ -9519,10 +10130,10 @@
         "calls": 5,
         "errors": 1,
         "errorRate": 0.2,
-        "p50Ms": 15,
-        "p95Ms": 39,
-        "tokens": 943,
-        "averageTokens": 189,
+        "p50Ms": 3,
+        "p95Ms": 24,
+        "tokens": 942,
+        "averageTokens": 188,
         "throttled": 0
       },
       {
@@ -9530,10 +10141,10 @@
         "calls": 3,
         "errors": 1,
         "errorRate": 0.333,
-        "p50Ms": 8,
-        "p95Ms": 10,
-        "tokens": 202,
-        "averageTokens": 67,
+        "p50Ms": 4,
+        "p95Ms": 4,
+        "tokens": 211,
+        "averageTokens": 70,
         "throttled": 0
       },
       {
@@ -9541,10 +10152,10 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 14,
-        "p95Ms": 21,
-        "tokens": 334,
-        "averageTokens": 167,
+        "p50Ms": 6,
+        "p95Ms": 6,
+        "tokens": 339,
+        "averageTokens": 170,
         "throttled": 0
       },
       {
@@ -9552,8 +10163,8 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 15,
-        "p95Ms": 29,
+        "p50Ms": 4,
+        "p95Ms": 5,
         "tokens": 828,
         "averageTokens": 414,
         "throttled": 0
@@ -9563,8 +10174,8 @@
         "calls": 2,
         "errors": 2,
         "errorRate": 1,
-        "p50Ms": 107,
-        "p95Ms": 138,
+        "p50Ms": 16,
+        "p95Ms": 42,
         "tokens": 168,
         "averageTokens": 84,
         "throttled": 0
@@ -9574,10 +10185,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 22,
-        "p95Ms": 22,
-        "tokens": 577,
-        "averageTokens": 577,
+        "p50Ms": 7,
+        "p95Ms": 7,
+        "tokens": 572,
+        "averageTokens": 572,
         "throttled": 0
       },
       {
@@ -9585,8 +10196,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 8,
-        "p95Ms": 8,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 2,
         "averageTokens": 2,
         "throttled": 0
@@ -9596,8 +10207,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 13,
-        "p95Ms": 13,
+        "p50Ms": 2,
+        "p95Ms": 2,
         "tokens": 2,
         "averageTokens": 2,
         "throttled": 0
@@ -9607,8 +10218,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 4,
+        "p50Ms": 5,
+        "p95Ms": 5,
         "tokens": 2,
         "averageTokens": 2,
         "throttled": 0
@@ -9618,10 +10229,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 11,
-        "p95Ms": 11,
-        "tokens": 238,
-        "averageTokens": 238,
+        "p50Ms": 2,
+        "p95Ms": 2,
+        "tokens": 239,
+        "averageTokens": 239,
         "throttled": 0
       },
       {
@@ -9629,10 +10240,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 9,
-        "p95Ms": 9,
-        "tokens": 249,
-        "averageTokens": 249,
+        "p50Ms": 3,
+        "p95Ms": 3,
+        "tokens": 250,
+        "averageTokens": 250,
         "throttled": 0
       },
       {
@@ -9640,8 +10251,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 32,
-        "p95Ms": 32,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 110,
         "averageTokens": 110,
         "throttled": 0
@@ -9651,8 +10262,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 9,
-        "p95Ms": 9,
+        "p50Ms": 5,
+        "p95Ms": 5,
         "tokens": 317,
         "averageTokens": 317,
         "throttled": 0

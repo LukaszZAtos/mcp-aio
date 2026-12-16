@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T09:00:14.085Z",
+  "generatedAt": "2026-12-16T11:47:11.157Z",
   "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact tool_search payload with limit 5.",
   "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 with the missing explanation and nearest category. It counts as a rank-1 hit; a confident tool hit is a miss.",
   "queries": 66,
@@ -765,8 +765,8 @@
     "mrr": 0.9899,
     "noToolTotal": 6,
     "noToolCorrect": 6,
-    "avgSearchTokens": 222,
-    "maxSearchTokens": 346,
+    "avgSearchTokens": 215,
+    "maxSearchTokens": 293,
     "misses": [
       {
         "id": "paraphrase-pl-db-tables",
@@ -904,8 +904,8 @@
         "mrr": 0.9899,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 222,
-        "maxSearchTokens": 346,
+        "avgSearchTokens": 215,
+        "maxSearchTokens": 293,
         "misses": [
           {
             "id": "paraphrase-pl-db-tables",
@@ -1038,13 +1038,13 @@
       "tools": 1128,
       "metrics": {
         "total": 66,
-        "top1": 0.9697,
+        "top1": 0.9848,
         "top3": 1,
-        "mrr": 0.9823,
+        "mrr": 0.9899,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 220,
-        "maxSearchTokens": 346,
+        "avgSearchTokens": 211,
+        "maxSearchTokens": 295,
         "misses": [
           {
             "id": "paraphrase-pl-db-tables",
@@ -1060,21 +1060,6 @@
             "expected": [
               "db_schema"
             ]
-          },
-          {
-            "id": "sibling-pr-checks-vs-status",
-            "lang": "pl",
-            "kind": "sibling",
-            "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-            "rank": 2,
-            "predicted": [
-              "pr_prepare",
-              "pr_checks",
-              "pr_status"
-            ],
-            "expected": [
-              "pr_checks"
-            ]
           }
         ],
         "byKind": {
@@ -1086,9 +1071,9 @@
           },
           "sibling": {
             "total": 8,
-            "top1": 0.875,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.9375
+            "mrr": 1
           },
           "multilingual": {
             "total": 26,
@@ -1118,9 +1103,9 @@
           },
           "pl": {
             "total": 26,
-            "top1": 0.9231,
+            "top1": 0.9615,
             "top3": 1,
-            "mrr": 0.9551
+            "mrr": 0.9744
           },
           "de": {
             "total": 3,
@@ -1192,13 +1177,13 @@
       "tools": 1880,
       "metrics": {
         "total": 66,
-        "top1": 0.9697,
+        "top1": 0.9848,
         "top3": 1,
-        "mrr": 0.9823,
+        "mrr": 0.9899,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 218,
-        "maxSearchTokens": 346,
+        "avgSearchTokens": 216,
+        "maxSearchTokens": 297,
         "misses": [
           {
             "id": "paraphrase-pl-db-tables",
@@ -1214,21 +1199,6 @@
             "expected": [
               "db_schema"
             ]
-          },
-          {
-            "id": "sibling-pr-checks-vs-status",
-            "lang": "pl",
-            "kind": "sibling",
-            "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-            "rank": 2,
-            "predicted": [
-              "pr_prepare",
-              "pr_checks",
-              "pr_status"
-            ],
-            "expected": [
-              "pr_checks"
-            ]
           }
         ],
         "byKind": {
@@ -1240,9 +1210,9 @@
           },
           "sibling": {
             "total": 8,
-            "top1": 0.875,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.9375
+            "mrr": 1
           },
           "multilingual": {
             "total": 26,
@@ -1272,9 +1242,9 @@
           },
           "pl": {
             "total": 26,
-            "top1": 0.9231,
+            "top1": 0.9615,
             "top3": 1,
-            "mrr": 0.9551
+            "mrr": 0.9744
           },
           "de": {
             "total": 3,

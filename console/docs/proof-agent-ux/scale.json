@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T09:00:19.489Z",
+  "generatedAt": "2026-12-16T11:47:18.155Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -17,9 +17,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 207,
-        "maxSearchTokens": 276,
-        "totalSearchTokens": 4147,
+        "avgSearchTokens": 199,
+        "maxSearchTokens": 274,
+        "totalSearchTokens": 3983,
         "misses": []
       },
       {
@@ -29,9 +29,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 205,
-        "maxSearchTokens": 276,
-        "totalSearchTokens": 4098,
+        "avgSearchTokens": 199,
+        "maxSearchTokens": 272,
+        "totalSearchTokens": 3978,
         "misses": []
       },
       {
@@ -41,9 +41,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 205,
-        "maxSearchTokens": 276,
-        "totalSearchTokens": 4104,
+        "avgSearchTokens": 199,
+        "maxSearchTokens": 272,
+        "totalSearchTokens": 3981,
         "misses": []
       }
     ]
@@ -62,37 +62,20 @@
         "multiplier": 1,
         "tools": 376,
         "catalogTokens": 121768,
-        "top1": 0.8167,
-        "top3": 0.9333,
-        "mrr": 0.8839,
-        "avgSearchTokens": 226,
-        "maxSearchTokens": 377,
-        "totalSearchTokens": 13548,
+        "top1": 0.8333,
+        "top3": 0.9,
+        "mrr": 0.8764,
+        "avgSearchTokens": 218,
+        "maxSearchTokens": 395,
+        "totalSearchTokens": 13083,
         "misses": [
           {
-            "id": "pl-08",
-            "query": "edytuj plik server.ts i popraw błąd",
-            "rank": 2,
-            "predicted": [
-              "mcp_fleet_server_analytics",
-              "fs_edit",
-              "fs_grep"
-            ],
+            "id": "pl-19",
+            "query": "sprawdź status deploymentu",
+            "rank": null,
+            "predicted": [],
             "expected": [
-              "fs_edit"
-            ]
-          },
-          {
-            "id": "pl-12",
-            "query": "pokaż diff moich zmian",
-            "rank": 2,
-            "predicted": [
-              "mcp_apps_diff",
-              "git_diff",
-              "skill_diff"
-            ],
-            "expected": [
-              "git_diff"
+              "deploy_status"
             ]
           },
           {
@@ -124,7 +107,7 @@
           {
             "id": "en-05",
             "query": "find files mentioning agent profile",
-            "rank": 5,
+            "rank": 4,
             "predicted": [
               "agent_setup_apply_profile",
               "agent_setup_list_profiles",
@@ -140,11 +123,20 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_bridge_toggle",
-              "mcp_fleet_health_probe"
+              "mcp_fleet_health_probe",
+              "mcp_fleet_heartbeat_poll"
             ],
             "expected": [
               "fs_edit"
+            ]
+          },
+          {
+            "id": "en-17",
+            "query": "check deployment status",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "deploy_status"
             ]
           },
           {
@@ -171,19 +163,6 @@
             ],
             "expected": [
               "usage_report"
-            ]
-          },
-          {
-            "id": "en-23",
-            "query": "add a task to the task list",
-            "rank": 2,
-            "predicted": [
-              "task_list",
-              "task_add",
-              "golden_task_save"
-            ],
-            "expected": [
-              "task_add"
             ]
           },
           {
@@ -218,50 +197,20 @@
         "multiplier": 3,
         "tools": 1128,
         "catalogTokens": 366470,
-        "top1": 0.8167,
-        "top3": 0.9333,
+        "top1": 0.85,
+        "top3": 0.9,
         "mrr": 0.8839,
-        "avgSearchTokens": 224,
-        "maxSearchTokens": 377,
-        "totalSearchTokens": 13443,
+        "avgSearchTokens": 218,
+        "maxSearchTokens": 395,
+        "totalSearchTokens": 13094,
         "misses": [
           {
-            "id": "pl-08",
-            "query": "edytuj plik server.ts i popraw błąd",
-            "rank": 2,
-            "predicted": [
-              "mcp_fleet_server_analytics",
-              "fs_edit",
-              "fs_grep"
-            ],
+            "id": "pl-19",
+            "query": "sprawdź status deploymentu",
+            "rank": null,
+            "predicted": [],
             "expected": [
-              "fs_edit"
-            ]
-          },
-          {
-            "id": "pl-12",
-            "query": "pokaż diff moich zmian",
-            "rank": 2,
-            "predicted": [
-              "mcp_apps_diff",
-              "git_diff",
-              "skill_diff"
-            ],
-            "expected": [
-              "git_diff"
-            ]
-          },
-          {
-            "id": "pl-20",
-            "query": "wdróż aplikację na produkcję",
-            "rank": 2,
-            "predicted": [
-              "app_deploy",
-              "deploy_run",
               "deploy_status"
-            ],
-            "expected": [
-              "deploy_run"
             ]
           },
           {
@@ -296,11 +245,20 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_bridge_toggle",
-              "mcp_fleet_health_probe"
+              "mcp_fleet_health_probe",
+              "mcp_fleet_heartbeat_poll"
             ],
             "expected": [
               "fs_edit"
+            ]
+          },
+          {
+            "id": "en-17",
+            "query": "check deployment status",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "deploy_status"
             ]
           },
           {
@@ -327,19 +285,6 @@
             ],
             "expected": [
               "usage_report"
-            ]
-          },
-          {
-            "id": "en-23",
-            "query": "add a task to the task list",
-            "rank": 2,
-            "predicted": [
-              "task_list",
-              "task_add",
-              "golden_task_save"
-            ],
-            "expected": [
-              "task_add"
             ]
           },
           {
@@ -374,50 +319,20 @@
         "multiplier": 5,
         "tools": 1880,
         "catalogTokens": 611356,
-        "top1": 0.8167,
-        "top3": 0.9333,
-        "mrr": 0.8839,
-        "avgSearchTokens": 224,
-        "maxSearchTokens": 377,
-        "totalSearchTokens": 13413,
+        "top1": 0.8333,
+        "top3": 0.9,
+        "mrr": 0.8756,
+        "avgSearchTokens": 219,
+        "maxSearchTokens": 395,
+        "totalSearchTokens": 13132,
         "misses": [
           {
-            "id": "pl-08",
-            "query": "edytuj plik server.ts i popraw błąd",
-            "rank": 2,
-            "predicted": [
-              "mcp_fleet_server_analytics",
-              "fs_edit",
-              "fs_grep"
-            ],
+            "id": "pl-19",
+            "query": "sprawdź status deploymentu",
+            "rank": null,
+            "predicted": [],
             "expected": [
-              "fs_edit"
-            ]
-          },
-          {
-            "id": "pl-12",
-            "query": "pokaż diff moich zmian",
-            "rank": 2,
-            "predicted": [
-              "mcp_apps_diff",
-              "git_diff",
-              "skill_diff"
-            ],
-            "expected": [
-              "git_diff"
-            ]
-          },
-          {
-            "id": "pl-20",
-            "query": "wdróż aplikację na produkcję",
-            "rank": 2,
-            "predicted": [
-              "app_deploy",
-              "deploy_run",
               "deploy_status"
-            ],
-            "expected": [
-              "deploy_run"
             ]
           },
           {
@@ -452,11 +367,20 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_bridge_toggle",
-              "mcp_fleet_health_probe"
+              "mcp_fleet_health_probe",
+              "mcp_fleet_heartbeat_poll"
             ],
             "expected": [
               "fs_edit"
+            ]
+          },
+          {
+            "id": "en-17",
+            "query": "check deployment status",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "deploy_status"
             ]
           },
           {
@@ -492,7 +416,7 @@
             "predicted": [
               "task_list",
               "task_add",
-              "golden_task_save"
+              "task_add_set_v4"
             ],
             "expected": [
               "task_add"
@@ -505,7 +429,7 @@
             "predicted": [
               "rag_collections",
               "rag_search",
-              "rag_ingest_text"
+              "rag_collections_search_v5"
             ],
             "expected": [
               "rag_search"
@@ -1294,8 +1218,8 @@
       "mrr": 0.9899,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 222,
-      "maxSearchTokens": 346,
+      "avgSearchTokens": 215,
+      "maxSearchTokens": 293,
       "misses": [
         {
           "id": "paraphrase-pl-db-tables",
@@ -1433,8 +1357,8 @@
           "mrr": 0.9899,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 222,
-          "maxSearchTokens": 346,
+          "avgSearchTokens": 215,
+          "maxSearchTokens": 293,
           "misses": [
             {
               "id": "paraphrase-pl-db-tables",
@@ -1567,13 +1491,13 @@
         "tools": 1128,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
+          "top1": 0.9848,
           "top3": 1,
-          "mrr": 0.9823,
+          "mrr": 0.9899,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 220,
-          "maxSearchTokens": 346,
+          "avgSearchTokens": 211,
+          "maxSearchTokens": 295,
           "misses": [
             {
               "id": "paraphrase-pl-db-tables",
@@ -1589,21 +1513,6 @@
               "expected": [
                 "db_schema"
               ]
-            },
-            {
-              "id": "sibling-pr-checks-vs-status",
-              "lang": "pl",
-              "kind": "sibling",
-              "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-              "rank": 2,
-              "predicted": [
-                "pr_prepare",
-                "pr_checks",
-                "pr_status"
-              ],
-              "expected": [
-                "pr_checks"
-              ]
             }
           ],
           "byKind": {
@@ -1615,9 +1524,9 @@
             },
             "sibling": {
               "total": 8,
-              "top1": 0.875,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9375
+              "mrr": 1
             },
             "multilingual": {
               "total": 26,
@@ -1647,9 +1556,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
+              "top1": 0.9615,
               "top3": 1,
-              "mrr": 0.9551
+              "mrr": 0.9744
             },
             "de": {
               "total": 3,
@@ -1721,13 +1630,13 @@
         "tools": 1880,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
+          "top1": 0.9848,
           "top3": 1,
-          "mrr": 0.9823,
+          "mrr": 0.9899,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 218,
-          "maxSearchTokens": 346,
+          "avgSearchTokens": 216,
+          "maxSearchTokens": 297,
           "misses": [
             {
               "id": "paraphrase-pl-db-tables",
@@ -1743,21 +1652,6 @@
               "expected": [
                 "db_schema"
               ]
-            },
-            {
-              "id": "sibling-pr-checks-vs-status",
-              "lang": "pl",
-              "kind": "sibling",
-              "query": "Sprawdź, czy wszystkie testy na pull requeście przeszły.",
-              "rank": 2,
-              "predicted": [
-                "pr_prepare",
-                "pr_checks",
-                "pr_status"
-              ],
-              "expected": [
-                "pr_checks"
-              ]
             }
           ],
           "byKind": {
@@ -1769,9 +1663,9 @@
             },
             "sibling": {
               "total": 8,
-              "top1": 0.875,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9375
+              "mrr": 1
             },
             "multilingual": {
               "total": 26,
@@ -1801,9 +1695,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
+              "top1": 0.9615,
               "top3": 1,
-              "mrr": 0.9551
+              "mrr": 0.9744
             },
             "de": {
               "total": 3,

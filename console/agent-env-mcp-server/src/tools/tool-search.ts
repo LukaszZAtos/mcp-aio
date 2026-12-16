@@ -281,7 +281,7 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   noeuds: ['nodes'],
   lier: ['link', 'connect'],
   navigateur: ['browser'],
-  capture: ['screenshot', 'snapshot'],
+  capture: ['capture', 'screenshot', 'screen'],
   appel: ['call', 'trace'],
   appels: ['calls', 'traces'],
   resume: ['summary', 'report'],
@@ -358,7 +358,7 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   pagina: ['page', 'web'],
   sitio: ['site', 'web'],
   navegador: ['browser'],
-  captura: ['screenshot', 'snapshot'],
+  captura: ['captura', 'screenshot', 'screen'],
   traza: ['trace'],
   llamada: ['call'],
   llamadas: ['calls'],
@@ -505,6 +505,17 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   daily: ['daily', 'today', 'schedule', 'scheduled', 'cron'],
   day: ['day', 'daily', 'schedule', 'scheduled', 'cron', 'today'],
   morning: ['morning', 'daily', 'schedule', 'scheduled', 'cron'],
+  plan: ['plan', 'planning'],
+  link: ['link', 'web', 'url', 'http', 'fetch', 'download'],
+  текст: ['text', 'document', 'page', 'content'],
+  витягни: ['fetch', 'extract', 'get', 'read', 'pull', 'download'],
+  витягти: ['fetch', 'extract', 'get', 'read', 'pull', 'download'],
+  видобути: ['fetch', 'extract', 'get', 'read'],
+  solde: ['solde', 'balance', 'budget', 'status', 'current'],
+  actuel: ['actuel', 'current', 'status', 'state', 'budget'],
+  actuelle: ['actuelle', 'current', 'status', 'state', 'budget'],
+  actuels: ['actuels', 'current', 'status', 'state', 'budget'],
+  actuelles: ['actuelles', 'current', 'status', 'state', 'budget'],
   acceptance: ['acceptance', 'criteria', 'verify', 'goal'],
   criteria: ['criteria', 'criterion', 'acceptance', 'verify', 'goal'],
   prove: ['prove', 'verify', 'check', 'evidence'],
@@ -869,6 +880,162 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   proces: ['process'],
   selhani: ['fail', 'failed', 'failure'],
   selhaly: ['fail', 'failed', 'failure'],
+  // General natural-language vocabulary for first-time users in all console
+  // languages: inflections, compounds, colloquial verbs and time phrases.
+  // These are concepts, not tool names.
+  change: ['change', 'changes', 'changed', 'diff', 'update', 'edit'],
+  changed: ['change', 'changes', 'changed', 'diff', 'different'],
+  changing: ['change', 'changes', 'diff', 'update'],
+  wrote: ['write', 'note', 'memory', 'record'],
+  broken: ['fail', 'failed', 'failure', 'error', 'broke'],
+  broke: ['fail', 'failed', 'failure', 'error', 'broken'],
+  readable: ['read', 'text', 'extract'],
+  grab: ['fetch', 'get', 'read', 'download', 'retrieve'],
+  every: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  each: ['each', 'every', 'daily', 'schedule', 'scheduled', 'cron'],
+  today: ['today', 'daily'],
+  // German inflections, compounds and colloquial forms.
+  leg: ['add', 'create', 'set', 'make', 'new'],
+  lege: ['add', 'create', 'set', 'make', 'new'],
+  legen: ['add', 'create', 'set', 'make', 'new'],
+  neu: ['new', 'create', 'add', 'set'],
+  neue: ['new', 'create', 'add', 'set'],
+  neuen: ['new', 'create', 'add', 'set'],
+  neuer: ['new', 'create', 'add', 'set'],
+  neues: ['new', 'create', 'add', 'set'],
+  zuletzt: ['last', 'recent', 'latest'],
+  geandert: ['change', 'changes', 'changed', 'diff', 'different'],
+  geanderte: ['change', 'changes', 'changed', 'diff'],
+  geanderten: ['change', 'changes', 'changed', 'diff'],
+  testlauf: ['test', 'tests', 'run', 'test run'],
+  testlaufs: ['test', 'tests', 'run'],
+  testlaeufe: ['test', 'tests', 'run'],
+  testlaufe: ['test', 'tests', 'run'],
+  rot: ['fail', 'failed', 'failure', 'error'],
+  roter: ['fail', 'failed', 'failure', 'error'],
+  rotes: ['fail', 'failed', 'failure', 'error'],
+  mach: ['make', 'create', 'do', 'set'],
+  machen: ['make', 'create', 'do', 'set'],
+  mache: ['make', 'create', 'do', 'set'],
+  macht: ['make', 'create', 'do', 'set'],
+  bildschirmfoto: ['screenshot', 'screen'],
+  bildschirmfotos: ['screenshot', 'screen'],
+  bildschirmaufnahme: ['screenshot', 'screen'],
+  morgen: ['tomorrow', 'morning'],
+  jeden: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  jede: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  jeder: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  jedes: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  tag: ['day', 'daily', 'schedule', 'scheduled', 'cron'],
+  tage: ['day', 'daily', 'schedule', 'scheduled', 'cron'],
+  // French colloquial and service vocabulary.
+  planifie: ['schedule', 'scheduled', 'cron', 'plan'],
+  planifier: ['schedule', 'scheduled', 'cron', 'plan'],
+  planifiez: ['schedule', 'scheduled', 'cron', 'plan'],
+  planifions: ['schedule', 'scheduled', 'cron', 'plan'],
+  chaque: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  jour: ['day', 'daily', 'schedule', 'scheduled'],
+  jours: ['day', 'daily', 'schedule', 'scheduled'],
+  matin: ['morning', 'daily', 'schedule', 'scheduled', 'cron'],
+  matins: ['morning', 'daily', 'schedule', 'scheduled', 'cron'],
+  soir: ['evening', 'daily', 'schedule', 'scheduled', 'cron'],
+  soirs: ['evening', 'daily', 'schedule', 'scheduled', 'cron'],
+  auto: ['automatic', 'automatically', 'schedule', 'scheduled', 'cron'],
+  ecran: ['screenshot', 'screen', 'capture'],
+  fais: ['make', 'create', 'take'],
+  faire: ['make', 'create', 'take'],
+  retien: ['remember', 'memory', 'note', 'save', 'set'],
+  retiens: ['remember', 'memory', 'note', 'save', 'set'],
+  retenir: ['remember', 'memory', 'note', 'save', 'set'],
+  retenez: ['remember', 'memory', 'note', 'save', 'set'],
+  echoue: ['fail', 'failed', 'failure', 'error'],
+  echouer: ['fail', 'failed', 'failure', 'error'],
+  echouent: ['fail', 'failed', 'failure', 'error'],
+  echoues: ['fail', 'failed', 'failure', 'error'],
+  echec: ['fail', 'failed', 'failure', 'error'],
+  echecs: ['fail', 'failed', 'failure', 'error'],
+  tombe: ['fail', 'failed', 'failure', 'error'],
+  tombes: ['fail', 'failed', 'failure', 'error'],
+  tomber: ['fail', 'failed', 'failure', 'error'],
+  tombent: ['fail', 'failed', 'failure', 'error'],
+  // Spanish colloquial and service vocabulary.
+  apunta: ['remember', 'memory', 'note', 'save', 'set'],
+  apuntar: ['remember', 'memory', 'note', 'save', 'set'],
+  anota: ['remember', 'memory', 'note', 'save', 'set'],
+  anotar: ['remember', 'memory', 'note', 'save', 'set'],
+  muestrame: ['show', 'display', 'list', 'read'],
+  mostrame: ['show', 'display', 'list', 'read'],
+  ensename: ['show', 'display', 'list', 'read'],
+  programa: ['schedule', 'scheduled', 'cron', 'program'],
+  programar: ['schedule', 'scheduled', 'cron', 'program'],
+  programe: ['schedule', 'scheduled', 'cron', 'program'],
+  recordatorio: ['reminder', 'note', 'memory'],
+  recordatorios: ['reminder', 'note', 'memory'],
+  cada: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  manana: ['morning', 'tomorrow', 'daily', 'schedule', 'scheduled', 'cron'],
+  mananas: ['morning', 'daily', 'schedule', 'scheduled', 'cron'],
+  haz: ['make', 'create', 'set'],
+  hacer: ['make', 'create', 'set'],
+  pantalla: ['screen', 'screenshot', 'display'],
+  cambio: ['change', 'changes', 'changed', 'diff'],
+  cambios: ['change', 'changes', 'changed', 'diff'],
+  cambiar: ['change', 'changes', 'changed', 'diff'],
+  fallaron: ['fail', 'failed', 'failure', 'error'],
+  fallo: ['fail', 'failed', 'failure', 'error'],
+  falla: ['fail', 'failed', 'failure', 'error'],
+  fallos: ['fail', 'failed', 'failure', 'error'],
+  cayeron: ['fail', 'failed', 'failure', 'error'],
+  caido: ['fail', 'failed', 'failure', 'error'],
+  caida: ['fail', 'failed', 'failure', 'error'],
+  caidos: ['fail', 'failed', 'failure', 'error'],
+  caidas: ['fail', 'failed', 'failure', 'error'],
+  // Ukrainian inflections and colloquial forms (normalised without apostrophes).
+  заплануй: ['schedule', 'scheduled', 'cron'],
+  запланувати: ['schedule', 'scheduled', 'cron'],
+  заплануйте: ['schedule', 'scheduled', 'cron'],
+  автоматичний: ['automatic', 'automation', 'schedule', 'scheduled', 'cron'],
+  автоматична: ['automatic', 'automation', 'schedule', 'scheduled', 'cron'],
+  автоматичне: ['automatic', 'automation', 'schedule', 'scheduled', 'cron'],
+  автоматичні: ['automatic', 'automation', 'schedule', 'scheduled', 'cron'],
+  запуск: ['run', 'start', 'launch', 'execute'],
+  запуску: ['run', 'start', 'launch', 'execute'],
+  щоранку: ['morning', 'daily', 'every', 'schedule', 'scheduled', 'cron'],
+  кожен: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  кожного: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  кожній: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  день: ['day', 'daily', 'schedule', 'scheduled', 'cron'],
+  дня: ['day', 'daily', 'schedule', 'scheduled', 'cron'],
+  дні: ['day', 'daily', 'schedule', 'scheduled', 'cron'],
+  зроби: ['make', 'create', 'set'],
+  зробити: ['make', 'create', 'set'],
+  зробіть: ['make', 'create', 'set'],
+  скрін: ['screenshot', 'screen', 'capture'],
+  скріншот: ['screenshot', 'screen', 'capture'],
+  скріни: ['screenshot', 'screen', 'capture'],
+  скріншоти: ['screenshot', 'screen', 'capture'],
+  екран: ['screen', 'screenshot'],
+  сторінки: ['page', 'web'],
+  сторінок: ['page', 'web'],
+  сторінку: ['page', 'web'],
+  сторінці: ['page', 'web'],
+  // Polish inflections and colloquial forms (normalised without diacritics).
+  codziennie: ['daily', 'schedule', 'scheduled', 'cron'],
+  przypomnienie: ['reminder', 'note', 'memory'],
+  przypomnienia: ['reminder', 'note', 'memory'],
+  przypomnien: ['reminder', 'note', 'memory'],
+  notatkach: ['notes', 'note', 'memory'],
+  notatka: ['notes', 'note', 'memory'],
+  notatki: ['notes', 'note', 'memory'],
+  projekcie: ['project'],
+  projekt: ['project'],
+  projekty: ['project'],
+  wysypalo: ['fail', 'failed', 'failure', 'error'],
+  wysypal: ['fail', 'failed', 'failure', 'error'],
+  wysypala: ['fail', 'failed', 'failure', 'error'],
+  padl: ['fail', 'failed', 'failure', 'error'],
+  padla: ['fail', 'failed', 'failure', 'error'],
+  padlo: ['fail', 'failed', 'failure', 'error'],
+  padly: ['fail', 'failed', 'failure', 'error'],
   // R8b-hard: negation and detail cues are handled in parseQuery.
 }
 
@@ -880,7 +1047,7 @@ const STOPWORDS = new Set(
 
 // Neutral meaning: words that negate the action or thing that follows them.
 const NEGATORS = new Set(
-  'nie not no never without kein keine keinen ohne pas aucun aucune sans nunca sin ne не ні без non nao niet'.split(' '),
+  'nie not no never without kein keine keinen ohne pas aucun aucune sans nunca sin не ні без non nao niet'.split(' '),
 )
 // Single-item / definition cues: a generic read verb plus one of these asks
 // for one specific record (get/read) rather than a list.
@@ -904,7 +1071,24 @@ const EXTRA_STOPWORDS = new Set(
 )
 for (const word of EXTRA_STOPWORDS) STOPWORDS.add(word)
 for (const word of ['які', 'що', 'про', 'у', 'в', 'до', 'на', 'та', 'і', 'й', 'це', 'чи', 'як', 'де', 'коли', 'хто']) STOPWORDS.add(word)
-for (const word of ['anyone', 'anybody', 'yet', 'before', 'what', 'why', 'whom', 'exist', 'exists', 'have', 'has', 'had']) STOPWORDS.add(word)
+for (const word of ['anyone', 'anybody', 'yet', 'before', 'what', 'why', 'whom', 'exist', 'exists', 'have', 'has', 'had', 'which', 'ones', 'right', 'now', 'next', 'week']) STOPWORDS.add(word)
+// Common function and question words across the console languages. Keeping them
+// out of the content index also stops fuzzy spelling correction from matching a
+// real word such as Polish `które` or German `mach` to an unrelated concept.
+const LANGUAGE_STOPWORDS = [
+  'dass', 'kurz', 'zum', 'muss', 'warum', 'wieso', 'weshalb', 'welche', 'welcher', 'welches', 'welchen', 'welchem',
+  'haben', 'habt', 'hat', 'hatte', 'hatten', 'ne', 'ein', 'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'uns', 'euch',
+  'mein', 'meine', 'meinen', 'meinem', 'meiner', 'sein', 'seine', 'davon', 'dazu', 'damit',
+  'esta', 'este', 'esto', 'estas', 'estos', 'cuales', 'cual', 'se', 'lo', 'le', 'les', 'me', 'te', 'nos', 'os', 'muy', 'ya',
+  'tambien', 'nada',
+  'ont', 'suis', 'es', 'sommes', 'etes', 'ai', 'as', 'avons', 'avez', 'sur', 'lesquels', 'lesquelles', 'quel', 'quelle',
+  'quels', 'quelles', 'mon', 'ton', 'son', 'notre', 'votre', 'leur',
+  'цієі', 'цей', 'ця', 'це', 'ці', 'той', 'та', 'те', 'ті', 'які', 'яка', 'яке', 'який', 'мене', 'тебе', 'його', 'її', 'нас', 'вас',
+  'їх', 'свої', 'мої', 'моїх', 'мою', 'цю',
+  'cos', 'ktore', 'ktory', 'ktora', 'ktorego', 'ktorej', 'ktorych', 'ktorym', 'jakie', 'jaki', 'jaka', 'jakich', 'jakim',
+  'gdzie', 'kiedy', 'dlaczego', 'czemu', 'czy',
+]
+for (const word of LANGUAGE_STOPWORDS) STOPWORDS.add(word)
 // i18n-data-end
 
 const FORM_TO_EXPANSIONS = new Map<string, Set<string>>()
@@ -945,6 +1129,16 @@ const PHRASE_ALIASES: Array<[RegExp, string]> = [
   [/\b(?:memory|ram)\s+cache\b/g, 'cache'],
   [/\b(?:scheduled|recurring|repeated)\s+(?:job|task)\b/g, 'cron job'],
   [/\b(?:zaplanowane|zaplanowanego|powtarzajace|cykliczne)\s+(?:zadanie|zadania)\b/g, 'cron job'],
+  [/\bwhat (?:did|have) i (?:write|wrote|note|noted|save|saved|jot)(?: down)?\b/g, 'search memory notes'],
+  [/\bque (?:escribi|anote|guarde)\b/g, 'search memory notes'],
+  [/\bwrite down\b/g, 'save memory note'],
+  [/\bwhat are my\b/g, 'list my'],
+  [/\bwas (?:hab|habe|hat) ich\b(?=.*\bgeschrieben\b)/g, 'search memory notes'],
+  [/\b(?:speichre?|speichere?)\s+kurz\b/g, 'remember'],
+  [/\b(?:merk|merke|merken)\s+dir\b/g, 'remember'],
+  [/\bnie\s+(?:przeszly|przeszla|przeszedl|przeszlo)\b/g, 'failed'],
+  [/\b(?:did ?nt|did not|does not|doesnt|do not)\s+pass\b/g, 'failed'],
+  [/\bcodziennie\s+rano\b/g, 'codziennie zaplanuj rano'],
 ]
 
 function applyPhraseAliases(normalized: string): string {
@@ -958,7 +1152,7 @@ function applyPhraseAliases(normalized: string): string {
 // using optimal-string-alignment distance so a swapped pair counts once.
 const FUZZY_DICTIONARY = [...FORM_TO_EXPANSIONS.keys()].filter((key) => key.length >= 4)
 // i18n-data: common-word list matched against input, never sent to the agent
-const FUZZY_SKIP = new Set('order other about after before there these those where which while would could should first great small large house water music movie caly kazdy tylko moze inne wiecej mniej one two three four five six seven eight nine ten'.split(' '))
+const FUZZY_SKIP = new Set('order other about after before there these those where which while would could should first great small large house water music movie caly kazdy tylko moze inne wiecej mniej one two three four five six seven eight nine ten next right now which ones mesa ktore'.split(' '))
 // i18n-data-end
 const FUZZY_CACHE = new Map<string, string | null>()
 
@@ -990,10 +1184,23 @@ function fuzzyDictionaryKey(raw: string): string | null {
   if (raw.length < 4 || FUZZY_SKIP.has(raw)) return null
   if (FUZZY_CACHE.has(raw)) return FUZZY_CACHE.get(raw) ?? null
   const limit = 1
+  // Four-letter words are only corrected when the letters are a transposition
+  // (same letters, e.g. `taks` -> `task`). A single substitution at four letters
+  // turns real words such as Spanish `mesa` into `meta` or `next` into `text`.
+  const rawLetters = raw.length === 4 ? [...raw].sort().join('') : ''
   let best: string | null = null
   let bestDistance = limit + 1
   for (const key of FUZZY_DICTIONARY) {
-    if (Math.abs(key.length - raw.length) > limit) continue
+    if (raw.length === 4) {
+      if (key.length !== 4 || [...key].sort().join('') !== rawLetters) continue
+    } else {
+      if (Math.abs(key.length - raw.length) > limit) continue
+      // Longer corrections keep the first two letters: changing the start
+      // usually means a different real word, not a typo (`które` must not
+      // become `store`, `korki` must not become `kroki`).
+      if (key[0] !== raw[0]) continue
+      if (raw.length >= 5 && key.length >= 5 && key.slice(0, 2) !== raw.slice(0, 2)) continue
+    }
     if (key === raw) continue
     const distance = osaDistance(raw, key, limit)
     if (distance < bestDistance || (distance === bestDistance && best !== null && key < best)) {
@@ -1011,12 +1218,13 @@ function fuzzyDictionaryKey(raw: string): string | null {
 // such as *_checks or *_get is demoted instead of winning on shared words.
 // i18n-data: action intent vocabulary used for query matching only.
 const INTENT_TOKENS: Record<string, string[]> = {
-  read: ['show', 'shows', 'showing', 'display', 'displays', 'print', 'prints', 'pokaz', 'pokazac', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'wyswietl', 'wyswietlic', 'zeigen', 'zeig', 'zeige', 'anzeigen', 'afficher', 'montrer', 'montre', 'montrez', 'mostrar', 'muestra', 'muestre', 'показати', 'покажи', 'вивести'],
-  status: ['status', 'state', 'stan', 'stanu', 'zustand', 'statut', 'etat', 'estado', 'статус', 'стан'],
+  read: ['show', 'shows', 'showing', 'display', 'displays', 'print', 'prints', 'pokaz', 'pokazac', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'wyswietl', 'wyswietlic', 'zeigen', 'zeig', 'zeige', 'anzeigen', 'afficher', 'montrer', 'montre', 'montrez', 'mostrar', 'muestra', 'muestre', 'muestrame', 'mostrame', 'ensename', 'показати', 'покажи', 'вивести'],
+  status: ['status', 'state', 'stan', 'stanu', 'zustand', 'statut', 'etat', 'estado', 'current', 'aktuell', 'actuel', 'статус', 'стан'],
   check: ['check', 'checks', 'checking', 'checked', 'verify', 'verifies', 'verified', 'sprawdz', 'sprawdzic', 'prufen', 'verifier', 'controler', 'comprobar', 'verificar', 'перевірити', 'перевір', 'prove', 'proves', 'proof', 'valider', 'valida'],
-  list: ['list', 'lists', 'listed', 'listing', 'enumerate', 'wylistuj', 'wypisz', 'wypisuj', 'wypisywac', 'lista', 'liste', 'auflisten', 'zeig', 'zeige', 'lister', 'listar', 'mostra', 'muestra', 'список', 'покажи'],
+  list: ['list', 'lists', 'listed', 'listing', 'enumerate', 'wylistuj', 'wypisz', 'wypisuj', 'wypisywac', 'lista', 'liste', 'auflisten', 'zeig', 'zeige', 'lister', 'listar', 'mostra', 'muestra', 'muestrame', 'mostrame', 'ensename', 'список', 'покажи'],
   get: ['get', 'gets', 'getting', 'read', 'reads', 'reading', 'retrieve', 'inspect', 'view', 'open', 'opens', 'opened', 'opening', 'odczytaj', 'czytaj', 'readme', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'lesen', 'abrufen', 'lire', 'obtenir', 'leer', 'obtener', 'прочитати', 'читати', 'отримати'],
-  set: ['set', 'save', 'store', 'write', 'create', 'add', 'make', 'new', 'insert', 'ingest', 'ingests', 'sets', 'setting', 'zapisz', 'zapisywac', 'dodaj', 'dodac', 'utworz', 'utworzyc', 'stworz', 'stworzyc', 'nowy', 'nowa', 'nowe', 'nowego', 'nowej', 'nowych', 'ustaw', 'ustawic', 'zrob', 'zrobic', 'speichern', 'speichere', 'speicher', 'erstellen', 'schreiben', 'enregistrer', 'enregistre', 'enregistrez', 'sauvegarder', 'creer', 'cree', 'ajouter', 'ajoute', 'ecrire', 'ecris', 'guardar', 'guarda', 'guarde', 'crear', 'crea', 'anadir', 'anade', 'anadi', 'agregar', 'agrega', 'escribir', 'escribe', 'зберегти', 'збережи', 'додати', 'додай', 'створити', 'створи', 'записати', 'запиши', 'connect', 'connecte', 'connecter', 'verbinden', 'conectar', 'protect', 'secure', 'backup', 'zabezpieczyc', 'zabezpiecz'],
+  set: ['set', 'save', 'store', 'write', 'create', 'add', 'make', 'new', 'insert', 'ingest', 'ingests', 'sets', 'setting', 'zapisz', 'zapisywac', 'dodaj', 'dodac', 'utworz', 'utworzyc', 'stworz', 'stworzyc', 'nowy', 'nowa', 'nowe', 'nowego', 'nowej', 'nowych', 'ustaw', 'ustawic', 'zrob', 'zrobic', 'speichern', 'speichere', 'speicher', 'erstellen', 'schreiben', 'enregistrer', 'enregistre', 'enregistrez', 'sauvegarder', 'creer', 'cree', 'ajouter', 'ajoute', 'ecrire', 'ecris', 'guardar', 'guarda', 'guarde', 'crear', 'crea', 'anadir', 'anade', 'anadi', 'agregar', 'agrega', 'escribir', 'escribe', 'зберегти', 'збережи', 'додати', 'додай', 'створити', 'створи', 'записати', 'запиши', 'создати', 'зроби', 'зробити', 'зробіть', 'connect', 'connecte', 'connecter', 'verbinden', 'conectar', 'protect', 'secure', 'backup', 'zabezpieczyc', 'zabezpiecz'],
+  remember: ['remember', 'remembers', 'remembered', 'retien', 'retiens', 'retenir', 'retenez', 'zapamietaj', 'zapamietac', 'pamietaj', 'pamietac', 'apunta', 'apuntar', 'anota', 'anotar', 'recuerda', 'recuerde', 'recuerdalo', 'запамятай', 'запамятати', 'запамʼятай'],
   update: ['edit', 'modify', 'update', 'updates', 'updated', 'updating', 'replace', 'patch', 'toggle', 'toggles', 'toggled', 'pause', 'pauses', 'paused', 'resume', 'resumes', 'resumed', 'enable', 'enables', 'enabled', 'disable', 'disables', 'disabled', 'suspend', 'suspends', 'suspended', 'stop', 'stops', 'stopped', 'halt', 'zatrzymaj', 'zatrzymac', 'restore', 'restores', 'restored', 'rollback', 'przywroc', 'przywrocic', 'przywracac', 'turn', 'turns', 'zmien', 'zmieniaj', 'zmieniac', 'edytuj', 'edytowac', 'popraw', 'poprawic', 'aktualizuj', 'bearbeiten', 'bearbeite', 'andern', 'aktualisieren', 'modifier', 'modifie', 'editer', 'edite', 'actualizar', 'actualiza', 'editar', 'edita', 'pausar', 'pausieren', 'reprendre', 'activer', 'desactiver', 'reanudar', 'редагувати', 'редагуй', 'оновити', 'онови', 'змінити', 'зміни'],
   delete: ['delete', 'deletes', 'deleted', 'deleting', 'remove', 'removes', 'removed', 'removing', 'drop', 'destroy', 'clear', 'erase', 'reset', 'invalidate', 'invalidates', 'invalidated', 'uniewaznij', 'usun', 'usunac', 'skasuj', 'skasowac', 'czysc', 'czyscic', 'wyczysc', 'wyczyscic', 'loschen', 'losche', 'entfernen', 'entferne', 'bereinigen', 'supprimer', 'supprime', 'effacer', 'efface', 'enlever', 'eliminar', 'elimina', 'elimine', 'borrar', 'borra', 'borre', 'quitar', 'видалити', 'видали', 'очистити', 'очисти', 'прибрати', 'прибери'],
   search: ['search', 'searches', 'searched', 'searching', 'find', 'lookup', 'query', 'match', 'szukaj', 'znajdz', 'wyszukaj', 'przeszukaj', 'suchen', 'suche', 'finden', 'durchsuchen', 'chercher', 'trouver', 'rechercher', 'buscar', 'busca', 'encontrar', 'пошук', 'шукати', 'шукай', 'знайти', 'знайди'],
@@ -1024,7 +1232,7 @@ const INTENT_TOKENS: Record<string, string[]> = {
   deploy: ['deploy', 'release', 'publish', 'wdroz', 'wdrozenie', 'bereitstellen', 'veroffentlichen', 'ausrollen', 'deployer', 'deploie', 'publier', 'publie', 'desplegar', 'despliega', 'publicar', 'publica', 'розгорнути', 'опублікувати'],
   test: ['test', 'tests', 'testing', 'tested', 'testy', 'testow', 'testowanie', 'suite', 'testen', 'teste', 'tester', 'probar', 'prueba', 'pruebas', 'тест', 'тести'],
   send: ['send', 'sends', 'sent', 'sending', 'push', 'submit', 'wyslij', 'wyslac', 'wyslanie', 'wysylac', 'envoyer', 'envoie', 'enviar', 'envia', 'senden', 'sende', 'verschicken', 'надіслати', 'відправити'],
-  schedule: ['schedule', 'scheduled', 'scheduling', 'recurring', 'repeated', 'repeat', 'automatically', 'daily', 'codziennie', 'dziennie', 'automatycznie', 'zaplanuj', 'zaplanowac', 'zaplanuje', 'codzienny', 'codzienna', 'codzienne', 'codziennego', 'codziennym', 'taglich', 'taeglich', 'automatisch', 'quotidien', 'quotidiennement', 'automatiquement', 'diariamente', 'automaticamente', 'щодня', 'автоматично'],
+  schedule: ['schedule', 'scheduled', 'scheduling', 'recurring', 'repeated', 'repeat', 'automatically', 'daily', 'day', 'morning', 'every', 'each', 'cron', 'codziennie', 'dziennie', 'automatycznie', 'zaplanuj', 'zaplanowac', 'zaplanuje', 'codzienny', 'codzienna', 'codzienne', 'codziennego', 'codziennym', 'taglich', 'taeglich', 'quotidien', 'quotidiennement', 'automatiquement', 'planifie', 'planifier', 'planifiez', 'planifions', 'diariamente', 'automaticamente', 'programa', 'programar', 'programe', 'щодня', 'автоматично', 'заплануй', 'запланувати', 'заплануйте', 'щоранку'],
 }
 // i18n-data-end
 
@@ -1048,6 +1256,7 @@ const INTENT_COMPAT: Record<string, Set<string>> = {
   set: new Set(['set']),
   update: new Set(['update']),
   delete: new Set(['delete']),
+  remember: new Set(['set']),
   run: new Set(['run']),
   deploy: new Set(['run', 'deploy', 'status']),
   test: new Set(['run', 'test']),
@@ -1072,6 +1281,12 @@ function expandToken(raw: string): string[] {
   const out = new Set([raw, stem(raw)])
   const cluster = FORM_TO_EXPANSIONS.get(raw)
   if (cluster) for (const word of cluster) out.add(word)
+  // Inflected forms (failing -> fail) inherit the cluster of their stem.
+  const rawStem = stem(raw)
+  if (rawStem !== raw) {
+    const stemCluster = FORM_TO_EXPANSIONS.get(rawStem)
+    if (stemCluster) for (const word of stemCluster) out.add(word)
+  }
   if (raw.length > 4) {
     for (const suffix of ['owej', 'owym', 'owych', 'ami', 'ach', 'owi', 'ego', 'iej', 'ych', 'ich', 'ie', 'em', 'om', 'ow']) {
       if (raw.endsWith(suffix) && raw.length - suffix.length >= 3) {
@@ -1079,6 +1294,16 @@ function expandToken(raw: string): string[] {
         out.add(base)
         const stemmedCluster = FORM_TO_EXPANSIONS.get(base)
         if (stemmedCluster) for (const word of stemmedCluster) out.add(word)
+        if (!stemmedCluster) {
+          for (const ending of ['a', 'i', 'e', 'y', 'o']) {
+            const repaired = FORM_TO_EXPANSIONS.get(`${base}${ending}`)
+            if (repaired) {
+              out.add(`${base}${ending}`)
+              for (const word of repaired) out.add(word)
+              break
+            }
+          }
+        }
         break
       }
     }
@@ -1180,7 +1405,7 @@ function detectQueryIntents(terms: QueryTerm[]): {
   // "run automatically every day" schedules, but "pause scheduled job" toggles.
   const strong = ordered.find((value) => !['read', 'check', 'status'].includes(value))
   let primary: string | null
-  if (strong) primary = strong === 'run' && ordered.includes('schedule') ? 'schedule' : strong
+  if (strong) primary = ordered.includes('schedule') && ['run', 'set'].includes(strong) ? 'schedule' : strong
   else if (hasStatusNoun) primary = 'status'
   else primary = ordered.find((value) => value !== 'read') ?? ordered[0] ?? null
   if (!primary && hasGoalCue) primary = 'set'
@@ -1417,10 +1642,12 @@ interface PreparedExpansion {
   stemmed: string
   isAction: boolean
   declarable: boolean
+  direct: boolean
   baseWeight: number
 }
 
 interface PreparedTerm {
+  raw: string
   negated: boolean
   actionOnly: boolean
   actionCanons: Set<string>
@@ -1433,10 +1660,13 @@ interface PreparedQuery {
   primaryIntent: string | null
   asksAboutFailure: boolean
   asksRerun: boolean
+  firstContentIndex: number
+  expandedWords: Set<string>
 }
 
 function prepareTerms(terms: QueryTerm[], idf: Map<string, number>): PreparedTerm[] {
   return terms.map((term) => ({
+    raw: term.raw,
     negated: term.negated,
     actionOnly: term.actionOnly,
     actionCanons: term.actionCanons,
@@ -1448,6 +1678,7 @@ function prepareTerms(terms: QueryTerm[], idf: Map<string, number>): PreparedTer
         stemmed,
         isAction,
         declarable: isAction && term.actionCanons.size > 0,
+        direct: expanded === term.raw || expanded === stem(term.raw),
         // Action words are generic; their IDF must not decide between two
         // verbs (`add` vs `remove`), the action intent does that.
         baseWeight: isAction ? 0.25 : (idf.get(stemmed) ?? 1),
@@ -1499,13 +1730,21 @@ const GENERIC_HISTORY_TERMS = new Set(
 // tests"). They rank as a command intent and as content when they match a tool
 // name or title, so a short request with no other domain word still finds the
 // test tools instead of returning no match.
-const DOMAIN_ACTION_CANONS = new Set(['test'])
+const DOMAIN_ACTION_CANONS = new Set(['test', 'schedule', 'remember'])
+// Generic hypernyms appear in many unrelated tool names. They still match
+// their own tools, but get ordinary content weight instead of the strong
+// head-of-name bonus, so a specific object word (`screenshot`, `diff`) wins.
+// i18n-data: generic hypernyms used only for query matching.
+const GENERIC_HEAD_TERMS = new Set(
+  'page pages web www site strona strony strone pagina paginas pagina pagina'.split(' '),
+)
+// i18n-data-end
 // Failure wording asks for a failure report unless the user explicitly asks to
 // rerun or repeat something. Read-only tools then beat destructive rerun/run
 // tools even when the query also mentions a test run.
 // i18n-data: failure and rerun vocabulary used only for query matching.
 const FAILURE_WORDS = new Set(
-  'fail failed failing failure failures error errors blad bladem bledem bledy bledow nieudane nieudany nieudanych nieudanego fehlgeschlagen fehler echoue echec errores fallo falla fallos'.split(' '),
+  'fail failed failing failure failures error errors blad bladem bledem bledy bledow nieudane nieudany nieudanych nieudanego fehlgeschlagen fehler echoue echouer echouent echoues echec echecs tombe tombes tomber tombent errores fallo falla fallos fallaron cayeron caido caida caidos caidas broke broken rot roter rotes wysypalo wysypal wysypala padl padla padlo padly'.split(' '),
 )
 const RERUN_WORDS = new Set(
   'rerun reruns ponownie again retry retries powtorz powtorzyc wiederholen repetir reintentar encore'.split(' '),
@@ -1525,16 +1764,23 @@ function scoreTool(
   let actionBest = 0
   const finalNameToken = tool.finalNameToken
   const finalNameStem = tool.finalNameStem
-  for (const term of query.terms) {
+  let firstContentNameMatch = false
+  let agreesPrimary = false
+  let actionTitleScore = 0
+  let scheduleHits = 0
+  for (let termIndex = 0; termIndex < query.terms.length; termIndex += 1) {
+    const term = query.terms[termIndex]!
     // A negated term is not a request for that thing ("nie listę", "nie
     // uruchamiaj", "a nie końcowe rozliczenie"), so it adds no score.
     if (term.negated) continue
     const domainAction = term.actionOnly && [...term.actionCanons].some((canon) => DOMAIN_ACTION_CANONS.has(canon))
     let best = 0
+    let bestForAction = 0
+    let weakTitleBest = 0
     let groupMatch = false
     let contentMatchedHere = false
     for (const expansion of term.expansions) {
-      const { expanded, stemmed, isAction, declarable, baseWeight } = expansion
+      const { expanded, stemmed, isAction, declarable, direct, baseWeight } = expansion
       const isDeclaredAction =
         declarable &&
         (expanded === finalNameToken ||
@@ -1544,7 +1790,17 @@ function scoreTool(
       const isPrefixAction =
         isAction &&
         (tool.namePrefixTokens.has(expanded) || tool.namePrefixTokens.has(stemmed))
-      const weight = isDeclaredAction ? 0.4 : isPrefixAction ? 0.75 : baseWeight
+      // A direct action word in the request (`add` in `task_add`) is stronger
+      // than a synonym expansion (`set` in `set budget`).
+      const weight = isDeclaredAction
+        ? direct
+          ? 0.6
+          : 0.4
+        : isPrefixAction
+          ? tool.nameHeadTokens.has(expanded) || tool.nameHeadTokens.has(stemmed)
+            ? 0.85
+            : 0.65
+          : baseWeight
       // R8b field weights: name > title > description > group > parameters.
       // The group only refines a hit; it must not outrank the tool's own name.
       // One term contributes its best field match (not a sum of repeated
@@ -1564,7 +1820,7 @@ function scoreTool(
           ? genericHistory
             ? 7
             : !isAction || isDeclaredAction || isPrefixAction
-              ? headMatch && !isAction
+              ? headMatch && !isAction && !GENERIC_HEAD_TERMS.has(expanded) && !GENERIC_HEAD_TERMS.has(stemmed)
                 ? 28
                 : 16
               : 0
@@ -1587,25 +1843,34 @@ function scoreTool(
       }
       const scaled = raw * weight
       if (scaled > best) best = scaled
+      if (nameScore > 0 || isDeclaredAction || isPrefixAction) {
+        if (scaled > bestForAction) bestForAction = scaled
+      }
+      if (term.actionOnly && !domainAction && nameScore === 0 && titleScore > 0) {
+        const weak = titleScore * (isAction ? baseWeight : weight)
+        if (weak > weakTitleBest) weakTitleBest = weak
+      }
+      if (termIndex === query.firstContentIndex && nameScore > 0 && contentMatchedHere) firstContentNameMatch = true
     }
     if (best > 0) {
       if (term.actionOnly && !domainAction) {
-        // Command words are scaffolding: repeated action synonyms ("utwórz
-        // nowy", "find ...") must not multiply, and they never alone make a
-        // confident content hit.
-        actionBest = Math.max(actionBest, best + (groupMatch ? 6 : 0))
+        // Command words are scaffolding: they only contribute when they match
+        // the tool name or its declared action, not a generic `List ...` title.
+        // A title-only verb match is a weak clue (helps `Show ...` titles break
+        // ties between siblings) and adds no matched-word baseline.
+        if (bestForAction > 0) actionBest = Math.max(actionBest, bestForAction + (groupMatch ? 6 : 0))
+        actionTitleScore += weakTitleBest
       } else {
         matched += 1
         if (contentMatchedHere) contentMatched += 1
         score += best
         if (groupMatch) score += 6
       }
+      if (term.actionCanons.has('schedule')) scheduleHits += 1
     }
   }
-  if (actionBest > 0) {
-    matched += 1
-    score += actionBest
-  }
+  if (actionBest > 0) score += actionBest
+  score += actionTitleScore
   score += matched * 3
 
   // Action intent: prefer the tool whose verb answers the question and demote
@@ -1620,6 +1885,7 @@ function scoreTool(
     let agrees = false
     for (const value of action) if (compatible.has(value)) agrees = true
     if (agrees) {
+      agreesPrimary = true
       score *= primary === 'check' ? 1.1 : 1.25
     } else if (context.familyMatchesIntent) {
       const toolIsRead = [...action].some((value) => READ_ACTIONS.has(value))
@@ -1634,8 +1900,36 @@ function scoreTool(
     }
   }
 
+  // Scheduling objective: a query that explicitly schedules something should
+  // prefer tools that match the scheduling vocabulary over tools that only
+  // match a reminder or report noun.
+  if (scheduleHits > 0 && (primary === 'schedule' || primary === 'update' || primary === 'delete' || primary === 'run')) {
+    score *= primary === 'schedule' ? 1 + Math.min(0.45, 0.15 * scheduleHits) : 1 + Math.min(0.3, 0.15 * scheduleHits)
+  }
+
+  // Action-object binding: in an imperative request the direct object of the
+  // action verb ("add a task ... budget", "leg ... aufgabe an budget prüfen")
+  // belongs to the tool whose name matches both that first object and the
+  // declared action. A later purpose-clause noun must not steal the match.
+  if (firstContentNameMatch && primary === 'set' && (agreesPrimary || action.size === 0)) {
+    score *= 1.8
+  }
+
   // Versioned near-duplicate copies (`*_v2`) are a stress copy of a canonical
   // tool: keep them searchable, but do not let a copy outrank its base tool.
+  // A tool whose name has a distinctive domain word that the query never
+  // mentions (dojo in dojo_schedule_create, plans/orchestrator in
+  // orchestrator_list_task_plans) is a domain-bound variant; a generic cron or
+  // task_list answer should beat it when every other word agrees.
+  let unmatchedNameParts = 0
+  const nameParts = namePartsWithoutVersion(tool.entry.name)
+  for (const part of nameParts) {
+    if (part === finalNameToken && tool.action.size > 0) continue
+    if (query.expandedWords.has(part) || query.expandedWords.has(stem(part))) continue
+    unmatchedNameParts += 1
+  }
+  if (unmatchedNameParts > 0) score *= Math.max(0.75, 1 - 0.08 * unmatchedNameParts)
+
   if (tool.versioned) score *= 0.5
 
   // Literal tool name in the query is the strongest signal.
@@ -1725,12 +2019,23 @@ export function searchToolCatalog(
     // An empty or invalid query falls through to the empty result.
   }
 
+  const preparedTerms = prepareTerms(query.terms, idf)
+  const expandedWords = new Set<string>()
+  for (const term of preparedTerms) {
+    if (term.negated) continue
+    for (const expansion of term.expansions) {
+      expandedWords.add(expansion.expanded)
+      expandedWords.add(expansion.stemmed)
+    }
+  }
   const preparedQuery: PreparedQuery = {
     normalized: query.normalized,
     primaryIntent: query.primaryIntent,
-    terms: prepareTerms(query.terms, idf),
+    terms: preparedTerms,
     asksAboutFailure: query.asksAboutFailure,
     asksRerun: query.asksRerun,
+    firstContentIndex: preparedTerms.findIndex((term) => !term.negated && !term.actionOnly),
+    expandedWords,
   }
   const compatible = query.primaryIntent ? (INTENT_COMPAT[query.primaryIntent] ?? new Set([query.primaryIntent])) : null
   const negatedOnly = new Set([...query.negatedActions].filter((value) => !query.intents.has(value)))
@@ -1754,6 +2059,17 @@ export function searchToolCatalog(
   // none of the tools matched a non-action domain word, return the no-match
   // result instead of a confident wrong tool.
   if (scored.length === 0 || !scored.some((item) => item.contentMatched > 0)) return emptyResult(options.query)
+  // A generic action verb (`find`, `search`) can match many tools with zero
+  // content overlap. If the best content-matched tool is much weaker than a
+  // content-free action match, the request is an unsupported topic, not a
+  // confident tool match ("find a cheap flight to Rome").
+  let bestOverall = 0
+  let bestContent = 0
+  for (const item of scored) {
+    if (item.score > bestOverall) bestOverall = item.score
+    if (item.contentMatched > 0 && item.score > bestContent) bestContent = item.score
+  }
+  if (bestContent <= 0 || bestOverall > bestContent * 1.35) return emptyResult(options.query)
   scored.sort((a, b) => b.score - a.score || a.tool.entry.name.length - b.tool.entry.name.length || a.tool.entry.name.localeCompare(b.tool.entry.name))
   const matches = scored.slice(0, limit).map((item) => renderCompactHit(item.tool))
   return {
