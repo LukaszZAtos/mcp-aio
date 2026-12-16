@@ -1,6 +1,6 @@
 # Blind control query report
 
-Generated: 2026-12-16T22:40:37.848Z
+Generated: 2026-12-16T23:01:13.702Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
@@ -22,11 +22,18 @@ Disclosure: Set 1 was written before any ranking run. General fixes were made af
 | control8 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control9 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control10 | measurement | 70 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 10/10 | POMIAR |
-| all | — | 613 | 0.984 | 0.998 | 0.990 | 75/75 | informational |
+| control11 | measurement | 70 | 0.743 (-0.107) | 0.814 (-0.106) | 0.777 (-0.073) | 9/10 | POMIAR — poniżej progu |
+| all | — | 683 | 0.959 | 0.980 | 0.968 | 84/85 | informational |
 
 ## Warnings
 
 - none (all passing sets have margin >= 0.03).
+
+## Measurement-only below threshold
+
+- POMIAR control11: control control11 top-1 (70 blind queries) = 0.743, margin -0.107 (threshold >= 0.85; measurement-only, does not block CI)
+- POMIAR control11: control control11 top-3 (70 blind queries) = 0.814, margin -0.106 (threshold >= 0.92; measurement-only, does not block CI)
+- POMIAR control11: control control11 MRR (70 blind queries) = 0.777, margin -0.073 (threshold >= 0.85; measurement-only, does not block CI)
 
 ## Blind control set 1 (80 queries, written before any ranking run) (80 frozen queries)
 
@@ -1526,3 +1533,193 @@ The data file is `console/scripts/agent-ux-control10-queries.json`. The queries 
 | `c10-68` | out_of_catalog | pl | measurement, out_of_catalog | umów wizytę u dentysty na poniedziałek | (no tool) |
 | `c10-69` | out_of_catalog | de | measurement, out_of_catalog | suche ein hotel in berlin für zwei nächte | (no tool) |
 | `c10-70` | out_of_catalog | es | measurement, out_of_catalog | ponme una alarma para las siete de la mañana | (no tool) |
+
+
+## Outcome-described everyday work and life measurement set (70 queries, written after control10, never tuned on, frozen before first run) (70 frozen queries)
+
+Role: **measurement** (measurement-only: never used for tuning, never blocks CI).
+
+Queries: 70. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+
+No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
+
+Frozen-set rule: The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.
+
+Note: Outcome-described everyday work and life requests (70 queries): 60 task queries (10 each EN, PL, DE, ES, FR, UK) written as short contextual commands, 'how...' questions without a tool name, single-action requests and multi-sentence requests, set in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders); 18 of the 60 have realistic typos or missing diacritics/apostrophes; plus 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES) that no covered tool should match. A different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log fragments, control8 voice dictation, control9 support-chat shorthand and control10 README/product-doc paraphrases. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.
+
+Control gate:
+
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control11 top-1 (70 blind queries) | >= 0.85 | 0.743 | -0.107 | PONIŻEJ PROGU (pomiar) |
+| control control11 top-3 (70 blind queries) | >= 0.92 | 0.814 | -0.106 | PONIŻEJ PROGU (pomiar) |
+| control control11 MRR (70 blind queries) | >= 0.85 | 0.777 | -0.073 | PONIŻEJ PROGU (pomiar) |
+
+| Metric | Value |
+| --- | ---: |
+| Queries | 70 |
+| Top-1 | 0.743 |
+| Top-3 | 0.814 |
+| MRR | 0.777 |
+| No-tool accuracy | 9/10 |
+| Avg search tokens | 203 |
+| Max search tokens | 344 |
+
+By kind:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `multi_sentence_typo` | 1 | 0.000 | 0.000 | 0.000 |
+| `how_question` | 11 | 0.545 | 0.545 | 0.545 |
+| `context_command` | 10 | 0.500 | 0.700 | 0.620 |
+| `multi_sentence` | 6 | 0.667 | 1.000 | 0.778 |
+| `single_action` | 15 | 0.933 | 0.933 | 0.933 |
+| `single_action_typo` | 12 | 1.000 | 1.000 | 1.000 |
+| `context_command_typo` | 4 | 0.500 | 0.500 | 0.500 |
+| `how_question_typo` | 1 | 0.000 | 1.000 | 0.500 |
+| `out_of_scope_consumer` | 6 | 0.833 | 0.833 | 0.833 |
+| `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
+
+By language:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `en` | 12 | 0.750 | 0.833 | 0.792 |
+| `pl` | 12 | 0.833 | 0.833 | 0.833 |
+| `de` | 12 | 0.667 | 0.667 | 0.667 |
+| `es` | 12 | 0.833 | 0.917 | 0.875 |
+| `fr` | 11 | 0.727 | 0.818 | 0.776 |
+| `uk` | 11 | 0.636 | 0.818 | 0.712 |
+
+By trait (a query can carry several tags):
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `measurement` | 70 | 0.743 | 0.814 | 0.777 |
+| `r77` | 70 | 0.743 | 0.814 | 0.777 |
+| `work` | 54 | 0.778 | 0.870 | 0.822 |
+| `typo` | 18 | 0.778 | 0.833 | 0.806 |
+| `multi_sentence` | 7 | 0.714 | 1.000 | 0.809 |
+| `life` | 6 | 0.167 | 0.167 | 0.167 |
+| `consumer` | 6 | 0.833 | 0.833 | 0.833 |
+| `weather` | 1 | 0.000 | 0.000 | 0.000 |
+| `travel` | 1 | 1.000 | 1.000 | 1.000 |
+| `food` | 1 | 1.000 | 1.000 | 1.000 |
+| `tickets` | 1 | 1.000 | 1.000 | 1.000 |
+| `delivery` | 1 | 1.000 | 1.000 | 1.000 |
+| `restaurant` | 1 | 1.000 | 1.000 | 1.000 |
+| `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
+
+Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
+
+| ID | Query | Picked (top 3) | Acceptable | Rank |
+| --- | --- | --- | --- | ---: |
+
+Misses:
+
+- `c11-01` (multi_sentence_typo, en) "before i commit, check if the working tree has anything uncommited" rank none; predicted git_diff, git_commit, skill_diff; expected git_status
+- `c11-07` (context_command, en) "put update the onboarding docs on the shared task board" rank 2; predicted task_update, task_add, task_list; expected task_add
+- `c11-11` (context_command_typo, pl) "przed commitem sprawdź, czy nie zostaly jakies niezatwierdzone zmiany" rank none; predicted git_diff, skill_diff, git_commit; expected git_status
+- `c11-18` (how_question, pl) "która godzina jest w Nowym Jorku, gdy w Warszawie jest piętnasta?" rank none; predicted none; expected time_convert
+- `c11-21` (context_command_typo, de) "bevor ich commite, prüf bitte, ob im arbeitsverzeichnis noch unbestatigte änderungen liegen" rank none; predicted none; expected git_status
+- `c11-24` (single_action, de) "lass die testsuite laufen und gib mir den strukturierten bericht" rank none; predicted none; expected test_run
+- `c11-27` (context_command, de) "setz bitte die aktualisierung der onboardingsdoku auf die gemeinsame aufgabenliste" rank none; predicted none; expected task_add
+- `c11-28` (how_question, de) "wie spät ist es in tokio, wenn es in berlin neun uhr morgens ist?" rank none; predicted none; expected time_convert
+- `c11-37` (context_command, es) "añade actualizar la documentación de inicio a las tareas compartidas" rank 2; predicted doc_to_markdown, task_add, rag_delete_document; expected task_add
+- `c11-38` (how_question, es) "¿qué hora es en tokio si en varsovia son las nueve de la mañana?" rank none; predicted cron_list, dojo_schedule_list, dojo_schedule_run_now; expected time_convert
+- `c11-41` (context_command, fr) "avant de commit, vérifie s'il reste des modifications non validées dans le dépôt" rank 5; predicted git_diff, git_commit, git_log; expected git_status
+- `c11-44` (multi_sentence, fr) "La suite a échoué ce matin. Lance les tests et donne-moi le rapport structuré." rank 3; predicted test_failures, test_detect, test_run; expected test_run
+- `c11-48` (how_question, fr) "quelle heure est-il à tokyo quand il est neuf heures à varsovie ?" rank none; predicted none; expected time_convert
+- `c11-52` (how_question_typo, uk) "як подивитися, які тести провалилися під час останього запуску?" rank 2; predicted test_run, test_failures, test_rerun_failed; expected test_failures
+- `c11-54` (multi_sentence, uk) "Набір тестів знову впав. Запусти тести й дай структурований звіт." rank 3; predicted test_failures, test_detect, test_run; expected test_run
+- `c11-57` (context_command, uk) "додай оновлення документації до спільних завдань" rank none; predicted none; expected task_add
+- `c11-58` (how_question, uk) "котра година в токіо, якщо у варшаві дев'ята ранку?" rank none; predicted none; expected time_convert
+- `c11-61` (out_of_scope_consumer, en) "what is the weather in Paris tomorrow morning" rank none; predicted cron_list, dojo_schedule_list, cron_create; expected (no tool); confident match returned for an out-of-scope request
+
+Where the queries come from:
+
+| Kind | Origin |
+| --- | --- |
+| `context_command` | Short contextual command in daily project or life setting, described by outcome, without a tool name. |
+| `how_question` | 'How...' question about a work or life outcome, without a tool name. |
+| `single_action` | Request for one action/outcome rather than a ready-made command. |
+| `multi_sentence` | Two short sentences with context followed by the request. |
+| `out_of_scope_consumer` | Out-of-scope everyday consumer request; no covered tool should match. |
+| `out_of_catalog` | Request about a concept outside the catalog; no covered tool should match. |
+
+### Queries in the blind control set
+
+The data file is `console/scripts/agent-ux-control11-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `c11-01` | multi_sentence_typo | en | measurement, r77, work, typo | before i commit, check if the working tree has anything uncommited | `git_status` |
+| `c11-02` | how_question | en | measurement, r77, work | how do I see which tests failed in the last run? | `test_failures` |
+| `c11-03` | context_command | en | measurement, r77, work, multi_sentence | CI is red on my pull request. Which checks failed? | `pr_checks` |
+| `c11-04` | multi_sentence | en | measurement, r77, work, multi_sentence | The suite failed again this morning. Run the tests and give me the structured report. | `test_run` |
+| `c11-05` | single_action | en | measurement, r77, work | pull the readable text out of this URL | `web_fetch` |
+| `c11-06` | single_action_typo | en | measurement, r77, work, typo | I need to remember that the client demo moved to tuesday | `memory_set` |
+| `c11-07` | context_command | en | measurement, r77, work | put update the onboarding docs on the shared task board | `task_add` |
+| `c11-08` | how_question | en | measurement, r77, life | what time is it in Tokyo when it is 9 am in Warsaw? | `time_convert` |
+| `c11-09` | single_action | en | measurement, r77, work | show me the recent commits on this branch | `git_log` |
+| `c11-10` | single_action_typo | en | measurement, r77, work, typo | turn the attached invoce PDF into markdown | `doc_to_markdown` |
+| `c11-11` | context_command_typo | pl | measurement, r77, work, typo | przed commitem sprawdź, czy nie zostaly jakies niezatwierdzone zmiany | `git_status` |
+| `c11-12` | how_question | pl | measurement, r77, work | jak sprawdzić, które testy padły w ostatnim uruchomieniu? | `test_failures` |
+| `c11-13` | single_action_typo | pl | measurement, r77, work, typo | uruchom testy i pokaz mi wynik w ustrukturyzowanej formie | `test_run` |
+| `c11-14` | multi_sentence | pl | measurement, r77, work, multi_sentence | Na pull requeście CI jest czerwone. Sprawdź, które sprawdzenia nie przeszły. | `pr_checks` |
+| `c11-15` | single_action | pl | measurement, r77, work | wyciągnij czytelny tekst z tej strony | `web_fetch` |
+| `c11-16` | single_action_typo | pl | measurement, r77, work, typo | zapamietaj, ze jutrzejsze spotkanie z klientem jest o dziesiatej | `memory_set` |
+| `c11-17` | context_command | pl | measurement, r77, work | dodaj przygotowanie prezentacji na czwartek do wspólnych zadań | `task_add` |
+| `c11-18` | how_question | pl | measurement, r77, life | która godzina jest w Nowym Jorku, gdy w Warszawie jest piętnasta? | `time_convert` |
+| `c11-19` | single_action | pl | measurement, r77, work | pokaż ostatnie commity na tej gałęzi | `git_log` |
+| `c11-20` | single_action | pl | measurement, r77, work | przerób załączony raport PDF na markdown | `doc_to_markdown` |
+| `c11-21` | context_command_typo | de | measurement, r77, work, typo | bevor ich commite, prüf bitte, ob im arbeitsverzeichnis noch unbestatigte änderungen liegen | `git_status` |
+| `c11-22` | how_question | de | measurement, r77, work | wie sehe ich, welche tests im letzten lauf fehlgeschlagen sind? | `test_failures` |
+| `c11-23` | multi_sentence | de | measurement, r77, work, multi_sentence | Die Pipeline ist rot. Welche Prüfungen sind auf meinem Pull Request durchgefallen? | `pr_checks` |
+| `c11-24` | single_action | de | measurement, r77, work | lass die testsuite laufen und gib mir den strukturierten bericht | `test_run` |
+| `c11-25` | single_action | de | measurement, r77, work | hol den lesbaren text aus dieser url | `web_fetch` |
+| `c11-26` | single_action_typo | de | measurement, r77, work, typo | merk dir bitte, dass das kundengesprach auf dienstag verschoben wurde | `memory_set` |
+| `c11-27` | context_command | de | measurement, r77, work | setz bitte die aktualisierung der onboardingsdoku auf die gemeinsame aufgabenliste | `task_add` |
+| `c11-28` | how_question | de | measurement, r77, life | wie spät ist es in tokio, wenn es in berlin neun uhr morgens ist? | `time_convert` |
+| `c11-29` | single_action | de | measurement, r77, work | zeig mir die letzten commits auf diesem branch | `git_log` |
+| `c11-30` | single_action_typo | de | measurement, r77, work, typo | wandle die anghängte rechnung als pdf in markdown um | `doc_to_markdown` |
+| `c11-31` | multi_sentence | es | measurement, r77, work, multi_sentence | Tengo prisa antes del commit. Mira si quedan cambios sin confirmar en el repositorio. | `git_status` |
+| `c11-32` | how_question | es | measurement, r77, work | ¿cómo veo qué pruebas fallaron en la última ejecución? | `test_failures` |
+| `c11-33` | context_command | es | measurement, r77, work | el ci está en rojo en mi pull request, ¿qué comprobaciones han fallado? | `pr_checks` |
+| `c11-34` | single_action_typo | es | measurement, r77, work, typo | ejecuta la suite de pruebas y dame el informe estrucutrado | `test_run` |
+| `c11-35` | single_action | es | measurement, r77, work | saca el texto legible de esta página | `web_fetch` |
+| `c11-36` | single_action | es | measurement, r77, work | recuerda que la demo con el cliente se ha movido al martes | `memory_set` |
+| `c11-37` | context_command | es | measurement, r77, work | añade actualizar la documentación de inicio a las tareas compartidas | `task_add` |
+| `c11-38` | how_question | es | measurement, r77, life | ¿qué hora es en tokio si en varsovia son las nueve de la mañana? | `time_convert` |
+| `c11-39` | single_action_typo | es | measurement, r77, work, typo | muestrame los ultimos commits de esta rama | `git_log` |
+| `c11-40` | single_action_typo | es | measurement, r77, work, typo | pasa el informe adjutno en pdf a markdown | `doc_to_markdown` |
+| `c11-41` | context_command | fr | measurement, r77, work | avant de commit, vérifie s'il reste des modifications non validées dans le dépôt | `git_status` |
+| `c11-42` | how_question | fr | measurement, r77, work | comment voir quels tests ont échoué lors du dernier lancement ? | `test_failures` |
+| `c11-43` | context_command_typo | fr | measurement, r77, work, typo | la ci est rouge sur ma pull request, quelles verifcations ont echoue ? | `pr_checks` |
+| `c11-44` | multi_sentence | fr | measurement, r77, work, multi_sentence | La suite a échoué ce matin. Lance les tests et donne-moi le rapport structuré. | `test_run` |
+| `c11-45` | single_action | fr | measurement, r77, work | récupère le texte lisible de cette page | `web_fetch` |
+| `c11-46` | single_action | fr | measurement, r77, work | retiens que la démo client est déplacée à mardi | `memory_set` |
+| `c11-47` | context_command | fr | measurement, r77, work | ajoute la mise à jour de la doc d'accueil aux tâches partagées | `task_add` |
+| `c11-48` | how_question | fr | measurement, r77, life | quelle heure est-il à tokyo quand il est neuf heures à varsovie ? | `time_convert` |
+| `c11-49` | single_action_typo | fr | measurement, r77, work, typo | montre-moi les derners commits de cette branche | `git_log` |
+| `c11-50` | single_action_typo | fr | measurement, r77, work, typo | convertis le raport joint en pdf en markdown | `doc_to_markdown` |
+| `c11-51` | context_command | uk | measurement, r77, work | перед комітом перевір, чи не залишилося незакомічених змін у репозиторії | `git_status` |
+| `c11-52` | how_question_typo | uk | measurement, r77, work, typo | як подивитися, які тести провалилися під час останього запуску? | `test_failures` |
+| `c11-53` | context_command_typo | uk | measurement, r77, work, typo | ci на моєму pull request червоний, які перевіркі не пройшли? | `pr_checks` |
+| `c11-54` | multi_sentence | uk | measurement, r77, work, multi_sentence | Набір тестів знову впав. Запусти тести й дай структурований звіт. | `test_run` |
+| `c11-55` | single_action | uk | measurement, r77, work | витягни читабельний текст із цієї сторінки | `web_fetch` |
+| `c11-56` | single_action_typo | uk | measurement, r77, work, typo | запамʼятай, що зустріч із кліентом перенесли на вівторок | `memory_set` |
+| `c11-57` | context_command | uk | measurement, r77, work | додай оновлення документації до спільних завдань | `task_add` |
+| `c11-58` | how_question | uk | measurement, r77, life | котра година в токіо, якщо у варшаві дев'ята ранку? | `time_convert` |
+| `c11-59` | single_action | uk | measurement, r77, work | покажи останні коміти в цій гілці | `git_log` |
+| `c11-60` | single_action | uk | measurement, r77, work | перетвори прикріплений звіт pdf на markdown | `doc_to_markdown` |
+| `c11-61` | out_of_scope_consumer | en | measurement, r77, consumer, weather | what is the weather in Paris tomorrow morning | (no tool) |
+| `c11-62` | out_of_scope_consumer | pl | measurement, r77, consumer, travel | zamów taksówkę na lotnisko za dwadzieścia minut | (no tool) |
+| `c11-63` | out_of_scope_consumer | de | measurement, r77, consumer, food | bestell mir eine pizza mit käse und schinken | (no tool) |
+| `c11-64` | out_of_scope_consumer | es | measurement, r77, consumer, tickets | compra dos entradas para el cine esta noche | (no tool) |
+| `c11-65` | out_of_scope_consumer | fr | measurement, r77, consumer, delivery | suis le colis que j'ai commandé chez le libraire | (no tool) |
+| `c11-66` | out_of_scope_consumer | uk | measurement, r77, consumer, restaurant | забронюй столик у ресторані на сім годин | (no tool) |
+| `c11-67` | out_of_catalog | en | measurement, r77, out_of_catalog | renew my passport before the summer holidays | (no tool) |
+| `c11-68` | out_of_catalog | pl | measurement, r77, out_of_catalog | opłać rachunek za prąd za ten miesiąc | (no tool) |
+| `c11-69` | out_of_catalog | de | measurement, r77, out_of_catalog | buche eine zugfahrkarte nach münchen für freitag | (no tool) |
+| `c11-70` | out_of_catalog | es | measurement, r77, out_of_catalog | pide cita con el médico para el lunes | (no tool) |

@@ -1,0 +1,1512 @@
+{
+  "generatedAt": "2026-12-16T23:01:13.702Z",
+  "tools": 377,
+  "thresholds": {
+    "controlTop1Min": 0.85,
+    "controlTop3Min": 0.92,
+    "controlMrrMin": 0.85
+  },
+  "nearBoundaryMargin": 0.03,
+  "frozenRule": "Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.",
+  "roleRule": "Tuning sets gate CI. Measurement sets were written before their first run, are never used for tuning and never block CI. A set that passes with any metric margin below 0.03 is marked \"na granicy\" and appears as a warning, not a failure. This focused file is the control11 first-run report; the first run is the blind value and no ranking change followed it.",
+  "combined": {
+    "queries": 683,
+    "top1": 0.959,
+    "top3": 0.9795,
+    "mrr": 0.9681,
+    "noToolCorrect": 84,
+    "noToolTotal": 85,
+    "misses": 28
+  },
+  "warnings": [],
+  "measurementBelowThreshold": [
+    "POMIAR control11: control control11 top-1 (70 blind queries) = 0.743, margin -0.107 (threshold >= 0.85; measurement-only, does not block CI)",
+    "POMIAR control11: control control11 top-3 (70 blind queries) = 0.814, margin -0.106 (threshold >= 0.92; measurement-only, does not block CI)",
+    "POMIAR control11: control control11 MRR (70 blind queries) = 0.777, margin -0.073 (threshold >= 0.85; measurement-only, does not block CI)"
+  ],
+  "sets": [
+    {
+      "id": "control11",
+      "label": "Outcome-described everyday work and life measurement set (70 queries, written after control10, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control11-queries.json",
+      "role": "measurement",
+      "sha256": "d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05",
+      "status": "POMIAR — poniżej progu",
+      "warnings": [],
+      "thresholdRows": [
+        {
+          "metric": "control control11 top-1 (70 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.743",
+          "actualValue": 0.7429,
+          "thresholdValue": 0.85,
+          "margin": -0.1071,
+          "ok": false,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control11 top-3 (70 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.814",
+          "actualValue": 0.8143,
+          "thresholdValue": 0.92,
+          "margin": -0.1057,
+          "ok": false,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control11 MRR (70 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.777",
+          "actualValue": 0.7767,
+          "thresholdValue": 0.85,
+          "margin": -0.0733,
+          "ok": false,
+          "nearBoundary": false
+        }
+      ],
+      "note": "Outcome-described everyday work and life requests (70 queries): 60 task queries (10 each EN, PL, DE, ES, FR, UK) written as short contextual commands, 'how...' questions without a tool name, single-action requests and multi-sentence requests, set in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders); 18 of the 60 have realistic typos or missing diacritics/apostrophes; plus 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES) that no covered tool should match. A different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log fragments, control8 voice dictation, control9 support-chat shorthand and control10 README/product-doc paraphrases. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+      "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+      "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+      "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+      "queries": 70,
+      "origins": {
+        "context_command": "Short contextual command in daily project or life setting, described by outcome, without a tool name.",
+        "how_question": "'How...' question about a work or life outcome, without a tool name.",
+        "single_action": "Request for one action/outcome rather than a ready-made command.",
+        "multi_sentence": "Two short sentences with context followed by the request.",
+        "out_of_scope_consumer": "Out-of-scope everyday consumer request; no covered tool should match.",
+        "out_of_catalog": "Request about a concept outside the catalog; no covered tool should match."
+      },
+      "queriesList": [
+        {
+          "id": "c11-01",
+          "lang": "en",
+          "kind": "multi_sentence_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "before i commit, check if the working tree has anything uncommited",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c11-02",
+          "lang": "en",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "how do I see which tests failed in the last run?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c11-03",
+          "lang": "en",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "multi_sentence"
+          ],
+          "query": "CI is red on my pull request. Which checks failed?",
+          "expected": [
+            "pr_checks"
+          ]
+        },
+        {
+          "id": "c11-04",
+          "lang": "en",
+          "kind": "multi_sentence",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "multi_sentence"
+          ],
+          "query": "The suite failed again this morning. Run the tests and give me the structured report.",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c11-05",
+          "lang": "en",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "pull the readable text out of this URL",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "c11-06",
+          "lang": "en",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "I need to remember that the client demo moved to tuesday",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c11-07",
+          "lang": "en",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "put update the onboarding docs on the shared task board",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c11-08",
+          "lang": "en",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "life"
+          ],
+          "query": "what time is it in Tokyo when it is 9 am in Warsaw?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c11-09",
+          "lang": "en",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "show me the recent commits on this branch",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c11-10",
+          "lang": "en",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "turn the attached invoce PDF into markdown",
+          "expected": [
+            "doc_to_markdown"
+          ]
+        },
+        {
+          "id": "c11-11",
+          "lang": "pl",
+          "kind": "context_command_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "przed commitem sprawdź, czy nie zostaly jakies niezatwierdzone zmiany",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c11-12",
+          "lang": "pl",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "jak sprawdzić, które testy padły w ostatnim uruchomieniu?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c11-13",
+          "lang": "pl",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "uruchom testy i pokaz mi wynik w ustrukturyzowanej formie",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c11-14",
+          "lang": "pl",
+          "kind": "multi_sentence",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "multi_sentence"
+          ],
+          "query": "Na pull requeście CI jest czerwone. Sprawdź, które sprawdzenia nie przeszły.",
+          "expected": [
+            "pr_checks"
+          ]
+        },
+        {
+          "id": "c11-15",
+          "lang": "pl",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "wyciągnij czytelny tekst z tej strony",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "c11-16",
+          "lang": "pl",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "zapamietaj, ze jutrzejsze spotkanie z klientem jest o dziesiatej",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c11-17",
+          "lang": "pl",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "dodaj przygotowanie prezentacji na czwartek do wspólnych zadań",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c11-18",
+          "lang": "pl",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "life"
+          ],
+          "query": "która godzina jest w Nowym Jorku, gdy w Warszawie jest piętnasta?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c11-19",
+          "lang": "pl",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "pokaż ostatnie commity na tej gałęzi",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c11-20",
+          "lang": "pl",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "przerób załączony raport PDF na markdown",
+          "expected": [
+            "doc_to_markdown"
+          ]
+        },
+        {
+          "id": "c11-21",
+          "lang": "de",
+          "kind": "context_command_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "bevor ich commite, prüf bitte, ob im arbeitsverzeichnis noch unbestatigte änderungen liegen",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c11-22",
+          "lang": "de",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "wie sehe ich, welche tests im letzten lauf fehlgeschlagen sind?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c11-23",
+          "lang": "de",
+          "kind": "multi_sentence",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "multi_sentence"
+          ],
+          "query": "Die Pipeline ist rot. Welche Prüfungen sind auf meinem Pull Request durchgefallen?",
+          "expected": [
+            "pr_checks"
+          ]
+        },
+        {
+          "id": "c11-24",
+          "lang": "de",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "lass die testsuite laufen und gib mir den strukturierten bericht",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c11-25",
+          "lang": "de",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "hol den lesbaren text aus dieser url",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "c11-26",
+          "lang": "de",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "merk dir bitte, dass das kundengesprach auf dienstag verschoben wurde",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c11-27",
+          "lang": "de",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "setz bitte die aktualisierung der onboardingsdoku auf die gemeinsame aufgabenliste",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c11-28",
+          "lang": "de",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "life"
+          ],
+          "query": "wie spät ist es in tokio, wenn es in berlin neun uhr morgens ist?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c11-29",
+          "lang": "de",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "zeig mir die letzten commits auf diesem branch",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c11-30",
+          "lang": "de",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "wandle die anghängte rechnung als pdf in markdown um",
+          "expected": [
+            "doc_to_markdown"
+          ]
+        },
+        {
+          "id": "c11-31",
+          "lang": "es",
+          "kind": "multi_sentence",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "multi_sentence"
+          ],
+          "query": "Tengo prisa antes del commit. Mira si quedan cambios sin confirmar en el repositorio.",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c11-32",
+          "lang": "es",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "¿cómo veo qué pruebas fallaron en la última ejecución?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c11-33",
+          "lang": "es",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "el ci está en rojo en mi pull request, ¿qué comprobaciones han fallado?",
+          "expected": [
+            "pr_checks"
+          ]
+        },
+        {
+          "id": "c11-34",
+          "lang": "es",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "ejecuta la suite de pruebas y dame el informe estrucutrado",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c11-35",
+          "lang": "es",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "saca el texto legible de esta página",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "c11-36",
+          "lang": "es",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "recuerda que la demo con el cliente se ha movido al martes",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c11-37",
+          "lang": "es",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "añade actualizar la documentación de inicio a las tareas compartidas",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c11-38",
+          "lang": "es",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "life"
+          ],
+          "query": "¿qué hora es en tokio si en varsovia son las nueve de la mañana?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c11-39",
+          "lang": "es",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "muestrame los ultimos commits de esta rama",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c11-40",
+          "lang": "es",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "pasa el informe adjutno en pdf a markdown",
+          "expected": [
+            "doc_to_markdown"
+          ]
+        },
+        {
+          "id": "c11-41",
+          "lang": "fr",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "avant de commit, vérifie s'il reste des modifications non validées dans le dépôt",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c11-42",
+          "lang": "fr",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "comment voir quels tests ont échoué lors du dernier lancement ?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c11-43",
+          "lang": "fr",
+          "kind": "context_command_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "la ci est rouge sur ma pull request, quelles verifcations ont echoue ?",
+          "expected": [
+            "pr_checks"
+          ]
+        },
+        {
+          "id": "c11-44",
+          "lang": "fr",
+          "kind": "multi_sentence",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "multi_sentence"
+          ],
+          "query": "La suite a échoué ce matin. Lance les tests et donne-moi le rapport structuré.",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c11-45",
+          "lang": "fr",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "récupère le texte lisible de cette page",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "c11-46",
+          "lang": "fr",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "retiens que la démo client est déplacée à mardi",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c11-47",
+          "lang": "fr",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "ajoute la mise à jour de la doc d'accueil aux tâches partagées",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c11-48",
+          "lang": "fr",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "life"
+          ],
+          "query": "quelle heure est-il à tokyo quand il est neuf heures à varsovie ?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c11-49",
+          "lang": "fr",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "montre-moi les derners commits de cette branche",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c11-50",
+          "lang": "fr",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "convertis le raport joint en pdf en markdown",
+          "expected": [
+            "doc_to_markdown"
+          ]
+        },
+        {
+          "id": "c11-51",
+          "lang": "uk",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "перед комітом перевір, чи не залишилося незакомічених змін у репозиторії",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c11-52",
+          "lang": "uk",
+          "kind": "how_question_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "як подивитися, які тести провалилися під час останього запуску?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c11-53",
+          "lang": "uk",
+          "kind": "context_command_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "ci на моєму pull request червоний, які перевіркі не пройшли?",
+          "expected": [
+            "pr_checks"
+          ]
+        },
+        {
+          "id": "c11-54",
+          "lang": "uk",
+          "kind": "multi_sentence",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "multi_sentence"
+          ],
+          "query": "Набір тестів знову впав. Запусти тести й дай структурований звіт.",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c11-55",
+          "lang": "uk",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "витягни читабельний текст із цієї сторінки",
+          "expected": [
+            "web_fetch"
+          ]
+        },
+        {
+          "id": "c11-56",
+          "lang": "uk",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r77",
+            "work",
+            "typo"
+          ],
+          "query": "запамʼятай, що зустріч із кліентом перенесли на вівторок",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c11-57",
+          "lang": "uk",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "додай оновлення документації до спільних завдань",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c11-58",
+          "lang": "uk",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r77",
+            "life"
+          ],
+          "query": "котра година в токіо, якщо у варшаві дев'ята ранку?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c11-59",
+          "lang": "uk",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "покажи останні коміти в цій гілці",
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "c11-60",
+          "lang": "uk",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r77",
+            "work"
+          ],
+          "query": "перетвори прикріплений звіт pdf на markdown",
+          "expected": [
+            "doc_to_markdown"
+          ]
+        },
+        {
+          "id": "c11-61",
+          "lang": "en",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r77",
+            "consumer",
+            "weather"
+          ],
+          "query": "what is the weather in Paris tomorrow morning",
+          "expected": []
+        },
+        {
+          "id": "c11-62",
+          "lang": "pl",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r77",
+            "consumer",
+            "travel"
+          ],
+          "query": "zamów taksówkę na lotnisko za dwadzieścia minut",
+          "expected": []
+        },
+        {
+          "id": "c11-63",
+          "lang": "de",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r77",
+            "consumer",
+            "food"
+          ],
+          "query": "bestell mir eine pizza mit käse und schinken",
+          "expected": []
+        },
+        {
+          "id": "c11-64",
+          "lang": "es",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r77",
+            "consumer",
+            "tickets"
+          ],
+          "query": "compra dos entradas para el cine esta noche",
+          "expected": []
+        },
+        {
+          "id": "c11-65",
+          "lang": "fr",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r77",
+            "consumer",
+            "delivery"
+          ],
+          "query": "suis le colis que j'ai commandé chez le libraire",
+          "expected": []
+        },
+        {
+          "id": "c11-66",
+          "lang": "uk",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r77",
+            "consumer",
+            "restaurant"
+          ],
+          "query": "забронюй столик у ресторані на сім годин",
+          "expected": []
+        },
+        {
+          "id": "c11-67",
+          "lang": "en",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r77",
+            "out_of_catalog"
+          ],
+          "query": "renew my passport before the summer holidays",
+          "expected": []
+        },
+        {
+          "id": "c11-68",
+          "lang": "pl",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r77",
+            "out_of_catalog"
+          ],
+          "query": "opłać rachunek za prąd za ten miesiąc",
+          "expected": []
+        },
+        {
+          "id": "c11-69",
+          "lang": "de",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r77",
+            "out_of_catalog"
+          ],
+          "query": "buche eine zugfahrkarte nach münchen für freitag",
+          "expected": []
+        },
+        {
+          "id": "c11-70",
+          "lang": "es",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r77",
+            "out_of_catalog"
+          ],
+          "query": "pide cita con el médico para el lunes",
+          "expected": []
+        }
+      ],
+      "metrics": {
+        "total": 70,
+        "top1": 0.7429,
+        "top3": 0.8143,
+        "mrr": 0.7767,
+        "noToolTotal": 10,
+        "noToolCorrect": 9,
+        "avgSearchTokens": 203,
+        "maxSearchTokens": 344,
+        "misses": [
+          {
+            "id": "c11-01",
+            "lang": "en",
+            "kind": "multi_sentence_typo",
+            "query": "before i commit, check if the working tree has anything uncommited",
+            "rank": null,
+            "predicted": [
+              "git_diff",
+              "git_commit",
+              "skill_diff"
+            ],
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c11-07",
+            "lang": "en",
+            "kind": "context_command",
+            "query": "put update the onboarding docs on the shared task board",
+            "rank": 2,
+            "predicted": [
+              "task_update",
+              "task_add",
+              "task_list"
+            ],
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c11-11",
+            "lang": "pl",
+            "kind": "context_command_typo",
+            "query": "przed commitem sprawdź, czy nie zostaly jakies niezatwierdzone zmiany",
+            "rank": null,
+            "predicted": [
+              "git_diff",
+              "skill_diff",
+              "git_commit"
+            ],
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c11-18",
+            "lang": "pl",
+            "kind": "how_question",
+            "query": "która godzina jest w Nowym Jorku, gdy w Warszawie jest piętnasta?",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "time_convert"
+            ]
+          },
+          {
+            "id": "c11-21",
+            "lang": "de",
+            "kind": "context_command_typo",
+            "query": "bevor ich commite, prüf bitte, ob im arbeitsverzeichnis noch unbestatigte änderungen liegen",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c11-24",
+            "lang": "de",
+            "kind": "single_action",
+            "query": "lass die testsuite laufen und gib mir den strukturierten bericht",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c11-27",
+            "lang": "de",
+            "kind": "context_command",
+            "query": "setz bitte die aktualisierung der onboardingsdoku auf die gemeinsame aufgabenliste",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c11-28",
+            "lang": "de",
+            "kind": "how_question",
+            "query": "wie spät ist es in tokio, wenn es in berlin neun uhr morgens ist?",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "time_convert"
+            ]
+          },
+          {
+            "id": "c11-37",
+            "lang": "es",
+            "kind": "context_command",
+            "query": "añade actualizar la documentación de inicio a las tareas compartidas",
+            "rank": 2,
+            "predicted": [
+              "doc_to_markdown",
+              "task_add",
+              "rag_delete_document"
+            ],
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c11-38",
+            "lang": "es",
+            "kind": "how_question",
+            "query": "¿qué hora es en tokio si en varsovia son las nueve de la mañana?",
+            "rank": null,
+            "predicted": [
+              "cron_list",
+              "dojo_schedule_list",
+              "dojo_schedule_run_now"
+            ],
+            "expected": [
+              "time_convert"
+            ]
+          },
+          {
+            "id": "c11-41",
+            "lang": "fr",
+            "kind": "context_command",
+            "query": "avant de commit, vérifie s'il reste des modifications non validées dans le dépôt",
+            "rank": 5,
+            "predicted": [
+              "git_diff",
+              "git_commit",
+              "git_log"
+            ],
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c11-44",
+            "lang": "fr",
+            "kind": "multi_sentence",
+            "query": "La suite a échoué ce matin. Lance les tests et donne-moi le rapport structuré.",
+            "rank": 3,
+            "predicted": [
+              "test_failures",
+              "test_detect",
+              "test_run"
+            ],
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c11-48",
+            "lang": "fr",
+            "kind": "how_question",
+            "query": "quelle heure est-il à tokyo quand il est neuf heures à varsovie ?",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "time_convert"
+            ]
+          },
+          {
+            "id": "c11-52",
+            "lang": "uk",
+            "kind": "how_question_typo",
+            "query": "як подивитися, які тести провалилися під час останього запуску?",
+            "rank": 2,
+            "predicted": [
+              "test_run",
+              "test_failures",
+              "test_rerun_failed"
+            ],
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "c11-54",
+            "lang": "uk",
+            "kind": "multi_sentence",
+            "query": "Набір тестів знову впав. Запусти тести й дай структурований звіт.",
+            "rank": 3,
+            "predicted": [
+              "test_failures",
+              "test_detect",
+              "test_run"
+            ],
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c11-57",
+            "lang": "uk",
+            "kind": "context_command",
+            "query": "додай оновлення документації до спільних завдань",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c11-58",
+            "lang": "uk",
+            "kind": "how_question",
+            "query": "котра година в токіо, якщо у варшаві дев'ята ранку?",
+            "rank": null,
+            "predicted": [],
+            "expected": [
+              "time_convert"
+            ]
+          },
+          {
+            "id": "c11-61",
+            "lang": "en",
+            "kind": "out_of_scope_consumer",
+            "query": "what is the weather in Paris tomorrow morning",
+            "rank": null,
+            "predicted": [
+              "cron_list",
+              "dojo_schedule_list",
+              "cron_create"
+            ],
+            "expected": [],
+            "note": "confident match returned for an out-of-scope request"
+          }
+        ],
+        "byKind": {
+          "multi_sentence_typo": {
+            "total": 1,
+            "top1": 0,
+            "top3": 0,
+            "mrr": 0
+          },
+          "how_question": {
+            "total": 11,
+            "top1": 0.5455,
+            "top3": 0.5455,
+            "mrr": 0.5455
+          },
+          "context_command": {
+            "total": 10,
+            "top1": 0.5,
+            "top3": 0.7,
+            "mrr": 0.62
+          },
+          "multi_sentence": {
+            "total": 6,
+            "top1": 0.6667,
+            "top3": 1,
+            "mrr": 0.7778
+          },
+          "single_action": {
+            "total": 15,
+            "top1": 0.9333,
+            "top3": 0.9333,
+            "mrr": 0.9333
+          },
+          "single_action_typo": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "context_command_typo": {
+            "total": 4,
+            "top1": 0.5,
+            "top3": 0.5,
+            "mrr": 0.5
+          },
+          "how_question_typo": {
+            "total": 1,
+            "top1": 0,
+            "top3": 1,
+            "mrr": 0.5
+          },
+          "out_of_scope_consumer": {
+            "total": 6,
+            "top1": 0.8333,
+            "top3": 0.8333,
+            "mrr": 0.8333
+          },
+          "out_of_catalog": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byLang": {
+          "en": {
+            "total": 12,
+            "top1": 0.75,
+            "top3": 0.8333,
+            "mrr": 0.7917
+          },
+          "pl": {
+            "total": 12,
+            "top1": 0.8333,
+            "top3": 0.8333,
+            "mrr": 0.8333
+          },
+          "de": {
+            "total": 12,
+            "top1": 0.6667,
+            "top3": 0.6667,
+            "mrr": 0.6667
+          },
+          "es": {
+            "total": 12,
+            "top1": 0.8333,
+            "top3": 0.9167,
+            "mrr": 0.875
+          },
+          "fr": {
+            "total": 11,
+            "top1": 0.7273,
+            "top3": 0.8182,
+            "mrr": 0.7758
+          },
+          "uk": {
+            "total": 11,
+            "top1": 0.6364,
+            "top3": 0.8182,
+            "mrr": 0.7121
+          }
+        },
+        "byTag": {
+          "measurement": {
+            "total": 70,
+            "top1": 0.7429,
+            "top3": 0.8143,
+            "mrr": 0.7767
+          },
+          "r77": {
+            "total": 70,
+            "top1": 0.7429,
+            "top3": 0.8143,
+            "mrr": 0.7767
+          },
+          "work": {
+            "total": 54,
+            "top1": 0.7778,
+            "top3": 0.8704,
+            "mrr": 0.8216
+          },
+          "typo": {
+            "total": 18,
+            "top1": 0.7778,
+            "top3": 0.8333,
+            "mrr": 0.8056
+          },
+          "multi_sentence": {
+            "total": 7,
+            "top1": 0.7143,
+            "top3": 1,
+            "mrr": 0.8095
+          },
+          "life": {
+            "total": 6,
+            "top1": 0.1667,
+            "top3": 0.1667,
+            "mrr": 0.1667
+          },
+          "consumer": {
+            "total": 6,
+            "top1": 0.8333,
+            "top3": 0.8333,
+            "mrr": 0.8333
+          },
+          "weather": {
+            "total": 1,
+            "top1": 0,
+            "top3": 0,
+            "mrr": 0
+          },
+          "travel": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "food": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "tickets": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "delivery": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "restaurant": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "out_of_catalog": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "tricky": []
+      }
+    }
+  ]
+}
