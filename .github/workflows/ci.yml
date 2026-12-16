@@ -905,8 +905,10 @@ jobs:
             fi
             echo "/tmp" >> "$GITHUB_PATH"
           fi
-          (command -v nginx || echo /usr/sbin/nginx) -v
-          (command -v caddy || echo /tmp/caddy) version
+          nginx_path="$(command -v nginx || echo /usr/sbin/nginx)"
+          caddy_path="$(command -v caddy || echo /tmp/caddy)"
+          "$nginx_path" -v
+          "$caddy_path" version
       - name: Run TS and Python clients, stdio and real proxies
         shell: bash
         env:
