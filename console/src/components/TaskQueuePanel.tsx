@@ -1,5 +1,5 @@
 import { Ban, ListTodo, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
 import { __t } from '../lib/i18n'
@@ -37,26 +37,42 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      setData(await apiRequest<TaskListResponse>('/api/tasks'))
-      setError(null)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    }
-  }, [])
+  const [offset, setOffset] = useState(0)
+  const [filter, setFilter] = useState<'all' | 'active' | 'expired'>('all')
+  const [revision, setRevision] = useState(0)
+  const refresh = () => setRevision(value => value + 1)
 
   useEffect(() => {
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    const load = async () => {
+      try {
+        const response = await apiRequest<TaskListResponse>(`/api/tasks?jobFilter=${filter}&jobOffset=${offset}`)
+        if (stopped) return
+        if (offset > 0 && !response.taskJobs.length) {
+          setOffset(0)
+          return
+        }
+        setData(response)
+        setError(null)
+      } catch (err) {
+        if (!stopped) setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        if (!stopped) timer = setTimeout(load, 3_000)
+      }
+    }
     void load()
-    const timer = setInterval(() => void load(), 3_000)
-    return () => clearInterval(timer)
-  }, [load, refreshSignal])
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [filter, offset, refreshSignal, revision])
 
   const cancel = async (taskId: string): Promise<void> => {
     setBusyId(taskId)
     try {
       await apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/cancel`, { method: 'POST' })
-      await load()
+      refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -82,12 +98,36 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
         </div>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={refresh}
           className="inline-flex items-center gap-1.5 rounded-md border border-line bg-raised px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent/70 cursor-pointer"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden />
           {__t('tasks.refresh')}
         </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {(['all', 'active', 'expired'] as const).map(key => (
+          <button key={key} type="button" aria-pressed={filter === key}
+            className="rounded-md border border-line px-2 py-1 text-muted-ink aria-pressed:bg-accent/10 aria-pressed:text-accent"
+            onClick={() => {
+              if (filter === key) return
+              setData(null)
+              setFilter(key)
+              setOffset(0)
+            }}>
+            {key === 'all' ? __t('wszystkie-h9h1as') : key === 'active' ? __t('tasks.active') : __t('tasks.expired')}
+          </button>
+        ))}
+        {data?.taskPage && data.taskPage.matched > data.taskPage.limit && (
+          <div className="ml-auto flex items-center gap-3">
+            <button type="button" disabled={!offset} className="disabled:opacity-50"
+              onClick={() => setOffset(Math.max(0, offset - data.taskPage.limit))}>{__t('poprzednie-nwbqfr')}</button>
+            <span className="tabular-nums">{data.taskPage.offset + 1}–{data.taskPage.offset + tasks.length} / {data.taskPage.matched}</span>
+            <button type="button" disabled={data.taskPage.nextOffset === null} className="disabled:opacity-50"
+              onClick={() => setOffset(data.taskPage.nextOffset ?? offset)}>{__t('nastepne-ixx7bz')}</button>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -145,7 +185,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
                       : `${Math.round((task.progress > 1 ? task.progress : task.progress * 100))}%`}
                   </td>
                   <td className="py-2 text-right">
-                    {ACTIVE.has(task.status) && (
+                    {!task.expired && ACTIVE.has(task.status) && (
                       <button
                         type="button"
                         disabled={busyId === task.taskId}

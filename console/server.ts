@@ -1898,6 +1898,10 @@ export async function createMcpAioApp(
         res.status(404).json({ error: 'Task not found.' })
         return
       }
+      if (record.expired) {
+        res.status(410).json({ error: 'Task has expired.' })
+        return
+      }
       sendRedactedJson(res, 200, {
         task: {
           taskId: record.taskId,
@@ -4806,6 +4810,16 @@ export async function createMcpAioApp(
 
   // --- Tasks & Handovers ---
   app.get('/api/tasks', requireScope('traces:read'), async (req, res) => {
+    const query = z.object({
+      jobFilter: z.enum(['all', 'active', 'expired']).default('all'),
+      jobOffset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
+      jobLimit: z.coerce.number().int().min(1).max(100).default(50),
+    }).safeParse(req.query)
+    if (!query.success) {
+      res.status(400).json({ error: query.error.issues[0]?.message })
+      return
+    }
+    const { jobFilter, jobOffset, jobLimit } = query.data
     const [items, counts, handovers] = await Promise.all([
       stores.tasks.list({ limit: 200 }),
       stores.tasks.counts(),
@@ -4813,8 +4827,7 @@ export async function createMcpAioApp(
     ])
     // Roadmap P5: the durable task records the Tasks extension writes, on the
     // same response as the workspace board so the queue panel reads one URL.
-    const taskJobs = await stores.taskJobs.list(Date.now())
-    const countStatus = (status: string) => taskJobs.filter((task) => task.status === status).length
+    const queue = await stores.taskJobs.page(Date.now(), jobOffset, jobLimit, jobFilter)
     const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
     sendRedactedJson(
       res,
@@ -4824,7 +4837,7 @@ export async function createMcpAioApp(
           items,
           counts,
           handovers,
-          taskJobs: taskJobs.map((task) => ({
+          taskJobs: queue.items.map((task) => ({
             taskId: task.taskId,
             tool: task.tool,
             status: task.status,
@@ -4838,13 +4851,8 @@ export async function createMcpAioApp(
             profile: task.profile,
             expired: task.expired,
           })),
-          taskSummary: {
-            total: taskJobs.length,
-            active: countStatus('working') + countStatus('input_required'),
-            completed: countStatus('completed'),
-            cancelled: countStatus('cancelled'),
-            failed: countStatus('failed'),
-          },
+          taskSummary: queue.counts,
+          taskPage: queue.page,
         },
         lang,
       ),
