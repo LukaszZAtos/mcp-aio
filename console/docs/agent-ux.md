@@ -118,7 +118,7 @@ measurement because it calls the same payload shape on the same catalog.
 `console/scripts/agent-ux-scale.mts` and `scripts/lib/agent-ux-scale.mts` replay the
 same 20 evaluation scenarios and the 60-query R1 benchmark against catalogs
 artificially enlarged by x3 and x5. The base catalog is the checked full-profile
-`tools-snapshot.json` (369 tools). Extra entries are near-duplicate siblings in the
+`tools-snapshot.json` (372 tools). Extra entries are near-duplicate siblings in the
 same group with the same title and description and a rotated action verb in the
 name (`*_list` vs `*_get`), which simulates new tools competing for the same words.
 
@@ -126,7 +126,7 @@ Results (worst value highlighted in the gate; raw tables in `scale.md` and `scal
 
 | Catalog | Tools | Catalog est. tokens | Scenarios top-1 / top-3 / MRR | Benchmark top-1 / top-3 / MRR | Scenario avg / max search tokens |
 | --- | ---: | ---: | --- | --- | ---: |
-| x1 | 369 | 113,699 | 1.000 / 1.000 / 1.000 | 0.817 / 0.967 / 0.886 | 220 / 263 |
+| x1 | 372 | 113,699 | 1.000 / 1.000 / 1.000 | 0.817 / 0.967 / 0.886 | 220 / 263 |
 | x3 | 1,107 | 342,271 | 1.000 / 1.000 / 1.000 | 0.700 / 0.917 / 0.803 | 201 / 268 |
 | x5 | 1,845 | 571,041 | 1.000 / 1.000 / 1.000 | 0.683 / 0.917 / 0.789 | 197 / 258 |
 

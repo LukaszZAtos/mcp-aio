@@ -141,6 +141,7 @@ export async function serveMcp(options?: ServeMcpOptions): Promise<void> {
     enforcePolicyGates: true,
     allowedGroups: resolved.groups,
     allowedExtraTools: resolved.allowedExtraTools,
+    excludedTools: resolved.excludedTools,
     // A profile without the right to write cannot run an irreversible action,
     // even with a consent. The environment can only narrow this, never widen it.
     accessMode: resolved.accessMode === 'read' ? 'read' : stores.config.accessMode,

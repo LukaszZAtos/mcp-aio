@@ -3,14 +3,14 @@
   repository (console/agent-env-mcp-server/src/tools/env.ts). Do not edit by hand: run
   `bun run check:facts --write` after a profile changes.
 */
-export type ClientProfile = { id: string; groups: string[]; extras: string[]; access: 'read' | 'write' }
+export type ClientProfile = { id: string; groups: string[]; extras: string[]; excludes: string[]; access: 'read' | 'write' }
 
 export const CLIENT_PROFILES: ClientProfile[] = [
-  { id: 'gateway', groups: ['gateway'], extras: ['tool_search'], access: 'write' },
-  { id: 'minimal', groups: ['environment', 'memory', 'skills', 'sources'], extras: [], access: 'read' },
-  { id: 'coding', groups: ['environment', 'files', 'memory', 'skills', 'git', 'test', 'sandbox', 'artifacts'], extras: [], access: 'write' },
-  { id: 'orchestrator', groups: ['environment', 'files', 'memory', 'skills', 'graph', 'tasks', 'goals', 'artifacts', 'handovers', 'orchestrator'], extras: [], access: 'write' },
-  { id: 'research', groups: ['environment', 'memory', 'skills', 'graph', 'rag', 'web', 'http', 'sources', 'prompts', 'reflections', 'artifacts', 'optimization_journal'], extras: [], access: 'read' },
-  { id: 'ops', groups: ['environment', 'memory', 'skills', 'traces', 'outcomes', 'promotion', 'trajectory', 'evaluation', 'routing', 'budget', 'optimization_advice', 'governance', 'audit', 'product', 'workflows', 'automations', 'processes', 'sqlite', 'mcp_bridge', 'inference', 'artifacts', 'optimization_journal'], extras: [], access: 'write' },
-  { id: 'full', groups: ['environment', 'memory', 'skills', 'evolution', 'graph', 'governance', 'audit', 'product', 'sources', 'tasks', 'agent_self', 'agents', 'secrets', 'http', 'web', 'files', 'git', 'pr', 'deploy', 'test', 'outcomes', 'reflections', 'promotion', 'trajectory', 'evaluation', 'routing', 'budget', 'optimization_advice', 'sqlite', 'mcp_bridge', 'inference', 'automations', 'sandbox', 'traces', 'handovers', 'tokens', 'apps', 'cloudflare', 'browser', 'rag', 'workflows', 'prompts', 'processes', 'orchestrator', 'dojo_scheduler', 'gateway', 'goals', 'optimization_journal', 'mcp_apps', 'artifacts'], extras: [], access: 'write' },
+  { id: 'gateway', groups: ['gateway'], extras: ['tool_search'], excludes: [], access: 'write' },
+  { id: 'minimal', groups: ['environment', 'memory', 'skills', 'sources'], extras: [], excludes: [], access: 'read' },
+  { id: 'coding', groups: ['environment', 'files', 'memory', 'skills', 'git', 'test', 'sandbox', 'artifacts'], extras: [], excludes: ['time_convert', 'doc_to_markdown', 'archive_read'], access: 'write' },
+  { id: 'orchestrator', groups: ['environment', 'files', 'memory', 'skills', 'graph', 'tasks', 'goals', 'artifacts', 'handovers', 'orchestrator'], extras: [], excludes: [], access: 'write' },
+  { id: 'research', groups: ['environment', 'memory', 'skills', 'graph', 'rag', 'web', 'http', 'sources', 'prompts', 'reflections', 'artifacts', 'optimization_journal'], extras: [], excludes: [], access: 'read' },
+  { id: 'ops', groups: ['environment', 'memory', 'skills', 'traces', 'outcomes', 'promotion', 'trajectory', 'evaluation', 'routing', 'budget', 'optimization_advice', 'governance', 'audit', 'product', 'workflows', 'automations', 'processes', 'sqlite', 'mcp_bridge', 'inference', 'artifacts', 'optimization_journal'], extras: [], excludes: [], access: 'write' },
+  { id: 'full', groups: ['environment', 'memory', 'skills', 'evolution', 'graph', 'governance', 'audit', 'product', 'sources', 'tasks', 'agent_self', 'agents', 'secrets', 'http', 'web', 'files', 'git', 'pr', 'deploy', 'test', 'outcomes', 'reflections', 'promotion', 'trajectory', 'evaluation', 'routing', 'budget', 'optimization_advice', 'sqlite', 'mcp_bridge', 'inference', 'automations', 'sandbox', 'traces', 'handovers', 'tokens', 'apps', 'cloudflare', 'browser', 'rag', 'workflows', 'prompts', 'processes', 'orchestrator', 'dojo_scheduler', 'gateway', 'goals', 'optimization_journal', 'mcp_apps', 'artifacts'], extras: [], excludes: [], access: 'write' },
 ]

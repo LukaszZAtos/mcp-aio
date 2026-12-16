@@ -112,8 +112,9 @@ const profiles = [...profileBlock.matchAll(/\{\s*\n\s*id:\s*'([^']+)',([\s\S]*?)
   const listed = body.match(/groups:\s*\[([^\]]*)\]/)
   const groupIds = listed ? [...listed[1].matchAll(/'([^']+)'/g)].map((x) => x[1]) : [...knownGroups]
   const extras = [...(body.match(/extraTools:\s*\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1])
+  const excludes = [...(body.match(/excludeTools:\s*\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1])
   const access = body.match(/access:\s*'(read|write)'/)?.[1] ?? 'write'
-  return { id: m[1], groups: groupIds, extras, access }
+  return { id: m[1], groups: groupIds, extras, excludes, access }
 })
 
 const generatedProfiles = `/*
@@ -121,13 +122,15 @@ const generatedProfiles = `/*
   repository (${REGISTRY}). Do not edit by hand: run
   \`bun run check:facts --write\` after a profile changes.
 */
-export type ClientProfile = { id: string; groups: string[]; extras: string[]; access: 'read' | 'write' }
+export type ClientProfile = { id: string; groups: string[]; extras: string[]; excludes: string[]; access: 'read' | 'write' }
 
 export const CLIENT_PROFILES: ClientProfile[] = [
 ${profiles
   .map(
     (p) =>
       `  { id: '${p.id}', groups: [${p.groups.map((g) => `'${g}'`).join(', ')}], extras: [${p.extras
+        .map((e) => `'${e}'`)
+        .join(', ')}], excludes: [${p.excludes
         .map((e) => `'${e}'`)
         .join(', ')}], access: '${p.access}' },`,
   )
@@ -156,7 +159,8 @@ const profileFresh = await sync(PROFILE_DATA, generatedProfiles)
 const codingFacts = factsSource.match(/coding:\s*\{\s*tools:\s*(\d+),\s*groups:\s*(\d+)/)
 const codingProfile = profiles.find((p) => p.id === 'coding')
 const codingTools = codingProfile
-  ? codingProfile.groups.reduce((sum, id) => sum + (groups.find((g) => g.group === id)?.tools.length ?? 0), 0)
+  ? codingProfile.groups.reduce((sum, id) => sum + (groups.find((g) => g.group === id)?.tools.length ?? 0), 0) -
+    codingProfile.excludes.length
   : 0
 const unknownGroups = profiles.flatMap((p) => p.groups.filter((id) => !knownGroups.has(id)))
 

@@ -4,7 +4,7 @@ The marketing page for **MCP-AIO**, the MCP server and console in the
 [mcp-aio](https://github.com/LukaszZAtos/mcp-aio) repository: memory, skills,
 files, a sandbox, goals, an orchestrator, RAG, Docker and Cloudflare hosting,
 inference and a console — 88 tools in 22 groups from one MCP server, and a
-console catalogue of 369 tools in 50 groups.
+console catalogue of 372 tools in 50 groups.
 
 ```sh
 bun install
@@ -37,7 +37,7 @@ ten top-level links still fit at 1024 px.
   adds no size, colour or spacing of its own.
 - The tool registry: `console/agent-env-mcp-server/src/tools/env.ts`. All 88 tools
   live there, in twenty-two groups, and the console catalogue adds the interface
-  and keeps its own count of 369 tools in 50 groups over the same registry.
+  and keeps its own count of 372 tools in 50 groups over the same registry.
 - The numbers the page quotes: `src/facts.ts`. `scripts/check-facts.mjs` compares
   the version with `console/package.json`, the counts with
   `console/agent-env-mcp-server/src/tools/env.ts` (tools and groups) and the

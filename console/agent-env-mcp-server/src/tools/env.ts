@@ -21,7 +21,7 @@ export interface ToolGroupEntry {
 }
 
 export const TOOL_GROUPS: ToolGroupEntry[] = [
-  { group: 'environment', tools: ['env_overview', 'env_check'] },
+  { group: 'environment', tools: ['env_overview', 'env_check', 'time_convert'] },
   {
     group: 'memory',
     tools: ['memory_set', 'memory_get', 'memory_search', 'memory_list', 'memory_delete'],
@@ -100,7 +100,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   { group: 'web', tools: ['web_fetch'] },
   {
     group: 'files',
-    tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete'],
+    tools: ['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete', 'doc_to_markdown', 'archive_read'],
   },
   {
     group: 'git',
@@ -446,6 +446,8 @@ export interface McpClientProfile {
   recommendedFor: string
   groups: string[]
   extraTools?: string[]
+  /** Tools in the groups above that this profile leaves out (R11 keeps coding at 40 tools). */
+  excludeTools?: string[]
   /**
    * `read` means the profile may not run an irreversible action, even with a
    * consent: it has no right to write, so it has no right to undo nothing.
@@ -479,6 +481,9 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
       'Files, Git, tests, sandbox, memory, skills and artifacts, optimized for the 40-tool limit in Cursor and Claude Code. Task planning lives in the orchestration profile.',
     recommendedFor: 'Cursor, Claude Code, Windsurf, VS Code',
     groups: ['environment', 'files', 'memory', 'skills', 'git', 'test', 'sandbox', 'artifacts'],
+    // R11 document, archive and timezone tools stay in the full/minimal/other
+    // profiles; leaving them out keeps this profile at the Cursor 40-tool cap.
+    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read'],
     access: 'write',
   },
   {
@@ -569,6 +574,19 @@ const KNOWN_GROUP_MAP = new Map(TOOL_GROUPS.map((g) => [g.group, g.tools.length]
 const GROUP_TOOLS_MAP = new Map(TOOL_GROUPS.map((g) => [g.group, new Set(g.tools)]))
 const SESSION_ID_RE = /^[a-zA-Z0-9._:-]{3,64}$/
 
+function computeExcludedToolsForGroups(effectiveGroups: string[], candidateExcludes: string[]): string[] {
+  const selected = new Set<string>()
+  for (const group of effectiveGroups) {
+    const tools = GROUP_TOOLS_MAP.get(group)
+    if (tools) for (const tool of tools) selected.add(tool)
+  }
+  const excluded: string[] = []
+  for (const tool of candidateExcludes) {
+    if (selected.has(tool) && !excluded.includes(tool)) excluded.push(tool)
+  }
+  return excluded
+}
+
 function computeExtraToolsForGroups(effectiveGroups: string[], candidateExtras: string[]): string[] {
   const included = new Set<string>()
   for (const g of effectiveGroups) {
@@ -610,6 +628,7 @@ export interface ResolvedMcpProfileSelection {
   accessMode: 'read' | 'write'
   effectiveGroups: string[]
   allowedExtraTools: string[]
+  excludedTools: string[]
   isFiltered: boolean
   toolCount: number
   estimatedSchemaTokensPerTurn: number
@@ -649,6 +668,7 @@ export function resolveMcpProfileSelection(input: {
   let isFiltered = false
   let profileId = 'full'
   let candidateExtras: string[] = []
+  let candidateExcludes: string[] = []
   let accessMode: 'read' | 'write' = 'write'
 
   if (matchedProfile && matchedProfile.id !== 'full') {
@@ -657,6 +677,7 @@ export function resolveMcpProfileSelection(input: {
     isFiltered = true
     profileId = validExtraGroups.length > 0 ? `${matchedProfile.id}+custom` : matchedProfile.id
     candidateExtras = matchedProfile.extraTools ?? []
+    candidateExcludes = matchedProfile.excludeTools ?? []
     // Extra groups do not grant the right to write: the profile still decides it.
     accessMode = matchedProfile.access
   } else if (validExtraGroups.length > 0) {
@@ -673,8 +694,12 @@ export function resolveMcpProfileSelection(input: {
   }
 
   const allowedExtraTools = isFiltered ? computeExtraToolsForGroups(effectiveGroups, candidateExtras) : []
+  const excludedTools = isFiltered ? computeExcludedToolsForGroups(effectiveGroups, candidateExcludes) : []
 
-  let toolCount = effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0) + allowedExtraTools.length
+  let toolCount =
+    effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0) +
+    allowedExtraTools.length -
+    excludedTools.length
   if (effectiveGroups.includes('mcp_bridge')) {
     toolCount += extraBridge
   }
@@ -685,6 +710,7 @@ export function resolveMcpProfileSelection(input: {
     accessMode,
     effectiveGroups,
     allowedExtraTools,
+    excludedTools,
     isFiltered,
     toolCount,
     estimatedSchemaTokensPerTurn: toolCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
@@ -758,8 +784,18 @@ export function enforceTokenMcpPolicy(
     isFiltered && effectiveGroups.includes('gateway')
       ? computeExtraToolsForGroups(effectiveGroups, ['tool_search'])
       : []
+  const ceilingProfile = hasProfileLock
+    ? MCP_CLIENT_PROFILES.find((p) => p.id === tokenPolicy!.mcpProfile)
+    : undefined
+  const excludedTools = computeExcludedToolsForGroups(
+    effectiveGroups,
+    ceilingProfile?.excludeTools ?? requested.excludedTools,
+  ).filter((tool) => !allowedExtraTools.includes(tool))
 
-  let toolCount = effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0) + allowedExtraTools.length
+  let toolCount =
+    effectiveGroups.reduce((sum, g) => sum + (KNOWN_GROUP_MAP.get(g) ?? 0), 0) +
+    allowedExtraTools.length -
+    excludedTools.length
   if (effectiveGroups.includes('mcp_bridge')) {
     toolCount += extraBridge
   }
@@ -779,6 +815,7 @@ export function enforceTokenMcpPolicy(
     accessMode: requested.accessMode,
     effectiveGroups,
     allowedExtraTools,
+    excludedTools,
     isFiltered,
     toolCount,
     estimatedSchemaTokensPerTurn: toolCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA,

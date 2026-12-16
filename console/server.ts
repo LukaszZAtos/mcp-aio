@@ -1181,6 +1181,7 @@ export async function createMcpAioApp(
             agent: agentLabel,
             allowedGroups: enforcedProfile.groups,
             allowedExtraTools: enforcedProfile.allowedExtraTools,
+            excludedTools: enforcedProfile.excludedTools,
             dispatchableGroups: enforcedProfile.dispatchCeilingGroups,
             maxInlineOutputChars,
             enforcePolicyGates: true,

@@ -14,6 +14,12 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.71 - 2026-12-16
 
+### Capability map and three keyless tools (R11)
+
+Added `console/docs/capability-map.md`, comparing common agent task categories from the official MCP registry and popular community servers against the tool catalogue, with a status and group link per category.
+
+Closed three gaps with no duplicate in the catalogue and no API key or external service: `time_convert` in the `environment` group converts current time or an ISO/local time between IANA time zones and returns ISO, local date/time, weekday, offset, epoch milliseconds and DST state; `doc_to_markdown` in the `files` group converts local PDF, DOCX, XLSX, PPTX, HTML, CSV, TSV, JSON and text files to Markdown with Node built-ins only; `archive_read` in the `files` group lists or reads entries from zip, tar, tar.gz and gz archives without extracting to disk. Each tool declares an input and output schema, a model-facing description, path-traversal protection and a test in `console/tests/capability-gaps.test.ts`. The README group table, snapshot, evaluation, facts and security scan were refreshed.
+
 ### OAuth state survives restarts and is shared by replicas
 
 Pending authorizations, authorization codes, operator sign-in sessions and

@@ -155,6 +155,8 @@ import { registerTokenTools } from './tools/tokens.js'
 import { registerWebTools } from './tools/web.js'
 import { registerWorkflowTools } from './tools/workflows.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
+import { registerTimeTools } from './tools/time.js'
+import { registerDocumentTools } from './tools/documents.js'
 
 /** Homes whose quarantine report already reached the log in this process. */
 const loggedQuarantineHomes = new Set<string>()
@@ -293,6 +295,7 @@ function registrationCacheKey(
     | {
         allowedGroups?: string[]
         allowedExtraTools?: string[]
+        excludedTools?: string[]
         dispatchableGroups?: string[]
         enableHiddenDispatch?: boolean
         requestIsModern?: boolean
@@ -333,6 +336,7 @@ function registrationCacheKey(
     options: {
       allowedGroups: options?.allowedGroups ?? null,
       allowedExtraTools: options?.allowedExtraTools ?? null,
+      excludedTools: options?.excludedTools ?? null,
       dispatchableGroups: options?.dispatchableGroups ?? null,
       enforcePolicyGates: options?.enforcePolicyGates ?? false,
       irreversibleGuard: options?.irreversibleGuard ?? stores.config.irreversibleGuard,
@@ -827,6 +831,7 @@ function installPolicyGuardAndFilter(
     enforcePolicyGates: boolean
     allowedGroups?: string[]
     allowedExtraTools?: string[]
+    excludedTools?: string[]
     dispatchableGroups?: string[]
     enableHiddenDispatch?: boolean
     maxInlineOutputChars?: number | null
@@ -895,19 +900,24 @@ function installPolicyGuardAndFilter(
   const surfaceOutputTools = new Set<string>(SURFACE_OUTPUT_TOOLS)
   const otel = otelConfigFrom(stores.config)
   const modernFields = options.requestIsModern !== false
+  const excludedTools = new Set(options.excludedTools ?? [])
   const exposedTools = options.allowedGroups
-    ? new Set([
-        ...TOOL_GROUPS.filter((g) => options.allowedGroups!.includes(g.group)).flatMap((g) => g.tools),
-        ...(options.allowedExtraTools ?? []),
-      ])
+    ? new Set(
+        [
+          ...TOOL_GROUPS.filter((g) => options.allowedGroups!.includes(g.group)).flatMap((g) => g.tools),
+          ...(options.allowedExtraTools ?? []),
+        ].filter((tool) => !excludedTools.has(tool)),
+      )
     : null
   const allowExposedNativeBridge = !options.allowedGroups || options.allowedGroups.includes('mcp_bridge')
 
   const dispatchTools = options.dispatchableGroups
-    ? new Set([
-        ...TOOL_GROUPS.filter((g) => options.dispatchableGroups!.includes(g.group)).flatMap((g) => g.tools),
-        ...(options.allowedExtraTools ?? []),
-      ])
+    ? new Set(
+        [
+          ...TOOL_GROUPS.filter((g) => options.dispatchableGroups!.includes(g.group)).flatMap((g) => g.tools),
+          ...(options.allowedExtraTools ?? []),
+        ].filter((tool) => !excludedTools.has(tool)),
+      )
     : null
   const allowDispatchNativeBridge = !options.dispatchableGroups || options.dispatchableGroups.includes('mcp_bridge')
 
@@ -1424,6 +1434,7 @@ export function buildMcpServerInstance(
     enforcePolicyGates?: boolean
     allowedGroups?: string[]
     allowedExtraTools?: string[]
+    excludedTools?: string[]
     dispatchableGroups?: string[]
     maxInlineOutputChars?: number | null
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
@@ -1576,6 +1587,7 @@ export function buildMcpServerInstance(
       outcomes: outcomeStore,
       allowedGroups: options?.allowedGroups,
       allowedExtraTools: options?.allowedExtraTools,
+      excludedTools: options?.excludedTools,
       dispatchableGroups: options?.dispatchableGroups,
       enableHiddenDispatch,
       maxInlineOutputChars: options?.maxInlineOutputChars ?? null,
@@ -1789,6 +1801,8 @@ export function buildMcpServerInstance(
   registerHttpTools(server, stores.secrets, stores.config)
   registerWebTools(server, stores.config)
   registerWorkspaceTools(server, stores.config)
+  registerTimeTools(server)
+  registerDocumentTools(server, stores.config)
   registerGitTools(server, stores.git, context)
   registerPullRequestTools(server, new PullRequestService(stores.config, stores.git))
   registerDeployTools(server, new DeploymentService(stores.config, stores.git))

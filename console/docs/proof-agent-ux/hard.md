@@ -139,6 +139,6 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 369 | 1.000 | 1.000 | 1.000 | 6/6 | 222 |
+| x1 | 372 | 1.000 | 1.000 | 1.000 | 6/6 | 222 |
 | x3 | 1107 | 0.771 | 0.958 | 0.866 | 6/6 | 214 |
 | x5 | 1845 | 0.750 | 0.938 | 0.851 | 6/6 | 212 |

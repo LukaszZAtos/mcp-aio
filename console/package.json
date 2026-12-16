@@ -11,7 +11,7 @@
     "build:server": "tsx scripts/build-server.mts",
     "start": "node --enable-source-maps dist-server/server.mjs",
     "preview": "vite preview",
-    "test": "tsx tests/playbooks.test.ts && tsx tests/transport-conformance.test.ts && tsx tests/restart-continuity.test.ts && tsx tests/r8d-output-otel.test.ts && tsx tests/self-improvement.test.ts && tsx tests/agent-ux-gateway.test.ts && tsx tests/tool-surface.test.ts && tsx tests/agent-ux-results.test.ts && tsx tests/tool-descriptions-scan.test.ts && tsx tests/mcp-apps.test.ts && tsx tests/execution-security.test.ts && tsx tests/oauth-discovery.test.ts && tsx tests/resilience.test.ts && tsx tests/token-budget.test.ts && tsx tests/skill-gate.test.ts",
+    "test": "tsx tests/playbooks.test.ts && tsx tests/transport-conformance.test.ts && tsx tests/restart-continuity.test.ts && tsx tests/r8d-output-otel.test.ts && tsx tests/self-improvement.test.ts && tsx tests/agent-ux-gateway.test.ts && tsx tests/tool-surface.test.ts && tsx tests/agent-ux-results.test.ts && tsx tests/tool-descriptions-scan.test.ts && tsx tests/mcp-apps.test.ts && tsx tests/execution-security.test.ts && tsx tests/oauth-discovery.test.ts && tsx tests/resilience.test.ts && tsx tests/token-budget.test.ts && tsx tests/skill-gate.test.ts && tsx tests/capability-gaps.test.ts",
     "eval:agent-ux": "tsx scripts/agent-ux-eval.mts",
     "snapshot:tools": "tsx scripts/agent-ux-snapshot.mts",
     "bench:server": "npm run build:server && tsx scripts/bench-server.mts",

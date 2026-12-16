@@ -77,6 +77,9 @@ for (const pair of DUPLICATE_PAIR_DECISIONS) {
 const CORE_OVERRIDES: Record<string, string> = {
   agent_rotate_token: 'Rotate an agent token: revoke the old token and mint a new one.',
   agent_revoke_token: 'Revoke an agent token so the agent cannot call the server.',
+  time_convert: 'Get the current time or convert an instant or local time between IANA time zones.',
+  doc_to_markdown: 'Convert a local PDF, DOCX, XLSX, PPTX, HTML, CSV, TSV, JSON or text file into Markdown.',
+  archive_read: 'List or read entries inside a local zip, tar, tar.gz or gz archive without extracting it.',
 }
 
 const SUFFIX_SIBLINGS: Array<[RegExp, string[]]> = [

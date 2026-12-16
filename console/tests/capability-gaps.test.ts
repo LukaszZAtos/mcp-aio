@@ -1,0 +1,497 @@
+/**
+ * R11 capability-gap suite.
+ *
+ * Covers the three keyless tools added after the registry/GitHub gap review:
+ * - time_convert: instant conversion, wall-clock conversion across DST, current time, invalid zone;
+ * - doc_to_markdown: HTML, CSV, JSON, text, DOCX, XLSX, PPTX, PDF, truncation, path safety;
+ * - archive_read: zip/tar.gz/gz listing and entry reads, base64 for binary, path safety.
+ *
+ * Run from console/:
+ *   npx tsx tests/capability-gaps.test.ts
+ */
+import assert from 'node:assert/strict'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { deflateRawSync, gzipSync } from 'node:zlib'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256)
+  for (let n = 0; n < 256; n += 1) {
+    let c = n
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    table[n] = c >>> 0
+  }
+  return table
+})()
+
+function crc32(buffer: Buffer): number {
+  let crc = 0xffffffff
+  for (const byte of buffer) crc = CRC_TABLE[(crc ^ byte) & 0xff]! ^ (crc >>> 8)
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+function makeZip(files: Array<{ name: string; data: string | Buffer; deflate?: boolean }>): Buffer {
+  const locals: Buffer[] = []
+  const centrals: Buffer[] = []
+  let offset = 0
+  for (const file of files) {
+    const raw = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data, 'utf8')
+    const method = file.deflate ? 8 : 0
+    const compressed = method === 8 ? deflateRawSync(raw) : raw
+    const crc = crc32(raw)
+    const name = Buffer.from(file.name, 'utf8')
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0x0800, 6)
+    local.writeUInt16LE(method, 8)
+    local.writeUInt32LE(crc, 14)
+    local.writeUInt32LE(compressed.length, 18)
+    local.writeUInt32LE(raw.length, 22)
+    local.writeUInt16LE(name.length, 26)
+    locals.push(local, name, compressed)
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0x0800, 8)
+    central.writeUInt16LE(method, 10)
+    central.writeUInt32LE(crc, 16)
+    central.writeUInt32LE(compressed.length, 20)
+    central.writeUInt32LE(raw.length, 24)
+    central.writeUInt16LE(name.length, 28)
+    central.writeUInt32LE(offset, 42)
+    centrals.push(central, name)
+    offset += 30 + name.length + compressed.length
+  }
+  const cd = Buffer.concat(centrals)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(files.length, 8)
+  eocd.writeUInt16LE(files.length, 10)
+  eocd.writeUInt32LE(cd.length, 12)
+  eocd.writeUInt32LE(offset, 16)
+  return Buffer.concat([...locals, cd, eocd])
+}
+
+function makeTar(files: Array<{ name: string; data: string | Buffer }>): Buffer {
+  const blocks: Buffer[] = []
+  for (const file of files) {
+    const data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data, 'utf8')
+    const header = Buffer.alloc(512)
+    header.write(file.name, 0, 100, 'utf8')
+    header.write('0000644\0', 100, 'ascii')
+    header.write('0000000\0', 108, 'ascii')
+    header.write('0000000\0', 116, 'ascii')
+    header.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124, 'ascii')
+    header.write('00000000000\0', 136, 'ascii')
+    header.fill(0x20, 148, 156)
+    header.write('0', 156, 'ascii')
+    header.write('ustar\0', 257, 'ascii')
+    header.write('00', 263, 'ascii')
+    let sum = 0
+    for (const byte of header) sum += byte
+    header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 'ascii')
+    blocks.push(header, data)
+    const pad = (512 - (data.length % 512)) % 512
+    if (pad > 0) blocks.push(Buffer.alloc(pad))
+  }
+  blocks.push(Buffer.alloc(1024))
+  return Buffer.concat(blocks)
+}
+
+function testConfig(home: string, workspaceDir: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir,
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    sandboxDir: join(home, 'sandbox'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    skillGateFile: join(home, 'skills', '.gate', 'skill-gate.jsonl'),
+    skillMinSuccessfulRuns: 5,
+    skillMinSuccessRatePct: 90,
+    skillMinConfidenceUpperPct: 80,
+    skillMaxCostRatioPct: 100,
+    skillCandidateMaxAgeHours: 168,
+    skillMaxConsecutiveFailures: 3,
+    skillDemoteAfterBadRuns: 2,
+    skillBaselineCostTokens: 1200,
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    readOnly: false,
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+    ssrfAllowLocal: true,
+    tokenBudgetPerCall: 25_000,
+    tokenBudgetPerSession: 2_000_000,
+    tokenBudgetWarningPct: 80,
+    tokenBudgetHardStopPct: 100,
+  }
+}
+
+interface CallReply {
+  isError: boolean
+  text: string
+  json: Record<string, any>
+  raw: Record<string, any>
+}
+
+interface OpenServer {
+  call: (name: string, args?: Record<string, unknown>) => Promise<CallReply>
+  listTools: () => Promise<Array<Record<string, any>>>
+  close: () => Promise<void>
+}
+
+async function openServer(home: string, workspaceDir: string, sessionId: string): Promise<OpenServer> {
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const stores = await createUnifiedStores(testConfig(home, workspaceDir))
+  const { server } = buildMcpServerInstance(stores, {
+    sessionId,
+    agent: 'capability-gaps-test',
+    profile: 'full',
+    enforcePolicyGates: false,
+  })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'capability-gaps-client', version: '1.0.0' })
+  await client.connect(clientTransport)
+
+  const call = async (name: string, args: Record<string, unknown> = {}): Promise<CallReply> => {
+    const raw = (await client.callTool({ name, arguments: args })) as Record<string, any>
+    const text = (raw.content ?? [])
+      .filter((c: { type?: string }) => c.type === 'text')
+      .map((c: { text?: string }) => c.text ?? '')
+      .join('\n')
+    let json: Record<string, any> = {}
+    try {
+      json = JSON.parse(text) as Record<string, any>
+    } catch {
+      json = {}
+    }
+    return { isError: Boolean(raw.isError), text, json, raw }
+  }
+  const listTools = async (): Promise<Array<Record<string, any>>> => {
+    const listed = await client.listTools()
+    return listed.tools as unknown as Array<Record<string, any>>
+  }
+  const close = async (): Promise<void> => {
+    await client.close().catch(() => undefined)
+    await server.close().catch(() => undefined)
+  }
+  return { call, listTools, close }
+}
+
+async function callOk(server: OpenServer, name: string, args: Record<string, unknown>): Promise<CallReply> {
+  const reply = await server.call(name, args)
+  assert.equal(reply.isError, false, `${name} must succeed: ${reply.text}`)
+  assert.ok(reply.raw.structuredContent, `${name} must return structuredContent`)
+  return reply
+}
+
+async function main(): Promise<void> {
+  const root = join('/tmp', `capability-gaps-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const server = await openServer(home, workspace, 'capability-gaps')
+  try {
+    // 0. Registration: all three tools are listed with an outputSchema and a model-facing description.
+    const tools = await server.listTools()
+    for (const name of ['time_convert', 'doc_to_markdown', 'archive_read']) {
+      const tool = tools.find((item) => item.name === name)
+      assert.ok(tool, `${name} must be registered`)
+      assert.ok(tool.outputSchema, `${name} must declare outputSchema`)
+      assert.match(String(tool.description), /When to use: .+\. Returns: .+\. Side effects: .+\./)
+      assert.equal(tool.annotations?.readOnlyHint, true, `${name} must be read-only`)
+    }
+
+    // 1. time_convert: instant conversion, DST wall time, current time, invalid zone.
+    {
+      const instant = await callOk(server, 'time_convert', {
+        time: '2026-12-16T12:00:00Z',
+        timezone: 'Europe/Warsaw',
+      })
+      assert.equal(instant.json.iso, '2026-12-16T12:00:00.000Z')
+      assert.equal(instant.json.date, '2026-12-16')
+      assert.equal(instant.json.time, '13:00:00')
+      assert.equal(instant.json.weekday, 'Wednesday')
+      assert.equal(instant.json.offsetMinutes, 60)
+      assert.equal(instant.json.offset, '+01:00')
+      assert.equal(instant.json.isDst, false)
+
+      const summer = await callOk(server, 'time_convert', {
+        time: '2026-07-01 12:00',
+        fromTimezone: 'Europe/Warsaw',
+        timezone: 'America/New_York',
+      })
+      assert.equal(summer.json.iso, '2026-07-01T10:00:00.000Z')
+      assert.equal(summer.json.time, '06:00:00')
+      assert.equal(summer.json.offset, '-04:00')
+      assert.equal(summer.json.offsetMinutes, -240)
+      assert.equal(summer.json.isDst, true)
+      assert.equal(summer.json.fromTimezone, 'Europe/Warsaw')
+
+      const now = await callOk(server, 'time_convert', { timezone: 'Asia/Tokyo' })
+      assert.equal(now.json.offset, '+09:00')
+      assert.ok(Math.abs(Date.now() - now.json.epochMs) < 10_000, 'current time must be close to the system clock')
+
+      const bad = await server.call('time_convert', { timezone: 'Mars/Olympus' })
+      assert.equal(bad.isError, true, 'an unknown IANA zone must fail')
+      assert.match(bad.text, /Unknown IANA timezone/)
+    }
+
+    // 2. doc_to_markdown: HTML, CSV, JSON, truncation and path safety.
+    {
+      await writeFile(
+        join(workspace, 'page.html'),
+        '<html><head><title>T</title><script>bad()</script></head><body><h1>Plan</h1><p>Use <strong>care</strong> and <a href="https://example.com">link</a>.</p><ul><li>One</li><li>Two</li></ul></body></html>',
+      )
+      const html = await callOk(server, 'doc_to_markdown', { path: 'page.html' })
+      assert.equal(html.json.format, 'html')
+      assert.match(html.json.markdown, /^# Plan/m)
+      assert.match(html.json.markdown, /\*\*care\*\*/)
+      assert.match(html.json.markdown, /\[link\]\(https:\/\/example\.com\)/)
+      assert.match(html.json.markdown, /- One/)
+      assert.doesNotMatch(html.json.markdown, /bad\(\)/)
+
+      await writeFile(join(workspace, 'data.csv'), 'Name,Score\n"Alice, A.",10\nBob,7\n')
+      const csv = await callOk(server, 'doc_to_markdown', { path: 'data.csv' })
+      assert.equal(csv.json.format, 'csv')
+      assert.match(csv.json.markdown, /\| Name \| Score \|/)
+      assert.match(csv.json.markdown, /\| Alice, A\. \| 10 \|/)
+
+      await writeFile(join(workspace, 'data.tsv'), 'key\tvalue\nx\t1\n')
+      const tsv = await callOk(server, 'doc_to_markdown', { path: 'data.tsv' })
+      assert.equal(tsv.json.format, 'tsv')
+      assert.match(tsv.json.markdown, /\| key \| value \|/)
+
+      await writeFile(join(workspace, 'conf.json'), '{"a":1,"b":[true]}')
+      const jsonDoc = await callOk(server, 'doc_to_markdown', { path: 'conf.json' })
+      assert.equal(jsonDoc.json.format, 'json')
+      assert.match(jsonDoc.json.markdown, /```json/)
+      assert.match(jsonDoc.json.markdown, /"a": 1/)
+
+      await writeFile(join(workspace, 'long.txt'), 'x'.repeat(500))
+      const cut = await callOk(server, 'doc_to_markdown', { path: 'long.txt', maxChars: 200 })
+      assert.equal(cut.json.truncated, true)
+      assert.equal(cut.json.chars, 200)
+      assert.match(cut.json.warnings.join(' '), /cut at 200/)
+
+      const escape = await server.call('doc_to_markdown', { path: '../outside.txt' })
+      assert.equal(escape.isError, true, 'path traversal must fail')
+    }
+
+    // 3. doc_to_markdown: Office formats and PDF (built in memory, no fixture files).
+    {
+      const docx = makeZip([
+        {
+          name: 'word/document.xml',
+          deflate: true,
+          data:
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Report title</w:t></w:r></w:p>' +
+            '<w:p><w:r><w:t>First paragraph.</w:t></w:r></w:p>' +
+            '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Col A</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Col B</w:t></w:r></w:p></w:tc></w:tr>' +
+            '<w:tr><w:tc><w:p><w:r><w:t>1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>2</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+            '</w:body></w:document>',
+        },
+      ])
+      await writeFile(join(workspace, 'report.docx'), docx)
+      const doc = await callOk(server, 'doc_to_markdown', { path: 'report.docx' })
+      assert.equal(doc.json.format, 'docx')
+      assert.match(doc.json.markdown, /^# Report title/m)
+      assert.match(doc.json.markdown, /First paragraph\./)
+      assert.match(doc.json.markdown, /\| Col A \| Col B \|/)
+      assert.match(doc.json.markdown, /\| 1 \| 2 \|/)
+
+      const xlsx = makeZip([
+        {
+          name: 'xl/workbook.xml',
+          data: '<workbook><sheets><sheet name="Scores" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        },
+        {
+          name: 'xl/_rels/workbook.xml.rels',
+          data: '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+        },
+        {
+          name: 'xl/sharedStrings.xml',
+          data: '<sst><si><t>Name</t></si><si><t>Score</t></si><si><t>Alice</t></si></sst>',
+        },
+        {
+          name: 'xl/worksheets/sheet1.xml',
+          deflate: true,
+          data:
+            '<worksheet><sheetData>' +
+            '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>' +
+            '<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>10</v></c></row>' +
+            '</sheetData></worksheet>',
+        },
+      ])
+      await writeFile(join(workspace, 'scores.xlsx'), xlsx)
+      const sheet = await callOk(server, 'doc_to_markdown', { path: 'scores.xlsx' })
+      assert.equal(sheet.json.format, 'xlsx')
+      assert.match(sheet.json.markdown, /## Scores/)
+      assert.match(sheet.json.markdown, /\| Name \| Score \|/)
+      assert.match(sheet.json.markdown, /\| Alice \| 10 \|/)
+
+      const pptx = makeZip([
+        {
+          name: 'ppt/slides/slide1.xml',
+          data: '<p:sld><p:cSld><a:p><a:r><a:t>Deck title</a:t></a:r></a:p><a:p><a:r><a:t>Point one</a:t></a:r></a:p></p:cSld></p:sld>',
+        },
+      ])
+      await writeFile(join(workspace, 'deck.pptx'), pptx)
+      const slides = await callOk(server, 'doc_to_markdown', { path: 'deck.pptx' })
+      assert.equal(slides.json.format, 'pptx')
+      assert.match(slides.json.markdown, /## Slide 1/)
+      assert.match(slides.json.markdown, /Deck title/)
+      assert.match(slides.json.markdown, /Point one/)
+
+      const pdfText = '%PDF-1.4\n1 0 obj << /Length 58 >>\nstream\nBT /F1 12 Tf 72 720 Td (Quarterly report) Tj ET\nendstream\nendobj\n%%EOF\n'
+      await writeFile(join(workspace, 'brief.pdf'), pdfText, 'latin1')
+      const pdf = await callOk(server, 'doc_to_markdown', { path: 'brief.pdf' })
+      assert.equal(pdf.json.format, 'pdf')
+      assert.match(pdf.json.markdown, /Quarterly report/)
+    }
+
+    // 4. archive_read: zip listing/extract, base64, tar.gz, gz, errors and path safety.
+    {
+      const binary = Buffer.from([0, 1, 2, 3, 255, 0, 42])
+      const zip = makeZip([
+        { name: 'notes/readme.txt', data: 'hello archive', deflate: true },
+        { name: 'bin/data.bin', data: binary },
+        { name: 'big.txt', data: 'a'.repeat(50) },
+      ])
+      await writeFile(join(workspace, 'bundle.zip'), zip)
+      const listed = await callOk(server, 'archive_read', { path: 'bundle.zip' })
+      assert.equal(listed.json.format, 'zip')
+      assert.equal(listed.json.count, 3)
+      assert.equal(listed.json.entry, null)
+      assert.equal(listed.json.content, null)
+      assert.ok(listed.json.entries.some((entry: { name: string; size: number }) => entry.name === 'notes/readme.txt' && entry.size === 13))
+
+      const textEntry = await callOk(server, 'archive_read', { path: 'bundle.zip', entry: 'notes/readme.txt' })
+      assert.equal(textEntry.json.encoding, 'utf8')
+      assert.equal(textEntry.json.content, 'hello archive')
+      assert.equal(textEntry.json.bytes, 13)
+      assert.equal(textEntry.json.entry.name, 'notes/readme.txt')
+
+      const binEntry = await callOk(server, 'archive_read', { path: 'bundle.zip', entry: 'bin/data.bin' })
+      assert.equal(binEntry.json.encoding, 'base64')
+      assert.deepEqual(Buffer.from(binEntry.json.content, 'base64'), binary)
+
+      const cutEntry = await callOk(server, 'archive_read', { path: 'bundle.zip', entry: 'big.txt', maxBytes: 10 })
+      assert.equal(cutEntry.json.bytes, 10)
+      assert.equal(cutEntry.json.content, 'aaaaaaaaaa')
+      assert.match(cutEntry.json.warnings.join(' '), /cut at 10 bytes/)
+
+      const missingEntry = await server.call('archive_read', { path: 'bundle.zip', entry: 'absent.txt' })
+      assert.equal(missingEntry.isError, true)
+      assert.match(missingEntry.text, /was not found/)
+
+      const tar = makeTar([
+        { name: 'logs/app.log', data: 'line one\nline two\n' },
+        { name: 'dir/', data: '' },
+      ])
+      await writeFile(join(workspace, 'logs.tar.gz'), gzipSync(tar))
+      const tarListed = await callOk(server, 'archive_read', { path: 'logs.tar.gz' })
+      assert.equal(tarListed.json.format, 'tar.gz')
+      assert.equal(tarListed.json.count, 2)
+      const tarEntry = await callOk(server, 'archive_read', { path: 'logs.tar.gz', entry: 'logs/app.log' })
+      assert.equal(tarEntry.json.content, 'line one\nline two\n')
+
+      await writeFile(join(workspace, 'plain.tar'), makeTar([{ name: 'a.txt', data: 'tar text' }]))
+      const plainTar = await callOk(server, 'archive_read', { path: 'plain.tar', entry: 'a.txt' })
+      assert.equal(plainTar.json.format, 'tar')
+      assert.equal(plainTar.json.content, 'tar text')
+
+      await writeFile(join(workspace, 'report.txt.gz'), gzipSync(Buffer.from('gzip content')))
+      const gzListed = await callOk(server, 'archive_read', { path: 'report.txt.gz' })
+      assert.equal(gzListed.json.format, 'gz')
+      assert.equal(gzListed.json.count, 1)
+      assert.equal(gzListed.json.entries[0].name, 'report.txt')
+      const gzEntry = await callOk(server, 'archive_read', { path: 'report.txt.gz', entry: 'report.txt' })
+      assert.equal(gzEntry.json.content, 'gzip content')
+      assert.equal(gzEntry.json.encoding, 'utf8')
+
+      await writeFile(join(workspace, 'not-an-archive.dat'), 'plain text')
+      const badFormat = await server.call('archive_read', { path: 'not-an-archive.dat' })
+      assert.equal(badFormat.isError, true)
+      assert.match(badFormat.text, /Unsupported archive/)
+
+      const escape = await server.call('archive_read', { path: '../outside.zip' })
+      assert.equal(escape.isError, true, 'path traversal must fail')
+    }
+
+    console.log('PASS capability gaps: time_convert, doc_to_markdown, archive_read')
+  } finally {
+    await server.close()
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})
