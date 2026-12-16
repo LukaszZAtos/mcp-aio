@@ -13,6 +13,11 @@ const loaders: Record<string, () => Promise<LazyCopy>> = {
 
 const cache = new Map<string, Promise<LazyCopy>>()
 
+/*
+  Loads one language chunk of copy on demand. Below-the-fold sections share it
+  through useLazyCopy; CatalogSearchPanel calls loadLazyCopy directly so its
+  group descriptions come from the same shared request.
+*/
 export function loadLazyCopy(lang: string) {
   let pending = cache.get(lang)
   if (!pending) {
@@ -23,8 +28,8 @@ export function loadLazyCopy(lang: string) {
 }
 
 /*
-  Below-the-fold sections share one language chunk of copy. The first section
-  to scroll into view requests it, and every later section reuses the promise.
+  The first section to scroll into view requests the chunk, and every later
+  section reuses the promise.
 */
 export function useLazyCopy() {
   const { lang } = useI18n()
