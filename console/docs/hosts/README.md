@@ -106,9 +106,14 @@ Expect three tool names in `result.tools`. The response headers include
 
 The `/mcp` Streamable HTTP endpoint is checked against MCP 2026-07-28 and the
 legacy 2025-11-25 fallback in `console/tests/transport-conformance.test.ts`.
-The requirement table, the two fixes (Origin validation, live SSE forwarding)
-and the deliberate omissions (sessions, GET stream, resumability, cancellation
-notification correlation) are in [../transport-conformance.md](../transport-conformance.md).
+Origin validation and live SSE forwarding hold in both eras. A legacy client
+that runs `initialize` gets an in-memory session (`Mcp-Session-Id`) with real
+`notifications/cancelled` cancellation, a standalone `GET` SSE stream and
+`Last-Event-ID` resumption from a bounded, expiring buffer. Modern 2026-07-28
+stays stateless (`GET`/`DELETE` are `405`). Sessions, the request table and
+the event buffer are process-local with hard caps; another replica answers
+`404`/`400` and the client re-initializes. The requirement table, limits and
+what stays open are in [../transport-conformance.md](../transport-conformance.md).
 
 ## Sources
 

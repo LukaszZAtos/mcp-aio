@@ -100,6 +100,8 @@ const MAX_PERSISTED_STATE_BYTES = 1_000_000
 const HARD_IDEMPOTENCY_RETENTION_MS = 24 * 60 * 60 * 1000
 
 export interface ResilientCallSpec {
+  /** Abort signal from the client (legacy notifications/cancelled or stream close). */
+  cancelSignal?: AbortSignal
   tool: string
   group?: string
   readOnlyHint: boolean
@@ -694,12 +696,28 @@ export class ResilienceService {
 
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         attempts = attempt
+        if (spec.cancelSignal?.aborted) {
+          await finishPending(lastResult ?? { content: [] }, false)
+          return {
+            result: failCode('CANCELLED', 'The tool call was cancelled by the client.', 'Stop working on the cancelled request.'),
+            meta,
+          }
+        }
         const remaining = deadline - Date.now()
         if (remaining <= 0) {
           await finishPending(lastResult ?? { content: [] }, false)
           return this.timeoutOutcome(spec, budgetMs, meta, attempts, retries, dependency)
         }
         const controller = new AbortController()
+        let cancelListener: (() => void) | null = null
+        if (spec.cancelSignal) {
+          if (spec.cancelSignal.aborted) {
+            controller.abort(spec.cancelSignal.reason)
+          } else {
+            cancelListener = () => controller.abort(spec.cancelSignal!.reason)
+            spec.cancelSignal.addEventListener('abort', cancelListener, { once: true })
+          }
+        }
         let timedOut = false
         let timer: ReturnType<typeof setTimeout> | null = null
         const timeoutPromise = new Promise<{ kind: 'timeout' }>((resolve) => {
@@ -721,6 +739,15 @@ export class ResilienceService {
           )
         const race = await Promise.race([invokePromise, timeoutPromise])
         if (timer) clearTimeout(timer)
+        if (cancelListener) spec.cancelSignal?.removeEventListener('abort', cancelListener)
+        if (spec.cancelSignal?.aborted) {
+          invokePromise.catch(() => undefined)
+          await finishPending(lastResult ?? { content: [] }, false)
+          return {
+            result: failCode('CANCELLED', 'The tool call was cancelled by the client.', 'Stop working on the cancelled request.'),
+            meta,
+          }
+        }
         if (race.kind === 'timeout' || timedOut || Date.now() >= deadline) {
           invokePromise.catch(() => undefined)
           await finishPending(lastResult ?? { content: [] }, false)

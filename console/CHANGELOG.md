@@ -92,6 +92,35 @@ details are in `console/docs/proof-agent-ux/startup.md`; the previous R9b report
 is kept in `startup-r9b.md` beside it. CI thresholds move to cold start
 3000 ms, RSS after start 450 MB, RSS after 100 calls 700 MB and p95 1000 ms.
 
+### Streamable HTTP legacy sessions: cancellation and SSE resumption
+
+The legacy 2025-era transport (`initialize` + `Mcp-Session-Id`) now creates an
+in-memory session instead of a per-request stateless server. `POST` responses
+carry server-generated SSE event ids and a priming event, `GET` with
+`Accept: text/event-stream` opens the standalone stream, and `GET` with
+`Last-Event-ID` replays only the missing events exactly once from a bounded
+buffer (defaults: 2000 events, 4 MiB, 5 min TTL; 5 s cleanup timer).
+
+`notifications/cancelled` is correlated by session and request id against a
+bounded in-flight table (1000 entries; entries are removed on response, cancel,
+session close and TTL). A match aborts the request controller and the SDK
+handler signal, closes that request's SSE stream and sends no JSON-RPC result,
+as 2025-11-25 requires; the slow-tool test stops a 5 s `web_fetch` in under
+1.5 s. Unknown ids are accepted with `202` and change nothing. `DELETE`
+terminates a live session, `404` is returned for a missing/expired server id,
+and sessions are bound to the caller token and profile.
+
+Sessions, the in-flight table and the SSE buffer are process-local: a resume or
+cancel on another replica gets a clean `400`/`404` and the client must
+initialize again. Defaults limit 100 sessions (LRU eviction) and 10 min idle
+TTL. Modern 2026-07-28 keeps `405` for GET/DELETE and ignores `Mcp-Session-Id`;
+legacy requests without a session keep the stateless fallback. Tests in
+`console/tests/transport-conformance.test.ts` (sections 5 and 8-10) cover real
+cancellation, unknown ids, exactly-once resume, expired buffer errors, and 250
+sessions against small caps with telemetry data in `GET /api/mcp/sessions`.
+Limits and remaining caveats are in `console/docs/transport-conformance.md`;
+version stays 0.1.71 (bumped upstream) and this entry sits under 0.1.71.
+
 ## 0.1.70 - 2026-12-16
 
 ### Skill promotion gate with run counts, confidence and cost (R10)

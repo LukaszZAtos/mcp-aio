@@ -3,9 +3,10 @@
  *
  * Current specification: MCP 2026-07-28 (stateless Streamable HTTP: POST only,
  * no sessions, no GET stream, no Last-Event-ID resumption, no ping).
- * Backwards compatibility: legacy 2025-era handshake (`initialize`) served by
- * the stateless fallback, which still honours the 2025-11-25 rules for
- * MCP-Protocol-Version, Accept, SSE responses and notifications.
+ * Backwards compatibility: legacy 2025-era handshake (`initialize`) creates an
+ * in-memory session (Mcp-Session-Id) with cancellable requests, an SSE event
+ * buffer for Last-Event-ID resumption and a standalone GET stream. Requests
+ * without a session keep the old stateless fallback.
  *
  * Sections match the checklist in docs/transport-conformance.md:
  *   1. Origin validation
@@ -15,12 +16,16 @@
  *   5. Session management: Mcp-Session-Id, GET and DELETE
  *   6. Initialization, ping and notifications/cancelled
  *   7. Real MCP SDK client end to end
+ *   8. Legacy cancellation really stops a slow tool
+ *   9. Legacy stream resumption delivers missing events exactly once
+ *   10. Legacy memory bounds, buffer expiry and hundreds of sessions
  *
  * Run from console/:
  *   npx tsx tests/transport-conformance.test.ts
  */
 import assert from 'node:assert/strict'
 import { mkdir, rm } from 'node:fs/promises'
+import { createServer as createLocalServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -29,6 +34,7 @@ import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '@modelcont
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -103,6 +109,7 @@ function testConfig(home: string): Config {
     authMaxFailures: 10,
     authLockMs: 5 * 60_000,
     mcpAllowedOrigins: ['https://allowed.example'],
+    ssrfAllowLocal: true,
   }
 }
 
@@ -147,6 +154,29 @@ function rpcPayload(contentType: string, text: string): Json | null {
   return JSON.parse(text) as Json
 }
 
+async function waitUntil(predicate: () => boolean, timeoutMs: number, label: string): Promise<number> {
+  const started = Date.now()
+  while (!predicate()) {
+    if (Date.now() - started > timeoutMs) throw new Error(`timed out waiting for ${label}`)
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  }
+  return Date.now() - started
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`timed out waiting for ${label}`)), timeoutMs)
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 async function main(): Promise<void> {
   const home = join('/tmp', `transport-conformance-${Date.now()}`)
   await mkdir(home, { recursive: true })
@@ -157,6 +187,34 @@ async function main(): Promise<void> {
   const address = server.address()
   if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
   const base = `http://127.0.0.1:${address.port}`
+
+  // Local slow upstream for the cancellation and resumption checks. The test
+  // config allows loopback targets (ssrfAllowLocal) only for this suite.
+  let onSlowRequest: (() => void) | null = null
+  let onSlowFinished: (() => void) | null = null
+  let slowAborts = 0
+  const slowServer = createLocalServer((req, res) => {
+    const parsed = new URL(req.url ?? '/', 'http://127.0.0.1')
+    const delay = Number(parsed.searchParams.get('ms') ?? '1000')
+    onSlowRequest?.()
+    onSlowRequest = null
+    res.writeHead(200, { 'Content-Type': 'text/plain' })
+    const timer = setTimeout(() => {
+      res.end('slow-ok')
+      onSlowFinished?.()
+      onSlowFinished = null
+    }, delay)
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        clearTimeout(timer)
+        slowAborts += 1
+      }
+    })
+  })
+  slowServer.listen(0, '127.0.0.1')
+  await new Promise<void>((done) => slowServer.once('listening', () => done()))
+  const slowPort = (slowServer.address() as { port: number }).port
+  const slowUrl = (ms: number): string => `http://127.0.0.1:${slowPort}/slow?ms=${ms}`
 
   try {
     const claim = await fetch(`${base}/api/auth/claim`, {
@@ -242,6 +300,27 @@ async function main(): Promise<void> {
       const text = await res.text()
       const contentType = res.headers.get('content-type') ?? ''
       return { res, status: res.status, headers: res.headers, text, contentType, payload: rpcPayload(contentType, text) }
+    }
+
+    const sessionHeaders = (sessionId: string): Record<string, string> => ({
+      'MCP-Protocol-Version': LEGACY_WITH_HEADER,
+      'Mcp-Session-Id': sessionId,
+    })
+
+    async function initLegacySession(profile: string): Promise<string> {
+      const initialized = await post(legacyInitialize(LEGACY_WITH_HEADER), { path: `/mcp?profile=${profile}` })
+      assert.equal(initialized.status, 200, `legacy initialize failed: ${initialized.text.slice(0, 200)}`)
+      const sid = initialized.headers.get('mcp-session-id')
+      assert.ok(sid && /^mcp_[a-f0-9]{32}$/.test(sid), 'legacy initialize must mint a server session id')
+      return sid!
+    }
+
+    async function legacyStats(origin = base, authToken = token): Promise<Json> {
+      const res = await fetch(`${origin}/api/mcp/sessions`, { headers: { Authorization: `Bearer ${authToken}` } })
+      assert.equal(res.status, 200, 'sessions telemetry endpoint must answer 200')
+      const body = (await res.json()) as { summary?: { legacyTransport?: Json } }
+      assert.ok(body.summary?.legacyTransport, 'sessions summary must include legacyTransport stats')
+      return body.summary!.legacyTransport as Json
     }
 
     // ---------------------------------------------------------------
@@ -484,13 +563,30 @@ async function main(): Promise<void> {
     await section('5. Session management (Mcp-Session-Id, GET, DELETE)', async () => {
       const initialized = await post(legacyInitialize(LEGACY_WITH_HEADER))
       assert.equal(initialized.status, 200)
-      assert.equal(initialized.headers.get('mcp-session-id'), null, 'stateless server does not mint a session id')
+      const sid = initialized.headers.get('mcp-session-id')
+      assert.ok(sid && /^mcp_[a-f0-9]{32}$/.test(sid), 'legacy initialize mints Mcp-Session-Id')
+      assert.equal(initialized.headers.get('x-mcp-session-id'), sid, 'telemetry label matches the session id')
 
-      const withSession = await post(legacyList, {
+      const withSession = await post(legacyList, { headers: sessionHeaders(sid!) })
+      assert.equal(withSession.status, 200, 'a request with the server-issued session id is served')
+      assert.equal(withSession.headers.get('mcp-session-id'), sid, 'the session id is echoed on later responses')
+      assert.equal(withSession.headers.get('x-mcp-session-id'), sid)
+      const sessionEvents = parseSse(withSession.text)
+      assert.ok(sessionEvents.every((event) => event.id !== null), 'session SSE events carry event ids')
+
+      const standalone = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'GET',
+        headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}`, ...sessionHeaders(sid!) },
+      })
+      assert.equal(standalone.status, 200, 'legacy session offers a standalone GET SSE stream')
+      assert.ok((standalone.headers.get('content-type') ?? '').includes('text/event-stream'))
+      await standalone.body?.cancel().catch(() => undefined)
+
+      const withUnknownClientId = await post(legacyList, {
         headers: { 'MCP-Protocol-Version': LEGACY_WITH_HEADER, 'Mcp-Session-Id': 'client-session-123' },
       })
-      assert.equal(withSession.status, 200, 'a client-supplied Mcp-Session-Id is ignored, not rejected')
-      assert.equal(withSession.headers.get('mcp-session-id'), null, 'the session id is not echoed in the standard header')
+      assert.equal(withUnknownClientId.status, 200, 'a client-chosen legacy session label is still ignored')
+      assert.equal(withUnknownClientId.headers.get('mcp-session-id'), null, 'the unsolicited label is not echoed')
 
       const invalidSession = await post(legacyList, {
         headers: { 'MCP-Protocol-Version': LEGACY_WITH_HEADER, 'Mcp-Session-Id': 'bad session id!' },
@@ -509,11 +605,22 @@ async function main(): Promise<void> {
       assert.equal(modernWithSession.status, 200, '2026-07-28: Mcp-Session-Id is ignored')
       assert.equal(modernWithSession.headers.get('mcp-session-id'), null, '2026-07-28: no session id is minted or echoed')
 
-      const legacyDelete = await raw('DELETE', {
+      const legacyDeleteUnknown = await raw('DELETE', {
         headers: { 'MCP-Protocol-Version': LEGACY_WITH_HEADER, 'Mcp-Session-Id': 'client-session-123' },
       })
-      assert.equal(legacyDelete.status, 405, 'DELETE: server does not offer session termination (405)')
-      assert.equal(legacyDelete.payload?.error?.code, -32000)
+      assert.equal(legacyDeleteUnknown.status, 405, 'DELETE with a client-chosen unknown label stays 405')
+      assert.equal(legacyDeleteUnknown.payload?.error?.code, -32000)
+
+      const deleteOwn = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}`, ...sessionHeaders(sid!) },
+      })
+      assert.equal(deleteOwn.status, 200, 'DELETE terminates a live legacy session')
+      await deleteOwn.text()
+      const stale = await post(legacyList, { headers: sessionHeaders(sid!) })
+      assert.equal(stale.status, 404, 'a server-minted session id after DELETE is 404')
+      assert.equal(stale.payload?.error?.code, -32001)
+
       const modernDelete = await raw('DELETE')
       assert.equal(modernDelete.status, 405, '2026-07-28: DELETE to the MCP endpoint is 405')
       assert.equal(modernDelete.headers.get('mcp-session-id'), null)
@@ -576,8 +683,386 @@ async function main(): Promise<void> {
       }
     })
 
+    // ---------------------------------------------------------------
+    // 8. Legacy cancellation really stops a slow tool
+    // ---------------------------------------------------------------
+    await section('8. Legacy cancellation stops a slow tool', async () => {
+      const sid = await initLegacySession('research')
+      let startedResolve!: () => void
+      const started = new Promise<void>((resolve) => {
+        startedResolve = resolve
+      })
+      onSlowRequest = () => startedResolve()
+      const abortsBefore = slowAborts
+      const callFetch = fetch(`${base}/mcp?profile=research`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          ...sessionHeaders(sid),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 501,
+          method: 'tools/call',
+          params: { name: 'web_fetch', arguments: { url: slowUrl(5000) } },
+        }),
+      })
+      await withTimeout(started, 3000, 'slow tool to start')
+      const cancelStartedAt = Date.now()
+      const cancelled = await fetch(`${base}/mcp?profile=research`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          ...sessionHeaders(sid),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          method: 'notifications/cancelled',
+          params: { requestId: 501, reason: 'conformance cancellation test' },
+        }),
+      })
+      const cancelledText = await cancelled.text()
+      assert.equal(cancelled.status, 202, 'notifications/cancelled is accepted with 202')
+      assert.equal(cancelledText, '', 'cancelled notification response has no body')
+      await waitUntil(() => slowAborts > abortsBefore, 1500, 'the slow upstream request to be aborted')
+      const abortLatencyMs = Date.now() - cancelStartedAt
+      assert.ok(abortLatencyMs < 1500, `cancellation must stop the 5 s tool quickly (took ${abortLatencyMs} ms)`)
+
+      const callResponse = await withTimeout(callFetch, 1500, 'the cancelled POST response stream to close')
+      assert.equal(callResponse.status, 200)
+      const callText = await withTimeout(callResponse.text(), 1500, 'the cancelled POST body to finish')
+      const callMessages = parseSse(callText)
+        .filter((event) => event.data && event.data.trim())
+        .map((event) => JSON.parse(event.data!) as Json)
+      assert.equal(
+        callMessages.some((message) => message.id === 501),
+        false,
+        'a cancelled request MUST NOT receive a JSON-RPC result (2025-11-25 Cancellation)',
+      )
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      const afterCancel = await legacyStats()
+      assert.equal(afterCancel.inFlight, 0, 'the in-flight table is cleaned after cancellation')
+
+      const unknownCancel = await post(
+        {
+          jsonrpc: '2.0',
+          method: 'notifications/cancelled',
+          params: { requestId: 987654, reason: 'unknown request id' },
+        },
+        { path: '/mcp?profile=research', headers: sessionHeaders(sid) },
+      )
+      assert.equal(unknownCancel.status, 202, 'cancelling an unknown id is accepted with 202')
+      assert.equal(unknownCancel.text, '', 'unknown cancellation has no body')
+      const ping = await post(
+        { jsonrpc: '2.0', id: 21, method: 'ping', params: {} },
+        { path: '/mcp?profile=research', headers: sessionHeaders(sid) },
+      )
+      assert.equal(ping.status, 200, 'the session still works after an unknown cancellation')
+      assert.deepEqual(ping.payload?.result, {}, 'ping still returns an empty object')
+    })
+
+    // ---------------------------------------------------------------
+    // 9. Legacy stream resumption delivers missing events exactly once
+    // ---------------------------------------------------------------
+    await section('9. Legacy stream resumption (Last-Event-ID)', async () => {
+      const sid = await initLegacySession('research')
+      let finishedResolve!: () => void
+      const finished = new Promise<void>((resolve) => {
+        finishedResolve = resolve
+      })
+      onSlowFinished = () => finishedResolve()
+      const clientAbort = new AbortController()
+      const slowCall = await fetch(`${base}/mcp?profile=research`, {
+        method: 'POST',
+        signal: clientAbort.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          ...sessionHeaders(sid),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 601,
+          method: 'tools/call',
+          params: { name: 'web_fetch', arguments: { url: slowUrl(500) } },
+        }),
+      })
+      assert.equal(slowCall.status, 200)
+      const reader = slowCall.body!.getReader()
+      const decoder = new TextDecoder()
+      let seen = ''
+      let primingId: string | null = null
+      while (primingId === null) {
+        const { done, value } = await reader.read()
+        if (done) break
+        seen += decoder.decode(value, { stream: true })
+        const match = seen.match(/^id:\s*(\S+)/m)
+        if (match) primingId = match[1]!
+      }
+      assert.ok(primingId, 'session SSE response starts with a priming event carrying an event id')
+      clientAbort.abort()
+      await reader.cancel().catch(() => undefined)
+      await withTimeout(finished, 3000, 'the slow tool to finish in the background')
+      await new Promise((resolve) => setTimeout(resolve, 80))
+
+      const resume = await fetch(`${base}/mcp?profile=research`, {
+        method: 'GET',
+        headers: {
+          Accept: 'text/event-stream',
+          Authorization: `Bearer ${token}`,
+          ...sessionHeaders(sid),
+          'Last-Event-ID': primingId!,
+        },
+      })
+      assert.equal(resume.status, 200, 'resuming with Last-Event-ID answers 200 SSE')
+      const resumeText = await withTimeout(resume.text(), 3000, 'the replay stream to finish')
+      const resumedEvents = parseSse(resumeText).filter((event) => event.data && event.data.trim())
+      const resumedMessages = resumedEvents.map((event) => JSON.parse(event.data!) as Json)
+      const matching = resumedMessages.filter((message) => message.id === 601)
+      assert.equal(matching.length, 1, 'the missing result is delivered exactly once')
+      assert.ok(matching[0].result || matching[0].error, 'the replayed message is the tool result')
+      assert.ok(
+        resumedEvents.every((event) => event.id !== null && event.id !== primingId),
+        'replayed events carry their own ids and do not repeat the priming event',
+      )
+      const lastResultEventId = resumedEvents[resumedEvents.length - 1]!.id!
+
+      const afterResult = await fetch(`${base}/mcp?profile=research`, {
+        method: 'GET',
+        headers: {
+          Accept: 'text/event-stream',
+          Authorization: `Bearer ${token}`,
+          ...sessionHeaders(sid),
+          'Last-Event-ID': lastResultEventId,
+        },
+      })
+      assert.equal(afterResult.status, 200)
+      const afterEvents = parseSse(await withTimeout(afterResult.text(), 2000, 'the second replay to finish')).filter(
+        (event) => event.data && event.data.trim(),
+      )
+      assert.equal(afterEvents.length, 0, 'resuming after the last event replays nothing twice')
+
+      const unknownResume = await fetch(`${base}/mcp?profile=research`, {
+        method: 'GET',
+        headers: {
+          Accept: 'text/event-stream',
+          Authorization: `Bearer ${token}`,
+          ...sessionHeaders(sid),
+          'Last-Event-ID': 'mcp_unknown_event',
+        },
+      })
+      assert.equal(unknownResume.status, 400, 'an unknown Last-Event-ID gives a clean 400')
+      const unknownBody = (await unknownResume.json()) as Json
+      assert.equal(unknownBody.jsonrpc, '2.0')
+      assert.equal(unknownBody.error?.code, -32000)
+    })
+
+    // ---------------------------------------------------------------
+    // 10. Legacy memory bounds, buffer expiry and hundreds of sessions
+    // ---------------------------------------------------------------
+    await section('10. Legacy memory bounds, buffer expiry and hundreds of sessions', async () => {
+      const startAuxApp = async (
+        tag: string,
+        mcpLegacy: Partial<LegacyMcpLimits>,
+      ): Promise<{ base: string; token: string; close: () => Promise<void> }> => {
+        const auxHome = join('/tmp', `transport-conformance-${tag}-${Date.now()}`)
+        await mkdir(auxHome, { recursive: true })
+        const { createMcpAioApp: createAuxApp } = await import('../server.js')
+        const aux = await createAuxApp(testConfig(auxHome), { disableScheduler: true, mcpLegacy })
+        const auxServer = aux.app.listen(0, '127.0.0.1')
+        await new Promise<void>((done) => auxServer.once('listening', () => done()))
+        const addr = auxServer.address()
+        if (!addr || typeof addr !== 'object') throw new Error('aux app did not bind a port')
+        const auxBase = `http://127.0.0.1:${addr.port}`
+        const auxClaim = await fetch(`${auxBase}/api/auth/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'transport-conformance-password' }),
+        })
+        assert.equal(auxClaim.status, 201, `${tag}: auth claim must succeed`)
+        const { sessionToken: auxSession } = (await auxClaim.json()) as { sessionToken: string }
+        const auxMint = await fetch(`${auxBase}/api/tokens`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auxSession}` },
+          body: JSON.stringify({
+            label: `transport-${tag}`,
+            role: 'admin',
+            scopes: ['mcp:call', 'mcp:write', 'admin', 'traces:read'],
+          }),
+        })
+        const auxMintBody = (await auxMint.json()) as { token?: string; error?: string }
+        assert.ok(auxMintBody.token, `${tag}: token mint failed: ${auxMintBody.error ?? auxMint.status}`)
+        return {
+          base: auxBase,
+          token: auxMintBody.token!,
+          close: async () => {
+            await aux.stopBackground()
+            auxServer.closeAllConnections?.()
+            await new Promise<void>((done) => auxServer.close(() => done()))
+            await rm(auxHome, { recursive: true, force: true })
+          },
+        }
+      }
+
+      const memoryApp = await startAuxApp('memory', {
+        sessionTtlMs: 60_000,
+        maxSessions: 8,
+        eventTtlMs: 60_000,
+        maxEvents: 40,
+        maxEventBytes: 64 * 1024,
+        maxInFlight: 16,
+      })
+      try {
+        const totalSessions = 250
+        let firstSid = ''
+        let lastSid = ''
+        for (let index = 0; index < totalSessions; index += 1) {
+          const init = await fetch(`${memoryApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${memoryApp.token}`,
+            },
+            body: JSON.stringify(legacyInitialize(LEGACY_WITH_HEADER)),
+          })
+          assert.equal(init.status, 200, `session ${index} initialize failed`)
+          const sid = init.headers.get('mcp-session-id')
+          assert.ok(sid, `session ${index} did not mint an id`)
+          if (index === 0) firstSid = sid!
+          lastSid = sid!
+          await init.text()
+        }
+        // Push the shared event buffer past maxEvents (40) on the live session.
+        for (let index = 0; index < 30; index += 1) {
+          const ping = await fetch(`${memoryApp.base}/mcp?profile=gateway`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              Authorization: `Bearer ${memoryApp.token}`,
+              ...sessionHeaders(lastSid),
+            },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 700 + index, method: 'ping', params: {} }),
+          })
+          assert.equal(ping.status, 200)
+          await ping.text()
+        }
+        const stats = await legacyStats(memoryApp.base, memoryApp.token)
+        assert.equal(stats.sessions, 8, 'the session table stops at maxSessions after 250 sessions')
+        assert.ok(stats.events <= 40, `the event buffer stops at maxEvents (got ${stats.events})`)
+        assert.equal(stats.events, 40, 'the event buffer reached and kept its 40-event cap')
+        assert.ok(
+          stats.eventBytes <= 64 * 1024,
+          `the event buffer stays within maxEventBytes (got ${stats.eventBytes})`,
+        )
+        assert.equal(stats.inFlight, 0, 'no in-flight entries remain after all responses completed')
+        assert.equal(stats.maxSessions, 8)
+        assert.equal(stats.maxEvents, 40)
+        assert.equal(stats.maxInFlight, 16)
+        const sessionsRes = await fetch(`${memoryApp.base}/api/mcp/sessions`, {
+          headers: { Authorization: `Bearer ${memoryApp.token}` },
+        })
+        const sessionsBody = (await sessionsRes.json()) as { summary: { totalSessions: number } }
+        assert.ok(
+          sessionsBody.summary.totalSessions <= 200,
+          `telemetry sessions map stays capped at 200 (got ${sessionsBody.summary.totalSessions})`,
+        )
+        const evicted = await fetch(`${memoryApp.base}/mcp?profile=gateway`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${memoryApp.token}`,
+            ...sessionHeaders(firstSid),
+          },
+          body: JSON.stringify(legacyList),
+        })
+        assert.equal(evicted.status, 404, 'an evicted session id answers 404 immediately')
+        await evicted.text()
+      } finally {
+        await memoryApp.close()
+      }
+
+      const expiryApp = await startAuxApp('expiry', {
+        sessionTtlMs: 60_000,
+        maxSessions: 8,
+        eventTtlMs: 120,
+        maxEvents: 100,
+        maxEventBytes: 64 * 1024,
+        maxInFlight: 16,
+      })
+      try {
+        const init = await fetch(`${expiryApp.base}/mcp?profile=gateway`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${expiryApp.token}`,
+          },
+          body: JSON.stringify(legacyInitialize(LEGACY_WITH_HEADER)),
+        })
+        assert.equal(init.status, 200)
+        const sid = init.headers.get('mcp-session-id')
+        assert.ok(sid)
+        await init.text()
+        const ping = await fetch(`${expiryApp.base}/mcp?profile=gateway`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${expiryApp.token}`,
+            ...sessionHeaders(sid!),
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 71, method: 'ping', params: {} }),
+        })
+        assert.equal(ping.status, 200)
+        const pingEvents = parseSse(await ping.text())
+        const lastEvent = pingEvents.filter((event) => event.id !== null).at(-1)
+        assert.ok(lastEvent?.id, 'session ping response carries event ids')
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        const expired = await fetch(`${expiryApp.base}/mcp?profile=gateway`, {
+          method: 'GET',
+          headers: {
+            Accept: 'text/event-stream',
+            Authorization: `Bearer ${expiryApp.token}`,
+            ...sessionHeaders(sid!),
+            'Last-Event-ID': lastEvent!.id!,
+          },
+        })
+        assert.equal(expired.status, 400, 'an expired event buffer answers a clean 400')
+        const expiredBody = (await expired.json()) as Json
+        assert.equal(expiredBody.jsonrpc, '2.0')
+        assert.equal(expiredBody.error?.code, -32000)
+        assert.match(String(expiredBody.error?.message ?? ''), /expired|unknown/i)
+        const alive = await fetch(`${expiryApp.base}/mcp?profile=gateway`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${expiryApp.token}`,
+            ...sessionHeaders(sid!),
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 72, method: 'ping', params: {} }),
+        })
+        assert.equal(alive.status, 200, 'the session stays usable after an expired replay buffer error')
+        const aliveText = await alive.text()
+        const alivePayload = rpcPayload(alive.headers.get('content-type') ?? '', aliveText)
+        assert.deepEqual(alivePayload?.result, {})
+      } finally {
+        await expiryApp.close()
+      }
+    })
+
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')
   } finally {
+    slowServer.closeAllConnections?.()
+    await new Promise<void>((done) => slowServer.close(() => done()))
     await stopBackground()
     server.closeAllConnections?.()
     await new Promise<void>((done) => server.close(() => done()))

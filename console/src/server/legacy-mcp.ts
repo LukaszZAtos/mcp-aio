@@ -1,0 +1,174 @@
+import { randomBytes } from 'node:crypto'
+import type { EventStore, EventId, JSONRPCMessage, StreamId } from '@modelcontextprotocol/server'
+
+/**
+ * In-memory state for the legacy 2025-era Streamable HTTP sessions.
+ *
+ * Everything here lives in the process memory. It is not shared between
+ * replicas: a resume or cancel request that lands on another replica gets the
+ * same clean error as an expired buffer.
+ */
+export interface LegacyMcpLimits {
+  /** Idle session lifetime before the session and its stream buffer are dropped. */
+  sessionTtlMs: number
+  /** Hard cap on live legacy sessions; the least recently used one is evicted. */
+  maxSessions: number
+  /** Time a stored SSE event can be replayed with Last-Event-ID. */
+  eventTtlMs: number
+  /** Hard cap on stored SSE events across all legacy sessions. */
+  maxEvents: number
+  /** Hard cap on stored SSE event payload bytes across all legacy sessions. */
+  maxEventBytes: number
+  /** Hard cap on tracked in-flight legacy requests (cancellation table). */
+  maxInFlight: number
+}
+
+export const DEFAULT_LEGACY_MCP_LIMITS: LegacyMcpLimits = {
+  sessionTtlMs: 10 * 60_000,
+  maxSessions: 100,
+  eventTtlMs: 5 * 60_000,
+  maxEvents: 2_000,
+  maxEventBytes: 4 * 1024 * 1024,
+  maxInFlight: 1_000,
+}
+
+interface StoredEvent {
+  id: EventId
+  seq: number
+  sessionId: string
+  streamId: StreamId
+  message: JSONRPCMessage
+  bytes: number
+  createdAt: number
+}
+
+export interface LegacyEventBufferStats {
+  events: number
+  eventBytes: number
+  maxEvents: number
+  maxEventBytes: number
+  eventTtlMs: number
+}
+
+/**
+ * Bounded, expiring in-memory event store for SSE resumption.
+ * Events are kept in insertion order (increasing seq), so pruning always drops
+ * the oldest record first; no timer is required for correctness because every
+ * read and write prunes first.
+ */
+export class LegacyEventBuffer {
+  private readonly events = new Map<EventId, StoredEvent>()
+  private eventBytes = 0
+  private seq = 0
+
+  constructor(private readonly limits: LegacyMcpLimits) {}
+
+  private pruneAt(now: number): void {
+    for (const [id, event] of this.events) {
+      if (now - event.createdAt <= this.limits.eventTtlMs) break
+      this.events.delete(id)
+      this.eventBytes -= event.bytes
+    }
+    while (
+      this.events.size > this.limits.maxEvents ||
+      this.eventBytes > this.limits.maxEventBytes
+    ) {
+      const oldest = this.events.keys().next().value
+      if (oldest === undefined) break
+      const event = this.events.get(oldest)
+      this.events.delete(oldest)
+      if (event) this.eventBytes -= event.bytes
+    }
+  }
+
+  prune(now = Date.now()): void {
+    this.pruneAt(now)
+  }
+
+  store(sessionId: string, streamId: StreamId, message: JSONRPCMessage): EventId {
+    const now = Date.now()
+    this.pruneAt(now)
+    this.seq += 1
+    const id = `mcp_${this.seq.toString(36)}_${randomBytes(4).toString('hex')}`
+    let serialized = ''
+    try {
+      serialized = JSON.stringify(message) ?? ''
+    } catch {
+      serialized = ''
+    }
+    const bytes = Buffer.byteLength(serialized, 'utf8') + 96
+    // A single oversized event is not kept (the id is still emitted so the
+    // stream stays well-formed); a resume after it fails with a clean 400.
+    if (bytes > this.limits.maxEventBytes) return id
+    this.events.set(id, { id, seq: this.seq, sessionId, streamId, message, bytes, createdAt: now })
+    this.eventBytes += bytes
+    this.pruneAt(now)
+    return id
+  }
+
+  hasEvent(sessionId: string, eventId: EventId): boolean {
+    this.pruneAt(Date.now())
+    const event = this.events.get(eventId)
+    return event !== undefined && event.sessionId === sessionId
+  }
+
+  getStreamId(sessionId: string, eventId: EventId): StreamId | undefined {
+    this.pruneAt(Date.now())
+    const event = this.events.get(eventId)
+    return event && event.sessionId === sessionId ? event.streamId : undefined
+  }
+
+  eventsAfter(sessionId: string, lastEventId: EventId): { streamId: StreamId; events: StoredEvent[] } | null {
+    this.pruneAt(Date.now())
+    const last = this.events.get(lastEventId)
+    if (!last || last.sessionId !== sessionId) return null
+    const events: StoredEvent[] = []
+    for (const event of this.events.values()) {
+      if (event.sessionId === sessionId && event.streamId === last.streamId && event.seq > last.seq) {
+        events.push(event)
+      }
+    }
+    return { streamId: last.streamId, events }
+  }
+
+  removeSession(sessionId: string): void {
+    for (const [id, event] of this.events) {
+      if (event.sessionId === sessionId) {
+        this.events.delete(id)
+        this.eventBytes -= event.bytes
+      }
+    }
+  }
+
+  clear(): void {
+    this.events.clear()
+    this.eventBytes = 0
+  }
+
+  stats(): LegacyEventBufferStats {
+    this.pruneAt(Date.now())
+    return {
+      events: this.events.size,
+      eventBytes: this.eventBytes,
+      maxEvents: this.limits.maxEvents,
+      maxEventBytes: this.limits.maxEventBytes,
+      eventTtlMs: this.limits.eventTtlMs,
+    }
+  }
+
+  /** Per-session EventStore view handed to the SDK HTTP transport. */
+  view(sessionId: string): EventStore {
+    return {
+      storeEvent: async (streamId, message) => this.store(sessionId, streamId, message),
+      getStreamIdForEventId: async (eventId) => this.getStreamId(sessionId, eventId),
+      replayEventsAfter: async (lastEventId, { send }) => {
+        const replay = this.eventsAfter(sessionId, lastEventId)
+        if (!replay) throw new Error('Event buffer expired or unknown Last-Event-ID')
+        for (const event of replay.events) {
+          await send(event.id, event.message)
+        }
+        return replay.streamId
+      },
+    }
+  }
+}

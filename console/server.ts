@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
@@ -6,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { Client } from '@modelcontextprotocol/client'
-import { createMcpHandler, InMemoryTransport } from '@modelcontextprotocol/server'
+import { createMcpHandler, InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 
@@ -26,6 +27,11 @@ import {
   readProductVersion,
 } from './src/server/well-known.js'
 import { OAuthService, type OAuthResult, type OAuthSession } from './src/server/oauth.js'
+import {
+  DEFAULT_LEGACY_MCP_LIMITS,
+  LegacyEventBuffer,
+  type LegacyMcpLimits,
+} from './src/server/legacy-mcp.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
 import { engineInfo } from './agent-env-mcp-server/src/lib/docker.js'
 import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomic } from './agent-env-mcp-server/src/lib/fsx.js'
@@ -161,6 +167,39 @@ interface AuthenticatedCaller {
   defaultSessionId?: string | null
 }
 
+interface McpExchangeState {
+  scopeChallengeHeader: string | null
+  approvalTriggered: boolean
+}
+
+// Per-HTTP-exchange state read by callbacks installed once on a legacy session
+// server. AsyncLocalStorage keeps concurrent requests on one session apart.
+const mcpExchangeStorage = new AsyncLocalStorage<McpExchangeState>()
+
+interface LegacyMcpSession {
+  id: string
+  ownerKey: string
+  profileId: string
+  agent: string
+  clampedByToken: boolean
+  registeredToolsCount: number
+  estimatedSchemaTokens: number
+  transport: WebStandardStreamableHTTPServerTransport
+  server: { close: () => Promise<void>; connect: (transport: WebStandardStreamableHTTPServerTransport) => Promise<void> }
+  eventView: ReturnType<LegacyEventBuffer['view']>
+  createdAt: number
+  lastSeenAt: number
+}
+
+interface LegacyInFlightEntry {
+  key: string
+  sessionId: string
+  requestId: string | number
+  method: string
+  controller: AbortController
+  startedAt: number
+}
+
 interface ExternalMcpSessionSummary {
   sessionId: string
   agent: string
@@ -235,7 +274,12 @@ function contentTypeFor(file: string): string {
 
 export async function createMcpAioApp(
   customConfig?: Config,
-  options?: { allowLocalBridge?: boolean; allowLocalInference?: boolean; disableScheduler?: boolean },
+  options?: {
+    allowLocalBridge?: boolean
+    allowLocalInference?: boolean
+    disableScheduler?: boolean
+    mcpLegacy?: Partial<LegacyMcpLimits>
+  },
 ) {
   const stores: UnifiedStores = await createUnifiedStores(customConfig, {
     allowLocalBridge: options?.allowLocalBridge,
@@ -348,6 +392,86 @@ export async function createMcpAioApp(
     authFailures.delete(`${req.ip ?? 'unknown'}:${req.path}`)
   }
   const externalMcpSessions = new Map<string, ExternalMcpSessionSummary>()
+
+  // Legacy 2025-era sessions live only in this process. Sessions, their SSE
+  // replay buffer and the in-flight request table all have hard caps and idle
+  // expiry so hundreds of clients cannot grow memory without bound. A resume
+  // or cancel that reaches another replica gets a clean error (no event / no
+  // session there), as documented in docs/transport-conformance.md.
+  const legacyLimits: LegacyMcpLimits = {
+    sessionTtlMs: Math.max(50, options?.mcpLegacy?.sessionTtlMs ?? DEFAULT_LEGACY_MCP_LIMITS.sessionTtlMs),
+    maxSessions: Math.max(1, options?.mcpLegacy?.maxSessions ?? DEFAULT_LEGACY_MCP_LIMITS.maxSessions),
+    eventTtlMs: Math.max(20, options?.mcpLegacy?.eventTtlMs ?? DEFAULT_LEGACY_MCP_LIMITS.eventTtlMs),
+    maxEvents: Math.max(1, options?.mcpLegacy?.maxEvents ?? DEFAULT_LEGACY_MCP_LIMITS.maxEvents),
+    maxEventBytes: Math.max(256, options?.mcpLegacy?.maxEventBytes ?? DEFAULT_LEGACY_MCP_LIMITS.maxEventBytes),
+    maxInFlight: Math.max(1, options?.mcpLegacy?.maxInFlight ?? DEFAULT_LEGACY_MCP_LIMITS.maxInFlight),
+  }
+  const legacyEventBuffer = new LegacyEventBuffer(legacyLimits)
+  const legacySessions = new Map<string, LegacyMcpSession>()
+  const legacyInFlight = new Map<string, LegacyInFlightEntry>()
+  const legacyInFlightKey = (sessionId: string, requestId: unknown): string =>
+    `${sessionId}\u0000${typeof requestId}:${String(requestId)}`
+
+  const closeLegacySession = (sessionId: string): void => {
+    const session = legacySessions.get(sessionId)
+    if (!session) return
+    legacySessions.delete(sessionId)
+    for (const [key, entry] of legacyInFlight) {
+      if (entry.sessionId === sessionId) {
+        legacyInFlight.delete(key)
+        try {
+          entry.controller.abort(new Error('legacy MCP session closed'))
+        } catch {
+          // ignore abort errors
+        }
+      }
+    }
+    legacyEventBuffer.removeSession(sessionId)
+    Promise.resolve(session.transport.close()).catch(() => undefined)
+    Promise.resolve(session.server.close()).catch(() => undefined)
+  }
+
+  const pruneLegacySessions = (now = Date.now()): void => {
+    legacyEventBuffer.prune(now)
+    for (const [sessionId, session] of legacySessions) {
+      if (now - session.lastSeenAt > legacyLimits.sessionTtlMs) closeLegacySession(sessionId)
+    }
+    for (const [key, entry] of legacyInFlight) {
+      if (now - entry.startedAt > legacyLimits.sessionTtlMs) {
+        legacyInFlight.delete(key)
+        try {
+          entry.controller.abort(new Error('legacy MCP request tracking expired'))
+        } catch {
+          // ignore abort errors
+        }
+      }
+    }
+  }
+
+  const legacyMcpCleanupTimer = setInterval(() => pruneLegacySessions(), 5_000)
+  legacyMcpCleanupTimer.unref?.()
+
+  const trackLegacyInFlight = (sessionId: string, requestId: string | number, method: string): AbortController => {
+    if (legacyInFlight.size >= legacyLimits.maxInFlight) {
+      pruneLegacySessions()
+    }
+    while (legacyInFlight.size >= legacyLimits.maxInFlight) {
+      const oldestKey = legacyInFlight.keys().next().value
+      if (oldestKey === undefined) break
+      legacyInFlight.delete(oldestKey)
+    }
+    const controller = new AbortController()
+    const key = legacyInFlightKey(sessionId, requestId)
+    legacyInFlight.set(key, {
+      key,
+      sessionId,
+      requestId,
+      method,
+      controller,
+      startedAt: Date.now(),
+    })
+    return controller
+  }
 
   // R5 part 2: progressive authorization. A token whose scopes carry no write
   // capability starts with read access only. The first privileged (write) tool
@@ -1034,6 +1158,7 @@ export async function createMcpAioApp(
   })
 
   app.all('/mcp', async (req, res) => {
+    let cleanupLegacyInFlight = (): void => undefined
     try {
       const rawOrigin = req.headers.origin
       if (rawOrigin !== undefined) {
@@ -1084,14 +1209,63 @@ export async function createMcpAioApp(
 
       const rawProfile = firstString(req.query.profile) ?? firstString(req.headers['x-mcp-profile'])
       const rawGroups = firstString(req.query.groups) ?? firstString(req.headers['x-mcp-groups'])
+      const rawAgent = firstString(req.query.agent) ?? firstString(req.headers['x-mcp-agent'])
+      // Roadmap P7: the per-request log level comes in `_meta` and the SDK
+      // lifts the `io.modelcontextprotocol/*` keys out of the handler's view, so
+      // this exchange reads it from the raw body before dispatch.
+      const rawRequestMeta =
+        req.body && typeof req.body === 'object'
+          ? ((req.body as { params?: { _meta?: unknown } }).params?._meta as Record<string, unknown> | undefined)
+          : undefined
+      // The handler context carries no envelope on this transport, so the era is
+      // fixed here, from the header or the body envelope, once per exchange.
+      const requestIsModern =
+        String(req.headers['mcp-protocol-version'] ?? '') === '2026-07-28' ||
+        (rawRequestMeta &&
+          typeof rawRequestMeta === 'object' &&
+          rawRequestMeta['io.modelcontextprotocol/protocolVersion'] === '2026-07-28')
+
+      const bodyMessageList: Array<Record<string, unknown>> = Array.isArray(req.body)
+        ? (req.body as unknown[]).filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
+        : req.body && typeof req.body === 'object'
+          ? [req.body as Record<string, unknown>]
+          : []
+      pruneLegacySessions()
+      const presentedMcpSessionRaw = firstString(req.headers['mcp-session-id'])
+      const sanitizedPresentedSession = sanitizeSessionId(presentedMcpSessionRaw)
+      const presentedLegacySession =
+        !requestIsModern && sanitizedPresentedSession ? legacySessions.get(sanitizedPresentedSession) : undefined
+      const legacyInitializeRequested =
+        !requestIsModern && req.method === 'POST' && bodyMessageList.some((m) => m.method === 'initialize')
+      const creatingLegacySession = legacyInitializeRequested && !presentedLegacySession
+      const newLegacySessionId = creatingLegacySession ? `mcp_${randomBytes(16).toString('hex')}` : null
       const rawSession =
         firstString(req.query.session) ??
         firstString(req.headers['x-mcp-session-id']) ??
-        firstString(req.headers['mcp-session-id'])
-      const rawAgent = firstString(req.query.agent) ?? firstString(req.headers['x-mcp-agent'])
-
+        presentedMcpSessionRaw
       const sanitizedSession = sanitizeSessionId(rawSession)
-      const sessionId = sanitizedSession ?? caller.defaultSessionId ?? `http_${Date.now().toString(36)}`
+      const sessionId =
+        presentedLegacySession?.id ??
+        newLegacySessionId ??
+        sanitizedSession ??
+        caller.defaultSessionId ??
+        `http_${Date.now().toString(36)}`
+      // A server-minted session id that is no longer in the table was deleted,
+      // expired or evicted: answer 404 so the client re-initializes cleanly.
+      // Client-chosen legacy labels keep the old stateless behaviour below.
+      if (
+        !requestIsModern &&
+        presentedMcpSessionRaw &&
+        !presentedLegacySession &&
+        /^mcp_[a-f0-9]{32}$/.test(presentedMcpSessionRaw)
+      ) {
+        res.status(404).json({
+          jsonrpc: '2.0',
+          error: { code: -32001, message: 'Session not found or expired. Send a new initialize request.' },
+          id: null,
+        })
+        return
+      }
       const agentLabel = sanitizeAgentLabel(rawAgent) ?? caller.label
 
       const extraBridgeToolCount = stores.bridge
@@ -1117,24 +1291,10 @@ export async function createMcpAioApp(
       const maxInlineOutputChars =
         Number.isFinite(rawMaxOutput) && rawMaxOutput >= 1_000 && rawMaxOutput <= 200_000 ? rawMaxOutput : null
 
-      // Roadmap P7: the per-request log level comes in `_meta` and the SDK
-      // lifts the `io.modelcontextprotocol/*` keys out of the handler's view, so
-      // this exchange reads it from the raw body before dispatch.
-      const rawRequestMeta =
-        req.body && typeof req.body === 'object'
-          ? ((req.body as { params?: { _meta?: unknown } }).params?._meta as Record<string, unknown> | undefined)
-          : undefined
       const requestLogLevel =
         rawRequestMeta && typeof rawRequestMeta === 'object' && typeof rawRequestMeta['io.modelcontextprotocol/logLevel'] === 'string'
           ? (rawRequestMeta['io.modelcontextprotocol/logLevel'] as string)
           : null
-      // The handler context carries no envelope on this transport, so the era is
-      // fixed here, from the header or the body envelope, once per exchange.
-      const requestIsModern =
-        String(req.headers['mcp-protocol-version'] ?? '') === '2026-07-28' ||
-        (rawRequestMeta &&
-          typeof rawRequestMeta === 'object' &&
-          rawRequestMeta['io.modelcontextprotocol/protocolVersion'] === '2026-07-28')
       // MCP Apps (extension io.modelcontextprotocol/ui): a modern request names
       // the extension in its envelope; a 2025 initialize names it in
       // params.capabilities. Without either, tools/list carries no _meta.ui.
@@ -1148,93 +1308,98 @@ export async function createMcpAioApp(
           : undefined
       const mcpApps = clientDeclaresMcpApps(rawClientCapabilities ?? bodyClientCapabilities)
 
-      let approvalTriggered = false
-      // One factory serves both protocol eras: the 2026-07-28 envelope path and
-      // the stateless 2025 fallback (`legacy: 'stateless'`) construct the same
-      // server, so the tool set, the policy gates, the approval trigger and the
-      // output limit can never drift apart between them. `server/discover`,
-      // the `_meta` envelope, `resultType` and the -32022 rejection come from
-      // the SDK; this endpoint keeps owning auth, profile clamping and telemetry.
+      // One factory serves both protocol eras and the sessionful legacy path:
+      // the 2026-07-28 envelope path, the stateless 2025 fallback and a
+      // 2025-era session (`initialize` + Mcp-Session-Id) construct the same
+      // server, so the tool set, policy gates, approval trigger and output
+      // limit can never drift apart. `server/discover`, the `_meta` envelope,
+      // `resultType` and the -32022 rejection come from the SDK; this endpoint
+      // keeps owning auth, profile clamping and telemetry.
       let registeredToolsCount = 0
       let lastServer: { close: () => Promise<void> } | null = null
-      let scopeChallengeHeader: string | null = null
+      const exchange: McpExchangeState = { scopeChallengeHeader: null, approvalTriggered: false }
       // R8c: optional write idempotency key from the HTTP header.
       const rawIdempotencyHeader = req.headers['idempotency-key'] ?? req.headers['x-idempotency-key']
       const idempotencyKey =
         typeof rawIdempotencyHeader === 'string' && /^[A-Za-z0-9._:-]{1,200}$/.test(rawIdempotencyHeader.trim())
           ? rawIdempotencyHeader.trim()
           : null
-      const resilienceCallerId = caller.tokenId ?? `tok_${bearerHash(req)}`
+      const ownerKey = caller.tokenId ?? `tok_${bearerHash(req)}`
+      const resilienceCallerId = ownerKey
       const requestMethod = req.body && typeof req.body === 'object' ? (req.body as { method?: unknown }).method : undefined
       const skipToolsDigest = requestMethod === 'tools/call' || requestMethod === 'tools/list'
-      const requestScoped = {
+      const onApprovalRequired = (approvalId: string, tool: string, reason: string) => {
+        const current = mcpExchangeStorage.getStore() ?? exchange
+        current.approvalTriggered = true
+        hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
+      }
+      const requestScopedBase = (cancelSignal?: AbortSignal) => ({
         sessionId,
         agent: agentLabel,
         runId: null as string | null,
         maxInlineOutputChars,
         idempotencyKey,
         callerId: resilienceCallerId,
-        onApprovalRequired: (approvalId: string, tool: string, reason: string) => {
-          approvalTriggered = true
-          hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
-        },
-      }
-      const mcpHandler = createMcpHandler(
-        () => {
-          const built = buildMcpServerInstance(stores, {
-            sessionId,
-            agent: agentLabel,
-            allowedGroups: enforcedProfile.groups,
-            allowedExtraTools: enforcedProfile.allowedExtraTools,
-            excludedTools: enforcedProfile.excludedTools,
-            dispatchableGroups: enforcedProfile.dispatchCeilingGroups,
-            maxInlineOutputChars,
-            enforcePolicyGates: true,
-            // Roadmap P4: the confirmation state names the profile and the
-            // token, so an approval for one caller never authorizes another.
-            mrtr: { profileId: enforcedProfile.profileId, tokenId: caller.tokenId ?? null },
-            requestLogLevel,
-            requestIsModern,
-            mcpApps,
-            // R8c: idempotency key (HTTP header) and stable caller identity.
-            idempotencyKey,
-            callerId: resilienceCallerId,
-            skipToolsDigest,
-            cacheRegistrations: true,
-            // R5 part 2: AGENT_ENV_READONLY=1 hides and refuses every write tool.
-            readOnly: stores.config.readOnly,
-            // R5 part 2: progressive authorization for privileged write tools.
-            authorizeWrite: (tool) => {
-              // Progressive authorization guards the minimal entry profiles.
-              // The full/coding profiles keep their existing scope policy.
-              if (enforcedProfile.profileId !== 'gateway' && enforcedProfile.profileId !== 'minimal') {
-                return { allowed: true }
-              }
-              if (hasStandingWriteGrant(caller)) return { allowed: true }
-              if (activeElevation(req)) return { allowed: true }
-              scopeChallengeHeader = `Bearer error="insufficient_scope", scope="${WRITE_SCOPE}", error_description="Call POST /api/mcp/elevate with this Bearer token before a privileged write tool."`
-              return {
-                allowed: false,
-                code: 'MCP_SCOPE_ELEVATION_REQUIRED',
-                message: `Tool "${tool}" is a privileged write operation and this token starts with read access only.`,
-                hint: 'Call POST /api/mcp/elevate with the same Bearer token to grant scope mcp:write (default 900 seconds), then retry the same call. The grant is logged and bound to this token.',
-                requiredScope: WRITE_SCOPE,
-              }
-            },
-            onApprovalRequired: requestScoped.onApprovalRequired,
-          })
-          registeredToolsCount = built.registeredToolsCount
-          lastServer = built.server
-          return built.server
-        },
-        {
-          legacy: 'stateless',
-          responseMode: 'auto',
-          onerror: (error) => {
-            console.warn(`[mcp] handler error: ${describeError(error)}`)
+        ...(cancelSignal ? { cancelSignal } : {}),
+        onApprovalRequired,
+      })
+      const buildServer = () => {
+        const built = buildMcpServerInstance(stores, {
+          sessionId,
+          agent: agentLabel,
+          allowedGroups: enforcedProfile.groups,
+          allowedExtraTools: enforcedProfile.allowedExtraTools,
+          excludedTools: enforcedProfile.excludedTools,
+          dispatchableGroups: enforcedProfile.dispatchCeilingGroups,
+          maxInlineOutputChars,
+          enforcePolicyGates: true,
+          // Roadmap P4: the confirmation state names the profile and the
+          // token, so an approval for one caller never authorizes another.
+          mrtr: { profileId: enforcedProfile.profileId, tokenId: caller.tokenId ?? null },
+          requestLogLevel,
+          requestIsModern,
+          mcpApps,
+          // R8c: idempotency key (HTTP header) and stable caller identity.
+          idempotencyKey,
+          callerId: resilienceCallerId,
+          skipToolsDigest,
+          cacheRegistrations: true,
+          // R5 part 2: AGENT_ENV_READONLY=1 hides and refuses every write tool.
+          readOnly: stores.config.readOnly,
+          // R5 part 2: progressive authorization for privileged write tools.
+          authorizeWrite: (tool) => {
+            const current = mcpExchangeStorage.getStore() ?? exchange
+            // Progressive authorization guards the minimal entry profiles.
+            // The full/coding profiles keep their existing scope policy.
+            if (enforcedProfile.profileId !== 'gateway' && enforcedProfile.profileId !== 'minimal') {
+              return { allowed: true }
+            }
+            if (hasStandingWriteGrant(caller)) return { allowed: true }
+            if (activeElevation(req)) return { allowed: true }
+            current.scopeChallengeHeader = `Bearer error="insufficient_scope", scope="${WRITE_SCOPE}", error_description="Call POST /api/mcp/elevate with this Bearer token before a privileged write tool."`
+            return {
+              allowed: false,
+              code: 'MCP_SCOPE_ELEVATION_REQUIRED',
+              message: `Tool "${tool}" is a privileged write operation and this token starts with read access only.`,
+              hint: 'Call POST /api/mcp/elevate with the same Bearer token to grant scope mcp:write (default 900 seconds), then retry the same call. The grant is logged and bound to this token.',
+              requiredScope: WRITE_SCOPE,
+            }
           },
-        },
-      )
+          onApprovalRequired,
+        })
+        registeredToolsCount = built.registeredToolsCount
+        lastServer = built.server
+        return built.server
+      }
+      const mcpHandler = presentedLegacySession
+        ? null
+        : createMcpHandler(buildServer, {
+            legacy: 'stateless',
+            responseMode: 'auto',
+            onerror: (error) => {
+              console.warn(`[mcp] handler error: ${describeError(error)}`)
+            },
+          })
 
       const protocol = req.headers['x-forwarded-proto'] === 'https' ? 'https' : req.protocol || 'http'
       const host = req.headers.host ?? 'localhost:3000'
@@ -1261,22 +1426,182 @@ export async function createMcpAioApp(
         ...(hasBody && req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
       })
 
-      const webRes = await runWithMcpRequestState(requestScoped, () =>
-        mcpHandler.fetch(webReq, hasBody ? { parsedBody: req.body } : undefined),
-      )
-      res.status(scopeChallengeHeader ? 403 : webRes.status)
+      let effectiveSession: LegacyMcpSession | null = presentedLegacySession ?? null
+      let persistentSession = Boolean(presentedLegacySession)
+      const responseInFlightKeys: string[] = []
+      cleanupLegacyInFlight = (): void => {
+        for (const key of responseInFlightKeys) legacyInFlight.delete(key)
+      }
+      res.once('close', () => cleanupLegacyInFlight())
+      let webRes: globalThis.Response
+      if (presentedLegacySession) {
+        if (presentedLegacySession.ownerKey !== ownerKey) {
+          res.status(403).json({
+            jsonrpc: '2.0',
+            error: { code: -32000, message: 'Forbidden: Mcp-Session-Id belongs to another caller.' },
+            id: null,
+          })
+          return
+        }
+        if (presentedLegacySession.profileId !== enforcedProfile.profileId) {
+          res.status(403).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: `Forbidden: this session was initialized with profile "${presentedLegacySession.profileId}".`,
+            },
+            id: null,
+          })
+          return
+        }
+        const lastEventIdHeader = firstString(req.headers['last-event-id'])
+        if (
+          req.method === 'GET' &&
+          lastEventIdHeader &&
+          !legacyEventBuffer.hasEvent(presentedLegacySession.id, lastEventIdHeader)
+        ) {
+          res.status(400).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: 'Bad Request: Last-Event-ID is unknown or its replay buffer expired.',
+            },
+            id: null,
+          })
+          return
+        }
+        const rpcRequestMessages = bodyMessageList.filter(
+          (message) =>
+            typeof message.method === 'string' &&
+            message.id !== undefined &&
+            message.id !== null &&
+            !('result' in message) &&
+            !('error' in message),
+        )
+        const cancelNote = bodyMessageList.find((message) => message.method === 'notifications/cancelled')
+        const cancelParams =
+          cancelNote && cancelNote.params && typeof cancelNote.params === 'object'
+            ? (cancelNote.params as Record<string, unknown>)
+            : null
+        const cancelRequestId = cancelParams?.requestId
+        let matchedCancelEntry: LegacyInFlightEntry | undefined
+        if (cancelNote && (typeof cancelRequestId === 'string' || typeof cancelRequestId === 'number')) {
+          const key = legacyInFlightKey(presentedLegacySession.id, cancelRequestId)
+          matchedCancelEntry = legacyInFlight.get(key)
+          if (matchedCancelEntry) {
+            legacyInFlight.delete(key)
+            try {
+              matchedCancelEntry.controller.abort(new Error('cancelled by client'))
+            } catch {
+              // ignore abort errors
+            }
+          }
+        }
+        const controllers: AbortController[] = []
+        for (const message of rpcRequestMessages) {
+          const rid = message.id
+          if (typeof rid !== 'string' && typeof rid !== 'number') continue
+          controllers.push(trackLegacyInFlight(presentedLegacySession.id, rid, String(message.method)))
+          responseInFlightKeys.push(legacyInFlightKey(presentedLegacySession.id, rid))
+        }
+        const cancelSignal =
+          controllers.length === 0
+            ? undefined
+            : controllers.length === 1
+              ? controllers[0].signal
+              : AbortSignal.any(controllers.map((controller) => controller.signal))
+        const requestScoped = requestScopedBase(cancelSignal)
+        presentedLegacySession.lastSeenAt = Date.now()
+        legacySessions.delete(presentedLegacySession.id)
+        legacySessions.set(presentedLegacySession.id, presentedLegacySession)
+        webRes = await mcpExchangeStorage.run(exchange, () =>
+          runWithMcpRequestState(requestScoped, () =>
+            presentedLegacySession.transport.handleRequest(webReq, hasBody ? { parsedBody: req.body } : undefined),
+          ),
+        )
+        if (matchedCancelEntry) {
+          presentedLegacySession.transport.closeSSEStream(matchedCancelEntry.requestId)
+        }
+        if (req.method === 'DELETE' && webRes.status < 400) {
+          closeLegacySession(presentedLegacySession.id)
+        }
+      } else if (creatingLegacySession && newLegacySessionId) {
+        pruneLegacySessions()
+        while (legacySessions.size >= legacyLimits.maxSessions) {
+          const oldest = legacySessions.keys().next().value
+          if (oldest === undefined) break
+          closeLegacySession(oldest)
+        }
+        const server = buildServer()
+        const eventView = legacyEventBuffer.view(newLegacySessionId)
+        const transport = new WebStandardStreamableHTTPServerTransport({
+          sessionIdGenerator: () => newLegacySessionId,
+          onsessionclosed: (closedId) => closeLegacySession(closedId),
+          eventStore: eventView,
+          keepAliveMs: 15_000,
+        })
+        const sessionRecord: LegacyMcpSession = {
+          id: newLegacySessionId,
+          ownerKey,
+          profileId: enforcedProfile.profileId,
+          agent: agentLabel,
+          clampedByToken: enforcedProfile.clampedByToken,
+          registeredToolsCount,
+          estimatedSchemaTokens: registeredToolsCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
+          transport,
+          server: server as unknown as LegacyMcpSession['server'],
+          eventView,
+          createdAt: Date.now(),
+          lastSeenAt: Date.now(),
+        }
+        legacySessions.set(newLegacySessionId, sessionRecord)
+        try {
+          await server.connect(transport)
+        } catch (error) {
+          closeLegacySession(newLegacySessionId)
+          throw error
+        }
+        const requestScoped = requestScopedBase()
+        webRes = await mcpExchangeStorage.run(exchange, () =>
+          runWithMcpRequestState(requestScoped, () =>
+            transport.handleRequest(webReq, hasBody ? { parsedBody: req.body } : undefined),
+          ),
+        )
+        if (webRes.status >= 400) {
+          closeLegacySession(newLegacySessionId)
+          persistentSession = false
+          effectiveSession = null
+        } else {
+          sessionRecord.registeredToolsCount = registeredToolsCount
+          sessionRecord.estimatedSchemaTokens = registeredToolsCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA
+          sessionRecord.clampedByToken = enforcedProfile.clampedByToken
+          effectiveSession = sessionRecord
+          persistentSession = true
+        }
+      } else {
+        const requestScoped = requestScopedBase()
+        webRes = await mcpExchangeStorage.run(exchange, () =>
+          runWithMcpRequestState(requestScoped, () =>
+            mcpHandler!.fetch(webReq, hasBody ? { parsedBody: req.body } : undefined),
+          ),
+        )
+      }
+      res.status(exchange.scopeChallengeHeader ? 403 : webRes.status)
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value)
       })
-      if (scopeChallengeHeader) {
-        res.setHeader('WWW-Authenticate', scopeChallengeHeader)
+      if (exchange.scopeChallengeHeader) {
+        res.setHeader('WWW-Authenticate', exchange.scopeChallengeHeader)
       }
-      const estimatedTokens = registeredToolsCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA
+      const displayProfileId = effectiveSession ? effectiveSession.profileId : enforcedProfile.profileId
+      const displayClamped = effectiveSession ? effectiveSession.clampedByToken : enforcedProfile.clampedByToken
+      const displayToolCount = effectiveSession ? effectiveSession.registeredToolsCount : registeredToolsCount
+      const estimatedTokens = displayToolCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA
       res.setHeader('X-MCP-Session-Id', sessionId)
-      res.setHeader('X-MCP-Profile', enforcedProfile.profileId)
-      res.setHeader('X-MCP-Tool-Count', String(registeredToolsCount))
+      res.setHeader('X-MCP-Profile', displayProfileId)
+      res.setHeader('X-MCP-Tool-Count', String(displayToolCount))
       res.setHeader('X-MCP-Estimated-Schema-Tokens', String(estimatedTokens))
-      if (enforcedProfile.clampedByToken) {
+      if (displayClamped) {
         res.setHeader('X-MCP-Token-Policy-Clamped', 'true')
       }
       if (rawSession && !sanitizedSession) {
@@ -1307,14 +1632,14 @@ export async function createMcpAioApp(
         existing.agent = agentLabel
         existing.tokenId = caller.tokenId ?? existing.tokenId
         existing.tokenLabel = caller.label
-        existing.profileId = enforcedProfile.profileId
-        existing.clampedByToken = existing.clampedByToken || enforcedProfile.clampedByToken
-        existing.toolCount = registeredToolsCount
+        existing.profileId = displayProfileId
+        existing.clampedByToken = existing.clampedByToken || displayClamped
+        existing.toolCount = displayToolCount
         existing.estimatedSchemaTokens = estimatedTokens
         existing.requestCount += 1
         if (rpcMethod === 'tools/call') existing.toolCallCount += 1
         if (responseHadError) existing.errorCount += 1
-        if (approvalTriggered) existing.approvalWaitCount += 1
+        if (exchange.approvalTriggered) existing.approvalWaitCount += 1
         existing.lastMethod = rpcMethod
         if (rpcTool) existing.lastTool = rpcTool
         existing.lastSeenAt = nowIso
@@ -1329,14 +1654,14 @@ export async function createMcpAioApp(
           agent: agentLabel,
           tokenId: caller.tokenId ?? null,
           tokenLabel: caller.label,
-          profileId: enforcedProfile.profileId,
-          clampedByToken: enforcedProfile.clampedByToken,
-          toolCount: registeredToolsCount,
+          profileId: displayProfileId,
+          clampedByToken: displayClamped,
+          toolCount: displayToolCount,
           estimatedSchemaTokens: estimatedTokens,
           requestCount: 1,
           toolCallCount: rpcMethod === 'tools/call' ? 1 : 0,
           errorCount: responseHadError ? 1 : 0,
-          approvalWaitCount: approvalTriggered ? 1 : 0,
+          approvalWaitCount: exchange.approvalTriggered ? 1 : 0,
           lastMethod: rpcMethod,
           lastTool: rpcTool,
           firstSeenAt: nowIso,
@@ -1349,9 +1674,9 @@ export async function createMcpAioApp(
         hub.publish('mcp_session_activity', {
           sessionId,
           agent: agentLabel,
-          profileId: enforcedProfile.profileId,
+          profileId: displayProfileId,
           tool: rpcTool,
-          clampedByToken: enforcedProfile.clampedByToken,
+          clampedByToken: displayClamped,
         })
       }
 
@@ -1366,6 +1691,25 @@ export async function createMcpAioApp(
         const decoder = new TextDecoder()
         let pending = ''
         const writeLine = (line: string) => {
+          if (effectiveSession) {
+            const trimmed = line.trim()
+            if (trimmed.startsWith('data:')) {
+              const data = trimmed.slice(5).trim()
+              if (data) {
+                try {
+                  const message = JSON.parse(data) as { id?: unknown; result?: unknown; error?: unknown }
+                  if (
+                    (typeof message.id === 'string' || typeof message.id === 'number') &&
+                    ('result' in message || 'error' in message)
+                  ) {
+                    legacyInFlight.delete(legacyInFlightKey(effectiveSession.id, message.id))
+                  }
+                } catch {
+                  // not a JSON-RPC event, nothing to clean up
+                }
+              }
+            }
+          }
           const safe = redactChunk(line)
           redactedResponse += safe
           if (!res.writableEnded && !res.destroyed) res.write(safe)
@@ -1399,13 +1743,17 @@ export async function createMcpAioApp(
         sessionEntry.errorCount += 1
       }
 
+      cleanupLegacyInFlight()
       if (isEventStream) {
         if (!res.writableEnded) res.end()
       } else {
         res.send(redactedResponse)
       }
-      await (lastServer as { close: () => Promise<void> } | null)?.close().catch(() => undefined)
+      if (!persistentSession) {
+        await (lastServer as { close: () => Promise<void> } | null)?.close().catch(() => undefined)
+      }
     } catch (error) {
+      cleanupLegacyInFlight()
       if (res.headersSent) {
         if (!res.writableEnded) res.end()
         return
@@ -1419,6 +1767,7 @@ export async function createMcpAioApp(
   })
 
   app.get('/api/mcp/sessions', requireScope('traces:read'), (_req, res) => {
+    pruneLegacySessions()
     const now = Date.now()
     const sessions = [...externalMcpSessions.values()].sort(
       (a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt),
@@ -1434,6 +1783,13 @@ export async function createMcpAioApp(
         totalErrors: sessions.reduce((sum, s) => sum + s.errorCount, 0),
         totalApprovalWaits: sessions.reduce((sum, s) => sum + s.approvalWaitCount, 0),
         clampedSessions: sessions.filter((s) => s.clampedByToken).length,
+        legacyTransport: {
+          sessions: legacySessions.size,
+          maxSessions: legacyLimits.maxSessions,
+          inFlight: legacyInFlight.size,
+          maxInFlight: legacyLimits.maxInFlight,
+          ...legacyEventBuffer.stats(),
+        },
       },
     })
   })
@@ -12440,6 +12796,10 @@ export async function createMcpAioApp(
     if (goldenEvalTimer) clearInterval(goldenEvalTimer)
     if (complianceAuditorTimer) clearInterval(complianceAuditorTimer)
     if (agentBehaviorAuditTimer) clearInterval(agentBehaviorAuditTimer)
+    clearInterval(legacyMcpCleanupTimer)
+    for (const sessionId of [...legacySessions.keys()]) closeLegacySession(sessionId)
+    legacyEventBuffer.clear()
+    legacyInFlight.clear()
     dojoSchedulerService.stop()
     await Promise.all([
       runner.stopAll(),

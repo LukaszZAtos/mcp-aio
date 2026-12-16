@@ -252,6 +252,8 @@ export interface McpRequestState {
   idempotencyKey?: string | null
   callerId?: string | null
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
+  /** Abrupt stop for a legacy request cancelled by notifications/cancelled or session close. */
+  cancelSignal?: AbortSignal
 }
 
 const mcpRequestStateStorage = new AsyncLocalStorage<McpRequestState>()
@@ -1323,7 +1325,16 @@ function installPolicyGuardAndFilter(
       // budget, the per-dependency circuit breaker, safe retries (read-only or
       // idempotent tools only) and write idempotency, then records the policy
       // facts in the trace meta through the slot the tracing wrapper opened.
-      const invokeWithResilience = async (): Promise<McpToolRawResult> => {
+      const invokeWithResilience = async (honorRequestSignal = true): Promise<McpToolRawResult> => {
+        // A background task outlives the tools/call response, so the request's
+        // abort signal (which fires when that response is sent) must not cancel it.
+        const protocolSignal = honorRequestSignal
+          ? (ctx as { mcpReq?: { signal?: AbortSignal } } | undefined)?.mcpReq?.signal
+          : undefined
+        const stateSignal = honorRequestSignal ? mcpRequestStateStorage.getStore()?.cancelSignal : undefined
+        const cancelSignals = [protocolSignal, stateSignal].filter((value): value is AbortSignal => value instanceof AbortSignal)
+        const cancelSignal =
+          cancelSignals.length === 0 ? undefined : cancelSignals.length === 1 ? cancelSignals[0] : AbortSignal.any(cancelSignals)
         const outcome = await resilience.execute(
           {
             tool: name,
@@ -1333,9 +1344,12 @@ function installPolicyGuardAndFilter(
             idempotencyKey: options.idempotencyKey ?? null,
             callerId: options.callerId ?? options.mrtr?.tokenId ?? options.agent,
             args: rawArgs,
+            ...(cancelSignal ? { cancelSignal } : {}),
           },
-          async (signal) =>
-            (await runWithExecutionSignal(signal, async () => await handler(...guardedArgs))) as McpToolRawResult,
+          async (signal) => {
+            const executionSignal = cancelSignal ? AbortSignal.any([signal, cancelSignal]) : signal
+            return (await runWithExecutionSignal(executionSignal, async () => await handler(...guardedArgs))) as McpToolRawResult
+          },
         )
         const slot = resilienceMetaSlot()
         if (slot) Object.assign(slot, outcome.meta)
@@ -1358,7 +1372,7 @@ function installPolicyGuardAndFilter(
         })
         options.taskJobs.run(
           record.taskId,
-          async () => ((await finish(await invokeWithResilience())) ?? { content: [] }) as TaskJobToolResult,
+          async () => ((await finish(await invokeWithResilience(false))) ?? { content: [] }) as TaskJobToolResult,
           record.pollIntervalMs,
         )
         return createTaskResult(record)
