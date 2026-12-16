@@ -1,0 +1,14 @@
+name: Gate integrity
+description: Refuse to let a gate pass on a rerun; a failed gate must stay red and be fixed in a new commit.
+
+runs:
+  using: composite
+  steps:
+    - name: Refuse to pass on a rerun of a failed gate
+      shell: bash
+      run: |
+        if [ "${GITHUB_RUN_ATTEMPT:-1}" != "1" ]; then
+          echo "::error title=Gate rerun blocked::${GITHUB_JOB} is running as attempt ${GITHUB_RUN_ATTEMPT}. A gate cannot pass by rerunning: fix the first error in a new commit instead."
+          exit 1
+        fi
+        echo "Gate integrity: attempt 1, so this result counts on the first try."

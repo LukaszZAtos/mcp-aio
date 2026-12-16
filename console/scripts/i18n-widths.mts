@@ -496,37 +496,32 @@ interface PageMeasurement {
 }
 
 async function signIn(page: import('playwright-core').Page, base: string, lang: string, token: string) {
-  let lastError: unknown = null
-  // A login can lose a race with the one-time ticket minting on a fresh home, so
-  // one reload is worth a second try before the run reports a failure.
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    await page.goto(`${base}/?lang=${lang}&view=overview`, { waitUntil: 'domcontentloaded' })
-    // The form is React: `domcontentloaded` fires before it exists, so wait for
-    // the form or the navigation, whichever this page shows.
-    await page
-      .locator('#auth-credential, [data-nav-id]')
-      .first()
-      .waitFor({ state: 'attached', timeout: 20_000 })
-      .catch(() => {})
-    const passcode = page.locator('#auth-credential')
-    if ((await passcode.count()) > 0) {
-      await passcode.fill(token)
-      const confirm = page.locator('#auth-confirm')
-      if ((await confirm.count()) > 0) await confirm.fill(token)
-      // Enter submits the form in place. A click makes Playwright wait for a
-      // navigation the single-page app never starts.
-      await passcode.press('Enter')
-    }
-    try {
-      await page.locator('[data-nav-id]').first().waitFor({ state: 'visible', timeout: 20_000 })
-      return
-    } catch (error) {
-      lastError = error
-      const text = (await page.evaluate(() => document.body.innerText)).slice(0, 600)
-      process.stderr.write(`Sign-in attempt ${attempt} in ${lang} did not reach the console. The page reads: ${text}\n`)
-    }
+  await page.goto(`${base}/?lang=${lang}&view=overview`, { waitUntil: 'domcontentloaded' })
+  const passcode = page.locator('#auth-credential')
+  const navigation = page.locator('[data-nav-id]')
+  const pageText = async (): Promise<string> =>
+    (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').trim().slice(0, 600)
+  // The form is React: `domcontentloaded` fires before it exists, so wait for
+  // the form or the navigation, whichever this page shows. Never reload here:
+  // a retry would hide the first failed sign-in instead of reporting it.
+  try {
+    await page.locator('#auth-credential, [data-nav-id]').first().waitFor({ state: 'visible', timeout: 20_000 })
+  } catch (error) {
+    throw new Error(`Sign-in in ${lang} showed neither the form nor the console: ${await pageText()}`, { cause: error })
   }
-  throw new Error(`Sign-in in ${lang} failed twice.`, { cause: lastError })
+  if ((await passcode.count()) > 0) {
+    await passcode.fill(token)
+    const confirm = page.locator('#auth-confirm')
+    if ((await confirm.count()) > 0) await confirm.fill(token)
+    // Enter submits the form in place. A click makes Playwright wait for a
+    // navigation the single-page app never starts.
+    await passcode.press('Enter')
+  }
+  try {
+    await navigation.first().waitFor({ state: 'visible', timeout: 20_000 })
+  } catch (error) {
+    throw new Error(`Sign-in in ${lang} did not reach the console: ${await pageText()}`, { cause: error })
+  }
 }
 
 /** The first Polish words on a page, so a failure names what to translate. */
@@ -617,7 +612,10 @@ async function main(): Promise<void> {
   if (!existsSync(join(consoleRoot, 'dist/index.html'))) buildConsole()
 
   const token = `widths-${Math.random().toString(36).slice(2, 10)}`
-  const home = join(tmpdir(), `console-widths-${Date.now()}`)
+  const home = join(
+    tmpdir(),
+    `console-widths-${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`,
+  )
   mkdirSync(home, { recursive: true })
   const port = await freePort()
   const base = `http://127.0.0.1:${port}`

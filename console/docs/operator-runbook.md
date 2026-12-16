@@ -2492,8 +2492,11 @@ jako proces potomny z tymczasowym `AGENT_ENV_HOME`, czeka na `initialize` na
 - pamięć: RSS procesu serwera po starcie, po 100 wywołaniach i po wszystkich
   wywołaniach,
 - `tools/list` dla każdego z 7 profili (mediana z trzech przebiegów),
-- opóźnienie `memory_list({})` przy 1, 10 i 50 równoległych klientach
-  (100 wywołań na poziom, percentyle p50/p95/p99).
+- opóźnienie `memory_list({})` przy 1, 10 i 50 równoległych klientach:
+  każdy poziom ma 20 wywołań rozgrzewki (wyłączonych z pomiaru), a potem
+  3 przebiegi po 300 wywołań; p50/p95/p99 liczy się dla każdego przebiegu,
+  a wynikiem jest mediana z trzech przebiegów. Próg p95 i limit regresji 5%
+  dotyczą mediany p95, nie pojedynczego przebiegu.
 
 Wyniki trafiają do `console/docs/proof-agent-ux/startup.md` i `startup.json`,
 a pomiar sprzed zmian do `startup-baseline.json`. Poprzedni raport R9b zostaje
@@ -2509,7 +2512,7 @@ Przyjęte progi (pomiar po R10 + zapas na wolniejsze runnery CI):
 | Zimny start (mediana) | 2182 ms | 1163 ms | 3000 ms | ~2,6x |
 | RSS po starcie | 383 MB | 308 MB | 450 MB | ~1,5x |
 | RSS po 100 wywołaniach | 510 MB | 569 MB | 700 MB | ~1,2x |
-| p95 wywołania przy 50 klientach | 529 ms | 524 ms | 1000 ms | ~1,9x |
+| p95 wywołania przy 50 klientach (mediana 3 przebiegów) | 529 ms | 524 ms | 1000 ms | ~1,9x |
 
 R10 usuwa `tsx` i transpilację TypeScript ze startu produkcji: `npm run build`
 tworzy `dist-server/server.mjs` (esbuild, minifikacja, linked source maps) i

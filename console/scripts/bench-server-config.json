@@ -1,6 +1,8 @@
 {
   "coldStartRuns": 3,
-  "callsPerLevel": 100,
+  "callsPerLevel": 300,
+  "trialsPerLevel": 3,
+  "warmupCalls": 20,
   "toolsListRuns": 3,
   "thresholds": {
     "coldStartMs": 3000,

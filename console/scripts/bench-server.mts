@@ -8,7 +8,10 @@
  * - cold start: spawn -> first successful `initialize` response (median of N runs),
  * - RAM: process RSS after ready and after 100 simple tool calls,
  * - `tools/list` latency for all 7 client profiles,
- * - p50/p95/p99 for a simple `memory_list` call at 1, 10 and 50 concurrent clients.
+ * - p50/p95/p99 for a simple `memory_list` call at 1, 10 and 50 concurrent clients:
+ *   fixed 300 calls per trial, 3 trials per concurrency level, 20 warm-up calls
+ *   per level excluded, and the median of the three trials reported. The p95
+ *   threshold and the 5% regression limit apply to that median, never one trial.
  *
  * Results go to `docs/proof-agent-ux/startup.json` and `startup.md`; when
  * `startup-baseline.json` exists the table shows before/after. Thresholds live
@@ -50,6 +53,8 @@ const SERVER_NODE_FLAGS = ['--enable-source-maps', '--max-old-space-size=192', '
 interface BenchConfig {
   coldStartRuns: number
   callsPerLevel: number
+  trialsPerLevel: number
+  warmupCalls: number
   toolsListRuns: number
   thresholds: {
     coldStartMs: number
@@ -74,6 +79,8 @@ interface Stats {
 interface LatencyReport {
   concurrency: number
   calls: number
+  trials: number
+  trialP95Ms: number[]
   p50Ms: number
   p95Ms: number
   p99Ms: number
@@ -109,6 +116,8 @@ interface BenchRun {
     latency: string
     toolsList: string
     callsPerLevel: number
+    trialsPerLevel: number
+    warmupCalls: number
     coldStartRuns: number
     toolsListRuns: number
   }
@@ -134,7 +143,9 @@ interface ThresholdCheck {
 
 const defaultConfig: BenchConfig = {
   coldStartRuns: 3,
-  callsPerLevel: 100,
+  callsPerLevel: 300,
+  trialsPerLevel: 3,
+  warmupCalls: 20,
   toolsListRuns: 3,
   thresholds: {
     coldStartMs: 100000,
@@ -164,6 +175,13 @@ function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0
   const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
   return sorted[index]!
+}
+
+function medianOf(values: number[]): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2
 }
 
 function stats(samples: number[]): Stats {
@@ -434,39 +452,76 @@ async function measureLoad(
     console.log(`TOOLS_LIST ${profile.padEnd(12)} tools=${String(median.tools).padStart(3)} bytes=${String(median.bytes).padStart(7)} ms=${median.ms.toFixed(1)}`)
   }
 
-  // Warm-up call keeps connection setup out of the measured batches.
-  await callTool(handle.base, 'full', BENCH_TOOL, BENCH_ARGS)
-
-  const latency: LatencyReport[] = []
-  let rssAfter100CallsMb = 0
-  for (const concurrency of CONCURRENCY_LEVELS) {
+  const runBatch = async (
+    concurrency: number,
+    callCount: number,
+    onSample?: (count: number) => void,
+  ): Promise<{ samples: number[]; wallMs: number }> => {
     const samples: number[] = []
     let next = 0
     const worker = async (): Promise<void> => {
       for (;;) {
         const index = next
         next += 1
-        if (index >= config.callsPerLevel) return
+        if (index >= callCount) return
         samples.push(await callTool(handle.base, 'full', BENCH_TOOL, BENCH_ARGS))
+        if (onSample) onSample(samples.length)
       }
     }
     const started = performance.now()
     await Promise.all(Array.from({ length: concurrency }, () => worker()))
-    const wallMs = performance.now() - started
-    const summary = stats(samples)
-    latency.push({
-      concurrency,
-      calls: samples.length,
-      p50Ms: summary.p50Ms,
-      p95Ms: summary.p95Ms,
-      p99Ms: summary.p99Ms,
-      meanMs: summary.meanMs,
-      maxMs: summary.maxMs,
-    })
+    return { samples, wallMs: performance.now() - started }
+  }
+
+  const latency: LatencyReport[] = []
+  let rssAfter100CallsMb = 0
+  for (const concurrency of CONCURRENCY_LEVELS) {
+    // Warm-up calls at this concurrency speed keep connection setup and the lazy
+    // schema build out of the measured trials.
+    const warmup = await runBatch(concurrency, config.warmupCalls)
     console.log(
-      `LATENCY conc=${String(concurrency).padStart(2)} calls=${samples.length} p50=${summary.p50Ms.toFixed(1)} p95=${summary.p95Ms.toFixed(1)} p99=${summary.p99Ms.toFixed(1)} max=${summary.maxMs.toFixed(1)} wall=${wallMs.toFixed(0)}ms`,
+      `WARMUP conc=${String(concurrency).padStart(2)} calls=${warmup.samples.length} wall=${warmup.wallMs.toFixed(0)}ms (excluded)`,
     )
-    if (concurrency === 1) rssAfter100CallsMb = readRssMb(handle.childPid)
+
+    const trials: Stats[] = []
+    for (let trial = 1; trial <= config.trialsPerLevel; trial += 1) {
+      let batch: { samples: number[]; wallMs: number }
+      try {
+        batch = await runBatch(concurrency, config.callsPerLevel, (count) => {
+          if (concurrency === 1 && trial === 1 && count === 100) {
+            rssAfter100CallsMb = readRssMb(handle.childPid)
+          }
+        })
+      } catch (error) {
+        throw new Error(
+          `latency conc=${concurrency} trial=${trial}/${config.trialsPerLevel} failed: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        )
+      }
+      const summary = stats(batch.samples)
+      trials.push(summary)
+      console.log(
+        `LATENCY_TRIAL conc=${String(concurrency).padStart(2)} trial=${trial}/${config.trialsPerLevel} calls=${batch.samples.length} p50=${summary.p50Ms.toFixed(1)} p95=${summary.p95Ms.toFixed(1)} p99=${summary.p99Ms.toFixed(1)} max=${summary.maxMs.toFixed(1)} wall=${batch.wallMs.toFixed(0)}ms`,
+      )
+    }
+    if (concurrency === 1 && rssAfter100CallsMb === 0) rssAfter100CallsMb = readRssMb(handle.childPid)
+    const medianMetric = (pick: (summary: Stats) => number): number =>
+      round(medianOf(trials.map(pick)))
+    const row: LatencyReport = {
+      concurrency,
+      calls: config.callsPerLevel,
+      trials: config.trialsPerLevel,
+      trialP95Ms: trials.map((trial) => trial.p95Ms),
+      p50Ms: medianMetric((trial) => trial.p50Ms),
+      p95Ms: medianMetric((trial) => trial.p95Ms),
+      p99Ms: medianMetric((trial) => trial.p99Ms),
+      meanMs: medianMetric((trial) => trial.meanMs),
+      maxMs: medianMetric((trial) => trial.maxMs),
+    }
+    latency.push(row)
+    console.log(
+      `LATENCY conc=${String(concurrency).padStart(2)} calls=${config.callsPerLevel}/trial trials=${config.trialsPerLevel} median p50=${row.p50Ms.toFixed(1)} p95=${row.p95Ms.toFixed(1)} p99=${row.p99Ms.toFixed(1)} max=${row.maxMs.toFixed(1)} (p95 trials: ${row.trialP95Ms.join(', ')} ms)`,
+    )
   }
   return {
     toolsList,
@@ -489,7 +544,7 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
     `Generated ${run.generatedAt} by \`npx tsx scripts/bench-server.mts\` on Node ${run.environment.node} (${run.environment.platform} ${run.environment.arch}, ${run.environment.cpus} CPUs).`,
   )
   lines.push(
-    'Cold start is spawn of the real server process through the first successful `initialize` response on `/mcp`. Memory is the child process RSS from `/proc/<pid>/status` (or `ps`). Latency is the client round trip for `memory_list({})` through `/mcp` on the full profile; percentiles use nearest rank.',
+    `Cold start is spawn of the real server process through the first successful \`initialize\` response on \`/mcp\`. Memory is the child process RSS from \`/proc/<pid>/status\` (or \`ps\`). Latency is the client round trip for \`memory_list({})\` through \`/mcp\` on the full profile, after ${run.methodology.warmupCalls} warm-up calls per concurrency level (excluded). Each level runs ${run.methodology.trialsPerLevel} trials of ${run.methodology.callsPerLevel} calls; percentiles use nearest rank per trial and the reported p50/p95/p99 are the median across trials. The p95 threshold and the 5% regression limit apply to the median p95 at 50 clients, never a single trial.`,
     '',
   )
   lines.push('Previous report, kept beside this one: [`startup-r12.md`](startup-r12.md) (R12, before lazy schemas); [`startup-r10.md`](startup-r10.md) (R10).', '')
@@ -511,10 +566,16 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   row('RSS after start (MB)', baseline?.rssAfterStartMb, run.rssAfterStartMb, rssStartCheck)
   row('RSS after first tools/call (MB)', baseline?.rssAfterFirstToolCallMb, run.rssAfterFirstToolCallMb ?? 0, rssFirstCheck)
   row('RSS after 100 calls (MB)', baseline?.rssAfter100CallsMb, run.rssAfter100CallsMb, rss100Check)
-  row('Call p95 at 50 clients (ms)', baseline ? beforeMap.get(50)?.p95Ms : undefined, run.latency.find((entry) => entry.concurrency === 50)?.p95Ms ?? 0, p95Check)
+  row(`Call p95 at 50 clients, median of ${run.methodology.trialsPerLevel} trials (ms)`, baseline ? beforeMap.get(50)?.p95Ms : undefined, run.latency.find((entry) => entry.concurrency === 50)?.p95Ms ?? 0, p95Check)
   lines.push('')
+  const regressionCheck = checks.find((check) => check.metric === 'callP95RegressionPct')
+  const regressionText = regressionCheck
+    ? regressionCheck.ok
+      ? `The p95 regression limit of ${regressionCheck.limit}% at 50 clients passed (${regressionCheck.actual}%).`
+      : `The p95 regression limit of ${regressionCheck.limit}% at 50 clients FAILED (${regressionCheck.actual}%).`
+    : 'The p95 regression limit was not checked.'
   lines.push(
-    `R13 targets: RSS after start ≤ 200 MB was ${run.rssAfterStartMb <= 200 ? 'met' : `missed locally (${run.rssAfterStartMb.toFixed(1)} MB; Node ${run.environment.node} alone uses about 130 MB RSS in this environment)`}; cold start ≤ 700 ms locally was ${run.coldStartMs <= 700 ? 'met' : `missed locally (${run.coldStartMs.toFixed(1)} ms; the 10 MB production bundle compiles in about 200 ms)`}. The p95 regression limit of 5% at 50 clients passed.`,
+    `R13 targets: RSS after start ≤ 200 MB was ${run.rssAfterStartMb <= 200 ? 'met' : `missed locally (${run.rssAfterStartMb.toFixed(1)} MB; Node ${run.environment.node} alone uses about 130 MB RSS in this environment)`}; cold start ≤ 700 ms locally was ${run.coldStartMs <= 700 ? 'met' : `missed locally (${run.coldStartMs.toFixed(1)} ms; the 10 MB production bundle compiles in about 200 ms)`}. ${regressionText}`,
     '',
   )
   if (memorySection) lines.push(memorySection)
@@ -542,12 +603,12 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   lines.push('')
 
   lines.push('## Simple call latency by concurrency', '')
-  lines.push('| Clients | Calls | p50 before → after (ms) | p95 before → after (ms) | p99 before → after (ms) |')
-  lines.push('| ---: | ---: | --- | --- | --- |')
+  lines.push('| Clients | Calls/trial | Trials | p50 before → after (ms) | p95 before → after (ms) | p99 before → after (ms) |')
+  lines.push('| ---: | ---: | ---: | --- | --- | --- |')
   for (const row of run.latency) {
     const before = beforeMap.get(row.concurrency)
     lines.push(
-      `| ${row.concurrency} | ${row.calls} | ${formatBeforeAfter(before?.p50Ms, row.p50Ms)} | ${formatBeforeAfter(before?.p95Ms, row.p95Ms)} | ${formatBeforeAfter(before?.p99Ms, row.p99Ms)} |`,
+      `| ${row.concurrency} | ${row.calls} | ${row.trials} | ${formatBeforeAfter(before?.p50Ms, row.p50Ms)} | ${formatBeforeAfter(before?.p95Ms, row.p95Ms)} | ${formatBeforeAfter(before?.p99Ms, row.p99Ms)} |`,
     )
   }
   lines.push('')
@@ -555,10 +616,10 @@ function renderMarkdown(run: BenchRun, baseline: BenchRun | null, checks: Thresh
   lines.push('## Method', '')
   lines.push(`- Server: \`node ${SERVER_NODE_FLAGS.join(' ')} dist-server/server.mjs\` (the production bundle) with a temporary \`AGENT_ENV_HOME\`, \`NODE_ENV=production\` and \`AGENT_ENV_UI_TOKEN\`; OTel off.`)
   lines.push(`- Cold start: ${run.methodology.coldStartRuns} fresh processes; ready when \`initialize\` returns protocolVersion \`${LEGACY_PROTOCOL}\`. Samples: ${run.coldStartSamplesMs.map((value) => value.toFixed(1)).join(', ')} ms.`)
-  lines.push(`- Memory: RSS after initialize (median of ${run.methodology.coldStartRuns} cold runs${run.rssAfterStartSamplesMb ? `: ${run.rssAfterStartSamplesMb.map((value) => value.toFixed(1)).join(', ')} MB` : ''}), after the first tools/call (lazy build; ${run.rssAfterFirstToolCallSamplesMb ? run.rssAfterFirstToolCallSamplesMb.map((value) => value.toFixed(1)).join(', ') + ' MB' : '—'}), after the ${run.methodology.callsPerLevel} calls of the 1-client batch, and after all batches.`)
+  lines.push(`- Memory: RSS after initialize (median of ${run.methodology.coldStartRuns} cold runs${run.rssAfterStartSamplesMb ? `: ${run.rssAfterStartSamplesMb.map((value) => value.toFixed(1)).join(', ')} MB` : ''}), after the first tools/call (lazy build; ${run.rssAfterFirstToolCallSamplesMb ? run.rssAfterFirstToolCallSamplesMb.map((value) => value.toFixed(1)).join(', ') + ' MB' : '—'}), after the first 100 calls of the 1-client trial, and after all batches.`)
   lines.push(`- \`tools/list\`: all 7 profiles on \`/mcp\`, ${run.methodology.toolsListRuns} runs per profile, median.`)
-  lines.push(`- Calls: \`${BENCH_TOOL}\` with \`${JSON.stringify(BENCH_ARGS)}\` on the \`${run.methodology.profile}\` profile, ${run.methodology.callsPerLevel} calls per concurrency level (${CONCURRENCY_LEVELS.join(', ')}), one warm-up call excluded.`)
-  lines.push('- Thresholds are in `scripts/bench-server-config.json`; CI runs the same script with `--check`.')
+  lines.push(`- Calls: \`${BENCH_TOOL}\` with \`${JSON.stringify(BENCH_ARGS)}\` on the \`${run.methodology.profile}\` profile, ${run.methodology.warmupCalls} warm-up calls per concurrency level excluded, then ${run.methodology.trialsPerLevel} trials of ${run.methodology.callsPerLevel} calls each at ${CONCURRENCY_LEVELS.join(', ')} concurrent clients. Reported p50/p95/p99 and mean/max are the median of the trial values.`)
+  lines.push('- Thresholds are in `scripts/bench-server-config.json`; the p95 threshold and the regression limit apply to the median p95 across trials. CI runs the same script (`npm run bench:server`).')
   lines.push('')
   return `${lines.join('\n')}\n`
 }
@@ -627,9 +688,11 @@ async function main(): Promise<void> {
       arguments: BENCH_ARGS,
       coldStart: `${config.coldStartRuns} fresh child processes from spawn to first successful initialize response; median`,
       memory: 'child process RSS from /proc/<pid>/status (fallback ps); after initialize, after the first tools/call, after the first 100 calls, after all calls',
-      latency: `${config.callsPerLevel} calls per concurrency level (${CONCURRENCY_LEVELS.join(', ')}), nearest-rank p50/p95/p99, one warm-up call excluded`,
+      latency: `${config.warmupCalls} warm-up calls per concurrency level excluded; ${config.trialsPerLevel} trials of ${config.callsPerLevel} calls per concurrency level (${CONCURRENCY_LEVELS.join(', ')}); nearest-rank p50/p95/p99 per trial and median across trials; thresholds apply to the median p95`,
       toolsList: `${config.toolsListRuns} runs per profile, median`,
       callsPerLevel: config.callsPerLevel,
+      trialsPerLevel: config.trialsPerLevel,
+      warmupCalls: config.warmupCalls,
       coldStartRuns: config.coldStartRuns,
       toolsListRuns: config.toolsListRuns,
     },
@@ -673,10 +736,11 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rssFirst=${(run.rssAfterFirstToolCallMb ?? 0).toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB p95@50=${p95At50.toFixed(1)}ms`,
+    `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rssFirst=${(run.rssAfterFirstToolCallMb ?? 0).toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB median_p95@50=${p95At50.toFixed(1)}ms (median of ${config.trialsPerLevel} trials, ${config.callsPerLevel} calls each, ${config.warmupCalls} warm-up calls/level excluded)`,
   )
   for (const check of checks) {
-    console.log(`${check.ok ? 'PASS' : 'FAIL'} threshold ${check.metric}=${check.actual} (limit ${check.limit})`)
+    const scope = check.metric === 'callP95Ms' || check.metric === 'callP95RegressionPct' ? ` [median of ${config.trialsPerLevel} trials]` : ''
+    console.log(`${check.ok ? 'PASS' : 'FAIL'} threshold ${check.metric}=${check.actual} (limit ${check.limit})${scope}`)
   }
 
   const memoryReport = existsSync(memoryLoadJsonPath)

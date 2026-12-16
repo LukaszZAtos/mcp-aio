@@ -34,6 +34,8 @@ on:
       - 'vite.config.ts'
       - 'wrangler.jsonc'
       - 'deploy.json'
+      - '.github/actions/**'
+      - '.github/scripts/**'
       - '.github/workflows/ci.yml'
   pull_request:
     branches: [main]
@@ -53,12 +55,17 @@ on:
       - 'vite.config.ts'
       - 'wrangler.jsonc'
       - 'deploy.json'
+      - '.github/actions/**'
+      - '.github/scripts/**'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 concurrency:
+  # Later pushes wait for the run already in flight instead of killing it.
+  # `Console widths` takes ~8 minutes; cancelling it made consecutive pushes
+  # report a false failure even when the code was fine.
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -77,6 +84,8 @@ jobs:
         node: ['20', '22', '24']
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
@@ -99,6 +108,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -121,6 +132,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       # `server.json` is the entry the MCP Registry hosts, and the schema it has
       # to satisfy is the registry's, not this repository's. `verify:install`
       # holds the entry to the installed tarball, but nothing held the file to
@@ -179,6 +192,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -239,6 +254,8 @@ jobs:
       PLAYWRIGHT_VERSION: '1.56.1'
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -266,7 +283,7 @@ jobs:
       # 403 Forbidden, and one unreachable source stops the whole apt run that
       # `--with-deps` needs before it installs a single library. Chromium's
       # libraries all come from the Ubuntu archives, so the broken source goes.
-      # The install then retries: an apt mirror can also fail once and recover.
+      # One install attempt: a mirror failure is reported, not hidden by a retry.
       - name: Drop apt sources that stop the dependency install
         shell: bash
         run: |
@@ -277,16 +294,7 @@ jobs:
       - name: Install Chromium with the libraries it needs
         shell: bash
         run: |
-          for attempt in 1 2 3; do
-            if npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium; then
-              exit 0
-            fi
-            echo "attempt $attempt of 3 did not finish; refreshing the lists"
-            sudo apt-get update -qq || true
-            sleep 15
-          done
-          echo "::error::Chromium and its libraries did not install in three tries."
-          exit 1
+          npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium
       - name: Point the suite at the installed browser
         shell: bash
         run: |
@@ -334,10 +342,11 @@ jobs:
   widths:
     name: Console widths
     # The console has no routing engine in the loop: `scripts/i18n-widths.mts`
-    # boots the built app, signs in and walks all 38 navigation sections at 375,
-    # 768, 1440 and 2560 pixels in English and Polish in a real Chromium. It
-    # fails on a sideways scroll or on new Polish text in English, and it writes
-    # `console/docs/proof-i18n/widths.md` plus one screenshot per case.
+    # boots the built app, signs in and walks every navigation section at 375,
+    # 768, 1024 and 1440 pixels in six languages in a real Chromium. It
+    # fails on a sideways scroll, new Polish text in English or a layout QA
+    # finding, and it writes `console/docs/proof-i18n/widths.md` plus one
+    # screenshot per case.
     #
     # The image and the browser cache are the ones the browser job uses, so the
     # Chromium download is shared: this job never needs its own copy.
@@ -349,6 +358,8 @@ jobs:
         working-directory: console
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -369,7 +380,7 @@ jobs:
       # 403 Forbidden, and one unreachable source stops the whole apt run that
       # `--with-deps` needs before it installs a single library. Chromium's
       # libraries all come from the Ubuntu archives, so the broken source goes.
-      # The install then retries: an apt mirror can also fail once and recover.
+      # One install attempt: a mirror failure is reported, not hidden by a retry.
       - name: Drop apt sources that stop the dependency install
         shell: bash
         run: |
@@ -380,16 +391,7 @@ jobs:
       - name: Install Chromium with the libraries it needs
         shell: bash
         run: |
-          for attempt in 1 2 3; do
-            if npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium; then
-              exit 0
-            fi
-            echo "attempt $attempt of 3 did not finish; refreshing the lists"
-            sudo apt-get update -qq || true
-            sleep 15
-          done
-          echo "::error::Chromium and its libraries did not install in three tries."
-          exit 1
+          npx --yes playwright@$PLAYWRIGHT_VERSION install --with-deps chromium
       - name: Prove the browser the script will find
         shell: bash
         run: |
@@ -410,8 +412,19 @@ jobs:
           else
             echo "This image has no AppArmor restriction on unprivileged user namespaces."
           fi
-      - name: Measure all 38 routes at four widths in two languages
-        run: npx tsx scripts/i18n-widths.mts
+      - name: Measure all routes at four widths in six languages
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tsx scripts/i18n-widths.mts 2>&1 | tee "$RUNNER_TEMP/console-widths.log"
+      - name: Name the first width failure (no masking)
+        if: failure()
+        shell: bash
+        run: |
+          line="$(node "$GITHUB_WORKSPACE/.github/scripts/first-failure.mjs" "$RUNNER_TEMP/console-widths.log" "Console widths")"
+          echo "::error title=Console widths failed::${line}"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -425,6 +438,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -498,6 +513,8 @@ jobs:
         working-directory: console
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -538,6 +555,8 @@ jobs:
         working-directory: console
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -546,7 +565,18 @@ jobs:
       - name: Install exactly what the lockfile records
         run: npm ci
       - name: Measure cold start, memory and call latency against thresholds
-        run: npm run bench:server
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run bench:server 2>&1 | tee "$RUNNER_TEMP/server-bench.log"
+      - name: Name the first benchmark failure (no masking)
+        if: failure()
+        shell: bash
+        run: |
+          line="$(node "$GITHUB_WORKSPACE/.github/scripts/first-failure.mjs" "$RUNNER_TEMP/server-bench.log" "Server speed and memory")"
+          echo "::error title=Server speed and memory failed::${line}"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
       - name: Keep the performance reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -566,6 +596,8 @@ jobs:
         working-directory: console
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -589,6 +621,8 @@ jobs:
         working-directory: console
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -618,6 +652,8 @@ jobs:
         working-directory: console
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -643,6 +679,8 @@ jobs:
         working-directory: .
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - name: Build the console image
         run: docker build -f console/Dockerfile -t mcp-aio-console:ci console
       - name: Run doctor inside the image with one command
@@ -782,6 +820,8 @@ jobs:
         working-directory: .
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: oven-sh/setup-bun@v2
         with:
           # Pinned to the version the lockfile is written and verified with;
@@ -875,6 +915,8 @@ jobs:
         working-directory: console
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
           node-version: '22'

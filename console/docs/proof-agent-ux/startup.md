@@ -1,7 +1,7 @@
 # Server speed and memory benchmark (before and after)
 
-Generated 2026-12-16T06:32:26.273Z by `npx tsx scripts/bench-server.mts` on Node v24.22.1 (linux x64, 4 CPUs).
-Cold start is spawn of the real server process through the first successful `initialize` response on `/mcp`. Memory is the child process RSS from `/proc/<pid>/status` (or `ps`). Latency is the client round trip for `memory_list({})` through `/mcp` on the full profile; percentiles use nearest rank.
+Generated 2026-12-16T08:53:35.409Z by `npx tsx scripts/bench-server.mts` on Node v24.22.1 (linux x64, 4 CPUs).
+Cold start is spawn of the real server process through the first successful `initialize` response on `/mcp`. Memory is the child process RSS from `/proc/<pid>/status` (or `ps`). Latency is the client round trip for `memory_list({})` through `/mcp` on the full profile, after 20 warm-up calls per concurrency level (excluded). Each level runs 3 trials of 300 calls; percentiles use nearest rank per trial and the reported p50/p95/p99 are the median across trials. The p95 threshold and the 5% regression limit apply to the median p95 at 50 clients, never a single trial.
 
 Previous report, kept beside this one: [`startup-r12.md`](startup-r12.md) (R12, before lazy schemas); [`startup-r10.md`](startup-r10.md) (R10).
 
@@ -9,13 +9,13 @@ Previous report, kept beside this one: [`startup-r12.md`](startup-r12.md) (R12, 
 
 | Metric | Before | After | Threshold | Result |
 | --- | ---: | ---: | ---: | --- |
-| Cold start median (ms) | 1143.40 | 1098.79 | ≤ 3000 | PASS |
-| RSS after start (MB) | 264.76 | 227.84 | ≤ 450 | PASS |
-| RSS after first tools/call (MB) | — | 228.77 | ≤ 700 | PASS |
-| RSS after 100 calls (MB) | 335.75 | 261.82 | ≤ 700 | PASS |
-| Call p95 at 50 clients (ms) | 247.21 | 210.11 | ≤ 1000 | PASS |
+| Cold start median (ms) | 1143.40 | 570.62 | ≤ 3000 | PASS |
+| RSS after start (MB) | 264.76 | 255.51 | ≤ 450 | PASS |
+| RSS after first tools/call (MB) | — | 256.58 | ≤ 700 | PASS |
+| RSS after 100 calls (MB) | 335.75 | 285.92 | ≤ 700 | PASS |
+| Call p95 at 50 clients, median of 3 trials (ms) | 247.21 | 133.66 | ≤ 1000 | PASS |
 
-R13 targets: RSS after start target ≤ 200 MB missed locally (227.8 MB; Node v24.22.1 alone uses about 130 MB RSS in this environment); cold start target ≤ 700 ms locally missed (1098.8 ms; the 10 MB production bundle compiles in about 200 ms). The p95 regression limit of 5% at 50 clients passed.
+R13 targets: RSS after start ≤ 200 MB was missed locally (255.5 MB; Node v24.22.1 alone uses about 130 MB RSS in this environment); cold start ≤ 700 ms locally was met. The p95 regression limit of 5% at 50 clients passed (-45.93%).
 
 <!-- memory-load:start -->
 ## Memory load test (R13)
@@ -62,28 +62,28 @@ Growth from 100 calls to 1000 calls: **11.5%** (limit ≤ 15%).
 
 | Profile | Tools | JSON bytes | Before (ms) | After (ms) | Change |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `gateway` | 4 | 7644 | 27.78 | 6.14 | -77.9% |
-| `minimal` | 21 | 40218 | 7.34 | 6.79 | -7.5% |
-| `coding` | 40 | 71470 | 35.98 | 10.16 | -71.8% |
-| `orchestrator` | 56 | 111930 | 14.74 | 11.06 | -25.0% |
-| `research` | 175 | 293359 | 44.46 | 20.07 | -54.9% |
-| `ops` | 221 | 373976 | 30.28 | 24.46 | -19.2% |
-| `full` | 376 | 630718 | 58.85 | 38.11 | -35.2% |
+| `gateway` | 4 | 7844 | 27.78 | 8.92 | -67.9% |
+| `minimal` | 21 | 41161 | 7.34 | 6.54 | -10.9% |
+| `coding` | 40 | 73342 | 35.98 | 8.37 | -76.7% |
+| `orchestrator` | 56 | 114634 | 14.74 | 10.01 | -32.1% |
+| `research` | 175 | 302581 | 44.46 | 16.75 | -62.3% |
+| `ops` | 221 | 385455 | 30.28 | 22.99 | -24.1% |
+| `full` | 376 | 650090 | 58.85 | 26.97 | -54.2% |
 
 ## Simple call latency by concurrency
 
-| Clients | Calls | p50 before → after (ms) | p95 before → after (ms) | p99 before → after (ms) |
-| ---: | ---: | --- | --- | --- |
-| 1 | 100 | 4.49 → 4.58 (2.0%) | 6.42 → 7.14 (11.2%) | 10.14 → 9.08 (-10.5%) |
-| 10 | 100 | 32.13 → 30.38 (-5.4%) | 37.31 → 51.26 (37.4%) | 44.17 → 53.05 (20.1%) |
-| 50 | 100 | 146.15 → 134.38 (-8.1%) | 247.21 → 210.11 (-15.0%) | 257.51 → 218.11 (-15.3%) |
+| Clients | Calls/trial | Trials | p50 before → after (ms) | p95 before → after (ms) | p99 before → after (ms) |
+| ---: | ---: | ---: | --- | --- | --- |
+| 1 | 300 | 3 | 4.49 → 4.00 (-10.9%) | 6.42 → 5.92 (-7.8%) | 10.14 → 12.67 (25.0%) |
+| 10 | 300 | 3 | 32.13 → 21.50 (-33.1%) | 37.31 → 39.39 (5.6%) | 44.17 → 41.46 (-6.1%) |
+| 50 | 300 | 3 | 146.15 → 114.24 (-21.8%) | 247.21 → 133.66 (-45.9%) | 257.51 → 137.22 (-46.7%) |
 
 ## Method
 
 - Server: `node --enable-source-maps --max-old-space-size=192 --max-semi-space-size=8 dist-server/server.mjs` (the production bundle) with a temporary `AGENT_ENV_HOME`, `NODE_ENV=production` and `AGENT_ENV_UI_TOKEN`; OTel off.
-- Cold start: 3 fresh processes; ready when `initialize` returns protocolVersion `2025-11-25`. Samples: 1135.1, 1098.8, 921.9 ms.
-- Memory: RSS after initialize (median of 3 cold runs: 227.8, 240.2, 226.9 MB), after the first tools/call (lazy build; 228.8, 241.2, 228.6 MB), after the 100 calls of the 1-client batch, and after all batches.
+- Cold start: 3 fresh processes; ready when `initialize` returns protocolVersion `2025-11-25`. Samples: 570.6, 555.7, 637.4 ms.
+- Memory: RSS after initialize (median of 3 cold runs: 255.5, 251.3, 257.0 MB), after the first tools/call (lazy build; 256.6, 252.6, 258.1 MB), after the first 100 calls of the 1-client trial, and after all batches.
 - `tools/list`: all 7 profiles on `/mcp`, 3 runs per profile, median.
-- Calls: `memory_list` with `{}` on the `full` profile, 100 calls per concurrency level (1, 10, 50), one warm-up call excluded.
-- Thresholds are in `scripts/bench-server-config.json`; CI runs the same script with `--check`.
+- Calls: `memory_list` with `{}` on the `full` profile, 20 warm-up calls per concurrency level excluded, then 3 trials of 300 calls each at 1, 10, 50 concurrent clients. Reported p50/p95/p99 and mean/max are the median of the trial values.
+- Thresholds are in `scripts/bench-server-config.json`; the p95 threshold and the regression limit apply to the median p95 across trials. CI runs the same script (`npm run bench:server`).
 
