@@ -71,17 +71,18 @@ The root site now carries full French (`src/i18n/fr.ts`) and Ukrainian (`src/i18
 ### Official client interoperability suite and proxy configs
 
 Added `npm run test:interop` with the official MCP SDK clients against the built
-artifacts. The TypeScript SDK 2.5.0 and Python SDK 2.3.0 (Python 3.12) each run
+artifacts. The TypeScript SDK 2.5.0 and Python SDK 2.3.0 (Python 3.12 locally,
+3.14.4 on the CI runner) each run
 `initialize`/connect, `tools/list`, two `tools/call`, `resources/read`, a slow
 call cancellation, a mid-stream disconnect and reconnect over HTTP in both
 protocol versions (2026-07-28 and 2025-11-25), plus stdio against
 `dist-server/stdio.mjs`. All six client scenarios pass; modern 2026-07-28 has
 JSON tool responses without progress, so its live stream is
-`subscriptions/listen`. Real nginx 1.24.0 and Caddy 2.10.2 configs live in
+`subscriptions/listen`. Real nginx 1.24.0/1.28.3 and Caddy 2.10.2 configs live in
 `console/deploy/proxy/`; the test proves SSE is not buffered (first chunk in
 5-9 ms, stream ends after 1.6 s), SSE headers arrive intact, and `Origin`,
 `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Session-Id` pass unchanged. A new
-independent CI job runs on Node 22 with the runner's Python 3.12, retries each
+independent CI job runs on Node 22 with the runner's available Python 3.14.4, retries each
 network install three times with a clear failure message and has a short
 timeout. Results and timings: `console/docs/client-compatibility.md`, linked
 from `console/docs/hosts/README.md`; tests: `console/tests/interop.test.ts` and
