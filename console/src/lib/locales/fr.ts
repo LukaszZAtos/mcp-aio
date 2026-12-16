@@ -349,6 +349,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'tasks.refresh': 'Actualiser',
   'tasks.skipped': 'Tâches ignorées pour erreur de lecture ou de format',
   'tasks.noMatches': 'Aucune tâche ne correspond aux critères.',
+  'tasks.cancelUnconfirmed': 'Annulation non confirmée. Vérifiez l’état de la tâche avant de réessayer.',
   'tasks.cancelFailed': 'Impossible d’annuler la tâche.',
   'tasks.empty': 'Aucune tâche pour l’instant. Une tâche apparaît quand un client avec l’extension Tasks lance un outil long.',
   'tasks.loadFailed': 'Impossible de charger les tâches',

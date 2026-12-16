@@ -346,6 +346,7 @@ export const pl = {
   'tasks.refresh': 'Odśwież',
   'tasks.skipped': 'Pominięte wpisy zadań z błędem odczytu lub formatu',
   'tasks.noMatches': 'Brak zadań spełniających kryteria.',
+  'tasks.cancelUnconfirmed': 'Brak potwierdzenia anulowania. Sprawdź stan zadania przed ponowną próbą.',
   'tasks.cancelFailed': 'Nie udało się anulować zadania.',
   'tasks.empty': 'Brak zadań. Zadanie pojawi się, gdy klient z rozszerzeniem Tasks uruchomi długie narzędzie.',
   'tasks.loadFailed': 'Nie udało się wczytać zadań',

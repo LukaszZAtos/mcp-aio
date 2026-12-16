@@ -22,12 +22,18 @@ const bundle = await build({
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
 try {
   const page = await browser.newPage()
+  const stalledCancel = Promise.withResolvers()
+  let cancellations = 0
   const pending = Promise.withResolvers()
   await page.clock.install()
   await page.route('http://localhost/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
-    if (url.pathname.endsWith('/cancel')) return route.fulfill({ status: 409, json: { error: 'Conflict' } })
+    if (url.pathname.endsWith('/cancel')) {
+      cancellations++
+      if (cancellations === 2) await stalledCancel.promise
+      return route.fulfill({ status: 409, json: { error: 'Conflict' } })
+    }
     if (url.pathname !== '/api/tasks') return route.abort()
     const query = url.searchParams.get('jobQuery')
     if (query === 'slow') await pending.promise
@@ -67,6 +73,15 @@ try {
   }
   await page.locator('tbody button').click()
   await page.getByRole('alert').filter({ hasText: 'Could not cancel' }).waitFor()
+  const cancelStarted = page.waitForRequest(/demo\/cancel$/)
+  await page.locator('tbody button').click()
+  await cancelStarted
+  assert.equal(await page.locator('tbody button').isDisabled(), true)
+  await page.clock.fastForward(16_000)
+  await page.getByRole('alert').filter({ hasText: 'Cancellation was not confirmed' }).waitFor()
+  await page.locator('tbody button:enabled').waitFor()
+  assert.equal(cancellations, 2)
+  stalledCancel.resolve()
   const request = page.waitForRequest(/jobQuery=slow/)
   await page.getByRole('searchbox').fill('slow')
   await request

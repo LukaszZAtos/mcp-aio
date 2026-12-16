@@ -5,6 +5,7 @@ import { apiRequest, formatTimestamp } from '../lib/api'
 import { __t } from '../lib/i18n'
 import type { TaskJobView, TaskListResponse } from '../types'
 
+const REQUEST_TIMEOUT_MS = 15_000
 const FILTERS = ['all', 'active', 'working', 'input_required', 'completed', 'cancelled', 'failed', 'expired'] as const
 
 const STATUS_CLASS: Record<TaskJobView['status'], string> = {
@@ -77,7 +78,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
     const load = async () => {
       const request = new AbortController()
       controller = request
-      const deadline = setTimeout(() => request.abort(new DOMException('Request timed out', 'TimeoutError')), 15_000)
+      const deadline = setTimeout(() => request.abort(new DOMException('Request timed out', 'TimeoutError')), REQUEST_TIMEOUT_MS)
       try {
         const response = await apiRequest<TaskListResponse>(path, { signal: request.signal })
         if (stopped) return
@@ -107,13 +108,23 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
   const cancel = async (taskId: string): Promise<void> => {
     setCancelError(null)
     setBusyId(taskId)
+    const controller = new AbortController()
+    const deadline = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
     try {
-      await apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/cancel`, { method: 'POST' })
-      refresh()
+      await apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/cancel`, {
+        method: 'POST', signal: controller.signal,
+      })
     } catch (err) {
-      setCancelError(err instanceof Error ? err.message : String(err))
+      const message = err instanceof Error ? err.message : String(err)
+      setCancelError(controller.signal.aborted
+        ? __t('tasks.cancelUnconfirmed')
+        : `${__t('tasks.cancelFailed')} ${message}`)
     } finally {
+      clearTimeout(deadline)
+      // The server may have applied the cancellation even if its response was lost.
+      setResult(null)
       setBusyId(null)
+      refresh()
     }
   }
 
@@ -175,7 +186,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
 
       {cancelError && (
         <div role="alert" className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
-          {__t('tasks.cancelFailed')} {cancelError}
+          {cancelError}
         </div>
       )}
 
@@ -244,6 +255,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
                     {!task.expired && ACTIVE.has(task.status) && (
                       <button
                         type="button"
+                        aria-busy={busyId === task.taskId}
                         disabled={busyId !== null || error !== null}
                         onClick={() => void cancel(task.taskId)}
                         className="inline-flex items-center gap-1 rounded-md border border-line bg-raised px-2 py-1 text-micro font-medium text-ink transition-colors hover:border-danger/60 hover:text-danger disabled:opacity-50 cursor-pointer"

@@ -348,6 +348,7 @@ export const en: Record<keyof typeof pl, string> = {
   'tasks.refresh': 'Refresh',
   'tasks.skipped': 'Task records skipped due to read or format errors',
   'tasks.noMatches': 'No tasks match these criteria.',
+  'tasks.cancelUnconfirmed': 'Cancellation was not confirmed. Check the task status before retrying.',
   'tasks.cancelFailed': 'Could not cancel the task.',
   'tasks.empty': 'No tasks yet. A task appears when a client with the Tasks extension starts a long tool.',
   'tasks.loadFailed': 'Could not load the tasks',
