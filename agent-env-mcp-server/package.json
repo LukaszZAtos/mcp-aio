@@ -27,8 +27,7 @@
     "cloudflare-pages"
   ],
   "bin": {
-    "agent-env-mcp": "dist/index.js",
-    "agent-env-mcp-server": "dist/index.js"
+    "agent-env-mcp": "dist/index.js"
   },
   "main": "dist/index.js",
   "files": [

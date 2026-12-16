@@ -234,7 +234,8 @@ test('config renders valid JSON for all seven hosts with matching name, paths an
     const docs = await readFile(join(repoRoot, 'console', 'docs', 'doctor.md'), 'utf8')
     const hostsReadme = await readFile(join(repoRoot, 'console', 'docs', 'hosts', 'README.md'), 'utf8')
     const packageJson = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'))
-    assert.equal(packageJson.bin['agent-env-mcp-server'], 'dist/index.js')
+    assert.deepEqual(Object.keys(packageJson.bin), ['agent-env-mcp'], 'one bin, so npx agent-env-mcp-server infers it')
+    assert.equal(packageJson.bin['agent-env-mcp'], 'dist/index.js')
 
     for (const host of hosts) {
       const result = run(['config', host], cleanEnv(home, { AGENT_ENV_WORKSPACE_DIR: workspace }))
