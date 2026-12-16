@@ -20397,14 +20397,26 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
     assert.equal((failedDone.result as Record<string, any>).isError, true)
 
     // (6) Cancel before the handler starts leaves no side effect.
-    const markerTask = await mcp.call(
-      'sandbox_exec',
-      { command: 'node -e "setTimeout(()=>require(\'fs\').writeFileSync(\'p5-marker.txt\',\'x\'),1200)"', scope: 'sandbox' },
-      true,
-    )
-    assert.equal(markerTask.result.resultType, 'task')
-    const cancelled = await mcp.taskRequest('tasks/cancel', { taskId: markerTask.result.taskId })
-    assert.equal(cancelled.error, undefined)
+    // Hold admission until the HTTP cancellation completes, even on a busy host.
+    const jobs = main.stores.taskJobs
+    const originalRun = jobs.run
+    const pending: Array<() => void> = []
+    jobs.run = (id, runner) => pending.push(() => originalRun.call(jobs, id, runner, 0))
+    let markerTask: Awaited<ReturnType<typeof mcp.call>>
+    try {
+      markerTask = await mcp.call(
+        'sandbox_exec',
+        { command: 'node -e "require(\'fs\').writeFileSync(\'p5-marker.txt\',\'x\')"', scope: 'sandbox' },
+        true,
+      )
+      assert.equal(markerTask.result.resultType, 'task')
+      assert.equal(pending.length, 1)
+      const cancelled = await mcp.taskRequest('tasks/cancel', { taskId: markerTask.result.taskId })
+      assert.equal(cancelled.error, undefined)
+    } finally {
+      jobs.run = originalRun
+    }
+    pending[0]!()
     const afterCancel = await mcp.taskRequest('tasks/get', { taskId: markerTask.result.taskId })
     assert.equal(afterCancel.result.status, 'cancelled')
     await new Promise((resolve) => setTimeout(resolve, 2_000))
@@ -20489,9 +20501,35 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
     const apiBody = (await api.json()) as {
       taskJobs: Array<{ taskId: string; status: string }>
       taskSummary: { total: number }
+      taskDiagnostics: { skipped: number }
     }
     assert.ok(apiBody.taskJobs.some((task) => task.taskId === created.result.taskId))
     assert.ok(apiBody.taskSummary.total >= 1)
+    assert.equal(apiBody.taskDiagnostics.skipped, 0)
+    const filtered = await fetch(`${main.base}/api/tasks?jobFilter=expired&jobLimit=1`, {
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(filtered.status, 200)
+    const page = await filtered.json() as {
+      taskJobs: Array<{ expired: boolean }>
+      taskPage: { matched: number }
+      taskSummary: { expired: number }
+    }
+    assert.equal(page.taskJobs.length, 1)
+    assert.equal(page.taskJobs[0]?.expired, true)
+    assert.equal(page.taskPage.matched, page.taskSummary.expired)
+    const lookup = await fetch(`${main.base}/api/tasks?jobFilter=completed&jobQuery=${created.result.taskId}`, {
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(lookup.status, 200)
+    const matching = await lookup.json() as { taskJobs: Array<{ taskId: string }> }
+    assert.deepEqual(matching.taskJobs.map(task => task.taskId), [created.result.taskId])
+    assert.ok(!('args' in matching.taskJobs[0]!))
+    assert.ok(!('result' in matching.taskJobs[0]!))
+    const invalid = await fetch(`${main.base}/api/tasks?jobOffset=-1`, {
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(invalid.status, 400)
   } finally {
     await main.close()
   }

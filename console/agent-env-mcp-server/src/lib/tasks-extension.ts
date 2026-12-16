@@ -150,19 +150,17 @@ export function createTasksExtension(store: TaskJobStore): ServerExtension {
 
       ctx.setRequestHandler('tasks/update', { params: taskUpdateParams }, async (params, context) => {
         guard(context)
-        const record = await store.get(params.taskId)
+        const record = await store.answer(params.taskId, params.inputResponses ?? {})
         if (!record) throw new ProtocolError(-32602, 'Task not found')
         if (record.expired) throw new ProtocolError(-32602, 'Task has expired')
-        await store.answer(params.taskId, params.inputResponses ?? {})
         return {}
       })
 
       ctx.setRequestHandler('tasks/cancel', { params: taskIdParams }, async (params, context) => {
         guard(context)
-        const record = await store.get(params.taskId)
+        const record = await store.cancel(params.taskId)
         if (!record) throw new ProtocolError(-32602, 'Task not found')
         if (record.expired) throw new ProtocolError(-32602, 'Task has expired')
-        await store.cancel(params.taskId)
         return {}
       })
     },

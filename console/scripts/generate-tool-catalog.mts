@@ -177,7 +177,8 @@ export async function generateToolCatalog(): Promise<GeneratedToolCatalog> {
       tools,
     }
   } finally {
-    await rm(home, { recursive: true, force: true })
+    // A pending trace write can briefly recreate the directory during cleanup.
+    await rm(home, { recursive: true, force: true, maxRetries: 5 })
   }
 }
 

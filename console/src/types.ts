@@ -287,7 +287,10 @@ export interface TaskJobView {
 
 export interface TaskListResponse {
   taskJobs: TaskJobView[]
+  taskPage: { offset: number; limit: number; matched: number; nextOffset: number | null }
+  taskDiagnostics?: { skipped: number }
   taskSummary: {
+    expired: number
     total: number
     active: number
     completed: number
