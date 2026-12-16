@@ -13,7 +13,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (375 Tools Across 51 Groups)](#3-mcp-tool-catalog-375-tools-across-51-groups)
+3. [MCP Tool Catalog (376 Tools Across 51 Groups)](#3-mcp-tool-catalog-376-tools-across-51-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -99,7 +99,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (375 Tools Across 51 Groups)
+## 3. MCP Tool Catalog (376 Tools Across 51 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -137,9 +137,13 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `inference` / `mcp_bridge` / `automations` | `ai_*`, `mcp_bridge_*`, `cron_*`, `webhook_*` | Multi-provider LLM inference, external MCP federation, and generic triggers |
 | `browser` / `http` / `web` | `browser_*`, `http_request`, `web_fetch` | Headless Chromium CDP automation and secret-injected HTTP requests |
 | `tasks` / `handovers` / `secrets` / `tokens` / `apps` / `cloudflare` | `task_*`, `planning_notebook`, `handover_*`, `secret_*`, `token_*`, `app_*`, `pages_*` | Task coordination, planning notebook (short notes with task id, state and optional hypothesis link), handovers, encrypted vault, token scopes, Docker apps, and Cloudflare Pages
-| `sources` / `agents` / `gateway` / `goals` / `optimization_journal` / `artifacts` | `source_*`, `skill_browse`, `agent_*`, `swarm_*`, `tool_dispatch`, `code_mode_exec`, `goal_*`, `optimization_journal_*`, `artifact_*` | Source import, the agent registry and inbox, the gateway, goals, the optimization journal, and spilled artifacts | |
+| `sources` / `agents` / `gateway` / `goals` / `optimization_journal` / `artifacts` | `source_*`, `skill_browse`, `agent_*`, `swarm_*`, `tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`, `goal_*`, `optimization_journal_*`, `artifact_*` | Source import, the agent registry and inbox, the gateway, goals, the optimization journal, and spilled artifacts | |
 
 The server also exposes native **MCP resources (`resources/list`)** under `agentenv://...` (`agentenv://overview`, `agentenv://memory`, `agentenv://skills`, `agentenv://rag/collections`, `agentenv://workflows`, `agentenv://providers`) and **MCP prompts (`prompts/list`)**.
+
+---
+
+Tool discovery on `gateway`: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, one-sentence description, when to use), `tool_describe` returns the full input schema and an example call for up to 5 names, and `tool_dispatch` runs the chosen tool. A typical search answer is about 435 tokens, and the whole gateway `tools/list` is 1361 tokens against 127629 for the full profile. See [docs/tool-discovery.md](docs/tool-discovery.md) for an example, the cost table and the evaluation.
 
 ---
 

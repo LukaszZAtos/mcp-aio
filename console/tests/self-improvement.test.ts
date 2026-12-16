@@ -141,6 +141,27 @@ function testConfig(homeDir: string): Config {
   }
 }
 
+
+async function verifyBridgeDiscovery(gwBase: string, headers: Record<string, string>): Promise<void> {
+  const post = async (tool: string, args: Record<string, unknown>) => {
+    const res = await fetch(`${gwBase}/api/tools/invoke`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ tool, args }),
+    })
+    assert.equal(res.status, 200)
+    const body = (await res.json()) as { isError: boolean; output: string }
+    assert.equal(body.isError, false)
+    return JSON.parse(body.output) as Record<string, any>
+  }
+  const search = await post('tool_search', { query: 'forecast', limit: 8 })
+  assert.ok(search.matches.some((m: { name: string }) => m.name === 'bridge_weather_ext_get_forecast'), 'Expected tool_search to discover bridged forecast tool')
+  const described = await post('tool_describe', { tools: ['bridge_weather_ext_get_forecast'] })
+  assert.equal(described.count, 1)
+  assert.ok(described.tools[0].inputSchema.properties?.city, 'Expected tool_describe to return the bridged input schema')
+  assert.equal(described.tools[0].exampleCall.tool, 'bridge_weather_ext_get_forecast')
+  assert.equal(typeof described.tools[0].exampleCall.args.city, 'string')
+}
 async function runTests(): Promise<void> {
   const tempRoot = await mkdtemp(join(tmpdir(), 'mcp-aio-test-'))
   try {
@@ -5306,39 +5327,7 @@ async function runTests(): Promise<void> {
         assert.ok(nativeBridgeTool, 'Expected mounted native tool bridge_weather_ext_get_forecast in catalog')
         assert.equal(nativeBridgeTool.isBridgedNative, true)
 
-        // Verify schema- and bridge-aware tool_search returns parameter details & callHint
-        const searchRes = await fetch(`${gwBase}/api/tools/invoke`, {
-          method: 'POST',
-          headers: gwHeaders,
-          body: JSON.stringify({
-            tool: 'tool_search',
-            args: {
-              query: 'forecast',
-              includeSchema: true,
-              includeBridged: true,
-            },
-          }),
-        })
-        assert.equal(searchRes.status, 200)
-        const searchBody = (await searchRes.json()) as {
-          isError: boolean
-          output: string
-        }
-        assert.equal(searchBody.isError, false)
-        const parsedSearch = JSON.parse(searchBody.output) as {
-          matches: Array<{
-            tool: string
-            source: string
-            requiredParams: string[]
-            callHint: string
-            inputSchema?: Record<string, unknown>
-          }>
-        }
-        const forecastHit = parsedSearch.matches.find((m) => m.tool === 'bridge_weather_ext_get_forecast')
-        assert.ok(forecastHit, 'Expected tool_search to discover bridged forecast tool')
-        assert.equal(forecastHit.source, 'bridge')
-        assert.ok(forecastHit.requiredParams.includes('city'))
-        assert.ok(forecastHit.inputSchema, 'Expected includeSchema=true to return JSON schema')
+        await verifyBridgeDiscovery(gwBase, gwHeaders)
 
         // Verify PolicyGate (pol_mcp_bridge_native) blocks unapproved direct call to bridge_*
         const unapprovedRes = await fetch(`${gwBase}/api/tools/invoke`, {
@@ -6924,7 +6913,7 @@ async function runTests(): Promise<void> {
           Authorization: `Bearer ${sessionToken}`,
         }
 
-        // 17a. Verify gateway profile metadata & exact 3 exposed tools (~195 schema tokens)
+        // 17a. Verify gateway profile metadata & exact 4 exposed tools (4 x 65 estimated schema tokens)
         const profRes = await fetch(`${base}/api/mcp/profiles`, {
           headers: adminHeaders,
         })
@@ -6939,19 +6928,19 @@ async function runTests(): Promise<void> {
         }
         const gwProfile = profBody.profiles.find((p) => p.id === 'gateway')
         assert.ok(gwProfile, 'Expected gateway profile in /api/mcp/profiles')
-        assert.equal(gwProfile.toolCount, 3)
-        assert.equal(gwProfile.estimatedSchemaTokensPerTurn, 195)
+        assert.equal(gwProfile.toolCount, 4)
+        assert.equal(gwProfile.estimatedSchemaTokensPerTurn, 260)
         assert.equal(gwProfile.cursorCompatible, true)
 
         const listGw = await callMcpRpc('/mcp?profile=gateway&session=gw_s17_main', sessionToken, 'tools/list', {})
         assert.equal(listGw.res.status, 200)
         assert.equal(listGw.res.headers.get('x-mcp-profile'), 'gateway')
-        assert.equal(listGw.res.headers.get('x-mcp-tool-count'), '3')
-        assert.equal(listGw.res.headers.get('x-mcp-estimated-schema-tokens'), '195')
+        assert.equal(listGw.res.headers.get('x-mcp-tool-count'), '4')
+        assert.equal(listGw.res.headers.get('x-mcp-estimated-schema-tokens'), '260')
         const gwTools = ((listGw.body.result as { tools?: Array<{ name: string }> })?.tools ?? [])
           .map((t) => t.name)
           .sort()
-        assert.deepEqual(gwTools, ['code_mode_exec', 'tool_dispatch', 'tool_search'])
+        assert.deepEqual(gwTools, ['code_mode_exec', 'tool_describe', 'tool_dispatch', 'tool_search'])
 
         // 17b. tool_search discovers hidden tools, tool_dispatch executes them + enforces Approval Gate + blocks recursion
         const searchRes = await callMcpRpc('/mcp?profile=gateway&session=gw_s17_main', sessionToken, 'tools/call', {
@@ -9270,11 +9259,11 @@ async function runTests(): Promise<void> {
           assert.equal(searchInvokeBody.isError, false)
           assert.ok(typeof searchInvokeBody.traceId === 'string' && searchInvokeBody.traceId.startsWith('trc_'))
           const parsedSearch = JSON.parse(searchInvokeBody.output) as {
-            quarantinedServersSkipped: number
-            matches: Array<{ name?: string; tool?: string; group: string }>
+            count: number
+            matches: Array<{ name: string; description: string; whenToUse: string }>
           }
-          assert.ok(parsedSearch.matches.some((m) => (m.name ?? m.tool) === 'macro_suite28_inspect'))
-          assert.equal(typeof parsedSearch.quarantinedServersSkipped, 'number')
+          assert.ok(parsedSearch.matches.some((m) => m.name === 'macro_suite28_inspect'))
+          assert.equal(parsedSearch.count, parsedSearch.matches.length)
 
           // 28c. Verify POST /api/tools/invoke returns structured approvalRequiredId when bypassApprovalGate is false on a require_approval tool
           const gatedInvokeRes = await fetch(`${base}/api/tools/invoke`, {

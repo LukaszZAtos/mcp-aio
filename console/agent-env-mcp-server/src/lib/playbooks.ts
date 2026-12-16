@@ -106,10 +106,10 @@ export const PLAYBOOKS: Playbook[] = [
     pitfalls: [
       'Do not start with fs_read on large files. Call fs_grep first, then fs_read.',
       'Do not store passwords or tokens with memory_set. Use secret_set and reference {{secret:name}}.',
-      'On the gateway profile the three meta-tools are not the whole surface: call tool_search first, then tool_dispatch.',
+      'On the gateway profile the four meta-tools are not the whole surface: call tool_search first, then tool_describe for schemas, then tool_dispatch.',
     ],
     tip:
-      'On the gateway profile call tool_search with a description of the task, then tool_dispatch with the exact name and arguments. For several steps use code_mode_exec.',
+      'On the gateway profile call tool_search with a description of the task, tool_describe for the input schema and example call, then tool_dispatch with the exact name and arguments. For several steps use code_mode_exec.',
     useInstead: [
       { use: 'tool_search', insteadOf: 'tool_dispatch without searching', reason: 'Check the exact name and required fields first, then send the call.' },
       { use: 'knowledge_context', insteadOf: 'memory_search and skill_list separately', reason: 'One cheap call returns memory, skills, reflections and graph edges.' },

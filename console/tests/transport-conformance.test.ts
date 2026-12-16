@@ -676,7 +676,7 @@ async function main(): Promise<void> {
         await client.connect(transport)
         assert.equal(client.getServerVersion()?.name, 'mcp-aio', 'the SDK client sees the server identity')
         const listed = await client.listTools()
-        assert.equal(listed.tools.length, 3, 'gateway profile lists three tools')
+        assert.equal(listed.tools.length, 4, 'gateway profile lists four tools')
       } finally {
         await client.close().catch(() => undefined)
         await transport.close().catch(() => undefined)

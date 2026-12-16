@@ -273,7 +273,7 @@ async function main(): Promise<void> {
         const response = await rpc(
           'gateway',
           'tools/call',
-          { name: 'tool_search', arguments: { query: entry.query, limit: 20 } },
+          { name: 'tool_search', arguments: { query: entry.query, limit: 8 } },
           'tool_search',
         )
         const result = (response.payload.result ?? {}) as {
@@ -327,7 +327,7 @@ async function main(): Promise<void> {
       limit: 20,
       queryFile: 'scripts/agent-ux-bench-queries.json',
       method:
-        'Each command is sent as-is as tool_search({ query, limit: 20 }) through /mcp?profile=gateway. A query is a hit at rank r when any expected tool appears at rank r (1-based) in matches[]. MRR is the mean of 1/rank (0 when no expected tool is returned). Latency is the HTTP round trip in ms; one warm-up call is excluded.',
+        'Each command is sent as-is as tool_search({ query, limit: 8 }) through /mcp?profile=gateway. A query is a hit at rank r when any expected tool appears at rank r (1-based) in matches[]. MRR is the mean of 1/rank (0 when no expected tool is returned). Latency is the HTTP round trip in ms; one warm-up call is excluded.',
       overall: summarize(results),
       byLanguage: {
         pl: summarize(results.filter((row) => row.lang === 'pl')),

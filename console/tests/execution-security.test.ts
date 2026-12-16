@@ -220,7 +220,7 @@ async function testReadOnly(): Promise<void> {
     const gateway = rpcCall(app.base, token, 'gateway')
     const gatewayList = await gateway('tools/list')
     const gatewayTools = ((gatewayList.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools ?? []
-    assert.deepEqual(gatewayTools.map((tool) => tool.name), ['tool_search'], 'gateway in read-only mode keeps only tool_search')
+    assert.deepEqual(gatewayTools.map((tool) => tool.name).sort(), ['tool_describe', 'tool_search'], 'gateway in read-only mode keeps the read-only discovery tools')
     const deniedDispatch = await gateway(
       'tools/call',
       { name: 'tool_dispatch', arguments: { tool: 'memory_set', args: { key: 'ro/test', value: 'x' } } },
@@ -304,7 +304,7 @@ async function testDigestEndpoints(app: StartedApp, token: string): Promise<void
   const discoverMeta = discoverResult.capabilities?.experimental?.[TOOLS_DIGEST_EXTENSION_ID]
   assert.ok(discoverMeta, 'server/discover must advertise the tools digest in capabilities.experimental')
   assert.match(String(discoverMeta?.toolsDigest ?? ''), /^[a-f0-9]{64}$/)
-  assert.equal(discoverMeta?.toolsCount, 3, 'gateway advertises three meta-tools')
+  assert.equal(discoverMeta?.toolsCount, 4, 'gateway advertises four meta-tools')
 
   const init = await gateway(
     'initialize',

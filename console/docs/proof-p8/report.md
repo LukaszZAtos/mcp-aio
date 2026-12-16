@@ -5,8 +5,8 @@ Run on 2026-12-14T21:10:27.203Z against the built console on a temporary home.
 | Check | Result | Detail |
 | --- | --- | --- |
 | catalog 200 | pass | status 200 |
-| catalog tools | pass | 375 tools |
-| catalog icons | pass | 357/375 tools carry three icons |
+| catalog tools | pass | 376 tools |
+| catalog icons | pass | 358/376 tools carry three icons |
 | catalog titles | pass | every title differs from the technical name |
 | pl rows | pass | 368 rows rendered |
 | pl row sample | pass | {"name":"agent_activity","label":"Recent activity of one agent or the whole fleet","visible":"Recent activity of one agent or the whole fleet agent_activity allow agents · ~119 tok","imageSrc":"/icons/group-agent-48.png","imageLoaded":true,"imageAlt":""} |

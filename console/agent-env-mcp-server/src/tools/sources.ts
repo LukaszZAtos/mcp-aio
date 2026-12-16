@@ -11,7 +11,7 @@ import { bridgedNativeToolName, type McpBridgeService } from '../store/bridge.js
 import type { SkillStore } from '../store/skills.js'
 import type { SourceStore } from '../store/sources.js'
 import { TOOL_GROUPS } from './env.js'
-import { searchToolCatalog, type SearchableTool, type ToolSearchDetail } from './tool-search.js'
+import { searchToolCatalog, type SearchableTool } from './tool-search.js'
 
 export interface RegisteredToolCatalogEntry {
   name: string
@@ -213,21 +213,33 @@ export function registerSourceTools(
   server.registerTool(
     'tool_search',
     {
-      title: 'Search available MCP tools by natural-language query',
+      title: 'Find tools by natural-language query',
       description:
-        'Find the right MCP tool before calling it. Accepts commands in the console\'s six languages (English, Polish, German, French, Spanish, Ukrainian) and matches tool names, titles, groups, descriptions and parameters with synonyms, action-intent and inflection. Default detail="compact" returns tool name, one-line purpose (title), group and relevance; detail="names" adds a short description; detail="summary" adds required params and invocation hints; detail="full" returns complete inputSchema and outputSchema. Use cursor with nextCursor to page through results. If no exact match exists, returns one approximation and a hint instead of an empty list.',
+        'Find up to 8 tools that match a natural-language task in any console language. Every hit has only name, a one-sentence description and one sentence on when to use it; no input schemas are returned. Call tool_describe with the chosen names to get their full input schema and an example call, then tool_dispatch (or code_mode_exec) to run them. An empty result states what is missing and names the nearest capability category.',
       inputSchema: z.object({
-        query: z.string().max(500).default('').describe('Natural-language task or keywords, e.g. "save a memory note" or "uruchom testy w sandboxie"'),
-        group: z.string().max(60).optional().describe('Optional tool group filter (e.g. memory, git, deploy, mcp_bridge)'),
-        detail: z
-          .enum(['compact', 'names', 'summary', 'full'])
-          .default('compact')
-          .describe('compact, names, summary or full schemas'),
-        includeSchema: z.boolean().optional().describe('Compatibility alias: true is the same as detail="full"'),
-        includeBridged: z.boolean().default(true).describe('Include synced external MCP Bridge tools'),
-        limit: z.number().int().min(1).max(100).default(8).describe('Page size 1-100'),
-        cursor: cursorField,
-        offset: offsetField,
+        query: z.string().min(1).max(500).describe('Natural-language task or keywords, e.g. "save a memory note" or "uruchom testy w sandboxie"'),
+        limit: z.number().int().min(1).max(8).default(8).describe('Maximum hits, 1-8'),
+        group: z.string().max(60).optional().describe('Optional tool group filter'),
+      }),
+      outputSchema: z.object({
+        query: z.string(),
+        count: z.number().int(),
+        matches: z.array(
+          z.object({
+            name: z.string(),
+            description: z.string(),
+            whenToUse: z.string(),
+          }),
+        ),
+        missing: z.string().nullable(),
+        nearestCategory: z
+          .object({
+            id: z.string(),
+            category: z.string(),
+            tools: z.array(z.string()),
+          })
+          .nullable(),
+        _untrustedContent: z.record(z.string(), z.unknown()).optional(),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -266,7 +278,6 @@ export function registerSourceTools(
         })
       }
 
-      // Dynamically promoted Macro-Tools (macro_*) live outside TOOL_GROUPS.
       for (const meta of liveCatalog) {
         if (groupByTool.has(meta.name) || meta.name.startsWith('bridge_')) continue
         const grp = meta.name.startsWith('macro_') ? 'optimization_journal' : 'other'
@@ -282,24 +293,19 @@ export function registerSourceTools(
         })
       }
 
-      let quarantinedServersSkipped = 0
-      if (args.includeBridged && extra?.bridge && (!groupFilter || groupFilter === 'mcp_bridge')) {
+      if (extra?.bridge && (!groupFilter || groupFilter === 'mcp_bridge')) {
         const servers = await extra.bridge.list()
         for (const srv of servers) {
           if (!srv.enabled) continue
-          if (srv.pinStatus === 'drift_detected') {
-            quarantinedServersSkipped += 1
-            continue
-          }
+          if (srv.pinStatus === 'drift_detected') continue
           for (const bt of srv.tools) {
             const nativeName = bridgedNativeToolName(srv.name, srv.id, bt.name)
             const canCallViaNative =
               Boolean(srv.exposeNativeTools) && (liveCatalog.length === 0 || liveByName.has(nativeName))
             const canCallViaBridgeMeta = liveCatalog.length === 0 || liveByName.has('mcp_bridge_call')
             if (!canCallViaNative && !canCallViaBridgeMeta) continue
-            const nativeMounted = canCallViaNative
             entries.push({
-              name: nativeMounted ? nativeName : bt.name,
+              name: canCallViaNative ? nativeName : bt.name,
               title: `${srv.name}: ${bt.name}`,
               description: bt.description || 'External bridged MCP tool',
               group: 'mcp_bridge',
@@ -309,41 +315,19 @@ export function registerSourceTools(
                 id: srv.id,
                 name: srv.name,
                 remoteToolName: bt.name,
-                nativeMounted,
+                nativeMounted: canCallViaNative,
               },
             })
           }
         }
       }
 
-      const detail: ToolSearchDetail = args.includeSchema ? 'full' : args.detail
-      const pageArgs = readPageWindow(
-        { cursor: args.cursor, offset: args.offset, limit: args.limit },
-        { defaultLimit: 8, maxLimit: 100 },
-      )
-      if (pageArgs.error) return pageArgs.error
       const result = searchToolCatalog(entries, {
         query: args.query,
         group: groupFilter,
-        detail,
-        limit: pageArgs.window.limit,
-        offset: pageArgs.window.offset,
+        limit: args.limit,
       })
-
-      return okJson({
-        query: args.query,
-        group: result.group,
-        detail: result.detail,
-        total: result.total,
-        returned: result.returned,
-        limit: result.limit,
-        nextCursor: result.nextCursor,
-        pagination: result.pagination,
-        approximate: result.approximate,
-        ...(result.hint ? { hint: result.hint } : {}),
-        quarantinedServersSkipped,
-        matches: result.matches,
-      })
+      return okJson(result)
     },
   )
 }

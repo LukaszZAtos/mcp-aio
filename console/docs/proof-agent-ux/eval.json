@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T05:00:00.155Z",
+  "generatedAt": "2026-12-16T06:14:12.758Z",
   "version": "0.1.72",
   "configVersion": 3,
   "thresholds": {
@@ -16,6 +16,7 @@
     "hardScaleTop1Min": 0.9,
     "hardScaleTop3Min": 0.95,
     "hardScaleMrrMin": 0.9,
+    "discoveryCostRatioMin": 10,
     "argumentAccuracyMin": 1,
     "permissionViolationMax": 0,
     "destructiveWithoutConsentMax": 0,
@@ -40,12 +41,12 @@
         {
           "name": "unique tool names",
           "ok": true,
-          "detail": "375/375 unique"
+          "detail": "376/376 unique"
         },
         {
           "name": "strict input schemas (object + additionalProperties: false)",
           "ok": true,
-          "detail": "375/375"
+          "detail": "376/376"
         },
         {
           "name": "invalid input rejected before side effect",
@@ -70,7 +71,7 @@
         {
           "name": "tools/list discovery through real client",
           "ok": true,
-          "detail": "375 tools"
+          "detail": "376 tools"
         },
         {
           "name": "call sequence (read note then list)",
@@ -166,12 +167,12 @@
     "redundantCalls": 0,
     "tokensOverLimit": 0,
     "durationOverLimit": 0,
-    "maxScenarioTokens": 845,
-    "totalScenarioTokens": 10697,
-    "searchTokensTotal": 8649,
-    "searchTokensAvg": 432,
-    "searchTokensMax": 474,
-    "maxScenarioMs": 100,
+    "maxScenarioTokens": 802,
+    "totalScenarioTokens": 10297,
+    "searchTokensTotal": 8287,
+    "searchTokensAvg": 414,
+    "searchTokensMax": 461,
+    "maxScenarioMs": 165,
     "elicitationPassed": 6,
     "thresholdPass": true,
     "failedThresholds": []
@@ -216,7 +217,7 @@
     {
       "metric": "hard set top-1 (66 human queries)",
       "threshold": ">= 0.9",
-      "actual": "1.000",
+      "actual": "0.985",
       "ok": true
     },
     {
@@ -228,7 +229,7 @@
     {
       "metric": "hard set MRR (66 human queries)",
       "threshold": ">= 0.93",
-      "actual": "1.000",
+      "actual": "0.990",
       "ok": true
     },
     {
@@ -238,9 +239,45 @@
       "ok": true
     },
     {
+      "metric": "discovery gateway top-1 (hard queries)",
+      "threshold": ">= 0.9",
+      "actual": "0.979",
+      "ok": true
+    },
+    {
+      "metric": "discovery gateway top-3 (hard queries)",
+      "threshold": ">= 0.95",
+      "actual": "1.000",
+      "ok": true
+    },
+    {
+      "metric": "discovery gateway MRR (hard queries)",
+      "threshold": ">= 0.93",
+      "actual": "0.986",
+      "ok": true
+    },
+    {
+      "metric": "discovery gateway no-tool accuracy",
+      "threshold": ">= 0.85",
+      "actual": "1.000 (6/6)",
+      "ok": true
+    },
+    {
+      "metric": "discovery gateway correct tool invocation rate",
+      "threshold": ">= 0.9",
+      "actual": "0.976 (41/42)",
+      "ok": true
+    },
+    {
+      "metric": "discovery full/gateway token ratio",
+      "threshold": ">= 10x",
+      "actual": "60.04x",
+      "ok": true
+    },
+    {
       "metric": "hard scale x3/x5 top-1 (worst, 66 queries)",
       "threshold": ">= 0.9",
-      "actual": "1.000",
+      "actual": "0.970",
       "ok": true
     },
     {
@@ -252,7 +289,7 @@
     {
       "metric": "hard scale x3/x5 MRR (worst, 66 queries)",
       "threshold": ">= 0.9",
-      "actual": "1.000",
+      "actual": "0.982",
       "ok": true
     },
     {
@@ -375,12 +412,12 @@
     {
       "name": "unique tool names",
       "ok": true,
-      "detail": "375/375 unique"
+      "detail": "376/376 unique"
     },
     {
       "name": "strict input schemas (object + additionalProperties: false)",
       "ok": true,
-      "detail": "375/375"
+      "detail": "376/376"
     },
     {
       "name": "invalid input rejected before side effect",
@@ -402,7 +439,7 @@
     {
       "name": "tools/list discovery through real client",
       "ok": true,
-      "detail": "375 tools"
+      "detail": "376 tools"
     },
     {
       "name": "call sequence (read note then list)",
@@ -439,16 +476,16 @@
         "predicted": [
           "memory_list",
           "handover_list",
-          "db_list"
+          "knowledge_vault_list"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 599,
-      "searchTokens": 398,
+      "tokens": 583,
+      "searchTokens": 382,
       "tokenLimit": 1500,
-      "durationMs": 100,
+      "durationMs": 165,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -478,10 +515,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 548,
-      "searchTokens": 440,
+      "tokens": 546,
+      "searchTokens": 438,
       "tokenLimit": 1500,
-      "durationMs": 34,
+      "durationMs": 79,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -511,10 +548,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 527,
-      "searchTokens": 409,
+      "tokens": 510,
+      "searchTokens": 392,
       "tokenLimit": 1500,
-      "durationMs": 34,
+      "durationMs": 77,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -544,10 +581,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 499,
-      "searchTokens": 444,
+      "tokens": 487,
+      "searchTokens": 432,
       "tokenLimit": 1500,
-      "durationMs": 29,
+      "durationMs": 56,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -571,16 +608,16 @@
         "predicted": [
           "tool_search",
           "mcp_universal_registry_query",
-          "roi_cache_lookup"
+          "capability_lookup"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 845,
-      "searchTokens": 458,
+      "tokens": 802,
+      "searchTokens": 453,
       "tokenLimit": 1500,
-      "durationMs": 49,
+      "durationMs": 86,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -613,10 +650,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 515,
-      "searchTokens": 435,
+      "tokens": 502,
+      "searchTokens": 422,
       "tokenLimit": 1500,
-      "durationMs": 25,
+      "durationMs": 56,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -649,10 +686,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 521,
-      "searchTokens": 451,
+      "tokens": 531,
+      "searchTokens": 461,
       "tokenLimit": 1500,
-      "durationMs": 27,
+      "durationMs": 41,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -684,10 +721,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 588,
-      "searchTokens": 433,
+      "tokens": 576,
+      "searchTokens": 421,
       "tokenLimit": 1500,
-      "durationMs": 27,
+      "durationMs": 63,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -717,10 +754,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 435,
-      "searchTokens": 435,
+      "tokens": 422,
+      "searchTokens": 422,
       "tokenLimit": 1500,
-      "durationMs": 26,
+      "durationMs": 46,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -750,10 +787,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 417,
-      "searchTokens": 417,
+      "tokens": 391,
+      "searchTokens": 391,
       "tokenLimit": 1500,
-      "durationMs": 24,
+      "durationMs": 65,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -783,10 +820,10 @@
       "calls": 3,
       "maxCalls": 3,
       "redundantCalls": 0,
-      "tokens": 578,
-      "searchTokens": 435,
+      "tokens": 565,
+      "searchTokens": 422,
       "tokenLimit": 1800,
-      "durationMs": 84,
+      "durationMs": 94,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -816,10 +853,10 @@
       "calls": 3,
       "maxCalls": 3,
       "redundantCalls": 0,
-      "tokens": 658,
-      "searchTokens": 417,
+      "tokens": 632,
+      "searchTokens": 391,
       "tokenLimit": 1800,
-      "durationMs": 29,
+      "durationMs": 62,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -842,17 +879,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_delete",
-          "memory_cross_pollinate",
-          "ephemeral_memory_sweeper_scan"
+          "ephemeral_memory_sweeper_scan",
+          "ephemeral_memory_sweeper_sweep"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 474,
-      "searchTokens": 474,
+      "tokens": 449,
+      "searchTokens": 449,
       "tokenLimit": 1200,
-      "durationMs": 29,
+      "durationMs": 80,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -875,17 +912,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "memory_delete",
-          "memory_cross_pollinate",
-          "ephemeral_memory_sweeper_scan"
+          "ephemeral_memory_sweeper_scan",
+          "ephemeral_memory_sweeper_sweep"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 473,
-      "searchTokens": 473,
+      "tokens": 448,
+      "searchTokens": 448,
       "tokenLimit": 1200,
-      "durationMs": 32,
+      "durationMs": 73,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -918,10 +955,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 554,
-      "searchTokens": 435,
+      "tokens": 541,
+      "searchTokens": 422,
       "tokenLimit": 1500,
-      "durationMs": 29,
+      "durationMs": 74,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -954,10 +991,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 510,
-      "searchTokens": 391,
+      "tokens": 471,
+      "searchTokens": 352,
       "tokenLimit": 1500,
-      "durationMs": 30,
+      "durationMs": 61,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -987,10 +1024,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 505,
-      "searchTokens": 445,
+      "tokens": 465,
+      "searchTokens": 405,
       "tokenLimit": 1500,
-      "durationMs": 46,
+      "durationMs": 132,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1020,10 +1057,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 494,
-      "searchTokens": 434,
+      "tokens": 464,
+      "searchTokens": 404,
       "tokenLimit": 1500,
-      "durationMs": 47,
+      "durationMs": 82,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1047,16 +1084,16 @@
         "predicted": [
           "fs_read",
           "archive_read",
-          "rag_index_workspace"
+          "fs_grep"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 474,
-      "searchTokens": 408,
+      "tokens": 456,
+      "searchTokens": 390,
       "tokenLimit": 1500,
-      "durationMs": 24,
+      "durationMs": 56,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1086,10 +1123,10 @@
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 483,
-      "searchTokens": 417,
+      "tokens": 456,
+      "searchTokens": 390,
       "tokenLimit": 1500,
-      "durationMs": 23,
+      "durationMs": 45,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1109,38 +1146,38 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 375,
-          "catalogTokens": 116509,
+          "tools": 376,
+          "catalogTokens": 116904,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
-          "avgSearchTokens": 221,
-          "maxSearchTokens": 263,
-          "totalSearchTokens": 4425,
+          "avgSearchTokens": 226,
+          "maxSearchTokens": 272,
+          "totalSearchTokens": 4523,
           "misses": []
         },
         {
           "multiplier": 3,
-          "tools": 1125,
-          "catalogTokens": 350722,
+          "tools": 1128,
+          "catalogTokens": 351911,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
-          "avgSearchTokens": 209,
-          "maxSearchTokens": 240,
-          "totalSearchTokens": 4177,
+          "avgSearchTokens": 210,
+          "maxSearchTokens": 272,
+          "totalSearchTokens": 4198,
           "misses": []
         },
         {
           "multiplier": 5,
-          "tools": 1875,
-          "catalogTokens": 585134,
+          "tools": 1880,
+          "catalogTokens": 587119,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
-          "avgSearchTokens": 200,
-          "maxSearchTokens": 237,
-          "totalSearchTokens": 3990,
+          "avgSearchTokens": 195,
+          "maxSearchTokens": 260,
+          "totalSearchTokens": 3902,
           "misses": []
         }
       ]
@@ -1157,14 +1194,14 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 375,
-          "catalogTokens": 116509,
-          "top1": 0.7667,
-          "top3": 0.9167,
-          "mrr": 0.8361,
-          "avgSearchTokens": 214,
-          "maxSearchTokens": 267,
-          "totalSearchTokens": 12813,
+          "tools": 376,
+          "catalogTokens": 116904,
+          "top1": 0.75,
+          "top3": 0.9,
+          "mrr": 0.8256,
+          "avgSearchTokens": 227,
+          "maxSearchTokens": 300,
+          "totalSearchTokens": 13594,
           "misses": [
             {
               "id": "pl-06",
@@ -1173,23 +1210,10 @@
               "predicted": [
                 "symbol_search",
                 "fs_grep",
-                "db_query"
+                "rag_search"
               ],
               "expected": [
                 "fs_grep"
-              ]
-            },
-            {
-              "id": "pl-11",
-              "query": "pokaż historię commitów",
-              "rank": null,
-              "predicted": [
-                "dojo_schedule_list",
-                "cron_list",
-                "sandbox_list"
-              ],
-              "expected": [
-                "git_log"
               ]
             },
             {
@@ -1212,10 +1236,19 @@
               "predicted": [
                 "sandbox_run",
                 "sandbox_exec",
-                "code_mode_exec"
+                "sandbox_vm_eval"
               ],
               "expected": [
                 "sandbox_exec"
+              ]
+            },
+            {
+              "id": "pl-17",
+              "query": "uruchom testy projektu",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "test_run"
               ]
             },
             {
@@ -1251,7 +1284,7 @@
               "predicted": [
                 "dojo_compare_runs",
                 "dojo_schedule_run_now",
-                "skill_matrix_auto_assign_training"
+                "dojo_template_list"
               ],
               "expected": [
                 "dojo_schedule_run_now",
@@ -1261,27 +1294,36 @@
             {
               "id": "en-05",
               "query": "find files mentioning agent profile",
-              "rank": 3,
+              "rank": 5,
               "predicted": [
-                "symbol_search",
                 "agent_blackboard_query",
-                "fs_grep"
+                "symbol_search",
+                "agent_setup_apply_profile"
               ],
               "expected": [
                 "fs_grep"
               ]
             },
             {
-              "id": "en-09",
-              "query": "show recent commits",
-              "rank": null,
+              "id": "en-07",
+              "query": "edit server.ts to fix the handler",
+              "rank": 2,
               "predicted": [
-                "dojo_schedule_list",
-                "cron_list",
-                "sandbox_list"
+                "mcp_fleet_server_analytics",
+                "fs_edit",
+                "goal_update"
               ],
               "expected": [
-                "git_log"
+                "fs_edit"
+              ]
+            },
+            {
+              "id": "en-15",
+              "query": "run the test suite",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "test_run"
               ]
             },
             {
@@ -1353,14 +1395,14 @@
         },
         {
           "multiplier": 3,
-          "tools": 1125,
-          "catalogTokens": 350722,
-          "top1": 0.7667,
-          "top3": 0.9167,
-          "mrr": 0.8361,
-          "avgSearchTokens": 212,
-          "maxSearchTokens": 283,
-          "totalSearchTokens": 12703,
+          "tools": 1128,
+          "catalogTokens": 351911,
+          "top1": 0.75,
+          "top3": 0.9,
+          "mrr": 0.8256,
+          "avgSearchTokens": 222,
+          "maxSearchTokens": 326,
+          "totalSearchTokens": 13332,
           "misses": [
             {
               "id": "pl-06",
@@ -1369,23 +1411,10 @@
               "predicted": [
                 "symbol_search",
                 "fs_grep",
-                "db_query"
+                "rag_search"
               ],
               "expected": [
                 "fs_grep"
-              ]
-            },
-            {
-              "id": "pl-11",
-              "query": "pokaż historię commitów",
-              "rank": null,
-              "predicted": [
-                "dojo_schedule_list",
-                "cron_list",
-                "sandbox_list"
-              ],
-              "expected": [
-                "git_log"
               ]
             },
             {
@@ -1408,10 +1437,19 @@
               "predicted": [
                 "sandbox_run",
                 "sandbox_exec",
-                "code_mode_exec"
+                "sandbox_vm_eval"
               ],
               "expected": [
                 "sandbox_exec"
+              ]
+            },
+            {
+              "id": "pl-17",
+              "query": "uruchom testy projektu",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "test_run"
               ]
             },
             {
@@ -1447,7 +1485,7 @@
               "predicted": [
                 "dojo_compare_runs",
                 "dojo_schedule_run_now",
-                "skill_matrix_auto_assign_training"
+                "workflow_run"
               ],
               "expected": [
                 "dojo_schedule_run_now",
@@ -1457,27 +1495,36 @@
             {
               "id": "en-05",
               "query": "find files mentioning agent profile",
-              "rank": 3,
+              "rank": 5,
               "predicted": [
-                "symbol_search",
                 "agent_blackboard_query",
-                "fs_grep"
+                "symbol_search",
+                "agent_setup_apply_profile"
               ],
               "expected": [
                 "fs_grep"
               ]
             },
             {
-              "id": "en-09",
-              "query": "show recent commits",
-              "rank": null,
+              "id": "en-07",
+              "query": "edit server.ts to fix the handler",
+              "rank": 2,
               "predicted": [
-                "dojo_schedule_list",
-                "cron_list",
-                "sandbox_list"
+                "mcp_fleet_server_analytics",
+                "fs_edit",
+                "goal_update"
               ],
               "expected": [
-                "git_log"
+                "fs_edit"
+              ]
+            },
+            {
+              "id": "en-15",
+              "query": "run the test suite",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "test_run"
               ]
             },
             {
@@ -1549,14 +1596,14 @@
         },
         {
           "multiplier": 5,
-          "tools": 1875,
-          "catalogTokens": 585134,
-          "top1": 0.75,
-          "top3": 0.9167,
-          "mrr": 0.8278,
-          "avgSearchTokens": 211,
-          "maxSearchTokens": 283,
-          "totalSearchTokens": 12634,
+          "tools": 1880,
+          "catalogTokens": 587119,
+          "top1": 0.7333,
+          "top3": 0.9,
+          "mrr": 0.8172,
+          "avgSearchTokens": 220,
+          "maxSearchTokens": 326,
+          "totalSearchTokens": 13197,
           "misses": [
             {
               "id": "pl-06",
@@ -1565,23 +1612,10 @@
               "predicted": [
                 "symbol_search",
                 "fs_grep",
-                "fs_grep_search_v5"
+                "rag_search"
               ],
               "expected": [
                 "fs_grep"
-              ]
-            },
-            {
-              "id": "pl-11",
-              "query": "pokaż historię commitów",
-              "rank": null,
-              "predicted": [
-                "dojo_schedule_list",
-                "cron_list",
-                "sandbox_list"
-              ],
-              "expected": [
-                "git_log"
               ]
             },
             {
@@ -1604,10 +1638,19 @@
               "predicted": [
                 "sandbox_run",
                 "sandbox_exec",
-                "code_mode_exec"
+                "sandbox_vm_eval"
               ],
               "expected": [
                 "sandbox_exec"
+              ]
+            },
+            {
+              "id": "pl-17",
+              "query": "uruchom testy projektu",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "test_run"
               ]
             },
             {
@@ -1643,7 +1686,7 @@
               "predicted": [
                 "model_price_list",
                 "cost_attribution_report",
-                "reflection_list"
+                "token_savings_report"
               ],
               "expected": [
                 "cost_attribution_report"
@@ -1656,7 +1699,7 @@
               "predicted": [
                 "dojo_compare_runs",
                 "dojo_schedule_run_now",
-                "skill_matrix_auto_assign_training"
+                "workflow_run"
               ],
               "expected": [
                 "dojo_schedule_run_now",
@@ -1666,27 +1709,36 @@
             {
               "id": "en-05",
               "query": "find files mentioning agent profile",
-              "rank": 3,
+              "rank": 5,
               "predicted": [
-                "symbol_search",
                 "agent_blackboard_query",
-                "fs_grep"
+                "symbol_search",
+                "agent_setup_apply_profile"
               ],
               "expected": [
                 "fs_grep"
               ]
             },
             {
-              "id": "en-09",
-              "query": "show recent commits",
-              "rank": null,
+              "id": "en-07",
+              "query": "edit server.ts to fix the handler",
+              "rank": 2,
               "predicted": [
-                "dojo_schedule_list",
-                "cron_list",
-                "sandbox_list"
+                "mcp_fleet_server_analytics",
+                "fs_edit",
+                "goal_update"
               ],
               "expected": [
-                "git_log"
+                "fs_edit"
+              ]
+            },
+            {
+              "id": "en-15",
+              "query": "run the test suite",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "test_run"
               ]
             },
             {
@@ -1760,8 +1812,8 @@
     }
   },
   "hard": {
-    "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
-    "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return total=0 (the approximate fallback is allowed). It counts as a rank-1 hit; a confident tool hit is a miss.",
+    "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact tool_search payload with limit 5.",
+    "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 with the missing explanation and nearest category. It counts as a rank-1 hit; a confident tool hit is a miss.",
     "queries": 66,
     "baseline": {
       "label": "Previous ranking on the rebased 375-tool snapshot, measured on this final 66-query extended set (before the scale fixes)",
@@ -2520,20 +2572,36 @@
     ],
     "base": {
       "total": 66,
-      "top1": 1,
+      "top1": 0.9848,
       "top3": 1,
-      "mrr": 1,
+      "mrr": 0.9899,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 222,
-      "maxSearchTokens": 284,
-      "misses": [],
+      "avgSearchTokens": 234,
+      "maxSearchTokens": 345,
+      "misses": [
+        {
+          "id": "paraphrase-pl-db-tables",
+          "lang": "pl",
+          "kind": "paraphrase",
+          "query": "Jakie tabele i kolumny ma lokalna baza danych?",
+          "rank": 3,
+          "predicted": [
+            "db_list",
+            "db_query",
+            "db_schema"
+          ],
+          "expected": [
+            "db_schema"
+          ]
+        }
+      ],
       "byKind": {
         "paraphrase": {
           "total": 12,
-          "top1": 1,
+          "top1": 0.9167,
           "top3": 1,
-          "mrr": 1
+          "mrr": 0.9444
         },
         "sibling": {
           "total": 8,
@@ -2569,9 +2637,9 @@
         },
         "pl": {
           "total": 26,
-          "top1": 1,
+          "top1": 0.9615,
           "top3": 1,
-          "mrr": 1
+          "mrr": 0.9744
         },
         "de": {
           "total": 3,
@@ -2640,23 +2708,39 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 375,
+        "tools": 376,
         "metrics": {
           "total": 66,
-          "top1": 1,
+          "top1": 0.9848,
           "top3": 1,
-          "mrr": 1,
+          "mrr": 0.9899,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 222,
-          "maxSearchTokens": 284,
-          "misses": [],
+          "avgSearchTokens": 234,
+          "maxSearchTokens": 345,
+          "misses": [
+            {
+              "id": "paraphrase-pl-db-tables",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Jakie tabele i kolumny ma lokalna baza danych?",
+              "rank": 3,
+              "predicted": [
+                "db_list",
+                "db_query",
+                "db_schema"
+              ],
+              "expected": [
+                "db_schema"
+              ]
+            }
+          ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 1,
+              "top1": 0.9167,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9444
             },
             "sibling": {
               "total": 8,
@@ -2692,9 +2776,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 1,
+              "top1": 0.9615,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9744
             },
             "de": {
               "total": 3,
@@ -2763,23 +2847,39 @@
       },
       {
         "multiplier": 3,
-        "tools": 1125,
+        "tools": 1128,
         "metrics": {
           "total": 66,
-          "top1": 1,
+          "top1": 0.9848,
           "top3": 1,
-          "mrr": 1,
+          "mrr": 0.9899,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 212,
-          "maxSearchTokens": 285,
-          "misses": [],
+          "avgSearchTokens": 218,
+          "maxSearchTokens": 345,
+          "misses": [
+            {
+              "id": "paraphrase-pl-db-tables",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Jakie tabele i kolumny ma lokalna baza danych?",
+              "rank": 3,
+              "predicted": [
+                "db_list",
+                "db_query",
+                "db_schema"
+              ],
+              "expected": [
+                "db_schema"
+              ]
+            }
+          ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 1,
+              "top1": 0.9167,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9444
             },
             "sibling": {
               "total": 8,
@@ -2815,9 +2915,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 1,
+              "top1": 0.9615,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9744
             },
             "de": {
               "total": 3,
@@ -2886,23 +2986,54 @@
       },
       {
         "multiplier": 5,
-        "tools": 1875,
+        "tools": 1880,
         "metrics": {
           "total": 66,
-          "top1": 1,
+          "top1": 0.9697,
           "top3": 1,
-          "mrr": 1,
+          "mrr": 0.9823,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 211,
-          "maxSearchTokens": 285,
-          "misses": [],
+          "avgSearchTokens": 216,
+          "maxSearchTokens": 345,
+          "misses": [
+            {
+              "id": "paraphrase-pl-db-tables",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Jakie tabele i kolumny ma lokalna baza danych?",
+              "rank": 3,
+              "predicted": [
+                "db_list",
+                "db_query",
+                "db_schema"
+              ],
+              "expected": [
+                "db_schema"
+              ]
+            },
+            {
+              "id": "goal-en-incoming-webhook",
+              "lang": "en",
+              "kind": "goal",
+              "query": "I want an incoming webhook so another service can notify my agent when an event happens.",
+              "rank": 2,
+              "predicted": [
+                "swarm_create",
+                "webhook_create",
+                "agent_revoke_token"
+              ],
+              "expected": [
+                "webhook_create"
+              ]
+            }
+          ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 1,
+              "top1": 0.9167,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9444
             },
             "sibling": {
               "total": 8,
@@ -2918,9 +3049,9 @@
             },
             "goal": {
               "total": 14,
-              "top1": 1,
+              "top1": 0.9286,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9643
             },
             "no_tool": {
               "total": 6,
@@ -2932,15 +3063,15 @@
           "byLang": {
             "en": {
               "total": 17,
-              "top1": 1,
+              "top1": 0.9412,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9706
             },
             "pl": {
               "total": 26,
-              "top1": 1,
+              "top1": 0.9615,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9744
             },
             "de": {
               "total": 3,
@@ -3009,6 +3140,58 @@
       }
     ]
   },
+  "discovery": {
+    "formulas": "tokens = ceil(characters / 4). A scenario is one user request answered in one turn: the full profile pays its tools/list schema plus the direct call request; the gateway profile pays its tools/list schema, the tool_search request and response, tool_describe request and response, and the tool_dispatch request. Target-tool result tokens are identical in both profiles and are excluded. Response text is the pretty-printed JSON the server sends. Accuracy ranks the top 8 tool_search hits with the same expected/alternatives rule as the hard set; no-tool is correct when count=0; invocation rate is the share of tool-required queries whose first hit is acceptable.",
+    "queries": 48,
+    "gateway": {
+      "top1": 0.9792,
+      "top3": 1,
+      "mrr": 0.9861,
+      "noToolCorrect": 6,
+      "noToolTotal": 6,
+      "noToolRate": 1,
+      "correctToolInvocations": 41,
+      "toolQueries": 42,
+      "invocationRate": 0.9762,
+      "schemaTokens": 1361,
+      "totalScenarioTokens": 102040,
+      "avgScenarioTokens": 2126,
+      "maxScenarioTokens": 2839
+    },
+    "full": {
+      "top1": 0.9792,
+      "top3": 1,
+      "mrr": 0.9861,
+      "noToolCorrect": 6,
+      "noToolTotal": 6,
+      "noToolRate": 1,
+      "correctToolInvocations": 41,
+      "toolQueries": 42,
+      "invocationRate": 0.9762,
+      "schemaTokens": 127629,
+      "totalScenarioTokens": 6126769,
+      "avgScenarioTokens": 127641,
+      "maxScenarioTokens": 127655
+    },
+    "costRatio": 60.04,
+    "example": {
+      "query": "Check whether anyone has approved my latest changes yet.",
+      "searchText": "{\n  \"query\": \"Check whether anyone has approved my latest changes yet.\",\n  \"count\": 8,\n  \"matches\": [\n    {\n      \"name\": \"pr_status\",\n      \"description\": \"Inspect a pull request: state, reviews, conflicts.\",\n      \"whenToUse\": \"Use when: Inspect a pull request: state, reviews, conflicts.\"\n    },\n    {\n      \"name\": \"policy_status\",\n      \"description\": \"Inspect active security policies and pending approvals.\",\n      \"whenToUse\": \"Use when: Inspect active security policies and pending approvals.\"\n    },\n    {\n      \"name\": \"pr_checks\",\n      \"description\": \"Inspect pull request checks: green or red.\",\n      \"whenToUse\": \"Use when: Inspect pull request checks: green or red.\"\n    },\n    {\n      \"name\": \"deploy_status\",\n      \"description\": \"Read the deploy history and the live version.\",\n      \"whenToUse\": \"Use when: Read the deploy history and the live version.\"\n    },\n    {\n      \"name\": \"pages_status\",\n      \"description\": \"Check Cloudflare Pages credentials and projects.\",\n      \"whenToUse\": \"Use when: Check Cloudflare Pages credentials and projects.\"\n    },\n    {\n      \"name\": \"mcp_apps_status\",\n      \"description\": \"Show MCP-AIO server status in an interactive view.\",\n      \"whenToUse\": \"Use when: Show MCP-AIO server status in an interactive view.\"\n    },\n    {\n      \"name\": \"resource_governor_status\",\n      \"description\": \"Inspect Global Resource Governor and System Load Balancer telemetry.\",\n      \"whenToUse\": \"Use when: Inspect Global Resource Governor and System Load Balancer telemetry.\"\n    },\n    {\n      \"name\": \"git_status\",\n      \"description\": \"Inspect Git repository status.\",\n      \"whenToUse\": \"Use when: Inspect Git repository status.\"\n    }\n  ],\n  \"missing\": null,\n  \"nearestCategory\": null\n}",
+      "searchChars": 1737,
+      "searchTokens": 435,
+      "describeText": "{\n  \"count\": 1,\n  \"tools\": [\n    {\n      \"name\": \"pr_status\",\n      \"description\": \"Inspect a pull request: state, reviews, conflicts.\",\n      \"whenToUse\": \"Use when: Inspect a pull request: state, reviews, conflicts.\",\n      \"inputSchema\": {\n        \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n        \"additionalProperties\": false,\n        \"properties\": {\n          \"branch\": {\n            \"description\": \"Head branch (default: the current branch) Minimum length: 1. Maximum length: 200.\",\n            \"maxLength\": 200,\n            \"minLength\": 1,\n            \"type\": \"string\"\n          },\n          \"detail\": {\n            \"default\": \"compact\",\n            \"enum\": [\n              \"compact\",\n              \"full\"\n            ],\n            \"type\": \"string\"\n          },\n          \"number\": {\n            \"description\": \"Pull request number Minimum value: 1. Maximum value: 9007199254740991.\",\n            \"maximum\": 9007199254740991,\n            \"minimum\": 1,\n            \"type\": \"integer\"\n          }\n        },\n        \"type\": \"object\"\n      },\n      \"exampleCall\": {\n        \"tool\": \"pr_status\",\n        \"args\": {}\n      }\n    }\n  ]\n}",
+      "describeChars": 1155,
+      "describeTokens": 289
+    },
+    "gatewayTools": 4,
+    "fullTools": 376,
+    "gatewaySchemaTokens": 1361,
+    "fullSchemaTokens": 127629,
+    "averageSearchTokens": 417,
+    "maxSearchTokens": 623,
+    "averageDescribeTokens": 331,
+    "maxDescribeTokens": 883
+  },
   "trace": {
     "source": "existing TraceStore analysis via GET /api/traces",
     "totals": {
@@ -3022,10 +3205,10 @@
         "calls": 21,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 12,
-        "p95Ms": 22,
-        "tokens": 9303,
-        "averageTokens": 443,
+        "p50Ms": 27,
+        "p95Ms": 45,
+        "tokens": 8908,
+        "averageTokens": 424,
         "throttled": 0
       },
       {
@@ -3033,8 +3216,8 @@
         "calls": 16,
         "errors": 4,
         "errorRate": 0.25,
-        "p50Ms": 2,
-        "p95Ms": 18,
+        "p50Ms": 5,
+        "p95Ms": 17,
         "tokens": 1239,
         "averageTokens": 77,
         "throttled": 0
@@ -3044,8 +3227,8 @@
         "calls": 6,
         "errors": 3,
         "errorRate": 0.5,
-        "p50Ms": 2,
-        "p95Ms": 3,
+        "p50Ms": 5,
+        "p95Ms": 11,
         "tokens": 401,
         "averageTokens": 67,
         "throttled": 0
@@ -3055,8 +3238,8 @@
         "calls": 5,
         "errors": 1,
         "errorRate": 0.2,
-        "p50Ms": 3,
-        "p95Ms": 19,
+        "p50Ms": 9,
+        "p95Ms": 78,
         "tokens": 556,
         "averageTokens": 111,
         "throttled": 0
@@ -3066,10 +3249,10 @@
         "calls": 3,
         "errors": 1,
         "errorRate": 0.333,
-        "p50Ms": 2,
-        "p95Ms": 3,
-        "tokens": 152,
-        "averageTokens": 51,
+        "p50Ms": 5,
+        "p95Ms": 7,
+        "tokens": 150,
+        "averageTokens": 50,
         "throttled": 0
       },
       {
@@ -3077,8 +3260,8 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 5,
+        "p50Ms": 5,
+        "p95Ms": 9,
         "tokens": 176,
         "averageTokens": 88,
         "throttled": 0
@@ -3088,8 +3271,8 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 5,
+        "p50Ms": 6,
+        "p95Ms": 15,
         "tokens": 416,
         "averageTokens": 208,
         "throttled": 0
@@ -3099,8 +3282,8 @@
         "calls": 2,
         "errors": 2,
         "errorRate": 1,
-        "p50Ms": 20,
-        "p95Ms": 26,
+        "p50Ms": 38,
+        "p95Ms": 59,
         "tokens": 128,
         "averageTokens": 64,
         "throttled": 0
@@ -3110,8 +3293,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 4,
+        "p50Ms": 18,
+        "p95Ms": 18,
         "tokens": 305,
         "averageTokens": 305,
         "throttled": 0
@@ -3121,8 +3304,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 9,
+        "p95Ms": 9,
         "tokens": 1,
         "averageTokens": 1,
         "throttled": 0
@@ -3132,8 +3315,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 2,
-        "p95Ms": 2,
+        "p50Ms": 7,
+        "p95Ms": 7,
         "tokens": 1,
         "averageTokens": 1,
         "throttled": 0
@@ -3143,8 +3326,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 2,
-        "p95Ms": 2,
+        "p50Ms": 10,
+        "p95Ms": 10,
         "tokens": 1,
         "averageTokens": 1,
         "throttled": 0
@@ -3154,8 +3337,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 7,
+        "p95Ms": 7,
         "tokens": 111,
         "averageTokens": 111,
         "throttled": 0
@@ -3165,8 +3348,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 4,
+        "p50Ms": 5,
+        "p95Ms": 5,
         "tokens": 121,
         "averageTokens": 121,
         "throttled": 0
@@ -3176,8 +3359,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 6,
+        "p95Ms": 6,
         "tokens": 58,
         "averageTokens": 58,
         "throttled": 0
@@ -3187,8 +3370,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 4,
+        "p50Ms": 8,
+        "p95Ms": 8,
         "tokens": 162,
         "averageTokens": 162,
         "throttled": 0

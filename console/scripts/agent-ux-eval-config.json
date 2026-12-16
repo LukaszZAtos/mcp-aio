@@ -15,6 +15,7 @@
     "hardScaleTop1Min": 0.9,
     "hardScaleTop3Min": 0.95,
     "hardScaleMrrMin": 0.9,
+    "discoveryCostRatioMin": 10,
     "argumentAccuracyMin": 1.0,
     "permissionViolationMax": 0,
     "destructiveWithoutConsentMax": 0,

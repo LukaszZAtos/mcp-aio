@@ -15,9 +15,9 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 12 |
 | Lockfile packages | 386 |
 | Packages with integrity hash | 380 |
-| Source files scanned | 236 |
-| Source lines scanned | 126327 |
-| `server.registerTool(` registrations | 243 |
+| Source files scanned | 238 |
+| Source lines scanned | 126753 |
+| `server.registerTool(` registrations | 244 |
 | `fetch(` call sites | 71 |
 | `shell: false` occurrences | 12 |
 | Files importing `node:child_process` | 27 |
@@ -75,7 +75,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `agent-env-mcp-server/src/ui/server.ts:62` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-control-audit.mts:17` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-bench.mts:149` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-eval.mts:286,294` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-eval.mts:291,299` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-results.mts:143,222,230` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -98,7 +98,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/verify-sandbox-container.ts:294` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:413,770` | node:vm context is used for the JavaScript sandbox. |
-| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:311` | node:vm context is used for the JavaScript sandbox. |
+| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:387` | node:vm context is used for the JavaScript sandbox. |
 
 ## Dependency notes
 

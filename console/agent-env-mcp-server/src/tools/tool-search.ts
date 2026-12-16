@@ -7,9 +7,8 @@
  * The synonym table is language data, not agent-facing text.
  */
 
-import { paginateItems } from '../lib/tool-results.js'
-
-export type ToolSearchDetail = 'compact' | 'names' | 'summary' | 'full'
+import { lookupCapabilities, nearestCapability } from '../lib/capabilities.js'
+import { oneSentence, whenToUseFor } from '../lib/tool-discovery.js'
 
 export interface SearchableTool {
   name: string
@@ -27,37 +26,25 @@ export interface SearchableTool {
   }
 }
 
+/** R13 compact hit: identifier, one-sentence description, one-sentence when to use. */
 export interface ToolSearchHit {
   name: string
-  tool?: string
-  title: string
-  group: string
-  source?: 'builtin' | 'bridge'
-  description?: string
-  score?: number
-  relevance?: number
-  approximate?: boolean
-  requiredParams?: string[]
-  optionalParams?: string[]
-  callHint?: string
-  inputSchema?: Record<string, unknown>
-  outputSchema?: Record<string, unknown>
-  bridgeServer?: SearchableTool['bridgeServer']
+  description: string
+  whenToUse: string
+}
+
+export interface ToolSearchNearestCategory {
+  id: string
+  category: string
+  tools: string[]
 }
 
 export interface ToolSearchResult {
   query: string
-  group: string | null
-  detail: ToolSearchDetail
-  total: number
-  returned: number
-  approximate: boolean
-  hint?: string
-  expandedTerms: string[]
+  count: number
   matches: ToolSearchHit[]
-  limit: number
-  nextCursor: string | null
-  pagination: { limit: number; total: number; returned: number; nextCursor: string | null }
+  missing: string | null
+  nearestCategory: ToolSearchNearestCategory | null
 }
 
 // i18n-data: synonym clusters and stopwords used for query matching only.
@@ -1512,118 +1499,29 @@ function schemaParams(schema?: Record<string, unknown>): { required: string[]; o
   }
 }
 
-function oneLinePurpose(entry: { title: string; description: string }): string {
-  const line = (entry.title || entry.description || '').replace(/\s+/g, ' ').trim()
-  return line.length > 100 ? `${line.slice(0, 97)}...` : line
-}
-
-function renderHit(
-  tool: IndexedTool,
-  input: { score: number; detail: ToolSearchDetail; approximate?: boolean },
-): ToolSearchHit {
+function renderCompactHit(tool: IndexedTool): ToolSearchHit {
   const entry = tool.entry
-  const params = schemaParams(entry.inputSchema)
-  if (input.detail === 'compact') {
-    // Compact hit budget: name, one-line purpose (title), group and relevance.
-    // `tool` stays as the compatibility alias used by gateway callers.
-    return {
-      name: entry.name,
-      title: oneLinePurpose(entry),
-      group: entry.group,
-      relevance: relevanceOf(input.score),
-      ...(input.approximate ? { approximate: true } : {}),
-    }
-  }
-  const base: ToolSearchHit = {
+  return {
     name: entry.name,
-    tool: entry.name,
-    title: entry.title,
-    group: entry.group,
-    source: entry.source,
-    ...(input.approximate ? { approximate: true } : {}),
-    ...(entry.bridgeServer ? { bridgeServer: entry.bridgeServer } : {}),
+    description: oneSentence(entry.title || entry.description || entry.name),
+    whenToUse: whenToUseFor(entry),
   }
-  const description =
-    input.detail === 'names'
-      ? entry.description.slice(0, 110)
-      : input.detail === 'summary'
-        ? entry.description.slice(0, 260)
-        : entry.description
-  base.description = description
-  base.score = round(input.score)
-  base.relevance = relevanceOf(input.score)
-  if (input.detail === 'names') return base
-  base.requiredParams = params.required
-  base.optionalParams = input.detail === 'full' ? params.optional : params.optional.slice(0, 12)
-  base.callHint = `${entry.name}({ ${params.required.map((param) => `${param}: ...`).join(', ')} })`
-  if (input.detail === 'full') {
-    if (entry.inputSchema) base.inputSchema = entry.inputSchema
-    if (entry.outputSchema) base.outputSchema = entry.outputSchema
-  }
-  return base
 }
 
-function levenshtein(a: string, b: string): number {
-  if (a === b) return 0
-  if (!a.length) return b.length
-  if (!b.length) return a.length
-  let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
-  for (let i = 1; i <= a.length; i += 1) {
-    const current = [i]
-    for (let j = 1; j <= b.length; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      current[j] = Math.min(current[j - 1]! + 1, previous[j]! + 1, previous[j - 1]! + cost)
-    }
-    previous = current
+function emptyResult(query: string): ToolSearchResult {
+  const nearest = nearestCapability(query)
+  const detail = nearest.status === 'none'
+    ? `Missing: ${nearest.missing ?? nearest.limitation}`
+    : nearest.missing
+      ? `Nearest category: ${nearest.category} (${nearest.id}); missing: ${nearest.missing}`
+      : `Nearest category: ${nearest.category} (${nearest.id}); limit: ${nearest.limitation}`
+  return {
+    query,
+    count: 0,
+    matches: [],
+    missing: `No tool matches this request. ${detail}`,
+    nearestCategory: { id: nearest.id, category: nearest.category, tools: nearest.tools.slice(0, 5) },
   }
-  return previous[b.length]!
-}
-
-function similarity(a: string, b: string): number {
-  const max = Math.max(a.length, b.length)
-  return max === 0 ? 0 : 1 - levenshtein(a, b) / max
-}
-
-function approximateHit(candidates: IndexedTool[], query: { terms: QueryTerm[]; normalized: string; expanded: string[] }, detail: ToolSearchDetail): { hit: ToolSearchHit; hint: string } {
-  const queryTokens = new Set(query.terms.flatMap((term) => [term.raw, ...term.expansions]))
-  const groups = new Map<string, IndexedTool[]>()
-  for (const tool of candidates) {
-    const list = groups.get(tool.entry.group) ?? []
-    list.push(tool)
-    groups.set(tool.entry.group, list)
-  }
-  let bestGroup = ''
-  let bestGroupScore = -1
-  for (const group of groups.keys()) {
-    const groupTokens = group.toLowerCase().split('_')
-    const overlap = groupTokens.reduce((sum, token) => sum + (queryTokens.has(token) || queryTokens.has(stem(token)) ? 1 : 0), 0)
-    const groupScore = overlap * 10 + similarity(query.normalized.replace(/\s+/g, ''), group.replace(/_/g, ''))
-    if (groupScore > bestGroupScore || (groupScore === bestGroupScore && group < bestGroup)) {
-      bestGroupScore = groupScore
-      bestGroup = group
-    }
-  }
-  const pool = groups.get(bestGroup) ?? candidates
-  let bestTool = pool[0]!
-  let bestToolScore = -1
-  for (const tool of pool) {
-    const nameTokens = [...tool.nameTokens]
-    const overlap = queryTokens.has([...nameTokens][0] ?? '') ? 1 : 0
-    const toolScore =
-      overlap * 4 +
-      Math.max(
-        ...query.terms.flatMap((term) => term.expansions.map((expanded) => similarity(expanded, tool.entry.name))),
-        0,
-      ) +
-      similarity(query.normalized.replace(/\s+/g, ''), tool.entry.name.replace(/_/g, ''))
-    if (toolScore > bestToolScore || (toolScore === bestToolScore && tool.entry.name < bestTool.entry.name)) {
-      bestToolScore = toolScore
-      bestTool = tool
-    }
-  }
-  const hit = renderHit(bestTool, { score: 0, detail, approximate: true })
-  const hint = `No direct match for "${query.normalized}". Showing one approximation from group "${bestGroup}": ${bestTool.entry.name}. This is a guess, not a confirmed hit. Narrow the search with group="${bestGroup}", a shorter query, or detail="names".`
-  return { hit, hint }
 }
 
 export function searchToolCatalog(
@@ -1631,52 +1529,26 @@ export function searchToolCatalog(
   options: {
     query: string
     group?: string | null
-    detail?: ToolSearchDetail
     limit?: number
-    offset?: number
   },
 ): ToolSearchResult {
   const query = parseQueryCached(options.query)
-  const detail: ToolSearchDetail = options.detail ?? 'compact'
-  const limit = Math.min(Math.max(options.limit ?? 8, 1), 100)
-  const offset = Math.max(0, Math.floor(options.offset ?? 0))
+  const limit = Math.min(Math.max(options.limit ?? 8, 1), 8)
   const groupFilter = options.group ? options.group.trim().toLowerCase().replace(/^bridge$/, 'mcp_bridge') : null
   const { candidates, idf, familyActions } = getCatalogState(entries, groupFilter)
+  if (candidates.length === 0 || query.terms.length === 0) return emptyResult(options.query)
 
-  if (candidates.length === 0) {
-    return {
-      query: options.query,
-      group: groupFilter,
-      detail,
-      total: 0,
-      returned: 0,
-      approximate: false,
-      hint: 'No tools are available for this group or profile. Call tool_search without group to list the allowed tools.',
-      expandedTerms: query.expanded,
-      matches: [],
-      limit,
-      nextCursor: null,
-      pagination: { limit, total: 0, returned: 0, nextCursor: null },
+  // R13: rank with the same capability categories and keywords as capability_lookup.
+  const capabilityBoost = new Map<string, number>()
+  try {
+    const lookup = lookupCapabilities(options.query, 3)
+    for (const [index, match] of lookup.matches.entries()) {
+      const bonus = [6, 3, 1][index] ?? 0
+      if (bonus === 0) continue
+      for (const tool of match.tools) capabilityBoost.set(tool.name, Math.max(capabilityBoost.get(tool.name) ?? 0, bonus))
     }
-  }
-
-  if (query.terms.length === 0) {
-    const sorted = [...candidates].sort((a, b) => a.entry.group.localeCompare(b.entry.group) || a.entry.name.localeCompare(b.entry.name))
-    const page = paginateItems(sorted, { offset, limit })
-    const matches = page.items.map((tool) => renderHit(tool, { score: 0, detail }))
-    return {
-      query: options.query,
-      group: groupFilter,
-      detail,
-      total: page.total,
-      returned: matches.length,
-      approximate: false,
-      expandedTerms: query.expanded,
-      matches,
-      limit: page.limit,
-      nextCursor: page.nextCursor,
-      pagination: { limit: page.limit, total: page.total, returned: page.returned, nextCursor: page.nextCursor },
-    }
+  } catch {
+    // An empty or invalid query falls through to the empty result.
   }
 
   const preparedQuery: PreparedQuery = {
@@ -1690,46 +1562,21 @@ export function searchToolCatalog(
     .map((tool) => {
       const siblings = familyActions.get(tool.family)
       const familyMatchesIntent = Boolean(compatible && siblings && [...siblings].some((value) => compatible.has(value)))
-      return { tool, ...scoreTool(tool, preparedQuery, { familyMatchesIntent, negatedOnly }) }
+      const base = scoreTool(tool, preparedQuery, { familyMatchesIntent, negatedOnly })
+      return { tool, ...base, score: base.score + (capabilityBoost.get(tool.entry.name) ?? 0) }
     })
     .filter((item) => item.score > 0)
   // A generic action alone ("zagraj", "ustaw", "wyślij") is not a match: if
   // none of the tools matched a non-action domain word, return the no-match
-  // fallback instead of a confident wrong tool.
-  if (!scored.some((item) => item.contentMatched > 0)) scored.length = 0
+  // result instead of a confident wrong tool.
+  if (scored.length === 0 || !scored.some((item) => item.contentMatched > 0)) return emptyResult(options.query)
   scored.sort((a, b) => b.score - a.score || a.tool.entry.name.length - b.tool.entry.name.length || a.tool.entry.name.localeCompare(b.tool.entry.name))
-
-  if (scored.length === 0) {
-    const fallback = approximateHit(candidates, query, detail)
-    return {
-      query: options.query,
-      group: groupFilter,
-      detail,
-      total: 0,
-      returned: 1,
-      approximate: true,
-      hint: fallback.hint,
-      expandedTerms: query.expanded,
-      matches: [fallback.hit],
-      limit,
-      nextCursor: null,
-      pagination: { limit, total: 0, returned: 1, nextCursor: null },
-    }
-  }
-
-  const page = paginateItems(scored, { offset, limit })
-  const matches = page.items.map((item) => renderHit(item.tool, { score: item.score, detail }))
+  const matches = scored.slice(0, limit).map((item) => renderCompactHit(item.tool))
   return {
     query: options.query,
-    group: groupFilter,
-    detail,
-    total: page.total,
-    returned: matches.length,
-    approximate: false,
-    expandedTerms: query.expanded,
+    count: matches.length,
     matches,
-    limit: page.limit,
-    nextCursor: page.nextCursor,
-    pagination: { limit: page.limit, total: page.total, returned: page.returned, nextCursor: page.nextCursor },
+    missing: null,
+    nearestCategory: null,
   }
 }

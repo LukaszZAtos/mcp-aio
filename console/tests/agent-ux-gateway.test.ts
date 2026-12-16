@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -25,24 +26,19 @@ interface QueryEntry {
 }
 
 interface SearchHit {
-  name?: string
-  tool?: string
-  title?: string
-  group?: string
-  description?: string
-  score?: number
-  relevance?: number
-  approximate?: boolean
+  name: string
+  description: string
+  whenToUse: string
   inputSchema?: Record<string, unknown>
   outputSchema?: Record<string, unknown>
 }
 
 interface SearchPayload {
-  total: number
-  returned: number
-  approximate: boolean
-  hint?: string
+  query: string
+  count: number
   matches: SearchHit[]
+  missing: string | null
+  nearestCategory: { id: string; category: string; tools: string[] } | null
 }
 
 function homeConfig(home: string): Config {
@@ -217,12 +213,12 @@ async function main(): Promise<void> {
       return { isError: Boolean(result.isError), text, json }
     }
 
-    // 1. The gateway still exposes exactly three meta-tools.
+    // 1. The gateway exposes exactly four meta-tools.
     const list = await rpc('tools/list')
     const toolNames = (((list.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools ?? [])
       .map((tool) => tool.name)
       .sort()
-    assert.deepEqual(toolNames, ['code_mode_exec', 'tool_dispatch', 'tool_search'])
+    assert.deepEqual(toolNames, ['code_mode_exec', 'tool_describe', 'tool_dispatch', 'tool_search'])
 
     // 2. Search accuracy on the shared query file.
     const queryFile = JSON.parse(
@@ -233,10 +229,10 @@ async function main(): Promise<void> {
     let mrr = 0
     const misses: string[] = []
     for (const entry of queryFile.queries) {
-      const result = await call('tool_search', { query: entry.query, limit: 20 })
+      const result = await call('tool_search', { query: entry.query, limit: 8 })
       assert.equal(result.isError, false, `tool_search failed for ${entry.id}: ${result.text}`)
       const payload = result.json as unknown as SearchPayload
-      const ranked = (payload.matches ?? []).map((match) => match.name ?? match.tool ?? '')
+      const ranked = (payload.matches ?? []).map((match) => match.name)
       const index = ranked.findIndex((name) => entry.expected.includes(name))
       const rank = index >= 0 ? index + 1 : null
       if (rank === 1) top1 += 1
@@ -259,32 +255,50 @@ async function main(): Promise<void> {
       `PASS gateway search accuracy: top1=${((top1 / total) * 100).toFixed(1)}% top3=${((top3 / total) * 100).toFixed(1)}% mrr=${mrRate.toFixed(3)}`,
     )
 
-    // 3. detail=full returns full inputSchema and outputSchema.
-    const full = await call('tool_search', {
+    // 3. Compact hits carry only name, description and whenToUse; tool_describe adds the schema and example call.
+    const search = await call('tool_search', {
       query: 'zapisz notatkę do pamięci o konwencji commitów',
-      detail: 'full',
       limit: 5,
     })
-    assert.equal(full.isError, false, full.text)
-    const fullPayload = full.json as unknown as SearchPayload
-    const memorySet = fullPayload.matches.find((match) => (match.name ?? match.tool) === 'memory_set')
-    assert.ok(memorySet, `detail=full must find memory_set, got ${fullPayload.matches.map((m) => m.name).join(', ')}`)
-    assert.ok(memorySet.inputSchema && typeof memorySet.inputSchema === 'object', 'full must include inputSchema')
-    assert.ok(memorySet.outputSchema && typeof memorySet.outputSchema === 'object', 'full must include outputSchema')
-    assert.equal(typeof memorySet.title, 'string')
-    assert.equal(memorySet.group, 'memory')
-    assert.ok(typeof memorySet.description === 'string' && memorySet.description.length > 0)
-    assert.equal(typeof memorySet.score, 'number')
-    assert.equal(typeof memorySet.relevance, 'number')
-    assert.ok((memorySet.relevance ?? 0) > 0 && (memorySet.relevance ?? 0) <= 1)
+    assert.equal(search.isError, false, search.text)
+    const searchPayload = search.json as unknown as SearchPayload
+    assert.ok(searchPayload.matches.length > 0 && searchPayload.matches.length <= 5)
+    for (const hit of searchPayload.matches) {
+      assert.deepEqual(Object.keys(hit).sort(), ['description', 'name', 'whenToUse'])
+      assert.ok(hit.description.length > 0 && hit.whenToUse.length > 0)
+      assert.equal('inputSchema' in hit, false, 'tool_search must not return inputSchema')
+    }
+    const memoryHit = searchPayload.matches.find((hit) => hit.name === 'memory_set')
+    assert.ok(memoryHit, `tool_search must find memory_set, got ${searchPayload.matches.map((m) => m.name).join(', ')}`)
+    const described = await call('tool_describe', { tools: ['memory_set'] })
+    assert.equal(described.isError, false, described.text)
+    assert.equal(described.json.count, 1)
+    const memorySet = described.json.tools[0]
+    assert.equal(memorySet.name, 'memory_set')
+    assert.equal(typeof memorySet.description, 'string')
+    assert.equal(typeof memorySet.whenToUse, 'string')
+    assert.ok(memorySet.inputSchema && typeof memorySet.inputSchema === 'object', 'tool_describe must include inputSchema')
+    assert.equal(memorySet.exampleCall.tool, 'memory_set')
+    assert.equal(typeof memorySet.exampleCall.args, 'object')
+    assert.ok('key' in memorySet.exampleCall.args && 'value' in memorySet.exampleCall.args)
+
+    // Unknown tool_describe names fail with nearest matches instead of an empty result.
+    const unknownDescribe = await call('tool_describe', { tools: ['memory_st'] })
+    assert.equal(unknownDescribe.isError, true)
+    assert.match(unknownDescribe.text, /Unknown tool/)
+    assert.match(String(unknownDescribe.json.hint), /Nearest matches: .*memory_/)
+    const tooMany = await call('tool_describe', { tools: ['a', 'b', 'c', 'd', 'e', 'f'] })
+    assert.equal(tooMany.isError, true, 'more than 5 names must fail')
+    assert.match(tooMany.text, /5|at most/i)
 
     // 4. group filters the result set.
-    const grouped = await call('tool_search', { query: 'zapisz notatkę do pamięci', group: 'memory', limit: 10 })
+    const grouped = await call('tool_search', { query: 'zapisz notatkę do pamięci', group: 'memory', limit: 8 })
     assert.equal(grouped.isError, false, grouped.text)
     const groupedPayload = grouped.json as unknown as SearchPayload
+    const memoryTools = new Set(TOOL_GROUPS.find((group) => group.group === 'memory')?.tools ?? [])
     assert.ok(groupedPayload.matches.length > 0, 'group=memory must return matches')
     assert.ok(
-      groupedPayload.matches.every((match) => match.group === 'memory'),
+      groupedPayload.matches.every((match) => memoryTools.has(match.name)),
       'group=memory must not return tools from another group',
     )
     const unknownGroup = await call('tool_search', { query: 'memory', group: 'no_such_group' })
@@ -292,15 +306,17 @@ async function main(): Promise<void> {
     assert.match(unknownGroup.text, /Unknown tool group/)
     assert.match(unknownGroup.text, /hint/)
 
-    // 5. A query with no hits returns one approximation, never an empty list.
-    const fallback = await call('tool_search', { query: 'xyzzyqwerty quuxfoobar zzz', detail: 'summary' })
+    // 5. A query with no hits explains what is missing and names the nearest category.
+    const fallback = await call('tool_search', { query: 'xyzzyqwerty quuxfoobar zzz' })
     assert.equal(fallback.isError, false, fallback.text)
     const fallbackPayload = fallback.json as unknown as SearchPayload
-    assert.ok(fallbackPayload.matches.length >= 1, 'no-hit query must return an approximation')
-    assert.equal(fallbackPayload.approximate, true)
-    assert.equal(typeof fallbackPayload.hint, 'string')
-    assert.match(fallbackPayload.hint ?? '', /approximation|guess/i)
-    assert.equal(fallbackPayload.matches[0]?.approximate, true)
+    assert.equal(fallbackPayload.count, 0)
+    assert.deepEqual(fallbackPayload.matches, [], 'no-hit query must not return random tools')
+    assert.ok(typeof fallbackPayload.missing === 'string' && fallbackPayload.missing.length > 10)
+    assert.ok(fallbackPayload.nearestCategory, 'no-hit query must name the nearest category')
+    assert.equal(typeof fallbackPayload.nearestCategory.id, 'string')
+    assert.equal(typeof fallbackPayload.nearestCategory.category, 'string')
+    assert.ok(fallbackPayload.nearestCategory.tools.length > 0)
 
     // 6. Unknown tool in dispatch fails with a hint that names the closest tools.
     const unknownTool = await call('tool_dispatch', { tool: 'memory_st', args: {} })

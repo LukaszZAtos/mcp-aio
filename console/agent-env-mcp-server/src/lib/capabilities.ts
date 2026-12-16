@@ -419,9 +419,9 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   {
     id: 'skills-learning',
     category: 'Skills, evaluation and learning',
-    jobs: 'Create and search skills, versions and reflections, run evals, mine trajectories and promote skills through the gate',
+    jobs: 'Create and search skills, versions and reflections, run evals, mine trajectories, create and restore state snapshots and promote skills through the gate',
     // i18n-data:
-    keywords: ['skill', 'skills', 'learn', 'learning', 'promote', 'promotion', 'eval', 'evaluation', 'reflection', 'benchmark', 'candidate', 'trajectory', 'umiej\u0119tno\u015bci', 'umiejetnosci', 'uczenie', 'ewaluacja', 'promocja', 'odzwierciedlenie'],
+    keywords: ['skill', 'skills', 'learn', 'learning', 'promote', 'promotion', 'eval', 'evaluation', 'reflection', 'benchmark', 'candidate', 'trajectory', 'backup', 'snapshot', 'snapshots', 'restore', 'recovery', 'zabezpieczenie', 'awaria', 'odzyskanie', 'umiej\u0119tno\u015bci', 'umiejetnosci', 'uczenie', 'ewaluacja', 'promocja', 'odzwierciedlenie'],
     // i18n-data-end
     tools: unique(
       groupTools('skills'),
@@ -755,6 +755,48 @@ export function lookupCapabilities(query: string, limit = 3): CapabilityLookupRe
   }
 }
 
+const toolCategoriesCache = new Map<string, CapabilityCategory[]>()
+
+/** R13: capability categories that list a tool. Shared by tool_search ranking. */
+export function capabilityCategoriesForTool(toolName: string): CapabilityCategory[] {
+  const cached = toolCategoriesCache.get(toolName)
+  if (cached) return cached
+  const found = CAPABILITY_CATEGORIES.filter((category) => category.tools.includes(toolName))
+  toolCategoriesCache.set(toolName, found)
+  return found
+}
+
+/** R13: category keywords and jobs inherited by a tool in tool_search. */
+export function capabilityKeywordsForTool(toolName: string): string[] {
+  const words = new Set<string>()
+  for (const category of capabilityCategoriesForTool(toolName)) {
+    words.add(category.category)
+    words.add(category.jobs)
+    for (const keyword of category.keywords) words.add(keyword)
+  }
+  return [...words]
+}
+
+/** R13: nearest category for an empty search, always non-null. */
+export function nearestCapability(query: string): CapabilityCategory {
+  const trimmed = query.trim()
+  const fallback = capabilityCategoryById('capability-discovery') ?? CAPABILITY_CATEGORIES[0]!
+  if (!trimmed) return fallback
+  const tokens = tokensOf(trimmed)
+  const scored = CAPABILITY_CATEGORIES.map((category, order) => ({
+    category,
+    order,
+    score: scoreCategory(category, trimmed, tokens),
+  })).sort((a, b) => b.score - a.score || a.order - b.order)
+  if (scored[0] && scored[0].score > 0) return scored[0].category
+  const queryWords = normalize(trimmed).split(' ').filter((word) => word.length >= 3)
+  const overlap = CAPABILITY_CATEGORIES.map((category, order) => {
+    const text = normalize(`${category.category} ${category.jobs} ${category.keywords.join(' ')} ${category.tools.join(' ')}`)
+    return { category, order, score: queryWords.filter((word) => text.includes(word)).length }
+  }).sort((a, b) => b.score - a.score || a.order - b.order)
+  return overlap[0] && overlap[0].score > 0 ? overlap[0].category : fallback
+}
+
 function escapeCell(value: string): string {
   return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
 }
@@ -771,7 +813,9 @@ export function renderCapabilityMapMarkdown(): string {
     '',
     'Status labels: `full` means a keyless tool performs the task; `partial` means a tool covers part of it, or needs a credential or external service; `none` means no tool covers it. The `capability_lookup` tool returns the same categories with Polish status labels: pe\u0142ne, cz\u0119\u015bciowe, brak.',
     '',
-    'Group links point at the source file that registers the group. The catalogue table is in [README.md](../README.md#3-mcp-tool-catalog-375-tools-across-51-groups).',
+    'Tool discovery on the `gateway` profile: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, a one-sentence description, whenToUse), and `tool_describe` returns the full input schema and an example call for up to 5 tool names, so an agent can find and call any tool without loading the full catalogue. Ranking uses these same capability categories and keywords. See [tool-discovery.md](tool-discovery.md) for an example, the cost table and the 48-query evaluation.',
+    '',
+    'Group links point at the source file that registers the group. The catalogue table is in [README.md](../README.md#3-mcp-tool-catalog-376-tools-across-51-groups).',
     '',
     '| Task category | Example agent jobs | Tools | Status | Profiles | Group | Limitation and nearest alternative |',
     '| --- | --- | --- | --- | --- | --- | --- |',

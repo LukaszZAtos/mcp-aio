@@ -412,7 +412,7 @@ async function main(): Promise<void> {
       args: Record<string, unknown>
       note: string
     }> = [
-      { tool: 'tool_search', args: { query: 'memory note list', limit: 10 }, note: '10 matches' },
+      { tool: 'tool_search', args: { query: 'memory note list', limit: 8 }, note: '8 matches' },
       { tool: 'memory_list', args: { prefix: 'bench/', limit: 20 }, note: '20 notes' },
       { tool: 'memory_search', args: { query: 'Representative', limit: 20 }, note: '20 hits' },
       { tool: 'task_list', args: { limit: 20 }, note: '20 tasks' },

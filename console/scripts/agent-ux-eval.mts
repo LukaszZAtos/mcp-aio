@@ -38,6 +38,10 @@ import {
   runScaleEvaluation,
   type ScaleQuery,
 } from './lib/agent-ux-scale.mts'
+import {
+  markdownToolDiscoveryReport,
+  runToolDiscoveryEvaluation,
+} from './lib/tool-discovery-eval.mts'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const proofDir = join(consoleRoot, 'docs/proof-agent-ux')
@@ -58,6 +62,7 @@ interface Thresholds {
   hardScaleTop1Min: number
   hardScaleTop3Min: number
   hardScaleMrrMin: number
+  discoveryCostRatioMin: number
   argumentAccuracyMin: number
   permissionViolationMax: number
   destructiveWithoutConsentMax: number
@@ -843,6 +848,10 @@ async function main(): Promise<void> {
     const benchmarkScale = runScaleEvaluation(scaleCatalog, scaleBenchQueries, [1, 3, 5])
     const hardFile = await loadHardQueries(join(consoleRoot, 'scripts', 'agent-ux-hard-queries.json'))
     const hardReport = runHardEvaluation(scaleCatalog, hardFile, [1, 3, 5])
+    const discoveryReport = await runToolDiscoveryEvaluation(
+      join(proofDir, 'tools-snapshot.json'),
+      join(consoleRoot, 'scripts', 'agent-ux-hard-queries.json'),
+    )
     const hardNoToolRate = hardReport.base.noToolCorrect / Math.max(hardReport.base.noToolTotal, 1)
     const hardWorst = (key: 'top1' | 'top3' | 'mrr'): number =>
       Math.min(...[3, 5].map((multiplier) => {
@@ -918,6 +927,42 @@ async function main(): Promise<void> {
         threshold: `>= ${thresholds.hardNoToolMin}`,
         actual: `${hardNoToolRate.toFixed(3)} (${hardReport.base.noToolCorrect}/${hardReport.base.noToolTotal})`,
         ok: hardNoToolRate >= thresholds.hardNoToolMin,
+      },
+      {
+        metric: 'discovery gateway top-1 (hard queries)',
+        threshold: `>= ${thresholds.hardTop1Min}`,
+        actual: discoveryReport.gateway.top1.toFixed(3),
+        ok: discoveryReport.gateway.top1 >= thresholds.hardTop1Min,
+      },
+      {
+        metric: 'discovery gateway top-3 (hard queries)',
+        threshold: `>= ${thresholds.hardTop3Min}`,
+        actual: discoveryReport.gateway.top3.toFixed(3),
+        ok: discoveryReport.gateway.top3 >= thresholds.hardTop3Min,
+      },
+      {
+        metric: 'discovery gateway MRR (hard queries)',
+        threshold: `>= ${thresholds.hardMrrMin}`,
+        actual: discoveryReport.gateway.mrr.toFixed(3),
+        ok: discoveryReport.gateway.mrr >= thresholds.hardMrrMin,
+      },
+      {
+        metric: 'discovery gateway no-tool accuracy',
+        threshold: `>= ${thresholds.hardNoToolMin}`,
+        actual: `${discoveryReport.gateway.noToolRate.toFixed(3)} (${discoveryReport.gateway.noToolCorrect}/${discoveryReport.gateway.noToolTotal})`,
+        ok: discoveryReport.gateway.noToolRate >= thresholds.hardNoToolMin,
+      },
+      {
+        metric: 'discovery gateway correct tool invocation rate',
+        threshold: `>= ${thresholds.hardTop1Min}`,
+        actual: `${discoveryReport.gateway.invocationRate.toFixed(3)} (${discoveryReport.gateway.correctToolInvocations}/${discoveryReport.gateway.toolQueries})`,
+        ok: discoveryReport.gateway.invocationRate >= thresholds.hardTop1Min,
+      },
+      {
+        metric: 'discovery full/gateway token ratio',
+        threshold: `>= ${thresholds.discoveryCostRatioMin}x`,
+        actual: `${discoveryReport.costRatio}x`,
+        ok: discoveryReport.costRatio >= thresholds.discoveryCostRatioMin,
       },
       {
         metric: `hard scale x3/x5 top-1 (worst, ${hardReport.queries} queries)`,
@@ -1071,6 +1116,7 @@ async function main(): Promise<void> {
         benchmark: benchmarkScale,
       },
       hard: hardReport,
+      discovery: discoveryReport,
       trace: {
         source: 'existing TraceStore analysis via GET /api/traces',
         totals: traceTotals,
@@ -1120,11 +1166,12 @@ async function main(): Promise<void> {
       '',
       '## Search result token budget (R8b)',
       '',
-      `Default compact \`tool_search\` returns name, one-line purpose (title), group and relevance per hit. Over the ${scenarioCount} scenarios: total search tokens ${totalSearchTokens}, average ${Math.round(totalSearchTokens / Math.max(scenarioCount, 1))} per query, max ${Math.max(...searchTokenList)}. All scenario calls together use ${totalScenarioTokens} tokens (max ${maxScenarioTokens} in one scenario). The same compact payload measured by the scale harness before R8b: scenario average 228 and max 332 tokens per query, benchmark average 240; after R8b: scenario average 221 and max 251, benchmark average 224.`,
+      `R13 \`tool_search\` returns at most 8 hits, each with name, a one-sentence description and one sentence whenToUse (no schemas). Over the ${scenarioCount} scenarios: total search tokens ${totalSearchTokens}, average ${Math.round(totalSearchTokens / Math.max(scenarioCount, 1))} per query, max ${Math.max(...searchTokenList)}. All scenario calls together use ${totalScenarioTokens} tokens (max ${maxScenarioTokens} in one scenario).`,
       '',
       ...markdownScaleReport(scenarioScale).split('\n'),
       ...markdownScaleReport(benchmarkScale).split('\n'),
       ...markdownHardReport(hardReport, `Hard human query set (${hardReport.queries} queries)`),
+      ...markdownToolDiscoveryReport(discoveryReport).split('\n').slice(1),
       '## Elicitation for R3 read tools',
       '',
       `Passed ${elicitationPassed} of ${thresholds.elicitationPassMin} required (five missing-parameter tools + fallback without capability).`,
@@ -1164,6 +1211,7 @@ async function main(): Promise<void> {
     await mkdir(proofDir, { recursive: true })
     await writeFile(join(proofDir, 'eval.json'), `${JSON.stringify(report, null, 2)}\n`)
     await writeFile(join(proofDir, 'eval.md'), md)
+    await writeFile(join(consoleRoot, 'docs', 'tool-discovery.md'), `${markdownToolDiscoveryReport(discoveryReport)}\n`)
 
     console.log(
       `EVAL summary: scenarios=${scenarioCount} top1=${top1.toFixed(3)} top3=${top3.toFixed(3)} mrr=${mrr.toFixed(3)} args=${argumentAccuracy.toFixed(3)} ` +
@@ -1175,6 +1223,9 @@ async function main(): Promise<void> {
     )
     console.log(
       `EVAL layers: package=pass contract=${layers.contract.ok ? 'pass' : 'fail'} protocol=${layers.protocol.ok ? 'pass' : 'fail'} scenario=${layers.scenario.ok ? 'pass' : 'fail'}`,
+    )
+    console.log(
+      `EVAL discovery: gateway top1=${discoveryReport.gateway.top1.toFixed(3)} top3=${discoveryReport.gateway.top3.toFixed(3)} mrr=${discoveryReport.gateway.mrr.toFixed(3)} invocations=${discoveryReport.gateway.correctToolInvocations}/${discoveryReport.gateway.toolQueries} avgTokens=${discoveryReport.gateway.avgScenarioTokens} fullAvgTokens=${discoveryReport.full.avgScenarioTokens} ratio=${discoveryReport.costRatio}x`,
     )
     console.log(`EVAL trace: calls=${traceTotals.calls} errors=${traceTotals.errors} throttled=${traceTotals.throttled}`)
     if (failures.length > 0) {

@@ -276,7 +276,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   {
     group: 'gateway',
-    tools: ['tool_dispatch', 'code_mode_exec'],
+    tools: ['tool_dispatch', 'code_mode_exec', 'tool_describe'],
   },
   {
     group: 'goals',
@@ -459,9 +459,9 @@ export interface McpClientProfile {
 export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   {
     id: 'gateway',
-    name: 'Progressive gateway + code mode (3 tools, -98% tokens)',
+    name: 'Progressive gateway + code mode (4 tools, -98% tokens)',
     description:
-      'Only 3 meta-tools in context (tool_search, tool_dispatch, code_mode_exec) with dynamic dispatch and a JS code mode sandbox. Saves about 98% of the schema tokens per turn while fully enforcing the approval gate and the token limit.',
+      'Only 4 meta-tools in context (tool_search, tool_describe, tool_dispatch, code_mode_exec) with dynamic discovery, schema lookup, dispatch and a JS code mode sandbox. Saves about 98% of the schema tokens per turn while fully enforcing the approval gate and the token limit.',
     recommendedFor: 'Cursor, Claude Code, long multi-step sessions and minimal context cost',
     groups: ['gateway'],
     extraTools: ['tool_search'],
@@ -765,7 +765,7 @@ export function enforceTokenMcpPolicy(
   let dispatchCeilingGroups: string[] | undefined
 
   if (tokenPolicy?.mcpProfile === 'gateway') {
-    // Token locked to the progressive-disclosure gateway: expose only 3 meta-tools,
+    // Token locked to the progressive-disclosure gateway: expose only 4 meta-tools,
     // and bound dynamic dispatch to validTokenGroups if also specified.
     ceilingSet = new Set(['gateway'])
     dispatchCeilingGroups = hasGroupLock ? [...new Set([...validTokenGroups, 'gateway'])] : undefined

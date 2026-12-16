@@ -83,6 +83,8 @@ const CORE_OVERRIDES: Record<string, string> = {
   capability_lookup: 'Answer whether the server can do a task, which tools do it, and what is missing.',
   planning_notebook: 'Keep short planning notes linked to a task, a state and an optional hypothesis.',
   symbol_search: 'Find definitions and usages of symbols in TypeScript, JavaScript and Python project files.',
+  tool_search: 'Find up to 8 tools by natural-language query without loading their schemas.',
+  tool_describe: 'Get the full input schema and an example call for up to 5 tools.',
 }
 
 const SUFFIX_SIBLINGS: Array<[RegExp, string[]]> = [
@@ -265,11 +267,15 @@ export function normalizeSurfaceArgs(raw: unknown, foldsOptions: boolean): Recor
 const SURFACE_OUTPUT_SHAPES = {
   ...MCP_APPS_OUTPUT_SHAPES,
   tool_search: {
-    total: z.number(),
-    returned: z.number(),
-    approximate: z.boolean(),
-    hint: z.string().optional(),
+    query: z.string().optional(),
+    count: z.number(),
     matches: z.array(z.unknown()),
+    missing: z.string().nullable(),
+    nearestCategory: z.unknown().nullable(),
+  },
+  tool_describe: {
+    count: z.number(),
+    tools: z.array(z.unknown()),
   },
   product_metrics: {
     ok: z.unknown().optional(),

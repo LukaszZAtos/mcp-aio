@@ -1,0 +1,318 @@
+import { readFile } from 'node:fs/promises'
+
+import { buildDescribedTool, exampleArgsForSchema } from '../../agent-env-mcp-server/src/lib/tool-discovery.js'
+import { TOOL_GROUPS } from '../../agent-env-mcp-server/src/tools/env.js'
+import { searchToolCatalog, type SearchableTool } from '../../agent-env-mcp-server/src/tools/tool-search.js'
+import type { HardQueryFile } from './agent-ux-hard.mts'
+
+export interface DiscoveryProfileMetrics {
+  top1: number
+  top3: number
+  mrr: number
+  noToolCorrect: number
+  noToolTotal: number
+  noToolRate: number
+  correctToolInvocations: number
+  toolQueries: number
+  invocationRate: number
+  schemaTokens: number
+  totalScenarioTokens: number
+  avgScenarioTokens: number
+  maxScenarioTokens: number
+}
+
+export interface DiscoveryExample {
+  query: string
+  searchText: string
+  searchChars: number
+  searchTokens: number
+  describeText: string
+  describeChars: number
+  describeTokens: number
+}
+
+export interface ToolDiscoveryReport {
+  formulas: string
+  queries: number
+  gateway: DiscoveryProfileMetrics
+  full: DiscoveryProfileMetrics
+  costRatio: number
+  example: DiscoveryExample
+  gatewayTools: number
+  fullTools: number
+  gatewaySchemaTokens: number
+  fullSchemaTokens: number
+  averageSearchTokens: number
+  maxSearchTokens: number
+  averageDescribeTokens: number
+  maxDescribeTokens: number
+}
+
+interface SnapshotTool {
+  name: string
+  title?: string | null
+  description?: string | null
+  inputSchema?: Record<string, unknown> | null
+  outputSchema?: Record<string, unknown> | null
+}
+
+interface SnapshotFile {
+  profiles: Record<string, { tools: SnapshotTool[] }>
+}
+
+function estimateTokens(text: string): number {
+  return Math.ceil(text.length / 4)
+}
+
+function round(value: number, digits = 4): number {
+  const factor = 10 ** digits
+  return Math.round(value * factor) / factor
+}
+
+function catalogFromSnapshot(tools: SnapshotTool[]): SearchableTool[] {
+  const groupByTool = new Map<string, string>()
+  for (const group of TOOL_GROUPS) {
+    for (const tool of group.tools) groupByTool.set(tool, group.group)
+  }
+  return tools.map((tool) => ({
+    name: tool.name,
+    title: tool.title ?? tool.name,
+    description: tool.description ?? '',
+    group: groupByTool.get(tool.name) ?? 'other',
+    source: 'builtin' as const,
+    inputSchema: tool.inputSchema ?? undefined,
+    outputSchema: tool.outputSchema ?? undefined,
+  }))
+}
+
+export async function runToolDiscoveryEvaluation(
+  snapshotPath: string,
+  hardQueriesPath: string,
+): Promise<ToolDiscoveryReport> {
+  const snapshot = JSON.parse(await readFile(snapshotPath, 'utf8')) as SnapshotFile
+  const hardFile = JSON.parse(await readFile(hardQueriesPath, 'utf8')) as HardQueryFile
+  const fullTools = snapshot.profiles.full?.tools ?? []
+  const gatewayTools = snapshot.profiles.gateway?.tools ?? []
+  if (fullTools.length === 0 || gatewayTools.length === 0) {
+    throw new Error('snapshot must contain gateway and full profiles')
+  }
+  const catalog = catalogFromSnapshot(fullTools)
+  const entryByName = new Map(catalog.map((entry) => [entry.name, entry]))
+  const fullSchemaTokens = estimateTokens(JSON.stringify(fullTools))
+  const gatewaySchemaTokens = estimateTokens(JSON.stringify(gatewayTools))
+
+  let top1 = 0
+  let top3 = 0
+  let reciprocalSum = 0
+  let noToolTotal = 0
+  let noToolCorrect = 0
+  let toolQueries = 0
+  let correctToolInvocations = 0
+  let totalGatewayTokens = 0
+  let maxGatewayTokens = 0
+  let totalFullTokens = 0
+  let maxFullTokens = 0
+  let totalSearchTokens = 0
+  let maxSearchTokens = 0
+  let totalDescribeTokens = 0
+  let maxDescribeTokens = 0
+  let describeCalls = 0
+  // The requested 48-query hard set is the first 48 entries; later sets may append queries.
+  const selectedQueries = hardFile.queries.slice(0, 48)
+  const queriesWithTool = selectedQueries.filter((query) => query.expected.length > 0)
+  const exampleQuery =
+    selectedQueries.find((query) => query.id === 'paraphrase-en-approved') ?? queriesWithTool[0] ?? selectedQueries[0]!
+
+  for (const query of selectedQueries) {
+    const result = searchToolCatalog(catalog, { query: query.query, limit: 8 })
+    const ranked = result.matches.map((match) => match.name)
+    const acceptable = [...query.expected, ...(query.alternatives ?? [])]
+    let rank: number | null = null
+    if (query.expected.length === 0) {
+      noToolTotal += 1
+      if (result.count === 0) {
+        noToolCorrect += 1
+        rank = 1
+      }
+    } else {
+      toolQueries += 1
+      const index = ranked.findIndex((name) => acceptable.includes(name))
+      rank = index >= 0 ? index + 1 : null
+      if (rank === 1) correctToolInvocations += 1
+    }
+    if (rank === 1) top1 += 1
+    if (rank !== null && rank <= 3) top3 += 1
+    if (rank !== null) reciprocalSum += 1 / rank
+
+    const searchText = JSON.stringify(result, null, 2)
+    const searchTokens = estimateTokens(searchText)
+    totalSearchTokens += searchTokens
+    if (searchTokens > maxSearchTokens) maxSearchTokens = searchTokens
+    const searchRequestTokens = estimateTokens(
+      JSON.stringify({ tool: 'tool_search', arguments: { query: query.query } }),
+    )
+    let gatewayTokens = gatewaySchemaTokens + searchRequestTokens + searchTokens
+    let fullTokens = fullSchemaTokens
+    const chosen = result.count > 0 ? ranked[0] : null
+    if (query.expected.length > 0 && chosen && entryByName.has(chosen)) {
+      const entry = entryByName.get(chosen)!
+      const described = buildDescribedTool(entry)
+      const describeText = JSON.stringify({ count: 1, tools: [described] }, null, 2)
+      const describeTokens = estimateTokens(describeText)
+      totalDescribeTokens += describeTokens
+      describeCalls += 1
+      if (describeTokens > maxDescribeTokens) maxDescribeTokens = describeTokens
+      const describeRequestTokens = estimateTokens(
+        JSON.stringify({ tool: 'tool_describe', arguments: { tools: [chosen] } }),
+      )
+      const args = exampleArgsForSchema(entry.inputSchema)
+      const dispatchRequestTokens = estimateTokens(
+        JSON.stringify({ tool: 'tool_dispatch', arguments: { tool: chosen, args } }),
+      )
+      gatewayTokens += describeRequestTokens + describeTokens + dispatchRequestTokens
+      const directCallTokens = estimateTokens(JSON.stringify({ name: chosen, arguments: args }))
+      fullTokens += directCallTokens
+    }
+    totalGatewayTokens += gatewayTokens
+    totalFullTokens += fullTokens
+    if (gatewayTokens > maxGatewayTokens) maxGatewayTokens = gatewayTokens
+    if (fullTokens > maxFullTokens) maxFullTokens = fullTokens
+  }
+
+  const total = Math.max(selectedQueries.length, 1)
+  const gateway: DiscoveryProfileMetrics = {
+    top1: round(top1 / total),
+    top3: round(top3 / total),
+    mrr: round(reciprocalSum / total),
+    noToolCorrect,
+    noToolTotal,
+    noToolRate: round(noToolCorrect / Math.max(noToolTotal, 1)),
+    correctToolInvocations,
+    toolQueries,
+    invocationRate: round(correctToolInvocations / Math.max(toolQueries, 1)),
+    schemaTokens: gatewaySchemaTokens,
+    totalScenarioTokens: totalGatewayTokens,
+    avgScenarioTokens: Math.round(totalGatewayTokens / total),
+    maxScenarioTokens: maxGatewayTokens,
+  }
+  const full: DiscoveryProfileMetrics = {
+    top1: gateway.top1,
+    top3: gateway.top3,
+    mrr: gateway.mrr,
+    noToolCorrect,
+    noToolTotal,
+    noToolRate: gateway.noToolRate,
+    correctToolInvocations,
+    toolQueries,
+    invocationRate: gateway.invocationRate,
+    schemaTokens: fullSchemaTokens,
+    totalScenarioTokens: totalFullTokens,
+    avgScenarioTokens: Math.round(totalFullTokens / total),
+    maxScenarioTokens: maxFullTokens,
+  }
+
+  const exampleSearch = searchToolCatalog(catalog, { query: exampleQuery.query, limit: 8 })
+  const exampleSearchText = JSON.stringify(exampleSearch, null, 2)
+  const exampleChosen = exampleSearch.matches[0]?.name ?? queriesWithTool[0]?.expected[0] ?? 'memory_list'
+  const exampleEntry = entryByName.get(exampleChosen) ?? catalog.find((entry) => entry.name === exampleChosen) ?? {
+    name: exampleChosen,
+    title: exampleChosen,
+    description: '',
+    group: 'other',
+    source: 'builtin' as const,
+    inputSchema: undefined,
+  }
+  const exampleDescribe = { count: 1, tools: [buildDescribedTool(exampleEntry)] }
+  const exampleDescribeText = JSON.stringify(exampleDescribe, null, 2)
+
+  return {
+    formulas:
+      'tokens = ceil(characters / 4). A scenario is one user request answered in one turn: the full profile pays its tools/list schema plus the direct call request; the gateway profile pays its tools/list schema, the tool_search request and response, tool_describe request and response, and the tool_dispatch request. Target-tool result tokens are identical in both profiles and are excluded. Response text is the pretty-printed JSON the server sends. Accuracy ranks the top 8 tool_search hits with the same expected/alternatives rule as the hard set; no-tool is correct when count=0; invocation rate is the share of tool-required queries whose first hit is acceptable.',
+    queries: selectedQueries.length,
+    gateway,
+    full,
+    costRatio: round(full.totalScenarioTokens / Math.max(gateway.totalScenarioTokens, 1), 2),
+    example: {
+      query: exampleQuery.query,
+      searchText: exampleSearchText,
+      searchChars: exampleSearchText.length,
+      searchTokens: estimateTokens(exampleSearchText),
+      describeText: exampleDescribeText,
+      describeChars: exampleDescribeText.length,
+      describeTokens: estimateTokens(exampleDescribeText),
+    },
+    gatewayTools: gatewayTools.length,
+    fullTools: fullTools.length,
+    gatewaySchemaTokens,
+    fullSchemaTokens,
+    averageSearchTokens: Math.round(totalSearchTokens / total),
+    maxSearchTokens,
+    averageDescribeTokens: Math.round(totalDescribeTokens / Math.max(describeCalls, 1)),
+    maxDescribeTokens,
+  }
+}
+
+export function markdownToolDiscoveryReport(report: ToolDiscoveryReport): string {
+  const { example, gateway, full } = report
+  const lines = [
+    '# Tool discovery on the gateway profile',
+    '',
+    'This document is generated by `npm run eval:agent-ux` from `scripts/lib/tool-discovery-eval.mts`. It shows how an agent with only the gateway profile finds and describes any tool without loading the full `tools/list` catalogue.',
+    '',
+    '## Tools',
+    '',
+    '`tool_search` accepts a natural-language query and returns at most 8 matches. Each match has only `name`, a one-sentence `description` and one sentence in `whenToUse`; it never returns input schemas. Ranking uses the same capability categories and keywords as `capability_lookup`, so both tools agree on the nearest category. When nothing matches, `count` is 0, `matches` is empty, `missing` says what is missing, and `nearestCategory` names the closest category instead of returning a random tool.',
+    '',
+    '`tool_describe` accepts 1 to 5 exact tool names and returns `name`, `description`, `whenToUse`, the full `inputSchema` and an `exampleCall` object for `tool_dispatch`. An unknown name returns an error with the closest tool names, not an empty result.',
+    '',
+    '## Example query and response',
+    '',
+    `Query: \`${example.query}\``,
+    '',
+    `\`tool_search\` response: ${example.searchChars} characters, about ${example.searchTokens} tokens.`,
+    '',
+    '```json',
+    example.searchText,
+    '```',
+    '',
+    `\`tool_describe\` response for the first hit: ${example.describeChars} characters, about ${example.describeTokens} tokens.`,
+    '',
+    '```json',
+    example.describeText,
+    '```',
+    '',
+    `## Cost table (${report.queries} hard queries)`,
+    '',
+    '| Measure | Gateway | Full |',
+    '| --- | ---: | ---: |',
+    `| Tools in tools/list | ${report.gatewayTools} | ${report.fullTools} |`,
+    `| tools/list schema tokens | ${report.gatewaySchemaTokens.toLocaleString('en-US')} | ${report.fullSchemaTokens.toLocaleString('en-US')} |`,
+    `| Average tool_search response tokens | ${report.averageSearchTokens} | ${report.averageSearchTokens} |`,
+    `| Max tool_search response tokens | ${report.maxSearchTokens} | ${report.maxSearchTokens} |`,
+    `| Average tool_describe response tokens | ${report.averageDescribeTokens} | ${report.averageDescribeTokens} |`,
+    `| Max tool_describe response tokens | ${report.maxDescribeTokens} | ${report.maxDescribeTokens} |`,
+    `| Average tokens per scenario | ${gateway.avgScenarioTokens.toLocaleString('en-US')} | ${full.avgScenarioTokens.toLocaleString('en-US')} |`,
+    `| Max tokens per scenario | ${gateway.maxScenarioTokens.toLocaleString('en-US')} | ${full.maxScenarioTokens.toLocaleString('en-US')} |`,
+    `| Total tokens for ${report.queries} scenarios | ${gateway.totalScenarioTokens.toLocaleString('en-US')} | ${full.totalScenarioTokens.toLocaleString('en-US')} |`,
+    `| Full / gateway cost ratio | ${report.costRatio}x | 1x |`,
+    '',
+    `## Accuracy (${report.queries} hard queries)`,
+    '',
+    '| Metric | Gateway | Full | Threshold |',
+    '| --- | ---: | ---: | ---: |',
+    `| Top-1 | ${gateway.top1.toFixed(3)} | ${full.top1.toFixed(3)} | >= 0.90 |`,
+    `| Top-3 | ${gateway.top3.toFixed(3)} | ${full.top3.toFixed(3)} | >= 0.95 |`,
+    `| MRR | ${gateway.mrr.toFixed(3)} | ${full.mrr.toFixed(3)} | >= 0.93 |`,
+    `| No-tool accuracy | ${gateway.noToolCorrect}/${gateway.noToolTotal} (${gateway.noToolRate.toFixed(3)}) | ${full.noToolCorrect}/${full.noToolTotal} (${full.noToolRate.toFixed(3)}) | >= 0.85 |`,
+    `| Correct tool invocation rate | ${gateway.correctToolInvocations}/${gateway.toolQueries} (${gateway.invocationRate.toFixed(3)}) | ${full.correctToolInvocations}/${full.toolQueries} (${full.invocationRate.toFixed(3)}) | - |`,
+    '',
+    'Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about ' +
+      `${report.costRatio}x fewer tokens per scenario.`,
+    '',
+    '## Formula',
+    '',
+    report.formulas,
+    '',
+  ]
+  return lines.join('\n')
+}

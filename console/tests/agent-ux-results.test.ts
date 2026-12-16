@@ -243,19 +243,23 @@ async function main(): Promise<void> {
     assert.ok(typeof fullSearch.json.hits[0].excerpt === 'string')
     assert.ok(Array.isArray(fullSearch.json.hits[0].tags))
 
-    // tool_search defaults to compact hits.
+    // tool_search has one fixed compact shape: name, description and whenToUse only.
     const toolSearch = await call('tool_search', { query: 'memory note', limit: 3 })
     assert.equal(toolSearch.result.isError, undefined, toolSearch.text)
-    assert.equal(toolSearch.json.detail, 'compact')
-    assert.ok(toolSearch.json.matches.length > 0)
-    assert.equal(toolSearch.json.matches[0].description, undefined)
+    assert.deepEqual(
+      Object.keys(toolSearch.json).filter((key) => key !== '_untrustedContent').sort(),
+      ['count', 'matches', 'missing', 'nearestCategory', 'query'],
+    )
+    assert.ok(toolSearch.json.matches.length > 0 && toolSearch.json.matches.length <= 3)
+    assert.deepEqual(Object.keys(toolSearch.json.matches[0]).sort(), ['description', 'name', 'whenToUse'])
     assert.equal(toolSearch.json.matches[0].inputSchema, undefined)
-    assert.ok(typeof toolSearch.json.matches[0].name === 'string')
-    assert.ok(typeof toolSearch.json.matches[0].title === 'string')
-    const toolSearchFull = await call('tool_search', { query: 'memory note', limit: 1, detail: 'full' })
-    assert.equal(toolSearchFull.json.detail, 'full')
-    assert.ok(typeof toolSearchFull.json.matches[0].description === 'string')
-    assert.ok(toolSearchFull.json.matches[0].inputSchema)
+    assert.equal(toolSearch.json.missing, null)
+    assert.equal(toolSearch.json.nearestCategory, null)
+    const described = await call('tool_describe', { tools: [toolSearch.json.matches[0].name] })
+    assert.equal(described.result.isError, undefined, described.text)
+    assert.equal(described.json.count, 1)
+    assert.ok(described.json.tools[0].inputSchema)
+    assert.equal(described.json.tools[0].exampleCall.tool, toolSearch.json.matches[0].name)
 
     // Task list compact rows and pagination.
     for (let i = 0; i < 3; i += 1) {
@@ -281,7 +285,7 @@ async function main(): Promise<void> {
     assert.equal(badType.json.code, 'INVALID_ARGUMENTS')
     assert.ok(typeof badType.json.hint === 'string' && badType.json.hint.length > 10, 'type hint')
 
-    const unknownGroup = await call('tool_search', { query: '', group: 'not-a-group' })
+    const unknownGroup = await call('tool_search', { query: 'memory', group: 'not-a-group' })
     assert.equal(unknownGroup.result.isError, true)
     assert.ok(typeof unknownGroup.json.code === 'string' && unknownGroup.json.code.length > 0)
     assert.ok(typeof unknownGroup.json.hint === 'string' && unknownGroup.json.hint.includes('group'))

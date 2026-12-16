@@ -5,7 +5,7 @@ export const MANUAL_SUMMARY = [
   'Call env_overview or knowledge_context first to orient yourself across workspace files, memory notes, skills, tasks, RAG collections, workflows, and inference providers.',
   'After a restart, read agentenv://resume.',
   'Use fs_list / fs_grep before reading large files, prefer fs_edit for targeted edits, keep secrets in SecretStore ({{secret:name}}), and respect Policy Gate approvals for high-risk mutations.',
-  'On the gateway profile, call tool_search first (it accepts Polish or English), then tool_dispatch with the exact name and arguments; use detail="full" for schemas and code_mode_exec for multi-step chains.',
+  'On the gateway profile, call tool_search first (it accepts Polish or English), then tool_describe for schemas, then tool_dispatch with the exact name and arguments; use code_mode_exec for multi-step chains.',
   PLAYBOOK_TITLES_LINE,
 ].join(' ')
 
@@ -33,8 +33,8 @@ The start instructions carry only the short title list. The full macro prompt is
 - Full playbook: resource \`agentenv://playbooks/{id}\` (for example \`agentenv://playbooks/fix-test\`).
 - Each playbook states the goal, 3-8 ordered steps with tool names, the definition of done, common pitfalls, one tip, and which tool to use instead of which.
 
-## Gateway profile (3 meta-tools)
-1. **Search first.** Call \`tool_search({ query: "save a memory note", detail: "summary" })\` to get the exact tool name, group and required parameters (Polish queries work too). Use \`detail: "full"\` when you need the complete \`inputSchema\` or \`outputSchema\`.
+## Gateway profile (4 meta-tools)
+1. **Search first.** Call \`tool_search({ query: "save a memory note" })\` to get up to 8 compact hits with the exact tool name, a one-sentence description and when to use it (Polish queries work too). Call \`tool_describe({ tools: ["memory_set"] })\` for up to 5 names to get the full \`inputSchema\` and an example call.
 2. **Dispatch next.** Call \`tool_dispatch({ tool: "memory_set", args: { key: "release/notes", value: "..." } })\`. Arguments are validated against the schema: \`INVALID_ARGUMENTS\` names the field, type and allowed values. A gated action returns \`input_required\` (MRTR) or \`APPROVAL_REQUIRED\` while it waits for consent; it does not report success.
 3. **Chain in code mode.** Use \`code_mode_exec\` for several calls in one turn and return only the fields you need: \`const r = await mcp.call("memory_search", { query: "release" }); return r.data.items.map(i => i.key);\`. The sandbox also exposes \`mcp.search(query)\`; approval, budget and Token Policy Ceiling are enforced on every \`mcp.call\`.
 

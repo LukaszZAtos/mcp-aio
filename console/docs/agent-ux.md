@@ -120,9 +120,9 @@ The causes and the general fixes were:
   a bare `run` when recurring wording appears. Negation, status nouns and
   approval cues keep their existing general rules.
 
-### Latency budget (375 tools)
+### Latency budget (376 tools)
 
-Measured on the rebased full snapshot (375 tools, 51 groups), warm query pool
+Measured on the rebased full snapshot (376 tools, 51 groups), warm query pool
 of 146 queries, compact payload with `limit: 5`, p50/p95 in milliseconds:
 
 | Queries | Before p50 | Before p95 | After p50 | After p95 |
@@ -131,7 +131,7 @@ of 146 queries, compact payload with `limit: 5`, p50/p95 in milliseconds:
 | 300 | 9.405 | 11.935 | 1.260 | 2.265 |
 | 500 | 9.263 | 12.528 | 1.250 | 2.284 |
 
-Before is the previous ranking code on the same 375-tool snapshot; after is the
+Before is the previous ranking code on the same 376-tool snapshot; after is the
 current code. All after values are below the before values at every batch size
 and percentile. The gain comes from caching the parsed query, per-entry tool
 index and catalog IDF/family maps, preparing expansion weights once per query
@@ -172,7 +172,7 @@ measurement because it calls the same payload shape on the same catalog.
 `console/scripts/agent-ux-scale.mts` and `scripts/lib/agent-ux-scale.mts` replay the
 same 20 evaluation scenarios and the 60-query R1 benchmark against catalogs
 artificially enlarged by x3 and x5. The base catalog is the checked full-profile
-`tools-snapshot.json` (375 tools). Extra entries are near-duplicate siblings in the
+`tools-snapshot.json` (376 tools). Extra entries are near-duplicate siblings in the
 same group with the same title and description and a rotated action verb in the
 name (`*_list` vs `*_get`), which simulates new tools competing for the same words.
 
@@ -195,7 +195,7 @@ tokens on x3/x5 are 213/209 (max 305/309).
 
 Sets: `console/scripts/agent-ux-hard-queries.json` holds 66 human-written queries in five kinds: `paraphrase` (12), `multilingual` (26: PL/DE/FR/ES/UK plus the newer IT/PT/NL/CZ sets, with missing diacritics, typos, apostrophes and conjugation variants), `sibling` (8), `goal` (14: the original 8 plus 6 operator goals for saving a skill, leaving a handover note, creating an incoming webhook, saving a workflow, pausing a schedule and recording a goal checkpoint) and `no_tool` (6). Languages: PL 26, EN 17, DE 3, ES 3, UK 3, IT 3, PT 3, NL 3, CS 3, FR 2. The evaluation code is in `console/scripts/lib/agent-ux-hard.mts`; the standalone report is `npx tsx scripts/agent-ux-hard.mts` (`hard.md`, `hard.json`), and the same section is embedded in `eval.md` and `scale.md`.
 
-Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `total: 0` (the approximate fallback is allowed); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **375 tools in 51 groups** (x3 1,125; x5 1,875). Origins of each kind, recorded in the JSON `origins` field:
+Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `total: 0` (the approximate fallback is allowed); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **376 tools in 51 groups** (x3 1,125; x5 1,875). Origins of each kind, recorded in the JSON `origins` field:
 
 | Kind | Origin |
 | --- | --- |
@@ -205,7 +205,7 @@ Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 sce
 | `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server, save reusable knowledge, automate a workflow, pause a schedule, record a goal checkpoint); no tool name appears in the request. |
 | `no_tool` | Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches. |
 
-Before/after the scaling fixes (before = the previous ranking on the same rebased 375-tool snapshot, measured on this final 66-query extended set):
+Before/after the scaling fixes (before = the previous ranking on the same rebased 376-tool snapshot, measured on this final 66-query extended set):
 
 | Metric | Before | After |
 | --- | ---: | ---: |

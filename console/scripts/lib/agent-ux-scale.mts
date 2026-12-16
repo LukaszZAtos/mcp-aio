@@ -135,7 +135,6 @@ function evaluateEntries(
   for (const query of queries) {
     const result = searchToolCatalog(entries, {
       query: query.query,
-      detail: 'compact',
       limit: 5,
     })
     const ranked = result.matches.map((match) => match.name)
@@ -149,21 +148,7 @@ function evaluateEntries(
       misses.push({ id: query.id, query: query.query, rank, predicted: ranked.slice(0, 3), expected: acceptable })
     }
     // Measure the payload a client receives for a default-style compact call.
-    const payload = {
-      query: result.query,
-      group: result.group,
-      detail: result.detail,
-      total: result.total,
-      returned: result.returned,
-      limit: result.limit,
-      nextCursor: result.nextCursor,
-      pagination: result.pagination,
-      approximate: result.approximate,
-      quarantinedServersSkipped: 0,
-      ...(result.hint ? { hint: result.hint } : {}),
-      matches: result.matches,
-    }
-    const tokens = estimateTokens(JSON.stringify(payload))
+    const tokens = estimateTokens(JSON.stringify(result))
     totalSearchTokens += tokens
     if (tokens > maxSearchTokens) maxSearchTokens = tokens
   }

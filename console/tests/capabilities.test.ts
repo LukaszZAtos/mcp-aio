@@ -194,7 +194,7 @@ async function main(): Promise<void> {
   ) as { profiles: { full: { tools: Array<{ name: string; description?: string }> } } }
   const snapshotTools = new Set(snapshot.profiles.full.tools.map((tool) => tool.name))
   const mapTools = new Set(allCapabilityTools())
-  assert.equal(snapshotTools.size, 375, 'the full snapshot must list 375 tools')
+  assert.equal(snapshotTools.size, 376, 'the full snapshot must list 376 tools')
   for (const tool of mapTools) {
     assert.ok(snapshotTools.has(tool), `capability map lists "${tool}", which is missing from the snapshot`)
   }
@@ -214,7 +214,13 @@ async function main(): Promise<void> {
     }
   }
 
-  // 3. New tools are in categories and are not available in coding or gateway.
+  // 3. R12 tools stay out of coding/gateway; R13 tool_describe is in gateway and full.
+  for (const tool of ['tool_describe']) {
+    assert.ok(mapTools.has(tool), `${tool} must have a capability category`)
+    const profiles = profilesForTool(tool)
+    assert.ok(profiles.includes('full'), `${tool} must be in the full profile`)
+    assert.ok(profiles.includes('gateway'), `${tool} must be in the gateway profile`)
+  }
   for (const tool of ['capability_lookup', 'planning_notebook', 'symbol_search']) {
     assert.ok(mapTools.has(tool), `${tool} must have a capability category`)
     const profiles = profilesForTool(tool)
@@ -434,7 +440,8 @@ async function main(): Promise<void> {
     })
     try {
       const gatewayTools = (await gateway.listTools()).map((tool) => tool.name)
-      assert.equal(gatewayTools.length, 3, 'gateway profile must stay at 3 tools')
+      assert.equal(gatewayTools.length, 4, 'gateway profile must expose 4 tools')
+      assert.ok(gatewayTools.includes('tool_describe'), 'gateway profile must include tool_describe')
       for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search']) {
         assert.equal(gatewayTools.includes(name), false, `gateway profile must exclude ${name}`)
       }

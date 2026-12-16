@@ -18,14 +18,14 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.72 - 2026-12-16
 
-### Lazy catalogue search over the real 375-tool snapshot
+### Lazy catalogue search over the real 376-tool snapshot
 
 Added a click-only "Search the catalogue" section. Its static shell renders one
 button; the `CatalogSearchPanel` chunk (11.8 kB gzip) is requested only after a
 click and carries the real snapshot from
 `console/docs/proof-agent-ux/tools-snapshot.json` and
 `console/agent-env-mcp-server/src/tools/env.ts`, generated into
-`src/catalog-data.ts` by `check:facts`: 375 tools in 51 groups, with each tool's
+`src/catalog-data.ts` by `check:facts`: 376 tools in 51 groups, with each tool's
 description, groups and available profiles. Search runs in the browser over
 name, description, group and profile; group chips filter all 51 groups; results
 show name, description, group and profile labels. An empty result names the
@@ -33,12 +33,17 @@ missing query or group and computes the nearest group from the snapshot instead
 of showing absent tools. The interface is translated in EN, DE, ES, FR and UK;
 tool names and descriptions stay English. The section counter comes from
 `CATALOG_TOOLS.length` and `CATALOG_GROUPS.length`; `check:facts` regenerates and
-checks the generated catalogue, its profile counts and the 375/51 snapshot.
+checks the generated catalogue, its profile counts and the 376/51 snapshot.
 Below-the-fold sections and their translations now load on scroll in shared
 per-language copy chunks; main JS dropped to 99.7 kB gzip (of 100), EN page is
 111.0 kB of 120, DE 125.5, ES 125.3, FR 125.7 and UK 128.1 kB of 155. The budget
 gate enforces 120 kB for EN, 155 kB per language, 100 kB main JS and 45 kB for
 the catalogue chunk. Version stays 0.1.72.
+
+### Compact tool discovery on the gateway profile (R13)
+
+`tool_search` on the `gateway` profile now accepts a natural-language query and returns at most 8 compact hits: `name`, a one-sentence `description` and one sentence in `whenToUse`, with no schemas. Ranking uses the same capability categories and keywords as `capability_lookup`. When no tool matches, `count` is 0, `matches` is empty, `missing` says what is missing, and `nearestCategory` names the closest category instead of returning a random tool. The new `tool_describe` meta-tool takes 1 to 5 exact tool names and returns the full `inputSchema` and an `exampleCall`; an unknown name fails with the nearest matching tools. The gateway profile exposes 4 meta-tools (`tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`) and the full profile lists 376 tools (375 plus `tool_describe`; `tool_search` was already in the catalogue). Responses are measured in characters and estimated tokens (`ceil(chars / 4)`) in `docs/tool-discovery.md`; the 48-query hard evaluation compares gateway and full cost and accuracy, and the evaluation report records both. Docs: `docs/tool-discovery.md`, README, and the generated `docs/capability-map.md`. No version bump.
+
 
 ### Five-language site weight under 130/165 kB and full SEO marking
 

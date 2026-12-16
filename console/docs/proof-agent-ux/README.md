@@ -53,12 +53,12 @@ The script starts the app with `createMcpAioApp` on port 0, uses a temporary hom
 
 Every query returned zero matches. The current `tool_search` in `agent-env-mcp-server/src/tools/sources.ts` does `haystack.includes(query)` on the whole lowercased query string, so a natural-language sentence almost never matches. Some short single-word tool names are in the catalogue, but no test command is a literal substring of a tool description.
 
-### Full-profile audit (375 tools)
+### Full-profile audit (376 tools)
 
 - Missing `description`: **0**; missing `title`: **0**.
 - Descriptions shorter than 120 characters: **111** (30.5%).
 - Descriptions with no use/return cue (`when|use|call|before|after|returns?|output|result|zwraca|zwróć|wynik|kiedy|użyj|wywołaj|przed|po`): **228** (62.6%).
-- Annotation hints missing: **0** for all four hints (every one of 375 tools has all four).
+- Annotation hints missing: **0** for all four hints (every one of 376 tools has all four).
   - `readOnlyHint`: 161 true, 203 false.
   - `destructiveHint`: 28 true, 336 false.
   - `idempotentHint`: 264 true, 100 false.
@@ -74,8 +74,8 @@ Every query returned zero matches. The current `tool_search` in `agent-env-mcp-s
 3. **`gateway` meets the token target but depends on `tool_search`.** 1,097 tokens is about 0.55% of a 200k window; `coding` carries 40 schemas / 14,983 tokens (7.5%), `minimal` carries 19 schemas / 7,380 tokens (3.7%). The schema savings are real, so the priority is search quality, not smaller schemas.
 4. **Descriptions are too thin for tool selection.** 111 descriptions are under 120 characters and 228 (62.6%) have no use/return cue. The core memory, fs, git, task, and workflow tools are among them. Add “what it does, when to use, when not, side effects, what it returns” to the shortest descriptions first.
 5. **The 368-tool surface is about 9× the ~40-tool upper bound** from the Google MCP Toolbox style guide and far above 5–8 operations per task set. R2 should consolidate task clusters, add `detail`/summary tools, and hide long-tail tools behind the gateway.
-6. **Annotations are complete but their values need a review.** 0/375 tools lack a hint, yet only 28 are marked `destructiveHint: true` and 31 `openWorldHint: true`, while 203 are not read-only. Check that write/deploy/delete tools carry pessimistic hints as the MCP spec expects.
-7. **Parameter and output schemas have two clear gaps.** 32 entries exceed 8 input parameters (up to 15), which makes tool selection harder; 344 of 375 tools (92.5%) have no `outputSchema`. Flatten or group parameters in the worst tools, and add `outputSchema` to the most-used read tools first.
+6. **Annotations are complete but their values need a review.** 0/376 tools lack a hint, yet only 28 are marked `destructiveHint: true` and 31 `openWorldHint: true`, while 203 are not read-only. Check that write/deploy/delete tools carry pessimistic hints as the MCP spec expects.
+7. **Parameter and output schemas have two clear gaps.** 32 entries exceed 8 input parameters (up to 15), which makes tool selection harder; 344 of 376 tools (92.5%) have no `outputSchema`. Flatten or group parameters in the worst tools, and add `outputSchema` to the most-used read tools first.
 8. **Duplicate review should start with the 27 name-similar pairs.** Prioritise pairs that also share purpose (`workflow_run`/`workflow_runs`, `cost_attribution_record`/`cost_attribution_report`, `agent_state`/`agent_stats`); keep CRUD siblings such as `memory_get`/`memory_set` separate unless their descriptions overlap.
 9. **Keep this baseline as a regression gate.** Re-run the same query file and profiles in R1/R2; the target is measurable: `tool_search` top-3 above the R0 value of 0%, `full` token count down, short/no-cue descriptions down, and `outputSchema` up. Record the same metrics before and after each change.
 

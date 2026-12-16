@@ -6,6 +6,7 @@ import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { SecretStore } from '../store/secrets.js'
 import type { RegisteredToolCatalogEntry } from './sources.js'
+import { buildDescribedTool, oneSentence, whenToUseFor } from '../lib/tool-discovery.js'
 import { searchToolCatalog } from './tool-search.js'
 
 const RECURSIVE_GATEWAY_TOOLS = new Set(['tool_dispatch', 'code_mode_exec'])
@@ -142,6 +143,82 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
   )
 
   server.registerTool(
+    'tool_describe',
+    {
+      title: 'Describe tools and show example calls',
+      description:
+        'Get the full input schema and an example call for up to 5 tools found with tool_search. Returns a fixed object with count and tools; each tool has name, a one-sentence description, whenToUse, inputSchema and exampleCall for tool_dispatch. An unknown name returns a clear error with the nearest matching tools instead of an empty result.',
+      inputSchema: z.object({
+        tools: z
+          .array(z.string().min(1).max(120))
+          .min(1)
+          .max(5)
+          .describe('Up to 5 exact tool names returned by tool_search'),
+      }),
+      outputSchema: z.object({
+        count: z.number().int(),
+        tools: z.array(
+          z.object({
+            name: z.string(),
+            description: z.string(),
+            whenToUse: z.string(),
+            inputSchema: z.record(z.string(), z.unknown()),
+            exampleCall: z.object({
+              tool: z.string(),
+              args: z.record(z.string(), z.unknown()),
+            }),
+          }),
+        ),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const names = [...new Set((args.tools ?? []).map((name) => name.trim()).filter(Boolean))]
+        if (names.length === 0) {
+          return fail('Provide at least one tool name.', 'Pass tools: ["tool_search"] with up to 5 exact names from tool_search.')
+        }
+        if (names.length > 5) {
+          return fail('At most 5 tool names can be described in one call.', 'Split the names into groups of at most 5.')
+        }
+        const catalog = deps.listDispatchableCatalog()
+        const byName = new Map(catalog.map((entry) => [entry.name, entry]))
+        const unknown = names.filter((name) => !byName.has(name))
+        if (unknown.length > 0) {
+          const catalogue = catalog.map((entry) => ({
+            name: entry.name,
+            title: entry.title,
+            description: entry.description,
+            group: entry.group ?? 'system',
+            source: 'builtin' as const,
+            inputSchema: entry.inputSchema,
+            outputSchema: entry.outputSchema,
+          }))
+          const nearest = new Set<string>()
+          for (const name of unknown) {
+            const searched = searchToolCatalog(catalogue, { query: name, limit: 3 })
+            for (const hit of searched.matches) nearest.add(hit.name)
+            const byDistance = catalog
+              .map((entry) => ({ name: entry.name, distance: editDistance(name, entry.name) }))
+              .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name))
+              .slice(0, 3)
+            for (const item of byDistance) nearest.add(item.name)
+          }
+          const suggestions = [...nearest].slice(0, 5)
+          return fail(
+            `Unknown tool${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}.`,
+            `Nearest matches: ${suggestions.join(', ')}. Call tool_search with a natural-language query, then pass exact names from its matches.`,
+          )
+        }
+        const tools = names.map((name) => buildDescribedTool(byName.get(name)!))
+        return okJson({ count: tools.length, tools })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
     'code_mode_exec',
     {
       title: 'Execute multi-step MCP logic inside a Zero-I/O JS Code Mode sandbox',
@@ -253,7 +330,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           }
         },
         search: (query = '', opts?: { limit?: number }) => {
-          const limit = Math.min(Math.max(Number(opts?.limit) || 20, 1), 50)
+          const limit = Math.min(Math.max(Number(opts?.limit) || 8, 1), 8)
           const catalog = deps.listDispatchableCatalog()
           const result = searchToolCatalog(
             catalog.map((entry) => ({
@@ -265,18 +342,17 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
               inputSchema: entry.inputSchema,
               outputSchema: entry.outputSchema,
             })),
-            { query: typeof query === 'string' ? query : '', detail: 'names', limit },
+            { query: typeof query === 'string' ? query : '', limit },
           )
           return {
-            total: result.total,
-            approximate: result.approximate,
-            ...(result.hint ? { hint: result.hint } : {}),
+            total: result.count,
+            approximate: false,
+            ...(result.missing ? { hint: result.missing } : {}),
             matches: result.matches.map((match) => ({
               tool: match.name,
-              title: match.title,
-              group: match.group,
+              title: match.description,
               description: match.description,
-              score: match.score,
+              whenToUse: match.whenToUse,
             })),
           }
         },

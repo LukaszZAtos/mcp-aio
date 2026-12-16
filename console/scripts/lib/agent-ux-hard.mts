@@ -154,7 +154,6 @@ export function evaluateHardQueries(entries: SearchableTool[], queries: HardQuer
   for (const query of queries) {
     const result = searchToolCatalog(entries, {
       query: query.query,
-      detail: 'compact',
       limit: 5,
     })
     const ranked = result.matches.map((match) => match.name)
@@ -163,7 +162,7 @@ export function evaluateHardQueries(entries: SearchableTool[], queries: HardQuer
     let note: string | undefined
     if (query.expected.length === 0) {
       noToolTotal += 1
-      const noMatch = result.total === 0
+      const noMatch = result.count === 0
       if (noMatch) {
         noToolCorrect += 1
         rank = 1
@@ -202,21 +201,7 @@ export function evaluateHardQueries(entries: SearchableTool[], queries: HardQuer
       })
     }
 
-    const payload = {
-      query: result.query,
-      group: result.group,
-      detail: result.detail,
-      total: result.total,
-      returned: result.returned,
-      limit: result.limit,
-      nextCursor: result.nextCursor,
-      pagination: result.pagination,
-      approximate: result.approximate,
-      quarantinedServersSkipped: 0,
-      ...(result.hint ? { hint: result.hint } : {}),
-      matches: result.matches,
-    }
-    const tokens = estimateTokens(JSON.stringify(payload))
+    const tokens = estimateTokens(JSON.stringify(result))
     totalSearchTokens += tokens
     if (tokens > maxSearchTokens) maxSearchTokens = tokens
   }
@@ -254,9 +239,9 @@ export function runHardEvaluation(
   const base = levels.find((level) => level.multiplier === 1)?.metrics ?? evaluateHardQueries(baseCatalog, hardFile.queries)
   return {
     formulas:
-      'top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.',
+      'top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact tool_search payload with limit 5.',
     noToolRule:
-      'For a no_tool query the correct answer is that no tool matches: tool_search must return total=0 (the approximate fallback is allowed). It counts as a rank-1 hit; a confident tool hit is a miss.',
+      'For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 with the missing explanation and nearest category. It counts as a rank-1 hit; a confident tool hit is a miss.',
     queries: hardFile.queries.length,
     ...(hardFile.baseline ? { baseline: hardFile.baseline } : {}),
     origins: hardFile.origins,
