@@ -195,6 +195,9 @@ const AgentEvalView = lazy(() =>
 const QualityView = lazy(() =>
   import('./views/QualityView').then((m) => ({ default: m.QualityView })),
 )
+const LearningView = lazy(() =>
+  import('./views/LearningView').then((m) => ({ default: m.LearningView })),
+)
 const CallHealthView = lazy(() =>
   import('./views/CallHealthView').then((m) => ({ default: m.CallHealthView })),
 )
@@ -271,6 +274,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'training', labelKey: 'nav.training', icon: GraduationCap, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
   { id: 'agent-ux-eval', labelKey: 'nav.agent-ux-eval', icon: ShieldCheck, actionKey: 'nav.action.efficiency-audit' },
   { id: 'quality', labelKey: 'nav.quality', icon: Search, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'learning', labelKey: 'nav.learning', icon: GraduationCap, actionKey: 'nav.action.efficiency-audit' },
   { id: 'call-health', labelKey: 'nav.call-health', icon: HeartPulse, actionKey: 'nav.action.efficiency-audit' },
   { id: 'costs', labelKey: 'nav.costs', icon: Coins, actionKey: 'nav.action.efficiency-audit' },
   { id: 'skills', labelKey: 'nav.skills', icon: ListChecks, actionKey: 'nav.action.efficiency-audit' },
@@ -1082,6 +1086,7 @@ export default function App() {
           )}
           {section === 'agent-ux-eval' && <AgentEvalView refreshSignal={refreshSignal} />}
           {section === 'quality' && <QualityView />}
+          {section === 'learning' && <LearningView refreshSignal={refreshSignal} />}
           {section === 'call-health' && <CallHealthView refreshSignal={refreshSignal} />}
           {section === 'costs' && <CostsView refreshSignal={refreshSignal} />}
           {section === 'skills' && <SkillsGateView refreshSignal={refreshSignal} />}

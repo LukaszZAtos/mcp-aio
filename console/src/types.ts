@@ -20,6 +20,7 @@ export type NavSection =
   | 'training'
   | 'agent-ux-eval'
   | 'quality'
+  | 'learning'
   | 'call-health'
   | 'costs'
   | 'audit'

@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-16T17:23:59.921Z",
-  "rows": 1056,
+  "measuredAt": "2026-12-16T19:11:29.549Z",
+  "rows": 1080,
   "overflow": 0,
   "polishLettersInEnglish": 0,
   "polishWordsInEnglish": 0,
@@ -34,6 +34,7 @@
     "training",
     "agent-ux-eval",
     "quality",
+    "learning",
     "call-health",
     "costs",
     "skills",

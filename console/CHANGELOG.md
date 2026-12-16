@@ -13,6 +13,30 @@ The `#accuracy` section now shows the first runs of six frozen measurement sets:
 
 The product page now has a localized `#learning` section after `#accuracy`, loaded as its own lazy chunk. It explains the local usage learning in `AGENT_ENV_HOME`: local counters of tool calls and `tool_search` outcomes, a small decaying ranking bonus for tools chosen after similar queries, up to 5 most-used tools moving to the front of `tool_search` on the gateway profile when they are a strong match, while `tools/list` keeps its small size, and the `usage_learning_report` tool plus `GET /api/usage-learning` token-waste report. The chart shows first-result accuracy for ten chunks of 20 simulated queries: 20% in chunk 1, 70%, 80%, 90%, 85%, 90%, 85%, 90%, 85% and 90% in chunk 10. Three numbers state 78.5% overall (157/200), 0% without learning on the same stream, and 0 drop on control1–control8 and the hard set. The section labels these numbers as a simulation on a local synthetic stream (200 queries and 300 calls in a temporary `AGENT_ENV_HOME`), not live user results, and makes no claim that the server understands a request. `scripts/check-facts.mjs` validates the stream shape, every chunk value, the overall and baseline totals, the no-drop check and the documented pin limit and decay half-life against `console/docs/proof-agent-ux/usage-learning.json`, `console/docs/proof-agent-ux/usage-learning.md` and `console/docs/usage-learning.md`, then regenerates `src/learning-data.ts`; `console/tests/site-learning-data.test.ts` guards the values and the six language copies. Uneven chunk values and the no-drop check stay as reported. Proof captures: `console/docs/proof/learning-pl-1440.png`, `console/docs/proof/learning-en-1440.png`, `console/docs/proof/learning-pl-390.png`, `console/docs/proof/learning-en-390.png`. Version stays 0.1.72.
 
+### Usage learning console route
+
+Added the `?view=learning` route (sidebar **Usage learning**) with a report
+simulation section and a live view of `GET /api/usage-learning`. The simulation
+section is clearly marked as report data, not live server data, and shows the
+R54 top-1 growth by 20-query chunks (20% -> 90%), overall 78.5% vs 0% without
+learning, 0 / 9 dropped sets (`control1`–`control8` and hard), and a before/after
+table for each control set. The live section reads the server state, shows a
+read-only on/off switch from `enabled` (plus the ranking/pinning state from
+`rankingEnabled`), most used tools, never-used catalog tools, zero-hit queries
+and an estimated wasted-token count (`missed top-1 × average tool_search result
+tokens`). An empty state tells the user how to generate the first usage or run
+the simulation instead of showing an error; the same view shows the disabled
+state when `AGENT_ENV_USAGE_LEARNING=0`. The report module
+`src/lib/usage-learning-report.ts` is generated from
+`docs/proof-agent-ux/usage-learning.json` by `scripts/generate-usage-learning.mts`;
+`tests/usage-learning-view.test.ts` (part of `npm test`) checks the report
+numbers, the live summary/empty-state logic, route registration and the rendered
+empty state. All UI text is in the six-language catalog (74 new keys, catalog
+6 951 -> 7 025), the route is in the Ctrl/Cmd+K palette and the width proof, and
+axe reports 0 violations in all 8 themes x 6 languages. Screenshots are in
+`docs/proof/learning-pl-1440.png` and `docs/proof/learning-en-1440.png`; proof
+details are in `docs/proof/learning-a11y.md`. Version stays 0.1.72.
+
 ### Local usage learning and token-waste report (R54)
 
 MCP now learns from its own use, locally in `AGENT_ENV_HOME`. A new store

@@ -1,0 +1,24 @@
+# Usage learning route: axe, widths and controls
+
+Checked on the production build with a seeded local `usage-learning.json` on
+2026-12-16.
+
+- **axe-core 4.14.1**: 0 violations on `?view=learning` in all 8 themes
+  (`phosphor`, `paper`, `graphite`, `sand`, `nord`, `contrast`, `solarized`,
+  `pastel`) × 6 languages (`en`, `pl`, `de`, `es`, `fr`, `uk`) = 48 combinations.
+- **1024 px width**: 0 px document overflow in every language; the tables use
+  horizontal scroll wrappers and no view text is clipped.
+- **Ctrl/Cmd+K palette**: typing `learning` shows the route option
+  `Usage learning — Usage learning`.
+- **Theme and language switch**: the Settings dialog switches the theme
+  (`phosphor` → `paper`) and the language (`en` → `pl`); the Polish screen shows
+  `Nauka z użycia`.
+- **Read-only switch**: with default settings the switch shows `aria-checked=true`
+  and `Learning on`; with `AGENT_ENV_USAGE_LEARNING=0` it shows `aria-checked=false`,
+  `Learning off` and the disabled-state note.
+- **Empty state**: a fresh `AGENT_ENV_HOME` shows the localized usage-learning
+  instructions and the simulation command with no error alert.
+- **Screenshots**: [`learning-route-pl-1440.png`](learning-route-pl-1440.png) and
+  [`learning-route-en-1440.png`](learning-route-en-1440.png).
+- **Console widths**: the full gate covers the new route in all 6 languages and
+  all 4 widths; see `docs/proof-i18n/widths.md`.

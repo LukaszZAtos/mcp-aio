@@ -3483,5 +3483,375 @@
     "key": "navShort.quality",
     "pl": "Jakość wyszukiwania narzędzi",
     "en": "Tool search quality"
+  },
+  {
+    "key": "nav.learning",
+    "pl": "Nauka z użycia",
+    "en": "Usage learning"
+  },
+  {
+    "key": "navShort.learning",
+    "pl": "Nauka z użycia",
+    "en": "Usage learning"
+  },
+  {
+    "key": "learning.title",
+    "pl": "Nauka z użycia",
+    "en": "Usage learning"
+  },
+  {
+    "key": "learning.subtitle",
+    "pl": "Jak serwer uczy się z lokalnego użycia i gdzie idą tokeny. Liczby z raportu to symulacja; sekcja niżej pokazuje dane z tego serwera.",
+    "en": "How the server learns from local usage and where tokens go. Report numbers are a simulation; the section below shows this server's data."
+  },
+  {
+    "key": "learning.generated",
+    "pl": "Raport symulacji: {when}",
+    "en": "Simulation report: {when}"
+  },
+  {
+    "key": "learning.sim.title",
+    "pl": "Wyniki symulacji z raportu",
+    "en": "Report simulation results"
+  },
+  {
+    "key": "learning.sim.badge",
+    "pl": "Symulacja z raportu",
+    "en": "Report simulation"
+  },
+  {
+    "key": "learning.sim.note",
+    "pl": "To nie są dane na żywo z serwera. Wartości pochodzą z raportu R54 w repozytorium i opisują strumień 200 zapytań oraz 300 wywołań.",
+    "en": "These are not live server data. Values come from the repository R54 report and describe a stream of 200 queries and 300 calls."
+  },
+  {
+    "key": "learning.sim.overallLabel",
+    "pl": "Top-1 ogółem",
+    "en": "Overall top-1"
+  },
+  {
+    "key": "learning.sim.overallHelp",
+    "pl": "Z nauką na strumieniu 200 zapytań",
+    "en": "With learning on the 200-query stream"
+  },
+  {
+    "key": "learning.sim.baselineLabel",
+    "pl": "Bez nauki",
+    "en": "Without learning"
+  },
+  {
+    "key": "learning.sim.baselineHelp",
+    "pl": "Ten sam strumień bez danych użycia",
+    "en": "The same stream with no usage data"
+  },
+  {
+    "key": "learning.sim.dropLabel",
+    "pl": "Spadki na zestawach",
+    "en": "Drops on sets"
+  },
+  {
+    "key": "learning.sim.dropHelp",
+    "pl": "control1–control8 oraz hard; zero oznacza brak spadku",
+    "en": "control1–control8 and hard; zero means no drop"
+  },
+  {
+    "key": "learning.sim.dropValue",
+    "pl": "{dropped} / {total}",
+    "en": "{dropped} / {total}"
+  },
+  {
+    "key": "learning.sim.noDrop",
+    "pl": "Brak spadku na wszystkich zestawach kontrolnych.",
+    "en": "No drop on any control set."
+  },
+  {
+    "key": "learning.sim.hasDrop",
+    "pl": "Wykryto spadek na zestawach kontrolnych.",
+    "en": "A drop was found on control sets."
+  },
+  {
+    "key": "learning.sim.chartTitle",
+    "pl": "Wzrost top-1 w kolejnych porcjach",
+    "en": "Top-1 growth across successive chunks"
+  },
+  {
+    "key": "learning.sim.chartHelp",
+    "pl": "Każda porcja ma 20 zapytań. Skala 0–100%. Pierwsza porcja: {first}; ostatnia: {last}.",
+    "en": "Each chunk has 20 queries. Scale 0–100%. First chunk: {first}; last: {last}."
+  },
+  {
+    "key": "learning.sim.chunk",
+    "pl": "Porcja {chunk} · {queries} zapytań",
+    "en": "Chunk {chunk} · {queries} queries"
+  },
+  {
+    "key": "learning.sim.chunkHits",
+    "pl": "{hits}/{queries} trafień top-1",
+    "en": "{hits}/{queries} top-1 hits"
+  },
+  {
+    "key": "learning.sim.setsTitle",
+    "pl": "Zestawy kontrolne bez spadku",
+    "en": "Control sets with no drop"
+  },
+  {
+    "key": "learning.sim.setsHelp",
+    "pl": "Top-1 przed i po nauce dla każdego zestawu; różnica 0 oznacza brak spadku.",
+    "en": "Top-1 before and after learning for each set; a difference of 0 means no drop."
+  },
+  {
+    "key": "learning.table.set",
+    "pl": "Zestaw",
+    "en": "Set"
+  },
+  {
+    "key": "learning.table.role",
+    "pl": "Rola",
+    "en": "Role"
+  },
+  {
+    "key": "learning.table.before",
+    "pl": "Przed",
+    "en": "Before"
+  },
+  {
+    "key": "learning.table.after",
+    "pl": "Po",
+    "en": "After"
+  },
+  {
+    "key": "learning.table.delta",
+    "pl": "Różnica",
+    "en": "Delta"
+  },
+  {
+    "key": "learning.role.tuning",
+    "pl": "tuning",
+    "en": "tuning"
+  },
+  {
+    "key": "learning.role.measurement",
+    "pl": "pomiar",
+    "en": "measurement"
+  },
+  {
+    "key": "learning.role.other",
+    "pl": "inna",
+    "en": "other"
+  },
+  {
+    "key": "learning.role.hard",
+    "pl": "hard",
+    "en": "hard"
+  },
+  {
+    "key": "learning.set.hard",
+    "pl": "hard",
+    "en": "hard"
+  },
+  {
+    "key": "learning.live.title",
+    "pl": "Dane na żywo z tego serwera",
+    "en": "Live data from this server"
+  },
+  {
+    "key": "learning.live.help",
+    "pl": "Odczyt z GET /api/usage-learning. Dane zostają lokalnie w AGENT_ENV_HOME.",
+    "en": "Read from GET /api/usage-learning. Data stays local in AGENT_ENV_HOME."
+  },
+  {
+    "key": "learning.live.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "learning.live.loading",
+    "pl": "Ładowanie danych nauki…",
+    "en": "Loading usage learning data…"
+  },
+  {
+    "key": "learning.live.error",
+    "pl": "Nie udało się odczytać danych nauki z serwera.",
+    "en": "Could not read usage learning data from the server."
+  },
+  {
+    "key": "learning.live.retry",
+    "pl": "Spróbuj ponownie",
+    "en": "Try again"
+  },
+  {
+    "key": "learning.live.switchLabel",
+    "pl": "Nauka z użycia",
+    "en": "Usage learning"
+  },
+  {
+    "key": "learning.live.switchOn",
+    "pl": "Nauka włączona",
+    "en": "Learning on"
+  },
+  {
+    "key": "learning.live.switchOff",
+    "pl": "Nauka wyłączona",
+    "en": "Learning off"
+  },
+  {
+    "key": "learning.live.switchReadOnly",
+    "pl": "Tylko odczyt. Aby zmienić stan, ustaw AGENT_ENV_USAGE_LEARNING=0 na serwerze.",
+    "en": "Read-only. To change it, set AGENT_ENV_USAGE_LEARNING=0 on the server."
+  },
+  {
+    "key": "learning.live.rankingOn",
+    "pl": "Premia rankingowa i auto-przypinanie: włączone",
+    "en": "Ranking boost and auto-pinning: on"
+  },
+  {
+    "key": "learning.live.rankingOff",
+    "pl": "Premia rankingowa i auto-przypinanie: wyłączone",
+    "en": "Ranking boost and auto-pinning: off"
+  },
+  {
+    "key": "learning.live.updated",
+    "pl": "Stan z: {when}",
+    "en": "State from: {when}"
+  },
+  {
+    "key": "learning.empty.title",
+    "pl": "Brak zapisanych danych nauki",
+    "en": "No saved usage learning data yet"
+  },
+  {
+    "key": "learning.empty.help",
+    "pl": "Serwer nie ma jeszcze zapisów w pliku usage-learning.json. Uruchom narzędzia przez serwer MCP: użyj tool_search i wywołaj wybrane narzędzie, aby zapisać pierwsze użycie.",
+    "en": "The server has no records in usage-learning.json yet. Use tools through the MCP server: run tool_search and call a chosen tool to save the first usage."
+  },
+  {
+    "key": "learning.empty.command",
+    "pl": "Możesz też uruchomić symulację: npx tsx scripts/usage-learning-sim.mts",
+    "en": "You can also run the simulation: npx tsx scripts/usage-learning-sim.mts"
+  },
+  {
+    "key": "learning.empty.disabled",
+    "pl": "Nauka jest teraz wyłączona. Włącz ją, usuwając AGENT_ENV_USAGE_LEARNING=0 z konfiguracji serwera.",
+    "en": "Learning is off now. Turn it on by removing AGENT_ENV_USAGE_LEARNING=0 from the server configuration."
+  },
+  {
+    "key": "learning.live.calls",
+    "pl": "Wywołania narzędzi",
+    "en": "Tool calls"
+  },
+  {
+    "key": "learning.live.queries",
+    "pl": "Zapytania tool_search",
+    "en": "tool_search queries"
+  },
+  {
+    "key": "learning.live.toolsUsed",
+    "pl": "Użyte narzędzia",
+    "en": "Tools used"
+  },
+  {
+    "key": "learning.live.wastedTitle",
+    "pl": "Szacunek zmarnowanych tokenów",
+    "en": "Estimated wasted tokens"
+  },
+  {
+    "key": "learning.live.wastedHelp",
+    "pl": "Pominięte top-1: {missed} zapytań × średnio {avg} tokenów wyniku tool_search.",
+    "en": "Missed top-1: {missed} queries × average {avg} result tokens per tool_search."
+  },
+  {
+    "key": "learning.live.wastedNoData",
+    "pl": "Brak danych o średniej liczbie tokenów tool_search.",
+    "en": "No average token data for tool_search."
+  },
+  {
+    "key": "learning.live.topToolsTitle",
+    "pl": "Najczęściej używane narzędzia",
+    "en": "Most used tools"
+  },
+  {
+    "key": "learning.live.topToolsHelp",
+    "pl": "Posortowane po liczbie wywołań. Pokazano maksymalnie 10.",
+    "en": "Sorted by calls. Up to 10 shown."
+  },
+  {
+    "key": "learning.live.topToolsEmpty",
+    "pl": "Brak wywołań narzędzi w zapisanym stanie.",
+    "en": "No tool calls in the saved state."
+  },
+  {
+    "key": "learning.tools.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "learning.tools.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "learning.tools.errors",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "learning.tools.tokens",
+    "pl": "Tokeny wyniku",
+    "en": "Result tokens"
+  },
+  {
+    "key": "learning.tools.avg",
+    "pl": "Średnio tokenów",
+    "en": "Avg tokens"
+  },
+  {
+    "key": "learning.tools.lastUsed",
+    "pl": "Ostatnie użycie",
+    "en": "Last used"
+  },
+  {
+    "key": "learning.live.neverUsedTitle",
+    "pl": "Narzędzia nigdy nie używane",
+    "en": "Tools never used"
+  },
+  {
+    "key": "learning.live.neverUsedHelp",
+    "pl": "Katalogowe narzędzia bez wywołania; narzędzia gateway są pomijane.",
+    "en": "Catalog tools with no calls; gateway meta-tools are excluded."
+  },
+  {
+    "key": "learning.live.neverUsedCount",
+    "pl": "Łącznie: {count}",
+    "en": "Total: {count}"
+  },
+  {
+    "key": "learning.live.neverUsedShown",
+    "pl": "Pokazano {shown} z {total}",
+    "en": "Showing {shown} of {total}"
+  },
+  {
+    "key": "learning.live.neverUsedNone",
+    "pl": "Wszystkie narzędzia z katalogu były już używane.",
+    "en": "Every catalog tool has been used."
+  },
+  {
+    "key": "learning.live.zeroHitsTitle",
+    "pl": "Zapytania bez trafień",
+    "en": "Queries without hits"
+  },
+  {
+    "key": "learning.live.zeroHitsHelp",
+    "pl": "Zapytania tool_search, które nie zwróciły żadnego wyniku.",
+    "en": "tool_search queries that returned no result."
+  },
+  {
+    "key": "learning.live.zeroHitsNone",
+    "pl": "Brak zapytań bez trafień.",
+    "en": "No queries without hits."
+  },
+  {
+    "key": "learning.live.zeroHitsCount",
+    "pl": "Łącznie: {count}",
+    "en": "Total: {count}"
   }
 ]
