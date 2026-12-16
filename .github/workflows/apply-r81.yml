@@ -1,0 +1,44 @@
+name: apply-r81
+
+on:
+  workflow_dispatch:
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply R81 bundle on latest main
+        run: |
+          set -euo pipefail
+          curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/r81/r81.bundle -o /tmp/r81.bundle
+          echo "94fa8689245d5c8b3f53fade5278c4913b7cef5c0a5dcec1e01106763864a78d  /tmp/r81.bundle" | sha256sum -c -
+          git bundle verify /tmp/r81.bundle
+          git fetch /tmp/r81.bundle main:r81-bundle
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B r81-apply origin/main
+          if ! git cherry-pick r81-bundle; then
+            for f in $(git diff --name-only --diff-filter=U); do
+              case "$f" in
+                *.md)
+                  git show :1:"$f" > /tmp/base
+                  git show :2:"$f" > /tmp/ours
+                  git show :3:"$f" > /tmp/theirs
+                  git merge-file --union /tmp/ours /tmp/base /tmp/theirs || true
+                  cp /tmp/ours "$f"
+                  git add "$f"
+                  ;;
+                *)
+                  echo "Unresolved non-Markdown conflict: $f"
+                  exit 1
+                  ;;
+              esac
+            done
+            GIT_EDITOR=true git cherry-pick --continue
+          fi
+          git push origin HEAD:main
