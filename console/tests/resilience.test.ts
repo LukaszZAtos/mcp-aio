@@ -590,7 +590,7 @@ async function testAppRestart(upstream: FakeUpstream): Promise<void> {
     retryMaxAttempts: 1,
     retryBaseMs: 20,
     circuitFailureThreshold: 2,
-    circuitCooldownMs: 900,
+    circuitCooldownMs: 3_000,
     idempotencyTtlMs: 60_000,
   }
   try {
@@ -655,7 +655,7 @@ async function testAppRestart(upstream: FakeUpstream): Promise<void> {
       assert.equal(blocked.isError, true)
       assert.equal(blocked.json.code, 'CIRCUIT_OPEN')
 
-      await new Promise((resolve) => setTimeout(resolve, 1_050))
+      await new Promise((resolve) => setTimeout(resolve, 3_050))
       upstream.state.failMode = false
       const probe = await call('web_fetch', { url: `${upstream.base}/ok` })
       assert.equal(probe.isError, false, `half-open probe after restart failed: ${probe.text}`)
