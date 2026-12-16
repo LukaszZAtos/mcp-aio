@@ -63,6 +63,9 @@ export function McpApps() {
                   </figcaption>
                   <div
                     className="overflow-x-auto overscroll-x-contain"
+                    tabIndex={0}
+                    role="region"
+                    aria-label={copy.title}
                     style={{ '--frame-height': `${app.height}px`, '--frame-height-wide': `${app.heightWide}px` } as CSSProperties}
                   >
                     <iframe
