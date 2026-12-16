@@ -11,14 +11,14 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | --- | --- |
 | High findings | 0 |
 | Medium findings | 71 |
-| Direct dependencies | 17 |
-| Dev dependencies | 13 |
+| Direct dependencies | 18 |
+| Dev dependencies | 12 |
 | Lockfile packages | 387 |
 | Packages with integrity hash | 381 |
-| Source files scanned | 242 |
-| Source lines scanned | 129484 |
+| Source files scanned | 244 |
+| Source lines scanned | 129878 |
 | `server.registerTool(` registrations | 245 |
-| `fetch(` call sites | 75 |
+| `fetch(` call sites | 76 |
 | `shell: false` occurrences | 12 |
 | Files importing `node:child_process` | 28 |
 
@@ -95,7 +95,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/p8-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/protocol-proof.mts:90` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/store-quarantine-audit.mts:18` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/task-cost-eval.mts:107,207` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/task-cost-eval.mts:105,205` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/trace-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts:294` | Plain HTTP URL literal in source; check localhost-only use. |

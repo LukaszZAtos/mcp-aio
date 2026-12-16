@@ -346,9 +346,9 @@ export function markdownToolDiscoveryReport(report: ToolDiscoveryReport, tasks?:
   ]
   if (tasks) {
     lines.push(
-      '## End-to-end task cost (R14)',
+      '## End-to-end task cost (R15)',
       '',
-      'Five realistic tasks (6-12 steps each) run end to end under the real server with three profiles. Tokens are measured with the tokenizer on exact MCP request and response bodies; calls, redundant calls and duration come from the real session trace. Full per-step measured tokens are in [proof-agent-ux/tasks.md](proof-agent-ux/tasks.md).',
+      'Five realistic tasks (6-12 steps each) run end to end under the real server with three profiles. Every token number comes from the server trace (tools/list schema and tools/call arguments and response content, tokensMeasured: true) with the lazy lightweight r50k_base tokenizer; calls, redundant calls and duration come from the same session trace. Full per-step measured tokens and the R14 difference note are in [proof-agent-ux/tasks.md](proof-agent-ux/tasks.md).',
       '',
       `Tokenizer: ${tasks.tokenizer}.`,
       '',

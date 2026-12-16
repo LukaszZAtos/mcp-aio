@@ -419,7 +419,7 @@ export const lazyPl: LazyCopy = {
       ],
       and: 'i',
       code: 'src/profile-data.ts',
-      suffix: '. Szacunki tokenów używają 4 znaków na token; tekst meta-narzędzi jest wliczony.',
+      suffix: '. Liczby tokenów pochodzą z serwerowego tokenizatora gpt-tokenizer r50k_base (lekki BPE ładowany leniwie); tekst meta-narzędzi jest wliczony.',
     },
   },
   pricing: {
@@ -431,16 +431,17 @@ export const lazyPl: LazyCopy = {
     chart: {
       heading: 'Koszt schematu narzędzi według profilu',
       unit: 'profili',
-      sub: 'Szacowane tokeny schematu tools/list płacone przy każdej turze, z bieżącego snapshotu repozytorium.',
+      sub: 'Zmierzone tokeny schematu tools/list płacone przy każdej turze, liczone tokenizatorem gpt-tokenizer r50k_base z bieżącego snapshotu repozytorium.',
       chartTitle: 'Tokeny schematu tools/list na turę dla siedmiu profili klienta',
-      note: 'skala logarytmiczna · 4 znaki na token · gateway i full zgadzają się też ze zmierzonym schematem w eval.json',
+      note: 'skala logarytmiczna · zmierzone gpt-tokenizer r50k_base (lekki BPE ładowany leniwie) · koszty zadań z serwerowego śladu z tokensMeasured: true',
+      measured: 'zmierzone',
       snapshotHref: `${REPO}/blob/main/console/docs/proof-agent-ux/tools-snapshot.json`,
       tableCaption: 'Tokeny schematu tools/list dla wszystkich siedmiu profili klienta, wygenerowane z tools-snapshot.json.',
       columns: { profile: 'Profil', tools: 'Narzędzia', tokens: 'Tokeny' },
     },
     task: {
       heading: 'Jedno zadanie, zmierzone',
-      sub: (queries: string) => `Średnia tokenów na zadanie w ${queries} trudnych zapytaniach: schemat plus jedno wywołanie narzędzia.`,
+      sub: (queries: string) => `Średnia tokenów na zadanie w ${queries} trudnych zapytaniach z serwerowego śladu: zmierzony schemat plus jedno wywołanie narzędzia.`,
       ratioLabel: 'pełny ÷ gateway',
       ratioNote: 'więcej tokenów na zadanie w pełnym profilu',
       chartTitle: 'Zmierzona średnia tokenów na zadanie: gateway i pełny',
@@ -448,7 +449,7 @@ export const lazyPl: LazyCopy = {
       missing: (profiles: string) => `Jeszcze niezmierzone, więc pominięte: ${profiles}.`,
       none: 'W repozytorium nie ma jeszcze pomiaru kosztu zadania, więc koszt zadania ani stosunek nie są pokazane.',
       sourcePrefix: 'Źródło ·',
-      sourceHref: `${REPO}/blob/main/console/docs/proof-agent-ux/eval.json`,
+      sourceHref: `${REPO}/blob/main/console/docs/proof-agent-ux/tasks.json`,
     },
     calc: {
       heading: 'Oszacuj własne wywołania',
@@ -459,7 +460,7 @@ export const lazyPl: LazyCopy = {
       resultLabel: 'Szacowane tokeny',
       tokensUnit: 'tokenów',
       basis: (perCall: string, calls: string) => `${perCall} tokenów na wywołanie × ${calls}`,
-      disclaimer: 'To szacunek z naszych pomiarów repozytorium przy 4 znakach na token, a nie rachunek za konkretne użycie. Wyniki narzędzi, historia rozmowy, ponowienia i ceny Twojego dostawcy nie są wliczone.',
+      disclaimer: 'Każda liczba na wywołanie to zmierzone tokeny schematu tools/list (gpt-tokenizer r50k_base). Mnożenie przez liczbę wywołań to arytmetyczny szacunek, nie rachunek za konkretne użycie. Wyniki narzędzi, historia rozmowy, ponowienia i ceny Twojego dostawcy nie są wliczone.',
     },
   },
   knowledge: {

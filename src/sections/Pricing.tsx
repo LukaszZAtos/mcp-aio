@@ -88,7 +88,12 @@ export function Pricing() {
               }))}
             />
             <p className="mt-2 max-w-[72ch] t-mono leading-[1.45] text-faint">
-              {g.chart.note}{' '}
+              <span className="text-brand-text">
+                {TASK_FACTS.measured
+                  ? `${g.chart.measured} · ${TASK_FACTS.tokenizer} ${TASK_FACTS.tokenizerEncoding}@${TASK_FACTS.tokenizerVersion}`
+                  : g.chart.note}
+              </span>{' '}
+              {TASK_FACTS.measured ? `· ${g.chart.note} ` : ''}
               <a href={g.chart.snapshotHref} target="_blank" rel="noreferrer" className={sourceLink}>
                 tools-snapshot.json
               </a>

@@ -209,7 +209,7 @@ export const en = {
     compare: {
       title: 'The same server at seven sizes',
       sub: 'Each client profile decides how much of the catalogue a session pays for before it reads the task.',
-      note: `Measured from a live tools/list on ${MEASURED.ref}, ${date}, at 4 characters per token, the estimate the trace log uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding, orchestrator, ops and full can write; minimal and research open read-only.`,
+      note: `Measured from a live tools/list on ${MEASURED.ref}, ${date}, with the server tokenizer gpt-tokenizer r50k_base (lazy lightweight BPE), the same tokenizer the trace uses. All ${FACTS.profiles} profiles ship with the server; a profile filters the catalogue, it does not start a second server. Gateway, coding, orchestrator, ops and full can write; minimal and research open read-only.`,
       chartTitle: 'tools/list weight per profile, in estimated tokens',
       logNote: 'log scale · one tools/list response · source ·',
       tableCaption: `Tools, groups and tools/list estimated tokens per turn for all seven client profiles, measured on ${date}.`,

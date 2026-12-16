@@ -27,7 +27,7 @@ import { otelConfigFrom } from './lib/otel.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
 import { markUntrustedResult } from './lib/untrusted.js'
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
-import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
+import { installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
 import { tokenBudgetFromConfig, type TokenBudgetSettings } from './lib/token-budget.js'
 import { MANUAL_SUMMARY } from './manual.js'
@@ -2544,6 +2544,8 @@ export function buildMcpServerInstance(
   installDeterministicListings(server)
   // MCP Apps: keep `_meta.ui` only for a host that declared the extension.
   installMcpAppsToolMeta(server, { mcpApps: options?.mcpApps })
+  // R15: measure the final tools/list result (after list-order and app meta).
+  installToolsListTracing(server, stores.traces, sessionId, agent, traceProfile)
 
   // R5 part 2: advertise one SHA-256 digest of the whole registered tool
   // definition set (description + inputSchema + outputSchema + annotations)

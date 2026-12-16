@@ -210,7 +210,7 @@ export const de: Copy = {
     compare: {
       title: 'Derselbe Server in sieben Größen',
       sub: 'Jedes Client-Profil entscheidet, wie viel vom Katalog eine Sitzung bezahlt, bevor sie die Aufgabe liest.',
-      note: `Gemessen an einer Live-tools/list auf ${MEASURED.ref}, ${date}, mit 4 Zeichen pro Token, der Schätzung des Trace-Logs. Alle ${FACTS.profiles} Profile werden mit dem Server ausgeliefert; ein Profil filtert den Katalog, es startet keinen zweiten Server. Gateway, coding, orchestrator, ops und full dürfen schreiben; minimal und research öffnen schreibgeschützt.`,
+      note: `Gemessen an einer Live-tools/list auf ${MEASURED.ref}, ${date}, mit dem Server-Tokenizer gpt-tokenizer r50k_base (leichtes, lazy geladenes BPE), demselben Tokenizer wie im Trace-Log. Alle ${FACTS.profiles} Profile werden mit dem Server ausgeliefert; ein Profil filtert den Katalog, es startet keinen zweiten Server. Gateway, coding, orchestrator, ops und full dürfen schreiben; minimal und research öffnen schreibgeschützt.`,
       chartTitle: 'tools/list-Gewicht pro Profil, in geschätzten Tokens',
       logNote: 'logarithmische Skala · eine tools/list-Antwort · Quelle ·',
       tableCaption: `Werkzeuge, Gruppen und geschätzte tools/list-Tokens pro Zug für alle sieben Client-Profile, gemessen am ${date}.`,

@@ -416,7 +416,7 @@ export const lazyEs: LazyCopy = {
       ],
       and: 'y',
       code: 'src/profile-data.ts',
-      suffix: '. Las estimaciones de tokens usan 4 caracteres por token; se incluye el texto de las metaherramientas.',
+      suffix: '. Los conteos de tokens usan el tokenizador del servidor gpt-tokenizer r50k_base (BPE ligero y diferido); se incluye el texto de las metaherramientas.',
     },
   },
   pricing: {
@@ -430,7 +430,8 @@ export const lazyEs: LazyCopy = {
       unit: 'perfiles',
       sub: 'Tokens de esquema tools/list estimados que paga cada turno, desde la instantánea actual del repositorio.',
       chartTitle: 'Tokens de esquema tools/list por turno para siete perfiles de cliente',
-      note: 'escala logarítmica · 4 caracteres por token · gateway y full también coinciden con el esquema medido en eval.json',
+      note: 'escala logarítmica · medido con gpt-tokenizer r50k_base (BPE ligero y diferido) · costes de tarea de la traza del servidor con tokensMeasured: true',
+      measured: 'medido',
       snapshotHref: `${REPO}/blob/main/console/docs/proof-agent-ux/tools-snapshot.json`,
       tableCaption: 'Tokens de esquema tools/list de los siete perfiles de cliente, generados desde tools-snapshot.json.',
       columns: { profile: 'Perfil', tools: 'Herramientas', tokens: 'Tokens' },
@@ -456,7 +457,7 @@ export const lazyEs: LazyCopy = {
       resultLabel: 'Tokens estimados',
       tokensUnit: 'tokens',
       basis: (perCall: string, calls: string) => `${perCall} tokens por llamada × ${calls}`,
-      disclaimer: 'Es una estimación de nuestras mediciones del repositorio con 4 caracteres por token, no una factura por un uso concreto. No incluye resultados de herramientas, historial de conversación, reintentos ni los precios de su proveedor.',
+      disclaimer: 'Cada cifra por llamada son tokens de esquema tools/list medidos (gpt-tokenizer r50k_base). Multiplicar por su número de llamadas es una estimación aritmética, no una factura por un uso concreto. No incluye resultados de herramientas, historial de conversación, reintentos ni los precios de su proveedor.',
     },
   },
   knowledge: {

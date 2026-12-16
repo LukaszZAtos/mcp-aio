@@ -214,7 +214,7 @@ export const fr: Copy = {
     compare: {
       title: 'Le même serveur en sept tailles',
       sub: 'Chaque profil client décide de la part du catalogue qu’une session paie avant de lire la tâche.',
-      note: `Mesuré sur un tools/list en direct de ${MEASURED.ref}, le ${date}, à 4 caractères par jeton, l’estimation qu’utilise le journal de traces. Les ${FACTS.profiles} profils sont livrés avec le serveur\u00A0; un profil filtre le catalogue, il ne démarre pas un second serveur. Passerelle, programmation, orchestrateur, ops et complet peuvent écrire\u00A0; minimal et recherche s’ouvrent en lecture seule.`,
+      note: `Mesuré sur un tools/list en direct de ${MEASURED.ref}, le ${date}, avec le tokenizer du serveur gpt-tokenizer r50k_base (BPE léger chargé à la demande), le même que la trace. Les ${FACTS.profiles} profils sont livrés avec le serveur\u00A0; un profil filtre le catalogue, il ne démarre pas un second serveur. Passerelle, programmation, orchestrateur, ops et complet peuvent écrire\u00A0; minimal et recherche s’ouvrent en lecture seule.`,
       chartTitle: 'Poids de tools/list par profil, en jetons estimés',
       logNote: 'échelle logarithmique · une réponse tools/list · source ·',
       tableCaption: `Outils, groupes et jetons estimés de tools/list par tour pour les sept profils clients, mesurés le ${date}.`,

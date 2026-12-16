@@ -520,6 +520,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'costs.budget.usage': '{used} / {limit} jetons ({pct} %)',
   'costs.budget.lastCallLabel': 'Dernier appel',
   'costs.budget.estimated': 'estimé',
+  'costs.budget.measured': 'mesuré',
   'costs.budget.lastCallMeta': '{tool} · entrée {input} / sortie {output} jetons · {when}',
   'costs.budget.fresh': 'session neuve — aucun appel pour l\'instant',
   'costs.budget.threshold': 'seuil d\'alerte {pct} %',

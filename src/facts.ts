@@ -18,8 +18,8 @@ export const REPO_REF = 'main'
 /*
   Measurements, each with the place it came from. The profile token costs are
   from console/docs/proof-agent-ux/tools-snapshot.json (version 0.1.72, 16 Dec
-  2026): estimated tokens are ceil(chars / 4) from the whole tools/list JSON.
-  `check:facts` compares every entry with that snapshot and regenerates
+  2026): tokens are measured with gpt-tokenizer r50k_base from the server tools/list trace (tokensMeasured: true; see tasks.json).
+  `check:facts` compares every entry with the measured schema tokens in tasks.json and regenerates
   src/cost-data.ts, so a profile change cannot leave these numbers stale.
   Tool-selection accuracy is the R2 run in console/docs/proof-agent-ux/surface.md
   (15 Dec 2026, commit a051114). The registry lists 379 entries in 51 groups
@@ -33,13 +33,13 @@ export const MEASURED = {
   ref: '8fa860b',
   date: '15 Dec 2026',
   manifest: {
-    gateway: { tools: 4, tokens: 1411 },
-    minimal: { tools: 21, tokens: 8371 },
-    coding: { tools: 40, groups: 8, tokens: 14906 },
-    orchestrator: { tools: 56, tokens: 23946 },
-    research: { tools: 175, tokens: 61598 },
-    ops: { tools: 221, tokens: 78593 },
-    full: { tools: 376, tokens: 132472 },
+    gateway: { tools: 4, tokens: 1990 },
+    minimal: { tools: 21, tokens: 11435 },
+    coding: { tools: 40, groups: 8, tokens: 20666 },
+    orchestrator: { tools: 56, tokens: 32070 },
+    research: { tools: 175, tokens: 85703 },
+    ops: { tools: 221, tokens: 109408 },
+    full: { tools: 376, tokens: 185168 },
   },
   selection: {
     ref: 'a051114',

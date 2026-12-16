@@ -3,6 +3,7 @@ import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
 import { emitOtelSpan, type OtelConfig } from './otel.js'
+import { measurementFields, measureTokens } from './token-count.js'
 import { failCode } from './result.js'
 import { redactText } from './redact.js'
 import {
@@ -136,10 +137,13 @@ export function wrapToolHandlerWithTracing(
       const started = Date.now()
       const rawArgs = callArgs[0]
       const extraSecrets = secrets ? await secrets.rawValues().catch(() => []) : []
+      let rawArgsText = '{}'
       let argsText = '{}'
       try {
-        argsText = redactText(JSON.stringify(rawArgs ?? {}), extraSecrets).slice(0, 1200)
+        rawArgsText = JSON.stringify(rawArgs ?? {})
+        argsText = redactText(rawArgsText, extraSecrets).slice(0, 1200)
       } catch {
+        rawArgsText = '{}'
         argsText = '{}'
       }
 
@@ -180,7 +184,18 @@ export function wrapToolHandlerWithTracing(
             resultTokens: 0,
             profile,
             traceId: trace.traceId,
-            meta: { ...baseMeta(), tokenBudget: sessionBefore, budgetStop: true, scope: 'session' },
+            tokensMeasured: false,
+            tokenizer: 'none',
+            tokenizerVersion: 'none',
+            tokenEstimateReason: 'call refused by session token budget before execution; no payload was measured',
+            meta: {
+              ...baseMeta(),
+              tokenBudget: sessionBefore,
+              budgetStop: true,
+              scope: 'session',
+              tokensMeasured: false,
+              tokenEstimateReason: 'call refused by session token budget before execution; no payload was measured',
+            },
           })
           if (otel?.enabled) {
             void emitOtelSpan(
@@ -225,8 +240,15 @@ export function wrapToolHandlerWithTracing(
           .join('\n')
         const outputChars = text.length
         const outputBytes = Buffer.byteLength(text, 'utf8')
-        const resultTokens = Math.max(0, Math.ceil(outputChars / 4))
-        const tokens = Math.max(1, Math.ceil((argsText.length + outputChars) / 4))
+        const [inputCount, outputCount] = await Promise.all([measureTokens(rawArgsText), measureTokens(text)])
+        const measured = inputCount.measured && outputCount.measured
+        const estimateReason = !measured
+          ? inputCount.reason ?? outputCount.reason ?? 'tokenizer measurement unavailable; used ceil(chars/4) estimate'
+          : undefined
+        const resultTokens = measured ? outputCount.tokens : Math.max(0, Math.ceil(outputChars / 4))
+        const tokens = measured
+          ? inputCount.tokens + outputCount.tokens
+          : Math.max(1, Math.ceil((argsText.length + outputChars) / 4))
         let isError = Boolean(result?.isError)
         const ended = Date.now()
 
@@ -234,6 +256,15 @@ export function wrapToolHandlerWithTracing(
         let finalText = text
         let perCallStop = false
         const meta: Record<string, unknown> = baseMeta()
+        Object.assign(meta, measurementFields(outputCount))
+        meta.tokensMeasured = measured
+        meta.tokenizer = inputCount.tokenizer
+        meta.tokenizerEncoding = inputCount.encoding
+        meta.tokenizerVersion = inputCount.tokenizerVersion
+        meta.inputTokensMeasured = inputCount.tokens
+        meta.outputTokensMeasured = outputCount.tokens
+        if (estimateReason) meta.tokenEstimateReason = estimateReason
+        else delete meta.tokenEstimateReason
 
         // R9: per-call budget on the cost of the result itself.
         if (budget && !nested && !isError) {
@@ -286,6 +317,11 @@ export function wrapToolHandlerWithTracing(
           outputBytes,
           tokens,
           resultTokens,
+          tokensMeasured: measured,
+          tokenizer: inputCount.tokenizer,
+          tokenizerEncoding: inputCount.encoding,
+          tokenizerVersion: inputCount.tokenizerVersion,
+          ...(estimateReason ? { tokenEstimateReason: estimateReason } : {}),
           profile,
           traceId: trace.traceId,
           ...(Object.keys(meta).length > 0 ? { meta } : {}),
@@ -330,9 +366,23 @@ export function wrapToolHandlerWithTracing(
         const ended = Date.now()
         const msg = redactText(error instanceof Error ? error.message : String(error), extraSecrets)
         const outputBytes = Buffer.byteLength(msg, 'utf8')
-        const resultTokens = Math.max(0, Math.ceil(msg.length / 4))
-        const tokens = Math.max(1, Math.ceil((argsText.length + msg.length) / 4))
+        const [inputCount, outputCount] = await Promise.all([measureTokens(rawArgsText), measureTokens(msg)])
+        const measured = inputCount.measured && outputCount.measured
+        const estimateReason = !measured
+          ? inputCount.reason ?? outputCount.reason ?? 'tokenizer measurement unavailable; used ceil(chars/4) estimate'
+          : undefined
+        const resultTokens = measured ? outputCount.tokens : Math.max(0, Math.ceil(msg.length / 4))
+        const tokens = measured
+          ? inputCount.tokens + outputCount.tokens
+          : Math.max(1, Math.ceil((argsText.length + msg.length) / 4))
         const meta: Record<string, unknown> = baseMeta()
+        meta.tokensMeasured = measured
+        meta.tokenizer = inputCount.tokenizer
+        meta.tokenizerEncoding = inputCount.encoding
+        meta.tokenizerVersion = inputCount.tokenizerVersion
+        meta.inputTokensMeasured = inputCount.tokens
+        meta.outputTokensMeasured = outputCount.tokens
+        if (estimateReason) meta.tokenEstimateReason = estimateReason
         if (budget && !nested && sessionBefore) {
           const sessionAfter = tokenBudgetSnapshot(sessionBefore.usedTokens + tokens, budget)
           if (sessionAfter.state !== 'ok') {
@@ -353,6 +403,11 @@ export function wrapToolHandlerWithTracing(
           outputBytes,
           tokens,
           resultTokens,
+          tokensMeasured: measured,
+          tokenizer: inputCount.tokenizer,
+          tokenizerEncoding: inputCount.encoding,
+          tokenizerVersion: inputCount.tokenizerVersion,
+          ...(estimateReason ? { tokenEstimateReason: estimateReason } : {}),
           profile,
           traceId: trace.traceId,
           ...(Object.keys(meta).length > 0 ? { meta } : {}),
@@ -389,6 +444,66 @@ export function wrapToolHandlerWithTracing(
       }
     })
   }
+}
+
+/**
+ * R15: measure every tools/list result with the same tokenizer the trace uses
+ * for tool input/output, and record it as a custom trace event (`tools/list`).
+ * The event is not a tool call, so session budgets and call counts do not change;
+ * it makes the schema token count auditable from the trace.
+ */
+export function installToolsListTracing(
+  server: McpServer,
+  traces: TraceStore,
+  sessionId: string | (() => string),
+  agent: string | (() => string),
+  profile = 'stdio',
+): void {
+  interface HandlerSeam {
+    _requestHandlers?: Map<string, unknown>
+    setRequestHandler: (method: string, handler: unknown) => void
+  }
+  const low = (server as unknown as { server?: HandlerSeam }).server
+  if (!low || !(low._requestHandlers instanceof Map)) return
+  const previous = low._requestHandlers.get('tools/list')
+  if (typeof previous !== 'function') return
+  const handler = async (request: unknown, context: unknown): Promise<unknown> => {
+    const result = await (previous as (r: unknown, c: unknown) => Promise<unknown>)(request, context)
+    try {
+      const text = JSON.stringify(result ?? {})
+      const measured = await measureTokens(text)
+      const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
+      const currentAgent = typeof agent === 'function' ? agent() : agent
+      traces.record({
+        sessionId: currentSessionId,
+        agent: currentAgent,
+        kind: 'custom',
+        tool: 'tools/list',
+        status: 'ok',
+        args: '{}',
+        outputChars: text.length,
+        outputBytes: Buffer.byteLength(text, 'utf8'),
+        tokens: measured.tokens,
+        resultTokens: measured.tokens,
+        tokensMeasured: measured.measured,
+        tokenizer: measured.tokenizer,
+        tokenizerEncoding: measured.encoding,
+        tokenizerVersion: measured.tokenizerVersion,
+        ...(measured.reason ? { tokenEstimateReason: measured.reason } : {}),
+        profile,
+        meta: {
+          toolsList: true,
+          schemaTokens: measured.tokens,
+          ...measurementFields(measured),
+        },
+      })
+    } catch {
+      // Tracing must never break tools/list; measurement failures are reported
+      // on tool calls through the same fallback path.
+    }
+    return result
+  }
+  low.setRequestHandler('tools/list', handler)
 }
 
 export function installToolTracing(

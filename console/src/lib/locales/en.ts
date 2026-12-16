@@ -519,6 +519,7 @@ export const en: Record<keyof typeof pl, string> = {
   'costs.budget.usage': '{used} / {limit} tokens ({pct}%)',
   'costs.budget.lastCallLabel': 'Last call',
   'costs.budget.estimated': 'estimated',
+  'costs.budget.measured': 'measured',
   'costs.budget.lastCallMeta': '{tool} · input {input} / output {output} tokens · {when}',
   'costs.budget.fresh': 'fresh session — no calls yet',
   'costs.budget.threshold': 'warning threshold {pct}%',

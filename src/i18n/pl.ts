@@ -220,7 +220,7 @@ export const pl: Copy = {
     compare: {
       title: 'Ten sam serwer w siedmiu rozmiarach',
       sub: 'Każdy profil klienta decyduje, za jaką część katalogu sesja płaci, zanim przeczyta zadanie.',
-      note: `Zmierzone na żywym tools/list dla ${MEASURED.ref}, ${date}, przy 4 znakach na token — tak szacuje dziennik śladów. Wszystkie ${fmt(FACTS.profiles)} profile są dostarczane z serwerem; profil filtruje katalog i nie uruchamia drugiego serwera. Gateway, coding, orchestrator, ops i full mogą zapisywać; minimal i research otwierają się tylko do odczytu.`,
+      note: `Zmierzone na żywym tools/list dla ${MEASURED.ref}, ${date}, serwerowym tokenizatorem gpt-tokenizer r50k_base (lekki BPE ładowany leniwie) — tym samym, którego używa dziennik śladów. Wszystkie ${fmt(FACTS.profiles)} profile są dostarczane z serwerem; profil filtruje katalog i nie uruchamia drugiego serwera. Gateway, coding, orchestrator, ops i full mogą zapisywać; minimal i research otwierają się tylko do odczytu.`,
       chartTitle: 'Waga tools/list według profilu, w szacowanych tokenach',
       logNote: 'skala logarytmiczna · jedna odpowiedź tools/list · źródło ·',
       tableCaption: `Narzędzia, grupy i szacowane tokeny tools/list na turę dla wszystkich siedmiu profili klienta, zmierzone ${date}.`,

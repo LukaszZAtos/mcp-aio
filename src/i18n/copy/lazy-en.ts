@@ -432,7 +432,7 @@ export const lazyEn = {
       ],
       and: 'and',
       code: 'src/profile-data.ts',
-      suffix: '. Token estimates use 4 characters per token; the meta-tool text is included.',
+      suffix: '. Token counts use the server tokenizer gpt-tokenizer r50k_base (lazy lightweight BPE); the meta-tool text is included.',
     },
   },
   pricing: {
@@ -444,16 +444,17 @@ export const lazyEn = {
     chart: {
       heading: 'Tool schema cost per profile',
       unit: 'profiles',
-      sub: 'Estimated tools/list schema tokens paid on every turn, from the current repository snapshot.',
+      sub: 'Measured tools/list schema tokens paid on every turn, counted with gpt-tokenizer r50k_base from the current repository snapshot.',
       chartTitle: 'tools/list schema tokens per turn for seven client profiles',
-      note: 'log scale · 4 characters per token · gateway and full also match the measured schema in eval.json',
+      note: 'log scale · measured with gpt-tokenizer r50k_base (lazy lightweight BPE) · task costs come from the server trace with tokensMeasured: true',
+      measured: 'measured',
       snapshotHref: `${REPO}/blob/main/console/docs/proof-agent-ux/tools-snapshot.json`,
       tableCaption: 'tools/list schema tokens for all seven client profiles, generated from tools-snapshot.json.',
       columns: { profile: 'Profile', tools: 'Tools', tokens: 'Tokens' },
     },
     task: {
       heading: 'One task, measured',
-      sub: (queries: string) => `Average tokens per task across ${queries} hard queries: schema plus one tool call.`,
+      sub: (queries: string) => `Average tokens per task across ${queries} hard queries from the server trace: measured schema plus one tool call.`,
       ratioLabel: 'full ÷ gateway',
       ratioNote: 'more tokens per task on the full profile',
       chartTitle: 'Measured average tokens per task: gateway and full',
@@ -461,7 +462,7 @@ export const lazyEn = {
       missing: (profiles: string) => `Not measured yet, so left out: ${profiles}.`,
       none: 'No task-cost measurement is in the repository yet, so no task cost or ratio is shown.',
       sourcePrefix: 'Source ·',
-      sourceHref: `${REPO}/blob/main/console/docs/proof-agent-ux/eval.json`,
+      sourceHref: `${REPO}/blob/main/console/docs/proof-agent-ux/tasks.json`,
     },
     calc: {
       heading: 'Estimate your own calls',
@@ -472,7 +473,7 @@ export const lazyEn = {
       resultLabel: 'Estimated tokens',
       tokensUnit: 'tokens',
       basis: (perCall: string, calls: string) => `${perCall} tokens per call × ${calls}`,
-      disclaimer: 'This is an estimate from our repository measurements at 4 characters per token, not a bill for a specific usage. Tool results, conversation history, retries and your provider’s prices are not included.',
+      disclaimer: 'Each per-call number is measured tools/list schema tokens (gpt-tokenizer r50k_base). Multiplying by your call count is an arithmetic estimate, not a bill for a specific usage. Tool results, conversation history, retries and your provider’s prices are not included.',
     },
   },
   knowledge: {

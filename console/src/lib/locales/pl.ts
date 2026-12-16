@@ -517,6 +517,7 @@ export const pl = {
   'costs.budget.usage': '{used} / {limit} tokenów ({pct}%)',
   'costs.budget.lastCallLabel': 'Ostatnie wywołanie',
   'costs.budget.estimated': 'oszacowane',
+  'costs.budget.measured': 'zmierzone',
   'costs.budget.lastCallMeta': '{tool} · wejście {input} / wyjście {output} tokenów · {when}',
   'costs.budget.fresh': 'świeża sesja — brak wywołań',
   'costs.budget.threshold': 'próg ostrzeżenia {pct}%',

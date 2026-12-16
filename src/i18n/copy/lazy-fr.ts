@@ -413,7 +413,7 @@ export const lazyFr: LazyCopy = {
       ],
       and: 'et',
       code: 'src/profile-data.ts',
-      suffix: '. Les estimations de jetons utilisent 4 caractères par jeton\u00A0; le texte des méta-outils est inclus.',
+      suffix: '. Les comptages de jetons utilisent le tokenizer du serveur gpt-tokenizer r50k_base (BPE léger chargé à la demande)\u00A0; le texte des méta-outils est inclus.',
     },
   },
   pricing: {
@@ -427,7 +427,8 @@ export const lazyFr: LazyCopy = {
       unit: 'profils',
       sub: 'Jetons de schéma tools/list estimés payés à chaque tour, d’après l’instantané actuel du dépôt.',
       chartTitle: 'Jetons de schéma tools/list par tour pour sept profils clients',
-      note: 'échelle logarithmique · 4 caractères par jeton · gateway et full correspondent aussi au schéma mesuré dans eval.json',
+      note: 'échelle logarithmique · mesuré avec gpt-tokenizer r50k_base (BPE léger chargé à la demande) · coûts des tâches issus de la trace du serveur avec tokensMeasured: true',
+      measured: 'mesuré',
       snapshotHref: `${REPO}/blob/main/console/docs/proof-agent-ux/tools-snapshot.json`,
       tableCaption: 'Jetons de schéma tools/list des sept profils clients, générés depuis tools-snapshot.json.',
       columns: { profile: 'Profil', tools: 'Outils', tokens: 'Jetons' },
@@ -453,7 +454,7 @@ export const lazyFr: LazyCopy = {
       resultLabel: 'Jetons estimés',
       tokensUnit: 'jetons',
       basis: (perCall: string, calls: string) => `${perCall} jetons par appel × ${calls}`,
-      disclaimer: 'Estimation issue de nos mesures du dépôt à 4 caractères par jeton, pas une facture pour un usage précis. Les résultats d’outils, l’historique de conversation, les reprises et les prix de votre fournisseur ne sont pas inclus.',
+      disclaimer: 'Chaque nombre par appel correspond à des jetons de schéma tools/list mesurés (gpt-tokenizer r50k_base). Multiplier par votre nombre d’appels est une estimation arithmétique, pas une facture pour un usage précis. Les résultats d’outils, l’historique de conversation, les reprises et les prix de votre fournisseur ne sont pas inclus.',
     },
   },
   knowledge: {

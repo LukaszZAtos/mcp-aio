@@ -2580,6 +2580,11 @@
     "en": "estimated"
   },
   {
+    "key": "costs.budget.measured",
+    "pl": "zmierzone",
+    "en": "measured"
+  },
+  {
     "key": "costs.budget.lastCallMeta",
     "pl": "{tool} · wejście {input} / wyjście {output} tokenów · {when}",
     "en": "{tool} · input {input} / output {output} tokens · {when}"

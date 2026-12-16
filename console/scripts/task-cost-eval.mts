@@ -24,8 +24,6 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { countTokens } from 'gpt-tokenizer/encoding/o200k_base'
-
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { ConsentStore } from '../agent-env-mcp-server/src/store/consents.js'
@@ -141,7 +139,7 @@ interface Env {
   rpc: (
     method: string,
     params: Record<string, unknown>,
-    profile: ProfileId,
+    profile: string,
     session: string,
   ) => Promise<{ result: Record<string, any>; rawRequest: string; rawResponse: string; durationMs: number }>
   callTool: (
@@ -266,12 +264,36 @@ async function main(): Promise<void> {
       }
     }
 
-    const schemaTokens: Record<ProfileId, number> = { gateway: 0, coding: 0, full: 0 }
-    const schemaTools: Record<ProfileId, number> = { gateway: 0, coding: 0, full: 0 }
-    for (const profile of PROFILES) {
-      const list = await rpc('tools/list', {}, profile, `schema-${profile}`)
+    const traceEventsFor = async (session: string): Promise<Array<Record<string, any>>> => {
+      const response = await fetch(
+        `${base}/api/traces?sessionId=${encodeURIComponent(session)}&limit=1000`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      )
+      const body = (await response.json()) as { events?: Array<Record<string, any>> }
+      return [...(body.events ?? [])].reverse()
+    }
+
+    // R15: every schema token count comes from a server trace `tools/list` event,
+    // measured by the server tokenizer, not from a client-side count.
+    const ALL_PROFILES = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
+    const schemaTokens: Record<string, number> = {}
+    const schemaTools: Record<string, number> = {}
+    const schemaEvents: Record<string, Record<string, any>> = {}
+    let schemaTokenizer = 'server tokenizer'
+    for (const profile of ALL_PROFILES) {
+      const schemaSession = `r15-schema-${profile}-${stamp}`
+      const list = await rpc('tools/list', {}, profile, schemaSession)
       schemaTools[profile] = Array.isArray(list.result.tools) ? list.result.tools.length : 0
-      schemaTokens[profile] = countTokens(list.rawResponse)
+      const events = (await traceEventsFor(schemaSession)).filter(
+        (event) => event.tool === 'tools/list' && event.kind === 'custom',
+      )
+      const event = events[events.length - 1]
+      if (!event || event.tokensMeasured !== true || typeof event.tokens !== 'number') {
+        throw new Error(`server trace has no measured tools/list tokens for profile ${profile}`)
+      }
+      schemaTokens[profile] = event.tokens
+      schemaEvents[profile] = event
+      schemaTokenizer = `${event.tokenizer ?? 'unknown'} ${event.tokenizerEncoding ?? ''}@${event.tokenizerVersion ?? 'unknown'}`.replace(/\s+@/, '@')
     }
 
     const callTool: Env['callTool'] = async (name, args, profile, session) => {
@@ -281,15 +303,14 @@ async function main(): Promise<void> {
         .filter((part) => part.type === 'text' && typeof part.text === 'string')
         .map((part) => part.text as string)
         .join('\n')
-      const inputTokens = schemaTokens[profile] + countTokens(response.rawRequest)
-      const outputTokens = countTokens(response.rawResponse)
       const isError = Boolean(result.isError) || result.resultType === 'input_required'
       return {
         tool: name,
         logicalTool: name,
-        inputTokens,
-        outputTokens,
-        totalTokens: inputTokens + outputTokens,
+        // Filled from the server trace after the task; never counted in this script.
+        inputTokens: 0,
+        outputTokens: 0,
+        totalTokens: 0,
         durationMs: response.durationMs,
         ok: !isError,
         ...(isError ? { error: text.slice(0, 300) } : {}),
@@ -641,19 +662,59 @@ async function main(): Promise<void> {
           { headers: { Authorization: `Bearer ${token}` } },
         )
         const traceBody = (await traceRes.json()) as {
-          events?: Array<{ tool?: string; durationMs?: number; status?: string; meta?: Record<string, unknown> }>
+          events?: Array<{
+            kind?: string
+            tool?: string
+            durationMs?: number
+            status?: string
+            tokens?: number
+            resultTokens?: number
+            tokensMeasured?: boolean
+            tokenizer?: string
+            tokenizerEncoding?: string
+            tokenizerVersion?: string
+            tokenEstimateReason?: string
+            meta?: Record<string, unknown>
+          }>
         }
-        const traceEvents = (traceBody.events ?? []).filter(
-          (event) => typeof event.tool === 'string' && event.meta?.dispatched !== true,
+        const traceEvents = [...(traceBody.events ?? []).reverse()].filter(
+          (event) =>
+            typeof event.tool === 'string' &&
+            event.kind === 'tool' &&
+            event.tool !== 'tools/list' &&
+            event.meta?.dispatched !== true,
         )
         const traceCalls = traceEvents.length
         const traceMs = traceEvents.reduce((sum, event) => sum + (event.durationMs ?? 0), 0)
         const redundantCalls = [...successfulCalls.values()].reduce((sum, count) => sum + Math.max(0, count - 1), 0)
         const problems: string[] = []
-        for (const row of steps) {
+        for (let index = 0; index < steps.length; index += 1) {
+          const row = steps[index]!
           if (!row.ok && !row.expectError) {
             problems.push(`${row.tool}${row.phase ? ` (${row.phase})` : ''}: ${row.error ?? 'failed'}`)
           }
+          const event = traceEvents[index]
+          if (!event) {
+            problems.push(`${row.tool}: no matching server trace event`)
+            continue
+          }
+          const meta = (event.meta ?? {}) as Record<string, unknown>
+          const argsMeasured = meta.inputTokensMeasured
+          const outputMeasured = meta.outputTokensMeasured ?? event.resultTokens
+          if (
+            event.tokensMeasured !== true ||
+            typeof argsMeasured !== 'number' ||
+            typeof outputMeasured !== 'number'
+          ) {
+            problems.push(
+              `${row.tool}: server trace tokens are not measured${event.tokenEstimateReason ? ` (${event.tokenEstimateReason})` : ''}`,
+            )
+            continue
+          }
+          row.inputTokens = schemaTokens[profile]! + argsMeasured
+          row.outputTokens = outputMeasured
+          row.totalTokens = row.inputTokens + row.outputTokens
+          if (typeof event.durationMs === 'number') row.durationMs = event.durationMs
         }
         const verifyProblems = await task.verify(env, { prefix, dir, profile })
         problems.push(...verifyProblems)
@@ -692,27 +753,60 @@ async function main(): Promise<void> {
 
     const report = {
       generatedAt: new Date().toISOString(),
-      tokenizer: 'gpt-tokenizer o200k_base (measured on exact MCP request and response bodies, no chars/4 estimate)',
+      tokenizer: `${schemaTokenizer} (measured by the server trace; r50k_base is the lazy lightweight BPE route, not o200k_base)`,
       traceNote:
-        'Calls, duplicate calls, status and duration come from the session trace (/api/traces?sessionId=...). The trace token fields are still ceil(chars/4) estimates, so they are not used; measured input/output token counts come from the tokenizer on the exact MCP payloads.',
+        'Calls, duplicate calls, status, duration and every token number come from the server trace (/api/traces?sessionId=...). tools/list results are measured into custom `tools/list` trace events; tools/call events measure arguments and response content with tokensMeasured=true. No token number in this report is estimated by ceil(chars/4) or counted in a separate script.',
+      comparisonToR14:
+        'R14 used gpt-tokenizer o200k_base in this script on raw JSON-RPC/HTTP request and response bodies. R15 reads the server trace: the tokenizer is r50k_base (lighter, lazy-loaded for the memory budget), input adds the measured tools/list schema tokens from the trace to the measured tools/call arguments (not the full JSON-RPC envelope), and output is the measured response content text (not the HTTP envelope and headers). These three differences explain the change in every number.',
       formulas: {
-        input: 'measured tools/list schema tokens for the profile + measured tokens of the exact JSON-RPC tools/call request body',
-        output: 'measured tokens of the exact HTTP response body for that call',
+        input: 'server-measured tools/list schema tokens for the profile + server-measured tools/call argument tokens',
+        output: 'server-measured tokens of the response content text',
         total: 'input + output, summed over every model-visible tool call (gateway includes tool_search and tool_describe)',
         redundant: 'successful calls that repeat the same tool and arguments in one task without an intervening write',
       },
-      schema: Object.fromEntries(PROFILES.map((profile) => [profile, { tools: schemaTools[profile], tokens: schemaTokens[profile] }])),
+      schema: Object.fromEntries(
+        ALL_PROFILES.map((profile) => [
+          profile,
+          {
+            tools: schemaTools[profile],
+            tokens: schemaTokens[profile],
+            tokensMeasured: schemaEvents[profile]?.tokensMeasured === true,
+            tokenizer: schemaEvents[profile]?.tokenizer,
+            tokenizerEncoding: schemaEvents[profile]?.tokenizerEncoding,
+            tokenizerVersion: schemaEvents[profile]?.tokenizerVersion,
+            sessionId: `r15-schema-${profile}-${stamp}`,
+          },
+        ]),
+      ),
       tasks: reportTasks,
     }
     await mkdir(proofDir, { recursive: true })
     await writeFile(join(proofDir, 'tasks.json'), `${JSON.stringify(report, null, 2)}\n`)
 
     const md: string[] = []
-    md.push('# Task cost evaluation (R14)')
+    md.push('# Task cost evaluation (R15)')
     md.push('')
     md.push(
-      'Five realistic tasks, 6-12 steps each, run against the real server in three profiles. Tokens are measured with `gpt-tokenizer` (o200k_base) on exact MCP request and response bodies; calls, duplicate calls and duration come from the real session trace. The trace token fields are still `ceil(chars/4)` estimates and are not used.',
+      'Five realistic tasks, 6-12 steps each, run against the real server in three profiles. Every token number comes from the server trace: `tools/list` results are measured into custom trace events, and `tools/call` events measure arguments and response content with `tokensMeasured: true`. The tokenizer is `gpt-tokenizer` r50k_base (lazy-loaded lighter BPE route; version in `tasks.json`).',
     )
+    md.push('')
+    md.push(
+      'Compared with R14: R14 counted `o200k_base` in this script on raw JSON-RPC/HTTP bodies. R15 uses the lighter `r50k_base` in the server, takes the schema from the server `tools/list` trace, input from measured arguments (without the JSON-RPC envelope), and output from measured response content (without the HTTP/JSON-RPC envelope). Those three differences explain the change in every row.',
+    )
+    const r14Baseline: Record<ProfileId, number[]> = {
+      gateway: [65453, 68972, 51862, 58058, 47430],
+      coding: [154514, 161470, 154223, 153693, 171689],
+      full: [1319868, 1326889, 1320163, 1319019, 1482702],
+    }
+    const comparison = PROFILES.map((profile) => {
+      const before = r14Baseline[profile].reduce((sum, value) => sum + value, 0) / r14Baseline[profile].length
+      const after =
+        reportTasks.reduce((sum, task) => sum + task.profiles[profile].totalTokens, 0) / reportTasks.length
+      const pct = ((after - before) / before) * 100
+      return `${profile} ${Math.round(before).toLocaleString('en-US')} → ${Math.round(after).toLocaleString('en-US')} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)`
+    }).join('; ')
+    md.push('')
+    md.push(`R15 vs R14 average total tokens per task: ${comparison}.`)
     md.push('')
     md.push('| Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |')
     md.push('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |')

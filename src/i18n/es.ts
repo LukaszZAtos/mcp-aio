@@ -216,7 +216,7 @@ export const es: Copy = {
     compare: {
       title: 'El mismo servidor en siete tamaños',
       sub: 'Cada perfil de cliente decide cuánto del catálogo paga una sesión antes de leer la tarea.',
-      note: `Medido a partir de una respuesta tools/list en vivo de ${MEASURED.ref}, ${date}, a 4 caracteres por token, la estimación que usa el registro de trazas. Los ${FACTS.profiles} perfiles se envían con el servidor; un perfil filtra el catálogo, no inicia un segundo servidor. Gateway, programación, orquestador, operaciones y completo pueden escribir; mínimo e investigación se abren en solo lectura.`,
+      note: `Medido a partir de una respuesta tools/list en vivo de ${MEASURED.ref}, ${date}, con el tokenizador del servidor gpt-tokenizer r50k_base (BPE ligero y diferido), el mismo que usa la traza. Los ${FACTS.profiles} perfiles se envían con el servidor; un perfil filtra el catálogo, no inicia un segundo servidor. Gateway, programación, orquestador, operaciones y completo pueden escribir; mínimo e investigación se abren en solo lectura.`,
       chartTitle: 'Peso de tools/list por perfil, en tokens estimados',
       logNote: 'escala logarítmica · una respuesta tools/list · origen ·',
       tableCaption: `Herramientas, grupos y tokens estimados de tools/list por turno para los siete perfiles de cliente, medidos el ${date}.`,

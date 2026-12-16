@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { MEASURED_SCHEMA_TOKENS } from '../lib/schema-tokens.generated.js'
+
 import type { AppsManager } from '../apps/manager.js'
 import type { Config } from '../config.js'
 import { checkToolchain } from '../env/toolchain.js'
@@ -638,6 +640,11 @@ export interface ResolvedMcpProfileSelection {
   isFiltered: boolean
   toolCount: number
   estimatedSchemaTokensPerTurn: number
+  measuredSchemaTokensPerTurn: number | null
+  schemaTokensSource: 'measured' | 'estimated'
+  schemaTokenizer: string | null
+  schemaTokenizerEncoding: string | null
+  schemaTokenizerVersion: string | null
   cursorCompatible: boolean
   unknownGroups: string[]
 }
@@ -710,6 +717,7 @@ export function resolveMcpProfileSelection(input: {
     toolCount += extraBridge
   }
 
+  const measuredSchema = MEASURED_SCHEMA_TOKENS[profileId]
   return {
     profileId,
     groups: isFiltered ? effectiveGroups : undefined,
@@ -720,6 +728,11 @@ export function resolveMcpProfileSelection(input: {
     isFiltered,
     toolCount,
     estimatedSchemaTokensPerTurn: toolCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
+    measuredSchemaTokensPerTurn: measuredSchema ? measuredSchema.tokens : null,
+    schemaTokensSource: measuredSchema ? 'measured' : 'estimated',
+    schemaTokenizer: measuredSchema ? measuredSchema.tokenizer : null,
+    schemaTokenizerEncoding: measuredSchema ? measuredSchema.tokenizerEncoding : null,
+    schemaTokenizerVersion: measuredSchema ? measuredSchema.tokenizerVersion : null,
     cursorCompatible: toolCount <= CURSOR_TOOL_LIMIT,
     unknownGroups,
   }
@@ -815,6 +828,7 @@ export function enforceTokenMcpPolicy(
     }
   }
 
+  const measuredSchema = MEASURED_SCHEMA_TOKENS[profileId]
   return {
     profileId,
     groups: isFiltered ? effectiveGroups : undefined,
@@ -825,6 +839,11 @@ export function enforceTokenMcpPolicy(
     isFiltered,
     toolCount,
     estimatedSchemaTokensPerTurn: toolCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
+    measuredSchemaTokensPerTurn: measuredSchema ? measuredSchema.tokens : null,
+    schemaTokensSource: measuredSchema ? 'measured' : 'estimated',
+    schemaTokenizer: measuredSchema ? measuredSchema.tokenizer : null,
+    schemaTokenizerEncoding: measuredSchema ? measuredSchema.tokenizerEncoding : null,
+    schemaTokenizerVersion: measuredSchema ? measuredSchema.tokenizerVersion : null,
     cursorCompatible: toolCount <= CURSOR_TOOL_LIMIT,
     unknownGroups: requested.unknownGroups,
     clampedByToken,

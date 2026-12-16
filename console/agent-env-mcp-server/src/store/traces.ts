@@ -21,8 +21,15 @@ export interface TraceEvent {
   /** UTF-8 byte size of the text result (R8d OTel span attribute). */
   outputBytes?: number
   tokens?: number
-  /** R9: estimated tokens of the tool result alone (output chars / 4). */
+  /** R9/R15: tokens of the tool result alone; measured when tokensMeasured is true. */
   resultTokens?: number
+  /** R15: true only when tokens/resultTokens came from the tokenizer, never for ceil(chars/4). */
+  tokensMeasured?: boolean
+  tokenizer?: string
+  tokenizerEncoding?: string
+  tokenizerVersion?: string
+  /** R15: visible reason when tokensMeasured is false (fallback estimate). */
+  tokenEstimateReason?: string
   /** R9: MCP profile the session ran under (full, gateway, coding, stdio, ...). */
   profile?: string
   /** The 32 hex trace id this call ran under (roadmap P7). */
@@ -95,6 +102,9 @@ export interface TokenSavingsReport {
     fullSchemaTokensTotal: number
     gatewaySchemaTokensPerTask: number
     gatewaySchemaTokensTotal: number
+    schemaTokensSource: 'measured' | 'estimated'
+    schemaTokenizer: string | null
+    schemaTokenizerVersion: string | null
     gatewayMetaOverheadPerCall: number | null
     gatewayMetaOverheadTotal: number | null
     dispatchSamples: number
@@ -242,6 +252,11 @@ export class TraceStore {
       ...(input.outputBytes !== undefined ? { outputBytes: input.outputBytes } : {}),
       ...(input.tokens !== undefined ? { tokens: input.tokens } : {}),
       ...(input.resultTokens !== undefined ? { resultTokens: input.resultTokens } : {}),
+      ...(input.tokensMeasured !== undefined ? { tokensMeasured: input.tokensMeasured } : {}),
+      ...(input.tokenizer !== undefined ? { tokenizer: input.tokenizer } : {}),
+      ...(input.tokenizerEncoding !== undefined ? { tokenizerEncoding: input.tokenizerEncoding } : {}),
+      ...(input.tokenizerVersion !== undefined ? { tokenizerVersion: input.tokenizerVersion } : {}),
+      ...(input.tokenEstimateReason !== undefined ? { tokenEstimateReason: input.tokenEstimateReason } : {}),
       ...(input.profile !== undefined ? { profile: input.profile } : {}),
       ...(input.traceId !== undefined ? { traceId: input.traceId } : {}),
       ...(input.meta !== undefined ? { meta: input.meta } : {}),
@@ -440,8 +455,10 @@ export class TraceStore {
     const fullTokens = sumTokens(fullEvents)
     const fullSelection = resolveMcpProfileSelection({ profile: 'full' })
     const gatewaySelection = resolveMcpProfileSelection({ profile: 'gateway' })
-    const fullSchemaTokensPerTask = fullSelection.estimatedSchemaTokensPerTurn
-    const gatewaySchemaTokensPerTask = gatewaySelection.estimatedSchemaTokensPerTurn
+    const fullSchemaTokensPerTask =
+      fullSelection.measuredSchemaTokensPerTurn ?? fullSelection.estimatedSchemaTokensPerTurn
+    const gatewaySchemaTokensPerTask =
+      gatewaySelection.measuredSchemaTokensPerTurn ?? gatewaySelection.estimatedSchemaTokensPerTurn
     const tasks = fullSessions.size
     const calls = fullEvents.length
 
@@ -531,6 +548,14 @@ export class TraceStore {
         fullSchemaTokensTotal,
         gatewaySchemaTokensPerTask,
         gatewaySchemaTokensTotal,
+        schemaTokensSource:
+          fullSelection.schemaTokensSource === 'measured' &&
+          gatewaySelection.schemaTokensSource === 'measured'
+            ? 'measured'
+            : 'estimated',
+        schemaTokenizer: fullSelection.schemaTokenizer ?? gatewaySelection.schemaTokenizer,
+        schemaTokenizerVersion:
+          fullSelection.schemaTokenizerVersion ?? gatewaySelection.schemaTokenizerVersion,
         gatewayMetaOverheadPerCall,
         gatewayMetaOverheadTotal,
         dispatchSamples,

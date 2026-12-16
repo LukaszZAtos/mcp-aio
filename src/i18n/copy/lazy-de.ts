@@ -411,7 +411,7 @@ export const lazyDe: LazyCopy = {
       ],
       and: 'und',
       code: 'src/profile-data.ts',
-      suffix: '. Token-Schätzungen verwenden 4 Zeichen pro Token; der Text der Meta-Werkzeuge ist enthalten.',
+      suffix: '. Token-Zahlen verwenden den Server-Tokenizer gpt-tokenizer r50k_base (leichtes, lazy geladenes BPE); der Text der Meta-Werkzeuge ist enthalten.',
     },
   },
   pricing: {
@@ -425,7 +425,8 @@ export const lazyDe: LazyCopy = {
       unit: 'Profile',
       sub: 'Geschätzte tools/list-Schema-Tokens, die jeder Zug zahlt, aus dem aktuellen Repository-Snapshot.',
       chartTitle: 'tools/list-Schema-Tokens pro Zug für sieben Client-Profile',
-      note: 'log. Skala · 4 Zeichen pro Token · Gateway und full passen auch zum gemessenen Schema in eval.json',
+      note: 'log. Skala · gemessen mit gpt-tokenizer r50k_base (leichtes, lazy geladenes BPE) · Aufgabendaten aus dem Server-Trace mit tokensMeasured: true',
+      measured: 'gemessen',
       snapshotHref: `${REPO}/blob/main/console/docs/proof-agent-ux/tools-snapshot.json`,
       tableCaption: 'tools/list-Schema-Tokens für alle sieben Client-Profile, erzeugt aus tools-snapshot.json.',
       columns: { profile: 'Profil', tools: 'Werkzeuge', tokens: 'Tokens' },
@@ -451,7 +452,7 @@ export const lazyDe: LazyCopy = {
       resultLabel: 'Geschätzte Tokens',
       tokensUnit: 'Tokens',
       basis: (perCall: string, calls: string) => `${perCall} Tokens pro Aufruf × ${calls}`,
-      disclaimer: 'Dies ist eine Schätzung aus unseren Repository-Messungen mit 4 Zeichen pro Token, keine Rechnung für eine konkrete Nutzung. Werkzeugergebnisse, Gesprächsverlauf, Wiederholungen und die Preise Ihres Anbieters sind nicht enthalten.',
+      disclaimer: 'Jede Zahl pro Aufruf sind gemessene tools/list-Schema-Token (gpt-tokenizer r50k_base). Die Multiplikation mit Ihrer Aufrufzahl ist eine arithmetische Schätzung, keine Rechnung für eine konkrete Nutzung. Werkzeugergebnisse, Gesprächsverlauf, Wiederholungen und die Preise Ihres Anbieters sind nicht enthalten.',
     },
   },
   knowledge: {

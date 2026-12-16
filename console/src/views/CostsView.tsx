@@ -42,6 +42,10 @@ interface LastCallInfo extends SnapshotInfo {
   totalTokens: number | null
   measured: boolean | null
   source: 'measured' | 'estimated' | null
+  tokenizer: string | null
+  tokenizerEncoding: string | null
+  tokenizerVersion: string | null
+  measurementReason: string | null
   tool: string | null
   ts: string | null
 }
@@ -178,6 +182,10 @@ function parseLastCall(value: unknown): LastCallInfo | null {
     totalTokens: numOrNull(value.totalTokens),
     measured: typeof value.measured === 'boolean' ? value.measured : source === null ? null : source === 'measured',
     source,
+    tokenizer: strOrNull(value.tokenizer),
+    tokenizerEncoding: strOrNull(value.tokenizerEncoding),
+    tokenizerVersion: strOrNull(value.tokenizerVersion),
+    measurementReason: strOrNull(value.measurementReason),
     tool: strOrNull(value.tool),
     ts: strOrNull(value.ts),
   }
@@ -493,7 +501,20 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                     pct: formatNumber(callPct),
                   })}
                   {lastCall?.source === 'estimated' && (
-                    <span className="text-micro text-muted-ink"> {__t('costs.budget.estimated')}</span>
+                    <span className="text-micro text-muted-ink">
+                      {' '}
+                      {__t('costs.budget.estimated')}
+                      {lastCall.measurementReason ? ` · ${lastCall.measurementReason}` : ''}
+                    </span>
+                  )}
+                  {lastCall?.source === 'measured' && (
+                    <span className="text-micro text-muted-ink">
+                      {' '}
+                      {__t('costs.budget.measured')}
+                      {lastCall.tokenizer
+                        ? ` · ${lastCall.tokenizer}${lastCall.tokenizerEncoding ? ` ${lastCall.tokenizerEncoding}` : ''}${lastCall.tokenizerVersion ? `@${lastCall.tokenizerVersion}` : ''}`
+                        : ''}
+                    </span>
                   )}
                 </p>
                 <p className="font-mono text-micro text-muted-ink">

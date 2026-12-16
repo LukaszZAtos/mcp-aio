@@ -25,6 +25,11 @@ export interface LastCallBudget extends TokenBudgetSnapshot {
   resultTokens: number
   measured: boolean
   source: 'measured' | 'estimated'
+  tokenizer: string | null
+  tokenizerEncoding: string | null
+  tokenizerVersion: string | null
+  /** Visible reason when source is estimated; null when measured. */
+  measurementReason: string | null
 }
 
 export interface UsageBudget extends TokenBudgetSnapshot {
@@ -61,7 +66,23 @@ export async function buildUsageBudget(
       ? Math.max(0, lastEvent.tokens)
       : outputTokens
     const inputTokens = Math.max(0, totalTokens - outputTokens)
-    const measured = lastEvent.meta?.tokensMeasured === true
+    const measured =
+      lastEvent.tokensMeasured === true || lastEvent.meta?.tokensMeasured === true
+    const tokenizer =
+      lastEvent.tokenizer ??
+      (typeof lastEvent.meta?.tokenizer === 'string' ? (lastEvent.meta.tokenizer as string) : null)
+    const tokenizerEncoding =
+      lastEvent.tokenizerEncoding ??
+      (typeof lastEvent.meta?.tokenizerEncoding === 'string' ? (lastEvent.meta.tokenizerEncoding as string) : null)
+    const tokenizerVersion =
+      lastEvent.tokenizerVersion ??
+      (typeof lastEvent.meta?.tokenizerVersion === 'string' ? (lastEvent.meta.tokenizerVersion as string) : null)
+    const measurementReason = measured
+      ? null
+      : lastEvent.tokenEstimateReason ??
+        (typeof lastEvent.meta?.tokenEstimateReason === 'string'
+          ? (lastEvent.meta.tokenEstimateReason as string)
+          : 'trace event has no tokenizer measurement; used ceil(chars/4) estimate')
     lastCall = {
       ...perCallBudgetSnapshot(outputTokens, budget),
       tool: lastEvent.tool ?? 'unknown',
@@ -72,6 +93,10 @@ export async function buildUsageBudget(
       resultTokens: outputTokens,
       measured,
       source: measured ? 'measured' : 'estimated',
+      tokenizer,
+      tokenizerEncoding,
+      tokenizerVersion,
+      measurementReason,
     }
   }
   return {
@@ -203,7 +228,7 @@ export function registerTraceTools(
     {
       title: 'Summarize token and tool usage',
       description:
-        'Return aggregate tool call counts, token totals, and error rates, plus tokenBudget for the session. tokenBudget.lastCall names the last non-dispatched tool call with inputTokens, outputTokens, totalTokens, ts, tool, and measured/source (measured or estimated) so callers never guess from output size.',
+        'Return aggregate tool call counts, token totals, and error rates, plus tokenBudget for the session. tokenBudget.lastCall names the last non-dispatched tool call with inputTokens, outputTokens, totalTokens, ts, tool, measured/source (measured or estimated), tokenizer/tokenizerEncoding/tokenizerVersion, and measurementReason when estimated (ceil(chars/4) fallback) so callers never guess from output size.',
       inputSchema: z.object({
         sessionId: z.string().max(120).optional(),
       }),

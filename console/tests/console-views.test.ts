@@ -250,6 +250,10 @@ async function main(): Promise<void> {
       resultTokens: 120,
       measured: false,
       source: 'estimated',
+      tokenizer: null,
+      tokenizerEncoding: null,
+      tokenizerVersion: null,
+      measurementReason: 'trace event has no tokenizer measurement; used ceil(chars/4) estimate',
     }
 
     const [{ server: mcpServer }, port] = await Promise.all([

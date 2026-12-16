@@ -38,8 +38,10 @@ const CHART_DATA = 'src/chart-data.ts'
 const PROFILE_DATA = 'src/profile-data.ts'
 const SNAPSHOT = 'console/docs/proof-agent-ux/tools-snapshot.json'
 const EVAL_JSON = 'console/docs/proof-agent-ux/eval.json'
+const TASKS_JSON = 'console/docs/proof-agent-ux/tasks.json'
 const CATALOG_DATA = 'src/catalog-data.ts'
 const COST_DATA = 'src/cost-data.ts'
+const CONSOLE_SCHEMA_TOKENS = 'console/agent-env-mcp-server/src/lib/schema-tokens.generated.ts'
 
 async function read(path) {
   if (LOCAL) return readFile(join(LOCAL, path), 'utf8')
@@ -210,16 +212,34 @@ ${groups.map((g) => `  { id: ${JSON.stringify(g.group)}, tools: ${g.tools.length
 `
 
 /*
-  Cost section data: tools/list schema tokens per profile from the current
-  snapshot (ceil(JSON chars / 4), the same estimate the repository uses), plus
-  the measured task cost from eval.json discovery when present. No numbers are
-  typed by hand; check-facts regenerates the file and validates MEASURED.
+  Cost section data: measured tools/list schema tokens per profile and measured
+  task cost, both from console/docs/proof-agent-ux/tasks.json. That file is
+  written by scripts/task-cost-eval.mts from server trace events
+  (tokensMeasured: true, gpt-tokenizer r50k_base); no number is typed by hand
+  or estimated with ceil(chars/4). check-facts regenerates the file and
+  validates the measured fields.
 */
+let tasksJson = null
+try {
+  tasksJson = JSON.parse(await read(TASKS_JSON))
+} catch {
+  tasksJson = null
+}
+const measuredSchema = tasksJson?.schema && typeof tasksJson.schema === 'object' ? tasksJson.schema : {}
+const tokenizerInfo = tasksJson?.schema?.gateway ?? {}
 const PROFILE_ORDER = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full']
 const profileCosts = PROFILE_ORDER.map((id) => {
   const tools = snapshot.profiles?.[id]?.tools
-  if (!Array.isArray(tools)) return { id, tools: 0, tokens: 0 }
-  return { id, tools: tools.length, tokens: Math.ceil(JSON.stringify(tools).length / 4) }
+  const measured = measuredSchema[id]
+  if (!Array.isArray(tools)) return { id, tools: 0, tokens: 0, measured: false }
+  const tokens = Number(measured?.tokens)
+  const measuredTools = Number(measured?.tools)
+  const measuredOk =
+    measured?.tokensMeasured === true &&
+    Number.isFinite(tokens) &&
+    tokens > 0 &&
+    measuredTools === tools.length
+  return { id, tools: tools.length, tokens: measuredOk ? tokens : 0, measured: measuredOk }
 })
 const snapshotHasAllCostProfiles = profileCosts.every(
   (row) => Array.isArray(snapshot.profiles?.[row.id]?.tools) && snapshot.profiles[row.id].count === row.tools,
@@ -228,54 +248,89 @@ const costProfilesOk =
   snapshotHasAllCostProfiles &&
   profiles.length === PROFILE_ORDER.length &&
   PROFILE_ORDER.every((id) => profiles.some((p) => p.id === id)) &&
-  profileCosts.every((row) => row.tokens > 0 && catalogProfileCounts[row.id] === row.tools)
+  profileCosts.every((row) => row.measured && row.tokens > 0 && catalogProfileCounts[row.id] === row.tools)
 
-let evalJson = null
-try {
-  evalJson = JSON.parse(await read(EVAL_JSON))
-} catch {
-  evalJson = null
-}
-const discovery = evalJson?.discovery ?? null
 const TASK_PROFILE_ORDER = ['gateway', 'coding', 'full']
+const taskRows = Array.isArray(tasksJson?.tasks) ? tasksJson.tasks : []
 const taskCost = (id) => {
-  const source = discovery?.[id]
-  if (!source) return null
-  const tokens = Number(source.avgScenarioTokens)
-  const max = Number(source.maxScenarioTokens)
-  const schema = Number(source.schemaTokens)
-  if (![tokens, max, schema].every(Number.isFinite) || tokens <= 0) return null
+  const rows = taskRows
+    .map((task) => task?.profiles?.[id])
+    .filter((row) => row && typeof row.totalTokens === 'number' && Number.isFinite(row.totalTokens))
+  if (rows.length === 0) return null
+  const tokens = Math.round(rows.reduce((sum, row) => sum + row.totalTokens, 0) / rows.length)
+  const max = Math.max(...rows.map((row) => row.totalTokens))
+  const schema = profileCosts.find((p) => p.id === id)?.tokens ?? 0
+  if (!Number.isFinite(tokens) || tokens <= 0 || schema <= 0) return null
   return { id, tokens, max, schema }
 }
 const taskCosts = TASK_PROFILE_ORDER.map(taskCost).filter(Boolean)
 const taskMissing = TASK_PROFILE_ORDER.filter((id) => !taskCosts.some((row) => row.id === id))
-const taskQueries = Number(discovery?.queries)
-const taskRatio = Number(discovery?.costRatio)
-const taskMeasuredAt = typeof evalJson?.generatedAt === 'string' ? evalJson.generatedAt : ''
-const taskSchemaMismatches = taskCosts
-  .filter((row) => profileCosts.find((p) => p.id === row.id)?.tokens !== row.schema)
-  .map((row) => `${row.id}: eval ${row.schema} snapshot ${profileCosts.find((p) => p.id === row.id)?.tokens}`)
+const taskQueries = taskRows.length || Number(tasksJson?.queries)
 const taskGateway = taskCosts.find((row) => row.id === 'gateway')
 const taskFull = taskCosts.find((row) => row.id === 'full')
+const taskRatio = taskGateway && taskFull ? Number((taskFull.tokens / taskGateway.tokens).toFixed(2)) : null
+const taskMeasuredAt = typeof tasksJson?.generatedAt === 'string' ? tasksJson.generatedAt : ''
+const taskSchemaMismatches = taskRows.flatMap((task) =>
+  TASK_PROFILE_ORDER.flatMap((id) => {
+    const row = task?.profiles?.[id]
+    const expected = profileCosts.find((p) => p.id === id)?.tokens
+    if (!row || expected === undefined) return []
+    return row.schemaTokens === expected ? [] : [`${task.id}/${id}: task ${row.schemaTokens} schema ${expected}`]
+  }),
+)
 const taskDataOk =
-  taskCosts.length > 0 &&
+  taskCosts.length === TASK_PROFILE_ORDER.length &&
   taskSchemaMismatches.length === 0 &&
-  (!!taskGateway === !!taskFull) &&
-  (!taskGateway || (Number.isFinite(taskRatio) && taskRatio > 0))
+  taskMissing.length === 0 &&
+  !!taskGateway &&
+  !!taskFull &&
+  Number.isFinite(taskRatio) &&
+  taskRatio > 0 &&
+  profileCosts.every((row) => row.measured)
+
+const tokenizerName = String(tokenizerInfo.tokenizer ?? 'gpt-tokenizer')
+const tokenizerEncoding = String(tokenizerInfo.tokenizerEncoding ?? 'r50k_base')
+const tokenizerVersion = String(tokenizerInfo.tokenizerVersion ?? '4.1.2')
+
+const generatedSchema = `/*
+  Generated by scripts/check-facts.mjs from ${TASKS_JSON}
+  (server trace tools/list measurements, tokensMeasured: true).
+  Tokenizer: ${tokenizerName} ${tokenizerEncoding}@${tokenizerVersion}.
+  Do not edit by hand: run \`bun run check:facts --write\`.
+*/
+export interface MeasuredSchemaTokens {
+  tools: number
+  tokens: number
+  tokenizer: string
+  tokenizerEncoding: string
+  tokenizerVersion: string
+}
+
+export const MEASURED_SCHEMA_TOKENS: Record<string, MeasuredSchemaTokens> = {
+${PROFILE_ORDER.map((id) => {
+  const row = measuredSchema[id]
+  const tokens = Number(row?.tokens)
+  const ok = row?.tokensMeasured === true && Number.isFinite(tokens) && tokens > 0
+  return ok
+    ? `  ${id}: { tools: ${Number(row.tools)}, tokens: ${tokens}, tokenizer: ${JSON.stringify(String(row.tokenizer ?? tokenizerName))}, tokenizerEncoding: ${JSON.stringify(String(row.tokenizerEncoding ?? tokenizerEncoding))}, tokenizerVersion: ${JSON.stringify(String(row.tokenizerVersion ?? tokenizerVersion))} },`
+    : `  // ${id}: not measured`
+}).join('\n')}
+}
+`
 
 const generatedCost = `/*
   Generated by scripts/check-facts.mjs from
-  ${SNAPSHOT} (tools/list schema cost per profile) and
-  ${EVAL_JSON} (measured task cost discovery). Do not edit by hand:
-  run \`bun run check:facts --write\` after a profile or measurement changes.
+  ${SNAPSHOT} (tools/list schema cost per profile, measured) and
+  ${TASKS_JSON} (measured server trace tokens). Tokenizer: ${tokenizerName} ${tokenizerEncoding}@${tokenizerVersion}.
+  Do not edit by hand: run \`bun run check:facts --write\` after a profile or measurement changes.
 */
 export type CostProfileId = ${PROFILE_ORDER.map((id) => `'${id}'`).join(' | ')}
-export type CostProfile = { id: CostProfileId; tools: number; tokens: number }
+export type CostProfile = { id: CostProfileId; tools: number; tokens: number; measured: boolean }
 export type TaskCostId = 'gateway' | 'coding' | 'full'
 export type TaskCost = { id: TaskCostId; tokens: number; max: number }
 
 export const COST_PROFILES: CostProfile[] = [
-${profileCosts.map((row) => `  { id: '${row.id}', tools: ${row.tools}, tokens: ${row.tokens} },`).join('\n')}
+${profileCosts.map((row) => `  { id: '${row.id}', tools: ${row.tools}, tokens: ${row.tokens}, measured: ${row.measured} },`).join('\n')}
 ]
 
 export const TASK_COSTS: TaskCost[] = [
@@ -287,11 +342,19 @@ export const TASK_FACTS: {
   ratio: number | null
   measuredAt: string
   missing: string[]
+  tokenizer: string
+  tokenizerEncoding: string
+  tokenizerVersion: string
+  measured: boolean
 } = {
   queries: ${Number.isFinite(taskQueries) ? taskQueries : 0},
-  ratio: ${Number.isFinite(taskRatio) ? taskRatio : 'null'},
+  ratio: ${taskRatio === null ? 'null' : taskRatio},
   measuredAt: ${JSON.stringify(taskMeasuredAt)},
   missing: ${JSON.stringify(taskMissing)},
+  tokenizer: ${JSON.stringify(tokenizerName)},
+  tokenizerEncoding: ${JSON.stringify(tokenizerEncoding)},
+  tokenizerVersion: ${JSON.stringify(tokenizerVersion)},
+  measured: ${Boolean(taskDataOk)},
 }
 `
 
@@ -313,6 +376,7 @@ const chartFresh = await sync(CHART_DATA, generated)
 const profileFresh = await sync(PROFILE_DATA, generatedProfiles)
 const catalogFresh = await sync(CATALOG_DATA, generatedCatalog)
 const costFresh = await sync(COST_DATA, generatedCost)
+const schemaTokensFresh = await sync(CONSOLE_SCHEMA_TOKENS, generatedSchema)
 
 /* Every profile in src/facts.ts must match the current snapshot tokens. */
 const manifestBlock = factsSource.match(/manifest:\s*\{([\s\S]*?)\n\s*\},\n\s*selection:/)?.[1] ?? ''
@@ -380,6 +444,8 @@ if (!catalogFresh) failed = true
 console.log(`${catalogFresh ? 'ok  ' : 'FAIL'} catalog-data ${catalogFresh ? 'fresh' : 'stale'}`)
 if (!costFresh) failed = true
 console.log(`${costFresh ? 'ok  ' : 'FAIL'} cost-data ${costFresh ? 'fresh' : 'stale'}`)
+if (!schemaTokensFresh) failed = true
+console.log(`${schemaTokensFresh ? 'ok  ' : 'FAIL'} server schema tokens ${schemaTokensFresh ? 'fresh' : 'stale'}`)
 if (!costProfilesOk) failed = true
 console.log(
   `${costProfilesOk ? 'ok  ' : 'FAIL'} cost profiles ${costProfilesOk ? `${profileCosts.length} match the snapshot` : 'do not match the snapshot or registry'}`,
@@ -390,7 +456,7 @@ console.log(
 )
 if (!taskDataOk) failed = true
 console.log(
-  `${taskDataOk ? 'ok  ' : 'FAIL'} task cost ${taskDataOk ? `measured ${taskCosts.map((row) => row.id).join(', ')}` : 'does not match the snapshot or eval.json'}` +
+  `${taskDataOk ? 'ok  ' : 'FAIL'} task cost ${taskDataOk ? `measured ${taskCosts.map((row) => row.id).join(', ')}` : 'does not match the snapshot or tasks.json'}` +
     (taskMissing.length ? ` · not measured: ${taskMissing.join(', ')} (hidden in the section)` : ''),
 )
 if (!catalogSnapshotOk) failed = true
@@ -415,7 +481,7 @@ if (failed && WARN_ONLY) {
   if (!productOk) console.log(`footer says product ${productVersion}, repository is at ${consoleVersion}`)
   if (!chartFresh || !profileFresh || !catalogFresh || !costFresh) console.log('generated data is stale: run bun run check:facts --write')
   if (!manifestProfilesOk) console.log(`profile token costs in src/facts.ts do not match the snapshot: ${manifestMismatches.join('; ')}`)
-  if (!taskDataOk) console.log('task cost data does not match the snapshot or eval.json')
+  if (!taskDataOk) console.log('task cost data does not match the snapshot or tasks.json')
   if (!catalogSnapshotOk) console.log('catalogue snapshot does not match the registry or its profile counts')
   console.log('warning only: the build is not blocked')
   process.exit(0)
@@ -423,7 +489,7 @@ if (failed && WARN_ONLY) {
 
 if (failed) {
   console.error(
-    chartFresh && profileFresh && catalogFresh && costFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
+    chartFresh && profileFresh && catalogFresh && costFresh && schemaTokensFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
       ? '\nThe page and the repository disagree. Update src/facts.ts, then the copy that quotes it.'
       : '\nA generated data file is out of date or the snapshot does not match the registry. Run: bun run check:facts --write',
   )

@@ -520,6 +520,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'costs.budget.usage': '{used} / {limit} токенів ({pct}%)',
   'costs.budget.lastCallLabel': 'Останній виклик',
   'costs.budget.estimated': 'оцінено',
+  'costs.budget.measured': 'виміряно',
   'costs.budget.lastCallMeta': '{tool} · вхід {input} / вихід {output} токенів · {when}',
   'costs.budget.fresh': 'нова сесія — викликів ще немає',
   'costs.budget.threshold': 'поріг попередження {pct}%',
