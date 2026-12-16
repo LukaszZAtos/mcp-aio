@@ -124,17 +124,17 @@
 <text class="v" x="966" y="93.0">1.000</text>
 <text class="l" x="981" y="363" text-anchor="middle">MRR</text>
 <text class="l" x="955" y="381" text-anchor="middle">control8 (60)</text>
-<rect class="actual" x="1022" y="124.5" width="26" height="220.5" rx="3"/>
+<rect class="actual" x="1022" y="100.0" width="26" height="245.0" rx="3"/>
 <line class="mark" x1="1019" y1="136.8" x2="1051" y2="136.8"/>
-<text class="v" x="1020" y="117.5">0.900</text>
+<text class="v" x="1020" y="93.0">1.000</text>
 <text class="l" x="1035" y="363" text-anchor="middle">Top-1</text>
-<rect class="actual" x="1056" y="108.2" width="26" height="236.8" rx="3"/>
+<rect class="actual" x="1056" y="100.0" width="26" height="245.0" rx="3"/>
 <line class="mark" x1="1053" y1="119.6" x2="1085" y2="119.6"/>
-<text class="v" x="1054" y="101.2">0.967</text>
+<text class="v" x="1054" y="93.0">1.000</text>
 <text class="l" x="1069" y="363" text-anchor="middle">Top-3</text>
-<rect class="actual" x="1090" y="116.2" width="26" height="228.8" rx="3"/>
+<rect class="actual" x="1090" y="100.0" width="26" height="245.0" rx="3"/>
 <line class="mark" x1="1087" y1="136.8" x2="1119" y2="136.8"/>
-<text class="v" x="1088" y="109.2">0.934</text>
+<text class="v" x="1088" y="93.0">1.000</text>
 <text class="l" x="1103" y="363" text-anchor="middle">MRR</text>
 <text class="l" x="1077" y="381" text-anchor="middle">control9 (60)</text>
 <line class="axis" x1="546" y1="24" x2="546" y2="415"/>
@@ -175,8 +175,8 @@
 <text class="v" x="955" y="318" fill="#0f766e">MEAS</text>
 <text class="l" x="575" y="348">control9</text>
 <text class="l" x="650" y="348">60</text>
-<text class="l" x="700" y="348">0.900 / 0.967 / 0.934</text>
+<text class="l" x="700" y="348">1.000 / 1.000 / 1.000</text>
 <text class="v" x="955" y="348" fill="#0f766e">MEAS</text>
-<text class="l" x="575" y="388">all</text><text class="l" x="650" y="388">543</text><text class="l" x="700" y="388">0.971 / 0.995 / 0.981</text>
+<text class="l" x="575" y="388">all</text><text class="l" x="650" y="388">543</text><text class="l" x="700" y="388">0.982 / 0.998 / 0.989</text>
 <text class="s" x="24" y="425">No-tool: 65/65. Measurement-only sets are reported but never block CI. Source: console/docs/proof-agent-ux/control.json.</text>
 </svg>

@@ -1,6 +1,6 @@
 # R8b catalog scale report
 
-Generated: 2026-12-16T17:48:04.597Z
+Generated: 2026-12-16T18:58:22.251Z
 
 Same ranking function (`searchToolCatalog`) and the same query sets as `eval.md` (20 scenarios) and `agent-ux-bench-queries.json` (60 queries), run on x1, x3 and x5 synthetic catalogs.
 
@@ -35,8 +35,8 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | x1 | 377 | 122,066 | 0.850 | 0.917 | 0.889 | 228 | 376 |
-| x3 | 1131 | 367,368 | 0.867 | 0.900 | 0.899 | 225 | 376 |
-| x5 | 1885 | 612,855 | 0.867 | 0.917 | 0.901 | 223 | 351 |
+| x3 | 1131 | 367,368 | 0.867 | 0.900 | 0.899 | 226 | 376 |
+| x5 | 1885 | 612,855 | 0.867 | 0.917 | 0.901 | 224 | 351 |
 
 Misses per level:
 
@@ -208,4 +208,4 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | x1 | 377 | 0.939 | 1.000 | 0.962 | 6/6 | 229 |
 | x3 | 1131 | 0.939 | 0.970 | 0.956 | 6/6 | 219 |
-| x5 | 1885 | 0.939 | 0.970 | 0.958 | 6/6 | 217 |
+| x5 | 1885 | 0.939 | 0.970 | 0.958 | 6/6 | 216 |

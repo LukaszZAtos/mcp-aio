@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T17:48:04.597Z",
+  "generatedAt": "2026-12-16T18:58:22.251Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -67,7 +67,7 @@
         "mrr": 0.8889,
         "avgSearchTokens": 228,
         "maxSearchTokens": 376,
-        "totalSearchTokens": 13654,
+        "totalSearchTokens": 13668,
         "misses": [
           {
             "id": "pl-08",
@@ -195,9 +195,9 @@
         "top1": 0.8667,
         "top3": 0.9,
         "mrr": 0.8992,
-        "avgSearchTokens": 225,
+        "avgSearchTokens": 226,
         "maxSearchTokens": 376,
-        "totalSearchTokens": 13516,
+        "totalSearchTokens": 13559,
         "misses": [
           {
             "id": "pl-08",
@@ -312,9 +312,9 @@
         "top1": 0.8667,
         "top3": 0.9167,
         "mrr": 0.9014,
-        "avgSearchTokens": 223,
+        "avgSearchTokens": 224,
         "maxSearchTokens": 351,
-        "totalSearchTokens": 13400,
+        "totalSearchTokens": 13443,
         "misses": [
           {
             "id": "pl-08",
@@ -1742,7 +1742,7 @@
           "mrr": 0.9581,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 217,
+          "avgSearchTokens": 216,
           "maxSearchTokens": 308,
           "misses": [
             {

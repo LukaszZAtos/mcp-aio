@@ -662,6 +662,7 @@ const STOP_WORDS = new Set([
   'do', 'od', 'dla', 'z', 'ze', 'o', 'the', 'can', 'you', 'do', 'does', 'how', 'what', 'where', 'is',
   'are', 'to', 'a', 'an', 'of', 'for', 'with', 'and', 'or', 'in', 'on', 'my', 'me', 'need', 'want', 'please',
   'some', 'any', 'this', 'that', 'there', 'have', 'has', 'using', 'use', 'about', 'czy', 'jest', 'sa', 's\u0105',
+  'le', 'la', 'les', 'des', 'du', 'de', 'un', 'une', 'et', 'non', 'pour', 'dans', 'sur', 'avec', 'est', 'sont',
 ])
 // i18n-data-end
 

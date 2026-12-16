@@ -1,6 +1,6 @@
 # R8b hard human query report
 
-Generated: 2026-12-16T17:47:59.085Z
+Generated: 2026-12-16T18:58:14.798Z
 
 ## Hard human query set (R8b follow-up, 66 queries)
 
@@ -166,4 +166,4 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | x1 | 377 | 0.939 | 1.000 | 0.962 | 6/6 | 229 |
 | x3 | 1131 | 0.939 | 0.970 | 0.956 | 6/6 | 219 |
-| x5 | 1885 | 0.939 | 0.970 | 0.958 | 6/6 | 217 |
+| x5 | 1885 | 0.939 | 0.970 | 0.958 | 6/6 | 216 |

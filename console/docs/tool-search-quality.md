@@ -26,7 +26,8 @@ The test is part of `npm test`.
   top-1/top-3/MRR and no-tool, and the current after-fix score. The first run is
   the blind number because the set was frozen before its first run and never
   tuned on. An after-fix value is a regression measurement, not evidence for new
-  users; a set without an after-fix rerun (`control9`) shows `—` in that column.
+  users; a set without an after-fix rerun shows `—` in that column (`control9`
+  now has an R61 after-fix rerun of 1.000, 6/6 no-tool).
 - **First-run chart**: top-1 of each measurement set in order, on a 0–100% scale.
 - **Tuning sets** (`control1`–`control3`): shown in a separate group with the
   note that they gate regressions and are not evidence for new users.

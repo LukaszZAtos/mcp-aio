@@ -1,6 +1,6 @@
 # Blind control query report
 
-Generated: 2026-12-16T17:47:56.380Z
+Generated: 2026-12-16T18:58:11.159Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
@@ -20,8 +20,8 @@ Disclosure: Set 1 was written before any ranking run. General fixes were made af
 | control6 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control7 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control8 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
-| control9 | measurement | 60 | 0.900 (+0.050) | 0.967 (+0.047) | 0.934 (+0.084) | 6/6 | POMIAR |
-| all | — | 543 | 0.971 | 0.995 | 0.981 | 65/65 | informational |
+| control9 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
+| all | — | 543 | 0.982 | 0.998 | 0.989 | 65/65 | informational |
 
 ## Warnings
 
@@ -683,7 +683,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 5/5 |
-| Avg search tokens | 209 |
+| Avg search tokens | 207 |
 | Max search tokens | 310 |
 
 By kind:
@@ -1114,7 +1114,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 202 |
+| Avg search tokens | 203 |
 | Max search tokens | 282 |
 
 By kind:
@@ -1245,46 +1245,46 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control9 top-1 (60 blind queries) | >= 0.85 | 0.900 | +0.050 | PASS (pomiar) |
-| control control9 top-3 (60 blind queries) | >= 0.92 | 0.967 | +0.047 | PASS (pomiar) |
-| control control9 MRR (60 blind queries) | >= 0.85 | 0.934 | +0.084 | PASS (pomiar) |
+| control control9 top-1 (60 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+| control control9 top-3 (60 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS (pomiar) |
+| control control9 MRR (60 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 60 |
-| Top-1 | 0.900 |
-| Top-3 | 0.967 |
-| MRR | 0.934 |
+| Top-1 | 1.000 |
+| Top-3 | 1.000 |
+| MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 200 |
+| Avg search tokens | 203 |
 | Max search tokens | 277 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `support_shorthand` | 35 | 0.914 | 0.971 | 0.944 |
-| `support_shorthand_typo` | 19 | 0.842 | 0.947 | 0.895 |
+| `support_shorthand` | 35 | 1.000 | 1.000 | 1.000 |
+| `support_shorthand_typo` | 19 | 1.000 | 1.000 | 1.000 |
 | `support_shorthand_no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `en` | 10 | 0.800 | 0.900 | 0.850 |
-| `de` | 10 | 0.900 | 1.000 | 0.933 |
+| `en` | 10 | 1.000 | 1.000 | 1.000 |
+| `de` | 10 | 1.000 | 1.000 | 1.000 |
 | `es` | 10 | 1.000 | 1.000 | 1.000 |
-| `fr` | 10 | 0.800 | 0.900 | 0.870 |
-| `uk` | 10 | 0.900 | 1.000 | 0.950 |
+| `fr` | 10 | 1.000 | 1.000 | 1.000 |
+| `uk` | 10 | 1.000 | 1.000 | 1.000 |
 | `pl` | 10 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `measurement` | 60 | 0.900 | 0.967 | 0.934 |
-| `support_shorthand` | 60 | 0.900 | 0.967 | 0.934 |
-| `typo` | 19 | 0.842 | 0.947 | 0.895 |
+| `measurement` | 60 | 1.000 | 1.000 | 1.000 |
+| `support_shorthand` | 60 | 1.000 | 1.000 | 1.000 |
+| `typo` | 19 | 1.000 | 1.000 | 1.000 |
 
 Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
 
@@ -1293,12 +1293,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 Misses:
 
-- `c9-02` (support_shorthand_typo, en) "runbook faq: how do i see uncommited changes in the working tree" rank none; predicted none; expected git_diff
-- `c9-07` (support_shorthand_typo, en) "support chat: note this for team memory, friday deply freeze" rank 2; predicted memory_get, memory_set, memory_list; expected memory_set
-- `c9-14` (support_shorthand, de) "runbook faq: lies die notiz mit dem schlüssel release plan" rank 3; predicted deploy_plan, planning_notebook, memory_get; expected memory_get
-- `c9-31` (support_shorthand_typo, fr) "chat support: montre le diff des changemnts non valides" rank 2; predicted skill_diff, git_diff, mcp_apps_diff; expected git_diff
-- `c9-33` (support_shorthand, fr) "chat support: ouvre le fichier config point json dans le dossier" rank 5; predicted fs_delete, fs_list, fs_edit; expected fs_read
-- `c9-41` (support_shorthand, uk) "чат підтримки: покажи останні коміти гілки в репозиторії" rank 2; predicted git_branch, git_log, git_diff; expected git_log
+- none on the base catalog.
 
 Where the queries come from:
 

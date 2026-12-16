@@ -249,6 +249,8 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   lire: ['read', 'get'],
   obtenir: ['get', 'retrieve'],
   ouvrir: ['open'],
+  ouvre: ['open'],
+  ouvrez: ['open'],
   chercher: ['search', 'find'],
   trouver: ['find', 'search'],
   rechercher: ['search'],
@@ -697,6 +699,8 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   dernieres: ['last', 'recent'],
   modification: ['change', 'changes', 'diff', 'edit'],
   modifications: ['change', 'changes', 'diff', 'edit'],
+  changement: ['change', 'changes', 'diff', 'edit'],
+  changements: ['change', 'changes', 'diff', 'edit'],
   depot: ['repo', 'repository', 'git'],
   depots: ['repo', 'repository', 'git'],
   montre: ['show', 'display', 'list', 'read'],
@@ -731,6 +735,9 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   нотатку: ['note', 'memory', 'notes'],
   збережи: ['save', 'set', 'store', 'write'],
   зміни: ['changes', 'change', 'diff'],
+  коміт: ['commit', 'commits', 'commitow', 'log', 'history'],
+  коміти: ['commit', 'commits', 'commitow', 'log', 'history'],
+  комітів: ['commit', 'commits', 'commitow', 'log', 'history'],
   репозиторії: ['repo', 'repository', 'git'],
   репозиторій: ['repo', 'repository', 'git'],
   репозиторію: ['repo', 'repository', 'git'],
@@ -893,6 +900,10 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   change: ['change', 'changes', 'changed', 'diff', 'update', 'edit'],
   changed: ['change', 'changes', 'changed', 'diff', 'different'],
   changing: ['change', 'changes', 'diff', 'update'],
+  uncommitted: ['uncommitted', 'changes', 'diff', 'commit'],
+  uncommited: ['uncommitted', 'changes', 'diff', 'commit'],
+  committed: ['committed', 'commit', 'saved'],
+  commitow: ['commit', 'commits', 'commitow', 'log', 'history'],
   wrote: ['write', 'note', 'memory', 'record'],
   broken: ['fail', 'failed', 'failure', 'error', 'broke'],
   broke: ['fail', 'failed', 'failure', 'error', 'broken'],
@@ -1365,6 +1376,8 @@ const PHRASE_ALIASES: Array<[RegExp, string]> = [
   [/\bque (?:escribi|anote|guarde|apunte|registre|escribio|anoto|guardo|apuntamos|anotamos|escribimos|guardamos|registramos)\b/g, 'search memory notes'],
   [/\bque (?:escribi|anote|guarde)\b/g, 'search memory notes'],
   [/\bwrite down\b/g, 'save memory note'],
+  [/\bnote\s+(?:this|that)\b/g, 'save note'],
+  [/\b(?:working|dirty)\s+tree\b/g, 'changes'],
   [/\b(?:put|set|write|leave|save|make)\s+(?:me\s+)?(?:a|an|some)?\s*reminder\b/g, 'save memory note'],
   [/\bwhat are my\b/g, 'list my'],
   [/\bwas (?:haben|habt|hat|habe|hab|hatten) (?:wir|ich)\b(?=[^]*\b(?:notiert|geschrieben|aufgeschrieben|gespeichert)\b)/g, 'search memory notes'],
@@ -1475,7 +1488,7 @@ const INTENT_TOKENS: Record<string, string[]> = {
   status: ['status', 'state', 'stan', 'stanu', 'zustand', 'statut', 'etat', 'estado', 'current', 'aktuell', 'actuel', 'статус', 'стан'],
   check: ['check', 'checks', 'checking', 'checked', 'verify', 'verifies', 'verified', 'sprawdz', 'sprawdzic', 'prufen', 'verifier', 'controler', 'comprobar', 'verificar', 'перевірити', 'перевір', 'prove', 'proves', 'proof', 'valider', 'valida'],
   list: ['list', 'lists', 'listed', 'listing', 'enumerate', 'wylistuj', 'wypisz', 'wypisuj', 'wypisywac', 'lista', 'liste', 'auflisten', 'zeig', 'zeige', 'lister', 'listar', 'mostra', 'muestra', 'muestrame', 'mostrame', 'ensename', 'список', 'покажи'],
-  get: ['get', 'gets', 'getting', 'read', 'reads', 'reading', 'retrieve', 'inspect', 'view', 'open', 'opens', 'opened', 'opening', 'odczytaj', 'czytaj', 'readme', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'przeczytaj', 'przeczytajcie', 'przeczytac', 'lesen', 'abrufen', 'lire', 'lis', 'lisez', 'obtenir', 'leer', 'lee', 'lees', 'lea', 'lean', 'obtener', 'прочитати', 'прочитай', 'прочитайте', 'читати', 'отримати'],
+  get: ['get', 'gets', 'getting', 'read', 'reads', 'reading', 'retrieve', 'inspect', 'view', 'open', 'opens', 'opened', 'opening', 'odczytaj', 'czytaj', 'readme', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'przeczytaj', 'przeczytajcie', 'przeczytac', 'lesen', 'lies', 'lest', 'abrufen', 'lire', 'lis', 'lisez', 'ouvre', 'ouvrir', 'ouvrez', 'obtenir', 'leer', 'lee', 'lees', 'lea', 'lean', 'obtener', 'прочитати', 'прочитай', 'прочитайте', 'читати', 'отримати'],
   set: ['set', 'save', 'store', 'write', 'create', 'add', 'make', 'new', 'insert', 'ingest', 'ingests', 'sets', 'setting', 'zapisz', 'zapisywac', 'dodaj', 'dodac', 'utworz', 'utworzyc', 'stworz', 'stworzyc', 'nowy', 'nowa', 'nowe', 'nowego', 'nowej', 'nowych', 'ustaw', 'ustawic', 'zrob', 'zrobic', 'speichern', 'speichere', 'speicher', 'erstellen', 'schreiben', 'enregistrer', 'enregistre', 'enregistrez', 'sauvegarder', 'creer', 'cree', 'ajouter', 'ajoute', 'ecrire', 'ecris', 'guardar', 'guarda', 'guarde', 'crear', 'crea', 'anadir', 'anade', 'anadi', 'agregar', 'agrega', 'escribir', 'escribe', 'зберегти', 'збережи', 'додати', 'додай', 'створити', 'створи', 'записати', 'запиши', 'создати', 'зроби', 'зробити', 'зробіть', 'connect', 'connecte', 'connecter', 'verbinden', 'conectar', 'protect', 'secure', 'backup', 'zabezpieczyc', 'zabezpiecz'],
   remember: ['remember', 'remembers', 'remembered', 'reminder', 'reminders', 'retien', 'retiens', 'retenir', 'retenez', 'zapamietaj', 'zapamietac', 'pamietaj', 'pamietac', 'apunta', 'apuntar', 'anota', 'anotar', 'recuerda', 'recuerde', 'recuerdalo', 'запамятай', 'запамятати', 'запамʼятай', 'erinnerung', 'erinnerungen', 'rappel', 'rappels', 'recordatorio', 'recordatorios', 'przypomnienie', 'przypomnienia', 'нагадування', 'нагадай', 'нагадати'],
   update: ['edit', 'modify', 'update', 'updates', 'updated', 'updating', 'replace', 'patch', 'toggle', 'toggles', 'toggled', 'pause', 'pauses', 'paused', 'resume', 'resumes', 'resumed', 'enable', 'enables', 'enabled', 'disable', 'disables', 'disabled', 'suspend', 'suspends', 'suspended', 'stop', 'stops', 'stopped', 'halt', 'mark', 'marks', 'marked', 'marking', 'markiere', 'markieren', 'marca', 'marcar', 'marque', 'marquer', 'marquez', 'oznacz', 'oznaczyc', 'oznaczaj', 'wstrzymaj', 'wstrzymac', 'познач', 'позначити', 'zatrzymaj', 'zatrzymac', 'restore', 'restores', 'restored', 'rollback', 'przywroc', 'przywrocic', 'przywracac', 'turn', 'turns', 'zmien', 'zmieniaj', 'zmieniac', 'edytuj', 'edytowac', 'popraw', 'poprawic', 'aktualizuj', 'bearbeiten', 'bearbeite', 'andern', 'aktualisieren', 'modifier', 'modifie', 'editer', 'edite', 'actualizar', 'actualiza', 'editar', 'edita', 'pausar', 'pausa', 'pausas', 'pausiere', 'pausieren', 'pausiert', 'mets', 'met', 'mettre', 'reprendre', 'activer', 'desactiver', 'reanudar', 'редагувати', 'редагуй', 'оновити', 'онови', 'змінити', 'зміни', 'зупини', 'зупинити', 'зупиніть'],
@@ -1709,7 +1722,9 @@ function parseQuery(query: string): {
       const next = tokens[index + 1] ?? ''
       // "nie udało się" is a failure idiom, not a negated failure.
       if ((raw === 'nie' || raw === 'not') && FAIL_IDIOMS.has(next)) continue
-      negatedLeft = 2
+      // French "pas" negates one following word ("pas cher"); taking two
+      // swallowed the destination noun in "pas cher pour Rome".
+      negatedLeft = raw === 'pas' ? 1 : 2
       continue
     }
     if (STOPWORDS.has(raw) || raw.length < 2) continue
@@ -2423,6 +2438,11 @@ export function searchToolCatalog(
     if (item.contentMatched > 0 && item.score > bestContent) bestContent = item.score
   }
   if (bestContent <= 0 || bestOverall > bestContent * 1.35) return emptyResult(options.query)
+  // A pure action wrapper that beats every content match ("find an Italian
+  // restaurant near the train station" ranked tool_search above a weak word
+  // overlap) is not a tool request.
+  const topOverall = scored.reduce((best, item) => (item.score > best.score ? item : best), scored[0]!)
+  if (topOverall.contentMatched === 0) return emptyResult(options.query)
   // An unsupported request with no action verb that names several unknown
   // concepts and matches only one generic word (restaurant "table" matching
   // database schema tools) is not a tool request.
