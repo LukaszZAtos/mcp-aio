@@ -19,7 +19,7 @@ export interface QualitySet {
   afterFix: QualityMetrics
 }
 
-export const TOOL_SEARCH_QUALITY_GENERATED_AT = "2026-12-16T15:04:31.950Z"
+export const TOOL_SEARCH_QUALITY_GENERATED_AT = "2026-12-16T16:05:29.735Z"
 export const TOOL_SEARCH_QUALITY_SOURCE = "docs/proof-agent-ux/control.json + docs/agent-ux.md"
 export const TOOL_SEARCH_QUALITY_SETS: readonly QualitySet[] = [
   {
@@ -137,9 +137,29 @@ export const TOOL_SEARCH_QUALITY_SETS: readonly QualitySet[] = [
       "noToolTotal": 6
     },
     "afterFix": {
-      "top1": 0.933,
-      "top3": 0.983,
-      "mrr": 0.956,
+      "top1": 1,
+      "top3": 1,
+      "mrr": 1,
+      "noToolCorrect": 6,
+      "noToolTotal": 6
+    }
+  },
+  {
+    "id": "control8",
+    "role": "measurement",
+    "queries": 60,
+    "file": "scripts/agent-ux-control8-queries.json",
+    "firstRun": {
+      "top1": 0.917,
+      "top3": 0.933,
+      "mrr": 0.93,
+      "noToolCorrect": 5,
+      "noToolTotal": 6
+    },
+    "afterFix": {
+      "top1": 0.917,
+      "top3": 0.933,
+      "mrr": 0.93,
       "noToolCorrect": 5,
       "noToolTotal": 6
     }

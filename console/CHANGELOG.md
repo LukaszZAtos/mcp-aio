@@ -55,15 +55,15 @@ Added the `?view=quality` route (sidebar **Search quality**) showing real
 `tool_search` quality from the repository reports: a table of measurement sets
 with query count, first-run top-1/top-3/MRR and no-tool, current after-fix score,
 a first-run top-1 chart (`control4` 0.433 → `control5` 0.571 → `control6` 0.733
-→ `control7` 0.933, plus newer measurement sets if present), and a short
+→ `control7` 0.933 → `control8` 0.917), and a short
 explanation of why the first run counts. Tuning sets `control1`–`control3` are
 in a separate group marked as tuning/regression evidence, not new-user proof.
-After-fix values are marked as regression measurements. Data lives in one
+After-fix values are marked as regression measurements; sets without a rerun (`control8`) show `—`. Data lives in one
 generated module, `src/lib/tool-search-quality.ts`, built by
 `scripts/generate-tool-search-quality.mts` from `docs/proof-agent-ux/control.json`,
 `docs/agent-ux.md` and the query files; `tests/tool-search-quality.test.ts`
 (part of `npm test`) fails when the module drifts from the reports. All text is
-in the six-language catalog (35 new keys, catalog 6 915 → 6 950), the route is
+in the six-language catalog (36 new keys, catalog 6 915 → 6 951), the route is
 in the Ctrl/Cmd+K palette and the width proof, and axe reports 0 violations in
 all 8 themes × 6 languages. Screenshots are in `docs/proof/quality-pl-1440.png`
 and `docs/proof/quality-en-1440.png`; details are in

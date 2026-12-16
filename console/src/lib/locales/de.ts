@@ -698,6 +698,7 @@ export const de: Record<keyof typeof pl, string> = {
   'quality.set.control5': 'Workflow-Tickets',
   'quality.set.control6': 'Chat kleiner Teams',
   'quality.set.control7': 'Suchleisten-Phrasen',
+  'quality.set.control8': 'Sprachdiktat (Ops-Assistent)',
   'quality.table.role': 'Rolle',
   'navShort.quality': 'Qualität der Werkzeugsuche',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> Ziel: {3}{4}',

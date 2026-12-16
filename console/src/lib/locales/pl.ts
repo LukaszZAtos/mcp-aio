@@ -695,6 +695,7 @@ export const pl = {
   'quality.set.control5': 'Zgłoszenia z workflow',
   'quality.set.control6': 'Rozmowy małego zespołu',
   'quality.set.control7': 'Frazy z paska wyszukiwania',
+  'quality.set.control8': 'Dyktowanie głosowe (asystent operacyjny)',
   'quality.table.role': 'Rola',
   'navShort.quality': 'Jakość wyszukiwania narzędzi',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> cel: {3}{4}',

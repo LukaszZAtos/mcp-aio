@@ -3470,6 +3470,11 @@
     "en": "Command-bar phrases"
   },
   {
+    "key": "quality.set.control8",
+    "pl": "Dyktowanie głosowe (asystent operacyjny)",
+    "en": "Voice dictation (ops assistant)"
+  },
+  {
     "key": "quality.table.role",
     "pl": "Rola",
     "en": "Role"

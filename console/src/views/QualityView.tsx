@@ -18,6 +18,7 @@ const SET_NAME_KEYS: Record<string, CatalogKey> = {
   control5: 'quality.set.control5',
   control6: 'quality.set.control6',
   control7: 'quality.set.control7',
+  control8: 'quality.set.control8',
 }
 
 function setName(id: string): string {
@@ -39,6 +40,16 @@ function percent(value: number): string {
 
 function noTool(metrics: QualityMetrics): string {
   return `${metrics.noToolCorrect}/${metrics.noToolTotal}`
+}
+
+function sameMetrics(a: QualityMetrics, b: QualityMetrics): boolean {
+  return (
+    a.top1 === b.top1 &&
+    a.top3 === b.top3 &&
+    a.mrr === b.mrr &&
+    a.noToolCorrect === b.noToolCorrect &&
+    a.noToolTotal === b.noToolTotal
+  )
 }
 
 function scoreCells(metrics: QualityMetrics) {
@@ -155,9 +166,15 @@ export function QualityView() {
                   <td className="px-2 py-1.5 text-right font-mono tabular-nums">{formatNumber(set.queries)}</td>
                   {scoreCells(set.firstRun!)}
                   <td className="px-2 py-1.5 text-right font-mono tabular-nums text-muted-ink">
-                    {decimal(set.afterFix.top1)} / {decimal(set.afterFix.top3)} / {decimal(set.afterFix.mrr)}
-                    {' · '}
-                    {noTool(set.afterFix)}
+                    {sameMetrics(set.afterFix, set.firstRun!) ? (
+                      '—'
+                    ) : (
+                      <>
+                        {decimal(set.afterFix.top1)} / {decimal(set.afterFix.top3)} / {decimal(set.afterFix.mrr)}
+                        {' · '}
+                        {noTool(set.afterFix)}
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

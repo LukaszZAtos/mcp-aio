@@ -698,6 +698,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'quality.set.control5': 'Заявки робочого процесу',
   'quality.set.control6': 'Чат малої команди',
   'quality.set.control7': 'Фрази з панелі пошуку',
+  'quality.set.control8': 'Голосовий диктант (операційний асистент)',
   'quality.table.role': 'Роль',
   'navShort.quality': 'Якість пошуку інструментів',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> мета: {3}{4}',
