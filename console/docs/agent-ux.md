@@ -80,7 +80,7 @@ measurement because it calls the same payload shape on the same catalog.
 `console/scripts/agent-ux-scale.mts` and `scripts/lib/agent-ux-scale.mts` replay the
 same 20 evaluation scenarios and the 60-query R1 benchmark against catalogs
 artificially enlarged by x3 and x5. The base catalog is the checked full-profile
-`tools-snapshot.json` (368 tools). Extra entries are near-duplicate siblings in the
+`tools-snapshot.json` (369 tools). Extra entries are near-duplicate siblings in the
 same group with the same title and description and a rotated action verb in the
 name (`*_list` vs `*_get`), which simulates new tools competing for the same words.
 
@@ -88,7 +88,7 @@ Results (worst value highlighted in the gate; raw tables in `scale.md` and `scal
 
 | Catalog | Tools | Catalog est. tokens | Scenarios top-1 / top-3 / MRR | Benchmark top-1 / top-3 / MRR | Avg search tokens |
 | --- | ---: | ---: | --- | --- | ---: |
-| x1 | 368 | 89,780 | 1.000 / 1.000 / 1.000 | 0.833 / 0.967 / 0.894 | 221 |
+| x1 | 369 | 89,780 | 1.000 / 1.000 / 1.000 | 0.833 / 0.967 / 0.894 | 221 |
 | x3 | 1,101 | 270,494 | 0.950 / 1.000 / 0.967 | 0.683 / 0.933 / 0.792 | 199 |
 | x5 | 1,835 | 451,411 | 1.000 / 1.000 / 1.000 | 0.683 / 0.883 / 0.776 | 199 |
 
@@ -185,6 +185,10 @@ Każde wywołanie narzędzia zapisuje zdarzenie w `TraceStore` (`tool`, `status`
 `durationMs`, `outputChars`, `outputBytes`, `traceId`) i może wysłać jeden span
 OTLP/HTTP, gdy włączysz `AGENT_ENV_OTEL=1`. Konfigurację i atrybuty spana opisuje
 sekcja „OpenTelemetry (R8d)” w `console/docs/operator-runbook.md`.
+
+## Skill promotion gate (R10)
+
+A new skill starts as `candidate` in the trace-driven promotion registry. It becomes `promoted` only after at least 5 successful runs, a success rate of at least 90%, an upper 95% Wilson bound of at least 80%, an average token cost no higher than the earlier trace baseline, and while younger than 168 hours. Three failures in a row reject a candidate; two bad runs in a row demote a promoted skill. `skill_gate_report` lists candidates, promoted, demoted and rejected skills with runs, cost, duration, success rate, confidence bound and the exact missing checks. Record a run with `trace_record` (`skillName`, `runId`, `tokens`, `calls`, `status`, `cancelledByUser`); the same run id is counted once, and every promotion or demotion is written to the trace as a `skill_gate` event. Thresholds and the full table are in [skills.md](skills.md).
 
 ## Token cost control (R9)
 

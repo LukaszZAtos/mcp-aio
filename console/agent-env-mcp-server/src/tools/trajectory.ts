@@ -10,6 +10,7 @@ import type { GoldenRunStore } from '../store/golden.js'
 import type { OutcomeStore } from '../store/outcomes.js'
 import type { PromotionStore } from '../store/promotions.js'
 import { summarizeWindow } from '../store/promotions.js'
+import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
 import type { TraceStore } from '../store/traces.js'
 import { TOOL_GROUPS } from './env.js'
@@ -23,6 +24,8 @@ export interface TrajectoryDeps {
   outcomes: OutcomeStore
   promotions: PromotionStore
   goldenRuns?: GoldenRunStore
+  /** R10: a newly activated skill starts as a gate candidate. */
+  skillGate?: SkillGateService
 }
 
 const TOOL_GROUP = new Map(TOOL_GROUPS.flatMap((entry) => entry.tools.map((tool) => [tool, entry.group] as const)))
@@ -274,7 +277,7 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
         }
 
         const existing = await skills.read(candidate.name)
-        await skills.save({
+        const savedSkill = await skills.save({
           name: candidate.name,
           description: candidate.description,
           instructions: candidate.instructions,
@@ -282,6 +285,9 @@ export function registerTrajectoryTools(server: McpServer, deps: TrajectoryDeps)
           author: args.author ?? 'skill_candidate_accept',
           reason: `Candidate ${candidate.id} from ${candidate.evidence.traceIds.length} traces`,
         })
+        if (deps.skillGate && !existing) {
+          await deps.skillGate.registerCandidate(savedSkill.record.name, savedSkill.record.slug)
+        }
         const versions = await skills.listVersions(candidate.name)
         const versionId = versions[0]?.versionId
         if (!versionId) {

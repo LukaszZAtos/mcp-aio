@@ -7,12 +7,14 @@ import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { SkillStore } from '../store/skills.js'
+import type { SkillGateService, SkillGateStatus } from '../store/skill-gate.js'
 
 export function registerSkillTools(
   server: McpServer,
   skills: SkillStore,
   _config: Config,
   context: AgentContext,
+  skillGate?: SkillGateService,
 ): void {
   server.registerTool(
     'skill_create',
@@ -32,7 +34,7 @@ export function registerSkillTools(
     },
     async (args) => {
       try {
-        const record = await skills.save({
+        const saved = await skills.save({
           name: args.name,
           description: args.description,
           instructions: args.instructions,
@@ -41,7 +43,11 @@ export function registerSkillTools(
           files: args.files,
           author: context.agent,
         })
-        return okJson({ skill: record })
+        // R10: a brand-new skill starts as a candidate; an update keeps its gate status.
+        if (skillGate && saved.created) {
+          await skillGate.registerCandidate(saved.record.name, saved.record.slug)
+        }
+        return okJson({ skill: saved })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -109,4 +115,31 @@ export function registerSkillTools(
       }
     },
   )
+
+  if (skillGate) {
+    server.registerTool(
+      'skill_gate_report',
+      {
+        title: 'Read candidate and promoted skills with their gate numbers',
+        description:
+          'Read every skill in the R10 promotion registry: status (candidate, promoted, demoted or rejected), successful and failed runs, success rate, upper 95% Wilson bound, average cost against the baseline, age, and the checks still missing before promotion. New skill runs are ingested from the trace first, so a run recorded once is counted once. Promotion or demotion transitions are written to the trace as `skill_gate` events.',
+        inputSchema: z.object({
+          status: z.enum(['candidate', 'promoted', 'demoted', 'rejected']).optional(),
+          skill: z.string().max(200).optional(),
+        }),
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      async (args) => {
+        try {
+          const report = await skillGate.report({
+            ...(args.status ? { status: args.status as SkillGateStatus } : {}),
+            ...(args.skill ? { skill: args.skill } : {}),
+          })
+          return okJson(report)
+        } catch (error) {
+          return fail(describeError(error))
+        }
+      },
+    )
+  }
 }

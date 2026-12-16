@@ -122,6 +122,7 @@ import { registerGroundedReflectionTools } from './tools/reflect.js'
 import { OutcomeStore } from './store/outcomes.js'
 import { GroundedReflectionStore } from './store/grounded-reflections.js'
 import { PromotionStore } from './store/promotions.js'
+import { SkillGateService, skillGateThresholdsFromConfig } from './store/skill-gate.js'
 import { registerPromotionTools } from './tools/promotion.js'
 import { CandidateStore } from './store/candidates.js'
 import { registerTrajectoryTools } from './tools/trajectory.js'
@@ -164,6 +165,8 @@ export interface UnifiedStores {
   skills: SkillStore
   handovers: HandoverStore
   traces: TraceStore
+  /** R10: skill promotion registry fed from the trace. */
+  skillGate: SkillGateService
   tokens: TokenStore
   appStore: AppStore
   apps: AppsManager
@@ -385,6 +388,13 @@ export async function createUnifiedStores(
   const handovers = new HandoverStore(cfg.handoversDir)
   const resume = new ResumeStore(join(cfg.home, 'resume.json'))
   const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention)
+  const skillGate = new SkillGateService(
+    cfg.skillGateFile,
+    traces,
+    skills,
+    skillGateThresholdsFromConfig(cfg),
+    { perCallTokens: cfg.tokenBudgetPerCall },
+  )
   const tokens = new TokenStore(cfg.tokensFile)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
@@ -453,6 +463,7 @@ export async function createUnifiedStores(
     handovers.init(),
     resume.init(),
     traces.init(),
+    skillGate.init(),
     tokens.init(),
     appStore.init(),
     agentControl.init(),
@@ -523,6 +534,7 @@ export async function createUnifiedStores(
     skills,
     handovers,
     traces,
+    skillGate,
     tokens,
     appStore,
     apps,
@@ -1657,7 +1669,7 @@ export function buildMcpServerInstance(
     },
   }
   registerMemoryTools(server, stores.memory, stores.config, context)
-  registerSkillTools(server, stores.skills, stores.config, context)
+  registerSkillTools(server, stores.skills, stores.config, context, stores.skillGate)
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
     bridge: stores.bridge,
     getToolCatalog: () => dispatchCatalogRegistry,
@@ -1819,6 +1831,7 @@ export function buildMcpServerInstance(
     outcomes: outcomeStore,
     promotions: promotionStore,
     goldenRuns,
+    skillGate: stores.skillGate,
   })
   registerEvaluationTools(server, {
     config: stores.config,
@@ -1907,7 +1920,7 @@ export function buildMcpServerInstance(
     outcomes: outcomeStore,
     secrets: stores.secrets,
   })
-  registerTraceTools(server, stores.traces, context, stores.handovers, stores.config)
+  registerTraceTools(server, stores.traces, context, stores.handovers, stores.config, stores.skillGate)
   // D5: one signed file that carries the trace, the consents, the results and
   // the costs out of this machine, plus the offline verifier for it.
   registerAuditTools(server, {

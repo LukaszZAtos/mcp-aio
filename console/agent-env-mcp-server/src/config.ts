@@ -170,6 +170,16 @@ export interface Config {
   tokenBudgetHardStopPct: number
   /** OAuth: maximum number of dynamically registered public clients. */
   oauthMaxClients: number
+  /** R10: skill promotion gate thresholds and trace-derived candidate registry. */
+  skillGateFile: string
+  skillMinSuccessfulRuns: number
+  skillMinSuccessRatePct: number
+  skillMinConfidenceUpperPct: number
+  skillMaxCostRatioPct: number
+  skillCandidateMaxAgeHours: number
+  skillMaxConsecutiveFailures: number
+  skillDemoteAfterBadRuns: number
+  skillBaselineCostTokens: number
   webMaxBytes: number
   sourceMaxSkills: number
   sourceMaxFiles: number
@@ -317,6 +327,17 @@ export const config: Config = {
   tokenBudgetWarningPct: intEnv('AGENT_ENV_TOKEN_BUDGET_WARNING_PCT', 80),
   tokenBudgetHardStopPct: intEnv('AGENT_ENV_TOKEN_BUDGET_HARD_STOP_PCT', 100),
   oauthMaxClients: intEnv('AGENT_ENV_OAUTH_MAX_CLIENTS', 50),
+  skillGateFile: resolve(
+    process.env.AGENT_ENV_SKILL_GATE_FILE?.trim() || join(home, 'skills', '.gate', 'skill-gate.jsonl'),
+  ),
+  skillMinSuccessfulRuns: intEnv('AGENT_ENV_SKILL_MIN_SUCCESSFUL_RUNS', 5),
+  skillMinSuccessRatePct: intEnv('AGENT_ENV_SKILL_MIN_SUCCESS_RATE_PCT', 90),
+  skillMinConfidenceUpperPct: intEnv('AGENT_ENV_SKILL_MIN_CONFIDENCE_UPPER_PCT', 80),
+  skillMaxCostRatioPct: intEnv('AGENT_ENV_SKILL_MAX_COST_RATIO_PCT', 100),
+  skillCandidateMaxAgeHours: intEnv('AGENT_ENV_SKILL_CANDIDATE_MAX_AGE_HOURS', 168),
+  skillMaxConsecutiveFailures: intEnv('AGENT_ENV_SKILL_MAX_CONSECUTIVE_FAILURES', 3),
+  skillDemoteAfterBadRuns: intEnv('AGENT_ENV_SKILL_DEMOTE_AFTER_BAD_RUNS', 2),
+  skillBaselineCostTokens: intEnv('AGENT_ENV_SKILL_BASELINE_COST_TOKENS', 1200),
   webMaxBytes: intEnv('AGENT_ENV_WEB_MAX_BYTES', 512_000),
   sourceMaxSkills: intEnv('AGENT_ENV_SOURCE_MAX_SKILLS', 60),
   sourceMaxFiles: intEnv('AGENT_ENV_SOURCE_MAX_FILES', 20),

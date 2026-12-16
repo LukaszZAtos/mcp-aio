@@ -2884,7 +2884,7 @@ Skrót jest widoczny w metadanych obu odpowiedzi:
 Jak czytać:
 
 - `toolsDigest` identyfikuje dokładny zestaw definicji, który widzi dany klient. Każda zmiana opisu, schematu wejścia, schematu wyjścia albo adnotacji któregokolwiek narzędzia zmienia hash, nawet jeśli nazwy narzędzi są te same. Pilnuje tego `console/tests/execution-security.test.ts`.
-- `toolsCount` to liczba narzędzi wystawionych przez aktywny profil: `3` dla `gateway`, `368` dla `full`. Inny profil albo inny token (clamp polityki tokenu) daje inny hash.
+- `toolsCount` to liczba narzędzi wystawionych przez aktywny profil: `3` dla `gateway`, `369` dla `full`. Inny profil albo inny token (clamp polityki tokenu) daje inny hash.
 - Klient może zapisać hash z pierwszego `server/discover` i porównywać go przy kolejnych połączeniach. Różnica oznacza, że zestaw definicji się zmienił i warto odświeżyć konfigurację narzędzi.
 - Skrót nie jest jeszcze podpisany ani przypięty po stronie operatora; to nadal otwarty punkt z listy w `console/docs/proof-security/README.md`.
 

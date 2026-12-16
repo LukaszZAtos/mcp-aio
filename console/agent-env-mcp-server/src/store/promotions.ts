@@ -40,6 +40,17 @@ export function wilsonLowerBound(wins: number, runs: number, z = WILSON_Z): numb
   return Math.max(0, (centre - margin) / (1 + z2 / runs))
 }
 
+/** Upper bound of the same two-sided 95% Wilson interval. */
+export function wilsonUpperBound(wins: number, runs: number, z = WILSON_Z): number | null {
+  if (!Number.isFinite(wins) || !Number.isFinite(runs)) return null
+  if (runs <= 0 || wins < 0 || wins > runs) return null
+  const p = wins / runs
+  const z2 = z * z
+  const centre = p + z2 / (2 * runs)
+  const margin = z * Math.sqrt((p * (1 - p)) / runs + z2 / (4 * runs * runs))
+  return Math.min(1, (centre + margin) / (1 + z2 / runs))
+}
+
 export interface PromotionWindow {
   runs: number
   wins: number

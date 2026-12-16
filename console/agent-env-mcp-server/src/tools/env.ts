@@ -133,7 +133,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   {
     group: 'promotion',
-    tools: ['skill_promote', 'skill_demote', 'skill_compare'],
+    tools: ['skill_promote', 'skill_demote', 'skill_compare', 'skill_gate_report'],
   },
   {
     group: 'trajectory',

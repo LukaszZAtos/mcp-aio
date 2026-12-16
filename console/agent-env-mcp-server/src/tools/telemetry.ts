@@ -7,6 +7,7 @@ import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { tokenBudgetFromConfig, tokenBudgetSnapshot } from '../lib/token-budget.js'
 import type { HandoverStore } from '../store/handovers.js'
+import type { SkillGateService } from '../store/skill-gate.js'
 import type { TraceStore } from '../store/traces.js'
 
 export type TraceContext = AgentContext
@@ -21,6 +22,7 @@ export function registerTraceTools(
   context: TraceContext,
   handovers?: HandoverStore,
   config?: Config,
+  skillGate?: SkillGateService,
 ): void {
   server.registerTool(
     'trace_record',
@@ -34,11 +36,27 @@ export function registerTraceTools(
         args: z.string().max(1200).optional(),
         error: z.string().max(600).optional(),
         tokens: z.number().int().min(0).optional(),
+        skillName: z.string().max(200).optional().describe('R10: attribute this event to a skill run'),
+        skillSlug: z.string().max(200).optional().describe('R10: skill slug for the run (defaults to skillName)'),
+        runId: z.string().max(120).optional().describe('R10: unique run id; the same run id is never counted twice'),
+        calls: z.number().int().min(0).max(1000).optional().describe('R10: tool calls made in this skill run'),
+        cancelledByUser: z.boolean().optional().describe('R10: true when the user cancelled or rolled back the run'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (args) => {
       try {
+        const runId = args.runId ?? `run_${randomBytes(6).toString('hex')}`
+        const hasSkill = Boolean(args.skillName || args.skillSlug)
+        const meta: Record<string, unknown> | undefined = hasSkill
+          ? {
+              skillSlug: args.skillSlug ?? args.skillName,
+              skillName: args.skillName ?? args.skillSlug,
+              skillRunId: runId,
+              calls: args.calls ?? 1,
+              cancelledByUser: args.cancelledByUser ?? false,
+            }
+          : undefined
         const event = traces.record({
           sessionId: context.sessionId,
           agent: context.agent,
@@ -49,8 +67,13 @@ export function registerTraceTools(
           args: args.args,
           error: args.error,
           tokens: args.tokens,
+          ...(args.tokens !== undefined ? { resultTokens: args.tokens } : {}),
+          ...(meta ? { meta } : {}),
         })
         await traces.waitForPending()
+        if (skillGate && hasSkill) {
+          await skillGate.observeTraceEvent(event)
+        }
         return okJson({ event })
       } catch (error) {
         return fail(describeError(error))

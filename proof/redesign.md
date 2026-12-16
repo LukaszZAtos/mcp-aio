@@ -59,7 +59,7 @@ performance 95, accessibility 100, best practices 100 and SEO 100.
 | Figure | File | Data |
 | --- | --- | --- |
 | How the agent works | `src/components/diagrams/AgentLoop.tsx` | the loop a session follows |
-| One connection, 50 groups | `src/components/diagrams/OneServer.tsx` | 7 profiles, 368 tools |
+| One connection, 50 groups | `src/components/diagrams/OneServer.tsx` | 7 profiles, 369 tools |
 | Consent and trail | `src/components/diagrams/ConsentTrace.tsx` | request, policy, action, receipt |
 | Schema weight per profile | `src/components/charts/Bars.tsx` | 86 403 / 7 908 / 840 tokens |
 | Groups by tools per group | `src/components/charts/Bars.tsx` | 8 / 27 / 9 / 2 / 1 = 47 |

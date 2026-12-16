@@ -14,6 +14,14 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.70 - 2026-12-16
 
+### Skill promotion gate with run counts, confidence and cost (R10)
+
+A new skill now starts as a `candidate` in a trace-driven promotion registry (`$AGENT_ENV_HOME/skills/.gate/skill-gate.jsonl`, `AGENT_ENV_SKILL_GATE_FILE`). Every skill run is judged by one function, `evaluateSkillRun` (`lib/skill-run.ts`): at least one call, a result without an error, no user cancellation or rollback, and a result inside the R9 token budget. A run is stored with its cost and duration; the same run id is never counted twice.
+
+Promotion requires at least 5 successful runs, a success rate of at least 90%, an upper 95% Wilson confidence bound of at least 80%, an average token cost no higher than the earlier trace baseline, and a candidate age at most 168 hours. Three consecutive failures reject a candidate; two consecutive failed or over-cost runs demote a promoted skill. Every promotion, rejection and demotion writes a `skill_gate` trace event. Thresholds are fixed in `config.ts` and can be overridden with `AGENT_ENV_SKILL_*` variables.
+
+The new `skill_gate_report` tool lists candidates, promoted, demoted and rejected skills with run counts, success rate, confidence bound, cost, age and the exact checks still missing. `trace_record` accepts `skillName`, `skillSlug`, `runId`, `calls` and `cancelledByUser` to record a skill run in the trace. Documentation is in `console/docs/skills.md` with a short section in `console/docs/agent-ux.md`; tests are in `console/tests/skill-gate.test.ts` and run as part of `npm test`.
+
 ### Server startup, memory and call latency benchmark (R9b)
 
 Added `console/scripts/bench-server.mts` (`npm run bench:server`) which spawns

@@ -24058,8 +24058,8 @@
       ]
     },
     "ops": {
-      "count": 218,
-      "hash": "4c5c869c11d3b1e6c9b88c8ef5849df687a8ecec9cce4aedfe1bba65973ec742",
+      "count": 219,
+      "hash": "cdb3f1db427541b74b5b70ab7eebd3fd6a26d24c2bbaf6886a6aa448d85ec0cd",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -38138,6 +38138,39 @@
           }
         },
         {
+          "name": "skill_gate_report",
+          "title": "Read candidate and promoted skills with their gate numbers",
+          "description": "Read every skill in. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "skill": {
+                "description": "Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "candidate",
+                  "promoted",
+                  "demoted",
+                  "rejected"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
           "name": "skill_list",
           "title": "List available skills",
           "description": "List all saved skills. When to use: read data; not other tasks (use skill_read). Returns: outputSchema. Side effects: read-only.",
@@ -39465,42 +39498,74 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "args": {
-                "description": "Maximum length: 1200.",
-                "maxLength": 1200,
-                "type": "string"
-              },
-              "durationMs": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "error": {
-                "description": "Maximum length: 600.",
-                "maxLength": 600,
-                "type": "string"
-              },
-              "status": {
-                "default": "ok",
-                "enum": [
-                  "ok",
-                  "error"
-                ],
-                "type": "string"
-              },
-              "tokens": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "tool": {
-                "default": "custom_note",
-                "description": "Minimum length: 1. Maximum length: 120.",
-                "maxLength": 120,
-                "minLength": 1,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "args": {
+                    "description": "Maximum length: 1200.",
+                    "maxLength": 1200,
+                    "type": "string"
+                  },
+                  "calls": {
+                    "description": "R10: tool calls made in this skill run Minimum value: 0. Maximum value: 1000.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "cancelledByUser": {
+                    "description": "R10: true when the user cancelled or rolled back the run",
+                    "type": "boolean"
+                  },
+                  "durationMs": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "error": {
+                    "description": "Maximum length: 600.",
+                    "maxLength": 600,
+                    "type": "string"
+                  },
+                  "runId": {
+                    "description": "R10: unique run id; the same run id is never counted twice Maximum length: 120.",
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "skillName": {
+                    "description": "R10: attribute this event to a skill run Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "skillSlug": {
+                    "description": "R10: skill slug for the run (defaults to skillName) Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "status": {
+                    "default": "ok",
+                    "enum": [
+                      "ok",
+                      "error"
+                    ],
+                    "type": "string"
+                  },
+                  "tokens": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "tool": {
+                    "default": "custom_note",
+                    "description": "Minimum length: 1. Maximum length: 120.",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
@@ -40218,8 +40283,8 @@
       ]
     },
     "full": {
-      "count": 368,
-      "hash": "10cca38de65d506366ed8ddd00e3de7cc4f138a5f54f5a44d558e8462f9763e4",
+      "count": 369,
+      "hash": "6d00b387fd83e39dbdda0dbb7802466c78539a702d2952cef5849d2ad42d5fe4",
       "tools": [
         {
           "name": "agent_activity",
@@ -63602,6 +63667,39 @@
           }
         },
         {
+          "name": "skill_gate_report",
+          "title": "Read candidate and promoted skills with their gate numbers",
+          "description": "Read every skill in. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "skill": {
+                "description": "Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "candidate",
+                  "promoted",
+                  "demoted",
+                  "rejected"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
           "name": "skill_import",
           "title": "Import a skill from a catalog source",
           "description": "Download and install. When to use: run action; not other tasks (use source_list). Returns: status and output. Side effects: write or external call.",
@@ -66954,42 +67052,74 @@
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "properties": {
-              "args": {
-                "description": "Maximum length: 1200.",
-                "maxLength": 1200,
-                "type": "string"
-              },
-              "durationMs": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "error": {
-                "description": "Maximum length: 600.",
-                "maxLength": 600,
-                "type": "string"
-              },
-              "status": {
-                "default": "ok",
-                "enum": [
-                  "ok",
-                  "error"
-                ],
-                "type": "string"
-              },
-              "tokens": {
-                "description": "Minimum value: 0. Maximum value: 9007199254740991.",
-                "maximum": 9007199254740991,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "tool": {
-                "default": "custom_note",
-                "description": "Minimum length: 1. Maximum length: 120.",
-                "maxLength": 120,
-                "minLength": 1,
-                "type": "string"
+              "options": {
+                "additionalProperties": false,
+                "description": "Optional and secondary parameters grouped to keep the top level at eight fields or fewer. Legacy flat arguments are also accepted.",
+                "properties": {
+                  "args": {
+                    "description": "Maximum length: 1200.",
+                    "maxLength": 1200,
+                    "type": "string"
+                  },
+                  "calls": {
+                    "description": "R10: tool calls made in this skill run Minimum value: 0. Maximum value: 1000.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "cancelledByUser": {
+                    "description": "R10: true when the user cancelled or rolled back the run",
+                    "type": "boolean"
+                  },
+                  "durationMs": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "error": {
+                    "description": "Maximum length: 600.",
+                    "maxLength": 600,
+                    "type": "string"
+                  },
+                  "runId": {
+                    "description": "R10: unique run id; the same run id is never counted twice Maximum length: 120.",
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "skillName": {
+                    "description": "R10: attribute this event to a skill run Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "skillSlug": {
+                    "description": "R10: skill slug for the run (defaults to skillName) Maximum length: 200.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "status": {
+                    "default": "ok",
+                    "enum": [
+                      "ok",
+                      "error"
+                    ],
+                    "type": "string"
+                  },
+                  "tokens": {
+                    "description": "Minimum value: 0. Maximum value: 9007199254740991.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "tool": {
+                    "default": "custom_note",
+                    "description": "Minimum length: 1. Maximum length: 120.",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
