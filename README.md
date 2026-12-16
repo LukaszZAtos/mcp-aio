@@ -187,6 +187,19 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `NEXT_STEP_HINT` in `src/learning-data.ts`; the test also guards the hint
   data and the six language copies. The four proof captures above were
   refreshed with the subblock in place.
+  The section also carries the R69 failure-learning stage, **Learning from
+  failed calls**: two bars compare failed calls 297 -> 200, with 32.7% fewer
+  failed calls and 54.0% fewer net task tokens, the same simulation marker and
+  one sentence on the rule (an unknown tool name gets up to 2 close catalog
+  names; a validation error names the field to fix). Chart:
+  `src/components/charts/FailureLearningChart.tsx`. `scripts/check-facts.mjs`
+  validates the R69 report against
+  `console/docs/proof-agent-ux/failure-learning.json` and `failure-learning.md`
+  (task split, failed-call/token/time arithmetic, hint and 10% misleading
+  thresholds, control-set no-drop and Markdown rows) and emits
+  `FAILURE_LEARNING` in `src/learning-data.ts`; the test also guards the
+  failure-learning data and the six language copies. The four proof captures
+  above were refreshed again with this subblock in place.
 - Sections: `src/sections/`. Page: `src/pages/Home.tsx`.
 - Shared components: `src/components/`.
 

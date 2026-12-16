@@ -5,6 +5,35 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Product page learning section adds the failure-learning stage (R73)
+
+The `#learning` section now shows the R69 failure-learning stage under the
+next-tool hint subblock: **Learning from failed calls**, with two horizontal
+bars for failed calls 297 -> 200, prominent 32.7% fewer failed calls and 54.0%
+fewer net task tokens, the same simulation marker as the rest of the section,
+and one sentence on the rule (an unknown tool name gets up to 2 close catalog
+names; a validation error names the field to fix). Values come from the R69
+report `console/docs/proof-agent-ux/failure-learning.json`/`.md`: 200 tasks
+(50 unknown tool-name typos, 50 missing required fields, 50 wrong field names,
+50 wrong value types), failed calls 297 -> 200 (-97, 32.66% -> 32.7%), failed-
+step tokens 24948 -> 16800, hint overhead 3009, total task tokens 95314 ->
+43809 (net 51505 saved, 54.04% -> 54.0%), model time 215060 -> 120000 ms, 200
+helpful and 0 misleading hints (0.0% of shown, below the 10% rule) and 40
+no-tool requests with 0 false tool-name suggestions; control1-control10, hard
+and scale match R63 with no drop. `scripts/check-facts.mjs` validates the task
+split, failed-call, token and time arithmetic, token/time models, hint
+counters and 10% threshold, control-set no-drop and every Markdown row, then
+generates the typed `FAILURE_LEARNING` in `src/learning-data.ts`; the
+component reads only that generated object and all six language copies read
+the close-name limit through it. `console/tests/site-learning-data.test.ts`
+fails when the R69 report drifts. The chart
+`src/components/charts/FailureLearningChart.tsx` is a labelled image with a
+localized description, uses `useDraw` so `prefers-reduced-motion` stops the
+bar animation, keeps 0 px horizontal overflow at 390 px and stays in the lazy
+learning chunk within the unchanged budget. Proof captures refreshed in place:
+`console/docs/proof/learning-pl-{1440,390}.png` and
+`console/docs/proof/learning-en-{1440,390}.png`. Version stays 0.1.72.
+
 ### Product page learning section adds the next-tool hint stage (R71)
 
 The `#learning` section now shows the R63 second learning stage in a subblock

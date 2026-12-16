@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
+import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -621,6 +621,14 @@ export const lazyEs: LazyCopy = {
     nextStepWrongReductionLabel: 'menos pasos siguientes erróneos',
     nextStepTokensReductionLabel: 'menos tokens totales de las tareas (neto)',
     nextStepWhat: `Tras una llamada correcta, el servidor añade hasta ${fmt(NEXT_STEP_HINT.maxTools)} herramientas siguientes probables en _meta.next_likely cuando el par líder tiene al menos ${fmt(NEXT_STEP_HINT.minObservations)} observaciones y al menos ${fmt(NEXT_STEP_HINT.leadRatio, 1)}× el peso del siguiente candidato.`,
+    failureTitle: 'Aprender de las llamadas fallidas',
+    failureChartTitle: 'Llamadas fallidas en la simulación',
+    failureChartDesc: (before: string, after: string) => `Llamadas fallidas: ${before} sin sugerencias, ${after} con sugerencias.`,
+    failureBeforeLabel: 'Sin sugerencias',
+    failureAfterLabel: 'Con sugerencias',
+    failureFailedReductionLabel: 'menos llamadas fallidas',
+    failureTokensReductionLabel: 'menos tokens totales de las tareas (neto)',
+    failureWhat: `Ante un nombre de herramienta desconocido, el servidor sugiere hasta ${fmt(FAILURE_LEARNING.maxCloseNames)} nombres cercanos del catálogo; un error de validación indica qué campo corregir.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

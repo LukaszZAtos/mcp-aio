@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
+import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -618,6 +618,14 @@ export const lazyFr: LazyCopy = {
     nextStepWrongReductionLabel: 'de prochaines étapes erronées en moins',
     nextStepTokensReductionLabel: 'de jetons de tâches en moins au total (net)',
     nextStepWhat: `Après un appel réussi, le serveur ajoute jusqu’à ${fmt(NEXT_STEP_HINT.maxTools)} prochains outils probables dans _meta.next_likely lorsque la paire de tête a au moins ${fmt(NEXT_STEP_HINT.minObservations)} observations et au moins ${fmt(NEXT_STEP_HINT.leadRatio, 1)}× le poids du candidat suivant.`,
+    failureTitle: 'Apprendre des appels échoués',
+    failureChartTitle: 'Appels échoués dans la simulation',
+    failureChartDesc: (before: string, after: string) => `Appels échoués\u00A0: ${before} sans suggestions, ${after} avec suggestions.`,
+    failureBeforeLabel: 'Sans suggestions',
+    failureAfterLabel: 'Avec suggestions',
+    failureFailedReductionLabel: 'd’appels échoués en moins',
+    failureTokensReductionLabel: 'de jetons de tâches en moins au total (net)',
+    failureWhat: `Pour un nom d’outil inconnu, le serveur propose jusqu’à ${fmt(FAILURE_LEARNING.maxCloseNames)} noms proches du catalogue\u00A0; une erreur de validation indique le champ à corriger.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

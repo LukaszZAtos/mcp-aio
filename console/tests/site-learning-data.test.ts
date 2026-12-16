@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { LEARNING_CHUNKS, LEARNING_FACTS, NEXT_STEP_HINT } from '../../src/learning-data.ts'
+import { FAILURE_LEARNING, LEARNING_CHUNKS, LEARNING_FACTS, NEXT_STEP_HINT } from '../../src/learning-data.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -19,6 +19,82 @@ async function main(): Promise<void> {
   const reportText = await readFile(join(root, 'console', 'docs', 'proof-agent-ux', 'usage-learning.json'), 'utf8')
   const nextStepText = await readFile(join(root, 'console', 'docs', 'proof-agent-ux', 'next-step.json'), 'utf8')
   const nextStepMd = await readFile(join(root, 'console', 'docs', 'proof-agent-ux', 'next-step.md'), 'utf8')
+  const failureText = await readFile(join(root, 'console', 'docs', 'proof-agent-ux', 'failure-learning.json'), 'utf8')
+  const failureMd = await readFile(join(root, 'console', 'docs', 'proof-agent-ux', 'failure-learning.md'), 'utf8')
+  const failure = JSON.parse(failureText) as {
+    generatedAt: string
+    definition: {
+      tasks: number
+      tasksPerKind: number
+      mistakeTypes: string[]
+      hints: string
+      guessCorrectRateWhenNoHelpfulHint: number
+      misleadingRule: string
+      tokenModel: { errorStepTokens: number; successStepTokens: number; searchStepTokens: number }
+      timeModelMs: { failedStep: number; successStep: number; searchStep: number }
+      noToolRequests: string[]
+    }
+    comparison: {
+      failedCalls: { before: number; after: number; removed: number }
+      tokens: {
+        before: number
+        after: number
+        saved: number
+        savedPct: number
+        breakdownBefore: { failed: number; hints: number; success: number; search: number }
+        breakdownAfter: { failed: number; hints: number; success: number; search: number }
+      }
+      timeMs: { before: number; after: number; saved: number; savedPct: number; avgTaskBefore: number; avgTaskAfter: number }
+      hints: {
+        total: number
+        shown: number
+        helpful: number
+        misleading: number
+        missed: number
+        helpfulRate: number
+        misleadingRate: number
+        noToolChecked: number
+        noToolFalseHints: number
+        allMisleadingRate: number
+        thresholdOk: boolean
+      }
+      byKind: Array<{ mistake: string; kind: string; tasks: number; helpful: number; misleading: number; missed: number }>
+      failuresByKindBefore: Record<string, number>
+      failuresByKindAfter: Record<string, number>
+      initialTasks: number
+    }
+    report: {
+      failures: { total: number; inTtl: number; withHint: number; withHintTotal: number; byKind: Record<string, number> }
+      fileBytes: number
+      maxBytes: number
+    }
+    controlSets: Array<{
+      id: string
+      role: string
+      before: { total: number; top1: number; top3: number; mrr: number }
+      after: { total: number; top1: number; top3: number; mrr: number }
+      dropped: boolean
+      matchesR63: boolean
+    }>
+    hard: {
+      before: { total: number; top1: number; top3: number; mrr: number }
+      after: { total: number; top1: number; top3: number; mrr: number }
+      dropped: boolean
+      matchesR63: boolean
+    }
+    scale: {
+      rows: Array<{
+        multiplier: number
+        tools: number
+        before: { total: number; top1: number; top3: number; mrr: number }
+        after: { total: number; top1: number; top3: number; mrr: number }
+        dropped: boolean
+        matchesR63: boolean
+      }>
+      dropped: boolean
+    }
+    noDropOnExisting: boolean
+  }
   const nextStep = JSON.parse(nextStepText) as {
     generatedAt: string
     definition: { minObservations: number; leadRatio: number; maxHintTools: number; onlySuccessful: boolean; metaToolsSkipped: boolean }
@@ -239,12 +315,175 @@ async function main(): Promise<void> {
   assert.ok(nextStepFlat.includes(`at least ${NEXT_STEP_HINT.leadRatio}x`))
   assert.ok(nextStepFlat.includes(`at most two names are shown`))
 
+  // R69 failure-learning data: sealed to the report, Markdown, arithmetic and thresholds.
+  const fl = failure.comparison
+  assert.equal(FAILURE_LEARNING.measured, true, 'failure-learning data must be marked measured')
+  assert.equal(FAILURE_LEARNING.simulated, true, 'failure-learning data must be marked simulated')
+  assert.equal(FAILURE_LEARNING.generatedAt, failure.generatedAt)
+  assert.equal(FAILURE_LEARNING.tasks, 200)
+  assert.equal(FAILURE_LEARNING.tasks, failure.definition.tasks)
+  assert.equal(FAILURE_LEARNING.tasksPerKind, 50)
+  assert.equal(FAILURE_LEARNING.tasksPerKind, failure.definition.tasksPerKind)
+  assert.equal(FAILURE_LEARNING.mistakeKinds, 4)
+  assert.equal(FAILURE_LEARNING.mistakeKinds, failure.definition.mistakeTypes.length)
+  assert.equal(failure.definition.mistakeTypes.length * failure.definition.tasksPerKind, failure.definition.tasks)
+  assert.equal(failure.definition.noToolRequests.length, 40)
+  assert.equal(failure.definition.guessCorrectRateWhenNoHelpfulHint, 0.5)
+  const failureMaxNames = Number(/up to (\d+) close catalog names/.exec(failure.definition.hints)?.[1])
+  const failureMisleadingLimit = Number(/more than (\d+)% of shown hints/.exec(failure.definition.misleadingRule)?.[1])
+  assert.equal(failureMaxNames, 2)
+  assert.equal(FAILURE_LEARNING.maxCloseNames, failureMaxNames)
+  assert.equal(failureMisleadingLimit, 10)
+  assert.equal(FAILURE_LEARNING.misleadingLimitPct, failureMisleadingLimit)
+  assert.equal(FAILURE_LEARNING.failedBefore, 297)
+  assert.equal(FAILURE_LEARNING.failedBefore, fl.failedCalls.before)
+  assert.equal(FAILURE_LEARNING.failedAfter, 200)
+  assert.equal(FAILURE_LEARNING.failedAfter, fl.failedCalls.after)
+  assert.equal(FAILURE_LEARNING.failedRemoved, 97)
+  assert.equal(FAILURE_LEARNING.failedRemoved, fl.failedCalls.removed)
+  assert.equal(FAILURE_LEARNING.failedReductionPct, 32.66)
+  assert.equal(FAILURE_LEARNING.failedReductionPct, Number((FAILURE_LEARNING.failedRemoved / FAILURE_LEARNING.failedBefore * 100).toFixed(2)))
+  assert.equal(FAILURE_LEARNING.tokensBefore, 95314)
+  assert.equal(FAILURE_LEARNING.tokensBefore, fl.tokens.before)
+  assert.equal(FAILURE_LEARNING.tokensAfter, 43809)
+  assert.equal(FAILURE_LEARNING.tokensAfter, fl.tokens.after)
+  assert.equal(FAILURE_LEARNING.tokensSaved, 51505)
+  assert.equal(FAILURE_LEARNING.tokensSaved, fl.tokens.saved)
+  assert.equal(FAILURE_LEARNING.tokensSavedPct, 54.04)
+  assert.equal(FAILURE_LEARNING.tokensSavedPct, Number((fl.tokens.savedPct * 100).toFixed(2)))
+  assert.equal(FAILURE_LEARNING.hintTokens, 3009)
+  assert.equal(FAILURE_LEARNING.hintTokens, fl.tokens.breakdownAfter.hints)
+  assert.equal(FAILURE_LEARNING.helpfulHints, 200)
+  assert.equal(FAILURE_LEARNING.helpfulHints, fl.hints.helpful)
+  assert.equal(FAILURE_LEARNING.misleadingHints, 0)
+  assert.equal(FAILURE_LEARNING.misleadingHints, fl.hints.misleading)
+  assert.equal(FAILURE_LEARNING.noToolChecked, 40)
+  assert.equal(FAILURE_LEARNING.noToolChecked, fl.hints.noToolChecked)
+  assert.equal(FAILURE_LEARNING.noToolFalseHints, 0)
+  assert.equal(FAILURE_LEARNING.noToolFalseHints, fl.hints.noToolFalseHints)
+  assert.equal(FAILURE_LEARNING.noDrop, true)
+  assert.equal(failure.noDropOnExisting, true)
+  assert.equal(fl.hints.total, 200)
+  assert.equal(fl.hints.shown, 200)
+  assert.equal(fl.hints.missed, 0)
+  assert.equal(fl.hints.helpfulRate, 1)
+  assert.equal(fl.hints.misleadingRate, 0)
+  assert.equal(fl.hints.allMisleadingRate, 0)
+  assert.equal(fl.hints.thresholdOk, true)
+  assert.equal(fl.initialTasks, 200)
+  assert.equal(FAILURE_LEARNING.failedBefore - FAILURE_LEARNING.failedAfter, FAILURE_LEARNING.failedRemoved)
+  assert.equal(FAILURE_LEARNING.tokensBefore - FAILURE_LEARNING.tokensAfter, FAILURE_LEARNING.tokensSaved)
+  assert.equal(Number((FAILURE_LEARNING.tokensSaved / FAILURE_LEARNING.tokensBefore * 100).toFixed(2)), FAILURE_LEARNING.tokensSavedPct)
+  assert.equal(fl.tokens.breakdownBefore.failed + fl.tokens.breakdownBefore.hints + fl.tokens.breakdownBefore.success + fl.tokens.breakdownBefore.search, FAILURE_LEARNING.tokensBefore)
+  assert.equal(fl.tokens.breakdownAfter.failed + fl.tokens.breakdownAfter.hints + fl.tokens.breakdownAfter.success + fl.tokens.breakdownAfter.search, FAILURE_LEARNING.tokensAfter)
+  assert.equal(fl.tokens.breakdownBefore.hints, 0)
+  assert.equal(fl.tokens.breakdownBefore.failed - fl.tokens.breakdownAfter.failed - FAILURE_LEARNING.hintTokens + (fl.tokens.breakdownBefore.search - fl.tokens.breakdownAfter.search), FAILURE_LEARNING.tokensSaved)
+  assert.equal(fl.tokens.breakdownBefore.failed, fl.failedCalls.before * failure.definition.tokenModel.errorStepTokens)
+  assert.equal(fl.tokens.breakdownAfter.failed, fl.failedCalls.after * failure.definition.tokenModel.errorStepTokens)
+  assert.equal(fl.tokens.breakdownBefore.success, failure.definition.tasks * failure.definition.tokenModel.successStepTokens)
+  assert.equal(fl.tokens.breakdownAfter.success, failure.definition.tasks * failure.definition.tokenModel.successStepTokens)
+  assert.equal(fl.tokens.breakdownAfter.search, 0)
+  assert.equal(fl.timeMs.before - fl.timeMs.after, fl.timeMs.saved)
+  assert.equal(fl.timeMs.before, 215060)
+  assert.equal(fl.timeMs.after, 120000)
+  assert.equal(fl.timeMs.saved, 95060)
+  assert.equal(fl.timeMs.savedPct, 0.442)
+  assert.equal(fl.timeMs.avgTaskBefore, 1075)
+  assert.equal(fl.timeMs.avgTaskAfter, 600)
+  assert.equal(fl.timeMs.before, fl.failedCalls.before * failure.definition.timeModelMs.failedStep + failure.definition.tasks * failure.definition.timeModelMs.successStep + (fl.tokens.breakdownBefore.search / failure.definition.tokenModel.searchStepTokens) * failure.definition.timeModelMs.searchStep)
+  assert.equal(fl.timeMs.after, fl.failedCalls.after * failure.definition.timeModelMs.failedStep + failure.definition.tasks * failure.definition.timeModelMs.successStep)
+  assert.equal(fl.hints.helpful + fl.hints.misleading + fl.hints.missed, fl.hints.shown)
+  assert.equal(fl.hints.helpfulRate, Number((fl.hints.helpful / fl.hints.shown).toFixed(4)))
+  assert.equal(fl.hints.misleadingRate, Number((fl.hints.misleading / fl.hints.shown).toFixed(4)))
+  assert.equal(fl.hints.allMisleadingRate, Number(((fl.hints.misleading + fl.hints.noToolFalseHints) / (fl.hints.shown + fl.hints.noToolChecked)).toFixed(4)))
+  assert.equal(fl.hints.noToolChecked, failure.definition.noToolRequests.length)
+  assert.ok(fl.hints.misleadingRate <= failureMisleadingLimit / 100)
+  assert.ok(fl.hints.allMisleadingRate <= failureMisleadingLimit / 100)
+  assert.equal(fl.byKind.length, 4)
+  let flKindTasks = 0
+  let flKindHelpful = 0
+  let flKindMisleading = 0
+  let flKindMissed = 0
+  for (const row of fl.byKind) {
+    assert.equal(row.tasks, 50)
+    assert.ok(row.helpful >= 0 && row.helpful <= row.tasks)
+    assert.ok(row.helpful + row.misleading + row.missed <= row.tasks)
+    assert.ok(failureMd.includes(`| ${row.mistake} | ${row.tasks} | ${row.helpful} | ${row.misleading} | ${row.missed} |`), `failure-learning.md keeps the row for ${row.mistake}`)
+    flKindTasks += row.tasks
+    flKindHelpful += row.helpful
+    flKindMisleading += row.misleading
+    flKindMissed += row.missed
+  }
+  assert.equal(flKindTasks, FAILURE_LEARNING.tasks)
+  assert.equal(flKindHelpful, FAILURE_LEARNING.helpfulHints)
+  assert.equal(flKindMisleading, FAILURE_LEARNING.misleadingHints)
+  assert.equal(flKindMissed, fl.hints.missed)
+  const failureKinds = ['unknown_tool', 'invalid_arguments', 'missing_field', 'wrong_type']
+  let flBeforeSum = 0
+  let flAfterSum = 0
+  for (const kind of failureKinds) {
+    assert.ok(Number.isInteger(fl.failuresByKindBefore[kind]))
+    assert.ok(Number.isInteger(fl.failuresByKindAfter[kind]))
+    assert.ok(fl.failuresByKindAfter[kind]! <= fl.failuresByKindBefore[kind]!)
+    flBeforeSum += fl.failuresByKindBefore[kind]!
+    flAfterSum += fl.failuresByKindAfter[kind]!
+    assert.equal(failure.report.failures.byKind[kind], fl.failuresByKindAfter[kind])
+  }
+  assert.equal(flBeforeSum, FAILURE_LEARNING.failedBefore)
+  assert.equal(flAfterSum, FAILURE_LEARNING.failedAfter)
+  assert.equal(failure.report.failures.total, FAILURE_LEARNING.failedAfter)
+  assert.equal(failure.report.failures.inTtl, 200)
+  assert.equal(failure.report.failures.withHint, 200)
+  assert.equal(failure.report.failures.withHintTotal, 200)
+  assert.ok(failure.report.fileBytes > 0 && failure.report.fileBytes <= failure.report.maxBytes)
+  assert.equal(failure.controlSets.length, 10)
+  for (const [index, set] of failure.controlSets.entries()) {
+    assert.equal(set.id, `control${index + 1}`)
+    assert.equal(set.dropped, false, `${set.id} must not drop`)
+    assert.equal(set.matchesR63, true, `${set.id} must match R63`)
+    assert.deepEqual(set.after, set.before, `${set.id} before/after must match`)
+    assert.ok(failureMd.includes(`| ${set.id} | ${set.role} | ${(set.before.top1 * 100).toFixed(1)}% | ${(set.before.top3 * 100).toFixed(1)}% | ${set.before.mrr.toFixed(3)} | yes | no |`), `failure-learning.md keeps the ${set.id} row`)
+  }
+  assert.equal(failure.hard.dropped, false)
+  assert.equal(failure.hard.matchesR63, true)
+  assert.deepEqual(failure.hard.after, failure.hard.before)
+  assert.equal(failure.scale.dropped, false)
+  assert.equal(failure.scale.rows.length, 3)
+  assert.deepEqual(failure.scale.rows.map((row) => row.multiplier), [1, 3, 5])
+  for (const row of failure.scale.rows) {
+    assert.equal(row.dropped, false)
+    assert.equal(row.matchesR63, true)
+    assert.deepEqual(row.after, row.before)
+    assert.ok(failureMd.includes(`| x${row.multiplier} | ${row.tools} | ${(row.before.top1 * 100).toFixed(1)}% | ${(row.before.top3 * 100).toFixed(1)}% | ${row.before.mrr.toFixed(3)} | yes | no |`), `failure-learning.md keeps the x${row.multiplier} row`)
+  }
+  for (const line of [
+    `| Failed calls (initial ${fl.initialTasks} included) | ${fl.failedCalls.before} | ${fl.failedCalls.after} | -${fl.failedCalls.removed} |`,
+    `| Failed-step tokens | ${fl.tokens.breakdownBefore.failed} | ${fl.tokens.breakdownAfter.failed} | -${fl.tokens.breakdownBefore.failed - fl.tokens.breakdownAfter.failed} |`,
+    `| Hint overhead tokens | 0 | ${fl.tokens.breakdownAfter.hints} | +${fl.tokens.breakdownAfter.hints} |`,
+    `| Total task tokens | ${fl.tokens.before} | ${fl.tokens.after} | -${fl.tokens.saved} |`,
+    `| Total task time (model, ms) | ${fl.timeMs.before} | ${fl.timeMs.after} | -${fl.timeMs.saved} |`,
+    `| Average task time (model, ms) | ${fl.timeMs.avgTaskBefore} | ${fl.timeMs.avgTaskAfter} | -${fl.timeMs.avgTaskBefore - fl.timeMs.avgTaskAfter} |`,
+  ]) {
+    assert.ok(failureMd.includes(line), `failure-learning.md keeps the row: ${line}`)
+  }
+  const failureFlat = failureMd.replace(/\s+/g, ' ')
+  assert.ok(failureFlat.includes(`Failed calls fall by ${fl.failedCalls.removed} (${(fl.failedCalls.removed / fl.failedCalls.before * 100).toFixed(1)}%). Total tokens fall by ${fl.tokens.saved} (${(fl.tokens.saved / fl.tokens.before * 100).toFixed(1)}%). Model step time falls by ${fl.timeMs.saved} ms (${(fl.timeMs.saved / fl.timeMs.before * 100).toFixed(1)}%), average ${fl.timeMs.avgTaskBefore} ms -> ${fl.timeMs.avgTaskAfter} ms per task.`))
+  assert.ok(failureFlat.includes(`Hints shown: ${fl.hints.shown} of ${failure.definition.tasks} tasks. Helpful: ${fl.hints.helpful} (${(fl.hints.helpfulRate * 100).toFixed(1)}%), misleading: ${fl.hints.misleading} (${(fl.hints.misleadingRate * 100).toFixed(1)}% of shown), missed: ${fl.hints.missed}. No-tool requests checked: ${fl.hints.noToolChecked}, false tool-name suggestions: ${fl.hints.noToolFalseHints}. Misleading share including no-tool: ${(fl.hints.allMisleadingRate * 100).toFixed(1)}% (rule: at most ${failureMisleadingLimit}%: pass).`))
+  assert.ok(failureFlat.includes(`up to ${failureMaxNames} close catalog names`))
+  assert.ok(failureFlat.includes('`Try: field: type.`'))
+  assert.ok(failureFlat.includes(`rule: at most ${failureMisleadingLimit}%`))
+  assert.ok(failureFlat.includes(`The simulation runs ${failure.definition.tasks} tasks in a temporary \`AGENT_ENV_HOME\`: ${failure.definition.tasksPerKind} unknown tool-name typos, ${failure.definition.tasksPerKind} missing required fields, ${failure.definition.tasksPerKind} wrong field names (a close typo that leaves a required field missing) and ${failure.definition.tasksPerKind} wrong value types.`))
+  assert.ok(failureFlat.includes(`Store bytes: ${failure.report.fileBytes} of ${failure.report.maxBytes}. Failures recorded by the hint run: total ${failure.report.failures.total}, in TTL ${failure.report.failures.inTtl}, with hint ${failure.report.failures.withHint}.`))
+  assert.ok(failureFlat.includes('No drop and identical to R63 on existing sets: **yes**.'))
+
   // The section and its six language copies exist and keep the disclaimer.
   const section = await readFile(join(root, 'src', 'sections', 'Learning.tsx'), 'utf8')
-  assert.ok(section.includes('LEARNING_CHUNKS') && section.includes('LEARNING_FACTS') && section.includes('NEXT_STEP_HINT'))
+  assert.ok(section.includes('LEARNING_CHUNKS') && section.includes('LEARNING_FACTS') && section.includes('NEXT_STEP_HINT') && section.includes('FAILURE_LEARNING'))
   assert.ok(section.includes('NextStepHintChart'))
+  assert.ok(section.includes('FailureLearningChart'))
   assert.ok(section.includes("id=\"learning\""))
   assert.ok(section.includes('data-learning-next-step'))
+  assert.ok(section.includes('data-learning-failure'))
   for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
     const copy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${code}.ts`), 'utf8')
     assert.ok(copy.includes('learning: {'), `${code} copy has the learning block`)
@@ -256,12 +495,16 @@ async function main(): Promise<void> {
     assert.ok(copy.includes('nextStepTitle:'), `${code} copy has the next-step title`)
     assert.ok(copy.includes('nextStepChartDesc:'), `${code} copy has the next-step chart description`)
     assert.ok(copy.includes('nextStepWhat:'), `${code} copy explains the next-step hint`)
+    assert.ok(copy.includes('FAILURE_LEARNING'), `${code} copy reads the failure-learning data`)
+    assert.ok(copy.includes('failureTitle:'), `${code} copy has the failure-learning title`)
+    assert.ok(copy.includes('failureChartDesc:'), `${code} copy has the failure-learning chart description`)
+    assert.ok(copy.includes('failureWhat:'), `${code} copy explains failure-learning hints`)
   }
   const english = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-en.ts'), 'utf8')
   assert.ok(english.includes('not live user results'))
   assert.ok(english.includes('does not make the server understand a request'))
 
-  console.log('site learning data tests passed: 10 chunks, 200 queries, 157 hits, 78.5% overall, 0% baseline, no drop; next-step hint 278 -> 39, -85.97% wrong steps, -34.79% net tokens')
+  console.log(`site learning data tests passed: 10 chunks, 200 queries, 157 hits, 78.5% overall, 0% baseline, no drop; next-step hint 278 -> 39, -85.97% wrong steps, -34.79% net tokens; failure learning 297 -> ${FAILURE_LEARNING.failedAfter}, -${FAILURE_LEARNING.failedReductionPct}% failed calls, -${FAILURE_LEARNING.tokensSavedPct}% net tokens`)
 }
 
 main().catch((error) => {

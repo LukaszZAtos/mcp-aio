@@ -49,6 +49,8 @@ const USAGE_LEARNING_MD = 'console/docs/proof-agent-ux/usage-learning.md'
 const USAGE_LEARNING_DOC = 'console/docs/usage-learning.md'
 const NEXT_STEP_JSON = 'console/docs/proof-agent-ux/next-step.json'
 const NEXT_STEP_MD = 'console/docs/proof-agent-ux/next-step.md'
+const FAILURE_LEARNING_JSON = 'console/docs/proof-agent-ux/failure-learning.json'
+const FAILURE_LEARNING_MD = 'console/docs/proof-agent-ux/failure-learning.md'
 const AGENT_UX_DOC = 'console/docs/agent-ux.md'
 const EVAL_DOC = 'console/docs/proof-agent-ux/eval.md'
 const CONTROL_JSON = 'console/docs/proof-agent-ux/control.json'
@@ -834,10 +836,312 @@ const nextStepDocSentence = `Wrong next steps fall from ${nsWrongBefore} to ${ns
 if (!usageLearningDocFlat.includes(nextStepDocSentence))
   nextStepProblems.push('console/docs/usage-learning.md R63 proof sentence does not match the JSON report')
 const nextStepOk = nextStepProblems.length === 0
+
+/*
+  R69 failure-learning data: the simulation report in
+  console/docs/proof-agent-ux/failure-learning.json, sealed against
+  failure-learning.md and the R69 section of console/docs/usage-learning.md.
+  check-facts validates the task split, the failed-call and token arithmetic,
+  the time model, the hint counters and 10% misleading rule, the control-set
+  no-drop check and every Markdown row, then regenerates FAILURE_LEARNING in
+  src/learning-data.ts. It is a simulation on a local stream, not live traffic.
+*/
+const FAILURE_LEARNING_TASKS = 200
+const FAILURE_LEARNING_PER_KIND = 50
+const FAILURE_LEARNING_MAX_NAMES = 2
+const FAILURE_LEARNING_MISLEADING_LIMIT = 10
+const FAILURE_FAILURE_KINDS = ['unknown_tool', 'invalid_arguments', 'missing_field', 'wrong_type']
+const failureProblems = []
+const failureJson = JSON.parse(await read(FAILURE_LEARNING_JSON))
+const failureMd = await read(FAILURE_LEARNING_MD)
+const failureMdFlat = failureMd.replace(/\s+/g, ' ')
+const flGeneratedAt = typeof failureJson?.generatedAt === 'string' ? failureJson.generatedAt : ''
+const flDef = failureJson?.definition ?? {}
+const flComp = failureJson?.comparison ?? {}
+const flCalls = flComp?.failedCalls ?? {}
+const flTokens = flComp?.tokens ?? {}
+const flTokenBefore = flTokens?.breakdownBefore ?? {}
+const flTokenAfter = flTokens?.breakdownAfter ?? {}
+const flTime = flComp?.timeMs ?? {}
+const flHints = flComp?.hints ?? {}
+const flTokenModel = flDef?.tokenModel ?? {}
+const flTimeModel = flDef?.timeModelMs ?? {}
+const flByKind = Array.isArray(flComp?.byKind) ? flComp.byKind : []
+const flFailBefore = flComp?.failuresByKindBefore ?? {}
+const flFailAfter = flComp?.failuresByKindAfter ?? {}
+const flReport = failureJson?.report ?? {}
+const flReportFailures = flReport?.failures ?? {}
+const flNoToolRequests = Array.isArray(flDef?.noToolRequests) ? flDef.noToolRequests : []
+const flMisleadingMatch = /more than (\d+)% of shown hints/.exec(String(flDef?.misleadingRule ?? ''))
+const flMisleadingLimit = flMisleadingMatch ? Number(flMisleadingMatch[1]) : NaN
+const flMaxNamesMatch = /up to (\d+) close catalog names/.exec(String(flDef?.hints ?? ''))
+const flMaxNames = flMaxNamesMatch ? Number(flMaxNamesMatch[1]) : NaN
+if (!flGeneratedAt || Number.isNaN(Date.parse(flGeneratedAt)))
+  failureProblems.push(`generatedAt ${flGeneratedAt || '(missing)'} is not an ISO date`)
+if (Number(flDef.tasks) !== FAILURE_LEARNING_TASKS) failureProblems.push(`definition tasks ${flDef.tasks} != ${FAILURE_LEARNING_TASKS}`)
+if (Number(flDef.tasksPerKind) !== FAILURE_LEARNING_PER_KIND)
+  failureProblems.push(`definition tasksPerKind ${flDef.tasksPerKind} != ${FAILURE_LEARNING_PER_KIND}`)
+const flMistakeTypes = Array.isArray(flDef.mistakeTypes) ? flDef.mistakeTypes : []
+if (flMistakeTypes.length !== 4) failureProblems.push(`mistakeTypes ${flMistakeTypes.length} != 4`)
+if (flNoToolRequests.length !== 40) failureProblems.push(`noToolRequests ${flNoToolRequests.length} != 40`)
+if (Number(flDef.guessCorrectRateWhenNoHelpfulHint) !== 0.5)
+  failureProblems.push(`guessCorrectRateWhenNoHelpfulHint ${flDef.guessCorrectRateWhenNoHelpfulHint} != 0.5`)
+if (!Number.isFinite(flMaxNames) || flMaxNames !== FAILURE_LEARNING_MAX_NAMES)
+  failureProblems.push(`max close catalog names ${flMaxNames} != ${FAILURE_LEARNING_MAX_NAMES}`)
+if (!Number.isFinite(flMisleadingLimit) || flMisleadingLimit !== FAILURE_LEARNING_MISLEADING_LIMIT)
+  failureProblems.push(`misleading limit ${flMisleadingLimit}% != ${FAILURE_LEARNING_MISLEADING_LIMIT}%`)
+
+const flFailedBefore = Number(flCalls.before)
+const flFailedAfter = Number(flCalls.after)
+const flFailedRemoved = Number(flCalls.removed)
+const flFailedReductionPct = flFailedBefore > 0 ? Number((flFailedRemoved / flFailedBefore * 100).toFixed(2)) : NaN
+const flFailedPct1 = flFailedBefore > 0 ? (flFailedRemoved / flFailedBefore * 100).toFixed(1) : ''
+if (!Number.isInteger(flFailedBefore) || flFailedBefore <= 0) failureProblems.push(`failedCalls before ${flCalls.before} is invalid`)
+if (!Number.isInteger(flFailedAfter) || flFailedAfter < 0 || flFailedAfter > flFailedBefore)
+  failureProblems.push(`failedCalls after ${flCalls.after} is invalid`)
+if (!Number.isInteger(flFailedRemoved) || flFailedBefore - flFailedAfter !== flFailedRemoved)
+  failureProblems.push(`failedCalls removed ${flCalls.removed} != ${flFailedBefore - flFailedAfter}`)
+if (Number(flComp.initialTasks) !== FAILURE_LEARNING_TASKS) failureProblems.push(`initialTasks ${flComp.initialTasks} != ${FAILURE_LEARNING_TASKS}`)
+if (flFailedAfter < Number(flComp.initialTasks)) failureProblems.push(`failedCalls after ${flFailedAfter} is below initialTasks ${flComp.initialTasks}`)
+
+const flTokensBefore = Number(flTokens.before)
+const flTokensAfter = Number(flTokens.after)
+const flTokensSaved = Number(flTokens.saved)
+const flTokensSavedPctRaw = Number(flTokens.savedPct)
+const flTokensSavedPct = Number((flTokensSavedPctRaw * 100).toFixed(2))
+const flTokensPct1 = flTokensBefore > 0 ? (flTokensSaved / flTokensBefore * 100).toFixed(1) : ''
+if (!Number.isInteger(flTokensBefore) || flTokensBefore <= 0) failureProblems.push(`tokens before ${flTokens.before} is invalid`)
+if (!Number.isInteger(flTokensAfter) || flTokensAfter < 0 || flTokensAfter > flTokensBefore)
+  failureProblems.push(`tokens after ${flTokens.after} is invalid`)
+if (!Number.isInteger(flTokensSaved) || flTokensBefore - flTokensAfter !== flTokensSaved)
+  failureProblems.push(`tokens saved ${flTokens.saved} != ${flTokensBefore - flTokensAfter}`)
+if (flTokensBefore > 0 && flTokensSavedPctRaw !== Number((flTokensSaved / flTokensBefore).toFixed(4)))
+  failureProblems.push(`tokens savedPct ${flTokens.savedPct} != computed`)
+const flTokenPartsBefore = ['failed', 'hints', 'success', 'search']
+for (const part of flTokenPartsBefore) {
+  if (!Number.isInteger(Number(flTokenBefore[part])) || Number(flTokenBefore[part]) < 0)
+    failureProblems.push(`token breakdownBefore ${part} ${flTokenBefore[part]} is invalid`)
+  if (!Number.isInteger(Number(flTokenAfter[part])) || Number(flTokenAfter[part]) < 0)
+    failureProblems.push(`token breakdownAfter ${part} ${flTokenAfter[part]} is invalid`)
+}
+const flTokenBeforeSum = flTokenPartsBefore.reduce((sum, part) => sum + Number(flTokenBefore[part] ?? 0), 0)
+const flTokenAfterSum = flTokenPartsBefore.reduce((sum, part) => sum + Number(flTokenAfter[part] ?? 0), 0)
+if (flTokenBeforeSum !== flTokensBefore) failureProblems.push(`breakdownBefore sum ${flTokenBeforeSum} != tokens ${flTokensBefore}`)
+if (flTokenAfterSum !== flTokensAfter) failureProblems.push(`breakdownAfter sum ${flTokenAfterSum} != tokens ${flTokensAfter}`)
+if (Number(flTokenBefore.hints) !== 0) failureProblems.push(`breakdownBefore hints ${flTokenBefore.hints} != 0`)
+const flHintTokens = Number(flTokenAfter.hints)
+if (!Number.isInteger(flHintTokens) || flHintTokens < 0) failureProblems.push(`hint overhead ${flTokenAfter.hints} is invalid`)
+const flErrorTokens = Number(flTokenModel.errorStepTokens)
+const flSuccessTokens = Number(flTokenModel.successStepTokens)
+const flSearchTokens = Number(flTokenModel.searchStepTokens)
+if (!Number.isInteger(flErrorTokens) || flErrorTokens <= 0) failureProblems.push(`errorStepTokens ${flTokenModel.errorStepTokens} is invalid`)
+if (!Number.isInteger(flSuccessTokens) || flSuccessTokens <= 0) failureProblems.push(`successStepTokens ${flTokenModel.successStepTokens} is invalid`)
+if (!Number.isInteger(flSearchTokens) || flSearchTokens <= 0) failureProblems.push(`searchStepTokens ${flTokenModel.searchStepTokens} is invalid`)
+if (Number(flTokenBefore.failed) !== flFailedBefore * flErrorTokens)
+  failureProblems.push(`breakdownBefore failed ${flTokenBefore.failed} != ${flFailedBefore * flErrorTokens}`)
+if (Number(flTokenAfter.failed) !== flFailedAfter * flErrorTokens)
+  failureProblems.push(`breakdownAfter failed ${flTokenAfter.failed} != ${flFailedAfter * flErrorTokens}`)
+if (Number(flTokenBefore.success) !== FAILURE_LEARNING_TASKS * flSuccessTokens || Number(flTokenAfter.success) !== FAILURE_LEARNING_TASKS * flSuccessTokens)
+  failureProblems.push('success tokens do not match tasks * successStepTokens')
+if (Number(flTokenAfter.search) !== 0) failureProblems.push(`breakdownAfter search ${flTokenAfter.search} != 0`)
+const flSearchStepsBefore = Number(flTokenBefore.search) / flSearchTokens
+if (!Number.isInteger(flSearchStepsBefore))
+  failureProblems.push(`search tokens ${flTokenBefore.search} are not a whole number of search steps`)
+const flFailedTokensAvoided = Number(flTokenBefore.failed) - Number(flTokenAfter.failed)
+if (flFailedTokensAvoided - flHintTokens + (Number(flTokenBefore.search) - Number(flTokenAfter.search)) !== flTokensSaved)
+  failureProblems.push('tokens saved does not equal failed search and hint token arithmetic')
+
+const flTimeBefore = Number(flTime.before)
+const flTimeAfter = Number(flTime.after)
+const flTimeSaved = Number(flTime.saved)
+const flTimeSavedPctRaw = Number(flTime.savedPct)
+const flTimePct1 = flTimeBefore > 0 ? (flTimeSaved / flTimeBefore * 100).toFixed(1) : ''
+const flAvgBefore = Number(flTime.avgTaskBefore)
+const flAvgAfter = Number(flTime.avgTaskAfter)
+if (!Number.isInteger(flTimeBefore) || flTimeBefore <= 0) failureProblems.push(`time before ${flTime.before} is invalid`)
+if (!Number.isInteger(flTimeAfter) || flTimeAfter < 0 || flTimeAfter > flTimeBefore) failureProblems.push(`time after ${flTime.after} is invalid`)
+if (!Number.isInteger(flTimeSaved) || flTimeBefore - flTimeAfter !== flTimeSaved)
+  failureProblems.push(`time saved ${flTime.saved} != ${flTimeBefore - flTimeAfter}`)
+if (flTimeBefore > 0 && flTimeSavedPctRaw !== Number((flTimeSaved / flTimeBefore).toFixed(4)))
+  failureProblems.push(`time savedPct ${flTime.savedPct} != computed`)
+if (!Number.isInteger(flAvgBefore) || !Number.isInteger(flAvgAfter) || flAvgBefore <= 0 || flAvgAfter < 0)
+  failureProblems.push(`average task time ${flTime.avgTaskBefore}/${flTime.avgTaskAfter} is invalid`)
+if (flAvgBefore <= flAvgAfter) failureProblems.push('average task time does not fall')
+if (Math.abs(flTimeBefore / FAILURE_LEARNING_TASKS - flAvgBefore) >= 0.5 || Math.abs(flTimeAfter / FAILURE_LEARNING_TASKS - flAvgAfter) >= 0.5)
+  failureProblems.push('average task time does not match total / tasks')
+const flFailMs = Number(flTimeModel.failedStep)
+const flSuccessMs = Number(flTimeModel.successStep)
+const flSearchMs = Number(flTimeModel.searchStep)
+if (!Number.isInteger(flFailMs) || flFailMs <= 0 || !Number.isInteger(flSuccessMs) || flSuccessMs <= 0 || !Number.isInteger(flSearchMs) || flSearchMs <= 0)
+  failureProblems.push('time model constants are invalid')
+if (flTimeBefore !== flFailedBefore * flFailMs + FAILURE_LEARNING_TASKS * flSuccessMs + flSearchStepsBefore * flSearchMs)
+  failureProblems.push('time before does not match the step model')
+if (flTimeAfter !== flFailedAfter * flFailMs + FAILURE_LEARNING_TASKS * flSuccessMs)
+  failureProblems.push('time after does not match the step model')
+
+const flHintsTotal = Number(flHints.total)
+const flHintsShown = Number(flHints.shown)
+const flHintsHelpful = Number(flHints.helpful)
+const flHintsMisleading = Number(flHints.misleading)
+const flHintsMissed = Number(flHints.missed)
+const flHelpfulRate = Number(flHints.helpfulRate)
+const flMisleadingRate = Number(flHints.misleadingRate)
+const flNoToolChecked = Number(flHints.noToolChecked)
+const flNoToolFalseHints = Number(flHints.noToolFalseHints)
+const flAllMisleadingRate = Number(flHints.allMisleadingRate)
+for (const [name, value] of [['total', flHintsTotal], ['shown', flHintsShown], ['helpful', flHintsHelpful], ['misleading', flHintsMisleading], ['missed', flHintsMissed], ['noToolChecked', flNoToolChecked], ['noToolFalseHints', flNoToolFalseHints]]) {
+  if (!Number.isInteger(value) || value < 0) failureProblems.push(`hints ${name} ${value} is invalid`)
+}
+if (flHintsShown !== FAILURE_LEARNING_TASKS) failureProblems.push(`hints shown ${flHints.shown} != tasks ${FAILURE_LEARNING_TASKS}`)
+if (flHintsTotal !== flHintsShown) failureProblems.push(`hints total ${flHints.total} != shown ${flHintsShown}`)
+if (flHintsHelpful + flHintsMisleading + flHintsMissed !== flHintsShown)
+  failureProblems.push(`hints helpful+misleading+missed ${flHintsHelpful + flHintsMisleading + flHintsMissed} != shown ${flHintsShown}`)
+if (flHintsShown > 0 && (flHelpfulRate !== Number((flHintsHelpful / flHintsShown).toFixed(4)) || flMisleadingRate !== Number((flHintsMisleading / flHintsShown).toFixed(4))))
+  failureProblems.push('hint rates do not match helpful/misleading counts')
+if (flNoToolChecked !== flNoToolRequests.length) failureProblems.push(`noToolChecked ${flHints.noToolChecked} != ${flNoToolRequests.length} requests`)
+const flAllMisleadingComputed = flHintsShown + flNoToolChecked > 0
+  ? Number(((flHintsMisleading + flNoToolFalseHints) / (flHintsShown + flNoToolChecked)).toFixed(4))
+  : NaN
+if (flAllMisleadingRate !== flAllMisleadingComputed)
+  failureProblems.push(`allMisleadingRate ${flHints.allMisleadingRate} != computed ${flAllMisleadingComputed}`)
+if (flMisleadingRate > flMisleadingLimit / 100 || flAllMisleadingRate > flMisleadingLimit / 100 || flHints.thresholdOk !== true)
+  failureProblems.push(`misleading rule ${flMisleadingLimit}% is not met`)
+
+const flMdRow = (label) => {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = new RegExp(`\\|\\s*${escaped}\\s*\\|\\s*([+-]?\\d+)\\s*\\|\\s*([+-]?\\d+)\\s*\\|\\s*([+-]?\\d+)\\s*\\|`).exec(failureMd)
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null
+}
+const flMdKindRow = (mistake) => {
+  const escaped = mistake.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = new RegExp(`\\|\\s*${escaped}\\s*\\|\\s*(\\d+)\\s*\\|\\s*(\\d+)\\s*\\|\\s*(\\d+)\\s*\\|\\s*(\\d+)\\s*\\|`).exec(failureMd)
+  return match ? match.slice(1).map(Number) : null
+}
+const flRowOk = (row, before, after) => !!row && row[0] === before && row[1] === after && row[2] === after - before
+const flByKindTotals = { tasks: 0, helpful: 0, misleading: 0, missed: 0 }
+for (const [index, row] of flByKind.entries()) {
+  const mistake = String(row?.mistake ?? '')
+  const kind = String(row?.kind ?? '')
+  const tasks = Number(row?.tasks)
+  const helpful = Number(row?.helpful)
+  const misleading = Number(row?.misleading)
+  const missed = Number(row?.missed)
+  if (!mistake) failureProblems.push(`byKind row ${index + 1} has no mistake name`)
+  if (!FAILURE_FAILURE_KINDS.includes(kind)) failureProblems.push(`byKind ${mistake}: kind ${row?.kind} is unknown`)
+  if (tasks !== FAILURE_LEARNING_PER_KIND) failureProblems.push(`byKind ${mistake}: tasks ${row?.tasks} != ${FAILURE_LEARNING_PER_KIND}`)
+  if (!Number.isInteger(helpful) || helpful < 0 || helpful > tasks) failureProblems.push(`byKind ${mistake}: helpful ${row?.helpful} is invalid`)
+  if (!Number.isInteger(misleading) || misleading < 0 || !Number.isInteger(missed) || missed < 0 || helpful + misleading + missed > tasks)
+    failureProblems.push(`byKind ${mistake}: hint counters are invalid`)
+  const mdRow = flMdKindRow(mistake)
+  if (!mdRow || mdRow[0] !== tasks || mdRow[1] !== helpful || mdRow[2] !== misleading || mdRow[3] !== missed)
+    failureProblems.push(`failure-learning.md hints row for ${mistake} does not match the JSON report`)
+  flByKindTotals.tasks += tasks
+  flByKindTotals.helpful += helpful
+  flByKindTotals.misleading += misleading
+  flByKindTotals.missed += missed
+}
+if (flByKind.length !== flMistakeTypes.length) failureProblems.push(`byKind rows ${flByKind.length} != mistakeTypes ${flMistakeTypes.length}`)
+if (flByKindTotals.tasks !== flHintsShown || flByKindTotals.helpful !== flHintsHelpful || flByKindTotals.misleading !== flHintsMisleading || flByKindTotals.missed !== flHintsMissed)
+  failureProblems.push('byKind hint totals do not match the hint counters')
+
+const flFailBeforeSum = FAILURE_FAILURE_KINDS.reduce((sum, kind) => sum + Number(flFailBefore[kind] ?? 0), 0)
+const flFailAfterSum = FAILURE_FAILURE_KINDS.reduce((sum, kind) => sum + Number(flFailAfter[kind] ?? 0), 0)
+for (const kind of FAILURE_FAILURE_KINDS) {
+  const before = Number(flFailBefore[kind])
+  const after = Number(flFailAfter[kind])
+  if (!Number.isInteger(before) || before < 0) failureProblems.push(`failuresByKindBefore ${kind} ${flFailBefore[kind]} is invalid`)
+  if (!Number.isInteger(after) || after < 0 || after > before) failureProblems.push(`failuresByKindAfter ${kind} ${flFailAfter[kind]} is invalid`)
+}
+if (flFailBeforeSum !== flFailedBefore) failureProblems.push(`failuresByKindBefore sum ${flFailBeforeSum} != failed calls ${flFailedBefore}`)
+if (flFailAfterSum !== flFailedAfter) failureProblems.push(`failuresByKindAfter sum ${flFailAfterSum} != failed calls ${flFailedAfter}`)
+if (FAILURE_FAILURE_KINDS.reduce((sum, kind) => sum + (Number(flFailBefore[kind] ?? 0) - Number(flFailAfter[kind] ?? 0)), 0) !== flFailedRemoved)
+  failureProblems.push('failed calls removed does not match failuresByKind difference')
+
+const flHintsSentence = `Hints shown: ${flHintsShown} of ${FAILURE_LEARNING_TASKS} tasks. Helpful: ${flHintsHelpful} (${(flHelpfulRate * 100).toFixed(1)}%), misleading: ${flHintsMisleading} (${(flMisleadingRate * 100).toFixed(1)}% of shown), missed: ${flHintsMissed}. No-tool requests checked: ${flNoToolChecked}, false tool-name suggestions: ${flNoToolFalseHints}. Misleading share including no-tool: ${(flAllMisleadingRate * 100).toFixed(1)}% (rule: at most ${flMisleadingLimit}%: pass).`
+if (!failureMdFlat.includes(flHintsSentence)) failureProblems.push('failure-learning.md hint summary does not match the JSON report')
+const flStreamSentence = `The simulation runs ${FAILURE_LEARNING_TASKS} tasks in a temporary \`AGENT_ENV_HOME\`: ${FAILURE_LEARNING_PER_KIND} unknown tool-name typos, ${FAILURE_LEARNING_PER_KIND} missing required fields, ${FAILURE_LEARNING_PER_KIND} wrong field names (a close typo that leaves a required field missing) and ${FAILURE_LEARNING_PER_KIND} wrong value types.`
+if (!failureMdFlat.includes(flStreamSentence)) failureProblems.push('failure-learning.md task stream sentence does not match the JSON report')
+const flMdSummary = `Failed calls fall by ${flFailedRemoved} (${flFailedPct1}%). Total tokens fall by ${flTokensSaved} (${flTokensPct1}%). Model step time falls by ${flTimeSaved} ms (${flTimePct1}%), average ${flAvgBefore} ms -> ${flAvgAfter} ms per task.`
+if (!failureMdFlat.includes(flMdSummary)) failureProblems.push('failure-learning.md summary sentence does not match the JSON report')
+if (!failureMdFlat.includes(`up to ${flMaxNames} close catalog names`) || !failureMdFlat.includes('`Try: field: type.`') || !failureMdFlat.includes(`rule: at most ${flMisleadingLimit}%`))
+  failureProblems.push('failure-learning.md hint rule or thresholds do not match the JSON report')
+if (!failureMdFlat.includes('No drop and identical to R63 on existing sets: **yes**.')) failureProblems.push('failure-learning.md does not confirm no drop on existing sets')
+
+const flReportTotal = Number(flReportFailures.total)
+const flReportInTtl = Number(flReportFailures.inTtl)
+const flReportWithHint = Number(flReportFailures.withHint)
+const flReportWithHintTotal = Number(flReportFailures.withHintTotal)
+const flReportFileBytes = Number(flReport.fileBytes)
+const flReportMaxBytes = Number(flReport.maxBytes)
+const flReportByKind = flReportFailures?.byKind ?? {}
+if (flReportTotal !== flFailedAfter) failureProblems.push(`report failures total ${flReportFailures.total} != failed calls ${flFailedAfter}`)
+if (!Number.isInteger(flReportInTtl) || flReportInTtl < 0 || flReportInTtl > flReportTotal) failureProblems.push(`report failures inTtl ${flReportFailures.inTtl} is invalid`)
+if (!Number.isInteger(flReportWithHint) || flReportWithHint < 0 || flReportWithHint > flReportInTtl) failureProblems.push(`report failures withHint ${flReportFailures.withHint} is invalid`)
+if (!Number.isInteger(flReportWithHintTotal) || flReportWithHintTotal < flReportWithHint) failureProblems.push(`report failures withHintTotal ${flReportFailures.withHintTotal} is invalid`)
+for (const kind of FAILURE_FAILURE_KINDS) {
+  if (Number(flReportByKind[kind]) !== Number(flFailAfter[kind])) failureProblems.push(`report failures byKind ${kind} ${flReportByKind[kind]} != ${flFailAfter[kind]}`)
+}
+if (!Number.isInteger(flReportFileBytes) || flReportFileBytes <= 0 || !Number.isInteger(flReportMaxBytes) || flReportFileBytes > flReportMaxBytes)
+  failureProblems.push(`report store bytes ${flReport.fileBytes}/${flReport.maxBytes} are invalid`)
+if (!failureMdFlat.includes(`Store bytes: ${flReportFileBytes} of ${flReportMaxBytes}. Failures recorded by the hint run: total ${flReportTotal}, in TTL ${flReportInTtl}, with hint ${flReportWithHint}.`))
+  failureProblems.push('failure-learning.md failure store sentence does not match the JSON report')
+
+const flSetSame = (set) => {
+  const before = set?.before ?? {}
+  const after = set?.after ?? {}
+  return Number(before.total) > 0 && before.total === after.total && before.top1 === after.top1 && before.top3 === after.top3 && before.mrr === after.mrr
+}
+const flControlsRaw = Array.isArray(failureJson?.controlSets) ? failureJson.controlSets : []
+if (flControlsRaw.length !== 10) failureProblems.push(`controlSets length ${flControlsRaw.length} != 10`)
+const flPct1 = (value) => (Number(value) * 100).toFixed(1)
+for (const [index, set] of flControlsRaw.entries()) {
+  const expectedId = `control${index + 1}`
+  if (set?.id !== expectedId) failureProblems.push(`control set ${index + 1} is ${set?.id}`)
+  if (!['tuning', 'measurement'].includes(String(set?.role))) failureProblems.push(`${expectedId}: role ${set?.role} is invalid`)
+  if (set?.dropped !== false || set?.matchesR63 !== true || !flSetSame(set)) failureProblems.push(`${expectedId}: dropped or does not match R63`)
+  const mdRow = `| ${set?.id} | ${set?.role} | ${flPct1(set?.before?.top1)}% | ${flPct1(set?.before?.top3)}% | ${Number(set?.before?.mrr).toFixed(3)} | yes | no |`
+  if (!failureMd.includes(mdRow)) failureProblems.push(`failure-learning.md control row for ${expectedId} does not match the JSON report`)
+}
+const flHard = failureJson?.hard ?? {}
+if (flHard.dropped !== false || flHard.matchesR63 !== true || !flSetSame(flHard)) failureProblems.push('hard set dropped or does not match R63')
+if (!failureMd.includes(`| hard | hard | ${flPct1(flHard?.before?.top1)}% | ${flPct1(flHard?.before?.top3)}% | ${Number(flHard?.before?.mrr).toFixed(3)} | yes | no |`))
+  failureProblems.push('failure-learning.md hard row does not match the JSON report')
+const flScale = failureJson?.scale ?? {}
+const flScaleRows = Array.isArray(flScale?.rows) ? flScale.rows : []
+if (flScaleRows.length !== 3 || flScale?.dropped !== false) failureProblems.push('scale rows or dropped flag are invalid')
+const flScaleMultipliers = [1, 3, 5]
+for (const [index, row] of flScaleRows.entries()) {
+  if (Number(row?.multiplier) !== flScaleMultipliers[index]) failureProblems.push(`scale row ${index + 1} multiplier ${row?.multiplier} is invalid`)
+  if (!Number.isInteger(Number(row?.tools)) || Number(row?.tools) <= 0) failureProblems.push(`scale x${row?.multiplier}: tools ${row?.tools} is invalid`)
+  if (row?.dropped !== false || row?.matchesR63 !== true || !flSetSame(row)) failureProblems.push(`scale x${row?.multiplier}: dropped or does not match R63`)
+  const mdRow = `| x${row?.multiplier} | ${row?.tools} | ${flPct1(row?.before?.top1)}% | ${flPct1(row?.before?.top3)}% | ${Number(row?.before?.mrr).toFixed(3)} | yes | no |`
+  if (!failureMd.includes(mdRow)) failureProblems.push(`failure-learning.md scale row x${row?.multiplier} does not match the JSON report`)
+}
+if (failureJson?.noDropOnExisting !== true) failureProblems.push('noDropOnExisting is not true')
+
+const flMdFailed = flMdRow(`Failed calls (initial ${Number(flComp.initialTasks)} included)`)
+if (!flRowOk(flMdFailed, flFailedBefore, flFailedAfter)) failureProblems.push('failure-learning.md failed calls row does not match the JSON report')
+if (!flRowOk(flMdRow('Failed-step tokens'), Number(flTokenBefore.failed), Number(flTokenAfter.failed)))
+  failureProblems.push('failure-learning.md failed-step tokens row does not match the JSON report')
+if (!flRowOk(flMdRow('Hint overhead tokens'), 0, flHintTokens)) failureProblems.push('failure-learning.md hint overhead row does not match the JSON report')
+if (!flRowOk(flMdRow('Total task tokens'), flTokensBefore, flTokensAfter)) failureProblems.push('failure-learning.md total task tokens row does not match the JSON report')
+if (!flRowOk(flMdRow('Total task time (model, ms)'), flTimeBefore, flTimeAfter)) failureProblems.push('failure-learning.md total task time row does not match the JSON report')
+if (!flRowOk(flMdRow('Average task time (model, ms)'), flAvgBefore, flAvgAfter)) failureProblems.push('failure-learning.md average task time row does not match the JSON report')
+
+const flDocStream = `runs ${FAILURE_LEARNING_TASKS} tasks in a temporary \`AGENT_ENV_HOME\`: ${FAILURE_LEARNING_PER_KIND} unknown tool-name typos, ${FAILURE_LEARNING_PER_KIND} missing required fields, ${FAILURE_LEARNING_PER_KIND} wrong field names (a close typo that leaves a required field missing) and ${FAILURE_LEARNING_PER_KIND} wrong value types.`
+if (!usageLearningDocFlat.includes(flDocStream)) failureProblems.push('console/docs/usage-learning.md R69 task split does not match the report')
+const flDocSentence = `Failed calls fall from ${flFailedBefore} to ${flFailedAfter} (-${flFailedRemoved}, ${flFailedPct1}%), including the ${Number(flComp.initialTasks)} injected first failures. Total task tokens fall from ${flTokensBefore} to ${flTokensAfter}: hint overhead is ${flHintTokens} tokens and the net saving is ${flTokensSaved} tokens (${flTokensPct1}%). Model step time falls from ${flTimeBefore} ms to ${flTimeAfter} ms (-${flTimeSaved} ms, ${flTimePct1}%), average ${flAvgBefore} ms -> ${flAvgAfter} ms per task. Hints are shown on all ${flHintsShown} tasks: ${flHintsHelpful} helpful, ${flHintsMisleading} misleading, ${flHintsMissed} missed. ${flNoToolChecked} consumer no-tool requests get ${flNoToolFalseHints} false tool-name suggestions, so the misleading share is ${(flAllMisleadingRate * 100).toFixed(1)}%, below the ${flMisleadingLimit}% rule.`
+if (!usageLearningDocFlat.includes(flDocSentence))
+  failureProblems.push('console/docs/usage-learning.md R69 proof sentence does not match the JSON report')
+if (!failureJson?.controlSets?.every((set) => set?.matchesR63 === true) || flHard.matchesR63 !== true || flScaleRows.some((row) => row?.matchesR63 !== true))
+  failureProblems.push('R69 control sets do not match R63')
+const failureNoDrop = failureJson?.noDropOnExisting === true && failureProblems.length === 0
+const failureOk = failureProblems.length === 0
 const generatedLearning = `/*
   Generated by scripts/check-facts.mjs from ${USAGE_LEARNING_JSON},
   ${USAGE_LEARNING_MD} and ${USAGE_LEARNING_DOC}; next-step hint values
-  come from ${NEXT_STEP_JSON} and ${NEXT_STEP_MD}.
+  come from ${NEXT_STEP_JSON} and ${NEXT_STEP_MD}; failure-learning values come
+  from ${FAILURE_LEARNING_JSON} and ${FAILURE_LEARNING_MD}.
   These numbers come from a simulation on a local synthetic stream of
   ${learningQueriesTotal} queries and ${USAGE_LEARNING_CALLS} calls in a temporary
   AGENT_ENV_HOME, not from live user traffic. Top-1 is the share of queries
@@ -951,6 +1255,56 @@ export const NEXT_STEP_HINT: NextStepHint = {
   simulated: true,
   measured: ${nextStepOk},
 }
+
+export type FailureLearning = {
+  generatedAt: string
+  tasks: number
+  tasksPerKind: number
+  mistakeKinds: number
+  failedBefore: number
+  failedAfter: number
+  failedRemoved: number
+  failedReductionPct: number
+  tokensBefore: number
+  tokensAfter: number
+  tokensSaved: number
+  tokensSavedPct: number
+  hintTokens: number
+  helpfulHints: number
+  misleadingHints: number
+  noToolChecked: number
+  noToolFalseHints: number
+  maxCloseNames: number
+  misleadingLimitPct: number
+  noDrop: boolean
+  simulated: true
+  measured: boolean
+}
+
+export const FAILURE_LEARNING: FailureLearning = {
+  generatedAt: ${JSON.stringify(flGeneratedAt)},
+  tasks: ${FAILURE_LEARNING_TASKS},
+  tasksPerKind: ${FAILURE_LEARNING_PER_KIND},
+  mistakeKinds: ${flMistakeTypes.length},
+  failedBefore: ${flFailedBefore},
+  failedAfter: ${flFailedAfter},
+  failedRemoved: ${flFailedRemoved},
+  failedReductionPct: ${flFailedReductionPct},
+  tokensBefore: ${flTokensBefore},
+  tokensAfter: ${flTokensAfter},
+  tokensSaved: ${flTokensSaved},
+  tokensSavedPct: ${flTokensSavedPct},
+  hintTokens: ${flHintTokens},
+  helpfulHints: ${flHintsHelpful},
+  misleadingHints: ${flHintsMisleading},
+  noToolChecked: ${flNoToolChecked},
+  noToolFalseHints: ${flNoToolFalseHints},
+  maxCloseNames: ${flMaxNames},
+  misleadingLimitPct: ${flMisleadingLimit},
+  noDrop: ${failureNoDrop},
+  simulated: true,
+  measured: ${failureOk},
+}
 `
 
 async function sync(path, body) {
@@ -1057,6 +1411,10 @@ if (!nextStepOk) failed = true
 console.log(
   `${nextStepOk ? 'ok  ' : 'FAIL'} next-step hint ${nextStepOk ? `${nsWrongBefore} -> ${nsWrongAfter} wrong steps (-${nsWrongRemoved}, ${nsWrongReductionPct.toFixed(1)}%), tokens ${nsTokensBefore} -> ${nsTokensAfter} (net -${nsTokensSaved}, ${nsTokensSavedPct.toFixed(1)}%), min ${nextStepMinObs} obs / ${nextStepLeadRatio}x / max ${nextStepMaxTools}` : nextStepProblems.join('; ')}`,
 )
+if (!failureOk) failed = true
+console.log(
+  `${failureOk ? 'ok  ' : 'FAIL'} failure learning ${failureOk ? `${FAILURE_LEARNING_TASKS} tasks (${FAILURE_LEARNING_PER_KIND} each), failed calls ${flFailedBefore} -> ${flFailedAfter} (-${flFailedRemoved}, ${flFailedReductionPct.toFixed(1)}%), tokens ${flTokensBefore} -> ${flTokensAfter} (net -${flTokensSaved}, ${flTokensSavedPct.toFixed(1)}%), hints ${flHintsHelpful} helpful / ${flHintsMisleading} misleading, no-tool ${flNoToolChecked} / ${flNoToolFalseHints}, max ${flMaxNames} names, ${flMisleadingLimit}% rule` : failureProblems.join('; ')}`,
+)
 if (!schemaTokensFresh) failed = true
 console.log(`${schemaTokensFresh ? 'ok  ' : 'FAIL'} server schema tokens ${schemaTokensFresh ? 'fresh' : 'stale'}`)
 if (!costProfilesOk) failed = true
@@ -1092,12 +1450,13 @@ if (failed && WARN_ONLY) {
   if (facts.groups !== groups.length) console.log(`groups: page ${facts.groups} · registry ${groups.length}`)
   if (facts.suites !== suiteCount) console.log(`suites: page ${facts.suites} · tests ${suiteCount}`)
   if (!productOk) console.log(`footer says product ${productVersion}, repository is at ${consoleVersion}`)
-  if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh || !learningFresh || !learningOk || !nextStepOk) console.log('generated data is stale: run bun run check:facts --write')
+  if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh || !learningFresh || !learningOk || !nextStepOk || !failureOk) console.log('generated data is stale: run bun run check:facts --write')
   if (!manifestProfilesOk) console.log(`profile token costs in src/facts.ts do not match the snapshot: ${manifestMismatches.join('; ')}`)
   if (!taskDataOk) console.log('task cost data does not match the snapshot or tasks.json')
   if (!accuracyOk) console.log(`first-run accuracy data does not match the reports or frozen query files: ${accuracyProblems.join('; ')}`)
   if (!learningOk) console.log(`usage learning data does not match the reports: ${learningProblems.join('; ')}`)
   if (!nextStepOk) console.log(`next-step hint data does not match the reports: ${nextStepProblems.join('; ')}`)
+  if (!failureOk) console.log(`failure-learning data does not match the reports: ${failureProblems.join('; ')}`)
   if (!catalogSnapshotOk) console.log('catalogue snapshot does not match the registry or its profile counts')
   console.log('warning only: the build is not blocked')
   process.exit(0)
@@ -1105,7 +1464,7 @@ if (failed && WARN_ONLY) {
 
 if (failed) {
   console.error(
-    chartFresh && profileFresh && catalogFresh && costFresh && accuracyFresh && accuracyOk && learningFresh && learningOk && nextStepOk && schemaTokensFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
+    chartFresh && profileFresh && catalogFresh && costFresh && accuracyFresh && accuracyOk && learningFresh && learningOk && nextStepOk && failureOk && schemaTokensFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
       ? '\nThe page and the repository disagree. Update src/facts.ts, then the copy that quotes it.'
       : '\nA generated data file is out of date or the snapshot does not match the registry. Run: bun run check:facts --write',
   )

@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
+import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -616,6 +616,14 @@ export const lazyDe: LazyCopy = {
     nextStepWrongReductionLabel: 'weniger falsche nächste Schritte',
     nextStepTokensReductionLabel: 'weniger Gesamt-Tokens der Aufgaben (netto)',
     nextStepWhat: `Nach einem erfolgreichen Aufruf hängt der Server bis zu ${fmt(NEXT_STEP_HINT.maxTools)} wahrscheinliche nächste Werkzeuge an _meta.next_likely an, wenn das führende Paar mindestens ${fmt(NEXT_STEP_HINT.minObservations)} Beobachtungen hat und mindestens ${fmt(NEXT_STEP_HINT.leadRatio, 1)}× stärker gewichtet ist als der nächste Kandidat.`,
+    failureTitle: 'Lernen aus fehlgeschlagenen Aufrufen',
+    failureChartTitle: 'Fehlgeschlagene Aufrufe in der Simulation',
+    failureChartDesc: (before: string, after: string) => `Fehlgeschlagene Aufrufe: ${before} ohne Hinweise, ${after} mit Hinweisen.`,
+    failureBeforeLabel: 'Ohne Hinweise',
+    failureAfterLabel: 'Mit Hinweisen',
+    failureFailedReductionLabel: 'weniger fehlgeschlagene Aufrufe',
+    failureTokensReductionLabel: 'weniger Gesamt-Tokens der Aufgaben (netto)',
+    failureWhat: `Bei einem unbekannten Werkzeugnamen schlägt der Server bis zu ${fmt(FAILURE_LEARNING.maxCloseNames)} ähnliche Katalognamen vor; ein Validierungsfehler nennt das zu korrigierende Feld.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
+import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 
 const date = MEASURED.date
@@ -639,6 +639,14 @@ export const lazyEn = {
     nextStepWrongReductionLabel: 'fewer wrong next steps',
     nextStepTokensReductionLabel: 'fewer total task tokens (net)',
     nextStepWhat: `After a successful call, the server attaches up to ${fmt(NEXT_STEP_HINT.maxTools)} likely next tools in _meta.next_likely when the leading pair has at least ${fmt(NEXT_STEP_HINT.minObservations)} observations and leads the next candidate by at least ${fmt(NEXT_STEP_HINT.leadRatio, 1)}x on decayed weight.`,
+    failureTitle: 'Learning from failed calls',
+    failureChartTitle: 'Failed calls in the simulation',
+    failureChartDesc: (before: string, after: string) => `Failed calls: ${before} without hints, ${after} with hints.`,
+    failureBeforeLabel: 'Without hints',
+    failureAfterLabel: 'With hints',
+    failureFailedReductionLabel: 'fewer failed calls',
+    failureTokensReductionLabel: 'fewer total task tokens (net)',
+    failureWhat: `For an unknown tool name, the server suggests up to ${fmt(FAILURE_LEARNING.maxCloseNames)} close catalog names; a validation error names the field to fix.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

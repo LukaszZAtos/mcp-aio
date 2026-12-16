@@ -1,5 +1,6 @@
 import { TriangleAlert } from '../components/icons'
 
+import { FailureLearningChart } from '../components/charts/FailureLearningChart'
 import { LearningChart } from '../components/charts/LearningChart'
 import { NextStepHintChart } from '../components/charts/NextStepHintChart'
 import { Container } from '../components/Container'
@@ -7,7 +8,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { REPO } from '../content'
 import { formatNumber, useI18n, type Lang } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
-import { LEARNING_CHUNKS, LEARNING_FACTS, NEXT_STEP_HINT } from '../learning-data'
+import { FAILURE_LEARNING, LEARNING_CHUNKS, LEARNING_FACTS, NEXT_STEP_HINT } from '../learning-data'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 const LOCALE: Record<Lang, string> = {
@@ -147,6 +148,58 @@ export function Learning() {
                 <span aria-hidden>·</span>
                 <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/next-step.json`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
                   next-step.json
+                </a>
+                <span aria-hidden>·</span>
+                <code className="font-mono text-[11px] text-soft">src/learning-data.ts</code>
+              </p>
+            </div>
+
+            <div className="mt-6 rounded-card border border-line-strong bg-panel p-5 sm:p-6" data-learning-failure>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h3 className="t-body font-semibold text-fg">{a.failureTitle}</h3>
+                <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-warn">{a.simulationBadge}</p>
+              </div>
+              <FailureLearningChart
+                className="mt-4"
+                title={a.failureChartTitle}
+                desc={a.failureChartDesc(num(FAILURE_LEARNING.failedBefore), num(FAILURE_LEARNING.failedAfter))}
+                bars={[
+                  {
+                    key: 'before',
+                    label: a.failureBeforeLabel,
+                    value: FAILURE_LEARNING.failedBefore,
+                    display: num(FAILURE_LEARNING.failedBefore),
+                    tone: 'warn',
+                  },
+                  {
+                    key: 'after',
+                    label: a.failureAfterLabel,
+                    value: FAILURE_LEARNING.failedAfter,
+                    display: num(FAILURE_LEARNING.failedAfter),
+                    tone: 'proof',
+                  },
+                ]}
+              />
+              <ul className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+                <li className="min-w-0">
+                  <p className="t-h3 tabular-nums text-proof">{pctPoints(FAILURE_LEARNING.failedReductionPct)}</p>
+                  <p className="mt-1 t-body-sm font-semibold leading-[1.35] text-fg">{a.failureFailedReductionLabel}</p>
+                </li>
+                <li className="min-w-0">
+                  <p className="t-h3 tabular-nums text-brand-text">{pctPoints(FAILURE_LEARNING.tokensSavedPct)}</p>
+                  <p className="mt-1 t-body-sm font-semibold leading-[1.35] text-fg">{a.failureTokensReductionLabel}</p>
+                </li>
+              </ul>
+              <p className="mt-4 t-body-sm leading-[1.5] text-muted">{a.failureWhat}</p>
+              <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[11px] leading-[1.5] text-faint">
+                <span>{t.ui.source}</span>
+                <span aria-hidden>·</span>
+                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/failure-learning.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  console/docs/proof-agent-ux/failure-learning.md
+                </a>
+                <span aria-hidden>·</span>
+                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/failure-learning.json`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  failure-learning.json
                 </a>
                 <span aria-hidden>·</span>
                 <code className="font-mono text-[11px] text-soft">src/learning-data.ts</code>

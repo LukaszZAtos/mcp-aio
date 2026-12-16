@@ -4,7 +4,7 @@
 */
 import { REPO, DOCS } from '../../content'
 import { ACCURACY_FACTS } from '../../accuracy-data'
-import { LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
+import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -624,6 +624,14 @@ export const lazyUk: LazyCopy = {
     nextStepWrongReductionLabel: 'менше помилкових наступних кроків',
     nextStepTokensReductionLabel: 'менше токенів завдань загалом (нетто)',
     nextStepWhat: `Після успішного виклику сервер додає до ${fmt(NEXT_STEP_HINT.maxTools)} імовірних наступних інструментів у _meta.next_likely, коли провідна пара має щонайменше ${fmt(NEXT_STEP_HINT.minObservations)} спостережень і щонайменше ${fmt(NEXT_STEP_HINT.leadRatio, 1)}× переваги над наступним кандидатом.`,
+    failureTitle: 'Навчання на невдалих викликах',
+    failureChartTitle: 'Невдалі виклики в симуляції',
+    failureChartDesc: (before: string, after: string) => `Невдалі виклики: ${before} без підказок, ${after} з підказками.`,
+    failureBeforeLabel: 'Без підказок',
+    failureAfterLabel: 'З підказками',
+    failureFailedReductionLabel: 'менше невдалих викликів',
+    failureTokensReductionLabel: 'менше токенів завдань загалом (нетто)',
+    failureWhat: `Для невідомої назви інструмента сервер пропонує до ${fmt(FAILURE_LEARNING.maxCloseNames)} близьких назв із каталогу, а помилка валідації вказує, яке поле виправити.`,
   },
   mcpApps: {
     eyebrow: 'MCP Apps',
