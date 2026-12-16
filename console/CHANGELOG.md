@@ -18,6 +18,27 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.72 - 2026-12-16
 
+### Catalogue search: honest nearest group, shareable tool links and readable proof
+
+The catalogue panel no longer picks a nearest group by size: a group is proposed
+only when the query has a real match in the group name or in tool names and
+descriptions, and the score ignores group size. `zzzz_not_a_tool` now says there
+is no close group match and offers two popular groups (by tool count) as a
+separate, clearly labelled choice. Clicking a result sets `?tool=<name>` with
+`history.pushState`; opening such a URL loads the lazy panel and shows that
+tool's details: groups as filter buttons, available profiles, a one-sentence
+description, and a copy-ready Claude Desktop `mcpServers` entry that pins
+`AGENT_ENV_TOOL_GROUPS` to its groups. Unknown names show a clear not-found
+state with a way back to all tools. Arrow keys move between result links (also
+from the search field), Enter opens details, Escape closes details then the
+panel, and the search field keeps a screen-reader label. Group chips show live
+counts computed from the current query (so the group filter composes with
+search), sort by those counts, scroll on narrow screens and show all groups on
+desktop. EN, DE, ES, FR and UK copy covers the new states. Proof screenshots are
+in `console/docs/proof/` (`catalog-search-*.png`). Budget remains within limits:
+main JS 99.8 kB gzip of 100, EN 111.4 kB of 120, DE 125.9, ES 125.6, FR 126.0
+and UK 128.4 kB of 155, catalogue chunk 14.1 kB of 45. Version stays 0.1.72.
+
 ### Lazy catalogue search over the real 376-tool snapshot
 
 Added a click-only "Search the catalogue" section. Its static shell renders one

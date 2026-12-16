@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
@@ -8,14 +8,37 @@ import { useI18n } from '../i18n'
 /*
   Layout: table. This shell is tiny and static; the tool snapshot, every group
   description and the results UI live in CatalogSearchPanel, a separate chunk
-  requested only after the reader clicks the button.
+  requested only after the reader clicks the button or opens a ?tool= link.
 */
 const LazyPanel = lazy(() => import('./CatalogSearchPanel'))
+
+function hasToolParam() {
+  return (new URLSearchParams(window.location.search).get('tool') ?? '').trim() !== ''
+}
 
 export function CatalogSearch() {
   const { t } = useI18n()
   const c = t.catalogSearch
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(hasToolParam)
+  const openButton = useRef<HTMLButtonElement>(null)
+
+  const closePanel = useCallback(() => {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('tool')
+    const next = `${url.pathname}${url.search}${url.hash}`
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (next !== current) window.history.replaceState(window.history.state, '', next)
+    setOpen(false)
+    window.requestAnimationFrame(() => openButton.current?.focus())
+  }, [])
+
+  useEffect(() => {
+    const onPop = () => {
+      if (hasToolParam()) setOpen(true)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   return (
     <section id="catalog-search" className="scroll-mt-24 band-page rhythm-mid" aria-labelledby="catalog-search-title">
@@ -25,6 +48,7 @@ export function CatalogSearch() {
         {!open ? (
           <div className="col-span-12 mt-8">
             <button
+              ref={openButton}
               type="button"
               onClick={() => setOpen(true)}
               aria-expanded={false}
@@ -48,7 +72,7 @@ export function CatalogSearch() {
                 </p>
               }
             >
-              <LazyPanel />
+              <LazyPanel onClose={closePanel} />
             </Suspense>
           </div>
         )}
