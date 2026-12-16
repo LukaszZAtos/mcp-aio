@@ -7,7 +7,7 @@
  *   npx tsx tests/usage-learning.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -380,7 +380,7 @@ async function testNextStepHints(): Promise<void> {
   assert.equal(offReport.transitions.hint.enabled, false)
   assert.equal(offReport.transitions.hint.shown, 0)
 
-  // Same-process boundary: reload does not reuse the previous call.
+  // A restart after the task gap does not glue two distant calls into a pair.
   await store.flush()
   const reloaded = new UsageLearningStore(join(dir, 'hints.json'), settings, { now: () => now })
   await reloaded.init()
@@ -388,7 +388,7 @@ async function testNextStepHints(): Promise<void> {
   assert.equal(
     reloaded.report().transitions.pairs.some((item) => item.from === 'gamma' && item.to === 'delta'),
     false,
-    'a new process must not pair across the restart',
+    'a new process must not pair across a restart after the task gap',
   )
 
   // Off switch.
@@ -404,6 +404,140 @@ async function testNextStepHints(): Promise<void> {
   assert.equal(report.transitions.hint.shown, 0, 'hint stats must expire after the TTL')
   await rm(dir, { recursive: true, force: true })
   console.log('PASS next-step hints: task boundary, thresholds, off switch, process boundary and TTL')
+}
+
+async function testPersistentNextStep(): Promise<void> {
+  const dir = join('/tmp', `usage-learning-persist-${Date.now()}`)
+  await mkdir(dir, { recursive: true })
+  const settings = baseSettings({ hintMinObservations: 5, hintLeadRatio: 1.5, taskGapMs: 5 * 60_000 })
+  let now = Date.parse('2026-12-16T12:00:00.000Z')
+  const file = join(dir, 'persist.json')
+
+  // Process A learns alpha -> beta, shows a hint on alpha, then closes.
+  const processA = new UsageLearningStore(file, settings, { now: () => now })
+  await processA.init()
+  for (let i = 0; i < 5; i += 1) {
+    now += 6 * 60_000
+    processA.nextStep({ tool: 'alpha', isError: false, showHint: true })
+    now += 10_000
+    processA.nextStep({ tool: 'beta', isError: false, showHint: true })
+  }
+  now += 6 * 60_000
+  const shown = processA.nextStep({ tool: 'alpha', isError: false, showHint: true })
+  assert.equal(shown?.next_likely[0]?.tool, 'beta', 'process A must show the learned hint')
+  await processA.close()
+
+  // Process B loads pairs, hint stats and the pending hint from the file.
+  const processB = new UsageLearningStore(file, settings, { now: () => now })
+  await processB.init()
+  let report = processB.report()
+  const persistedPair = report.transitions.pairs.find((item) => item.from === 'alpha' && item.to === 'beta')
+  assert.ok(persistedPair && persistedPair.count === 5, 'pairs must survive a process restart')
+  assert.equal(persistedPair?.source, 'persisted', 'loaded pairs must be marked as persisted')
+  assert.equal(persistedPair?.persistedCount, 5, 'loaded observations must be counted as persisted')
+  assert.equal(persistedPair?.processCount, 0, 'a fresh process has no process observations yet')
+  assert.equal(report.transitions.sources.persisted >= 1, true, 'report must count persisted pairs')
+  assert.equal(report.transitions.sources.persistedObservations >= 5, true, 'report must count persisted observations')
+  assert.equal(report.transitions.hint.shown, 1, 'shown hint counter must survive a restart')
+  assert.equal(report.transitions.hint.followed, 0, 'pending hint is not resolved yet')
+  now += 10_000
+  processB.nextStep({ tool: 'beta', isError: false, showHint: true })
+  report = processB.report()
+  assert.equal(report.transitions.hint.followed, 1, 'a hint shown before restart must be followed after restart')
+  assert.equal(report.transitions.hint.estimatedStepsSaved, 1, 'estimated saved steps must survive a restart')
+  const mixedPair = report.transitions.pairs.find((item) => item.from === 'alpha' && item.to === 'beta')
+  assert.equal(mixedPair?.count, 6, 'a call after restart must add a new observation')
+  assert.equal(mixedPair?.source, 'mixed', 'a pair with old and new observations must be mixed')
+  assert.equal(mixedPair?.processCount, 1, 'new observations must be counted as process')
+  assert.equal(mixedPair?.persistedCount, 5, 'old observations must stay persisted')
+  assert.equal(report.transitions.sources.mixed >= 1, true, 'report must count mixed pairs')
+  // Show another hint before closing B so C can count it as missed after restart.
+  now += 10_000
+  assert.ok(processB.nextStep({ tool: 'alpha', isError: false, showHint: true }), 'B must show a hint on alpha')
+  await processB.close()
+
+  // Process C pairs alpha -> gamma within the 5-minute window across restart.
+  now += 10_000
+  const processC = new UsageLearningStore(file, settings, { now: () => now })
+  await processC.init()
+  processC.nextStep({ tool: 'gamma', isError: false, showHint: false })
+  report = processC.report()
+  assert.equal(
+    report.transitions.pairs.some((item) => item.from === 'alpha' && item.to === 'gamma'),
+    true,
+    'a restart inside the task gap must connect the previous call to the next one',
+  )
+  assert.equal(report.transitions.sources.process >= 1, true, 'report must count process-only pairs')
+  assert.equal(report.transitions.hint.missed, 1, 'a pending hint from before restart must resolve as missed after restart')
+  assert.equal(report.transitions.hint.shown, 2, 'shown counter must stay after restart')
+  // Show a hint at the end of C so D can count it as expired after the gap.
+  now += 10_000
+  assert.ok(processC.nextStep({ tool: 'alpha', isError: false, showHint: true }), 'C must show a hint on alpha')
+  await processC.close()
+
+  // Process D starts after the task gap: pending hint expires, no gamma -> delta pair.
+  now += 6 * 60_000
+  const processD = new UsageLearningStore(file, settings, { now: () => now })
+  await processD.init()
+  report = processD.report()
+  assert.equal(report.transitions.hint.expired, 1, 'a pending hint older than the task gap must expire after restart')
+  assert.equal(report.transitions.hint.shown, 3, 'shown counter must stay across the next restart')
+  processD.nextStep({ tool: 'delta', isError: false, showHint: false })
+  report = processD.report()
+  assert.equal(
+    report.transitions.pairs.some((item) => item.from === 'gamma' && item.to === 'delta'),
+    false,
+    'a restart after the task gap must not glue distant calls',
+  )
+  assert.equal(report.transitions.pairs.some((item) => item.from === 'alpha' && item.to === 'beta'), true, 'old pairs stay after restart')
+  await processD.close()
+
+  // TTL: persisted pairs and hint counters expire after 30 days.
+  now += 31 * 24 * 3600_000
+  const expired = new UsageLearningStore(file, settings, { now: () => now })
+  await expired.init()
+  const expiredReport = expired.report()
+  assert.equal(expiredReport.transitions.totalPairs, 0, 'persisted pairs must expire after the TTL')
+  assert.equal(expiredReport.transitions.hint.shown, 0, 'persisted hint counters must expire after the TTL')
+  assert.equal(expiredReport.transitions.sources.persisted, 0, 'expired pairs must not be counted as persisted')
+
+  // A damaged file is ignored and the server keeps working.
+  const brokenFile = join(dir, 'broken.json')
+  await writeFile(brokenFile, '{not valid json', 'utf8')
+  const broken = new UsageLearningStore(brokenFile, settings, { now: () => now })
+  await broken.init()
+  assert.equal(broken.report().transitions.totalPairs, 0, 'a damaged file must start empty')
+  broken.nextStep({ tool: 'alpha', isError: false, showHint: false })
+  await broken.flush()
+  assert.equal(JSON.parse(await readFile(brokenFile, 'utf8')).version, 1, 'a damaged file must be replaced by valid JSON')
+
+  // 256 KB cap trims the oldest pairs first and keeps the newest.
+  const capFile = join(dir, 'cap.json')
+  const capStore = new UsageLearningStore(capFile, baseSettings({ maxBytes: 4096 }), { now: () => now })
+  await capStore.init()
+  for (let i = 0; i < 100; i += 1) {
+    now += 6 * 60_000
+    capStore.nextStep({ tool: `from_${i}`, isError: false, showHint: false })
+    now += 10_000
+    capStore.nextStep({ tool: `to_${i}`, isError: false, showHint: false })
+  }
+  await capStore.flush()
+  const capSize = Buffer.byteLength(await readFile(capFile, 'utf8'), 'utf8')
+  assert.ok(capSize <= 4096, `pair file must stay under the byte cap, got ${capSize}`)
+  const capReport = capStore.report({ limit: 100 })
+  assert.equal(capReport.transitions.pairs.some((item) => item.from === 'from_99' && item.to === 'to_99'), true, 'the newest pair must stay')
+  assert.equal(capReport.transitions.pairs.some((item) => item.from === 'from_0' && item.to === 'to_0'), false, 'the oldest pair must be trimmed')
+
+  // Off switch: no pairs, no hint counters and no file.
+  const offFile = join(dir, 'off-persist.json')
+  const offStore = new UsageLearningStore(offFile, baseSettings({ enabled: false }), { now: () => now })
+  await offStore.init()
+  assert.equal(offStore.nextStep({ tool: 'alpha', isError: false, showHint: true }), null)
+  assert.equal(offStore.report().transitions.totalPairs, 0)
+  await offStore.flush()
+  assert.equal((await readdir(dir)).includes('off-persist.json'), false, 'disabled store must not write a file')
+  await rm(dir, { recursive: true, force: true })
+  console.log('PASS persistent next-step: restart pairs, hint counters, source, TTL, damaged file, 256 KB cap and off switch')
 }
 
 async function testPinnedRanking(): Promise<void> {
@@ -441,6 +575,8 @@ async function testServerWiring(): Promise<void> {
 
   const home = join('/tmp', `usage-learning-http-${Date.now()}`)
   await mkdir(home, { recursive: true })
+  // R72: a damaged usage file must not stop the server from starting.
+  await writeFile(join(home, 'usage-learning.json'), '{broken json', 'utf8')
   const { createMcpAioApp } = await import('../server.js')
   const { app, stopBackground } = await createMcpAioApp(homeConfig(home), { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
@@ -588,6 +724,8 @@ async function testServerWiring(): Promise<void> {
     assert.ok(withHints.json.transitions.hint.shown >= 1, 'report must count shown hints')
     assert.ok(withHints.json.transitions.hint.followed >= 1, 'report must count followed hints')
     assert.ok(withHints.json.transitions.hint.estimatedStepsSaved >= 1, 'report must estimate saved steps')
+    assert.ok(withHints.json.transitions.sources && typeof withHints.json.transitions.sources.process === 'number', 'report must show process vs persisted pair sources')
+    assert.ok(withHints.json.transitions.pairs.every((item: { source?: string }) => item.source === 'process' || item.source === 'persisted' || item.source === 'mixed'), 'each pair must carry its source')
     assert.equal(withHints.json.failures.total, 6, 'report must count all failed calls')
     assert.equal(withHints.json.failures.withHint, 5, 'report must count failures that got a hint')
     assert.equal(withHints.json.failures.byKind.unknown_tool, 2, 'report must count unknown tool failures')
@@ -609,6 +747,7 @@ async function testServerWiring(): Promise<void> {
     assert.ok(apiBody.topTokenTools.length > 0, 'API report must expose expensive tools')
     assert.ok(apiBody.transitions.pairs.some((item: { from: string; to: string }) => item.from === 'memory_list' && item.to === 'task_list'), 'API must expose transitions')
     assert.ok(apiBody.transitions.hint.estimatedStepsSaved >= 1, 'API must expose estimated saved steps')
+    assert.ok(apiBody.transitions.sources && typeof apiBody.transitions.sources.persisted === 'number', 'API must expose pair sources')
 
     // The atomic write lands shortly after the calls (debounced).
     await new Promise((resolve) => setTimeout(resolve, 250))
@@ -628,6 +767,7 @@ async function main(): Promise<void> {
   await testStore()
   await testFailureLearning()
   await testNextStepHints()
+  await testPersistentNextStep()
   await testPinnedRanking()
   await testServerWiring()
   console.log('ALL USAGE LEARNING TESTS PASSED')

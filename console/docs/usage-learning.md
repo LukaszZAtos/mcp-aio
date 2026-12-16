@@ -1,10 +1,11 @@
-# Local usage learning (R54, R63, R69)
+# Local usage learning (R54, R63, R69, R72)
 
 The console MCP server learns from its own use and reports where tokens are
 wasted. Everything stays local in `AGENT_ENV_HOME`: nothing is sent to an
 external service. R54 counts calls, search outcomes and a ranking bonus; R63 adds
 tool-to-tool transitions and small next-step hints; R69 counts failed calls and
-adds short corrections for unknown names and invalid arguments.
+adds short corrections for unknown names and invalid arguments; R72 keeps pairs,
+boundary state and hint counters across process restarts.
 
 ## Counting
 
@@ -50,14 +51,13 @@ The same store counts transitions `previous tool -> next tool` in one task.
 Nothing is a rule about a concrete tool name or query id: the pairs are learned
 from successful calls only.
 
-**Task boundary.** A pair is two consecutive successful calls in the same
-process, at most 5 minutes apart (default; `AGENT_ENV_USAGE_TASK_GAP_MS`). The
-sequence state is process memory only, so a restart starts a new task. An error
-clears the previous call and breaks the pair. Gateway meta-tools (`tool_search`,
-`tool_describe`, `tool_dispatch`, `code_mode_exec`) are skipped because nested
-dispatch calls are recorded as the real tools. Pair counts live in the same
-`usage-learning.json` (same 30-day TTL, 7-day decay half-life, 256 KB cap, at
-most 400 pair rows).
+**Task boundary.** A pair is two consecutive successful calls at most 5 minutes
+apart (default; `AGENT_ENV_USAGE_TASK_GAP_MS`), also across a process restart
+(R72). An error clears the previous call and breaks the pair. Gateway meta-tools
+(`tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`) are skipped
+because nested dispatch calls are recorded as the real tools. Pair counts live
+in the same `usage-learning.json` (same 30-day TTL, 7-day decay half-life, 256 KB
+cap, at most 400 pair rows).
 
 **When a hint is shown.** For the current tool, candidates are sorted by decayed
 transition weight. A hint is attached only when the leading candidate has at
@@ -83,6 +83,41 @@ shape; the gateway `tool_dispatch` forwards `_meta` from the inner tool. The
 first result had to keep `tools/list` and `tool_search` ranking unchanged. The
 field costs about 16 tokens per hinted result (measured in the proof below); `AGENT_ENV_USAGE_HINTS=0` keeps counters, transitions and the report but
 stops attaching hints.
+
+## Hints across process restarts (R72)
+
+R63 already wrote pair rows to `usage-learning.json`, but the last successful
+call and the pending hint lived only in process memory. R72 writes them to the
+same file too: `lastSuccess`, `pendingHint`, `transitions` and `hintStats` use
+only tool names, timestamps and counters. No argument text and no result is
+stored. The file keeps the 30-day TTL, the 256 KB cap and the
+`AGENT_ENV_USAGE_LEARNING=0` off switch.
+
+**Time window and TTL choice.** Pair rows use the 30-day TTL, and the window
+between two consecutive calls stays at 5 minutes (`AGENT_ENV_USAGE_TASK_GAP_MS`)
+in the same process and across a restart. A pair is recorded after every
+successful call (debounced atomic write; `close()` flushes), also when the two
+calls are separated by a restart inside 5 minutes. A gap over 5 minutes starts a
+new task, so distant tasks are never glued together. An error breaks the pair and
+does not add a pair observation.
+
+**Hint counters across restart.** `shown`, `followed`, `missed`, `expired` and
+`estimatedStepsSaved` (derived from `followed`) are persisted in `hintStats`. A
+hint shown before a restart is resolved by a call after the restart: followed,
+missed or expired. Thresholds do not change: at least 5 observations within the
+TTL, 1.5x decayed lead over the next candidate, and at most 2 tool names. Pairs
+loaded from the file use the same hint rule as new pairs.
+
+**Report source counts.** `transitions` has `sources` with `process`,
+`persisted`, `mixed`, `processObservations` and `persistedObservations` counts.
+Every pair row also has `source: "process" | "persisted" | "mixed"`,
+`processCount` and `persistedCount`. Observations loaded from the file are
+persisted; observations added in this process are process. A pair with both is
+mixed. A new process reads everything from the file, so all old rows show as
+persisted until it adds a new observation.
+
+**Byte cap order.** When the 256 KB cap is reached, the store drops the oldest
+pairs first and keeps the newest pairs.
 
 ## Learning from failed calls (R69)
 
@@ -211,6 +246,24 @@ the hard set and the scale benchmark match the R63 proof values with no drop.
 Details are in
 [proof-agent-ux/failure-learning.md](proof-agent-ux/failure-learning.md) and
 `proof-agent-ux/failure-learning.json`.
+
+## R72 next-step restart proof
+
+The R72 simulation (`scripts/next-step-restart-sim.mts`) runs 200 evaluation
+tasks in 4 processes (50 tasks per process; a new store per process on the same
+`usage-learning.json`) and 72 warmup tasks in 4 processes. Wrong next steps fall
+from 286 to 9 (-277, 96.9%). Wrong-step tokens fall from 136708 to 4302; hint
+overhead is 10517 tokens; total task tokens fall from 304908 to 183019, a net
+saving of 121889 tokens (40.0%). Hints: 644 shown, 569 followed (helpful), 0
+misleading and 0 missed; misleading share 0.0%, below the 10% rule. The final
+process report has 48 pairs: source process 0, persisted 1, mixed 47; the fresh
+process after all restarts reads all 48 pairs as persisted and keeps the hint
+counters (shown 644, followed 569, expired 75, estimatedStepsSaved 569).
+Control1-control10, hard and scale match the current committed proof values
+(control.json, hard.json, scale.json) with no drop.
+Details are in
+[proof-agent-ux/next-step-restart.md](proof-agent-ux/next-step-restart.md) and
+`proof-agent-ux/next-step-restart.json`.
 
 ## Console route
 

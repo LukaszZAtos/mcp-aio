@@ -58,6 +58,21 @@ export interface TransitionEntry {
   count: number
   weight: number
   updatedAt: string
+  /** R72: observations added in this process (not loaded from the file). */
+  processCount: number
+  /** R72: observations loaded from the file at startup. */
+  persistedCount: number
+}
+
+export interface TaskBoundaryState {
+  tool: string
+  ts: number
+}
+
+export interface PendingHintState {
+  from: string
+  tools: string[]
+  ts: number
 }
 
 export interface HintStatsEntry {
@@ -161,6 +176,9 @@ export interface UsageLearningState {
   recentQueries: RecentQueryEntry[]
   transitions: Record<string, TransitionEntry>
   hintStats: HintStatsEntry
+  /** R72: last successful call and pending hint survive a process restart. */
+  lastSuccess: TaskBoundaryState | null
+  pendingHint: PendingHintState | null
   callsTotal: number
   queriesTotal: number
   /** R69: all failed calls ever (never pruned); the per-pair rows follow the TTL. */
@@ -223,7 +241,24 @@ export interface UsageLearningReport {
   }
   transitions: {
     totalPairs: number
-    pairs: Array<{ from: string; to: string; count: number; weight: number; share: number; lastSeen: string }>
+    sources: {
+      process: number
+      persisted: number
+      mixed: number
+      processObservations: number
+      persistedObservations: number
+    }
+    pairs: Array<{
+      from: string
+      to: string
+      count: number
+      weight: number
+      share: number
+      lastSeen: string
+      source: 'process' | 'persisted' | 'mixed'
+      processCount: number
+      persistedCount: number
+    }>
     hint: {
       enabled: boolean
       minObservations: number
@@ -280,6 +315,8 @@ function emptyState(settings: UsageLearningSettings, now: number): UsageLearning
     recentQueries: [],
     transitions: {},
     hintStats: { shown: 0, followed: 0, missed: 0, expired: 0, updatedAt: new Date(now).toISOString() },
+    lastSuccess: null,
+    pendingHint: null,
     callsTotal: 0,
     queriesTotal: 0,
     failureTotal: 0,
@@ -321,9 +358,6 @@ export class UsageLearningStore {
   private closed = false
   private loaded = false
   private readonly nowFn: () => number
-  /** Task boundary state: in memory only, so a new process starts a new task. */
-  private lastSuccess: { tool: string; ts: number } | null = null
-  private pendingHint: { from: string; tools: string[]; ts: number } | null = null
 
   constructor(
     readonly filePath: string,
@@ -468,15 +502,37 @@ export class UsageLearningStore {
         if (isRecord(parsed.transitions)) {
           for (const [key, value] of Object.entries(parsed.transitions)) {
             if (!isRecord(value) || typeof value.from !== 'string' || typeof value.to !== 'string') continue
+            const count = Number(value.count) || 0
             transitions[key] = {
               from: value.from,
               to: value.to,
-              count: Number(value.count) || 0,
+              count,
               weight: Number(value.weight) || 0,
               updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : this.iso(this.now()),
+              // R72: everything loaded from the file is persisted history; new
+              // observations in this process are counted separately.
+              processCount: 0,
+              persistedCount: count,
             }
           }
         }
+        const rawLast = isRecord(parsed.lastSuccess) ? parsed.lastSuccess : null
+        const lastSuccess: TaskBoundaryState | null =
+          rawLast && typeof rawLast.tool === 'string' && Number.isFinite(Number(rawLast.ts))
+            ? { tool: rawLast.tool, ts: Number(rawLast.ts) }
+            : null
+        const rawPending = isRecord(parsed.pendingHint) ? parsed.pendingHint : null
+        const pendingHint: PendingHintState | null =
+          rawPending &&
+          typeof rawPending.from === 'string' &&
+          Array.isArray(rawPending.tools) &&
+          Number.isFinite(Number(rawPending.ts))
+            ? {
+                from: rawPending.from,
+                tools: rawPending.tools.filter((name): name is string => typeof name === 'string').slice(0, 2),
+                ts: Number(rawPending.ts),
+              }
+            : null
         const rawHints = isRecord(parsed.hintStats) ? parsed.hintStats : {}
         const hintStats: HintStatsEntry = {
           shown: Number(rawHints.shown) || 0,
@@ -531,6 +587,8 @@ export class UsageLearningStore {
           recentQueries,
           transitions,
           hintStats,
+          lastSuccess,
+          pendingHint,
           callsTotal: Number(parsed.callsTotal) || 0,
           queriesTotal: Number(parsed.queriesTotal) || 0,
           failureTotal: Number(parsed.failureTotal) || 0,
@@ -680,11 +738,12 @@ export class UsageLearningStore {
     const tool = String(input.tool ?? '').trim()
     if (!tool || USAGE_META_TOOLS.has(tool)) return null
     const now = input.now ?? this.now()
+    const pendingBeforePrune = this.state.pendingHint
     this.pruneExpired(now)
-    let changed = false
-    const pending = this.pendingHint
+    let changed = Boolean(pendingBeforePrune && !this.state.pendingHint)
+    const pending = this.state.pendingHint
     if (pending) {
-      this.pendingHint = null
+      this.state.pendingHint = null
       if (now - pending.ts > this.taskGapMs) {
         this.state.hintStats.expired += 1
       } else if (!input.isError && pending.tools.includes(tool)) {
@@ -696,23 +755,27 @@ export class UsageLearningStore {
       changed = true
     }
     if (input.isError) {
-      this.lastSuccess = null
+      if (this.state.lastSuccess) changed = true
+      this.state.lastSuccess = null
       if (changed) {
         this.enforceLimits()
         this.touch()
       }
       return null
     }
-    // Build the hint from earlier pairs only, then add the new pair.
+    // Build the hint from earlier pairs only, then add the new pair. Pairs and
+    // the last successful call are persisted, so a restart within taskGapMs
+    // still connects the previous call to this one.
     const hint = this.hintsEnabled && input.showHint !== false ? this.buildHint(tool, now) : null
-    const previous = this.lastSuccess
+    const previous = this.state.lastSuccess
     if (previous && now - previous.ts >= 0 && now - previous.ts <= this.taskGapMs) {
       this.bumpTransition(previous.tool, tool, now)
       changed = true
     }
-    this.lastSuccess = { tool, ts: now }
+    this.state.lastSuccess = { tool, ts: now }
+    changed = true
     if (hint) {
-      this.pendingHint = { from: tool, tools: hint.next_likely.map((item) => item.tool), ts: now }
+      this.state.pendingHint = { from: tool, tools: hint.next_likely.map((item) => item.tool), ts: now }
       this.state.hintStats.shown += 1
       this.state.hintStats.updatedAt = this.iso(now)
       changed = true
@@ -749,11 +812,20 @@ export class UsageLearningStore {
     const existing = this.state.transitions[key]
     if (existing) {
       existing.count += 1
+      existing.processCount += 1
       existing.weight = Math.min(1000, this.decay(existing.weight, existing.updatedAt, now) + 1)
       existing.updatedAt = this.iso(now)
       return
     }
-    this.state.transitions[key] = { from, to, count: 1, weight: 1, updatedAt: this.iso(now) }
+    this.state.transitions[key] = {
+      from,
+      to,
+      count: 1,
+      weight: 1,
+      updatedAt: this.iso(now),
+      processCount: 1,
+      persistedCount: 0,
+    }
   }
 
   private resolvePendingWithTool(tool: string, now: number): void {
@@ -856,10 +928,13 @@ export class UsageLearningStore {
     for (const [key, entry] of Object.entries(this.state.failurePairs)) {
       if (!fresh(entry.lastSeen)) delete this.state.failurePairs[key]
     }
-    if (this.pendingHint && now - this.pendingHint.ts > this.taskGapMs) {
+    if (this.state.lastSuccess && now - this.state.lastSuccess.ts > this.taskGapMs) {
+      this.state.lastSuccess = null
+    }
+    if (this.state.pendingHint && now - this.state.pendingHint.ts > this.taskGapMs) {
       this.state.hintStats.expired += 1
       this.state.hintStats.updatedAt = this.iso(now)
-      this.pendingHint = null
+      this.state.pendingHint = null
     }
   }
 
@@ -1098,6 +1173,8 @@ export class UsageLearningStore {
         count: entry.count,
         weight: this.decay(entry.weight, entry.updatedAt, now),
         lastSeen: entry.updatedAt,
+        processCount: entry.processCount,
+        persistedCount: entry.persistedCount,
       }))
       .filter((entry) => entry.weight > 0)
     const totalByFrom = new Map<string, number>()
@@ -1112,11 +1189,26 @@ export class UsageLearningStore {
         weight: Math.round(row.weight * 1000) / 1000,
         share: Math.round((row.weight / (totalByFrom.get(row.from) ?? row.weight)) * 10000) / 10000,
         lastSeen: row.lastSeen,
+        source: (row.processCount > 0 && row.persistedCount > 0
+          ? 'mixed'
+          : row.persistedCount > 0
+            ? 'persisted'
+            : 'process') as 'process' | 'persisted' | 'mixed',
+        processCount: row.processCount,
+        persistedCount: row.persistedCount,
       }))
+    const sources = {
+      process: rows.filter((row) => row.processCount > 0 && row.persistedCount === 0).length,
+      persisted: rows.filter((row) => row.persistedCount > 0 && row.processCount === 0).length,
+      mixed: rows.filter((row) => row.processCount > 0 && row.persistedCount > 0).length,
+      processObservations: rows.reduce((sum, row) => sum + row.processCount, 0),
+      persistedObservations: rows.reduce((sum, row) => sum + row.persistedCount, 0),
+    }
     const hs = this.state.hintStats
     const resolved = hs.followed + hs.missed
     return {
       totalPairs: Object.keys(this.state.transitions).length,
+      sources,
       pairs,
       hint: {
         enabled: this.hintsEnabled,
@@ -1172,7 +1264,10 @@ export class UsageLearningStore {
       if (this.state.zeroQueries.length > 0) this.state.zeroQueries = this.state.zeroQueries.slice(-Math.floor(this.state.zeroQueries.length / 2))
       if (this.state.recentQueries.length > 0) this.state.recentQueries = this.state.recentQueries.slice(-Math.floor(this.state.recentQueries.length / 2))
       if (this.state.pending.length > 0) this.state.pending = this.state.pending.slice(-Math.floor(this.state.pending.length / 2))
-      const transitionEntries = Object.entries(this.state.transitions).sort((a, b) => b[1].weight - a[1].weight)
+      // R72: the byte cap drops the oldest pairs first and keeps the newest.
+      const transitionEntries = Object.entries(this.state.transitions).sort((a, b) =>
+        b[1].updatedAt.localeCompare(a[1].updatedAt),
+      )
       if (transitionEntries.length > 0) {
         this.state.transitions = Object.fromEntries(transitionEntries.slice(0, Math.floor(transitionEntries.length / 2)))
       }

@@ -1,0 +1,792 @@
+{
+  "generatedAt": "2026-12-16T22:52:07.168Z",
+  "definition": {
+    "evaluationTasks": 200,
+    "processes": 4,
+    "tasksPerProcess": 50,
+    "warmupTasks": 72,
+    "warmupProcesses": 4,
+    "warmupTasksPerProcess": 18,
+    "restartsBetweenTasks": true,
+    "taskGapMs": 300000,
+    "pairTtlMs": 2592000000,
+    "minObservations": 5,
+    "leadRatio": 1.5,
+    "maxHintTools": 2,
+    "guessCorrectRateWhenNoHint": 0.5,
+    "tokenModel": {
+      "successStepTokens": 120,
+      "wrongStepTokens": 478,
+      "avgQueryTokens": 361,
+      "hintTokens": "measured per hint with the same estimator"
+    }
+  },
+  "comparison": {
+    "queries": 200,
+    "successfulSteps": 800,
+    "wrongSteps": {
+      "before": 286,
+      "after": 9,
+      "removed": 277
+    },
+    "wrongTokens": {
+      "before": 136708,
+      "after": 4302
+    },
+    "hintTokens": 10517,
+    "totalTokens": {
+      "before": 304908,
+      "after": 183019,
+      "saved": 121889,
+      "savedPct": 0.3998
+    },
+    "hints": {
+      "shown": 644,
+      "followed": 569,
+      "misleading": 0,
+      "helpfulRate": 1,
+      "misleadingRate": 0,
+      "thresholdOk": true
+    },
+    "chunks": [
+      {
+        "chunk": 1,
+        "tasks": 20,
+        "baselineWrong": 24,
+        "hintedWrong": 6,
+        "removed": 18,
+        "hintShown": 46,
+        "hintFollowed": 38,
+        "hintTokens": 751,
+        "tokensSaved": 7853
+      },
+      {
+        "chunk": 2,
+        "tasks": 20,
+        "baselineWrong": 28,
+        "hintedWrong": 1,
+        "removed": 27,
+        "hintShown": 61,
+        "hintFollowed": 54,
+        "hintTokens": 996,
+        "tokensSaved": 11910
+      },
+      {
+        "chunk": 3,
+        "tasks": 20,
+        "baselineWrong": 27,
+        "hintedWrong": 2,
+        "removed": 25,
+        "hintShown": 65,
+        "hintFollowed": 58,
+        "hintTokens": 1061,
+        "tokensSaved": 10889
+      },
+      {
+        "chunk": 4,
+        "tasks": 20,
+        "baselineWrong": 28,
+        "hintedWrong": 0,
+        "removed": 28,
+        "hintShown": 67,
+        "hintFollowed": 59,
+        "hintTokens": 1094,
+        "tokensSaved": 12290
+      },
+      {
+        "chunk": 5,
+        "tasks": 20,
+        "baselineWrong": 28,
+        "hintedWrong": 0,
+        "removed": 28,
+        "hintShown": 68,
+        "hintFollowed": 60,
+        "hintTokens": 1110,
+        "tokensSaved": 12274
+      },
+      {
+        "chunk": 6,
+        "tasks": 20,
+        "baselineWrong": 36,
+        "hintedWrong": 0,
+        "removed": 36,
+        "hintShown": 67,
+        "hintFollowed": 60,
+        "hintTokens": 1094,
+        "tokensSaved": 16114
+      },
+      {
+        "chunk": 7,
+        "tasks": 20,
+        "baselineWrong": 24,
+        "hintedWrong": 0,
+        "removed": 24,
+        "hintShown": 67,
+        "hintFollowed": 60,
+        "hintTokens": 1094,
+        "tokensSaved": 10378
+      },
+      {
+        "chunk": 8,
+        "tasks": 20,
+        "baselineWrong": 27,
+        "hintedWrong": 0,
+        "removed": 27,
+        "hintShown": 68,
+        "hintFollowed": 60,
+        "hintTokens": 1110,
+        "tokensSaved": 11796
+      },
+      {
+        "chunk": 9,
+        "tasks": 20,
+        "baselineWrong": 35,
+        "hintedWrong": 0,
+        "removed": 35,
+        "hintShown": 68,
+        "hintFollowed": 60,
+        "hintTokens": 1110,
+        "tokensSaved": 15620
+      },
+      {
+        "chunk": 10,
+        "tasks": 20,
+        "baselineWrong": 29,
+        "hintedWrong": 0,
+        "removed": 29,
+        "hintShown": 67,
+        "hintFollowed": 60,
+        "hintTokens": 1094,
+        "tokensSaved": 12768
+      }
+    ]
+  },
+  "report": {
+    "finalProcess": {
+      "generatedAt": "2026-12-17T21:05:40.000Z",
+      "enabled": true,
+      "rankingEnabled": true,
+      "file": "/tmp/next-step-restart-sim-Rh587n/hinted.json",
+      "config": {
+        "rankingWeight": 4,
+        "decayHalfLifeMs": 604800000,
+        "ttlMs": 2592000000,
+        "maxBytes": 262144,
+        "pinLimit": 5
+      },
+      "totals": {
+        "toolsUsed": 0,
+        "calls": 0,
+        "queries": 0,
+        "zeroResultQueries": 0,
+        "top1": 0,
+        "top3": 0,
+        "later": 0,
+        "none": 0
+      },
+      "topTokenTools": [],
+      "usage": [],
+      "zeroHitQueries": [],
+      "neverUsedTools": [],
+      "queryClasses": [],
+      "recentQueries": [],
+      "ranking": {
+        "pinned": [],
+        "weight": 4,
+        "decayHalfLifeMs": 604800000
+      },
+      "transitions": {
+        "totalPairs": 48,
+        "sources": {
+          "process": 0,
+          "persisted": 1,
+          "mixed": 47,
+          "processObservations": 150,
+          "persistedObservations": 658
+        },
+        "pairs": [
+          {
+            "from": "orchestrator_status",
+            "to": "orchestrator_sync",
+            "count": 32,
+            "weight": 29.992,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:07:00.000Z",
+            "source": "mixed",
+            "processCount": 6,
+            "persistedCount": 26
+          },
+          {
+            "from": "workflow_run",
+            "to": "workflow_runs",
+            "count": 18,
+            "weight": 16.84,
+            "share": 1,
+            "lastSeen": "2026-12-17T21:05:40.000Z",
+            "source": "mixed",
+            "processCount": 4,
+            "persistedCount": 14
+          },
+          {
+            "from": "workflow_list",
+            "to": "workflow_run",
+            "count": 18,
+            "weight": 16.84,
+            "share": 1,
+            "lastSeen": "2026-12-17T21:05:20.000Z",
+            "source": "mixed",
+            "processCount": 4,
+            "persistedCount": 14
+          },
+          {
+            "from": "workflow_save",
+            "to": "workflow_list",
+            "count": 18,
+            "weight": 16.839,
+            "share": 1,
+            "lastSeen": "2026-12-17T21:05:00.000Z",
+            "source": "mixed",
+            "processCount": 4,
+            "persistedCount": 14
+          },
+          {
+            "from": "sandbox_info",
+            "to": "sandbox_exec",
+            "count": 18,
+            "weight": 16.832,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:58:20.000Z",
+            "source": "mixed",
+            "processCount": 4,
+            "persistedCount": 14
+          },
+          {
+            "from": "sandbox_list",
+            "to": "sandbox_info",
+            "count": 18,
+            "weight": 16.831,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:58:00.000Z",
+            "source": "mixed",
+            "processCount": 4,
+            "persistedCount": 14
+          },
+          {
+            "from": "sandbox_create",
+            "to": "sandbox_list",
+            "count": 18,
+            "weight": 16.831,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:57:40.000Z",
+            "source": "mixed",
+            "processCount": 4,
+            "persistedCount": 14
+          },
+          {
+            "from": "source_remove",
+            "to": "source_list",
+            "count": 18,
+            "weight": 16.823,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:51:00.000Z",
+            "source": "mixed",
+            "processCount": 3,
+            "persistedCount": 15
+          },
+          {
+            "from": "source_list",
+            "to": "source_remove",
+            "count": 18,
+            "weight": 16.823,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:50:40.000Z",
+            "source": "mixed",
+            "processCount": 3,
+            "persistedCount": 15
+          },
+          {
+            "from": "source_add",
+            "to": "source_list",
+            "count": 18,
+            "weight": 16.822,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:50:20.000Z",
+            "source": "mixed",
+            "processCount": 3,
+            "persistedCount": 15
+          }
+        ],
+        "hint": {
+          "enabled": true,
+          "minObservations": 5,
+          "leadRatio": 1.5,
+          "maxGapMs": 300000,
+          "shown": 644,
+          "followed": 569,
+          "missed": 0,
+          "expired": 75,
+          "followedRate": 1,
+          "estimatedStepsSaved": 569
+        }
+      },
+      "failures": {
+        "total": 0,
+        "inTtl": 0,
+        "withHint": 0,
+        "withHintTotal": 0,
+        "byKind": {
+          "unknown_tool": 0,
+          "invalid_arguments": 0,
+          "missing_field": 0,
+          "wrong_type": 0
+        },
+        "byTool": [],
+        "pairs": [],
+        "example": null
+      }
+    },
+    "afterRestart": {
+      "generatedAt": "2026-12-17T21:05:40.000Z",
+      "enabled": true,
+      "rankingEnabled": true,
+      "file": "/tmp/next-step-restart-sim-Rh587n/hinted.json",
+      "config": {
+        "rankingWeight": 4,
+        "decayHalfLifeMs": 604800000,
+        "ttlMs": 2592000000,
+        "maxBytes": 262144,
+        "pinLimit": 5
+      },
+      "totals": {
+        "toolsUsed": 0,
+        "calls": 0,
+        "queries": 0,
+        "zeroResultQueries": 0,
+        "top1": 0,
+        "top3": 0,
+        "later": 0,
+        "none": 0
+      },
+      "topTokenTools": [],
+      "usage": [],
+      "zeroHitQueries": [],
+      "neverUsedTools": [],
+      "queryClasses": [],
+      "recentQueries": [],
+      "ranking": {
+        "pinned": [],
+        "weight": 4,
+        "decayHalfLifeMs": 604800000
+      },
+      "transitions": {
+        "totalPairs": 48,
+        "sources": {
+          "process": 0,
+          "persisted": 48,
+          "mixed": 0,
+          "processObservations": 0,
+          "persistedObservations": 808
+        },
+        "pairs": [
+          {
+            "from": "orchestrator_status",
+            "to": "orchestrator_sync",
+            "count": 32,
+            "weight": 29.992,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:07:00.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 32
+          },
+          {
+            "from": "workflow_run",
+            "to": "workflow_runs",
+            "count": 18,
+            "weight": 16.84,
+            "share": 1,
+            "lastSeen": "2026-12-17T21:05:40.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 18
+          },
+          {
+            "from": "workflow_list",
+            "to": "workflow_run",
+            "count": 18,
+            "weight": 16.84,
+            "share": 1,
+            "lastSeen": "2026-12-17T21:05:20.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 18
+          },
+          {
+            "from": "workflow_save",
+            "to": "workflow_list",
+            "count": 18,
+            "weight": 16.839,
+            "share": 1,
+            "lastSeen": "2026-12-17T21:05:00.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 18
+          },
+          {
+            "from": "sandbox_info",
+            "to": "sandbox_exec",
+            "count": 18,
+            "weight": 16.832,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:58:20.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 18
+          },
+          {
+            "from": "sandbox_list",
+            "to": "sandbox_info",
+            "count": 18,
+            "weight": 16.831,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:58:00.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 18
+          },
+          {
+            "from": "sandbox_create",
+            "to": "sandbox_list",
+            "count": 18,
+            "weight": 16.831,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:57:40.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 18
+          },
+          {
+            "from": "source_remove",
+            "to": "source_list",
+            "count": 18,
+            "weight": 16.823,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:51:00.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 18
+          },
+          {
+            "from": "source_list",
+            "to": "source_remove",
+            "count": 18,
+            "weight": 16.823,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:50:40.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 18
+          },
+          {
+            "from": "source_add",
+            "to": "source_list",
+            "count": 18,
+            "weight": 16.822,
+            "share": 1,
+            "lastSeen": "2026-12-17T20:50:20.000Z",
+            "source": "persisted",
+            "processCount": 0,
+            "persistedCount": 18
+          }
+        ],
+        "hint": {
+          "enabled": true,
+          "minObservations": 5,
+          "leadRatio": 1.5,
+          "maxGapMs": 300000,
+          "shown": 644,
+          "followed": 569,
+          "missed": 0,
+          "expired": 75,
+          "followedRate": 1,
+          "estimatedStepsSaved": 569
+        }
+      },
+      "failures": {
+        "total": 0,
+        "inTtl": 0,
+        "withHint": 0,
+        "withHintTotal": 0,
+        "byKind": {
+          "unknown_tool": 0,
+          "invalid_arguments": 0,
+          "missing_field": 0,
+          "wrong_type": 0
+        },
+        "byTool": [],
+        "pairs": [],
+        "example": null
+      }
+    },
+    "fileBytes": 9462,
+    "maxBytes": 262144
+  },
+  "controlSets": [
+    {
+      "id": "control1",
+      "role": "tuning",
+      "before": {
+        "total": 80,
+        "top1": 0.95,
+        "top3": 0.9875,
+        "mrr": 0.9671
+      },
+      "after": {
+        "total": 80,
+        "top1": 0.95,
+        "top3": 0.9875,
+        "mrr": 0.9671
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    },
+    {
+      "id": "control2",
+      "role": "tuning",
+      "before": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 1,
+        "mrr": 0.9528
+      },
+      "after": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 1,
+        "mrr": 0.9528
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    },
+    {
+      "id": "control3",
+      "role": "tuning",
+      "before": {
+        "total": 40,
+        "top1": 0.975,
+        "top3": 1,
+        "mrr": 0.9833
+      },
+      "after": {
+        "total": 40,
+        "top1": 0.975,
+        "top3": 1,
+        "mrr": 0.9833
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    },
+    {
+      "id": "control4",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    },
+    {
+      "id": "control5",
+      "role": "measurement",
+      "before": {
+        "total": 63,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 63,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    },
+    {
+      "id": "control6",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    },
+    {
+      "id": "control7",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    },
+    {
+      "id": "control8",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    },
+    {
+      "id": "control9",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    },
+    {
+      "id": "control10",
+      "role": "measurement",
+      "before": {
+        "total": 70,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 70,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesCurrent": true
+    }
+  ],
+  "hard": {
+    "before": {
+      "total": 66,
+      "top1": 0.9394,
+      "top3": 1,
+      "mrr": 0.9646
+    },
+    "after": {
+      "total": 66,
+      "top1": 0.9394,
+      "top3": 1,
+      "mrr": 0.9646
+    },
+    "dropped": false,
+    "matchesCurrent": true
+  },
+  "scale": {
+    "rows": [
+      {
+        "multiplier": 1,
+        "tools": 377,
+        "before": {
+          "total": 60,
+          "top1": 0.85,
+          "top3": 0.95,
+          "mrr": 0.8917
+        },
+        "after": {
+          "total": 60,
+          "top1": 0.85,
+          "top3": 0.95,
+          "mrr": 0.8917
+        },
+        "dropped": false,
+        "matchesCurrent": true
+      },
+      {
+        "multiplier": 3,
+        "tools": 1131,
+        "before": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9333,
+          "mrr": 0.9019
+        },
+        "after": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9333,
+          "mrr": 0.9019
+        },
+        "dropped": false,
+        "matchesCurrent": true
+      },
+      {
+        "multiplier": 5,
+        "tools": 1885,
+        "before": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9333,
+          "mrr": 0.9028
+        },
+        "after": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9333,
+          "mrr": 0.9028
+        },
+        "dropped": false,
+        "matchesCurrent": true
+      }
+    ],
+    "dropped": false
+  },
+  "noDropOnExisting": true
+}
