@@ -3,6 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
+import { ACCURACY_FACTS } from '../../accuracy-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -539,6 +540,34 @@ export const lazyDe: LazyCopy = {
       alt: (themeName: string, routeDescription: string, version: string, lang: string) => `Screenshot der MCP-AIO-Konsole im Theme ${themeName}: ${routeDescription}. Version ${version}, Sprache der Aufnahme ${lang}.`,
     },
 },
+  accuracy: {
+    eyebrow: 'Werkzeugsuche · frische Sätze',
+    title: 'Suche, die bei frischen Fragen besser wird',
+    sub: `Trefferquote beim ersten Ergebnis von tool_search auf vier neuen, eingefrorenen Fragensätzen: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Jeder Punkt ist der erste Lauf auf seinem Satz, vor Korrekturen für diesen Satz.`,
+    latestLabel: 'Neuester Satz · control7',
+    latestNote: (hits: string, total: string) => `${hits} von ${total} Abfragen fanden das erwartete Werkzeug an erster Stelle.`,
+    gainLabel: 'Zuwachs von control4 bis control7',
+    gainNote: 'absoluter Anstieg der Trefferquote beim ersten Ergebnis',
+    chartTitle: 'Trefferquote beim ersten Ergebnis in vier frischen Sätzen',
+    axisLabel: 'Trefferquote beim ersten Ergebnis',
+    queriesLabel: (count: string) => `${count} Abfragen`,
+    noToolLabel: (count: string) => `${count} ohne Werkzeug`,
+    tableCaption: 'Erster Lauf jedes der vier eingefrorenen Messsätze: Anzahl der Abfragen, Fragenstil, Datum und Trefferquote beim ersten Ergebnis von tool_search.',
+    columns: { set: 'Satz', style: 'Fragenstil', queries: 'Abfragen', date: 'Datum', accuracy: 'Erstes Ergebnis' },
+    styles: {
+      control4: 'Fragen neuer Nutzer',
+      control5: 'Workflow-Tickets',
+      control6: 'Gespräch im Chat',
+      control7: 'Suchleisten-Fragmente',
+    },
+    notesTitle: 'Was das Diagramm zählt – und was nicht',
+    notes: [
+      'Nur erste Läufe werden gezeigt: Jeder Satz wurde vor dem ersten Lauf eingefroren und einmal vor Korrekturen für diesen Satz gemessen. Spätere Läufe älterer Sätze nach Korrekturen sind Regressionstests, kein Beleg für neue Nutzer, und werden hier deshalb nicht gezeigt.',
+      `Jeder Satz deckt ${fmt(ACCURACY_FACTS.languages)} Sprachen ab (EN, DE, ES, FR, UK, PL) und enthält Tippfehler oder fehlende diakritische Zeichen; ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} Anfragen pro Satz ohne passendes Werkzeug (no-tool).`,
+      'Die vier Sätze nutzen verschiedene Fragenstile: Fragen neuer Nutzer, Workflow-Tickets, Gespräche im Chat und Fragmente aus der Suchleiste.',
+      `Die Tuning-Sätze control1–control3 sind getrennt und zählen nicht mit. Das ist eine Messung an vier festen Sätzen (${fmt(ACCURACY_FACTS.totalQueries)} Abfragen), keine Garantie für jede Anfrage.`,
+    ],
+  },
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Der Server, der in Ihrem Client zeichnet',

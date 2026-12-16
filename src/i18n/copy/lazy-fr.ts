@@ -3,6 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
+import { ACCURACY_FACTS } from '../../accuracy-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -541,6 +542,34 @@ export const lazyFr: LazyCopy = {
       alt: (themeName: string, routeDescription: string, version: string, lang: string) => `Capture de la console MCP-AIO avec le thème ${themeName} : ${routeDescription}. Version ${version}, langue de capture ${lang}.`,
     },
 },
+  accuracy: {
+    eyebrow: 'Recherche d’outils · nouveaux ensembles',
+    title: 'Une recherche qui s’améliore sur de nouvelles questions',
+    sub: `Taux de réussite au premier résultat de tool_search sur quatre nouveaux ensembles figés : ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Chaque point est le premier passage sur son ensemble, avant toute correction pour cet ensemble.`,
+    latestLabel: 'Dernier ensemble · control7',
+    latestNote: (hits: string, total: string) => `${hits} requêtes sur ${total} ont renvoyé l’outil attendu en premier.`,
+    gainLabel: 'Progression de control4 à control7',
+    gainNote: 'hausse absolue du taux de réussite au premier résultat',
+    chartTitle: 'Réussite au premier résultat sur quatre nouveaux ensembles',
+    axisLabel: 'réussite au premier résultat',
+    queriesLabel: (count: string) => `${count} requêtes`,
+    noToolLabel: (count: string) => `${count} sans outil`,
+    tableCaption: 'Premier passage sur chacun des quatre ensembles de mesure figés : nombre de requêtes, style de requête, date et taux de réussite au premier résultat de tool_search.',
+    columns: { set: 'Ensemble', style: 'Style de requête', queries: 'Requêtes', date: 'Date', accuracy: 'Premier résultat' },
+    styles: {
+      control4: 'questions d’un nouvel utilisateur',
+      control5: 'tickets de flux de travail',
+      control6: 'conversation de chat',
+      control7: 'fragments de barre de recherche',
+    },
+    notesTitle: 'Ce que le graphique mesure, et ce qu’il ne mesure pas',
+    notes: [
+      'Seuls les premiers passages sont affichés : chaque ensemble a été figé avant son premier passage et mesuré une fois avant les corrections pour cet ensemble. Les passages ultérieurs des anciens ensembles après corrections sont des tests de régression, pas une preuve sur de nouveaux utilisateurs ; ils ne figurent donc pas ici.',
+      `Chaque ensemble couvre ${fmt(ACCURACY_FACTS.languages)} langues (EN, DE, ES, FR, UK, PL) et contient des fautes de frappe ou des accents manquants ; ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} demandes par ensemble n’ont aucun outil correspondant (no-tool).`,
+      'Les quatre ensembles utilisent des styles différents : questions d’un nouvel utilisateur, tickets de flux de travail, conversation de chat et fragments de barre de recherche.',
+      `Les ensembles de réglage control1–control3 sont séparés et exclus. Ce sont des mesures sur quatre ensembles fixes (${fmt(ACCURACY_FACTS.totalQueries)} requêtes), pas une garantie pour chaque requête.`,
+    ],
+  },
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Le serveur qui dessine dans votre client',

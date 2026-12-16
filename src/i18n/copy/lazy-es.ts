@@ -3,6 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
+import { ACCURACY_FACTS } from '../../accuracy-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -544,6 +545,34 @@ export const lazyEs: LazyCopy = {
       alt: (themeName: string, routeDescription: string, version: string, lang: string) => `Captura de la consola MCP-AIO con el tema ${themeName}: ${routeDescription}. Versión ${version}, idioma de captura ${lang}.`,
     },
 },
+  accuracy: {
+    eyebrow: 'Búsqueda de herramientas · conjuntos nuevos',
+    title: 'Una búsqueda que mejora con preguntas nuevas',
+    sub: `Acierto del primer resultado de tool_search en cuatro conjuntos nuevos y congelados: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Cada punto es la primera ejecución de su conjunto, antes de corregir nada para ese conjunto.`,
+    latestLabel: 'Último conjunto · control7',
+    latestNote: (hits: string, total: string) => `${hits} de ${total} consultas devolvieron primero la herramienta esperada.`,
+    gainLabel: 'Aumento de control4 a control7',
+    gainNote: 'subida absoluta del acierto del primer resultado',
+    chartTitle: 'Acierto del primer resultado en cuatro conjuntos nuevos',
+    axisLabel: 'acierto del primer resultado',
+    queriesLabel: (count: string) => `${count} consultas`,
+    noToolLabel: (count: string) => `${count} sin herramienta`,
+    tableCaption: 'Primera ejecución de cada uno de los cuatro conjuntos de medición congelados: número de consultas, estilo de consulta, fecha y acierto del primer resultado de tool_search.',
+    columns: { set: 'Conjunto', style: 'Estilo de consulta', queries: 'Consultas', date: 'Fecha', accuracy: 'Primer resultado' },
+    styles: {
+      control4: 'preguntas de usuario nuevo',
+      control5: 'tickets de flujo de trabajo',
+      control6: 'conversación de chat',
+      control7: 'fragmentos de barra de búsqueda',
+    },
+    notesTitle: 'Qué mide el gráfico y qué no',
+    notes: [
+      'Solo se muestran las primeras ejecuciones: cada conjunto se congeló antes de su primera ejecución y se midió una vez antes de corregir nada para ese conjunto. Las ejecuciones posteriores de conjuntos antiguos tras las correcciones son pruebas de regresión, no evidencia con usuarios nuevos, así que no se incluyen aquí.',
+      `Cada conjunto cubre ${fmt(ACCURACY_FACTS.languages)} idiomas (EN, DE, ES, FR, UK, PL) e incluye erratas o signos diacríticos ausentes; ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} peticiones por conjunto no tienen herramienta adecuada (no-tool).`,
+      'Los cuatro conjuntos usan estilos distintos: preguntas de usuario nuevo, tickets de flujo de trabajo, conversación de chat y fragmentos de barra de búsqueda.',
+      `Los conjuntos de ajuste control1–control3 son aparte y no cuentan. Son mediciones sobre cuatro conjuntos fijos (${fmt(ACCURACY_FACTS.totalQueries)} consultas), no una garantía para cualquier consulta.`,
+    ],
+  },
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'El servidor que dibuja en su cliente',

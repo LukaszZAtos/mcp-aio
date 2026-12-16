@@ -3,6 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
+import { ACCURACY_FACTS } from '../../accuracy-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 
 const date = MEASURED.date
@@ -24,6 +25,7 @@ export type LazyCopy = {
   pricing: (typeof lazyEn)['pricing']
   knowledge: (typeof lazyEn)['knowledge']
   console: (typeof lazyEn)['console']
+  accuracy: (typeof lazyEn)['accuracy']
   mcpApps: (typeof lazyEn)['mcpApps']
   connect: (typeof lazyEn)['connect']
   cta: (typeof lazyEn)['cta']
@@ -560,6 +562,34 @@ export const lazyEn = {
       alt: (themeName: string, routeDescription: string, version: string, lang: string) => `Screenshot of the MCP-AIO console in the ${themeName} theme: ${routeDescription}. Version ${version}, capture language ${lang}.`,
     },
 },
+  accuracy: {
+    eyebrow: 'Tool search · fresh sets',
+    title: 'Search that gets better on fresh questions',
+    sub: `First-result accuracy of tool_search on four new, frozen sets: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Each point is the first run on its set, before any fix for that set.`,
+    latestLabel: 'Latest set · control7',
+    latestNote: (hits: string, total: string) => `${hits} of ${total} queries returned the expected tool first.`,
+    gainLabel: 'Gain from control4 to control7',
+    gainNote: 'absolute increase in first-result accuracy',
+    chartTitle: 'First-result accuracy on four fresh sets',
+    axisLabel: 'first-result accuracy',
+    queriesLabel: (count: string) => `${count} queries`,
+    noToolLabel: (count: string) => `${count} no-tool`,
+    tableCaption: 'First run on each of the four frozen measurement sets: query count, query style, date and first-result accuracy of tool_search.',
+    columns: { set: 'Set', style: 'Query style', queries: 'Queries', date: 'Date', accuracy: 'First result' },
+    styles: {
+      control4: 'first-time user prompts',
+      control5: 'workflow tickets',
+      control6: 'conversational chat',
+      control7: 'command-bar fragments',
+    },
+    notesTitle: 'What the chart counts, and what it does not',
+    notes: [
+      'Only first runs are shown: each set was frozen before its first run and measured once before fixes for that set. Later reruns of older sets after fixes are regression checks, not evidence on new questions, so they are not shown here.',
+      `Each set covers ${fmt(ACCURACY_FACTS.languages)} languages (EN, DE, ES, FR, UK, PL) and includes typos or missing diacritics; ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} requests per set have no matching tool (no-tool).`,
+      'The four sets use different query styles: first-time user prompts, workflow tickets, conversational chat and command-bar fragments.',
+      `Tuning sets control1–control3 are separate and excluded. These are measurements on four fixed sets (${fmt(ACCURACY_FACTS.totalQueries)} queries), not a guarantee for every query.`,
+    ],
+  },
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'The server that draws in your client',

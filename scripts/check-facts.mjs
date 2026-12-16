@@ -16,6 +16,7 @@
                                    on every release without blocking a build
   MCP_AIO_DIR=../mcp-aio bun run check:facts
 */
+import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -41,6 +42,10 @@ const EVAL_JSON = 'console/docs/proof-agent-ux/eval.json'
 const TASKS_JSON = 'console/docs/proof-agent-ux/tasks.json'
 const CATALOG_DATA = 'src/catalog-data.ts'
 const COST_DATA = 'src/cost-data.ts'
+const ACCURACY_DATA = 'src/accuracy-data.ts'
+const AGENT_UX_DOC = 'console/docs/agent-ux.md'
+const EVAL_DOC = 'console/docs/proof-agent-ux/eval.md'
+const CONTROL_JSON = 'console/docs/proof-agent-ux/control.json'
 const CONSOLE_SCHEMA_TOKENS = 'console/agent-env-mcp-server/src/lib/schema-tokens.generated.ts'
 
 async function read(path) {
@@ -358,6 +363,131 @@ export const TASK_FACTS: {
 }
 `
 
+/*
+  Search accuracy section data: only the first run of each fresh measurement
+  set (control4-control7), never the after-fix reruns. The first-run numbers come
+  from the committed reports (console/docs/agent-ux.md and
+  console/docs/proof-agent-ux/eval.md); query totals, language coverage, no-tool
+  totals, typo counts and the frozen SHA-256 checksums come from the query files
+  and control.json. check-facts seals every value against those sources and
+  regenerates src/accuracy-data.ts, so the chart cannot drift from the repository.
+*/
+const ACCURACY_IDS = ['control4', 'control5', 'control6', 'control7']
+const accuracyDocTexts = {
+  agentUx: await read(AGENT_UX_DOC),
+  eval: await read(EVAL_DOC),
+}
+const controlJson = JSON.parse(await read(CONTROL_JSON))
+const controlSets = Array.isArray(controlJson.sets) ? controlJson.sets : []
+const mdParagraphs = (doc) =>
+  doc
+    .split(/\n\s*\n/)
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+const firstRunFromDoc = (doc, id, requireNoTool = true) => {
+  const para = mdParagraphs(doc).find((part) => part.startsWith(`\`${id}\``))
+  if (!para) throw new Error(`first-run accuracy paragraph for ${id} was not found`)
+  const top1Text = para.match(/(?:measured top-1|first run was top-1|first-run result: top-1)\s+([0-9.]+)/i)?.[1]
+  const noTool = para.match(/no-tool\s+(\d+)\/(\d+)/i)
+  if (!top1Text || (requireNoTool && !noTool)) throw new Error(`first-run top-1 or no-tool value for ${id} was not found`)
+  return {
+    top1: Number(top1Text),
+    noToolCorrect: noTool ? Number(noTool[1]) : null,
+    noToolTotal: noTool ? Number(noTool[2]) : null,
+  }
+}
+const accuracyProblems = []
+const accuracyRows = []
+for (const id of ACCURACY_IDS) {
+  const number = id.replace('control', '')
+  const queryPath = `console/scripts/agent-ux-control${number}-queries.json`
+  const sidecarPath = `${queryPath}.sha256`
+  const queryRaw = await read(queryPath)
+  const queryDoc = JSON.parse(queryRaw)
+  const list = Array.isArray(queryDoc.queries) ? queryDoc.queries : []
+  const controlSet = controlSets.find((set) => set.id === id)
+  const expected = firstRunFromDoc(accuracyDocTexts.eval, id, false)
+  const fromAgentDoc = firstRunFromDoc(accuracyDocTexts.agentUx, id)
+  const sidecarHash = (await read(sidecarPath)).trim().split(/\s+/)[0]
+  const computedHash = createHash('sha256').update(queryRaw).digest('hex')
+  const queries = list.length
+  const noTool = list.filter(
+    (q) => q?.kind === 'no_tool' || (Array.isArray(q?.tags) && q.tags.includes('no_tool')),
+  ).length
+  const typos = list.filter(
+    (q) => (Array.isArray(q?.tags) && q.tags.includes('typo')) || String(q?.kind ?? '').includes('typo'),
+  ).length
+  const langs = new Set(list.map((q) => q?.lang))
+  const allLangs = ['en', 'de', 'es', 'fr', 'uk', 'pl'].every((code) => langs.has(code)) && langs.size === 6
+  const date = typeof queryDoc.frozenAt === 'string' ? queryDoc.frozenAt : ''
+  const hits = Math.round(expected.top1 * queries)
+  if (queryDoc.role !== 'measurement') accuracyProblems.push(`${id}: role ${queryDoc.role} is not measurement`)
+  if (controlSet?.role !== 'measurement') accuracyProblems.push(`${id}: control.json role ${controlSet?.role} is not measurement`)
+  if (controlSet?.queries !== queries) accuracyProblems.push(`${id}: control.json queries ${controlSet?.queries} != ${queries}`)
+  if (controlSet?.file !== `scripts/agent-ux-control${number}-queries.json`)
+    accuracyProblems.push(`${id}: control.json file ${controlSet?.file} is not the frozen query file`)
+  if (!sidecarHash || sidecarHash !== computedHash) accuracyProblems.push(`${id}: sidecar sha256 does not match the query file`)
+  if (controlSet?.sha256 !== computedHash) accuracyProblems.push(`${id}: control.json sha256 does not match the query file`)
+  if (expected.top1 !== fromAgentDoc.top1) accuracyProblems.push(`${id}: first-run top-1 differs between eval.md and agent-ux.md`)
+  if (expected.noToolTotal !== null && (expected.noToolCorrect !== fromAgentDoc.noToolCorrect || expected.noToolTotal !== fromAgentDoc.noToolTotal))
+    accuracyProblems.push(`${id}: first-run no-tool differs between eval.md and agent-ux.md`)
+  if (fromAgentDoc.noToolTotal !== noTool) accuracyProblems.push(`${id}: no-tool total ${fromAgentDoc.noToolTotal} != ${noTool} query requests`)
+  if (!Number.isFinite(expected.top1) || expected.top1 <= 0 || expected.top1 > 1) accuracyProblems.push(`${id}: top-1 ${expected.top1} is out of range`)
+  if (queries <= 0 || Number((hits / queries).toFixed(3)) !== expected.top1) accuracyProblems.push(`${id}: first-run top-1 ${expected.top1} does not match ${hits}/${queries}`)
+  if (!allLangs) accuracyProblems.push(`${id}: expected all six languages, got ${[...langs].join(', ')}`)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) accuracyProblems.push(`${id}: frozenAt date ${date || '(missing)'} is not ISO`)
+  accuracyRows.push({ id, queries, hits, top1: expected.top1, noTool, typos, languages: langs.size, date })
+}
+const accuracyOk = accuracyProblems.length === 0
+const accuracyDate = accuracyRows.length && accuracyRows.every((row) => row.date === accuracyRows[0].date) ? accuracyRows[0].date : 'mixed'
+const accuracyTotalQueries = accuracyRows.reduce((sum, row) => sum + row.queries, 0)
+const accuracyFirst = accuracyRows[0]?.top1 ?? 0
+const accuracyLast = accuracyRows[accuracyRows.length - 1]?.top1 ?? 0
+const accuracyGain = Number((accuracyLast - accuracyFirst).toFixed(3))
+const accuracyNoTool = accuracyRows.map((row) => row.noTool)
+const accuracyTypos = accuracyRows.map((row) => row.typos)
+const generatedAccuracy = `/*
+  Generated by scripts/check-facts.mjs from ${AGENT_UX_DOC},
+  ${EVAL_DOC}, ${CONTROL_JSON} and the frozen query files
+  console/scripts/agent-ux-control{4,5,6,7}-queries.json.
+  Only the first run of each new measurement set is recorded here; after-fix
+  reruns are regression measurements and are deliberately left out.
+  Do not edit by hand: run \`bun run check:facts --write\` after a measurement changes.
+*/
+export type AccuracySetId = ${ACCURACY_IDS.map((id) => `'${id}'`).join(' | ')}
+export type AccuracySet = { id: AccuracySetId; queries: number; hits: number; top1: number; noTool: number; typos: number; languages: number; date: string }
+
+export const ACCURACY_SETS: AccuracySet[] = [
+${accuracyRows.map((row) => `  { id: '${row.id}', queries: ${row.queries}, hits: ${row.hits}, top1: ${row.top1}, noTool: ${row.noTool}, typos: ${row.typos}, languages: ${row.languages}, date: ${JSON.stringify(row.date)} },`).join('\n')}
+]
+
+export const ACCURACY_FACTS: {
+  measuredAt: string
+  totalQueries: number
+  languages: number
+  first: number
+  last: number
+  gain: number
+  noToolMin: number
+  noToolMax: number
+  typoMin: number
+  typoMax: number
+  measured: boolean
+} = {
+  measuredAt: ${JSON.stringify(accuracyDate)},
+  totalQueries: ${accuracyTotalQueries},
+  languages: ${Math.max(...accuracyRows.map((row) => row.languages), 0)},
+  first: ${accuracyFirst},
+  last: ${accuracyLast},
+  gain: ${accuracyGain},
+  noToolMin: ${accuracyNoTool.length ? Math.min(...accuracyNoTool) : 0},
+  noToolMax: ${accuracyNoTool.length ? Math.max(...accuracyNoTool) : 0},
+  typoMin: ${accuracyTypos.length ? Math.min(...accuracyTypos) : 0},
+  typoMax: ${accuracyTypos.length ? Math.max(...accuracyTypos) : 0},
+  measured: ${accuracyOk},
+}
+`
+
 async function sync(path, body) {
   let fresh = false
   try {
@@ -376,6 +506,7 @@ const chartFresh = await sync(CHART_DATA, generated)
 const profileFresh = await sync(PROFILE_DATA, generatedProfiles)
 const catalogFresh = await sync(CATALOG_DATA, generatedCatalog)
 const costFresh = await sync(COST_DATA, generatedCost)
+const accuracyFresh = await sync(ACCURACY_DATA, generatedAccuracy)
 const schemaTokensFresh = await sync(CONSOLE_SCHEMA_TOKENS, generatedSchema)
 
 /* Every profile in src/facts.ts must match the current snapshot tokens. */
@@ -444,6 +575,12 @@ if (!catalogFresh) failed = true
 console.log(`${catalogFresh ? 'ok  ' : 'FAIL'} catalog-data ${catalogFresh ? 'fresh' : 'stale'}`)
 if (!costFresh) failed = true
 console.log(`${costFresh ? 'ok  ' : 'FAIL'} cost-data ${costFresh ? 'fresh' : 'stale'}`)
+if (!accuracyFresh) failed = true
+console.log(`${accuracyFresh ? 'ok  ' : 'FAIL'} accuracy-data ${accuracyFresh ? 'fresh' : 'stale'}`)
+if (!accuracyOk) failed = true
+console.log(
+  `${accuracyOk ? 'ok  ' : 'FAIL'} accuracy first runs ${accuracyOk ? accuracyRows.map((row) => `${row.id} ${row.top1.toFixed(3)} (${row.hits}/${row.queries})`).join(' · ') : accuracyProblems.join('; ')}`,
+)
 if (!schemaTokensFresh) failed = true
 console.log(`${schemaTokensFresh ? 'ok  ' : 'FAIL'} server schema tokens ${schemaTokensFresh ? 'fresh' : 'stale'}`)
 if (!costProfilesOk) failed = true
@@ -479,9 +616,10 @@ if (failed && WARN_ONLY) {
   if (facts.groups !== groups.length) console.log(`groups: page ${facts.groups} · registry ${groups.length}`)
   if (facts.suites !== suiteCount) console.log(`suites: page ${facts.suites} · tests ${suiteCount}`)
   if (!productOk) console.log(`footer says product ${productVersion}, repository is at ${consoleVersion}`)
-  if (!chartFresh || !profileFresh || !catalogFresh || !costFresh) console.log('generated data is stale: run bun run check:facts --write')
+  if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh) console.log('generated data is stale: run bun run check:facts --write')
   if (!manifestProfilesOk) console.log(`profile token costs in src/facts.ts do not match the snapshot: ${manifestMismatches.join('; ')}`)
   if (!taskDataOk) console.log('task cost data does not match the snapshot or tasks.json')
+  if (!accuracyOk) console.log(`first-run accuracy data does not match the reports or frozen query files: ${accuracyProblems.join('; ')}`)
   if (!catalogSnapshotOk) console.log('catalogue snapshot does not match the registry or its profile counts')
   console.log('warning only: the build is not blocked')
   process.exit(0)
@@ -489,7 +627,7 @@ if (failed && WARN_ONLY) {
 
 if (failed) {
   console.error(
-    chartFresh && profileFresh && catalogFresh && costFresh && schemaTokensFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
+    chartFresh && profileFresh && catalogFresh && costFresh && accuracyFresh && accuracyOk && schemaTokensFresh && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
       ? '\nThe page and the repository disagree. Update src/facts.ts, then the copy that quotes it.'
       : '\nA generated data file is out of date or the snapshot does not match the registry. Run: bun run check:facts --write',
   )

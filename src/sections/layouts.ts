@@ -14,6 +14,7 @@ export const SECTIONS: SectionSpec[] = [
   s('hosting', 'Hosting', 'list', 'mid', 'Docker, Pages and the audit bundle as three wide rows.'),
   s('security', 'Control', 'split-reverse', 'tall', 'The fleet and its command inbox beside the six rules that hold it.'),
   s('console', 'Console', 'gallery', 'mid', 'Two real captures, the command and the thirteen views.'),
+  s('accuracy', 'Accuracy', 'split', 'mid', 'First-result accuracy of tool_search on four fresh, frozen query sets, with its limits.'),
   s('inside', 'Inside', 'duo', 'short', 'Eight themes with their contrast pairs, next to six active languages.'),
   s('proof', 'Proof', 'metrics', 'mid', 'Three counted numbers, the claims the suite proves, and the limits.'),
   s('agent-ux', 'AgentUx', 'split', 'tall', 'Six playbooks beside the 20-scenario agent UX evaluation in CI.'),

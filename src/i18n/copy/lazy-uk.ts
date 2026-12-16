@@ -3,6 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
+import { ACCURACY_FACTS } from '../../accuracy-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -547,6 +548,34 @@ export const lazyUk: LazyCopy = {
       alt: (themeName: string, routeDescription: string, version: string, lang: string) => `Знімок консолі MCP-AIO у темі ${themeName}: ${routeDescription}. Версія ${version}, мова знімка ${lang}.`,
     },
 },
+  accuracy: {
+    eyebrow: 'Пошук інструментів · свіжі набори',
+    title: 'Пошук, який покращується на свіжих запитаннях',
+    sub: `Точність першого результату tool_search на чотирьох нових заморожених наборах: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Кожна точка — перший прогін на своєму наборі, до виправлень для цього набору.`,
+    latestLabel: 'Найновіший набір · control7',
+    latestNote: (hits: string, total: string) => `У ${hits} із ${total} запитів потрібний інструмент був першим.`,
+    gainLabel: 'Приріст від control4 до control7',
+    gainNote: 'абсолютний приріст точності першого результату',
+    chartTitle: 'Точність першого результату на чотирьох свіжих наборах',
+    axisLabel: 'точність першого результату',
+    queriesLabel: (count: string) => `${count} запитів`,
+    noToolLabel: (count: string) => `${count} без інструмента`,
+    tableCaption: 'Перший прогін кожного з чотирьох заморожених вимірювальних наборів: кількість запитів, стиль запитів, дата й точність першого результату tool_search.',
+    columns: { set: 'Набір', style: 'Стиль запитів', queries: 'Запити', date: 'Дата', accuracy: 'Перший результат' },
+    styles: {
+      control4: 'запити нового користувача',
+      control5: 'тікети робочого процесу',
+      control6: 'розмова в чаті',
+      control7: 'фрагменти панелі пошуку',
+    },
+    notesTitle: 'Що показує графік, а що ні',
+    notes: [
+      'Показано лише перші прогони: кожен набір заморозили перед першим прогоном і виміряли один раз, до виправлень для цього набору. Пізніші прогони старих наборів після виправлень — це перевірки регресії, а не доказ для нових користувачів, тому їх тут немає.',
+      `Кожен набір охоплює ${fmt(ACCURACY_FACTS.languages)} мов (EN, DE, ES, FR, UK, PL) і містить одруківки або пропущені діакритичні знаки; у кожному — ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} запитів без відповідного інструмента (no-tool).`,
+      'Чотири набори мають різні стилі: запити нового користувача, тікети робочого процесу, розмова в чаті та фрагменти панелі пошуку.',
+      `Набори для налаштування control1–control3 окремі й сюди не входять. Це вимірювання на чотирьох фіксованих наборах (${fmt(ACCURACY_FACTS.totalQueries)} запитів), а не гарантія для кожного запиту.`,
+    ],
+  },
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Сервер, що малює у вашому клієнті',

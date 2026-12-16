@@ -3,6 +3,7 @@
   któraś z tych sekcji zbliża się do widoku, żeby początkowa strona pozostała mała.
 */
 import { REPO, DOCS } from '../../content'
+import { ACCURACY_FACTS } from '../../accuracy-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
 
@@ -547,6 +548,34 @@ export const lazyPl: LazyCopy = {
       alt: (themeName: string, routeDescription: string, version: string, lang: string) => `Zrzut konsoli MCP-AIO w motywie ${themeName}: ${routeDescription}. Wersja ${version}, język zrzutu ${lang}.`,
     },
 },
+  accuracy: {
+    eyebrow: 'Wyszukiwanie narzędzi · świeże zestawy',
+    title: 'Wyszukiwanie, które poprawia się na świeżych pytaniach',
+    sub: `Trafność pierwszego wyniku tool_search na czterech nowych, zamrożonych zestawach: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Każdy punkt to pierwszy przebieg na danym zestawie, przed poprawkami pod ten zestaw.`,
+    latestLabel: 'Najnowszy zestaw · control7',
+    latestNote: (hits: string, total: string) => `${hits} z ${total} zapytań miało oczekiwane narzędzie na pierwszym miejscu.`,
+    gainLabel: 'Wzrost od control4 do control7',
+    gainNote: 'bezwzględny wzrost trafności pierwszego wyniku',
+    chartTitle: 'Trafność pierwszego wyniku na czterech świeżych zestawach',
+    axisLabel: 'trafność pierwszego wyniku',
+    queriesLabel: (count: string) => `${count} zapytań`,
+    noToolLabel: (count: string) => `${count} bez narzędzia`,
+    tableCaption: 'Pierwszy przebieg każdego z czterech zamrożonych zestawów pomiarowych: liczba zapytań, styl zapytań, data i trafność pierwszego wyniku tool_search.',
+    columns: { set: 'Zestaw', style: 'Styl zapytań', queries: 'Zapytania', date: 'Data', accuracy: 'Pierwszy wynik' },
+    styles: {
+      control4: 'pytania nowego użytkownika',
+      control5: 'zgłoszenia workflow',
+      control6: 'rozmowa czatowa',
+      control7: 'fragmenty paska wyszukiwania',
+    },
+    notesTitle: 'Co pokazuje wykres, a czego nie',
+    notes: [
+      'Pokazujemy tylko pierwsze przebiegi: każdy zestaw zamrożono przed pierwszym przebiegiem i zmierzono raz, przed poprawkami pod ten zestaw. Późniejsze przebiegi starszych zestawów po poprawkach to testy regresji, a nie dowód na nowych użytkownikach, więc nie są tu pokazane.',
+      `Każdy zestaw obejmuje ${fmt(ACCURACY_FACTS.languages)} języków (EN, DE, ES, FR, UK, PL) i zawiera literówki lub brakujące znaki diakrytyczne; w każdym jest od ${fmt(ACCURACY_FACTS.noToolMin)} do ${fmt(ACCURACY_FACTS.noToolMax)} próśb bez pasującego narzędzia (no-tool).`,
+      'Cztery zestawy mają różne style zapytań: pytania nowego użytkownika, zgłoszenia workflow, rozmowę czatową i fragmenty paska wyszukiwania.',
+      `Zestawy dostrajania control1–control3 są osobne i nie są tu liczone. To pomiar na czterech stałych zestawach (${fmt(ACCURACY_FACTS.totalQueries)} zapytań), a nie gwarancja dla każdego zapytania.`,
+    ],
+  },
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Serwer, który rysuje w Twoim kliencie',
