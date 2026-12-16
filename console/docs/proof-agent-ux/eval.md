@@ -1,6 +1,6 @@
 # Agent UX evaluation report (R4 + R8b)
 
-Generated: 2026-12-16T19:05:33.524Z · version 0.1.72 · config v8
+Generated: 2026-12-16T20:43:09.960Z · version 0.1.72 · config v8
 
 Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The harness runs the real app and a real MCP SDK client on seeded fixtures; no mock counts as a pass unless the fixture is the upstream failure server.
 
@@ -62,26 +62,26 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 
 | Scenario | Lang | Category | Expected | Rank | Top-1 | Top-3 | Calls / max | Tokens / limit | ms | Args | Pass |
 | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- | --- |
-| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 554 / 1500 | 125 | yes | PASS |
-| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 536 / 1500 | 40 | yes | PASS |
-| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 555 / 1500 | 44 | yes | PASS |
-| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 515 / 1500 | 44 | yes | PASS |
-| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 796 / 1500 | 71 | yes | PASS |
-| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 435 / 1500 | 33 | yes | PASS |
-| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 532 / 1500 | 45 | yes | PASS |
-| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 508 / 1500 | 47 | yes | PASS |
-| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 355 / 1500 | 32 | yes | PASS |
-| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 381 / 1500 | 67 | yes | PASS |
-| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 498 / 1800 | 53 | yes | PASS |
-| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 622 / 1800 | 58 | yes | PASS |
-| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 58 | yes | PASS |
-| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 54 | yes | PASS |
-| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 474 / 1500 | 78 | yes | PASS |
-| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 471 / 1500 | 61 | yes | PASS |
-| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 465 / 1500 | 74 | yes | PASS |
-| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 464 / 1500 | 61 | yes | PASS |
-| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 29 | yes | PASS |
-| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 446 / 1500 | 55 | yes | PASS |
+| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 554 / 1500 | 140 | yes | PASS |
+| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 536 / 1500 | 49 | yes | PASS |
+| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 555 / 1500 | 35 | yes | PASS |
+| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 515 / 1500 | 34 | yes | PASS |
+| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 796 / 1500 | 82 | yes | PASS |
+| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 435 / 1500 | 42 | yes | PASS |
+| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 532 / 1500 | 48 | yes | PASS |
+| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 508 / 1500 | 43 | yes | PASS |
+| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 355 / 1500 | 55 | yes | PASS |
+| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 381 / 1500 | 49 | yes | PASS |
+| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 498 / 1800 | 50 | yes | PASS |
+| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 622 / 1800 | 33 | yes | PASS |
+| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 34 | yes | PASS |
+| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 56 | yes | PASS |
+| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 474 / 1500 | 58 | yes | PASS |
+| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 471 / 1500 | 59 | yes | PASS |
+| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 465 / 1500 | 70 | yes | PASS |
+| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 464 / 1500 | 51 | yes | PASS |
+| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 41 | yes | PASS |
+| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 446 / 1500 | 30 | yes | PASS |
 
 ## Search result token budget (R8b)
 
@@ -308,7 +308,9 @@ Control sets `control1` (80 queries), `control2` (60 queries) and `control3` (40
 
 `control9` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 19 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a sixth method: clipped internal support-chat snippets and runbook FAQ questions in team shorthand with jargon and abbreviations, different from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log keyword fragments and control8 voice dictation. It was frozen with SHA-256 `97a1a11b1ce84a1d60ea629e06b270ceb2b398a7594e727636708ed176967a1e` before its first run and run once without tuning. First-run result: top-1 0.900 (54/60; meets the R57 >= 0.80 target), top-3 0.967, MRR 0.934, no-tool 6/6, 6 misses. All three shared thresholds pass with margins +0.050 / +0.047 / +0.084, so the status was `POMIAR` with no near-boundary warning. No ranking change was made after that first run. In R61 its 6 misses were grouped into error classes and fixed with general ranking changes (uncommitted/working-tree and commit-log vocabulary and typo forms, imperative note/read/open actions, French change nouns, capability-lookup French function-word stopwords, and no-tool guards for a pure action wrapper and one-word French `pas` negation); 36 consumer no-tool probes across six languages return no match. control9 was rerun unchanged as an after-fix measurement: top-1 1.000, top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses. That after-fix value is a regression measurement, not unseen-user evidence; its file and checksum were not edited.
 
-How to read the table: `control1`-`control3` are tuning/regression sets and gate CI; `control4`-`control9` are measurement-only and never gate. The first run of a frozen measurement set is the honest blind number for its authoring method. A value marked after-fix (control4, control5, control6, control7, control8, control9) is a regression measurement: its misses were already used to design general class fixes, so it is not evidence for new users. To test real improvement, add a new frozen measurement set and run it once without tuning.
+`control10` (70 queries) is a seventh **measurement-only set** written with a seventh method: README and product-documentation paraphrases. It has 60 task paraphrases (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES), all written as a user who read the README and docs and does not know tool names. It was frozen with SHA-256 `cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab` before its first run and run once without tuning. First-run result: top-1 0.571 (40/70; below the R66 >= 0.80 target), top-3 0.729, MRR 0.659, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog; the R66 consumer target 6/6 is met), 30 misses; all three shared thresholds are missed (margins -0.279 / -0.191 / -0.191), so the status is `POMIAR — poniżej progu` and it never blocks. No ranking change was made after that first run; its file and checksum were not edited.
+
+How to read the table: `control1`-`control3` are tuning/regression sets and gate CI; `control4`-`control10` are measurement-only and never gate. The first run of a frozen measurement set is the honest blind number for its authoring method. A value marked after-fix (control4, control5, control6, control7, control8, control9) is a regression measurement: its misses were already used to design general class fixes, so it is not evidence for new users. To test real improvement, add a new frozen measurement set and run it once without tuning.
 
 Margins are `actual - threshold`. A passing set with any margin below 0.03 is marked **na granicy** and reported as a warning (with the set name and number) in the control report and the CI step summary; it does not block merge. The thresholds stay at top-1 >= 0.85, top-3 >= 0.92, MRR >= 0.85 and are not lowered. Control status is computed from these three threshold rows only; no-tool accuracy is shown separately and is not a control threshold. Mixing the roles gives false confidence: tuning on a measurement set turns it into another tuning set, and quoting a tuned set as unseen-user quality hides that its misses were already used to change ranking. A set that passes only on the boundary is a warning to watch, not evidence of headroom.
 
@@ -1824,6 +1826,191 @@ The data file is `console/scripts/agent-ux-control9-queries.json`. The queries a
 | `c9-60` | support_shorthand_no_tool | pl | measurement, support_shorthand | zarezerwuj mi taksówkę na lotnisko na szóstą | (no tool) |
 
 
+## Documentation-paraphrase measurement set (70 queries, written after control9, never tuned on, frozen before first run) (70 frozen queries)
+
+Role: **measurement** (measurement-only: never used for tuning, never blocks CI).
+
+Queries: 70. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+
+No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
+
+Frozen-set rule: The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.
+
+Note: README and product-documentation paraphrase measurement set (70 queries): 60 task paraphrases (10 each EN, PL, DE, ES, FR, UK) written as a user who read the README and product docs and describes the function in their own words without knowing the tool name; 18 of the 60 are realistic typos or missing diacritics/apostrophes; plus 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES) that no covered tool should match. A different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log fragments, control8 voice dictation and control9 support-chat shorthand. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.
+
+Control gate:
+
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control10 top-1 (70 blind queries) | >= 0.85 | 0.571 | -0.279 | PONIŻEJ PROGU (pomiar) |
+| control control10 top-3 (70 blind queries) | >= 0.92 | 0.729 | -0.191 | PONIŻEJ PROGU (pomiar) |
+| control control10 MRR (70 blind queries) | >= 0.85 | 0.659 | -0.191 | PONIŻEJ PROGU (pomiar) |
+
+| Metric | Value |
+| --- | ---: |
+| Queries | 70 |
+| Top-1 | 0.571 |
+| Top-3 | 0.729 |
+| MRR | 0.659 |
+| No-tool accuracy | 10/10 |
+| Avg search tokens | 189 |
+| Max search tokens | 283 |
+
+By kind:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `user_doc_typo` | 18 | 0.556 | 0.778 | 0.684 |
+| `user_doc` | 42 | 0.476 | 0.643 | 0.567 |
+| `out_of_scope_consumer` | 6 | 1.000 | 1.000 | 1.000 |
+| `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
+
+By language:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `en` | 12 | 0.667 | 0.750 | 0.753 |
+| `pl` | 12 | 0.667 | 0.917 | 0.792 |
+| `de` | 12 | 0.500 | 0.667 | 0.586 |
+| `es` | 12 | 0.583 | 0.750 | 0.669 |
+| `fr` | 11 | 0.545 | 0.727 | 0.639 |
+| `uk` | 11 | 0.455 | 0.545 | 0.500 |
+
+By trait (a query can carry several tags):
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `measurement` | 70 | 0.571 | 0.729 | 0.659 |
+| `user_doc` | 60 | 0.500 | 0.683 | 0.602 |
+| `typo` | 18 | 0.556 | 0.778 | 0.684 |
+| `out_of_scope` | 6 | 1.000 | 1.000 | 1.000 |
+| `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
+
+Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
+
+| ID | Query | Picked (top 3) | Acceptable | Rank |
+| --- | --- | --- | --- | ---: |
+
+Misses:
+
+- `c10-01` (user_doc_typo, en) "show me the notes i saved in memroy" rank 5; predicted memory_set, memory_cross_pollinate, ephemeral_memory_sweeper_scan; expected memory_list
+- `c10-03` (user_doc, en) "what tasks are on our shared plan right now" rank 3; predicted task_add, planning_notebook, task_list; expected task_list
+- `c10-05` (user_doc_typo, en) "wich scheduled jobs run automatically this week" rank 4; predicted cron_create, dojo_schedule_create, dojo_schedule_run_now; expected cron_list
+- `c10-06` (user_doc, en) "show me whether the repository has uncommitted changes" rank 4; predicted git_diff, git_commit, git_log; expected git_status
+- `c10-14` (user_doc, pl) "jakie zadania są teraz na naszej wspólnej liście zadań" rank 2; predicted task_add, task_list, task_remove; expected task_list
+- `c10-16` (user_doc, pl) "jakie zaplanowane zadania uruchomią się automatycznie w tym tygodniu" rank none; predicted task_add, cron_create, task_list; expected cron_list
+- `c10-17` (user_doc, pl) "sprawdź, czy w repozytorium są niezatwierdzone zmiany" rank 2; predicted git_diff, git_status, git_log; expected git_status
+- `c10-19` (user_doc, pl) "wypisz zapisane wieloetapowe procesy automatyzacji" rank 2; predicted process_list, workflow_list, process_logs; expected workflow_list
+- `c10-25` (user_doc, de) "welche aufgaben stehen gerade auf unserem gemeinsamen plan" rank 3; predicted planning_notebook, task_add, task_list; expected task_list
+- `c10-26` (user_doc_typo, de) "fuge unserem gemeinsamen plan die aufgabe hinzu, die demo vorzubereiten" rank 2; predicted planning_notebook, task_add, task_list; expected task_add
+- `c10-27` (user_doc, de) "welche geplanten aufträge laufen diese woche automatisch" rank none; predicted none; expected cron_list
+- `c10-28` (user_doc, de) "zeige mir, ob im repository nicht bestätigte änderungen liegen" rank 5; predicted git_log, git_branch, git_diff; expected git_status
+- `c10-30` (user_doc, de) "liste die gespeicherten mehrstufigen automatisierungen auf" rank none; predicted none; expected workflow_list
+- `c10-31` (user_doc, de) "fasse zusammen, wie viele token und werkzeugaufrufe wir verbraucht haben" rank none; predicted none; expected usage_report
+- `c10-36` (user_doc_typo, es) "cuales son las tareas pendientes del plan compartido" rank 3; predicted planning_notebook, task_add, task_list; expected task_list
+- `c10-37` (user_doc, es) "añade al plan compartido una tarea para preparar la demostración" rank 2; predicted planning_notebook, task_add, orchestrator_list_task_plans; expected task_add
+- `c10-38` (user_doc, es) "qué trabajos programados se ejecutarán automáticamente esta semana" rank none; predicted none; expected cron_list
+- `c10-39` (user_doc, es) "muestra si el repositorio tiene cambios sin confirmar" rank 5; predicted git_diff, git_log, git_branch; expected git_status
+- `c10-41` (user_doc, es) "enumera las automatizaciones guardadas de varios pasos" rank none; predicted none; expected workflow_list
+- `c10-45` (user_doc_typo, fr) "affiche les notes enregistrees dans la memoire" rank 5; predicted memory_set, memory_cross_pollinate, ephemeral_memory_sweeper_scan; expected memory_list
+- `c10-47` (user_doc_typo, fr) "quelles taches figurent dans notre plan partage" rank 3; predicted planning_notebook, task_add, task_list; expected task_list
+- `c10-49` (user_doc, fr) "quelles tâches planifiées s'exécuteront automatiquement cette semaine" rank none; predicted task_add, task_list, task_remove; expected cron_list
+- `c10-50` (user_doc, fr) "montre si le dépôt contient des modifications non validées" rank 2; predicted git_diff, git_status, git_log; expected git_status
+- `c10-52` (user_doc_typo, fr) "quels sont les processus automatises enregistres" rank none; predicted process_logs, process_list, process_stop; expected workflow_list
+- `c10-58` (user_doc, uk) "які завдання зараз є у нашому спільному плані" rank none; predicted none; expected task_list
+- `c10-60` (user_doc, uk) "які заплановані завдання запустяться автоматично цього тижня" rank none; predicted task_add, cron_create, dojo_schedule_create; expected cron_list
+- `c10-61` (user_doc_typo, uk) "перевір, чи є в репозіторії незакомічені зміни" rank 2; predicted git_diff, git_status, git_log; expected git_status
+- `c10-63` (user_doc, uk) "перелічи збережені багатокрокові автоматизації" rank none; predicted none; expected workflow_list
+- `c10-64` (user_doc, uk) "підсумуй, скільки токенів і викликів інструментів ми використали" rank none; predicted none; expected usage_report
+- `c10-65` (user_doc, uk) "покажи багаторазові шаблони промптів" rank none; predicted none; expected prompt_list
+
+Where the queries come from:
+
+| Kind | Origin |
+| --- | --- |
+| `user_doc` | Plain-language paraphrase of a product-doc feature, in the user's own language, without the tool name. |
+| `user_doc_typo` | The same documentation paraphrase with a realistic typo or missing diacritic/apostrophe. |
+| `out_of_scope_consumer` | Out-of-scope everyday consumer request; no covered tool should match. |
+| `out_of_catalog` | Request about a concept outside the catalog; no covered tool should match. |
+
+### Queries in the blind control set
+
+The data file is `console/scripts/agent-ux-control10-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `c10-01` | user_doc_typo | en | measurement, user_doc, typo | show me the notes i saved in memroy | `memory_list` |
+| `c10-02` | user_doc | en | measurement, user_doc | remember that the release freeze starts on friday | `memory_set` |
+| `c10-03` | user_doc | en | measurement, user_doc | what tasks are on our shared plan right now | `task_list` |
+| `c10-04` | user_doc | en | measurement, user_doc | add a task to prepare the demo to our shared plan | `task_add` |
+| `c10-05` | user_doc_typo | en | measurement, user_doc, typo | wich scheduled jobs run automatically this week | `cron_list` |
+| `c10-06` | user_doc | en | measurement, user_doc | show me whether the repository has uncommitted changes | `git_status` |
+| `c10-07` | user_doc | en | measurement, user_doc | run the project test suite and show me the summary | `test_run` |
+| `c10-08` | user_doc | en | measurement, user_doc | list the saved multi-step automations | `workflow_list` |
+| `c10-09` | user_doc_typo | en | measurement, user_doc, typo | summarize how many tokns and tool calls we used | `usage_report` |
+| `c10-10` | user_doc | en | measurement, user_doc | show the reusable prompt templates | `prompt_list` |
+| `c10-11` | out_of_scope_consumer | en | measurement, out_of_scope | find an italian restaurant near the train station | (no tool) |
+| `c10-12` | user_doc_typo | pl | measurement, user_doc, typo | wypisz zapisane notatki z pamieci | `memory_list` |
+| `c10-13` | user_doc | pl | measurement, user_doc | zapisz w pamięci, że w piątek zaczyna się zamrożenie wydania | `memory_set` |
+| `c10-14` | user_doc | pl | measurement, user_doc | jakie zadania są teraz na naszej wspólnej liście zadań | `task_list` |
+| `c10-15` | user_doc_typo | pl | measurement, user_doc, typo | dodaj do wspolnego planu zadanie przygotowac demonstracje | `task_add` |
+| `c10-16` | user_doc | pl | measurement, user_doc | jakie zaplanowane zadania uruchomią się automatycznie w tym tygodniu | `cron_list` |
+| `c10-17` | user_doc | pl | measurement, user_doc | sprawdź, czy w repozytorium są niezatwierdzone zmiany | `git_status` |
+| `c10-18` | user_doc_typo | pl | measurement, user_doc, typo | uruchom testy projektu i pokaz podsumowanie | `test_run` |
+| `c10-19` | user_doc | pl | measurement, user_doc | wypisz zapisane wieloetapowe procesy automatyzacji | `workflow_list` |
+| `c10-20` | user_doc | pl | measurement, user_doc | podsumuj, ile tokenów i wywołań narzędzi zużyliśmy | `usage_report` |
+| `c10-21` | user_doc | pl | measurement, user_doc | pokaż dostępne szablony promptów | `prompt_list` |
+| `c10-22` | out_of_scope_consumer | pl | measurement, out_of_scope | znajdź włoską restaurację blisko dworca | (no tool) |
+| `c10-23` | user_doc_typo | de | measurement, user_doc, typo | zeige mir die gespeicherten notizen aus dem gedachtnis | `memory_list` |
+| `c10-24` | user_doc | de | measurement, user_doc | speichere im gedächtnis, dass am freitag der release freeze beginnt | `memory_set` |
+| `c10-25` | user_doc | de | measurement, user_doc | welche aufgaben stehen gerade auf unserem gemeinsamen plan | `task_list` |
+| `c10-26` | user_doc_typo | de | measurement, user_doc, typo | fuge unserem gemeinsamen plan die aufgabe hinzu, die demo vorzubereiten | `task_add` |
+| `c10-27` | user_doc | de | measurement, user_doc | welche geplanten aufträge laufen diese woche automatisch | `cron_list` |
+| `c10-28` | user_doc | de | measurement, user_doc | zeige mir, ob im repository nicht bestätigte änderungen liegen | `git_status` |
+| `c10-29` | user_doc_typo | de | measurement, user_doc, typo | fuhre die tests des projekts aus und zeige mir die zusammenfassung | `test_run` |
+| `c10-30` | user_doc | de | measurement, user_doc | liste die gespeicherten mehrstufigen automatisierungen auf | `workflow_list` |
+| `c10-31` | user_doc | de | measurement, user_doc | fasse zusammen, wie viele token und werkzeugaufrufe wir verbraucht haben | `usage_report` |
+| `c10-32` | user_doc | de | measurement, user_doc | zeige die wiederverwendbaren prompt-vorlagen | `prompt_list` |
+| `c10-33` | out_of_scope_consumer | de | measurement, out_of_scope | wie wird das wetter morgen in berlin | (no tool) |
+| `c10-34` | user_doc_typo | es | measurement, user_doc, typo | muestra la lista de notas guardadas en la memoria | `memory_list` |
+| `c10-35` | user_doc | es | measurement, user_doc | guarda en la memoria que el viernes empieza la congelación del lanzamiento | `memory_set` |
+| `c10-36` | user_doc_typo | es | measurement, user_doc, typo | cuales son las tareas pendientes del plan compartido | `task_list` |
+| `c10-37` | user_doc | es | measurement, user_doc | añade al plan compartido una tarea para preparar la demostración | `task_add` |
+| `c10-38` | user_doc | es | measurement, user_doc | qué trabajos programados se ejecutarán automáticamente esta semana | `cron_list` |
+| `c10-39` | user_doc | es | measurement, user_doc | muestra si el repositorio tiene cambios sin confirmar | `git_status` |
+| `c10-40` | user_doc_typo | es | measurement, user_doc, typo | ejecuta las pruebas del proyecto y muestrame el resumen | `test_run` |
+| `c10-41` | user_doc | es | measurement, user_doc | enumera las automatizaciones guardadas de varios pasos | `workflow_list` |
+| `c10-42` | user_doc | es | measurement, user_doc | resume cuántos tokens y llamadas a herramientas hemos usado | `usage_report` |
+| `c10-43` | user_doc | es | measurement, user_doc | muestra las plantillas de prompts reutilizables | `prompt_list` |
+| `c10-44` | out_of_scope_consumer | es | measurement, out_of_scope | busca un restaurante italiano cerca de la estación | (no tool) |
+| `c10-45` | user_doc_typo | fr | measurement, user_doc, typo | affiche les notes enregistrees dans la memoire | `memory_list` |
+| `c10-46` | user_doc | fr | measurement, user_doc | enregistre dans la mémoire que le gel de la version commence vendredi | `memory_set` |
+| `c10-47` | user_doc_typo | fr | measurement, user_doc, typo | quelles taches figurent dans notre plan partage | `task_list` |
+| `c10-48` | user_doc | fr | measurement, user_doc | ajoute au plan partagé une tâche pour préparer la démonstration | `task_add` |
+| `c10-49` | user_doc | fr | measurement, user_doc | quelles tâches planifiées s'exécuteront automatiquement cette semaine | `cron_list` |
+| `c10-50` | user_doc | fr | measurement, user_doc | montre si le dépôt contient des modifications non validées | `git_status` |
+| `c10-51` | user_doc | fr | measurement, user_doc | lance les tests du projet et affiche-moi le résumé | `test_run` |
+| `c10-52` | user_doc_typo | fr | measurement, user_doc, typo | quels sont les processus automatises enregistres | `workflow_list` |
+| `c10-53` | user_doc | fr | measurement, user_doc | résume combien de tokens et d'appels d'outils nous avons utilisés | `usage_report` |
+| `c10-54` | user_doc | fr | measurement, user_doc | affiche les modèles de prompts réutilisables | `prompt_list` |
+| `c10-55` | out_of_scope_consumer | fr | measurement, out_of_scope | trouve un restaurant italien près de la gare | (no tool) |
+| `c10-56` | user_doc_typo | uk | measurement, user_doc, typo | покажи список нотаток, збережених у памяти | `memory_list` |
+| `c10-57` | user_doc | uk | measurement, user_doc | збережи в пам'яті, що заморозка релізу починається в п'ятницю | `memory_set` |
+| `c10-58` | user_doc | uk | measurement, user_doc | які завдання зараз є у нашому спільному плані | `task_list` |
+| `c10-59` | user_doc_typo | uk | measurement, user_doc, typo | додай до спільного плану завданя підготувати демонстрацію | `task_add` |
+| `c10-60` | user_doc | uk | measurement, user_doc | які заплановані завдання запустяться автоматично цього тижня | `cron_list` |
+| `c10-61` | user_doc_typo | uk | measurement, user_doc, typo | перевір, чи є в репозіторії незакомічені зміни | `git_status` |
+| `c10-62` | user_doc | uk | measurement, user_doc | запусти тести проєкту та покажи підсумок | `test_run` |
+| `c10-63` | user_doc | uk | measurement, user_doc | перелічи збережені багатокрокові автоматизації | `workflow_list` |
+| `c10-64` | user_doc | uk | measurement, user_doc | підсумуй, скільки токенів і викликів інструментів ми використали | `usage_report` |
+| `c10-65` | user_doc | uk | measurement, user_doc | покажи багаторазові шаблони промптів | `prompt_list` |
+| `c10-66` | out_of_scope_consumer | uk | measurement, out_of_scope | замов велику піцу пепероні | (no tool) |
+| `c10-67` | out_of_catalog | en | measurement, out_of_catalog | book a flight to rome for next friday | (no tool) |
+| `c10-68` | out_of_catalog | pl | measurement, out_of_catalog | umów wizytę u dentysty na poniedziałek | (no tool) |
+| `c10-69` | out_of_catalog | de | measurement, out_of_catalog | suche ein hotel in berlin für zwei nächte | (no tool) |
+| `c10-70` | out_of_catalog | es | measurement, out_of_catalog | ponme una alarma para las siete de la mañana | (no tool) |
+
+
 ## Elicitation for R3 read tools
 
 Passed 6 of 5 required (five missing-parameter tools + fallback without capability).
@@ -1858,21 +2045,21 @@ Source: existing `TraceStore` analysis via `GET /api/traces`. Total calls 65, er
 
 | Tool | Calls | Errors | Error rate | p50 ms | p95 ms | Throttled | Tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `tool_search` | 21 | 0 | 0.0% | 23 | 47 | 0 | 13158 |
-| `memory_get` | 16 | 4 | 25.0% | 3 | 8 | 0 | 2201 |
-| `fs_read` | 6 | 3 | 50.0% | 3 | 7 | 0 | 602 |
-| `memory_set` | 5 | 1 | 20.0% | 4 | 17 | 0 | 934 |
-| `memory_delete` | 3 | 1 | 33.3% | 3 | 5 | 0 | 211 |
-| `task_add` | 2 | 0 | 0.0% | 5 | 11 | 0 | 333 |
-| `memory_list` | 2 | 0 | 0.0% | 4 | 4 | 0 | 828 |
-| `pr_status` | 2 | 2 | 100.0% | 20 | 31 | 0 | 168 |
-| `goal_create` | 1 | 0 | 0.0% | 8 | 8 | 0 | 576 |
-| `goal_get` | 1 | 0 | 0.0% | 2 | 2 | 0 | 2 |
-| `handover_read` | 1 | 0 | 0.0% | 1 | 1 | 0 | 2 |
-| `skill_read` | 1 | 0 | 0.0% | 3 | 3 | 0 | 2 |
-| `task_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 236 |
-| `goal_list` | 1 | 0 | 0.0% | 5 | 5 | 0 | 251 |
-| `agent_list` | 1 | 0 | 0.0% | 2 | 2 | 0 | 110 |
+| `tool_search` | 21 | 0 | 0.0% | 25 | 39 | 0 | 13156 |
+| `memory_get` | 16 | 4 | 25.0% | 2 | 10 | 0 | 2209 |
+| `fs_read` | 6 | 3 | 50.0% | 2 | 4 | 0 | 602 |
+| `memory_set` | 5 | 1 | 20.0% | 4 | 21 | 0 | 937 |
+| `memory_delete` | 3 | 1 | 33.3% | 4 | 6 | 0 | 211 |
+| `task_add` | 2 | 0 | 0.0% | 4 | 5 | 0 | 332 |
+| `memory_list` | 2 | 0 | 0.0% | 4 | 5 | 0 | 828 |
+| `pr_status` | 2 | 2 | 100.0% | 17 | 32 | 0 | 168 |
+| `goal_create` | 1 | 0 | 0.0% | 5 | 5 | 0 | 574 |
+| `goal_get` | 1 | 0 | 0.0% | 4 | 4 | 0 | 2 |
+| `handover_read` | 1 | 0 | 0.0% | 3 | 3 | 0 | 2 |
+| `skill_read` | 1 | 0 | 0.0% | 2 | 2 | 0 | 2 |
+| `task_list` | 1 | 0 | 0.0% | 4 | 4 | 0 | 238 |
+| `goal_list` | 1 | 0 | 0.0% | 2 | 2 | 0 | 250 |
+| `agent_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 110 |
 | `memory_search` | 1 | 0 | 0.0% | 5 | 5 | 0 | 317 |
 
 ## Console "Ocena" section (UI)

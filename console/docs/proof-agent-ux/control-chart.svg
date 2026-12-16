@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="450" viewBox="0 0 1080 450" role="img" aria-labelledby="title desc">
 <title id="title">Blind control sets against their frozen thresholds</title>
-<desc id="desc">Left: top-1, top-3 and MRR for 9 control sets, with a line at each threshold. Right: table of set sizes, values and status; WARN means a passing set with margin below 0.03 (na granicy). Base catalog: 377 tools.</desc>
+<desc id="desc">Left: top-1, top-3 and MRR for 10 control sets, with a line at each threshold. Right: table of set sizes, values and status; WARN means a passing set with margin below 0.03 (na granicy). Base catalog: 377 tools.</desc>
 <rect width="1080" height="450" fill="#ffffff"/>
 <style>
   .t { font: 600 17px Arial, sans-serif; fill: #14213d; }
@@ -12,7 +12,7 @@
   .actual { fill: #0f766e; }
   .mark { stroke: #b45309; stroke-width: 2; stroke-dasharray: 4 2; }
 </style>
-<text class="t" x="24" y="30">Control sets (543 frozen queries, 377 tools)</text>
+<text class="t" x="24" y="30">Control sets (613 frozen queries, 377 tools)</text>
 <text class="s" x="24" y="50">Dashed line = threshold (0.85 / 0.92 / 0.85); PASS = margin >= 0.03; WARN = na granicy (margin < 0.03); MEAS = measurement-only</text>
 <line class="axis" x1="40" y1="345" x2="530" y2="345"/>
 <line class="axis" x1="40" y1="100" x2="530" y2="100"/>
@@ -137,6 +137,19 @@
 <text class="v" x="1088" y="93.0">1.000</text>
 <text class="l" x="1103" y="363" text-anchor="middle">MRR</text>
 <text class="l" x="1077" y="381" text-anchor="middle">control9 (60)</text>
+<rect class="actual" x="1144" y="205.0" width="26" height="140.0" rx="3"/>
+<line class="mark" x1="1141" y1="136.8" x2="1173" y2="136.8"/>
+<text class="v" x="1142" y="198.0">0.571</text>
+<text class="l" x="1157" y="363" text-anchor="middle">Top-1</text>
+<rect class="actual" x="1178" y="166.5" width="26" height="178.5" rx="3"/>
+<line class="mark" x1="1175" y1="119.6" x2="1207" y2="119.6"/>
+<text class="v" x="1176" y="159.5">0.729</text>
+<text class="l" x="1191" y="363" text-anchor="middle">Top-3</text>
+<rect class="actual" x="1212" y="183.5" width="26" height="161.5" rx="3"/>
+<line class="mark" x1="1209" y1="136.8" x2="1241" y2="136.8"/>
+<text class="v" x="1210" y="176.5">0.659</text>
+<text class="l" x="1225" y="363" text-anchor="middle">MRR</text>
+<text class="l" x="1199" y="381" text-anchor="middle">control10 (70)</text>
 <line class="axis" x1="546" y1="24" x2="546" y2="415"/>
 <text class="t" x="565" y="30">Per set</text>
 <text class="s" x="565" y="50">Role, size, top-1 / top-3 / MRR and status</text>
@@ -177,6 +190,10 @@
 <text class="l" x="650" y="348">60</text>
 <text class="l" x="700" y="348">1.000 / 1.000 / 1.000</text>
 <text class="v" x="955" y="348" fill="#0f766e">MEAS</text>
-<text class="l" x="575" y="388">all</text><text class="l" x="650" y="388">543</text><text class="l" x="700" y="388">0.982 / 0.998 / 0.989</text>
-<text class="s" x="24" y="425">No-tool: 65/65. Measurement-only sets are reported but never block CI. Source: console/docs/proof-agent-ux/control.json.</text>
+<text class="l" x="575" y="378">control10</text>
+<text class="l" x="650" y="378">70</text>
+<text class="l" x="700" y="378">0.571 / 0.729 / 0.659</text>
+<text class="v" x="955" y="378" fill="#b91c1c">MEAS BELOW</text>
+<text class="l" x="575" y="418">all</text><text class="l" x="650" y="418">613</text><text class="l" x="700" y="418">0.935 / 0.967 / 0.951</text>
+<text class="s" x="24" y="425">No-tool: 75/75. Measurement-only sets are reported but never block CI. Source: console/docs/proof-agent-ux/control.json.</text>
 </svg>

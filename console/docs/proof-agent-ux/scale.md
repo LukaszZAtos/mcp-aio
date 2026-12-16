@@ -1,6 +1,6 @@
 # R8b catalog scale report
 
-Generated: 2026-12-16T18:58:22.251Z
+Generated: 2026-12-16T20:25:36.255Z
 
 Same ranking function (`searchToolCatalog`) and the same query sets as `eval.md` (20 scenarios) and `agent-ux-bench-queries.json` (60 queries), run on x1, x3 and x5 synthetic catalogs.
 

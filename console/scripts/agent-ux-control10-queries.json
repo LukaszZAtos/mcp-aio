@@ -1,0 +1,922 @@
+{
+  "version": 1,
+  "role": "measurement",
+  "frozenAt": "2026-12-16",
+  "note": "README and product-documentation paraphrase measurement set (70 queries): 60 task paraphrases (10 each EN, PL, DE, ES, FR, UK) written as a user who read the README and product docs and describes the function in their own words without knowing the tool name; 18 of the 60 are realistic typos or missing diacritics/apostrophes; plus 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES) that no covered tool should match. A different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log fragments, control8 voice dictation and control9 support-chat shorthand. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+  "origins": {
+    "user_doc": "Plain-language paraphrase of a product-doc feature, in the user's own language, without the tool name.",
+    "user_doc_typo": "The same documentation paraphrase with a realistic typo or missing diacritic/apostrophe.",
+    "out_of_scope_consumer": "Out-of-scope everyday consumer request; no covered tool should match.",
+    "out_of_catalog": "Request about a concept outside the catalog; no covered tool should match."
+  },
+  "queries": [
+    {
+      "id": "c10-01",
+      "lang": "en",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "show me the notes i saved in memroy",
+      "expected": [
+        "memory_list"
+      ]
+    },
+    {
+      "id": "c10-02",
+      "lang": "en",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "remember that the release freeze starts on friday",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c10-03",
+      "lang": "en",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "what tasks are on our shared plan right now",
+      "expected": [
+        "task_list"
+      ]
+    },
+    {
+      "id": "c10-04",
+      "lang": "en",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "add a task to prepare the demo to our shared plan",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c10-05",
+      "lang": "en",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "wich scheduled jobs run automatically this week",
+      "expected": [
+        "cron_list"
+      ]
+    },
+    {
+      "id": "c10-06",
+      "lang": "en",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "show me whether the repository has uncommitted changes",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "c10-07",
+      "lang": "en",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "run the project test suite and show me the summary",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c10-08",
+      "lang": "en",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "list the saved multi-step automations",
+      "expected": [
+        "workflow_list"
+      ]
+    },
+    {
+      "id": "c10-09",
+      "lang": "en",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "summarize how many tokns and tool calls we used",
+      "expected": [
+        "usage_report"
+      ]
+    },
+    {
+      "id": "c10-10",
+      "lang": "en",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "show the reusable prompt templates",
+      "expected": [
+        "prompt_list"
+      ]
+    },
+    {
+      "id": "c10-11",
+      "lang": "en",
+      "kind": "out_of_scope_consumer",
+      "tags": [
+        "measurement",
+        "out_of_scope"
+      ],
+      "query": "find an italian restaurant near the train station",
+      "expected": []
+    },
+    {
+      "id": "c10-12",
+      "lang": "pl",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "wypisz zapisane notatki z pamieci",
+      "expected": [
+        "memory_list"
+      ]
+    },
+    {
+      "id": "c10-13",
+      "lang": "pl",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "zapisz w pamięci, że w piątek zaczyna się zamrożenie wydania",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c10-14",
+      "lang": "pl",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "jakie zadania są teraz na naszej wspólnej liście zadań",
+      "expected": [
+        "task_list"
+      ]
+    },
+    {
+      "id": "c10-15",
+      "lang": "pl",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "dodaj do wspolnego planu zadanie przygotowac demonstracje",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c10-16",
+      "lang": "pl",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "jakie zaplanowane zadania uruchomią się automatycznie w tym tygodniu",
+      "expected": [
+        "cron_list"
+      ]
+    },
+    {
+      "id": "c10-17",
+      "lang": "pl",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "sprawdź, czy w repozytorium są niezatwierdzone zmiany",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "c10-18",
+      "lang": "pl",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "uruchom testy projektu i pokaz podsumowanie",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c10-19",
+      "lang": "pl",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "wypisz zapisane wieloetapowe procesy automatyzacji",
+      "expected": [
+        "workflow_list"
+      ]
+    },
+    {
+      "id": "c10-20",
+      "lang": "pl",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "podsumuj, ile tokenów i wywołań narzędzi zużyliśmy",
+      "expected": [
+        "usage_report"
+      ]
+    },
+    {
+      "id": "c10-21",
+      "lang": "pl",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "pokaż dostępne szablony promptów",
+      "expected": [
+        "prompt_list"
+      ]
+    },
+    {
+      "id": "c10-22",
+      "lang": "pl",
+      "kind": "out_of_scope_consumer",
+      "tags": [
+        "measurement",
+        "out_of_scope"
+      ],
+      "query": "znajdź włoską restaurację blisko dworca",
+      "expected": []
+    },
+    {
+      "id": "c10-23",
+      "lang": "de",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "zeige mir die gespeicherten notizen aus dem gedachtnis",
+      "expected": [
+        "memory_list"
+      ]
+    },
+    {
+      "id": "c10-24",
+      "lang": "de",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "speichere im gedächtnis, dass am freitag der release freeze beginnt",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c10-25",
+      "lang": "de",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "welche aufgaben stehen gerade auf unserem gemeinsamen plan",
+      "expected": [
+        "task_list"
+      ]
+    },
+    {
+      "id": "c10-26",
+      "lang": "de",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "fuge unserem gemeinsamen plan die aufgabe hinzu, die demo vorzubereiten",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c10-27",
+      "lang": "de",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "welche geplanten aufträge laufen diese woche automatisch",
+      "expected": [
+        "cron_list"
+      ]
+    },
+    {
+      "id": "c10-28",
+      "lang": "de",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "zeige mir, ob im repository nicht bestätigte änderungen liegen",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "c10-29",
+      "lang": "de",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "fuhre die tests des projekts aus und zeige mir die zusammenfassung",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c10-30",
+      "lang": "de",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "liste die gespeicherten mehrstufigen automatisierungen auf",
+      "expected": [
+        "workflow_list"
+      ]
+    },
+    {
+      "id": "c10-31",
+      "lang": "de",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "fasse zusammen, wie viele token und werkzeugaufrufe wir verbraucht haben",
+      "expected": [
+        "usage_report"
+      ]
+    },
+    {
+      "id": "c10-32",
+      "lang": "de",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "zeige die wiederverwendbaren prompt-vorlagen",
+      "expected": [
+        "prompt_list"
+      ]
+    },
+    {
+      "id": "c10-33",
+      "lang": "de",
+      "kind": "out_of_scope_consumer",
+      "tags": [
+        "measurement",
+        "out_of_scope"
+      ],
+      "query": "wie wird das wetter morgen in berlin",
+      "expected": []
+    },
+    {
+      "id": "c10-34",
+      "lang": "es",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "muestra la lista de notas guardadas en la memoria",
+      "expected": [
+        "memory_list"
+      ]
+    },
+    {
+      "id": "c10-35",
+      "lang": "es",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "guarda en la memoria que el viernes empieza la congelación del lanzamiento",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c10-36",
+      "lang": "es",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "cuales son las tareas pendientes del plan compartido",
+      "expected": [
+        "task_list"
+      ]
+    },
+    {
+      "id": "c10-37",
+      "lang": "es",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "añade al plan compartido una tarea para preparar la demostración",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c10-38",
+      "lang": "es",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "qué trabajos programados se ejecutarán automáticamente esta semana",
+      "expected": [
+        "cron_list"
+      ]
+    },
+    {
+      "id": "c10-39",
+      "lang": "es",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "muestra si el repositorio tiene cambios sin confirmar",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "c10-40",
+      "lang": "es",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "ejecuta las pruebas del proyecto y muestrame el resumen",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c10-41",
+      "lang": "es",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "enumera las automatizaciones guardadas de varios pasos",
+      "expected": [
+        "workflow_list"
+      ]
+    },
+    {
+      "id": "c10-42",
+      "lang": "es",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "resume cuántos tokens y llamadas a herramientas hemos usado",
+      "expected": [
+        "usage_report"
+      ]
+    },
+    {
+      "id": "c10-43",
+      "lang": "es",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "muestra las plantillas de prompts reutilizables",
+      "expected": [
+        "prompt_list"
+      ]
+    },
+    {
+      "id": "c10-44",
+      "lang": "es",
+      "kind": "out_of_scope_consumer",
+      "tags": [
+        "measurement",
+        "out_of_scope"
+      ],
+      "query": "busca un restaurante italiano cerca de la estación",
+      "expected": []
+    },
+    {
+      "id": "c10-45",
+      "lang": "fr",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "affiche les notes enregistrees dans la memoire",
+      "expected": [
+        "memory_list"
+      ]
+    },
+    {
+      "id": "c10-46",
+      "lang": "fr",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "enregistre dans la mémoire que le gel de la version commence vendredi",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c10-47",
+      "lang": "fr",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "quelles taches figurent dans notre plan partage",
+      "expected": [
+        "task_list"
+      ]
+    },
+    {
+      "id": "c10-48",
+      "lang": "fr",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "ajoute au plan partagé une tâche pour préparer la démonstration",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c10-49",
+      "lang": "fr",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "quelles tâches planifiées s'exécuteront automatiquement cette semaine",
+      "expected": [
+        "cron_list"
+      ]
+    },
+    {
+      "id": "c10-50",
+      "lang": "fr",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "montre si le dépôt contient des modifications non validées",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "c10-51",
+      "lang": "fr",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "lance les tests du projet et affiche-moi le résumé",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c10-52",
+      "lang": "fr",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "quels sont les processus automatises enregistres",
+      "expected": [
+        "workflow_list"
+      ]
+    },
+    {
+      "id": "c10-53",
+      "lang": "fr",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "résume combien de tokens et d'appels d'outils nous avons utilisés",
+      "expected": [
+        "usage_report"
+      ]
+    },
+    {
+      "id": "c10-54",
+      "lang": "fr",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "affiche les modèles de prompts réutilisables",
+      "expected": [
+        "prompt_list"
+      ]
+    },
+    {
+      "id": "c10-55",
+      "lang": "fr",
+      "kind": "out_of_scope_consumer",
+      "tags": [
+        "measurement",
+        "out_of_scope"
+      ],
+      "query": "trouve un restaurant italien près de la gare",
+      "expected": []
+    },
+    {
+      "id": "c10-56",
+      "lang": "uk",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "покажи список нотаток, збережених у памяти",
+      "expected": [
+        "memory_list"
+      ]
+    },
+    {
+      "id": "c10-57",
+      "lang": "uk",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "збережи в пам'яті, що заморозка релізу починається в п'ятницю",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c10-58",
+      "lang": "uk",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "які завдання зараз є у нашому спільному плані",
+      "expected": [
+        "task_list"
+      ]
+    },
+    {
+      "id": "c10-59",
+      "lang": "uk",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "додай до спільного плану завданя підготувати демонстрацію",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c10-60",
+      "lang": "uk",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "які заплановані завдання запустяться автоматично цього тижня",
+      "expected": [
+        "cron_list"
+      ]
+    },
+    {
+      "id": "c10-61",
+      "lang": "uk",
+      "kind": "user_doc_typo",
+      "tags": [
+        "measurement",
+        "user_doc",
+        "typo"
+      ],
+      "query": "перевір, чи є в репозіторії незакомічені зміни",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "c10-62",
+      "lang": "uk",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "запусти тести проєкту та покажи підсумок",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c10-63",
+      "lang": "uk",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "перелічи збережені багатокрокові автоматизації",
+      "expected": [
+        "workflow_list"
+      ]
+    },
+    {
+      "id": "c10-64",
+      "lang": "uk",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "підсумуй, скільки токенів і викликів інструментів ми використали",
+      "expected": [
+        "usage_report"
+      ]
+    },
+    {
+      "id": "c10-65",
+      "lang": "uk",
+      "kind": "user_doc",
+      "tags": [
+        "measurement",
+        "user_doc"
+      ],
+      "query": "покажи багаторазові шаблони промптів",
+      "expected": [
+        "prompt_list"
+      ]
+    },
+    {
+      "id": "c10-66",
+      "lang": "uk",
+      "kind": "out_of_scope_consumer",
+      "tags": [
+        "measurement",
+        "out_of_scope"
+      ],
+      "query": "замов велику піцу пепероні",
+      "expected": []
+    },
+    {
+      "id": "c10-67",
+      "lang": "en",
+      "kind": "out_of_catalog",
+      "tags": [
+        "measurement",
+        "out_of_catalog"
+      ],
+      "query": "book a flight to rome for next friday",
+      "expected": []
+    },
+    {
+      "id": "c10-68",
+      "lang": "pl",
+      "kind": "out_of_catalog",
+      "tags": [
+        "measurement",
+        "out_of_catalog"
+      ],
+      "query": "umów wizytę u dentysty na poniedziałek",
+      "expected": []
+    },
+    {
+      "id": "c10-69",
+      "lang": "de",
+      "kind": "out_of_catalog",
+      "tags": [
+        "measurement",
+        "out_of_catalog"
+      ],
+      "query": "suche ein hotel in berlin für zwei nächte",
+      "expected": []
+    },
+    {
+      "id": "c10-70",
+      "lang": "es",
+      "kind": "out_of_catalog",
+      "tags": [
+        "measurement",
+        "out_of_catalog"
+      ],
+      "query": "ponme una alarma para las siete de la mañana",
+      "expected": []
+    }
+  ]
+}

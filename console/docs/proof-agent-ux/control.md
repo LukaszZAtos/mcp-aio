@@ -1,6 +1,6 @@
 # Blind control query report
 
-Generated: 2026-12-16T18:58:11.159Z
+Generated: 2026-12-16T20:16:15.771Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
@@ -21,11 +21,18 @@ Disclosure: Set 1 was written before any ranking run. General fixes were made af
 | control7 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control8 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control9 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
-| all | — | 543 | 0.982 | 0.998 | 0.989 | 65/65 | informational |
+| control10 | measurement | 70 | 0.571 (-0.279) | 0.729 (-0.191) | 0.659 (-0.191) | 10/10 | POMIAR — poniżej progu |
+| all | — | 613 | 0.935 | 0.967 | 0.951 | 75/75 | informational |
 
 ## Warnings
 
 - none (all passing sets have margin >= 0.03).
+
+## Measurement-only below threshold
+
+- POMIAR control10: control control10 top-1 (70 blind queries) = 0.571, margin -0.279 (threshold >= 0.85; measurement-only, does not block CI)
+- POMIAR control10: control control10 top-3 (70 blind queries) = 0.729, margin -0.191 (threshold >= 0.92; measurement-only, does not block CI)
+- POMIAR control10: control control10 MRR (70 blind queries) = 0.659, margin -0.191 (threshold >= 0.85; measurement-only, does not block CI)
 
 ## Blind control set 1 (80 queries, written before any ranking run) (80 frozen queries)
 
@@ -1369,3 +1376,188 @@ The data file is `console/scripts/agent-ux-control9-queries.json`. The queries a
 | `c9-58` | support_shorthand | pl | measurement, support_shorthand | faq runbook: oznacz zadanie w planie jako zrobione | `task_update` |
 | `c9-59` | support_shorthand_typo | pl | measurement, support_shorthand, typo | chat wsparcia: pokaż status budzetu projektu | `budget_status` |
 | `c9-60` | support_shorthand_no_tool | pl | measurement, support_shorthand | zarezerwuj mi taksówkę na lotnisko na szóstą | (no tool) |
+
+
+## Documentation-paraphrase measurement set (70 queries, written after control9, never tuned on, frozen before first run) (70 frozen queries)
+
+Role: **measurement** (measurement-only: never used for tuning, never blocks CI).
+
+Queries: 70. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+
+No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
+
+Frozen-set rule: The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.
+
+Note: README and product-documentation paraphrase measurement set (70 queries): 60 task paraphrases (10 each EN, PL, DE, ES, FR, UK) written as a user who read the README and product docs and describes the function in their own words without knowing the tool name; 18 of the 60 are realistic typos or missing diacritics/apostrophes; plus 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES) that no covered tool should match. A different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log fragments, control8 voice dictation and control9 support-chat shorthand. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.
+
+Control gate:
+
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control10 top-1 (70 blind queries) | >= 0.85 | 0.571 | -0.279 | PONIŻEJ PROGU (pomiar) |
+| control control10 top-3 (70 blind queries) | >= 0.92 | 0.729 | -0.191 | PONIŻEJ PROGU (pomiar) |
+| control control10 MRR (70 blind queries) | >= 0.85 | 0.659 | -0.191 | PONIŻEJ PROGU (pomiar) |
+
+| Metric | Value |
+| --- | ---: |
+| Queries | 70 |
+| Top-1 | 0.571 |
+| Top-3 | 0.729 |
+| MRR | 0.659 |
+| No-tool accuracy | 10/10 |
+| Avg search tokens | 189 |
+| Max search tokens | 283 |
+
+By kind:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `user_doc_typo` | 18 | 0.556 | 0.778 | 0.684 |
+| `user_doc` | 42 | 0.476 | 0.643 | 0.567 |
+| `out_of_scope_consumer` | 6 | 1.000 | 1.000 | 1.000 |
+| `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
+
+By language:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `en` | 12 | 0.667 | 0.750 | 0.753 |
+| `pl` | 12 | 0.667 | 0.917 | 0.792 |
+| `de` | 12 | 0.500 | 0.667 | 0.586 |
+| `es` | 12 | 0.583 | 0.750 | 0.669 |
+| `fr` | 11 | 0.545 | 0.727 | 0.639 |
+| `uk` | 11 | 0.455 | 0.545 | 0.500 |
+
+By trait (a query can carry several tags):
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `measurement` | 70 | 0.571 | 0.729 | 0.659 |
+| `user_doc` | 60 | 0.500 | 0.683 | 0.602 |
+| `typo` | 18 | 0.556 | 0.778 | 0.684 |
+| `out_of_scope` | 6 | 1.000 | 1.000 | 1.000 |
+| `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
+
+Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
+
+| ID | Query | Picked (top 3) | Acceptable | Rank |
+| --- | --- | --- | --- | ---: |
+
+Misses:
+
+- `c10-01` (user_doc_typo, en) "show me the notes i saved in memroy" rank 5; predicted memory_set, memory_cross_pollinate, ephemeral_memory_sweeper_scan; expected memory_list
+- `c10-03` (user_doc, en) "what tasks are on our shared plan right now" rank 3; predicted task_add, planning_notebook, task_list; expected task_list
+- `c10-05` (user_doc_typo, en) "wich scheduled jobs run automatically this week" rank 4; predicted cron_create, dojo_schedule_create, dojo_schedule_run_now; expected cron_list
+- `c10-06` (user_doc, en) "show me whether the repository has uncommitted changes" rank 4; predicted git_diff, git_commit, git_log; expected git_status
+- `c10-14` (user_doc, pl) "jakie zadania są teraz na naszej wspólnej liście zadań" rank 2; predicted task_add, task_list, task_remove; expected task_list
+- `c10-16` (user_doc, pl) "jakie zaplanowane zadania uruchomią się automatycznie w tym tygodniu" rank none; predicted task_add, cron_create, task_list; expected cron_list
+- `c10-17` (user_doc, pl) "sprawdź, czy w repozytorium są niezatwierdzone zmiany" rank 2; predicted git_diff, git_status, git_log; expected git_status
+- `c10-19` (user_doc, pl) "wypisz zapisane wieloetapowe procesy automatyzacji" rank 2; predicted process_list, workflow_list, process_logs; expected workflow_list
+- `c10-25` (user_doc, de) "welche aufgaben stehen gerade auf unserem gemeinsamen plan" rank 3; predicted planning_notebook, task_add, task_list; expected task_list
+- `c10-26` (user_doc_typo, de) "fuge unserem gemeinsamen plan die aufgabe hinzu, die demo vorzubereiten" rank 2; predicted planning_notebook, task_add, task_list; expected task_add
+- `c10-27` (user_doc, de) "welche geplanten aufträge laufen diese woche automatisch" rank none; predicted none; expected cron_list
+- `c10-28` (user_doc, de) "zeige mir, ob im repository nicht bestätigte änderungen liegen" rank 5; predicted git_log, git_branch, git_diff; expected git_status
+- `c10-30` (user_doc, de) "liste die gespeicherten mehrstufigen automatisierungen auf" rank none; predicted none; expected workflow_list
+- `c10-31` (user_doc, de) "fasse zusammen, wie viele token und werkzeugaufrufe wir verbraucht haben" rank none; predicted none; expected usage_report
+- `c10-36` (user_doc_typo, es) "cuales son las tareas pendientes del plan compartido" rank 3; predicted planning_notebook, task_add, task_list; expected task_list
+- `c10-37` (user_doc, es) "añade al plan compartido una tarea para preparar la demostración" rank 2; predicted planning_notebook, task_add, orchestrator_list_task_plans; expected task_add
+- `c10-38` (user_doc, es) "qué trabajos programados se ejecutarán automáticamente esta semana" rank none; predicted none; expected cron_list
+- `c10-39` (user_doc, es) "muestra si el repositorio tiene cambios sin confirmar" rank 5; predicted git_diff, git_log, git_branch; expected git_status
+- `c10-41` (user_doc, es) "enumera las automatizaciones guardadas de varios pasos" rank none; predicted none; expected workflow_list
+- `c10-45` (user_doc_typo, fr) "affiche les notes enregistrees dans la memoire" rank 5; predicted memory_set, memory_cross_pollinate, ephemeral_memory_sweeper_scan; expected memory_list
+- `c10-47` (user_doc_typo, fr) "quelles taches figurent dans notre plan partage" rank 3; predicted planning_notebook, task_add, task_list; expected task_list
+- `c10-49` (user_doc, fr) "quelles tâches planifiées s'exécuteront automatiquement cette semaine" rank none; predicted task_add, task_list, task_remove; expected cron_list
+- `c10-50` (user_doc, fr) "montre si le dépôt contient des modifications non validées" rank 2; predicted git_diff, git_status, git_log; expected git_status
+- `c10-52` (user_doc_typo, fr) "quels sont les processus automatises enregistres" rank none; predicted process_logs, process_list, process_stop; expected workflow_list
+- `c10-58` (user_doc, uk) "які завдання зараз є у нашому спільному плані" rank none; predicted none; expected task_list
+- `c10-60` (user_doc, uk) "які заплановані завдання запустяться автоматично цього тижня" rank none; predicted task_add, cron_create, dojo_schedule_create; expected cron_list
+- `c10-61` (user_doc_typo, uk) "перевір, чи є в репозіторії незакомічені зміни" rank 2; predicted git_diff, git_status, git_log; expected git_status
+- `c10-63` (user_doc, uk) "перелічи збережені багатокрокові автоматизації" rank none; predicted none; expected workflow_list
+- `c10-64` (user_doc, uk) "підсумуй, скільки токенів і викликів інструментів ми використали" rank none; predicted none; expected usage_report
+- `c10-65` (user_doc, uk) "покажи багаторазові шаблони промптів" rank none; predicted none; expected prompt_list
+
+Where the queries come from:
+
+| Kind | Origin |
+| --- | --- |
+| `user_doc` | Plain-language paraphrase of a product-doc feature, in the user's own language, without the tool name. |
+| `user_doc_typo` | The same documentation paraphrase with a realistic typo or missing diacritic/apostrophe. |
+| `out_of_scope_consumer` | Out-of-scope everyday consumer request; no covered tool should match. |
+| `out_of_catalog` | Request about a concept outside the catalog; no covered tool should match. |
+
+### Queries in the blind control set
+
+The data file is `console/scripts/agent-ux-control10-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `c10-01` | user_doc_typo | en | measurement, user_doc, typo | show me the notes i saved in memroy | `memory_list` |
+| `c10-02` | user_doc | en | measurement, user_doc | remember that the release freeze starts on friday | `memory_set` |
+| `c10-03` | user_doc | en | measurement, user_doc | what tasks are on our shared plan right now | `task_list` |
+| `c10-04` | user_doc | en | measurement, user_doc | add a task to prepare the demo to our shared plan | `task_add` |
+| `c10-05` | user_doc_typo | en | measurement, user_doc, typo | wich scheduled jobs run automatically this week | `cron_list` |
+| `c10-06` | user_doc | en | measurement, user_doc | show me whether the repository has uncommitted changes | `git_status` |
+| `c10-07` | user_doc | en | measurement, user_doc | run the project test suite and show me the summary | `test_run` |
+| `c10-08` | user_doc | en | measurement, user_doc | list the saved multi-step automations | `workflow_list` |
+| `c10-09` | user_doc_typo | en | measurement, user_doc, typo | summarize how many tokns and tool calls we used | `usage_report` |
+| `c10-10` | user_doc | en | measurement, user_doc | show the reusable prompt templates | `prompt_list` |
+| `c10-11` | out_of_scope_consumer | en | measurement, out_of_scope | find an italian restaurant near the train station | (no tool) |
+| `c10-12` | user_doc_typo | pl | measurement, user_doc, typo | wypisz zapisane notatki z pamieci | `memory_list` |
+| `c10-13` | user_doc | pl | measurement, user_doc | zapisz w pamięci, że w piątek zaczyna się zamrożenie wydania | `memory_set` |
+| `c10-14` | user_doc | pl | measurement, user_doc | jakie zadania są teraz na naszej wspólnej liście zadań | `task_list` |
+| `c10-15` | user_doc_typo | pl | measurement, user_doc, typo | dodaj do wspolnego planu zadanie przygotowac demonstracje | `task_add` |
+| `c10-16` | user_doc | pl | measurement, user_doc | jakie zaplanowane zadania uruchomią się automatycznie w tym tygodniu | `cron_list` |
+| `c10-17` | user_doc | pl | measurement, user_doc | sprawdź, czy w repozytorium są niezatwierdzone zmiany | `git_status` |
+| `c10-18` | user_doc_typo | pl | measurement, user_doc, typo | uruchom testy projektu i pokaz podsumowanie | `test_run` |
+| `c10-19` | user_doc | pl | measurement, user_doc | wypisz zapisane wieloetapowe procesy automatyzacji | `workflow_list` |
+| `c10-20` | user_doc | pl | measurement, user_doc | podsumuj, ile tokenów i wywołań narzędzi zużyliśmy | `usage_report` |
+| `c10-21` | user_doc | pl | measurement, user_doc | pokaż dostępne szablony promptów | `prompt_list` |
+| `c10-22` | out_of_scope_consumer | pl | measurement, out_of_scope | znajdź włoską restaurację blisko dworca | (no tool) |
+| `c10-23` | user_doc_typo | de | measurement, user_doc, typo | zeige mir die gespeicherten notizen aus dem gedachtnis | `memory_list` |
+| `c10-24` | user_doc | de | measurement, user_doc | speichere im gedächtnis, dass am freitag der release freeze beginnt | `memory_set` |
+| `c10-25` | user_doc | de | measurement, user_doc | welche aufgaben stehen gerade auf unserem gemeinsamen plan | `task_list` |
+| `c10-26` | user_doc_typo | de | measurement, user_doc, typo | fuge unserem gemeinsamen plan die aufgabe hinzu, die demo vorzubereiten | `task_add` |
+| `c10-27` | user_doc | de | measurement, user_doc | welche geplanten aufträge laufen diese woche automatisch | `cron_list` |
+| `c10-28` | user_doc | de | measurement, user_doc | zeige mir, ob im repository nicht bestätigte änderungen liegen | `git_status` |
+| `c10-29` | user_doc_typo | de | measurement, user_doc, typo | fuhre die tests des projekts aus und zeige mir die zusammenfassung | `test_run` |
+| `c10-30` | user_doc | de | measurement, user_doc | liste die gespeicherten mehrstufigen automatisierungen auf | `workflow_list` |
+| `c10-31` | user_doc | de | measurement, user_doc | fasse zusammen, wie viele token und werkzeugaufrufe wir verbraucht haben | `usage_report` |
+| `c10-32` | user_doc | de | measurement, user_doc | zeige die wiederverwendbaren prompt-vorlagen | `prompt_list` |
+| `c10-33` | out_of_scope_consumer | de | measurement, out_of_scope | wie wird das wetter morgen in berlin | (no tool) |
+| `c10-34` | user_doc_typo | es | measurement, user_doc, typo | muestra la lista de notas guardadas en la memoria | `memory_list` |
+| `c10-35` | user_doc | es | measurement, user_doc | guarda en la memoria que el viernes empieza la congelación del lanzamiento | `memory_set` |
+| `c10-36` | user_doc_typo | es | measurement, user_doc, typo | cuales son las tareas pendientes del plan compartido | `task_list` |
+| `c10-37` | user_doc | es | measurement, user_doc | añade al plan compartido una tarea para preparar la demostración | `task_add` |
+| `c10-38` | user_doc | es | measurement, user_doc | qué trabajos programados se ejecutarán automáticamente esta semana | `cron_list` |
+| `c10-39` | user_doc | es | measurement, user_doc | muestra si el repositorio tiene cambios sin confirmar | `git_status` |
+| `c10-40` | user_doc_typo | es | measurement, user_doc, typo | ejecuta las pruebas del proyecto y muestrame el resumen | `test_run` |
+| `c10-41` | user_doc | es | measurement, user_doc | enumera las automatizaciones guardadas de varios pasos | `workflow_list` |
+| `c10-42` | user_doc | es | measurement, user_doc | resume cuántos tokens y llamadas a herramientas hemos usado | `usage_report` |
+| `c10-43` | user_doc | es | measurement, user_doc | muestra las plantillas de prompts reutilizables | `prompt_list` |
+| `c10-44` | out_of_scope_consumer | es | measurement, out_of_scope | busca un restaurante italiano cerca de la estación | (no tool) |
+| `c10-45` | user_doc_typo | fr | measurement, user_doc, typo | affiche les notes enregistrees dans la memoire | `memory_list` |
+| `c10-46` | user_doc | fr | measurement, user_doc | enregistre dans la mémoire que le gel de la version commence vendredi | `memory_set` |
+| `c10-47` | user_doc_typo | fr | measurement, user_doc, typo | quelles taches figurent dans notre plan partage | `task_list` |
+| `c10-48` | user_doc | fr | measurement, user_doc | ajoute au plan partagé une tâche pour préparer la démonstration | `task_add` |
+| `c10-49` | user_doc | fr | measurement, user_doc | quelles tâches planifiées s'exécuteront automatiquement cette semaine | `cron_list` |
+| `c10-50` | user_doc | fr | measurement, user_doc | montre si le dépôt contient des modifications non validées | `git_status` |
+| `c10-51` | user_doc | fr | measurement, user_doc | lance les tests du projet et affiche-moi le résumé | `test_run` |
+| `c10-52` | user_doc_typo | fr | measurement, user_doc, typo | quels sont les processus automatises enregistres | `workflow_list` |
+| `c10-53` | user_doc | fr | measurement, user_doc | résume combien de tokens et d'appels d'outils nous avons utilisés | `usage_report` |
+| `c10-54` | user_doc | fr | measurement, user_doc | affiche les modèles de prompts réutilisables | `prompt_list` |
+| `c10-55` | out_of_scope_consumer | fr | measurement, out_of_scope | trouve un restaurant italien près de la gare | (no tool) |
+| `c10-56` | user_doc_typo | uk | measurement, user_doc, typo | покажи список нотаток, збережених у памяти | `memory_list` |
+| `c10-57` | user_doc | uk | measurement, user_doc | збережи в пам'яті, що заморозка релізу починається в п'ятницю | `memory_set` |
+| `c10-58` | user_doc | uk | measurement, user_doc | які завдання зараз є у нашому спільному плані | `task_list` |
+| `c10-59` | user_doc_typo | uk | measurement, user_doc, typo | додай до спільного плану завданя підготувати демонстрацію | `task_add` |
+| `c10-60` | user_doc | uk | measurement, user_doc | які заплановані завдання запустяться автоматично цього тижня | `cron_list` |
+| `c10-61` | user_doc_typo | uk | measurement, user_doc, typo | перевір, чи є в репозіторії незакомічені зміни | `git_status` |
+| `c10-62` | user_doc | uk | measurement, user_doc | запусти тести проєкту та покажи підсумок | `test_run` |
+| `c10-63` | user_doc | uk | measurement, user_doc | перелічи збережені багатокрокові автоматизації | `workflow_list` |
+| `c10-64` | user_doc | uk | measurement, user_doc | підсумуй, скільки токенів і викликів інструментів ми використали | `usage_report` |
+| `c10-65` | user_doc | uk | measurement, user_doc | покажи багаторазові шаблони промптів | `prompt_list` |
+| `c10-66` | out_of_scope_consumer | uk | measurement, out_of_scope | замов велику піцу пепероні | (no tool) |
+| `c10-67` | out_of_catalog | en | measurement, out_of_catalog | book a flight to rome for next friday | (no tool) |
+| `c10-68` | out_of_catalog | pl | measurement, out_of_catalog | umów wizytę u dentysty na poniedziałek | (no tool) |
+| `c10-69` | out_of_catalog | de | measurement, out_of_catalog | suche ein hotel in berlin für zwei nächte | (no tool) |
+| `c10-70` | out_of_catalog | es | measurement, out_of_catalog | ponme una alarma para las siete de la mañana | (no tool) |

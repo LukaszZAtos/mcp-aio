@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T18:58:22.251Z",
+  "generatedAt": "2026-12-16T20:25:36.255Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T19:05:33.524Z",
+  "generatedAt": "2026-12-16T20:43:09.960Z",
   "version": "0.1.72",
   "configVersion": 8,
   "thresholds": {
@@ -175,7 +175,7 @@
     "searchTokensTotal": 7755,
     "searchTokensAvg": 388,
     "searchTokensMax": 462,
-    "maxScenarioMs": 125,
+    "maxScenarioMs": 140,
     "elicitationPassed": 6,
     "thresholdPass": true,
     "failedThresholds": []
@@ -578,7 +578,7 @@
       "tokens": 554,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 125,
+      "durationMs": 140,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -611,7 +611,7 @@
       "tokens": 536,
       "searchTokens": 428,
       "tokenLimit": 1500,
-      "durationMs": 40,
+      "durationMs": 49,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -644,7 +644,7 @@
       "tokens": 555,
       "searchTokens": 437,
       "tokenLimit": 1500,
-      "durationMs": 44,
+      "durationMs": 35,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -677,7 +677,7 @@
       "tokens": 515,
       "searchTokens": 460,
       "tokenLimit": 1500,
-      "durationMs": 44,
+      "durationMs": 34,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -710,7 +710,7 @@
       "tokens": 796,
       "searchTokens": 447,
       "tokenLimit": 1500,
-      "durationMs": 71,
+      "durationMs": 82,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -746,7 +746,7 @@
       "tokens": 435,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 33,
+      "durationMs": 42,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -782,7 +782,7 @@
       "tokens": 532,
       "searchTokens": 462,
       "tokenLimit": 1500,
-      "durationMs": 45,
+      "durationMs": 48,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -817,7 +817,7 @@
       "tokens": 508,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 47,
+      "durationMs": 43,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -850,7 +850,7 @@
       "tokens": 355,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 32,
+      "durationMs": 55,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -883,7 +883,7 @@
       "tokens": 381,
       "searchTokens": 381,
       "tokenLimit": 1500,
-      "durationMs": 67,
+      "durationMs": 49,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -916,7 +916,7 @@
       "tokens": 498,
       "searchTokens": 355,
       "tokenLimit": 1800,
-      "durationMs": 53,
+      "durationMs": 50,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -949,7 +949,7 @@
       "tokens": 622,
       "searchTokens": 381,
       "tokenLimit": 1800,
-      "durationMs": 58,
+      "durationMs": 33,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -982,7 +982,7 @@
       "tokens": 351,
       "searchTokens": 351,
       "tokenLimit": 1200,
-      "durationMs": 58,
+      "durationMs": 34,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -1015,7 +1015,7 @@
       "tokens": 351,
       "searchTokens": 351,
       "tokenLimit": 1200,
-      "durationMs": 54,
+      "durationMs": 56,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -1051,7 +1051,7 @@
       "tokens": 474,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 78,
+      "durationMs": 58,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1087,7 +1087,7 @@
       "tokens": 471,
       "searchTokens": 352,
       "tokenLimit": 1500,
-      "durationMs": 61,
+      "durationMs": 59,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1120,7 +1120,7 @@
       "tokens": 465,
       "searchTokens": 405,
       "tokenLimit": 1500,
-      "durationMs": 74,
+      "durationMs": 70,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1153,7 +1153,7 @@
       "tokens": 464,
       "searchTokens": 404,
       "tokenLimit": 1500,
-      "durationMs": 61,
+      "durationMs": 51,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1186,7 +1186,7 @@
       "tokens": 456,
       "searchTokens": 390,
       "tokenLimit": 1500,
-      "durationMs": 29,
+      "durationMs": 41,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1219,7 +1219,7 @@
       "tokens": 446,
       "searchTokens": 380,
       "tokenLimit": 1500,
-      "durationMs": 55,
+      "durationMs": 30,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -13571,6 +13571,1493 @@
           "tricky": []
         }
       }
+    },
+    {
+      "id": "control10",
+      "label": "Documentation-paraphrase measurement set (70 queries, written after control9, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control10-queries.json",
+      "role": "measurement",
+      "sha256": "cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab",
+      "status": "POMIAR — poniżej progu",
+      "warnings": [],
+      "thresholdRows": [
+        {
+          "metric": "control control10 top-1 (70 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.571",
+          "actualValue": 0.5714,
+          "thresholdValue": 0.85,
+          "margin": -0.2786,
+          "ok": false,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control10 top-3 (70 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.729",
+          "actualValue": 0.7286,
+          "thresholdValue": 0.92,
+          "margin": -0.1914,
+          "ok": false,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control10 MRR (70 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.659",
+          "actualValue": 0.659,
+          "thresholdValue": 0.85,
+          "margin": -0.191,
+          "ok": false,
+          "nearBoundary": false
+        }
+      ],
+      "report": {
+        "note": "README and product-documentation paraphrase measurement set (70 queries): 60 task paraphrases (10 each EN, PL, DE, ES, FR, UK) written as a user who read the README and product docs and describes the function in their own words without knowing the tool name; 18 of the 60 are realistic typos or missing diacritics/apostrophes; plus 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES) that no covered tool should match. A different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log fragments, control8 voice dictation and control9 support-chat shorthand. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+        "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+        "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+        "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+        "queries": 70,
+        "origins": {
+          "user_doc": "Plain-language paraphrase of a product-doc feature, in the user's own language, without the tool name.",
+          "user_doc_typo": "The same documentation paraphrase with a realistic typo or missing diacritic/apostrophe.",
+          "out_of_scope_consumer": "Out-of-scope everyday consumer request; no covered tool should match.",
+          "out_of_catalog": "Request about a concept outside the catalog; no covered tool should match."
+        },
+        "queriesList": [
+          {
+            "id": "c10-01",
+            "lang": "en",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "show me the notes i saved in memroy",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "c10-02",
+            "lang": "en",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "remember that the release freeze starts on friday",
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "c10-03",
+            "lang": "en",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "what tasks are on our shared plan right now",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "c10-04",
+            "lang": "en",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "add a task to prepare the demo to our shared plan",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c10-05",
+            "lang": "en",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "wich scheduled jobs run automatically this week",
+            "expected": [
+              "cron_list"
+            ]
+          },
+          {
+            "id": "c10-06",
+            "lang": "en",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "show me whether the repository has uncommitted changes",
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c10-07",
+            "lang": "en",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "run the project test suite and show me the summary",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c10-08",
+            "lang": "en",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "list the saved multi-step automations",
+            "expected": [
+              "workflow_list"
+            ]
+          },
+          {
+            "id": "c10-09",
+            "lang": "en",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "summarize how many tokns and tool calls we used",
+            "expected": [
+              "usage_report"
+            ]
+          },
+          {
+            "id": "c10-10",
+            "lang": "en",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "show the reusable prompt templates",
+            "expected": [
+              "prompt_list"
+            ]
+          },
+          {
+            "id": "c10-11",
+            "lang": "en",
+            "kind": "out_of_scope_consumer",
+            "tags": [
+              "measurement",
+              "out_of_scope"
+            ],
+            "query": "find an italian restaurant near the train station",
+            "expected": []
+          },
+          {
+            "id": "c10-12",
+            "lang": "pl",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "wypisz zapisane notatki z pamieci",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "c10-13",
+            "lang": "pl",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "zapisz w pamięci, że w piątek zaczyna się zamrożenie wydania",
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "c10-14",
+            "lang": "pl",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "jakie zadania są teraz na naszej wspólnej liście zadań",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "c10-15",
+            "lang": "pl",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "dodaj do wspolnego planu zadanie przygotowac demonstracje",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c10-16",
+            "lang": "pl",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "jakie zaplanowane zadania uruchomią się automatycznie w tym tygodniu",
+            "expected": [
+              "cron_list"
+            ]
+          },
+          {
+            "id": "c10-17",
+            "lang": "pl",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "sprawdź, czy w repozytorium są niezatwierdzone zmiany",
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c10-18",
+            "lang": "pl",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "uruchom testy projektu i pokaz podsumowanie",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c10-19",
+            "lang": "pl",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "wypisz zapisane wieloetapowe procesy automatyzacji",
+            "expected": [
+              "workflow_list"
+            ]
+          },
+          {
+            "id": "c10-20",
+            "lang": "pl",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "podsumuj, ile tokenów i wywołań narzędzi zużyliśmy",
+            "expected": [
+              "usage_report"
+            ]
+          },
+          {
+            "id": "c10-21",
+            "lang": "pl",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "pokaż dostępne szablony promptów",
+            "expected": [
+              "prompt_list"
+            ]
+          },
+          {
+            "id": "c10-22",
+            "lang": "pl",
+            "kind": "out_of_scope_consumer",
+            "tags": [
+              "measurement",
+              "out_of_scope"
+            ],
+            "query": "znajdź włoską restaurację blisko dworca",
+            "expected": []
+          },
+          {
+            "id": "c10-23",
+            "lang": "de",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "zeige mir die gespeicherten notizen aus dem gedachtnis",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "c10-24",
+            "lang": "de",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "speichere im gedächtnis, dass am freitag der release freeze beginnt",
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "c10-25",
+            "lang": "de",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "welche aufgaben stehen gerade auf unserem gemeinsamen plan",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "c10-26",
+            "lang": "de",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "fuge unserem gemeinsamen plan die aufgabe hinzu, die demo vorzubereiten",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c10-27",
+            "lang": "de",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "welche geplanten aufträge laufen diese woche automatisch",
+            "expected": [
+              "cron_list"
+            ]
+          },
+          {
+            "id": "c10-28",
+            "lang": "de",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "zeige mir, ob im repository nicht bestätigte änderungen liegen",
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c10-29",
+            "lang": "de",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "fuhre die tests des projekts aus und zeige mir die zusammenfassung",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c10-30",
+            "lang": "de",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "liste die gespeicherten mehrstufigen automatisierungen auf",
+            "expected": [
+              "workflow_list"
+            ]
+          },
+          {
+            "id": "c10-31",
+            "lang": "de",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "fasse zusammen, wie viele token und werkzeugaufrufe wir verbraucht haben",
+            "expected": [
+              "usage_report"
+            ]
+          },
+          {
+            "id": "c10-32",
+            "lang": "de",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "zeige die wiederverwendbaren prompt-vorlagen",
+            "expected": [
+              "prompt_list"
+            ]
+          },
+          {
+            "id": "c10-33",
+            "lang": "de",
+            "kind": "out_of_scope_consumer",
+            "tags": [
+              "measurement",
+              "out_of_scope"
+            ],
+            "query": "wie wird das wetter morgen in berlin",
+            "expected": []
+          },
+          {
+            "id": "c10-34",
+            "lang": "es",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "muestra la lista de notas guardadas en la memoria",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "c10-35",
+            "lang": "es",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "guarda en la memoria que el viernes empieza la congelación del lanzamiento",
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "c10-36",
+            "lang": "es",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "cuales son las tareas pendientes del plan compartido",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "c10-37",
+            "lang": "es",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "añade al plan compartido una tarea para preparar la demostración",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c10-38",
+            "lang": "es",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "qué trabajos programados se ejecutarán automáticamente esta semana",
+            "expected": [
+              "cron_list"
+            ]
+          },
+          {
+            "id": "c10-39",
+            "lang": "es",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "muestra si el repositorio tiene cambios sin confirmar",
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c10-40",
+            "lang": "es",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "ejecuta las pruebas del proyecto y muestrame el resumen",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c10-41",
+            "lang": "es",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "enumera las automatizaciones guardadas de varios pasos",
+            "expected": [
+              "workflow_list"
+            ]
+          },
+          {
+            "id": "c10-42",
+            "lang": "es",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "resume cuántos tokens y llamadas a herramientas hemos usado",
+            "expected": [
+              "usage_report"
+            ]
+          },
+          {
+            "id": "c10-43",
+            "lang": "es",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "muestra las plantillas de prompts reutilizables",
+            "expected": [
+              "prompt_list"
+            ]
+          },
+          {
+            "id": "c10-44",
+            "lang": "es",
+            "kind": "out_of_scope_consumer",
+            "tags": [
+              "measurement",
+              "out_of_scope"
+            ],
+            "query": "busca un restaurante italiano cerca de la estación",
+            "expected": []
+          },
+          {
+            "id": "c10-45",
+            "lang": "fr",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "affiche les notes enregistrees dans la memoire",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "c10-46",
+            "lang": "fr",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "enregistre dans la mémoire que le gel de la version commence vendredi",
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "c10-47",
+            "lang": "fr",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "quelles taches figurent dans notre plan partage",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "c10-48",
+            "lang": "fr",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "ajoute au plan partagé une tâche pour préparer la démonstration",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c10-49",
+            "lang": "fr",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "quelles tâches planifiées s'exécuteront automatiquement cette semaine",
+            "expected": [
+              "cron_list"
+            ]
+          },
+          {
+            "id": "c10-50",
+            "lang": "fr",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "montre si le dépôt contient des modifications non validées",
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c10-51",
+            "lang": "fr",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "lance les tests du projet et affiche-moi le résumé",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c10-52",
+            "lang": "fr",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "quels sont les processus automatises enregistres",
+            "expected": [
+              "workflow_list"
+            ]
+          },
+          {
+            "id": "c10-53",
+            "lang": "fr",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "résume combien de tokens et d'appels d'outils nous avons utilisés",
+            "expected": [
+              "usage_report"
+            ]
+          },
+          {
+            "id": "c10-54",
+            "lang": "fr",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "affiche les modèles de prompts réutilisables",
+            "expected": [
+              "prompt_list"
+            ]
+          },
+          {
+            "id": "c10-55",
+            "lang": "fr",
+            "kind": "out_of_scope_consumer",
+            "tags": [
+              "measurement",
+              "out_of_scope"
+            ],
+            "query": "trouve un restaurant italien près de la gare",
+            "expected": []
+          },
+          {
+            "id": "c10-56",
+            "lang": "uk",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "покажи список нотаток, збережених у памяти",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "c10-57",
+            "lang": "uk",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "збережи в пам'яті, що заморозка релізу починається в п'ятницю",
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "c10-58",
+            "lang": "uk",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "які завдання зараз є у нашому спільному плані",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "c10-59",
+            "lang": "uk",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "додай до спільного плану завданя підготувати демонстрацію",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c10-60",
+            "lang": "uk",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "які заплановані завдання запустяться автоматично цього тижня",
+            "expected": [
+              "cron_list"
+            ]
+          },
+          {
+            "id": "c10-61",
+            "lang": "uk",
+            "kind": "user_doc_typo",
+            "tags": [
+              "measurement",
+              "user_doc",
+              "typo"
+            ],
+            "query": "перевір, чи є в репозіторії незакомічені зміни",
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c10-62",
+            "lang": "uk",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "запусти тести проєкту та покажи підсумок",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c10-63",
+            "lang": "uk",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "перелічи збережені багатокрокові автоматизації",
+            "expected": [
+              "workflow_list"
+            ]
+          },
+          {
+            "id": "c10-64",
+            "lang": "uk",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "підсумуй, скільки токенів і викликів інструментів ми використали",
+            "expected": [
+              "usage_report"
+            ]
+          },
+          {
+            "id": "c10-65",
+            "lang": "uk",
+            "kind": "user_doc",
+            "tags": [
+              "measurement",
+              "user_doc"
+            ],
+            "query": "покажи багаторазові шаблони промптів",
+            "expected": [
+              "prompt_list"
+            ]
+          },
+          {
+            "id": "c10-66",
+            "lang": "uk",
+            "kind": "out_of_scope_consumer",
+            "tags": [
+              "measurement",
+              "out_of_scope"
+            ],
+            "query": "замов велику піцу пепероні",
+            "expected": []
+          },
+          {
+            "id": "c10-67",
+            "lang": "en",
+            "kind": "out_of_catalog",
+            "tags": [
+              "measurement",
+              "out_of_catalog"
+            ],
+            "query": "book a flight to rome for next friday",
+            "expected": []
+          },
+          {
+            "id": "c10-68",
+            "lang": "pl",
+            "kind": "out_of_catalog",
+            "tags": [
+              "measurement",
+              "out_of_catalog"
+            ],
+            "query": "umów wizytę u dentysty na poniedziałek",
+            "expected": []
+          },
+          {
+            "id": "c10-69",
+            "lang": "de",
+            "kind": "out_of_catalog",
+            "tags": [
+              "measurement",
+              "out_of_catalog"
+            ],
+            "query": "suche ein hotel in berlin für zwei nächte",
+            "expected": []
+          },
+          {
+            "id": "c10-70",
+            "lang": "es",
+            "kind": "out_of_catalog",
+            "tags": [
+              "measurement",
+              "out_of_catalog"
+            ],
+            "query": "ponme una alarma para las siete de la mañana",
+            "expected": []
+          }
+        ],
+        "metrics": {
+          "total": 70,
+          "top1": 0.5714,
+          "top3": 0.7286,
+          "mrr": 0.659,
+          "noToolTotal": 10,
+          "noToolCorrect": 10,
+          "avgSearchTokens": 189,
+          "maxSearchTokens": 283,
+          "misses": [
+            {
+              "id": "c10-01",
+              "lang": "en",
+              "kind": "user_doc_typo",
+              "query": "show me the notes i saved in memroy",
+              "rank": 5,
+              "predicted": [
+                "memory_set",
+                "memory_cross_pollinate",
+                "ephemeral_memory_sweeper_scan"
+              ],
+              "expected": [
+                "memory_list"
+              ]
+            },
+            {
+              "id": "c10-03",
+              "lang": "en",
+              "kind": "user_doc",
+              "query": "what tasks are on our shared plan right now",
+              "rank": 3,
+              "predicted": [
+                "task_add",
+                "planning_notebook",
+                "task_list"
+              ],
+              "expected": [
+                "task_list"
+              ]
+            },
+            {
+              "id": "c10-05",
+              "lang": "en",
+              "kind": "user_doc_typo",
+              "query": "wich scheduled jobs run automatically this week",
+              "rank": 4,
+              "predicted": [
+                "cron_create",
+                "dojo_schedule_create",
+                "dojo_schedule_run_now"
+              ],
+              "expected": [
+                "cron_list"
+              ]
+            },
+            {
+              "id": "c10-06",
+              "lang": "en",
+              "kind": "user_doc",
+              "query": "show me whether the repository has uncommitted changes",
+              "rank": 4,
+              "predicted": [
+                "git_diff",
+                "git_commit",
+                "git_log"
+              ],
+              "expected": [
+                "git_status"
+              ]
+            },
+            {
+              "id": "c10-14",
+              "lang": "pl",
+              "kind": "user_doc",
+              "query": "jakie zadania są teraz na naszej wspólnej liście zadań",
+              "rank": 2,
+              "predicted": [
+                "task_add",
+                "task_list",
+                "task_remove"
+              ],
+              "expected": [
+                "task_list"
+              ]
+            },
+            {
+              "id": "c10-16",
+              "lang": "pl",
+              "kind": "user_doc",
+              "query": "jakie zaplanowane zadania uruchomią się automatycznie w tym tygodniu",
+              "rank": null,
+              "predicted": [
+                "task_add",
+                "cron_create",
+                "task_list"
+              ],
+              "expected": [
+                "cron_list"
+              ]
+            },
+            {
+              "id": "c10-17",
+              "lang": "pl",
+              "kind": "user_doc",
+              "query": "sprawdź, czy w repozytorium są niezatwierdzone zmiany",
+              "rank": 2,
+              "predicted": [
+                "git_diff",
+                "git_status",
+                "git_log"
+              ],
+              "expected": [
+                "git_status"
+              ]
+            },
+            {
+              "id": "c10-19",
+              "lang": "pl",
+              "kind": "user_doc",
+              "query": "wypisz zapisane wieloetapowe procesy automatyzacji",
+              "rank": 2,
+              "predicted": [
+                "process_list",
+                "workflow_list",
+                "process_logs"
+              ],
+              "expected": [
+                "workflow_list"
+              ]
+            },
+            {
+              "id": "c10-25",
+              "lang": "de",
+              "kind": "user_doc",
+              "query": "welche aufgaben stehen gerade auf unserem gemeinsamen plan",
+              "rank": 3,
+              "predicted": [
+                "planning_notebook",
+                "task_add",
+                "task_list"
+              ],
+              "expected": [
+                "task_list"
+              ]
+            },
+            {
+              "id": "c10-26",
+              "lang": "de",
+              "kind": "user_doc_typo",
+              "query": "fuge unserem gemeinsamen plan die aufgabe hinzu, die demo vorzubereiten",
+              "rank": 2,
+              "predicted": [
+                "planning_notebook",
+                "task_add",
+                "task_list"
+              ],
+              "expected": [
+                "task_add"
+              ]
+            },
+            {
+              "id": "c10-27",
+              "lang": "de",
+              "kind": "user_doc",
+              "query": "welche geplanten aufträge laufen diese woche automatisch",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "cron_list"
+              ]
+            },
+            {
+              "id": "c10-28",
+              "lang": "de",
+              "kind": "user_doc",
+              "query": "zeige mir, ob im repository nicht bestätigte änderungen liegen",
+              "rank": 5,
+              "predicted": [
+                "git_log",
+                "git_branch",
+                "git_diff"
+              ],
+              "expected": [
+                "git_status"
+              ]
+            },
+            {
+              "id": "c10-30",
+              "lang": "de",
+              "kind": "user_doc",
+              "query": "liste die gespeicherten mehrstufigen automatisierungen auf",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "workflow_list"
+              ]
+            },
+            {
+              "id": "c10-31",
+              "lang": "de",
+              "kind": "user_doc",
+              "query": "fasse zusammen, wie viele token und werkzeugaufrufe wir verbraucht haben",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "usage_report"
+              ]
+            },
+            {
+              "id": "c10-36",
+              "lang": "es",
+              "kind": "user_doc_typo",
+              "query": "cuales son las tareas pendientes del plan compartido",
+              "rank": 3,
+              "predicted": [
+                "planning_notebook",
+                "task_add",
+                "task_list"
+              ],
+              "expected": [
+                "task_list"
+              ]
+            },
+            {
+              "id": "c10-37",
+              "lang": "es",
+              "kind": "user_doc",
+              "query": "añade al plan compartido una tarea para preparar la demostración",
+              "rank": 2,
+              "predicted": [
+                "planning_notebook",
+                "task_add",
+                "orchestrator_list_task_plans"
+              ],
+              "expected": [
+                "task_add"
+              ]
+            },
+            {
+              "id": "c10-38",
+              "lang": "es",
+              "kind": "user_doc",
+              "query": "qué trabajos programados se ejecutarán automáticamente esta semana",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "cron_list"
+              ]
+            },
+            {
+              "id": "c10-39",
+              "lang": "es",
+              "kind": "user_doc",
+              "query": "muestra si el repositorio tiene cambios sin confirmar",
+              "rank": 5,
+              "predicted": [
+                "git_diff",
+                "git_log",
+                "git_branch"
+              ],
+              "expected": [
+                "git_status"
+              ]
+            },
+            {
+              "id": "c10-41",
+              "lang": "es",
+              "kind": "user_doc",
+              "query": "enumera las automatizaciones guardadas de varios pasos",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "workflow_list"
+              ]
+            },
+            {
+              "id": "c10-45",
+              "lang": "fr",
+              "kind": "user_doc_typo",
+              "query": "affiche les notes enregistrees dans la memoire",
+              "rank": 5,
+              "predicted": [
+                "memory_set",
+                "memory_cross_pollinate",
+                "ephemeral_memory_sweeper_scan"
+              ],
+              "expected": [
+                "memory_list"
+              ]
+            },
+            {
+              "id": "c10-47",
+              "lang": "fr",
+              "kind": "user_doc_typo",
+              "query": "quelles taches figurent dans notre plan partage",
+              "rank": 3,
+              "predicted": [
+                "planning_notebook",
+                "task_add",
+                "task_list"
+              ],
+              "expected": [
+                "task_list"
+              ]
+            },
+            {
+              "id": "c10-49",
+              "lang": "fr",
+              "kind": "user_doc",
+              "query": "quelles tâches planifiées s'exécuteront automatiquement cette semaine",
+              "rank": null,
+              "predicted": [
+                "task_add",
+                "task_list",
+                "task_remove"
+              ],
+              "expected": [
+                "cron_list"
+              ]
+            },
+            {
+              "id": "c10-50",
+              "lang": "fr",
+              "kind": "user_doc",
+              "query": "montre si le dépôt contient des modifications non validées",
+              "rank": 2,
+              "predicted": [
+                "git_diff",
+                "git_status",
+                "git_log"
+              ],
+              "expected": [
+                "git_status"
+              ]
+            },
+            {
+              "id": "c10-52",
+              "lang": "fr",
+              "kind": "user_doc_typo",
+              "query": "quels sont les processus automatises enregistres",
+              "rank": null,
+              "predicted": [
+                "process_logs",
+                "process_list",
+                "process_stop"
+              ],
+              "expected": [
+                "workflow_list"
+              ]
+            },
+            {
+              "id": "c10-58",
+              "lang": "uk",
+              "kind": "user_doc",
+              "query": "які завдання зараз є у нашому спільному плані",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "task_list"
+              ]
+            },
+            {
+              "id": "c10-60",
+              "lang": "uk",
+              "kind": "user_doc",
+              "query": "які заплановані завдання запустяться автоматично цього тижня",
+              "rank": null,
+              "predicted": [
+                "task_add",
+                "cron_create",
+                "dojo_schedule_create"
+              ],
+              "expected": [
+                "cron_list"
+              ]
+            },
+            {
+              "id": "c10-61",
+              "lang": "uk",
+              "kind": "user_doc_typo",
+              "query": "перевір, чи є в репозіторії незакомічені зміни",
+              "rank": 2,
+              "predicted": [
+                "git_diff",
+                "git_status",
+                "git_log"
+              ],
+              "expected": [
+                "git_status"
+              ]
+            },
+            {
+              "id": "c10-63",
+              "lang": "uk",
+              "kind": "user_doc",
+              "query": "перелічи збережені багатокрокові автоматизації",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "workflow_list"
+              ]
+            },
+            {
+              "id": "c10-64",
+              "lang": "uk",
+              "kind": "user_doc",
+              "query": "підсумуй, скільки токенів і викликів інструментів ми використали",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "usage_report"
+              ]
+            },
+            {
+              "id": "c10-65",
+              "lang": "uk",
+              "kind": "user_doc",
+              "query": "покажи багаторазові шаблони промптів",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "prompt_list"
+              ]
+            }
+          ],
+          "byKind": {
+            "user_doc_typo": {
+              "total": 18,
+              "top1": 0.5556,
+              "top3": 0.7778,
+              "mrr": 0.6843
+            },
+            "user_doc": {
+              "total": 42,
+              "top1": 0.4762,
+              "top3": 0.6429,
+              "mrr": 0.5671
+            },
+            "out_of_scope_consumer": {
+              "total": 6,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "out_of_catalog": {
+              "total": 4,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            }
+          },
+          "byLang": {
+            "en": {
+              "total": 12,
+              "top1": 0.6667,
+              "top3": 0.75,
+              "mrr": 0.7528
+            },
+            "pl": {
+              "total": 12,
+              "top1": 0.6667,
+              "top3": 0.9167,
+              "mrr": 0.7917
+            },
+            "de": {
+              "total": 12,
+              "top1": 0.5,
+              "top3": 0.6667,
+              "mrr": 0.5861
+            },
+            "es": {
+              "total": 12,
+              "top1": 0.5833,
+              "top3": 0.75,
+              "mrr": 0.6694
+            },
+            "fr": {
+              "total": 11,
+              "top1": 0.5455,
+              "top3": 0.7273,
+              "mrr": 0.6394
+            },
+            "uk": {
+              "total": 11,
+              "top1": 0.4545,
+              "top3": 0.5455,
+              "mrr": 0.5
+            }
+          },
+          "byTag": {
+            "measurement": {
+              "total": 70,
+              "top1": 0.5714,
+              "top3": 0.7286,
+              "mrr": 0.659
+            },
+            "user_doc": {
+              "total": 60,
+              "top1": 0.5,
+              "top3": 0.6833,
+              "mrr": 0.6022
+            },
+            "typo": {
+              "total": 18,
+              "top1": 0.5556,
+              "top3": 0.7778,
+              "mrr": 0.6843
+            },
+            "out_of_scope": {
+              "total": 6,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "out_of_catalog": {
+              "total": 4,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            }
+          },
+          "tricky": []
+        }
+      }
     }
   ],
   "trace": {
@@ -13586,10 +15073,10 @@
         "calls": 21,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 23,
-        "p95Ms": 47,
-        "tokens": 13158,
-        "averageTokens": 627,
+        "p50Ms": 25,
+        "p95Ms": 39,
+        "tokens": 13156,
+        "averageTokens": 626,
         "throttled": 0
       },
       {
@@ -13597,9 +15084,9 @@
         "calls": 16,
         "errors": 4,
         "errorRate": 0.25,
-        "p50Ms": 3,
-        "p95Ms": 8,
-        "tokens": 2201,
+        "p50Ms": 2,
+        "p95Ms": 10,
+        "tokens": 2209,
         "averageTokens": 138,
         "throttled": 0
       },
@@ -13608,8 +15095,8 @@
         "calls": 6,
         "errors": 3,
         "errorRate": 0.5,
-        "p50Ms": 3,
-        "p95Ms": 7,
+        "p50Ms": 2,
+        "p95Ms": 4,
         "tokens": 602,
         "averageTokens": 100,
         "throttled": 0
@@ -13620,8 +15107,8 @@
         "errors": 1,
         "errorRate": 0.2,
         "p50Ms": 4,
-        "p95Ms": 17,
-        "tokens": 934,
+        "p95Ms": 21,
+        "tokens": 937,
         "averageTokens": 187,
         "throttled": 0
       },
@@ -13630,8 +15117,8 @@
         "calls": 3,
         "errors": 1,
         "errorRate": 0.333,
-        "p50Ms": 3,
-        "p95Ms": 5,
+        "p50Ms": 4,
+        "p95Ms": 6,
         "tokens": 211,
         "averageTokens": 70,
         "throttled": 0
@@ -13641,10 +15128,10 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 5,
-        "p95Ms": 11,
-        "tokens": 333,
-        "averageTokens": 167,
+        "p50Ms": 4,
+        "p95Ms": 5,
+        "tokens": 332,
+        "averageTokens": 166,
         "throttled": 0
       },
       {
@@ -13653,7 +15140,7 @@
         "errors": 0,
         "errorRate": 0,
         "p50Ms": 4,
-        "p95Ms": 4,
+        "p95Ms": 5,
         "tokens": 828,
         "averageTokens": 414,
         "throttled": 0
@@ -13663,8 +15150,8 @@
         "calls": 2,
         "errors": 2,
         "errorRate": 1,
-        "p50Ms": 20,
-        "p95Ms": 31,
+        "p50Ms": 17,
+        "p95Ms": 32,
         "tokens": 168,
         "averageTokens": 84,
         "throttled": 0
@@ -13674,10 +15161,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 8,
-        "p95Ms": 8,
-        "tokens": 576,
-        "averageTokens": 576,
+        "p50Ms": 5,
+        "p95Ms": 5,
+        "tokens": 574,
+        "averageTokens": 574,
         "throttled": 0
       },
       {
@@ -13685,8 +15172,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 2,
-        "p95Ms": 2,
+        "p50Ms": 4,
+        "p95Ms": 4,
         "tokens": 2,
         "averageTokens": 2,
         "throttled": 0
@@ -13696,8 +15183,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 1,
-        "p95Ms": 1,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 2,
         "averageTokens": 2,
         "throttled": 0
@@ -13707,8 +15194,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 2,
+        "p95Ms": 2,
         "tokens": 2,
         "averageTokens": 2,
         "throttled": 0
@@ -13718,10 +15205,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
-        "tokens": 236,
-        "averageTokens": 236,
+        "p50Ms": 4,
+        "p95Ms": 4,
+        "tokens": 238,
+        "averageTokens": 238,
         "throttled": 0
       },
       {
@@ -13729,10 +15216,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 5,
-        "p95Ms": 5,
-        "tokens": 251,
-        "averageTokens": 251,
+        "p50Ms": 2,
+        "p95Ms": 2,
+        "tokens": 250,
+        "averageTokens": 250,
         "throttled": 0
       },
       {
@@ -13740,8 +15227,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 2,
-        "p95Ms": 2,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 110,
         "averageTokens": 110,
         "throttled": 0
