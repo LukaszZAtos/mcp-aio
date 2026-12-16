@@ -1,5 +1,7 @@
 # MCP-AIO: product page
 
+> **Start with the gateway profile.** New host configurations use `--profile gateway`: 4 meta-tools instead of the full catalogue, the same accuracy on the 48-query discovery evaluation at about 60x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Start with `gateway`; widen to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work, and to `--profile full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md).
+
 The marketing page for **MCP-AIO**, the MCP server and console in the
 [mcp-aio](https://github.com/LukaszZAtos/mcp-aio) repository: memory, skills,
 files, a sandbox, goals, an orchestrator, RAG, Docker and Cloudflare hosting,

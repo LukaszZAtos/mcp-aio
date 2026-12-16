@@ -1,5 +1,7 @@
 # MCP-AIO — All-in-One Workspace, Tooling & Agent Evolution Platform
 
+> **Start with the gateway profile.** New host configurations use `--profile gateway`: 4 meta-tools instead of the full catalogue, the same accuracy on the 48-query discovery evaluation at about 60x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Start with `gateway`; widen to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work, and to `--profile full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves. See [docs/tool-discovery.md](docs/tool-discovery.md).
+
 **MCP-AIO** is a unified execution environment, **Model Context Protocol (MCP)** server, and Operator Console for running, profiling, debugging, orchestrating, and evolving AI agents.
 
 The platform connects three access paths on a single shared, atomic disk store (`.agent-env`):

@@ -864,6 +864,12 @@ async function main(): Promise<void> {
     const benchmarkScale = runScaleEvaluation(scaleCatalog, scaleBenchQueries, [1, 3, 5])
     const hardFile = await loadHardQueries(join(consoleRoot, 'scripts', 'agent-ux-hard-queries.json'))
     const hardReport = runHardEvaluation(scaleCatalog, hardFile, [1, 3, 5])
+    let taskCostReport: import('./lib/tool-discovery-eval.mts').TaskCostSection | null = null
+    try {
+      taskCostReport = JSON.parse(await readFile(join(proofDir, 'tasks.json'), 'utf8')) as import('./lib/tool-discovery-eval.mts').TaskCostSection
+    } catch {
+      taskCostReport = null
+    }
     const discoveryReport = await runToolDiscoveryEvaluation(
       join(proofDir, 'tools-snapshot.json'),
       join(consoleRoot, 'scripts', 'agent-ux-hard-queries.json'),
@@ -1204,7 +1210,7 @@ async function main(): Promise<void> {
       ...markdownScaleReport(scenarioScale).split('\n'),
       ...markdownScaleReport(benchmarkScale).split('\n'),
       ...markdownHardReport(hardReport, `Hard human query set (${hardReport.queries} queries)`),
-      ...markdownToolDiscoveryReport(discoveryReport).split('\n').slice(1),
+      ...markdownToolDiscoveryReport(discoveryReport, taskCostReport).replace('(proof-agent-ux/tasks.md)', '(tasks.md)').split('\n').slice(1),
       ...controlReports.flatMap((item) => [
         ...markdownControlReport(item.report, `${item.label} (${item.report.queries} frozen queries)`, thresholds),
         '',
@@ -1248,7 +1254,7 @@ async function main(): Promise<void> {
     await mkdir(proofDir, { recursive: true })
     await writeFile(join(proofDir, 'eval.json'), `${JSON.stringify(report, null, 2)}\n`)
     await writeFile(join(proofDir, 'eval.md'), md)
-    await writeFile(join(consoleRoot, 'docs', 'tool-discovery.md'), `${markdownToolDiscoveryReport(discoveryReport)}\n`)
+    await writeFile(join(consoleRoot, 'docs', 'tool-discovery.md'), `${markdownToolDiscoveryReport(discoveryReport, taskCostReport)}\n`)
 
     console.log(
       `EVAL summary: scenarios=${scenarioCount} top1=${top1.toFixed(3)} top3=${top3.toFixed(3)} mrr=${mrr.toFixed(3)} args=${argumentAccuracy.toFixed(3)} ` +

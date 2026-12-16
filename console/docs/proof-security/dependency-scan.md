@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 69 |
+| Medium findings | 71 |
 | Direct dependencies | 17 |
-| Dev dependencies | 12 |
-| Lockfile packages | 386 |
-| Packages with integrity hash | 380 |
-| Source files scanned | 241 |
-| Source lines scanned | 128401 |
+| Dev dependencies | 13 |
+| Lockfile packages | 387 |
+| Packages with integrity hash | 381 |
+| Source files scanned | 242 |
+| Source lines scanned | 129220 |
 | `server.registerTool(` registrations | 245 |
-| `fetch(` call sites | 71 |
+| `fetch(` call sites | 75 |
 | `shell: false` occurrences | 12 |
-| Files importing `node:child_process` | 27 |
+| Files importing `node:child_process` | 28 |
 
 ## High findings
 
@@ -55,6 +55,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/i18n-widths.mts:29` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/memory-load.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/p8-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/task-cost-eval.mts:22` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/trace-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/ui-density.mts:21` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/verify-sandbox-container.ts:29` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -94,6 +95,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/p8-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/protocol-proof.mts:90` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/store-quarantine-audit.mts:18` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/task-cost-eval.mts:107,207` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/trace-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts:294` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -105,7 +107,7 @@ private key / provider token literal, or non-registry dependency was found.
 
 - Registry-only resolution: every resolved URL in the lockfile points to `https://registry.npmjs.org/`.
 - Install lifecycle scripts are declared by: `node_modules/@google/genai`, `node_modules/esbuild`, `node_modules/fsevents`, `node_modules/protobufjs`. They are listed as medium findings above; CI installs with the committed lockfile.
-- Lockfile version: 3; integrity hash present on 380 of 386 installed package entries.
+- Lockfile version: 3; integrity hash present on 381 of 387 installed package entries.
 
 ## How to read this report
 

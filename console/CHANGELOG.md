@@ -34,6 +34,8 @@ The new lazy section `#pricing` ("What it costs") shows a seven-profile `tools/l
 
 The git helpers in `tools/git.ts` stay named ESM exports, and their two internal importers in `ai/assist-runner.ts` and `index.ts` now load the module as a namespace, so the Node 20 link error "does not provide an export named `requireRepository`" cannot come from a named binding to that file. A new offline contract test, `agent-env-mcp-server/scripts/module-exports.test.mjs`, checks that the built package has no `module.exports`, `exports.*`, `require()` or CommonJS globals, that every named import in `dist/` resolves to a real named export, and that the `support`, `upgrade`, `state` and `assist` modules load with their commands on the running Node. CI builds once and runs this fast test on Node 20 before the full suite, and all three Node 20/22/24 matrix jobs still run the full `npm test` in the same workflow run. Version stays 0.1.72.
 
+- **R14 end-to-end task cost and gateway as the default host profile**: five realistic tasks (6-12 steps) run under `gateway`, `coding` and `full` with measured tokenizer tokens and trace calls, redundant calls, time and verified outcomes; the table and recommendation live in `console/docs/tool-discovery.md`. The seven-host config generator now emits `--profile gateway` with a `_comment` that explains widening to `coding` or `full`, and the README starts with that route.
+
 ### Catalogue search: honest nearest group, shareable tool links and readable proof
 
 The catalogue panel no longer picks a nearest group by size: a group is proposed

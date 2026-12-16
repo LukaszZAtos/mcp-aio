@@ -1,7 +1,7 @@
 # Host configurations for MCP-AIO
 
 Every host connects to the same remote MCP endpoint with a scoped bearer token.
-The recommended profile is `gateway`, which exposes 3 meta-tools:
+The recommended and generated default is `gateway`, which exposes 4 meta-tools (`tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`):
 `tool_search`, `tool_dispatch` and `code_mode_exec`. The server selects the
 profile with the `?profile=gateway` query parameter (or the `X-MCP-Profile: gateway`
 header).
@@ -25,7 +25,7 @@ header).
 
 ### Local stdio config generator
 
-`npx agent-env-mcp-server config <host>` prints a ready local `stdio` snippet
+`npx agent-env-mcp-server config <host>` prints a ready local `stdio` snippet with `--profile gateway` and a `_comment` that explains widening to `--profile coding` or `--profile full`
 for the hosts in the table below. The generator is documented in
 [doctor.md](../doctor.md), together with `npx agent-env-mcp-server doctor`.
 Every snippet is pure JSON named `agent-env`, runs `node` on the built entry

@@ -28,10 +28,13 @@ export function renderConfigSnippet(host: string, entryPath: string): string | n
     AGENT_ENV_HOME: resolve(config.home),
     AGENT_ENV_WORKSPACE_DIR: resolve(config.workspaceDir),
   }
-  const args = [entry]
+  const args = [entry, '--profile', 'gateway']
+  const profileNote =
+    'Default profile: gateway (4 meta-tools, lowest token cost). To widen: change --profile gateway to --profile coding (the 40-tool coding profile) or --profile full (all tools).'
   if (normalized === 'vscode') {
     return `${JSON.stringify(
       {
+        _comment: profileNote,
         servers: {
           [SERVER_NAME]: {
             type: 'stdio',
@@ -48,6 +51,7 @@ export function renderConfigSnippet(host: string, entryPath: string): string | n
   if (normalized === 'zed') {
     return `${JSON.stringify(
       {
+        _comment: profileNote,
         context_servers: {
           [SERVER_NAME]: {
             command: {
@@ -64,6 +68,7 @@ export function renderConfigSnippet(host: string, entryPath: string): string | n
   }
   return `${JSON.stringify(
     {
+      _comment: profileNote,
       mcpServers: {
         [SERVER_NAME]: {
           command: 'node',

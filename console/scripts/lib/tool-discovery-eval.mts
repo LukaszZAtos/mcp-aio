@@ -252,7 +252,29 @@ export async function runToolDiscoveryEvaluation(
   }
 }
 
-export function markdownToolDiscoveryReport(report: ToolDiscoveryReport): string {
+export interface TaskCostSection {
+  tokenizer: string
+  traceNote: string
+  tasks: Array<{
+    id: string
+    name: string
+    profiles: Record<
+      string,
+      {
+        inputTokens: number
+        outputTokens: number
+        totalTokens: number
+        modelCalls: number
+        redundantCalls: number
+        durationMs: number
+        ok: boolean
+        problems: string[]
+      }
+    >
+  }>
+}
+
+export function markdownToolDiscoveryReport(report: ToolDiscoveryReport, tasks?: TaskCostSection | null): string {
   const { example, gateway, full } = report
   const lines = [
     '# Tool discovery on the gateway profile',
@@ -314,5 +336,33 @@ export function markdownToolDiscoveryReport(report: ToolDiscoveryReport): string
     report.formulas,
     '',
   ]
+  if (tasks) {
+    lines.push(
+      '## End-to-end task cost (R14)',
+      '',
+      'Five realistic tasks (6-12 steps each) run end to end under the real server with three profiles. Tokens are measured with the tokenizer on exact MCP request and response bodies; calls, redundant calls and duration come from the real session trace. Full per-step measured tokens are in [proof-agent-ux/tasks.md](proof-agent-ux/tasks.md).',
+      '',
+      `Tokenizer: ${tasks.tokenizer}.`,
+      '',
+      tasks.traceNote,
+      '',
+      '| Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |',
+      '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+    )
+    for (const task of tasks.tasks) {
+      for (const profile of ['gateway', 'coding', 'full']) {
+        const row = task.profiles[profile]
+        if (!row) continue
+        lines.push(
+          `| ${task.name} | ${profile} | ${row.inputTokens.toLocaleString('en-US')} | ${row.outputTokens.toLocaleString('en-US')} | ${row.totalTokens.toLocaleString('en-US')} | ${row.modelCalls} | ${row.redundantCalls} | ${row.durationMs} ms | ${row.ok ? 'ok' : `FAIL: ${row.problems.join('; ')}`} |`,
+        )
+      }
+    }
+    lines.push(
+      '',
+      'Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.',
+      '',
+    )
+  }
   return lines.join('\n')
 }

@@ -259,6 +259,9 @@ test('config renders valid JSON for all seven hosts with matching name, paths an
         assert.equal(command.command, 'node')
       }
       assert.equal(resolve(command.args[0]), resolve(entry), `${host} points at the built entry point`)
+      assert.deepEqual(command.args.slice(1, 3), ['--profile', 'gateway'], `${host} defaults to the gateway profile`)
+      assert.match(parsed._comment, /--profile coding/, `${host} comment explains how to widen to coding`)
+      assert.match(parsed._comment, /--profile full/, `${host} comment explains how to widen to full`)
       assert.equal(command.env.AGENT_ENV_HOME, resolve(home), `${host} sets AGENT_ENV_HOME`)
       assert.equal(command.env.AGENT_ENV_WORKSPACE_DIR, resolve(workspace), `${host} sets AGENT_ENV_WORKSPACE_DIR`)
       assert.match(docs, new RegExp(`\\b${host}\\b`), `console/docs/doctor.md names ${host}`)
@@ -267,6 +270,9 @@ test('config renders valid JSON for all seven hosts with matching name, paths an
       assert.match(docs, /AGENT_ENV_WORKSPACE_DIR/, 'console/docs/doctor.md names AGENT_ENV_WORKSPACE_DIR')
       assert.match(docs, /dist\/index\.js/, 'console/docs/doctor.md names dist/index.js')
       assert.match(hostsReadme, new RegExp(`\\b${host}\\b`), `console/docs/hosts/README.md names ${host}`)
+      assert.match(docs, /--profile gateway/, 'console/docs/doctor.md names the default gateway profile')
+      assert.match(docs, /--profile coding/, 'console/docs/doctor.md explains widening to coding')
+      assert.match(docs, /--profile full/, 'console/docs/doctor.md explains widening to full')
     }
 
     const unknown = run(['config', 'not-a-host'], cleanEnv(home))

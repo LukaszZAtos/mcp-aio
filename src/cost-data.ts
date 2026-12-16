@@ -32,6 +32,6 @@ export const TASK_FACTS: {
 } = {
   queries: 48,
   ratio: 60.5,
-  measuredAt: "2026-12-16T07:12:54.907Z",
+  measuredAt: "2026-12-16T07:40:30.997Z",
   missing: ["coding"],
 }
