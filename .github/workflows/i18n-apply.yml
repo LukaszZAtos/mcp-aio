@@ -24,6 +24,5 @@ jobs:
           git config user.name "Freebuff"
           git config user.email "cloud@freebuff.local"
           git add -A
-          git commit -m "feat(site): add EN/DE text catalog and language switch" -m "Move all visible copy into typed English and German catalogs, load German only when chosen, and add the remembered header/footer switch with localized metadata. Keep both variants under 180 kB gzip and sync facts to 0.1.69." -m "Generated with Codebuff
-Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git commit -m "feat(site): add EN/DE text catalog and language switch" -m "Move all visible copy into typed English and German catalogs, load German only when chosen, and add the remembered header and footer switch with localized metadata. Keep both variants under 180 kB gzip and sync facts to 0.1.69." -m "Generated with Codebuff" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
           git push origin HEAD:main
