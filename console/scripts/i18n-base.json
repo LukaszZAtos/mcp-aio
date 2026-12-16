@@ -3853,5 +3853,335 @@
     "key": "learning.live.zeroHitsCount",
     "pl": "Łącznie: {count}",
     "en": "Total: {count}"
+  },
+  {
+    "key": "nav.search",
+    "pl": "Próbnik wyszukiwania",
+    "en": "Search probe"
+  },
+  {
+    "key": "navShort.search",
+    "pl": "Próbnik wyszukiwania",
+    "en": "Search probe"
+  },
+  {
+    "key": "search.title",
+    "pl": "Próbnik wyszukiwania",
+    "en": "Search probe"
+  },
+  {
+    "key": "search.subtitle",
+    "pl": "Sprawdź, co zrobiłby tool_search z Twoim zapytaniem: pierwsze wyniki, punktację, powód wyniku i decyzję o odrzuceniu zapytania poza domeną narzędzi.",
+    "en": "See what tool_search would do with your query: the top results, their scores, why each result won and whether the query is rejected as outside the tool domain."
+  },
+  {
+    "key": "search.badge",
+    "pl": "Bez zapisu do nauki",
+    "en": "No learning write"
+  },
+  {
+    "key": "search.form.title",
+    "pl": "Zapytanie",
+    "en": "Query"
+  },
+  {
+    "key": "search.form.queryLabel",
+    "pl": "Zapytanie po ludzku",
+    "en": "Plain-language query"
+  },
+  {
+    "key": "search.form.placeholder",
+    "pl": "np. zapisz notatkę w pamięci",
+    "en": "e.g. save a memory note"
+  },
+  {
+    "key": "search.form.langLabel",
+    "pl": "Język zapytania",
+    "en": "Query language"
+  },
+  {
+    "key": "search.form.langHelp",
+    "pl": "Ranking sam rozpoznaje zapytania po polsku, angielsku, niemiecku, hiszpańsku, francusku i ukraińsku. Wybór języka opisuje zapytanie i nie zmienia rankingu.",
+    "en": "The ranking recognizes Polish, English, German, Spanish, French and Ukrainian queries on its own. The language choice describes the query and does not change the ranking."
+  },
+  {
+    "key": "search.form.submit",
+    "pl": "Szukaj",
+    "en": "Search"
+  },
+  {
+    "key": "search.form.submitting",
+    "pl": "Sprawdzam...",
+    "en": "Checking..."
+  },
+  {
+    "key": "search.form.note",
+    "pl": "Próbnik woła tę samą funkcję rankingującą co tool_search, bez bonusu z nauki. Nie zmienia rankingu i niczego nie zapisuje do usage-learning.json.",
+    "en": "The probe calls the same ranking function as tool_search, with no learning boost. It does not change the ranking and writes nothing to usage-learning.json."
+  },
+  {
+    "key": "search.initial.title",
+    "pl": "Wpisz zapytanie i wybierz język",
+    "en": "Enter a query and choose a language"
+  },
+  {
+    "key": "search.initial.help",
+    "pl": "Wyniki pokażą do 8 narzędzi z grupy, punktacją i krótkim powodem. Zapytanie spoza domeny narzędzi dostanie osobny, wyraźny stan zamiast pustej listy.",
+    "en": "Results show up to 8 tools with group, score and a short reason. A query outside the tool domain gets a clear, separate state instead of an empty list."
+  },
+  {
+    "key": "search.error.invalid",
+    "pl": "Wpisz zapytanie, żeby sprawdzić wynik.",
+    "en": "Enter a query to check the result."
+  },
+  {
+    "key": "search.error.failed",
+    "pl": "Nie udało się sprawdzić zapytania. Spróbuj ponownie.",
+    "en": "Could not check the query. Try again."
+  },
+  {
+    "key": "search.results.title",
+    "pl": "Wyniki dla „{query}”",
+    "en": "Results for “{query}”"
+  },
+  {
+    "key": "search.results.count",
+    "pl": "Pokazano: {count}",
+    "en": "Shown: {count}"
+  },
+  {
+    "key": "search.results.lang",
+    "pl": "język: {lang}",
+    "en": "language: {lang}"
+  },
+  {
+    "key": "search.results.score",
+    "pl": "{score} pkt",
+    "en": "{score} pts"
+  },
+  {
+    "key": "search.action.matched",
+    "pl": "Akcja pasuje do intencji „{intent}”",
+    "en": "Action matches the “{intent}” intent"
+  },
+  {
+    "key": "search.action.mismatch",
+    "pl": "Akcja nie pasuje do intencji „{intent}”",
+    "en": "Action does not match the “{intent}” intent"
+  },
+  {
+    "key": "search.action.none",
+    "pl": "Nie rozpoznano akcji w zapytaniu",
+    "en": "No action detected in the query"
+  },
+  {
+    "key": "search.term",
+    "pl": "Słowo „{term}”: {field} (+{points})",
+    "en": "Word “{term}”: {field} (+{points})"
+  },
+  {
+    "key": "search.field.name",
+    "pl": "nazwa narzędzia",
+    "en": "tool name"
+  },
+  {
+    "key": "search.field.title",
+    "pl": "tytuł",
+    "en": "title"
+  },
+  {
+    "key": "search.field.description",
+    "pl": "opis",
+    "en": "description"
+  },
+  {
+    "key": "search.field.group",
+    "pl": "grupa",
+    "en": "group"
+  },
+  {
+    "key": "search.field.params",
+    "pl": "parametry",
+    "en": "parameters"
+  },
+  {
+    "key": "search.offdomain.title",
+    "pl": "Poza domeną narzędzi",
+    "en": "Outside the tool domain"
+  },
+  {
+    "key": "search.offdomain.body",
+    "pl": "To zapytanie zostałoby odrzucone. Żadne narzędzie nie pasuje do jego treści, więc tool_search zwróciłby pustą listę.",
+    "en": "This query would be rejected. No tool matches its content, so tool_search would return an empty list."
+  },
+  {
+    "key": "search.offdomain.nearest",
+    "pl": "Najbliższe narzędzia z katalogu (to nie są wyniki tego zapytania):",
+    "en": "Nearest tools in the catalog (not results for this query):"
+  },
+  {
+    "key": "search.offdomain.tip",
+    "pl": "Spróbuj opisać czynność i przedmiot, na przykład „zapisz notatkę w pamięci”.",
+    "en": "Try describing an action and an object, for example “save a memory note”."
+  },
+  {
+    "key": "search.event.action_match",
+    "pl": "bonus za zgodność akcji (×{value})",
+    "en": "action match bonus (×{value})"
+  },
+  {
+    "key": "search.event.family_read",
+    "pl": "kara: odczyt mimo intencji zmiany (×{value})",
+    "en": "penalty: read-only tool for a change intent (×{value})"
+  },
+  {
+    "key": "search.event.family_fallback",
+    "pl": "kara: rodzina narzędzi nie pasuje do akcji (×{value})",
+    "en": "penalty: tool family does not match the action (×{value})"
+  },
+  {
+    "key": "search.event.read_fallback",
+    "pl": "kara: odczyt bez zgodnej akcji (×{value})",
+    "en": "penalty: read-only tool without a matching action (×{value})"
+  },
+  {
+    "key": "search.event.negated_action",
+    "pl": "kara: akcja zaprzeczona w zapytaniu (×{value})",
+    "en": "penalty: action negated in the query (×{value})"
+  },
+  {
+    "key": "search.event.schedule_boost",
+    "pl": "bonus za planowanie (×{value})",
+    "en": "scheduling bonus (×{value})"
+  },
+  {
+    "key": "search.event.multi_content",
+    "pl": "bonus za wiele dopasowanych słów (×{value})",
+    "en": "multi-word match bonus (×{value})"
+  },
+  {
+    "key": "search.event.name_binding",
+    "pl": "bonus za powiązanie akcji z nazwą (×{value})",
+    "en": "action-name binding bonus (×{value})"
+  },
+  {
+    "key": "search.event.first_token",
+    "pl": "bonus za pierwsze słowo w nazwie (×{value})",
+    "en": "first-word name bonus (×{value})"
+  },
+  {
+    "key": "search.event.unmatched_name",
+    "pl": "kara za niedopasowane części nazwy (×{value})",
+    "en": "penalty for unmatched name parts (×{value})"
+  },
+  {
+    "key": "search.event.versioned_copy",
+    "pl": "kara za kopię z wersją (×{value})",
+    "en": "penalty for a versioned copy (×{value})"
+  },
+  {
+    "key": "search.event.exact_name",
+    "pl": "bonus za dokładną nazwę narzędzia (+{points})",
+    "en": "exact tool name bonus (+{points})"
+  },
+  {
+    "key": "search.event.capability",
+    "pl": "bonus kategorii możliwości (+{points})",
+    "en": "capability category bonus (+{points})"
+  },
+  {
+    "key": "search.event.word_bonus",
+    "pl": "bonus za dopasowane słowa (+{points})",
+    "en": "matched-word bonus (+{points})"
+  },
+  {
+    "key": "search.event.failure_read_only",
+    "pl": "bonus: raport błędu woli narzędzie tylko do czytania (×{value})",
+    "en": "bonus: a failure report favors a read-only tool (×{value})"
+  },
+  {
+    "key": "search.event.failure_penalty",
+    "pl": "kara: narzędzie zmienia stan przy pytaniu o błąd (×{value})",
+    "en": "penalty: a state-changing tool for a failure question (×{value})"
+  },
+  {
+    "key": "search.intent.none",
+    "pl": "brak",
+    "en": "none"
+  },
+  {
+    "key": "search.intent.read",
+    "pl": "odczyt",
+    "en": "read"
+  },
+  {
+    "key": "search.intent.status",
+    "pl": "status",
+    "en": "status check"
+  },
+  {
+    "key": "search.intent.check",
+    "pl": "sprawdzenie",
+    "en": "check"
+  },
+  {
+    "key": "search.intent.list",
+    "pl": "lista",
+    "en": "list"
+  },
+  {
+    "key": "search.intent.get",
+    "pl": "pobranie",
+    "en": "get"
+  },
+  {
+    "key": "search.intent.search",
+    "pl": "wyszukiwanie",
+    "en": "search"
+  },
+  {
+    "key": "search.intent.set",
+    "pl": "zapis",
+    "en": "save"
+  },
+  {
+    "key": "search.intent.update",
+    "pl": "aktualizacja",
+    "en": "update"
+  },
+  {
+    "key": "search.intent.delete",
+    "pl": "usuwanie",
+    "en": "delete"
+  },
+  {
+    "key": "search.intent.remember",
+    "pl": "zapamiętanie",
+    "en": "remember"
+  },
+  {
+    "key": "search.intent.run",
+    "pl": "uruchomienie",
+    "en": "run"
+  },
+  {
+    "key": "search.intent.deploy",
+    "pl": "wdrożenie",
+    "en": "deploy"
+  },
+  {
+    "key": "search.intent.test",
+    "pl": "test",
+    "en": "testing"
+  },
+  {
+    "key": "search.intent.send",
+    "pl": "wysłanie",
+    "en": "send"
+  },
+  {
+    "key": "search.intent.schedule",
+    "pl": "harmonogram",
+    "en": "schedule"
   }
 ]

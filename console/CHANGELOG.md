@@ -5,6 +5,30 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Search probe console route (R65)
+
+Added the `?view=search` route (sidebar **Search probe**) with a plain-language
+query field, a selector for the six query languages and a **Search** button.
+Up to 8 results show tool name, group, score in points and short reasons from a
+read-only trace of the server scorer: action intent match, matched words and
+fields, action-match and multi-word bonuses, action-name binding, capability
+bonus, unmatched-name and versioned-copy penalties. A query with no hit shows a
+separate **Outside the tool domain** state with nearest catalog tools as hints
+instead of an empty list or an error. `POST /api/tool-search-probe` reads the
+live catalog from the in-memory MCP server and calls the existing
+`searchToolCatalog` with `explain: true`; ranking logic and weights are
+unchanged, no `usage` provider is passed, and the probe never reads or writes
+`usage-learning.json`. `tests/search-probe-view.test.ts` (part of `npm test`)
+checks the real scorer on the full snapshot, an example query, an off-domain
+query, route registration, absence of learning writes, and renders the initial,
+result and off-domain states. All UI text is in the six-language catalog (66 new
+keys, 7 025 -> 7 091); `i18n:gate` is green. axe reports 0 violations in all 8
+themes x 6 languages in both result and off-domain states (96 scans), and the
+route has 0 px overflow at 1024 px in all six languages. Screenshots:
+`docs/proof/search-probe-{pl,en}-1440.png` and
+`docs/proof/search-probe-offdomain-{pl,en}-1440.png`; proof details are in
+`docs/proof/search-probe-a11y.md` and the route is described in
+`docs/search-probe.md`. Version stays 0.1.72.
 ### Structured data for the product, FAQ, breadcrumb and site (R67)
 
 All six language pages now carry four JSON-LD scripts in `<head>`: `SoftwareApplication` (localized name and description, `applicationCategory: DeveloperApplication`, `operatingSystem: Cloud`, `softwareVersion` from `PRODUCT.version` generated from `console/package.json`, localized canonical `url`, `license: MIT`, `sameAs` with the GitHub repository, `codeRepository` and `inLanguage`), `FAQPage` (all 10 visible questions and answers copied exactly from that language's FAQ section, `inLanguage`), `BreadcrumbList` (localized home and FAQ labels with canonical URLs) and `WebSite` (`inLanguage`, localized name, description and canonical `url`). No `offers` field is emitted because `#pricing` measures token costs only, states that it has no dollar prices, and shows no free monetary plan or currency. `src/i18n/seo.ts` is the single typed builder module (`structuredDataEntries`, `softwareApplicationLd`, `faqPageLd`, `breadcrumbListLd`, `websiteLd`, `injectStructuredDataHtml`). `scripts/generate-structured-data.ts` snapshots all six languages into the typed `src/i18n/structured-data.generated.ts`; the Vite plugin injects the English snapshot into `dist/client/index.html`, the Worker replaces all four scripts for each `?lang=` SSR response, and the browser keeps the same script ids (`jsonld-app`, `jsonld-faq`, `jsonld-breadcrumb`, `jsonld-website`) in sync on language switch. `console/tests/site-structured-data.test.ts` (part of `npm test`) parses each script with `JSON.parse`, checks all four types and fields, checks that FAQ questions and answers equal the current language copy (so an FAQ text change fails until the snapshot is rebuilt), checks 10 questions per language, and checks the version against `console/package.json`, `src/product.ts` and `src/facts.ts`; `index.html` carries no hand-written JSON-LD or version literal. Budget limits stay unchanged and no visual capture changed. Version stays 0.1.72.

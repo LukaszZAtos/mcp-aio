@@ -26,11 +26,44 @@ export interface SearchableTool {
   }
 }
 
+/** R65: read-only scoring trace for the console probe. It never changes a score. */
+export type ToolSearchReasonField = 'name' | 'title' | 'description' | 'group' | 'params'
+
+export interface ToolSearchTermReason {
+  term: string
+  field: ToolSearchReasonField
+  points: number
+  action: boolean
+}
+
+export interface ToolSearchScoreEvent {
+  kind: string
+  op: 'add' | 'multiply'
+  value: number
+}
+
+export interface ToolSearchExplanation {
+  score: number
+  actionIntent: string | null
+  actionMatched: boolean
+  terms: ToolSearchTermReason[]
+  events: ToolSearchScoreEvent[]
+}
+
+interface ScoreTrace {
+  actionIntent: string | null
+  actionMatched: boolean
+  terms: ToolSearchTermReason[]
+  events: ToolSearchScoreEvent[]
+}
+
 /** R13 compact hit: identifier, one-sentence description, one-sentence when to use. */
 export interface ToolSearchHit {
   name: string
   description: string
   whenToUse: string
+  /** R65: only present when the caller asks for `explain: true`. */
+  explanation?: ToolSearchExplanation
 }
 
 export interface ToolSearchNearestCategory {
@@ -2074,6 +2107,7 @@ function scoreTool(
   tool: IndexedTool,
   query: PreparedQuery,
   context: { familyMatchesIntent?: boolean; negatedOnly?: Set<string> } = {},
+  trace?: ScoreTrace,
 ): { score: number; matched: number; contentMatched: number; strongContentMatched: boolean; strongContentCount: number } {
   let score = 0
   let matched = 0
@@ -2095,6 +2129,8 @@ function scoreTool(
     const domainAction = term.actionOnly && [...term.actionCanons].some((canon) => DOMAIN_ACTION_CANONS.has(canon))
     let best = 0
     let bestForAction = 0
+    let bestField: ToolSearchReasonField = 'params'
+    let bestIsAction = false
     let weakTitleBest = 0
     let groupMatch = false
     let contentMatchedHere = false
@@ -2166,7 +2202,15 @@ function scoreTool(
         strongContentMatched = true
       }
       const scaled = raw * weight
-      if (scaled > best) best = scaled
+      if (scaled > best) {
+        best = scaled
+        bestIsAction = isAction || isDeclaredAction
+        if (nameScore > 0 && nameScore >= titleScore && nameScore >= descScore && nameScore >= groupHit * 3.5 && nameScore >= paramScore) bestField = 'name'
+        else if (titleScore > 0 && titleScore >= descScore && titleScore >= groupHit * 3.5 && titleScore >= paramScore) bestField = 'title'
+        else if (descScore > 0 && descScore >= groupHit * 3.5 && descScore >= paramScore) bestField = 'description'
+        else if (groupHit > 0 && groupHit * 3.5 >= paramScore) bestField = 'group'
+        else bestField = 'params'
+      }
       if (nameScore > 0 || isDeclaredAction || isPrefixAction) {
         if (scaled > bestForAction) bestForAction = scaled
       }
@@ -2183,13 +2227,19 @@ function scoreTool(
         // the tool name or its declared action, not a generic `List ...` title.
         // A title-only verb match is a weak clue (helps `Show ...` titles break
         // ties between siblings) and adds no matched-word baseline.
-        if (bestForAction > 0) actionBest = Math.max(actionBest, bestForAction + (groupMatch ? 6 : 0))
+        if (bestForAction > 0) {
+          actionBest = Math.max(actionBest, bestForAction + (groupMatch ? 6 : 0))
+          trace?.terms.push({ term: term.raw, field: bestField, points: round(bestForAction + (groupMatch ? 6 : 0)), action: true })
+        } else if (weakTitleBest > 0) {
+          trace?.terms.push({ term: term.raw, field: 'title', points: round(weakTitleBest), action: true })
+        }
         actionTitleScore += weakTitleBest
       } else {
         matched += 1
         if (contentMatchedHere) contentMatched += 1
         score += best
         if (groupMatch) score += 6
+        trace?.terms.push({ term: term.raw, field: bestField, points: round(best + (groupMatch ? 6 : 0)), action: bestIsAction || term.actionOnly })
       }
       if (term.actionCanons.has('schedule')) scheduleHits += 1
     }
@@ -2197,6 +2247,7 @@ function scoreTool(
   if (actionBest > 0) score += actionBest
   score += actionTitleScore
   score += matched * 3
+  if (trace && matched > 0) trace.events.push({ kind: 'word_bonus', op: 'add', value: matched * 3 })
 
   // Action intent: prefer the tool whose verb answers the question and demote
   // near-duplicate siblings (e.g. pr_checks vs pr_status for "sprawdź status").
@@ -2207,6 +2258,7 @@ function scoreTool(
   if (primary && compatible && action.size > 0) {
     for (const value of action) if (compatible.has(value)) actionMatchesIntent = true
   }
+  if (trace) trace.actionMatched = actionMatchesIntent
   // A generic read wrapper (show/display/print/pokaż) does not choose an
   // action by itself; the domain content decides. A generic check verb
   // (check/sprawdź) is also a weaker wrapper than a specific command.
@@ -2215,22 +2267,30 @@ function scoreTool(
     for (const value of action) if (compatible.has(value)) agrees = true
     if (agrees) {
       agreesPrimary = true
-      score *= primary === 'check' ? 1.1 : primary === 'get' ? 1.5 : 1.35
+      const factor = primary === 'check' ? 1.1 : primary === 'get' ? 1.5 : 1.35
+      score *= factor
+      trace?.events.push({ kind: 'action_match', op: 'multiply', value: factor })
     } else if (context.familyMatchesIntent) {
       const toolIsRead = [...action].some((value) => READ_ACTIONS.has(value))
       const primaryIsRead = READ_ACTIONS.has(primary)
-      score *= primaryIsRead && toolIsRead ? 0.8 : 0.7
+      const factor = primaryIsRead && toolIsRead ? 0.8 : 0.7
+      score *= factor
+      trace?.events.push({ kind: primaryIsRead && toolIsRead ? 'family_read' : 'family_fallback', op: 'multiply', value: factor })
     } else if ((primary === 'get' || primary === 'search' || primary === 'list') && [...action].some((value) => READ_ACTIONS.has(value))) {
       // A specific retrieval verb should prefer a tool whose declared action
       // matches it over another retrieval tool that only shares incidental
       // words (for example symbol_search for "read config file").
       score *= 0.85
+      trace?.events.push({ kind: 'read_fallback', op: 'multiply', value: 0.85 })
     }
     const negatedOnly = context.negatedOnly
     if (!agrees && negatedOnly && negatedOnly.size > 0) {
       let isNegated = false
       for (const value of action) if (negatedOnly.has(value)) isNegated = true
-      if (isNegated) score *= 0.55
+      if (isNegated) {
+        score *= 0.55
+        trace?.events.push({ kind: 'negated_action', op: 'multiply', value: 0.55 })
+      }
     }
   }
 
@@ -2242,10 +2302,12 @@ function scoreTool(
     scheduleHits > 0 &&
     ['schedule', 'update', 'delete', 'run', 'list', 'get', 'read', 'search', 'status'].includes(primary ?? '')
   ) {
-    score *=
+    const factor =
       primary === 'schedule'
         ? 1 + Math.min(0.45, 0.2 * scheduleHits)
         : 1 + Math.min(0.8, 0.45 * scheduleHits)
+    score *= factor
+    trace?.events.push({ kind: 'schedule_boost', op: 'multiply', value: factor })
   }
 
   // For information-retrieval requests, a tool that matches the requested
@@ -2255,7 +2317,9 @@ function scoreTool(
   // memory for "knowledge base ... notes"). Description-only matches do not
   // count here. Cap the bonus at two extra concepts.
   if ((primary === 'read' || primary === 'search' || primary === 'get' || primary === 'set') && (actionMatchesIntent || (primary === 'set' && action.size === 0)) && strongContentCount > 1) {
-    score *= 1 + (primary === 'search' ? 0.3 : 0.22) * Math.min(strongContentCount - 1, 2)
+    const factor = 1 + (primary === 'search' ? 0.3 : 0.22) * Math.min(strongContentCount - 1, 2)
+    score *= factor
+    trace?.events.push({ kind: 'multi_content', op: 'multiply', value: factor })
   }
 
   // Action-object binding: in an imperative request the direct object of the
@@ -2264,6 +2328,7 @@ function scoreTool(
   // declared action. A later purpose-clause noun must not steal the match.
   if (firstContentNameMatch && primary === 'set' && (agreesPrimary || action.size === 0)) {
     score *= 1.8
+    trace?.events.push({ kind: 'name_binding', op: 'multiply', value: 1.8 })
   }
 
   // A first word that directly names the tool's final domain/action token
@@ -2279,6 +2344,7 @@ function scoreTool(
       tool.finalNameToken === stem(firstToken))
   ) {
     score *= 1.2
+    trace?.events.push({ kind: 'first_token', op: 'multiply', value: 1.2 })
   }
 
   // Versioned near-duplicate copies (`*_v2`) are a stress copy of a canonical
@@ -2294,17 +2360,31 @@ function scoreTool(
     if (query.expandedWords.has(part) || query.expandedWords.has(stem(part))) continue
     unmatchedNameParts += 1
   }
-  if (unmatchedNameParts > 0) score *= Math.max(0.75, 1 - 0.08 * unmatchedNameParts)
+  if (unmatchedNameParts > 0) {
+    const factor = Math.max(0.75, 1 - 0.08 * unmatchedNameParts)
+    score *= factor
+    trace?.events.push({ kind: 'unmatched_name', op: 'multiply', value: factor })
+  }
 
-  if (tool.versioned) score *= 0.5
+  if (tool.versioned) {
+    score *= 0.5
+    trace?.events.push({ kind: 'versioned_copy', op: 'multiply', value: 0.5 })
+  }
 
   // Literal tool name in the query is the strongest signal.
   const namePhrase = tool.namePhrase
-  if (query.normalized === namePhrase) score += 140
-  else if (` ${query.normalized} `.includes(` ${namePhrase} `)) score += 100
-  else {
+  if (query.normalized === namePhrase) {
+    score += 140
+    trace?.events.push({ kind: 'exact_name', op: 'add', value: 140 })
+  } else if (` ${query.normalized} `.includes(` ${namePhrase} `)) {
+    score += 100
+    trace?.events.push({ kind: 'exact_name', op: 'add', value: 100 })
+  } else {
     const compact = query.normalized.replace(/\s+/g, '')
-    if (compact && (compact === tool.compactName || query.normalized === tool.entry.name)) score += 60
+    if (compact && (compact === tool.compactName || query.normalized === tool.entry.name)) {
+      score += 60
+      trace?.events.push({ kind: 'exact_name', op: 'add', value: 60 })
+    }
   }
   return { score, matched, contentMatched, strongContentMatched, strongContentCount }
 }
@@ -2366,6 +2446,8 @@ export function searchToolCatalog(
     limit?: number
     /** R54: optional usage-learning boost and gateway pinned list. */
     usage?: UsageRankingProvider | null
+    /** R65: attach the read-only score trace to each hit; default output is unchanged. */
+    explain?: boolean
   },
 ): ToolSearchResult {
   const query = parseQueryCached(options.query)
@@ -2411,16 +2493,23 @@ export function searchToolCatalog(
     .map((tool) => {
       const siblings = familyActions.get(tool.family)
       const familyMatchesIntent = Boolean(compatible && siblings && [...siblings].some((value) => compatible.has(value)))
-      const base = scoreTool(tool, preparedQuery, { familyMatchesIntent, negatedOnly })
-      let score = base.score + (capabilityBoost.get(tool.entry.name) ?? 0)
+      const trace: ScoreTrace | undefined = options.explain
+        ? { actionIntent: query.primaryIntent, actionMatched: false, terms: [], events: [] }
+        : undefined
+      const base = scoreTool(tool, preparedQuery, { familyMatchesIntent, negatedOnly }, trace)
+      const capability = capabilityBoost.get(tool.entry.name) ?? 0
+      let score = base.score + capability
+      if (trace && capability > 0) trace.events.push({ kind: 'capability', op: 'add', value: capability })
       // A failure question ("what failed", "last failed test run") looks for a
       // report; destructive rerun/run tools must not win just because they share
       // the words test/run, even with a capability-category boost. An explicit
       // rerun/again request keeps the action bias.
       if (query.asksAboutFailure && !query.asksRerun) {
-        score *= READ_ONLY_DESCRIPTION.test(tool.entry.description) ? 1.5 : 0.5
+        const factor = READ_ONLY_DESCRIPTION.test(tool.entry.description) ? 1.5 : 0.5
+        score *= factor
+        trace?.events.push({ kind: factor > 1 ? 'failure_read_only' : 'failure_penalty', op: 'multiply', value: factor })
       }
-      return { tool, ...base, score }
+      return { tool, ...base, score, trace }
     })
     .filter((item) => item.score > 0)
   // A generic action alone ("zagraj", "ustaw", "wyślij") is not a match: if
@@ -2500,7 +2589,19 @@ export function searchToolCatalog(
       })
     }
   }
-  const matches = scored.slice(0, limit).map((item) => renderCompactHit(item.tool))
+  const matches = scored.slice(0, limit).map((item) => {
+    const hit = renderCompactHit(item.tool)
+    if (options.explain && item.trace) {
+      hit.explanation = {
+        score: round(item.score),
+        actionIntent: item.trace.actionIntent,
+        actionMatched: item.trace.actionMatched,
+        terms: item.trace.terms,
+        events: item.trace.events,
+      }
+    }
+    return hit
+  })
   return {
     query: options.query,
     count: matches.length,

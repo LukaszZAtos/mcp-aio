@@ -43,6 +43,8 @@ import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveServerLang } from './src/server/i18n-server.js'
+import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-probe.js'
+import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
@@ -4256,6 +4258,37 @@ export async function createMcpAioApp(
       const catalogTools = [...new Set(TOOL_GROUPS.flatMap((group) => group.tools))]
       const report = stores.usageLearning.report({ limit, catalogTools })
       sendRedactedJson(res, 200, { ok: true, ...report })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R65 search probe: ranks the same catalog with the same `searchToolCatalog`
+  // scorer as `tool_search`, read-only. No usage provider is passed and the
+  // usage-learning store is never touched, so the probe cannot change learning.
+  app.post('/api/tool-search-probe', requireScope('traces:read'), async (req, res) => {
+    try {
+      const schema = z.object({
+        query: z.string().trim().min(1).max(400),
+        lang: z.string().optional(),
+      })
+      const parsed = schema.safeParse(req.body)
+      if (!parsed.success || (parsed.data.lang !== undefined && !isProbeLang(parsed.data.lang))) {
+        sendRedactedJson(res, 400, { ok: false, error: 'invalid_request' })
+        return
+      }
+      const lang = parsed.data.lang === undefined ? 'en' : parsed.data.lang
+      const toolGroupByName = new Map<string, string>()
+      for (const entry of TOOL_GROUPS) {
+        for (const toolName of entry.tools) {
+          if (!toolGroupByName.has(toolName)) toolGroupByName.set(toolName, entry.group)
+        }
+      }
+      const result = await withInMemoryMcpClient(async (client) => {
+        const { tools } = await client.listTools()
+        return probeToolSearch(buildProbeCatalog(tools, toolGroupByName), parsed.data.query, lang)
+      })
+      sendRedactedJson(res, 200, { ok: true, ...result })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
