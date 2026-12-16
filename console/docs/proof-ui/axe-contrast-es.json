@@ -27,22 +27,8 @@
   "skill-matrix": [],
   "training": [],
   "agent-ux-eval": [],
-  "call-health": [
-    {
-      "id": "landmark-unique",
-      "impact": "moderate",
-      "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
-      "nodes": [
-        {
-          "target": [
-            "section[aria-labelledby=\"call-health-circuits-heading\"]"
-          ],
-          "html": "<section aria-labelledby=\"call-health-circuits-heading\" class=\"space-y-3\">",
-          "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable"
-        }
-      ]
-    }
-  ],
+  "call-health": [],
+  "costs": [],
   "heatmap": [],
   "health": [],
   "reflections": [],

@@ -2493,5 +2493,255 @@
     "key": "callHealth.chartBucketTitle",
     "pl": "{hour}:00 — {calls} wywołań, {errors} błędów",
     "en": "{hour}:00 — {calls} calls, {errors} errors"
+  },
+  {
+    "key": "nav.costs",
+    "pl": "Koszty",
+    "en": "Costs"
+  },
+  {
+    "key": "navShort.costs",
+    "pl": "Koszty",
+    "en": "Costs"
+  },
+  {
+    "key": "costs.title",
+    "pl": "Koszty tokenów",
+    "en": "Token costs"
+  },
+  {
+    "key": "costs.subtitle",
+    "pl": "Budżety, koszt narzędzi i profili z trace oraz porównanie full i gateway.",
+    "en": "Budgets, tool and profile cost from the trace, and the full vs gateway comparison."
+  },
+  {
+    "key": "costs.lastRead",
+    "pl": "Ostatni odczyt: {when}",
+    "en": "Last read: {when}"
+  },
+  {
+    "key": "costs.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "costs.loading",
+    "pl": "Wczytywanie…",
+    "en": "Loading…"
+  },
+  {
+    "key": "costs.loadError",
+    "pl": "Nie udało się wczytać danych kosztów.",
+    "en": "Could not load cost data."
+  },
+  {
+    "key": "costs.noData",
+    "pl": "brak danych",
+    "en": "no data"
+  },
+  {
+    "key": "costs.section.budgets",
+    "pl": "Budżety tokenów",
+    "en": "Token budgets"
+  },
+  {
+    "key": "costs.budget.callTitle",
+    "pl": "Budżet na wywołanie",
+    "en": "Per-call budget"
+  },
+  {
+    "key": "costs.budget.sessionTitle",
+    "pl": "Budżet na sesję",
+    "en": "Per-session budget"
+  },
+  {
+    "key": "costs.budget.limit",
+    "pl": "Limit: {limit} tokenów",
+    "en": "Limit: {limit} tokens"
+  },
+  {
+    "key": "costs.budget.usage",
+    "pl": "{used} / {limit} tokenów ({pct}%)",
+    "en": "{used} / {limit} tokens ({pct}%)"
+  },
+  {
+    "key": "costs.budget.lastCallLabel",
+    "pl": "Ostatnie wywołanie",
+    "en": "Last call"
+  },
+  {
+    "key": "costs.budget.fresh",
+    "pl": "świeża sesja — brak wywołań",
+    "en": "fresh session — no calls yet"
+  },
+  {
+    "key": "costs.budget.threshold",
+    "pl": "próg ostrzeżenia {pct}%",
+    "en": "warning threshold {pct}%"
+  },
+  {
+    "key": "costs.budget.stateOk",
+    "pl": "w normie",
+    "en": "within budget"
+  },
+  {
+    "key": "costs.budget.stateWarning",
+    "pl": "ostrzeżenie",
+    "en": "warning"
+  },
+  {
+    "key": "costs.budget.stateStop",
+    "pl": "zatrzymanie",
+    "en": "stop"
+  },
+  {
+    "key": "costs.budget.sessionMeta",
+    "pl": "Sesja: {session} · {calls} wywołań · {tokens} tokenów wyniku",
+    "en": "Session: {session} · {calls} calls · {tokens} result tokens"
+  },
+  {
+    "key": "costs.section.tools",
+    "pl": "Najdroższe narzędzia",
+    "en": "Most expensive tools"
+  },
+  {
+    "key": "costs.toolsHint",
+    "pl": "Kliknij nagłówek kolumny, aby sortować.",
+    "en": "Click a column header to sort."
+  },
+  {
+    "key": "costs.table.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "costs.table.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "costs.table.tokens",
+    "pl": "Tokeny",
+    "en": "Tokens"
+  },
+  {
+    "key": "costs.table.resultTokens",
+    "pl": "Koszt wyniku",
+    "en": "Result cost"
+  },
+  {
+    "key": "costs.table.share",
+    "pl": "Udział",
+    "en": "Share"
+  },
+  {
+    "key": "costs.toolsEmpty",
+    "pl": "Brak wywołań w trace — brak kosztów narzędzi.",
+    "en": "No calls in the trace — no tool costs."
+  },
+  {
+    "key": "costs.section.profiles",
+    "pl": "Koszt profili",
+    "en": "Cost by profile"
+  },
+  {
+    "key": "costs.table.profile",
+    "pl": "Profil",
+    "en": "Profile"
+  },
+  {
+    "key": "costs.table.tasks",
+    "pl": "Zadania",
+    "en": "Tasks"
+  },
+  {
+    "key": "costs.table.averagePerTask",
+    "pl": "Średnio / zadanie",
+    "en": "Average / task"
+  },
+  {
+    "key": "costs.profilesEmpty",
+    "pl": "Brak profili w trace.",
+    "en": "No profiles in the trace."
+  },
+  {
+    "key": "costs.section.savings",
+    "pl": "Porównanie full i gateway",
+    "en": "Full vs gateway comparison"
+  },
+  {
+    "key": "costs.savings.tasks",
+    "pl": "Zadania full",
+    "en": "Full tasks"
+  },
+  {
+    "key": "costs.savings.calls",
+    "pl": "Wywołania full",
+    "en": "Full calls"
+  },
+  {
+    "key": "costs.savings.fullTokens",
+    "pl": "Tokeny full",
+    "en": "Full tokens"
+  },
+  {
+    "key": "costs.savings.fullSchema",
+    "pl": "Schemat full / zadanie",
+    "en": "Full schema / task"
+  },
+  {
+    "key": "costs.savings.gatewaySchema",
+    "pl": "Schemat gateway / zadanie",
+    "en": "Gateway schema / task"
+  },
+  {
+    "key": "costs.savings.projectedFull",
+    "pl": "Prognoza z pełnym profilem",
+    "en": "Projected with full profile"
+  },
+  {
+    "key": "costs.savings.projectedGateway",
+    "pl": "Prognoza z profilem gateway",
+    "en": "Projected with gateway profile"
+  },
+  {
+    "key": "costs.savings.savingTokens",
+    "pl": "Oszczędność tokenów",
+    "en": "Token saving"
+  },
+  {
+    "key": "costs.savings.savingPct",
+    "pl": "Oszczędność procentowa",
+    "en": "Saving percent"
+  },
+  {
+    "key": "costs.savings.dispatchPerCall",
+    "pl": "Narzut dispatchu / wywołanie",
+    "en": "Dispatch overhead / call"
+  },
+  {
+    "key": "costs.savings.dispatchTotal",
+    "pl": "Narzut dispatchu razem",
+    "en": "Dispatch overhead total"
+  },
+  {
+    "key": "costs.savings.dispatchMissing",
+    "pl": "brak pomiaru dispatchu",
+    "en": "no dispatch measurement"
+  },
+  {
+    "key": "costs.savings.noFull",
+    "pl": "Brak zadań full w trace — nie ma czego porównać.",
+    "en": "No full-profile tasks in the trace — nothing to compare."
+  },
+  {
+    "key": "costs.section.recommendation",
+    "pl": "Rekomendacja",
+    "en": "Recommendation"
+  },
+  {
+    "key": "costs.noRecommendation",
+    "pl": "Brak rekomendacji w tym okresie.",
+    "en": "No recommendation for this period."
   }
 ]

@@ -13,11 +13,11 @@ npx tsx scripts/i18n-widths.mts
 `culprit` is the widest element that crosses the right edge and
 that no scroll container clips.
 
-Run of 2026-12-16T00:26:17.568Z: 40 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
+Run of 2026-12-16T02:19:16.858Z: 41 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
 
-Overflow: **0** of 960 measurements read over 0 px.
-Polish in English: **0** Polish words and **0** letters on 0 routes (40 routes read clean).
-Layout QA: **0** findings on 0 of 960 views (2880 checks: overlap, clipped label, chrome height).
+Overflow: **0** of 984 measurements read over 0 px.
+Polish in English: **0** Polish words and **0** letters on 0 routes (41 routes read clean).
+Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label, chrome height).
 
 | Route | Width | Language | Overflow px | Culprit |
 | --- | ---: | --- | ---: | --- |
@@ -137,6 +137,10 @@ Layout QA: **0** findings on 0 of 960 views (2880 checks: overlap, clipped label
 | `call-health` | 768 | en | 0 | — |
 | `call-health` | 1024 | en | 0 | — |
 | `call-health` | 1440 | en | 0 | — |
+| `costs` | 375 | en | 0 | — |
+| `costs` | 768 | en | 0 | — |
+| `costs` | 1024 | en | 0 | — |
+| `costs` | 1440 | en | 0 | — |
 | `heatmap` | 375 | en | 0 | — |
 | `heatmap` | 768 | en | 0 | — |
 | `heatmap` | 1024 | en | 0 | — |
@@ -297,6 +301,10 @@ Layout QA: **0** findings on 0 of 960 views (2880 checks: overlap, clipped label
 | `call-health` | 768 | pl | 0 | — |
 | `call-health` | 1024 | pl | 0 | — |
 | `call-health` | 1440 | pl | 0 | — |
+| `costs` | 375 | pl | 0 | — |
+| `costs` | 768 | pl | 0 | — |
+| `costs` | 1024 | pl | 0 | — |
+| `costs` | 1440 | pl | 0 | — |
 | `heatmap` | 375 | pl | 0 | — |
 | `heatmap` | 768 | pl | 0 | — |
 | `heatmap` | 1024 | pl | 0 | — |
@@ -457,6 +465,10 @@ Layout QA: **0** findings on 0 of 960 views (2880 checks: overlap, clipped label
 | `call-health` | 768 | de | 0 | — |
 | `call-health` | 1024 | de | 0 | — |
 | `call-health` | 1440 | de | 0 | — |
+| `costs` | 375 | de | 0 | — |
+| `costs` | 768 | de | 0 | — |
+| `costs` | 1024 | de | 0 | — |
+| `costs` | 1440 | de | 0 | — |
 | `heatmap` | 375 | de | 0 | — |
 | `heatmap` | 768 | de | 0 | — |
 | `heatmap` | 1024 | de | 0 | — |
@@ -617,6 +629,10 @@ Layout QA: **0** findings on 0 of 960 views (2880 checks: overlap, clipped label
 | `call-health` | 768 | es | 0 | — |
 | `call-health` | 1024 | es | 0 | — |
 | `call-health` | 1440 | es | 0 | — |
+| `costs` | 375 | es | 0 | — |
+| `costs` | 768 | es | 0 | — |
+| `costs` | 1024 | es | 0 | — |
+| `costs` | 1440 | es | 0 | — |
 | `heatmap` | 375 | es | 0 | — |
 | `heatmap` | 768 | es | 0 | — |
 | `heatmap` | 1024 | es | 0 | — |
@@ -777,11 +793,15 @@ Layout QA: **0** findings on 0 of 960 views (2880 checks: overlap, clipped label
 | `call-health` | 768 | uk | 0 | — |
 | `call-health` | 1024 | uk | 0 | — |
 | `call-health` | 1440 | uk | 0 | — |
+| `costs` | 375 | uk | 0 | — |
+| `costs` | 768 | uk | 0 | — |
+| `costs` | 1024 | uk | 0 | — |
+| `costs` | 1440 | uk | 0 | — |
 | `heatmap` | 375 | uk | 0 | — |
 | `heatmap` | 768 | uk | 0 | — |
 | `heatmap` | 1024 | uk | 0 | — |
 | `heatmap` | 1440 | uk | 0 | — |
-| `health` | 375 | uk | 0 | div.rounded-lg.border > div.relative.w-full > svg.block.w-full > g (+205px, width 538px) |
+| `health` | 375 | uk | 0 | — |
 | `health` | 768 | uk | 0 | — |
 | `health` | 1024 | uk | 0 | — |
 | `health` | 1440 | uk | 0 | — |
@@ -937,6 +957,10 @@ Layout QA: **0** findings on 0 of 960 views (2880 checks: overlap, clipped label
 | `call-health` | 768 | fr | 0 | — |
 | `call-health` | 1024 | fr | 0 | — |
 | `call-health` | 1440 | fr | 0 | — |
+| `costs` | 375 | fr | 0 | — |
+| `costs` | 768 | fr | 0 | — |
+| `costs` | 1024 | fr | 0 | — |
+| `costs` | 1440 | fr | 0 | — |
 | `heatmap` | 375 | fr | 0 | — |
 | `heatmap` | 768 | fr | 0 | — |
 | `heatmap` | 1024 | fr | 0 | — |

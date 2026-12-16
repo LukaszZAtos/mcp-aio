@@ -92,6 +92,54 @@ view; missing or invalid fields render "brak danych". The route is covered by
 `i18n-widths`, `ui-density` and the axe scans in all six languages (40 routes,
 960 width views).
 
+## Console "Koszty" view (costs)
+
+The console route `costs` (`?view=costs`, sidebar "Koszty" next to "Ocena" and
+"Zdrowie wywołań") shows the R9 token cost data. The page reads
+`GET /api/costs` (scope `traces:read`); that endpoint calls the existing
+`TraceStore` methods behind `usage_report` and `token_savings_report`
+(`tokenBudgetFromConfig`, `sessionTokenUsage`, `tokenBudgetSnapshot`,
+`perCallBudgetSnapshot`, `tokenSavingsReport`) and adds nothing to the MCP tool
+responses. The view is `console/src/views/CostsView.tsx`.
+
+What the page shows:
+
+- **Two budget cards with progress bars** — per-call and per-session. The
+  per-call card uses the limit from the server settings and the result tokens of
+  the last non-dispatched tool call in the trace; the per-session card uses the
+  limit and the usage of the latest session in the trace (`usedTokens`,
+  `usedPct`, `state`). The bar fill is the used share of the limit, and a
+  vertical marker on the bar (plus the line under it) marks the warning
+  threshold, 80% by default from `warningPct`. The state word is "w normie"
+  below the warning threshold, "ostrzeżenie" at or above it, and "zatrzymanie"
+  at the hard stop (100% by default). The per-session call count and result
+  tokens, and the session ID, appear under the usage line. A fresh session or a
+  trace with no tool calls shows "świeża sesja — brak wywołań" and an empty bar
+  with the threshold marker, never a made-up usage number.
+- **Most expensive tools** — `report.topTools` with calls, tokens, result cost,
+  average tokens and share. The Calls, Tokens and Result cost headers are
+  buttons: click a header to sort by that column, click again to reverse the
+  order. Missing values sort last.
+- **Cost by profile** — `report.topProfiles` with tasks, calls, tokens, average
+  tokens per task and share. A profile labelled `unknown` comes from trace
+  events recorded before the profile label was stored.
+- **Full vs gateway comparison** — `report.gatewaySavings`: full tasks and
+  calls, full tokens, full and gateway schema tokens per task, dispatch
+  overhead per call and in total, projected full and projected gateway tokens,
+  and the estimated saving in tokens and percent. When no full-profile tasks
+  exist the card shows "Brak zadań full w trace — nie ma czego porównać." When
+  `gatewayMetaOverheadPerCall` is 0, the page shows "brak pomiaru dispatchu":
+  the report does not expose a field that distinguishes a measured zero from
+  no gateway sample, so the page does not present 0 as a measurement.
+- **Recommendation** — the `recommendation.message` sentence from the report,
+  shown unchanged with no extra advice added. A null recommendation shows
+  "Brak rekomendacji w tym okresie."
+
+All fields from `/api/costs` and the report are parsed defensively (record,
+finite-number, string and array checks). A missing or changed field renders
+"brak danych" and cannot crash the view. The route is covered by `i18n-widths`,
+`ui-density` and the axe scans in all six languages (41 routes, 984 width views).
+
 ## Remaining open items
 
 1. Make the container sandbox backend the default for untrusted code instead of

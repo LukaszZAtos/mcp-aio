@@ -69,6 +69,11 @@ import { TASK_STATUSES, type TaskStatus } from './agent-env-mcp-server/src/store
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
 import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
 import {
+  perCallBudgetSnapshot,
+  tokenBudgetFromConfig,
+  tokenBudgetSnapshot,
+} from './agent-env-mcp-server/src/lib/token-budget.js'
+import {
   CURSOR_TOOL_LIMIT,
   enforceTokenMcpPolicy,
   ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
@@ -3712,6 +3717,63 @@ export async function createMcpAioApp(
       new Set(handoverList.map((h) => h.sessionId)),
     )
     sendRedactedJson(res, 200, { events, analysis })
+  })
+
+  // R9 costs view: token budgets, current session usage, last call cost and the
+  // token_savings_report payload, read from the same TraceStore methods the
+  // server tools use. Nothing is added to the tool responses.
+  app.get('/api/costs', requireScope('traces:read'), async (req, res) => {
+    try {
+      const requestedSession =
+        typeof req.query.sessionId === 'string' && req.query.sessionId.trim()
+          ? req.query.sessionId.trim()
+          : undefined
+      const recent = await stores.traces.read({ limit: 2000 })
+      const latestTool = recent.find((event) => event.kind === 'tool' && event.meta?.dispatched !== true)
+      const sessionId = requestedSession ?? latestTool?.sessionId ?? null
+      const budget = tokenBudgetFromConfig(stores.config)
+      let session: Record<string, unknown> | null = null
+      let lastCall: Record<string, unknown> | null = null
+      if (sessionId) {
+        const usage = await stores.traces.sessionTokenUsage(sessionId)
+        session = {
+          ...tokenBudgetSnapshot(usage.tokens, budget),
+          sessionId,
+          calls: usage.calls,
+          resultTokens: usage.resultTokens,
+          lastAt: usage.lastAt,
+        }
+        const sessionEvents = requestedSession
+          ? await stores.traces.read({ sessionId, limit: 200 })
+          : recent
+        const latestForSession = sessionEvents.find(
+          (event) => event.sessionId === sessionId && event.kind === 'tool' && event.meta?.dispatched !== true,
+        )
+        if (latestForSession) {
+          const resultTokens =
+            typeof latestForSession.resultTokens === 'number'
+              ? latestForSession.resultTokens
+              : Math.ceil((latestForSession.outputChars ?? 0) / 4)
+          lastCall = {
+            ...perCallBudgetSnapshot(resultTokens, budget),
+            resultTokens,
+            tool: latestForSession.tool ?? null,
+            ts: latestForSession.ts,
+          }
+        }
+      }
+      const report = await stores.traces.tokenSavingsReport({ limit: 50 })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: report.generatedAt,
+        budget,
+        session,
+        lastCall,
+        report,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
   })
 
   app.get('/api/traces/:id', requireScope('traces:read'), async (req, res, next) => {

@@ -459,7 +459,7 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
           {__t('callHealth.section.circuits')}
         </h3>
         <p className="text-body text-ink">{__t('callHealth.circuitsNote')}</p>
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={__t('callHealth.section.circuits')}>
+        <div className="overflow-x-auto" tabIndex={0} aria-label={__t('callHealth.section.circuits')}>
           <table className="w-full min-w-[44rem] border-collapse text-left text-micro">
             <thead>
               <tr className="border-b border-line text-muted-ink">

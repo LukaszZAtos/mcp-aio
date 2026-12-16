@@ -28,6 +28,7 @@
   "training": [],
   "agent-ux-eval": [],
   "call-health": [],
+  "costs": [],
   "heatmap": [],
   "health": [],
   "reflections": [],

@@ -89,4 +89,4 @@ The console has an **Ocena** section (`?view=agent-ux-eval`, `agent-ux-eval` in 
 - **Elicitation** shows `elicitation.passed` out of the tool rows plus the fallback, and the required minimum; the table lists the five tools and the fallback.
 - **Evaluation layers** shows the five layer results and their check counts, while **Scenarios** lists all 20 rows with language, translated error class, expected tool, rank, calls, tokens, time, arguments and result. The header search filters this table, and the row count shows the filtered total.
 
-Run `npm run eval:agent-ux` to refresh `eval.json`; reload the page to read the new file. The route is part of `i18n-widths`, `ui-density` and the axe scans (40 routes).
+Run `npm run eval:agent-ux` to refresh `eval.json`; reload the page to read the new file. The route is part of `i18n-widths`, `ui-density` and the axe scans (41 routes).

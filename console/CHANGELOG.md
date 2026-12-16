@@ -153,6 +153,10 @@ the deliberate omissions are in `console/docs/transport-conformance.md`.
 
 ## 0.1.69 - 2026-12-16
 
+### Console "Koszty" view shows token budgets, tool/profile cost and full vs gateway saving
+
+The console adds the `costs` route (`?view=costs`, shown as "Koszty" next to "Ocena" and "Zdrowie wywołań"). It reads `GET /api/costs`, which calls the existing `TraceStore` methods behind `usage_report` and `token_savings_report` without changing the MCP tool responses. The page shows two budget cards with progress bars and the warning threshold marked on the bar (per-call using the last call result tokens, per-session using the latest session usage), a most-expensive-tools table sortable by tokens, result cost and calls, a cost-by-profile table, the full vs gateway comparison with schema tokens, dispatch overhead and estimated saving in tokens and percent, and the report's single recommendation sentence unchanged. A fresh session, no trace, no full-profile tasks and a missing dispatch measurement have visible empty states, and missing fields show "brak danych". All new strings are in the six catalogs, and `i18n-widths`, `ui-density` and the axe scans now cover 41 routes. `docs/proof-security/README.md` describes the page and how to read the budget bar. No version bump.
+
 ### OAuth 2.1 authorization server with PKCE, consent and dynamic public clients
 
 The console now runs a real OAuth authorization server for the MCP endpoint.
