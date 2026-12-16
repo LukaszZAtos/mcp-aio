@@ -3,7 +3,16 @@
 Notable changes to the operator console in `console/`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.1.72 - 2026-12-16
+
+### Error-class fixes for control5 and frozen control6 measurement
+
+Grouped the 27 first-run control5 misses into error classes and fixed each class with general ranking changes in `tool-search.ts` (no rule keyed to a query ID, exact query string or tool name): dictionary keys and values now use the same normalizer as queries (fixing Ukrainian `й`/`ї` forms); multilingual file/workspace/config/search vocabulary plus imperative get/search/update verbs; completion/status wording for task updates; plural `commits` -> log/history expansion; stronger scheduling preference for explicit scheduled jobs and phrase aliases for API tokens, knowledge bases and Polish `zadanie harmonogramu`; encryption vocabulary mapped to secret/vault; a first-word/tool-final-name tie-break; stronger action agreement; a name/title strong-content bonus for read/get/search/set retrieval; and a no-tool guard for unsupported requests with several unknown concepts and only one generic match. Control5 first-run error classes (sum 27): non-English file/workspace/search vocabulary and key normalization 6, file/workspace retrieval vs memory/converter/symbol-description competitors 3, task update/mark vs add/list/remove 3, git history/commit vs diff/commit 3, scheduled job toggle/delete/list vs task/workflow/report 5, secret storage vs token 3, knowledge-base retrieval vs memory 1, Ukrainian test/failure vocabulary and typo 2, no-tool false positive 1. Thresholds were not lowered; control5/control6 stay `role: measurement`, non-blocking and visibly reported.
+
+Control5 file and SHA-256 stay `3919237147819c86243a44d0e2cce7f8ab41053e65a3b4cb2bdce967e1de58eb`; its first run stays recorded at 0.571 / 0.730 / 0.674 (4/5 no-tool, 27 misses, target >= 0.70 missed). Rerun after the fixes as an after-fix measurement: 1.000 / 1.000 / 1.000, 5/5 no-tool, 0 misses (regression measurement, not unseen-user evidence). Control1 0.925 / 0.963 / 0.942 (+0.075 / +0.043 / +0.092), 12/12 no-tool, 6 misses; control2 0.917 / 1.000 / 0.953, 12/12, 5 misses; control3 0.950 / 1.000 / 0.971, 6/6, 2 misses; all tuning sets pass with margin >= 0.03. Hard set 0.970 / 1.000 / 0.982, 6/6 no-tool, 2 misses at x1/x3/x5; scale scenarios 1.000 at x1/x3/x5, benchmark 0.833 / 0.900 / 0.872 (x1), 0.850 / 0.900 / 0.884 (x3), 0.850 / 0.900 / 0.881 (x5).
+
+Added control6, a 60-query conversational small-team chat measurement set (10 each EN, DE, ES, FR, UK, PL; 26 typo/missing-diacritic forms; 6 `no_tool`), authored from everyday role/scenario cards with personal context and indirect phrasing, a different method from control4 first-time-user prompts and control5 workflow tickets. File SHA-256 `017e005dea662fd75de82ad5edd61540626e052cceafd01774c907a3fa0e12e8` (sidecar and config `sha256`), frozen before its first run. First run without tuning: top-1 0.733 (44/60; meets the R51 >= 0.70 target), top-3 0.767, MRR 0.747, no-tool 5/6, 16 misses; below the shared 0.85 reporting threshold, so the harness shows `POMIAR — poniżej progu` and never blocks. Control6 first-run misses (sum 16): memory note save/search paraphrases 7, cron toggle for colloquial nightly/daily report jobs 5, failure question vs test-run sibling 1, screenshot typo vs fetch/log 1, no-tool morning/taxi false positive into scheduling 1. No ranking change was made after that run and control6 was not tuned on. `docs/agent-ux.md`, generated `docs/tool-discovery.md`, `docs/proof-agent-ux/control.*`, `control-chart.svg`, `hard.*`, `scale.*` and `eval.*` are updated. Version stays 0.1.72.
+
 
 ### Error-class ranking fixes, control4 before/after, and frozen control5 measurement
 
@@ -24,7 +33,6 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
-## 0.1.72 - 2026-12-16
 
 ### CI reports the truth on the first run
 

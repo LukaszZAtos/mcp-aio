@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T11:47:18.155Z",
+  "generatedAt": "2026-12-16T13:27:10.291Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -29,9 +29,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 199,
-        "maxSearchTokens": 272,
-        "totalSearchTokens": 3978,
+        "avgSearchTokens": 198,
+        "maxSearchTokens": 267,
+        "totalSearchTokens": 3963,
         "misses": []
       },
       {
@@ -41,9 +41,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 199,
-        "maxSearchTokens": 272,
-        "totalSearchTokens": 3981,
+        "avgSearchTokens": 196,
+        "maxSearchTokens": 266,
+        "totalSearchTokens": 3913,
         "misses": []
       }
     ]
@@ -64,10 +64,10 @@
         "catalogTokens": 121768,
         "top1": 0.8333,
         "top3": 0.9,
-        "mrr": 0.8764,
-        "avgSearchTokens": 218,
+        "mrr": 0.8722,
+        "avgSearchTokens": 224,
         "maxSearchTokens": 395,
-        "totalSearchTokens": 13083,
+        "totalSearchTokens": 13457,
         "misses": [
           {
             "id": "pl-19",
@@ -107,7 +107,7 @@
           {
             "id": "en-05",
             "query": "find files mentioning agent profile",
-            "rank": 4,
+            "rank": null,
             "predicted": [
               "agent_setup_apply_profile",
               "agent_setup_list_profiles",
@@ -200,9 +200,9 @@
         "top1": 0.85,
         "top3": 0.9,
         "mrr": 0.8839,
-        "avgSearchTokens": 218,
+        "avgSearchTokens": 223,
         "maxSearchTokens": 395,
-        "totalSearchTokens": 13094,
+        "totalSearchTokens": 13358,
         "misses": [
           {
             "id": "pl-19",
@@ -319,12 +319,12 @@
         "multiplier": 5,
         "tools": 1880,
         "catalogTokens": 611356,
-        "top1": 0.8333,
+        "top1": 0.85,
         "top3": 0.9,
-        "mrr": 0.8756,
-        "avgSearchTokens": 219,
+        "mrr": 0.8806,
+        "avgSearchTokens": 221,
         "maxSearchTokens": 395,
-        "totalSearchTokens": 13132,
+        "totalSearchTokens": 13261,
         "misses": [
           {
             "id": "pl-19",
@@ -351,11 +351,11 @@
           {
             "id": "en-05",
             "query": "find files mentioning agent profile",
-            "rank": 5,
+            "rank": null,
             "predicted": [
+              "agent_blackboard_query",
               "agent_setup_apply_profile",
-              "agent_setup_list_profiles",
-              "agent_blackboard_query"
+              "agent_setup_list_profiles"
             ],
             "expected": [
               "fs_grep"
@@ -407,19 +407,6 @@
             ],
             "expected": [
               "usage_report"
-            ]
-          },
-          {
-            "id": "en-23",
-            "query": "add a task to the task list",
-            "rank": 2,
-            "predicted": [
-              "task_list",
-              "task_add",
-              "task_add_set_v4"
-            ],
-            "expected": [
-              "task_add"
             ]
           },
           {
@@ -1213,14 +1200,29 @@
     ],
     "base": {
       "total": 66,
-      "top1": 0.9848,
+      "top1": 0.9697,
       "top3": 1,
-      "mrr": 0.9899,
+      "mrr": 0.9823,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 215,
-      "maxSearchTokens": 293,
+      "avgSearchTokens": 232,
+      "maxSearchTokens": 331,
       "misses": [
+        {
+          "id": "paraphrase-pl-where-phrase",
+          "lang": "pl",
+          "kind": "paraphrase",
+          "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+          "rank": 2,
+          "predicted": [
+            "fs_edit",
+            "fs_grep",
+            "fs_read"
+          ],
+          "expected": [
+            "fs_grep"
+          ]
+        },
         {
           "id": "paraphrase-pl-db-tables",
           "lang": "pl",
@@ -1240,9 +1242,9 @@
       "byKind": {
         "paraphrase": {
           "total": 12,
-          "top1": 0.9167,
+          "top1": 0.8333,
           "top3": 1,
-          "mrr": 0.9444
+          "mrr": 0.9028
         },
         "sibling": {
           "total": 8,
@@ -1278,9 +1280,9 @@
         },
         "pl": {
           "total": 26,
-          "top1": 0.9615,
+          "top1": 0.9231,
           "top3": 1,
-          "mrr": 0.9744
+          "mrr": 0.9551
         },
         "de": {
           "total": 3,
@@ -1352,14 +1354,29 @@
         "tools": 376,
         "metrics": {
           "total": 66,
-          "top1": 0.9848,
+          "top1": 0.9697,
           "top3": 1,
-          "mrr": 0.9899,
+          "mrr": 0.9823,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 215,
-          "maxSearchTokens": 293,
+          "avgSearchTokens": 232,
+          "maxSearchTokens": 331,
           "misses": [
+            {
+              "id": "paraphrase-pl-where-phrase",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+              "rank": 2,
+              "predicted": [
+                "fs_edit",
+                "fs_grep",
+                "fs_read"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
             {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
@@ -1379,9 +1396,9 @@
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.9167,
+              "top1": 0.8333,
               "top3": 1,
-              "mrr": 0.9444
+              "mrr": 0.9028
             },
             "sibling": {
               "total": 8,
@@ -1417,9 +1434,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9615,
+              "top1": 0.9231,
               "top3": 1,
-              "mrr": 0.9744
+              "mrr": 0.9551
             },
             "de": {
               "total": 3,
@@ -1491,14 +1508,29 @@
         "tools": 1128,
         "metrics": {
           "total": 66,
-          "top1": 0.9848,
+          "top1": 0.9697,
           "top3": 1,
-          "mrr": 0.9899,
+          "mrr": 0.9823,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 211,
-          "maxSearchTokens": 295,
+          "avgSearchTokens": 221,
+          "maxSearchTokens": 331,
           "misses": [
+            {
+              "id": "paraphrase-pl-where-phrase",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+              "rank": 2,
+              "predicted": [
+                "fs_edit",
+                "fs_grep",
+                "fs_read"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
             {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
@@ -1518,9 +1550,9 @@
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.9167,
+              "top1": 0.8333,
               "top3": 1,
-              "mrr": 0.9444
+              "mrr": 0.9028
             },
             "sibling": {
               "total": 8,
@@ -1556,9 +1588,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9615,
+              "top1": 0.9231,
               "top3": 1,
-              "mrr": 0.9744
+              "mrr": 0.9551
             },
             "de": {
               "total": 3,
@@ -1630,14 +1662,29 @@
         "tools": 1880,
         "metrics": {
           "total": 66,
-          "top1": 0.9848,
+          "top1": 0.9697,
           "top3": 1,
-          "mrr": 0.9899,
+          "mrr": 0.9823,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 216,
-          "maxSearchTokens": 297,
+          "avgSearchTokens": 219,
+          "maxSearchTokens": 308,
           "misses": [
+            {
+              "id": "paraphrase-pl-where-phrase",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
+              "rank": 2,
+              "predicted": [
+                "fs_edit",
+                "fs_grep",
+                "fs_read"
+              ],
+              "expected": [
+                "fs_grep"
+              ]
+            },
             {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
@@ -1657,9 +1704,9 @@
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.9167,
+              "top1": 0.8333,
               "top3": 1,
-              "mrr": 0.9444
+              "mrr": 0.9028
             },
             "sibling": {
               "total": 8,
@@ -1695,9 +1742,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9615,
+              "top1": 0.9231,
               "top3": 1,
-              "mrr": 0.9744
+              "mrr": 0.9551
             },
             "de": {
               "total": 3,

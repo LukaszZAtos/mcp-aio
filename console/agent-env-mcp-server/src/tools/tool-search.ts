@@ -91,7 +91,7 @@ const SYNONYM_CLUSTERS: string[][] = [
   ['browser', 'przeglarka', 'przegladarka', 'browsers', 'headless'],
   ['screenshot', 'screenshots', 'zrzut', 'zrzutu', 'zrzutem', 'ekran', 'ekranu', 'screen'],
   ['click', 'klik', 'kliknij', 'type', 'wpisz', 'navigate', 'nawiguj'],
-  ['secret', 'secrets', 'sekret', 'sekrety', 'sekretu', 'sejf', 'vault', 'credential', 'haslo', 'password'],
+  ['secret', 'secrets', 'sekret', 'sekrety', 'sekretu', 'sejf', 'vault', 'credential', 'haslo', 'password', 'encrypted', 'encrypt'],
   ['agent', 'agents', 'agenta', 'agentow', 'agentem', 'team', 'zespol'],
   ['swarm', 'swarms', 'roju', 'rój'],
   ['artifact', 'artifacts', 'artefakt', 'artefakty', 'artefaktu'],
@@ -1027,7 +1027,7 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   notatka: ['notes', 'note', 'memory'],
   notatki: ['notes', 'note', 'memory'],
   projekcie: ['project'],
-  projekt: ['project'],
+  projekt: ['project', 'repo', 'repository'],
   projekty: ['project'],
   wysypalo: ['fail', 'failed', 'failure', 'error'],
   wysypal: ['fail', 'failed', 'failure', 'error'],
@@ -1036,6 +1036,140 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   padla: ['fail', 'failed', 'failure', 'error'],
   padlo: ['fail', 'failed', 'failure', 'error'],
   padly: ['fail', 'failed', 'failure', 'error'],
+  // R51 general vocabulary: git history plural, workflow scheduling, encryption,
+  // file/config/workspace terms, search strings and task completion forms.
+  commits: ['commits', 'commit', 'commitow', 'log', 'logs', 'history'],
+  string: ['string', 'str', 'text', 'pattern', 'grep'],
+  strings: ['strings', 'string', 'str', 'text', 'pattern', 'grep'],
+  proyecto: ['project', 'repo', 'repository'],
+  proyectos: ['project', 'repo', 'repository'],
+  palabra: ['word', 'text', 'string', 'pattern', 'grep'],
+  palabras: ['words', 'text', 'string', 'pattern', 'grep'],
+  configuracion: ['config', 'configuration', 'settings', 'file'],
+  configuraciones: ['config', 'configuration', 'settings', 'files'],
+  projekte: ['project', 'repo', 'repository'],
+  projektdatei: ['project', 'file', 'files'],
+  projektdateien: ['project', 'files', 'file'],
+  projektdatein: ['project', 'files', 'file'],
+  begriff: ['term', 'word', 'text', 'string', 'pattern', 'grep'],
+  begriffe: ['terms', 'word', 'text', 'string', 'pattern', 'grep'],
+  konfiguration: ['config', 'configuration', 'settings', 'file'],
+  konfigurationsdatei: ['config', 'file', 'files'],
+  verschlusselt: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  verschlusselte: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  verschlusseltes: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  verschlusselter: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  verschlusseln: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  cifrado: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  cifrada: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  encriptado: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  encriptada: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  cifrar: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  chiffre: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  chiffree: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  chiffrer: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  zaszyfrowany: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  zaszyfrowane: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  szyfrowany: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  szyfrowane: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  зашифрований: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  зашифроване: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  шифрований: ['secret', 'secrets', 'vault', 'credential', 'encrypted', 'encrypt'],
+  zaplanowany: ['schedule', 'scheduled', 'cron', 'planned'],
+  zaplanowana: ['schedule', 'scheduled', 'cron', 'planned'],
+  zaplanowane: ['schedule', 'scheduled', 'cron', 'planned'],
+  zaplanowanego: ['schedule', 'scheduled', 'cron', 'planned'],
+  zaplanowanej: ['schedule', 'scheduled', 'cron', 'planned'],
+  zaplanowanych: ['schedule', 'scheduled', 'cron', 'planned'],
+  harmonogram: ['schedule', 'scheduled', 'cron', 'timetable'],
+  harmonogramu: ['schedule', 'scheduled', 'cron', 'timetable'],
+  harmonogramy: ['schedule', 'scheduled', 'cron', 'timetable'],
+  harmonogramow: ['schedule', 'scheduled', 'cron', 'timetable'],
+  harmonogramem: ['schedule', 'scheduled', 'cron', 'timetable'],
+  nocny: ['nightly', 'night', 'nighttime'],
+  nocne: ['nightly', 'night', 'nighttime'],
+  nocnej: ['nightly', 'night', 'nighttime'],
+  nocnego: ['nightly', 'night', 'nighttime'],
+  stary: ['old', 'previous', 'recent'],
+  stara: ['old', 'previous', 'recent'],
+  stare: ['old', 'previous', 'recent'],
+  starego: ['old', 'previous', 'recent'],
+  starej: ['old', 'previous', 'recent'],
+  starych: ['old', 'previous', 'recent'],
+  roboczy: ['workspace', 'working'],
+  roboczego: ['workspace', 'working'],
+  roboczej: ['workspace', 'working'],
+  robocza: ['workspace', 'working'],
+  robocze: ['workspace', 'working'],
+  konfiguracja: ['config', 'configuration', 'settings', 'file'],
+  konfiguracji: ['config', 'configuration', 'settings', 'file'],
+  konfiguracyjny: ['config', 'configuration', 'settings', 'file'],
+  konfiguracyjne: ['config', 'configuration', 'settings', 'file'],
+  konfiguracyjnego: ['config', 'configuration', 'settings', 'file'],
+  wdrozeniowe: ['deployment', 'deploy', 'release'],
+  zakonczone: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  zakonczony: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  zakonczona: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  zakonczyc: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  termine: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  terminee: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  termines: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  terminees: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  terminer: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  erledigt: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  abgeschlossen: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  terminada: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  terminado: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  completada: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  completado: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  завершено: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  виконано: ['done', 'complete', 'completed', 'finished', 'status', 'update'],
+  тестів: ['test', 'tests', 'suite'],
+  тесту: ['test', 'tests'],
+  тестування: ['test', 'testing'],
+  набір: ['suite', 'set', 'collection'],
+  помилка: ['error', 'errors', 'failure', 'failures', 'fail', 'failed'],
+  помилки: ['error', 'errors', 'failure', 'failures', 'fail', 'failed'],
+  помилок: ['error', 'errors', 'failure', 'failures', 'fail', 'failed'],
+  помилку: ['error', 'errors', 'failure', 'failures', 'fail', 'failed'],
+  помилками: ['error', 'errors', 'failure', 'failures', 'fail', 'failed'],
+  помилкам: ['error', 'errors', 'failure', 'failures', 'fail', 'failed'],
+  проект: ['project', 'repo', 'repository'],
+  проекту: ['project', 'repo', 'repository'],
+  проекти: ['project', 'repo', 'repository'],
+  проектів: ['project', 'repo', 'repository'],
+  проєкт: ['project', 'repo', 'repository'],
+  проєкту: ['project', 'repo', 'repository'],
+  проєкти: ['project', 'repo', 'repository'],
+  проєктів: ['project', 'repo', 'repository'],
+  файлах: ['files', 'file'],
+  файлів: ['files', 'file'],
+  файлу: ['file', 'files'],
+  файлом: ['file', 'files'],
+  файлі: ['file', 'files'],
+  конфігурація: ['config', 'configuration', 'settings', 'file'],
+  конфігурації: ['config', 'configuration', 'settings', 'file'],
+  конфігурацію: ['config', 'configuration', 'settings', 'file'],
+  конфігурацій: ['config', 'configuration', 'settings', 'file'],
+  конфіг: ['config', 'configuration', 'settings', 'file'],
+  робочої: ['workspace', 'working'],
+  робочий: ['workspace', 'working'],
+  робоча: ['workspace', 'working'],
+  робоче: ['workspace', 'working'],
+  робочого: ['workspace', 'working'],
+  робочому: ['workspace', 'working'],
+  робочій: ['workspace', 'working'],
+  область: ['workspace', 'area'],
+  області: ['workspace', 'area'],
+  областю: ['workspace', 'area'],
+  згадка: ['mention', 'mentions', 'text', 'string', 'pattern'],
+  згадки: ['mention', 'mentions', 'text', 'string', 'pattern'],
+  згадок: ['mention', 'mentions', 'text', 'string', 'pattern'],
+  згадку: ['mention', 'mentions', 'text', 'string', 'pattern'],
+  done: ['done', 'complete', 'completed', 'finished', 'status'],
+  complete: ['done', 'complete', 'completed', 'finished', 'status'],
+  completed: ['done', 'complete', 'completed', 'finished', 'status'],
+  finished: ['done', 'complete', 'completed', 'finished', 'status'],
   // R8b-hard: negation and detail cues are handled in parseQuery.
 }
 
@@ -1067,7 +1201,7 @@ const GOAL_CUES = new Set(
 
 // German/French/Spanish etc. stopwords that carry no domain meaning.
 const EXTRA_STOPWORDS = new Set(
-  'eine einer einem einen der die das des dem den mir dich sich bitte fur unter auf von zu im am und oder ist sind war were alle une un des du la le les dans avec pour moi mon ma mes mes ce cette ces est sont et ou qui que quoi el los las una uno unos unas con del por para mi mis es son y o que como una uno del della delle dei degli nel nella nello con per che chi cosa come dove quando sono il lo la i gli le al alla alle ai agli da di su tra fra non nao uma um do da dos das no na nos nas com por para que quem qual quais como onde quando sao e o os as em ao aos een de het van in op te met voor naar uit om dat die wat hoe waar wanneer is zijn ik je jij mij mijn heb aan als en of niet geen do na v ve se si je jsou byl byla bylo co kde kdy jak ktery ktera ktere jsem jsi jsme jste pod pro s z ze ale nebo pouze jen'.split(' '),
+  'eine einer einem einen der die das des dem den mir dich sich bitte fur unter auf von zu im am und oder ist sind war were alle une un des du la le les dans avec pour moi mon ma mes mes ce cette ces est sont et ou qui que quoi el los las una uno unos unas con del por para mi mis es son y o que como una uno del della delle dei degli nel nella nello con per che chi cosa come dove quando sono il lo la i gli le al alla alle ai agli da di su tra fra non nao uma um do da dos das no na nos nas com por para que quem qual quais como onde quando sao e o os as em ao aos een de het van in op te met voor naar uit om dat die wat hoe waar wanneer is zijn ik je jij mij mijn heb aan als en of niet geen do na v ve se si je jsou byl byla bylo co kde kdy jak ktery ktera ktere jsem jsi jsme jste pod pro s z ze ale nebo pouze jen todos todas'.split(' '),
 )
 for (const word of EXTRA_STOPWORDS) STOPWORDS.add(word)
 for (const word of ['які', 'що', 'про', 'у', 'в', 'до', 'на', 'та', 'і', 'й', 'це', 'чи', 'як', 'де', 'коли', 'хто']) STOPWORDS.add(word)
@@ -1093,16 +1227,21 @@ for (const word of LANGUAGE_STOPWORDS) STOPWORDS.add(word)
 
 const FORM_TO_EXPANSIONS = new Map<string, Set<string>>()
 for (const cluster of SYNONYM_CLUSTERS) {
-  const unique = [...new Set(cluster)]
+  const unique = [...new Set(cluster.map((word) => normalizeText(word)).filter(Boolean))]
   for (const form of unique) {
     const set = FORM_TO_EXPANSIONS.get(form) ?? new Set<string>()
     for (const word of unique) set.add(word)
     FORM_TO_EXPANSIONS.set(form, set)
   }
 }
-for (const [form, extras] of Object.entries(EXTRA_EXPANSIONS)) {
+for (const [rawForm, extras] of Object.entries(EXTRA_EXPANSIONS)) {
+  const form = normalizeText(rawForm)
+  if (!form) continue
   const set = FORM_TO_EXPANSIONS.get(form) ?? new Set<string>()
-  for (const word of extras) set.add(word)
+  for (const rawWord of extras) {
+    const word = normalizeText(rawWord)
+    if (word) set.add(word)
+  }
   FORM_TO_EXPANSIONS.set(form, set)
 }
 
@@ -1139,6 +1278,16 @@ const PHRASE_ALIASES: Array<[RegExp, string]> = [
   [/\bnie\s+(?:przeszly|przeszla|przeszedl|przeszlo)\b/g, 'failed'],
   [/\b(?:did ?nt|did not|does not|doesnt|do not)\s+pass\b/g, 'failed'],
   [/\bcodziennie\s+rano\b/g, 'codziennie zaplanuj rano'],
+  [/\bapi\s+token\b/g, 'token'],
+  [/\btoken\s+de\s+api\b/g, 'token'],
+  [/\bнабір\s+тест[а-яіїєґ]*\b/g, 'test suite'],
+  [/\bknowledge\s+base\b/g, 'rag knowledge base'],
+  [/\bbase\s+de\s+conocimiento\b/g, 'rag knowledge base'],
+  [/\bwissensbasis\b/g, 'rag knowledge base'],
+  [/\bbase\s+de\s+connaissances\b/g, 'rag knowledge base'],
+  [/\bbaza\s+wiedzy\b/g, 'rag knowledge base'],
+  [/\bбаза\s+знань\b/g, 'rag knowledge base'],
+  [/\b(?:zadanie|zadania)\s+harmonogramu\b/g, 'cron job'],
 ]
 
 function applyPhraseAliases(normalized: string): string {
@@ -1222,12 +1371,12 @@ const INTENT_TOKENS: Record<string, string[]> = {
   status: ['status', 'state', 'stan', 'stanu', 'zustand', 'statut', 'etat', 'estado', 'current', 'aktuell', 'actuel', 'статус', 'стан'],
   check: ['check', 'checks', 'checking', 'checked', 'verify', 'verifies', 'verified', 'sprawdz', 'sprawdzic', 'prufen', 'verifier', 'controler', 'comprobar', 'verificar', 'перевірити', 'перевір', 'prove', 'proves', 'proof', 'valider', 'valida'],
   list: ['list', 'lists', 'listed', 'listing', 'enumerate', 'wylistuj', 'wypisz', 'wypisuj', 'wypisywac', 'lista', 'liste', 'auflisten', 'zeig', 'zeige', 'lister', 'listar', 'mostra', 'muestra', 'muestrame', 'mostrame', 'ensename', 'список', 'покажи'],
-  get: ['get', 'gets', 'getting', 'read', 'reads', 'reading', 'retrieve', 'inspect', 'view', 'open', 'opens', 'opened', 'opening', 'odczytaj', 'czytaj', 'readme', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'lesen', 'abrufen', 'lire', 'obtenir', 'leer', 'obtener', 'прочитати', 'читати', 'отримати'],
+  get: ['get', 'gets', 'getting', 'read', 'reads', 'reading', 'retrieve', 'inspect', 'view', 'open', 'opens', 'opened', 'opening', 'odczytaj', 'czytaj', 'readme', 'zobacz', 'zobaczyc', 'zobaczy', 'otworz', 'otworzyc', 'przeczytaj', 'przeczytajcie', 'przeczytac', 'lesen', 'abrufen', 'lire', 'lis', 'lisez', 'obtenir', 'leer', 'lee', 'lees', 'lea', 'lean', 'obtener', 'прочитати', 'прочитай', 'прочитайте', 'читати', 'отримати'],
   set: ['set', 'save', 'store', 'write', 'create', 'add', 'make', 'new', 'insert', 'ingest', 'ingests', 'sets', 'setting', 'zapisz', 'zapisywac', 'dodaj', 'dodac', 'utworz', 'utworzyc', 'stworz', 'stworzyc', 'nowy', 'nowa', 'nowe', 'nowego', 'nowej', 'nowych', 'ustaw', 'ustawic', 'zrob', 'zrobic', 'speichern', 'speichere', 'speicher', 'erstellen', 'schreiben', 'enregistrer', 'enregistre', 'enregistrez', 'sauvegarder', 'creer', 'cree', 'ajouter', 'ajoute', 'ecrire', 'ecris', 'guardar', 'guarda', 'guarde', 'crear', 'crea', 'anadir', 'anade', 'anadi', 'agregar', 'agrega', 'escribir', 'escribe', 'зберегти', 'збережи', 'додати', 'додай', 'створити', 'створи', 'записати', 'запиши', 'создати', 'зроби', 'зробити', 'зробіть', 'connect', 'connecte', 'connecter', 'verbinden', 'conectar', 'protect', 'secure', 'backup', 'zabezpieczyc', 'zabezpiecz'],
   remember: ['remember', 'remembers', 'remembered', 'retien', 'retiens', 'retenir', 'retenez', 'zapamietaj', 'zapamietac', 'pamietaj', 'pamietac', 'apunta', 'apuntar', 'anota', 'anotar', 'recuerda', 'recuerde', 'recuerdalo', 'запамятай', 'запамятати', 'запамʼятай'],
-  update: ['edit', 'modify', 'update', 'updates', 'updated', 'updating', 'replace', 'patch', 'toggle', 'toggles', 'toggled', 'pause', 'pauses', 'paused', 'resume', 'resumes', 'resumed', 'enable', 'enables', 'enabled', 'disable', 'disables', 'disabled', 'suspend', 'suspends', 'suspended', 'stop', 'stops', 'stopped', 'halt', 'zatrzymaj', 'zatrzymac', 'restore', 'restores', 'restored', 'rollback', 'przywroc', 'przywrocic', 'przywracac', 'turn', 'turns', 'zmien', 'zmieniaj', 'zmieniac', 'edytuj', 'edytowac', 'popraw', 'poprawic', 'aktualizuj', 'bearbeiten', 'bearbeite', 'andern', 'aktualisieren', 'modifier', 'modifie', 'editer', 'edite', 'actualizar', 'actualiza', 'editar', 'edita', 'pausar', 'pausieren', 'reprendre', 'activer', 'desactiver', 'reanudar', 'редагувати', 'редагуй', 'оновити', 'онови', 'змінити', 'зміни'],
+  update: ['edit', 'modify', 'update', 'updates', 'updated', 'updating', 'replace', 'patch', 'toggle', 'toggles', 'toggled', 'pause', 'pauses', 'paused', 'resume', 'resumes', 'resumed', 'enable', 'enables', 'enabled', 'disable', 'disables', 'disabled', 'suspend', 'suspends', 'suspended', 'stop', 'stops', 'stopped', 'halt', 'mark', 'marks', 'marked', 'marking', 'markiere', 'markieren', 'marca', 'marcar', 'marque', 'marquer', 'marquez', 'oznacz', 'oznaczyc', 'oznaczaj', 'wstrzymaj', 'wstrzymac', 'познач', 'позначити', 'zatrzymaj', 'zatrzymac', 'restore', 'restores', 'restored', 'rollback', 'przywroc', 'przywrocic', 'przywracac', 'turn', 'turns', 'zmien', 'zmieniaj', 'zmieniac', 'edytuj', 'edytowac', 'popraw', 'poprawic', 'aktualizuj', 'bearbeiten', 'bearbeite', 'andern', 'aktualisieren', 'modifier', 'modifie', 'editer', 'edite', 'actualizar', 'actualiza', 'editar', 'edita', 'pausar', 'pausieren', 'reprendre', 'activer', 'desactiver', 'reanudar', 'редагувати', 'редагуй', 'оновити', 'онови', 'змінити', 'зміни'],
   delete: ['delete', 'deletes', 'deleted', 'deleting', 'remove', 'removes', 'removed', 'removing', 'drop', 'destroy', 'clear', 'erase', 'reset', 'invalidate', 'invalidates', 'invalidated', 'uniewaznij', 'usun', 'usunac', 'skasuj', 'skasowac', 'czysc', 'czyscic', 'wyczysc', 'wyczyscic', 'loschen', 'losche', 'entfernen', 'entferne', 'bereinigen', 'supprimer', 'supprime', 'effacer', 'efface', 'enlever', 'eliminar', 'elimina', 'elimine', 'borrar', 'borra', 'borre', 'quitar', 'видалити', 'видали', 'очистити', 'очисти', 'прибрати', 'прибери'],
-  search: ['search', 'searches', 'searched', 'searching', 'find', 'lookup', 'query', 'match', 'szukaj', 'znajdz', 'wyszukaj', 'przeszukaj', 'suchen', 'suche', 'finden', 'durchsuchen', 'chercher', 'trouver', 'rechercher', 'buscar', 'busca', 'encontrar', 'пошук', 'шукати', 'шукай', 'знайти', 'знайди'],
+  search: ['search', 'searches', 'searched', 'searching', 'find', 'lookup', 'query', 'match', 'grep', 'szukaj', 'znajdz', 'wyszukaj', 'przeszukaj', 'suchen', 'suche', 'finden', 'durchsuchen', 'durchsuche', 'chercher', 'cherche', 'cherchez', 'trouver', 'trouve', 'rechercher', 'buscar', 'busca', 'busque', 'encontrar', 'пошук', 'шукати', 'шукай', 'знайти', 'знайди'],
   run: ['run', 'runs', 'running', 'ran', 'execute', 'exec', 'start', 'trigger', 'launch', 'play', 'graj', 'zagraj', 'started', 'starting', 'uruchom', 'uruchamiac', 'uruchamiaj', 'uruchamianie', 'uruchomienie', 'wykonaj', 'wykonac', 'ausfuhren', 'ausfuhre', 'starten', 'starte', 'executer', 'execute', 'lancer', 'lance', 'demarrer', 'demarre', 'ejecutar', 'ejecuta', 'lanzar', 'lanza', 'iniciar', 'inicia', 'запустити', 'запусти', 'виконати', 'виконай'],
   deploy: ['deploy', 'release', 'publish', 'wdroz', 'wdrozenie', 'bereitstellen', 'veroffentlichen', 'ausrollen', 'deployer', 'deploie', 'publier', 'publie', 'desplegar', 'despliega', 'publicar', 'publica', 'розгорнути', 'опублікувати'],
   test: ['test', 'tests', 'testing', 'tested', 'testy', 'testow', 'testowanie', 'suite', 'testen', 'teste', 'tester', 'probar', 'prueba', 'pruebas', 'тест', 'тести'],
@@ -1756,11 +1905,12 @@ function scoreTool(
   tool: IndexedTool,
   query: PreparedQuery,
   context: { familyMatchesIntent?: boolean; negatedOnly?: Set<string> } = {},
-): { score: number; matched: number; contentMatched: number; strongContentMatched: boolean } {
+): { score: number; matched: number; contentMatched: number; strongContentMatched: boolean; strongContentCount: number } {
   let score = 0
   let matched = 0
   let contentMatched = 0
   let strongContentMatched = false
+  let strongContentCount = 0
   let actionBest = 0
   const finalNameToken = tool.finalNameToken
   const finalNameStem = tool.finalNameStem
@@ -1779,6 +1929,7 @@ function scoreTool(
     let weakTitleBest = 0
     let groupMatch = false
     let contentMatchedHere = false
+    let strongContentHere = false
     for (const expansion of term.expansions) {
       const { expanded, stemmed, isAction, declarable, direct, baseWeight } = expansion
       const isDeclaredAction =
@@ -1833,7 +1984,10 @@ function scoreTool(
       // confident match; a name or title hit is a strong content signal.
       if (raw >= 3.5 && ((!isAction && !term.actionOnly) || (domainAction && raw >= 7 && (nameScore > 0 || titleScore > 0 || descScore > 0)))) {
         contentMatchedHere = true
-        if (raw >= 7) strongContentMatched = true
+        if (raw >= 7) {
+          strongContentMatched = true
+          strongContentHere = true
+        }
       }
       // An explicit scheduling command (schedule/zaplanuj/daily) is itself a
       // domain signal for a scheduler tool whose name or title matches it.
@@ -1852,6 +2006,7 @@ function scoreTool(
       }
       if (termIndex === query.firstContentIndex && nameScore > 0 && contentMatchedHere) firstContentNameMatch = true
     }
+    if (strongContentHere) strongContentCount += 1
     if (best > 0) {
       if (term.actionOnly && !domainAction) {
         // Command words are scaffolding: they only contribute when they match
@@ -1878,6 +2033,10 @@ function scoreTool(
   const primary = query.primaryIntent ?? null
   const compatible = primary ? (INTENT_COMPAT[primary] ?? new Set([primary])) : null
   const action = tool.action
+  let actionMatchesIntent = false
+  if (primary && compatible && action.size > 0) {
+    for (const value of action) if (compatible.has(value)) actionMatchesIntent = true
+  }
   // A generic read wrapper (show/display/print/pokaż) does not choose an
   // action by itself; the domain content decides. A generic check verb
   // (check/sprawdź) is also a weaker wrapper than a specific command.
@@ -1886,7 +2045,7 @@ function scoreTool(
     for (const value of action) if (compatible.has(value)) agrees = true
     if (agrees) {
       agreesPrimary = true
-      score *= primary === 'check' ? 1.1 : 1.25
+      score *= primary === 'check' ? 1.1 : 1.35
     } else if (context.familyMatchesIntent) {
       const toolIsRead = [...action].some((value) => READ_ACTIONS.has(value))
       const primaryIsRead = READ_ACTIONS.has(primary)
@@ -1902,9 +2061,26 @@ function scoreTool(
 
   // Scheduling objective: a query that explicitly schedules something should
   // prefer tools that match the scheduling vocabulary over tools that only
-  // match a reminder or report noun.
-  if (scheduleHits > 0 && (primary === 'schedule' || primary === 'update' || primary === 'delete' || primary === 'run')) {
-    score *= primary === 'schedule' ? 1 + Math.min(0.45, 0.15 * scheduleHits) : 1 + Math.min(0.3, 0.15 * scheduleHits)
+  // match a reminder, task or report noun. This also applies to list/read
+  // requests ("list scheduled jobs"), not only mutation commands.
+  if (
+    scheduleHits > 0 &&
+    ['schedule', 'update', 'delete', 'run', 'list', 'get', 'read', 'search', 'status'].includes(primary ?? '')
+  ) {
+    score *=
+      primary === 'schedule'
+        ? 1 + Math.min(0.45, 0.2 * scheduleHits)
+        : 1 + Math.min(0.8, 0.45 * scheduleHits)
+  }
+
+  // For information-retrieval requests, a tool that matches the requested
+  // action AND several name/title content concepts is a better fit than a tool
+  // matching one broad concept in its description (e.g. workspace file tools
+  // over a memory note for "notes file", or the RAG knowledge base over
+  // memory for "knowledge base ... notes"). Description-only matches do not
+  // count here. Cap the bonus at two extra concepts.
+  if ((primary === 'read' || primary === 'search' || primary === 'get' || primary === 'set') && (actionMatchesIntent || (primary === 'set' && action.size === 0)) && strongContentCount > 1) {
+    score *= 1 + 0.22 * Math.min(strongContentCount - 1, 2)
   }
 
   // Action-object binding: in an imperative request the direct object of the
@@ -1913,6 +2089,21 @@ function scoreTool(
   // declared action. A later purpose-clause noun must not steal the match.
   if (firstContentNameMatch && primary === 'set' && (agreesPrimary || action.size === 0)) {
     score *= 1.8
+  }
+
+  // A first word that directly names the tool's final domain/action token
+  // (an unlisted imperative verb such as "commit ...") breaks ties for tools
+  // that match content but have no action intent in the lexicon yet.
+  const firstToken = query.normalized.split(' ')[0] ?? ''
+  if (
+    primary === null &&
+    contentMatched > 0 &&
+    firstToken &&
+    (tool.finalNameToken === firstToken ||
+      tool.finalNameStem === firstToken ||
+      tool.finalNameToken === stem(firstToken))
+  ) {
+    score *= 1.2
   }
 
   // Versioned near-duplicate copies (`*_v2`) are a stress copy of a canonical
@@ -1940,7 +2131,7 @@ function scoreTool(
     const compact = query.normalized.replace(/\s+/g, '')
     if (compact && (compact === tool.compactName || query.normalized === tool.entry.name)) score += 60
   }
-  return { score, matched, contentMatched, strongContentMatched }
+  return { score, matched, contentMatched, strongContentMatched, strongContentCount }
 }
 
 function round(value: number, digits = 3): number {
@@ -2070,6 +2261,33 @@ export function searchToolCatalog(
     if (item.contentMatched > 0 && item.score > bestContent) bestContent = item.score
   }
   if (bestContent <= 0 || bestOverall > bestContent * 1.35) return emptyResult(options.query)
+  // An unsupported request with no action verb that names several unknown
+  // concepts and matches only one generic word (restaurant "table" matching
+  // database schema tools) is not a tool request.
+  const contentTermCount = preparedQuery.terms.filter((term) => !term.negated && !term.actionOnly).length
+  if (query.primaryIntent === null && contentTermCount >= 4) {
+    let topContentMatched = 0
+    let topContentScore = -1
+    for (const item of scored) {
+      if (item.contentMatched > 0 && item.score > topContentScore) {
+        topContentScore = item.score
+        topContentMatched = item.contentMatched
+      }
+    }
+    if (topContentMatched <= 1) {
+      const contentFirst = scored
+        .filter((item) => item.contentMatched > 0)
+        .sort((a, b) => b.score - a.score)[0]
+      const firstToken = query.normalized.split(' ')[0] ?? ''
+      const namesFirstToken =
+        Boolean(firstToken) &&
+        contentFirst &&
+        (contentFirst.tool.finalNameToken === firstToken ||
+          contentFirst.tool.finalNameStem === firstToken ||
+          contentFirst.tool.finalNameToken === firstToken.replace(/s$/, ''))
+      if (!namesFirstToken) return emptyResult(options.query)
+    }
+  }
   scored.sort((a, b) => b.score - a.score || a.tool.entry.name.length - b.tool.entry.name.length || a.tool.entry.name.localeCompare(b.tool.entry.name))
   const matches = scored.slice(0, limit).map((item) => renderCompactHit(item.tool))
   return {

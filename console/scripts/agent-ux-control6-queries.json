@@ -1,0 +1,813 @@
+{
+  "version": 1,
+  "role": "measurement",
+  "frozenAt": "2026-12-16",
+  "note": "Conversational small-team chat measurement set (60 queries: 10 each EN, DE, ES, FR, UK, PL). Authored from short everyday role/scenario cards (ops, support, finance, dev) as chat messages with personal context, not from tool purpose descriptions; a different authoring method from control4 first-time-user prompts and control5 workflow tickets. Includes typos and missing diacritics and 6 no-tool requests. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+  "origins": {
+    "conversational_chat": "Chat-style request from an everyday small-team role/scenario card, written with personal context and indirect phrasing.",
+    "conversational_chat_typo": "The same chat style with a realistic spelling mistake or missing diacritic.",
+    "conversational_chat_no_tool": "Out-of-scope everyday chat request; no covered tool should match."
+  },
+  "queries": [
+    {
+      "id": "c6-01",
+      "lang": "en",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "can you pull up the last ten commits on this repo for the release notes?",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c6-02",
+      "lang": "en",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "grab a screenshott of the login page for the bug report",
+      "expected": [
+        "browser_screenshot"
+      ]
+    },
+    {
+      "id": "c6-03",
+      "lang": "en",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "run the projct tests before i push my branch",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c6-04",
+      "lang": "en",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "save a note that the client call moved to thursday at nine",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c6-05",
+      "lang": "en",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "what did we write down about the pricing meeting?",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c6-06",
+      "lang": "en",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "show me the failures from the last test run",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c6-07",
+      "lang": "en",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "put a reminder to review the invoice before friday",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c6-08",
+      "lang": "en",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "add a new task to update the onboarding checklist",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c6-09",
+      "lang": "en",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "pause the nightly report schedule for now",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c6-10",
+      "lang": "en",
+      "kind": "conversational_chat_no_tool",
+      "tags": [
+        "measurement",
+        "conversational",
+        "no_tool"
+      ],
+      "query": "book me a taxi to the airport at six in the morning",
+      "expected": []
+    },
+    {
+      "id": "c6-d01",
+      "lang": "de",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "kannst du mir die letzten commits aus dem repository zeigen?",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c6-d02",
+      "lang": "de",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "mach bitte einen screnshot von der login seite für den bugreport",
+      "expected": [
+        "browser_screenshot"
+      ]
+    },
+    {
+      "id": "c6-d03",
+      "lang": "de",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "starte die tests im projkt bevor ich pushe",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c6-d04",
+      "lang": "de",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "merk dir bitte, dass der kunde am freitag anruft",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c6-d05",
+      "lang": "de",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "was haben wir letzte woche zum angebot notiert?",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c6-d06",
+      "lang": "de",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "zeig mir die fehler vom letzten testlauf",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c6-d07",
+      "lang": "de",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "leg eine neue aufgabe für die abnahme an",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c6-d08",
+      "lang": "de",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "pausiere den taglichen bericht bis montag",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c6-d09",
+      "lang": "de",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "zeige den aktuellen stand unseres budgets für diese woche",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c6-d10",
+      "lang": "de",
+      "kind": "conversational_chat_no_tool",
+      "tags": [
+        "measurement",
+        "conversational",
+        "no_tool"
+      ],
+      "query": "bestell mir bitte eine pizza mit pilzen",
+      "expected": []
+    },
+    {
+      "id": "c6-e01",
+      "lang": "es",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "muestrame los ultimos commits del repositorio para las notas de version",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c6-e02",
+      "lang": "es",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "haz una captura de pantalla de la pagina de inicio de sesion",
+      "expected": [
+        "browser_screenshot"
+      ]
+    },
+    {
+      "id": "c6-e03",
+      "lang": "es",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "ejecuta las pruebas del proyekto antes de publicar",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c6-e04",
+      "lang": "es",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "guarda una nota sobre la llamada con el cliente manana",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c6-e05",
+      "lang": "es",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "que apuntamos sobre la reunion de precios?",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c6-e06",
+      "lang": "es",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "ensename los fallos de la ultima ejecucion de pruebas",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c6-e07",
+      "lang": "es",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "anade una tarea para revisar el inventario",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c6-e08",
+      "lang": "es",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "pausa el informe nocturno hasta nuevo aviso",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c6-e09",
+      "lang": "es",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "muestra el presupuesto actual del proyecto",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c6-e10",
+      "lang": "es",
+      "kind": "conversational_chat_no_tool",
+      "tags": [
+        "measurement",
+        "conversational",
+        "no_tool"
+      ],
+      "query": "comprame dos entradas para el cine de esta noche",
+      "expected": []
+    },
+    {
+      "id": "c6-f01",
+      "lang": "fr",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "montre-moi les derniers commits du depot pour le rapport",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c6-f02",
+      "lang": "fr",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "fais une capture d ecran de la page de connexion",
+      "expected": [
+        "browser_screenshot"
+      ]
+    },
+    {
+      "id": "c6-f03",
+      "lang": "fr",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "lance les tests du proget avant que je pousse",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c6-f04",
+      "lang": "fr",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "retiens que le client passe vendredi à dix heures",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c6-f05",
+      "lang": "fr",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "qu est-ce qu on a note sur la reunion budget ?",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c6-f06",
+      "lang": "fr",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "affiche les echecs de la derniere execution des tests",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c6-f07",
+      "lang": "fr",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "ajoute une tache pour verifier les factures",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c6-f08",
+      "lang": "fr",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "mets en pause le rapport quotidien jusqu a lundi",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c6-f09",
+      "lang": "fr",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "montre le budget actuel pour ce mois",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c6-f10",
+      "lang": "fr",
+      "kind": "conversational_chat_no_tool",
+      "tags": [
+        "measurement",
+        "conversational",
+        "no_tool"
+      ],
+      "query": "commande-moi un billet de train pour lyon",
+      "expected": []
+    },
+    {
+      "id": "c6-u01",
+      "lang": "uk",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "покажи останні коміти в репозіторії для звіту",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c6-u02",
+      "lang": "uk",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "зроби скріншот сторінки входу для баг-репорту",
+      "expected": [
+        "browser_screenshot"
+      ]
+    },
+    {
+      "id": "c6-u03",
+      "lang": "uk",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "запусти тесті проєкту перед пушем",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c6-u04",
+      "lang": "uk",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "запамятай, що клієнт дзвонить у пʼятницю о десятій",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c6-u05",
+      "lang": "uk",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "що ми записали про зустріч щодо бюджету?",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c6-u06",
+      "lang": "uk",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "які тести впали під час останнього запуску?",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c6-u07",
+      "lang": "uk",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "додай завдання перевірити рахунки",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c6-u08",
+      "lang": "uk",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "зупини щоденний звіт до понеділка",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c6-u09",
+      "lang": "uk",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "покажи поточний стан бюджету проєкту",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c6-u10",
+      "lang": "uk",
+      "kind": "conversational_chat_no_tool",
+      "tags": [
+        "measurement",
+        "conversational",
+        "no_tool"
+      ],
+      "query": "замов мені таксі до аеропорту на шосту ранку",
+      "expected": []
+    },
+    {
+      "id": "c6-p01",
+      "lang": "pl",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "pokaż ostatnie commity w repozytorium do raportu",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c6-p02",
+      "lang": "pl",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "zrób zrzut ekrany strony logowania do zgłoszenia błędu",
+      "expected": [
+        "browser_screenshot"
+      ]
+    },
+    {
+      "id": "c6-p03",
+      "lang": "pl",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "uruchom testy projketu przed wysłaniem zmian",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c6-p04",
+      "lang": "pl",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "zapamietaj ze klient dzwoni w piatek o dziesiatej",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c6-p05",
+      "lang": "pl",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "co zapisalismy o spotkaniu w sprawie budzetu?",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c6-p06",
+      "lang": "pl",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "pokaż błędy z ostatniego uruchomienia testów",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c6-p07",
+      "lang": "pl",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "dodaj zadanie sprawdzić faktury",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c6-p08",
+      "lang": "pl",
+      "kind": "conversational_chat",
+      "tags": [
+        "measurement",
+        "conversational"
+      ],
+      "query": "wstrzymaj codzienny raport do poniedziałku",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c6-p09",
+      "lang": "pl",
+      "kind": "conversational_chat_typo",
+      "tags": [
+        "measurement",
+        "conversational",
+        "typo"
+      ],
+      "query": "pokaż aktualny stan budżetu projektu",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c6-p10",
+      "lang": "pl",
+      "kind": "conversational_chat_no_tool",
+      "tags": [
+        "measurement",
+        "conversational",
+        "no_tool"
+      ],
+      "query": "zamów mi taksówkę na lotnisko na szóstą rano",
+      "expected": []
+    }
+  ]
+}
