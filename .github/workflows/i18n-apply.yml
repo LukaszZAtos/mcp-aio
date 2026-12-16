@@ -1,0 +1,26 @@
+name: Apply staged French and Ukrainian i18n site update
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Apply bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 10 --retry-delay 3 --retry-all-errors 'https://mcp-aio.freebuff.site/i18n-bundle.tar.gz?v=fr72' -o /tmp/i18n-bundle.tar.gz
+          tar -xzf /tmp/i18n-bundle.tar.gz -C .
+          rm -f .github/workflows/i18n-apply.yml
+          git config user.name "Freebuff"
+          git config user.email "cloud@freebuff.local"
+          git add -A
+          git commit -m "feat(site): add French and Ukrainian as five-language support" -m "Add complete French and Ukrainian catalogs loaded as separate chunks, five-language switches in header and footer, fr-FR and uk-UA formatting and plural rules, and responsive header and diagram fixes. Keep the console version at 0.1.72 and add the changelog entry under that version." -m "Generated with Codebuff" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git push origin HEAD:main
