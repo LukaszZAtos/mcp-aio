@@ -50,7 +50,7 @@
   "nav.git": "Git et dépôt",
   "nav.database": "Base de données SQLite",
   "nav.automations": "Automatisations et CDP",
-  "nav.skills": "Compétences et évaluations",
+  "nav.skills": "Compétences",
   "nav.skill-matrix": "Matrice des compétences de l’équipe",
   "nav.training": "Sessions de formation",
   "nav.heatmap": "Carte thermique (D3)",

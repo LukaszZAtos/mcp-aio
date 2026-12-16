@@ -48,5 +48,8 @@
   "costs.savings.dispatchMissing": "keine Dispatch-Messung",
   "costs.savings.noFull": "Keine full-Aufgaben im Trace — nichts zu vergleichen.",
   "costs.section.recommendation": "Empfehlung",
-  "costs.noRecommendation": "Keine Empfehlung für diesen Zeitraum."
+  "costs.noRecommendation": "Keine Empfehlung für diesen Zeitraum.",
+  "costs.budget.estimated": "geschätzt",
+  "costs.budget.lastCallMeta": "{tool} · Eingang {input} / Ausgang {output} Token · {when}",
+  "costs.savings.dispatchSamples": "Gateway-Dispatch-Stichproben: {samples} (mindestens 5)"
 }

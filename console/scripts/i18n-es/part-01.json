@@ -56,7 +56,7 @@
   "nav.git": "Git y repositorio",
   "nav.database": "Base de datos SQLite",
   "nav.automations": "Automatizaciones y CDP",
-  "nav.skills": "Habilidades y evaluaciones",
+  "nav.skills": "Habilidades",
   "nav.skill-matrix": "Matriz de habilidades del equipo",
   "nav.training": "Sesiones de entrenamiento",
   "nav.heatmap": "Mapa de calor (D3)",

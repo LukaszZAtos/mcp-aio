@@ -29,7 +29,7 @@ export const ROUTE_TABS = {
     'universal_registry',
   ],
   'mcp-catalog': ['catalog', 'universal_registry', 'bridge', 'scaffolder', 'resources', 'guards', 'booster'],
-  skills: ['instructions', 'diff', 'evals'],
+  'skills-evals': ['instructions', 'diff', 'evals'],
   workspace: ['goals', 'tasks', 'snapshots', 'files', 'sources', 'sweeper'],
 } as const
 
@@ -39,7 +39,7 @@ export type AgentEfficiencyTabId = (typeof ROUTE_TABS)['agent-efficiency'][numbe
 export type AutomationTabId = (typeof ROUTE_TABS)['automations'][number]
 export type CoordinationHubTabId = (typeof ROUTE_TABS)['coordination-hub'][number]
 export type McpCatalogTabId = (typeof ROUTE_TABS)['mcp-catalog'][number]
-export type SkillTabId = (typeof ROUTE_TABS)['skills'][number]
+export type SkillTabId = (typeof ROUTE_TABS)['skills-evals'][number]
 export type WorkspaceTabId = (typeof ROUTE_TABS)['workspace'][number]
 
 /** True when the route offers the tab. A link is trusted only this far. */

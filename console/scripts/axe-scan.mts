@@ -1,7 +1,7 @@
 /**
  * axe scan over every console route.
  *
- * One job: read what the accessibility engine says about the 41 routes, name
+ * One job: read what the accessibility engine says about the 42 routes, name
  * every failing node and keep the raw result. The scan does not filter rules and
  * does not skip a route, so the count in `docs/proof-ui/axe-report.md` is the
  * count a user gets.
@@ -22,13 +22,13 @@ const ROUTES = [
   'overview', 'product', 'agent-efficiency', 'agent-setup', 'agents', 'inference', 'workflows',
   'prompts', 'mcp-catalog', 'mcp-fleet', 'dojo', 'brainstorming', 'coordination-hub',
   'orchestrator', 'collaboration', 'interaction-log', 'dojo-scheduler', 'timeline', 'batches',
-  'approvals', 'sandboxes', 'git', 'database', 'automations', 'skills', 'skill-matrix',
-  'training', 'agent-ux-eval', 'call-health', 'costs', 'heatmap', 'health', 'reflections', 'graph', 'memory-fusion', 'workspace',
+  'approvals', 'sandboxes', 'git', 'database', 'automations', 'skills-evals', 'skill-matrix',
+  'training', 'agent-ux-eval', 'call-health', 'costs', 'skills', 'heatmap', 'health', 'reflections', 'graph', 'memory-fusion', 'workspace',
   'cloudflare', 'access', 'optimization-journal', 'cost-attribution', 'knowledge-vault',
 ] as const
 
 const themeName = process.env.AXE_THEME ?? 'phosphor'
-// `AXE_LANG` scans the same 41 routes in another UI language. The rules, the
+// `AXE_LANG` scans the same 42 routes in another UI language. The rules, the
 // palettes and the routes stay exactly as they are; only the address carries a
 // different `lang`, so a German screen is held to the same bar as an English one.
 const lang = process.env.AXE_LANG ?? 'en'
@@ -230,7 +230,7 @@ async function main(): Promise<void> {
   lines.push(`- Violations: **${totalNodes}** nodes across ${[...byRule.values()].reduce((sum, entry) => sum + entry.routes.length, 0)} route/rule pairs`)
   lines.push('')
   if (themes.length > 1) {
-    lines.push('| Theme | Failing nodes on 41 routes |')
+    lines.push('| Theme | Failing nodes on 42 routes |')
     lines.push('| --- | ---: |')
     for (const entry of themeTotals) {
       lines.push(`| \`${entry.theme}\` | ${entry.nodes} |`)
@@ -272,7 +272,7 @@ async function main(): Promise<void> {
       (byTheme[theme]?.[route] ?? []).reduce((sum, violation) => sum + violation.nodes.length, 0)
 
     rows.push('# axe per route, console 0.1.46', '')
-    rows.push('Two runs of the same script on the same demo data and the same 41 routes:')
+    rows.push('Two runs of the same script on the same demo data and the same 42 routes:')
     rows.push('0.1.45 at `1e5ff81` and this one. `AXE_THEME=all` reads every palette, no')
     rows.push('rule is filtered and no route is skipped.', '')
     rows.push('Start point: [`density-after.md`](density-after.md) of 0.1.45, the audit that')
@@ -303,7 +303,7 @@ async function main(): Promise<void> {
     const sumBefore = themeNames.reduce((sum, theme) => sum + ROUTES.reduce((inner, route) => inner + before(theme, route), 0), 0)
     rows.push(`| **Total** | **${sumBefore}** | **${totalNodes}** |`, '')
 
-    rows.push('## Per palette, 41 routes', '')
+    rows.push('## Per palette, 42 routes', '')
     rows.push('| Theme | 0.1.45 nodes | 0.1.46 nodes |', '| --- | ---: | ---: |')
     for (const theme of themeNames) {
       const beforeNodes = ROUTES.reduce((sum, route) => sum + before(theme, route), 0)
@@ -312,7 +312,7 @@ async function main(): Promise<void> {
     }
     rows.push('')
 
-    rows.push('## Per route, 41 routes', '')
+    rows.push('## Per route, 42 routes', '')
     rows.push('')
     rows.push('`default` is the phosphor palette, the one a new operator sees first.')
     rows.push('`all eight` sums the nodes in every palette.', '')

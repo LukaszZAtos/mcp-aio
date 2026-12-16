@@ -95,8 +95,11 @@ export interface TokenSavingsReport {
     fullSchemaTokensTotal: number
     gatewaySchemaTokensPerTask: number
     gatewaySchemaTokensTotal: number
-    gatewayMetaOverheadPerCall: number
-    gatewayMetaOverheadTotal: number
+    gatewayMetaOverheadPerCall: number | null
+    gatewayMetaOverheadTotal: number | null
+    dispatchSamples: number
+    dispatchMeasured: boolean
+    dispatchReason: string | null
     projectedFullTokens: number
     projectedGatewayTokens: number
     estimatedSavingTokens: number
@@ -449,8 +452,13 @@ export class TraceStore {
     )
     const gatewayNestedTokens = sumTokens(nested.filter((e) => gatewaySessionIds.has(e.sessionId)))
     const gatewayUnderlyingCalls = nested.filter((e) => gatewaySessionIds.has(e.sessionId)).length
-    const gatewayMetaOverheadPerCall =
-      gatewayUnderlyingCalls > 0 ? Math.round(Math.max(0, gatewayMetaTokens - gatewayNestedTokens) / gatewayUnderlyingCalls) : 0
+    const dispatchSamples = gatewayUnderlyingCalls
+    const dispatchMeasured = dispatchSamples >= 5
+    const observedOverhead = dispatchSamples > 0 ? Math.round(Math.max(0, gatewayMetaTokens - gatewayNestedTokens) / dispatchSamples) : 0
+    const gatewayMetaOverheadPerCall = dispatchMeasured ? observedOverhead : null
+    const dispatchReason = dispatchMeasured
+      ? null
+      : `dispatch_not_measured: ${dispatchSamples} gateway dispatch sample(s), at least 5 required`
 
     const fullToolMap = new Map<string, { tool: string; calls: number; tokens: number }>()
     for (const e of fullEvents) {
@@ -466,9 +474,10 @@ export class TraceStore {
 
     const fullSchemaTokensTotal = fullSchemaTokensPerTask * tasks
     const gatewaySchemaTokensTotal = gatewaySchemaTokensPerTask * tasks
-    const gatewayMetaOverheadTotal = gatewayMetaOverheadPerCall * calls
+    const gatewayMetaOverheadTotal = gatewayMetaOverheadPerCall === null ? null : gatewayMetaOverheadPerCall * calls
+    const overheadForProjection = gatewayMetaOverheadPerCall ?? 0
     const projectedFullTokens = fullTokens + fullSchemaTokensTotal
-    const estimatedSavingTokens = Math.max(0, fullSchemaTokensTotal - gatewaySchemaTokensTotal - gatewayMetaOverheadTotal)
+    const estimatedSavingTokens = Math.max(0, fullSchemaTokensTotal - gatewaySchemaTokensTotal - overheadForProjection * calls)
     const projectedGatewayTokens = projectedFullTokens - estimatedSavingTokens
     const estimatedSavingPct = projectedFullTokens > 0 ? Number(((estimatedSavingTokens / projectedFullTokens) * 100).toFixed(1)) : 0
     const estimatedSavingPerTaskTokens = tasks > 0 ? Math.round(estimatedSavingTokens / tasks) : 0
@@ -478,7 +487,7 @@ export class TraceStore {
       recommendation = {
         id: 'switch_full_to_gateway',
         title: 'Switch full-profile tasks to the gateway profile',
-        message: `${tasks} task(s) ran with the full profile (${calls} calls, ${fullTokens} result tokens). The full schema costs about ${fullSchemaTokensPerTask} tokens per turn vs ${gatewaySchemaTokensPerTask} for gateway (3 tools: tool_search, tool_dispatch, code_mode_exec). On the same ${tasks} task(s) gateway would save about ${estimatedSavingTokens} tokens (${estimatedSavingPct}% of about ${projectedFullTokens} estimated tokens), after about ${gatewayMetaOverheadTotal} tokens of dispatch overhead.`,
+        message: `${tasks} task(s) ran with the full profile (${calls} calls, ${fullTokens} result tokens). The full schema costs about ${fullSchemaTokensPerTask} tokens per turn vs ${gatewaySchemaTokensPerTask} for gateway (3 tools: tool_search, tool_dispatch, code_mode_exec). On the same ${tasks} task(s) gateway would save about ${estimatedSavingTokens} tokens (${estimatedSavingPct}% of about ${projectedFullTokens} estimated tokens), ${dispatchMeasured ? `after about ${gatewayMetaOverheadTotal} tokens of dispatch overhead.` : `with dispatch overhead not measured yet (${dispatchSamples} gateway dispatch sample(s), at least 5 required).`}`,
         action: `Use profile=gateway for these tasks; run token_savings_report again to compare.`,
         estimatedSavingTokens,
         estimatedSavingPct,
@@ -524,6 +533,9 @@ export class TraceStore {
         gatewaySchemaTokensTotal,
         gatewayMetaOverheadPerCall,
         gatewayMetaOverheadTotal,
+        dispatchSamples,
+        dispatchMeasured,
+        dispatchReason,
         projectedFullTokens,
         projectedGatewayTokens,
         estimatedSavingTokens,

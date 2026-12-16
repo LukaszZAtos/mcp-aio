@@ -74,11 +74,7 @@ import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.j
 import { TASK_STATUSES, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
 import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
-import {
-  perCallBudgetSnapshot,
-  tokenBudgetFromConfig,
-  tokenBudgetSnapshot,
-} from './agent-env-mcp-server/src/lib/token-budget.js'
+import { tokenBudgetFromConfig } from './agent-env-mcp-server/src/lib/token-budget.js'
 import {
   CURSOR_TOOL_LIMIT,
   enforceTokenMcpPolicy,
@@ -91,7 +87,7 @@ import {
   TOOL_GROUPS,
   type McpProfileId,
 } from './agent-env-mcp-server/src/tools/env.js'
-import { newSessionId } from './agent-env-mcp-server/src/tools/telemetry.js'
+import { buildUsageBudget, newSessionId } from './agent-env-mcp-server/src/tools/telemetry.js'
 import { executeWorkflowDefinition } from './agent-env-mcp-server/src/tools/workflows.js'
 import {
   AgentRunnerManager,
@@ -3342,6 +3338,17 @@ export async function createMcpAioApp(
     }
   })
 
+  // R10 skills view: the skill_gate_report payload unchanged, plus an `ok`
+  // marker for the console API. No field is added to the MCP tool response.
+  app.get('/api/skills/gate', requireScope('traces:read'), async (_req, res) => {
+    try {
+      const report = await stores.skillGate.report()
+      sendRedactedJson(res, 200, { ok: true, report })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
   app.post('/api/skills/pruning/consolidate', requireScope('admin'), async (req, res) => {
     const schema = z.object({
       clusterId: z.string().max(80).optional(),
@@ -4129,36 +4136,25 @@ export async function createMcpAioApp(
       const latestTool = recent.find((event) => event.kind === 'tool' && event.meta?.dispatched !== true)
       const sessionId = requestedSession ?? latestTool?.sessionId ?? null
       const budget = tokenBudgetFromConfig(stores.config)
-      let session: Record<string, unknown> | null = null
-      let lastCall: Record<string, unknown> | null = null
-      if (sessionId) {
-        const usage = await stores.traces.sessionTokenUsage(sessionId)
-        session = {
-          ...tokenBudgetSnapshot(usage.tokens, budget),
-          sessionId,
-          calls: usage.calls,
-          resultTokens: usage.resultTokens,
-          lastAt: usage.lastAt,
-        }
-        const sessionEvents = requestedSession
-          ? await stores.traces.read({ sessionId, limit: 200 })
-          : recent
-        const latestForSession = sessionEvents.find(
-          (event) => event.sessionId === sessionId && event.kind === 'tool' && event.meta?.dispatched !== true,
-        )
-        if (latestForSession) {
-          const resultTokens =
-            typeof latestForSession.resultTokens === 'number'
-              ? latestForSession.resultTokens
-              : Math.ceil((latestForSession.outputChars ?? 0) / 4)
-          lastCall = {
-            ...perCallBudgetSnapshot(resultTokens, budget),
-            resultTokens,
-            tool: latestForSession.tool ?? null,
-            ts: latestForSession.ts,
+      const usageBudget = sessionId ? await buildUsageBudget(stores.traces, stores.config, sessionId) : null
+      const lastCall = usageBudget?.lastCall ?? null
+      const session = usageBudget
+        ? {
+            limitTokens: usageBudget.limitTokens,
+            usedTokens: usageBudget.usedTokens,
+            remainingTokens: usageBudget.remainingTokens,
+            usedPct: usageBudget.usedPct,
+            warningAtPct: usageBudget.warningAtPct,
+            hardStopAtPct: usageBudget.hardStopAtPct,
+            warningAtTokens: usageBudget.warningAtTokens,
+            hardStopAtTokens: usageBudget.hardStopAtTokens,
+            state: usageBudget.state,
+            sessionId,
+            calls: usageBudget.sessionCalls,
+            resultTokens: usageBudget.sessionResultTokens,
+            lastAt: lastCall?.ts ?? null,
           }
-        }
-      }
+        : null
       const report = await stores.traces.tokenSavingsReport({ limit: 50 })
       sendRedactedJson(res, 200, {
         ok: true,

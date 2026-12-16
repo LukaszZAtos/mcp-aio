@@ -266,6 +266,11 @@
   },
   {
     "key": "nav.skills",
+    "pl": "Skille",
+    "en": "Skills"
+  },
+  {
+    "key": "nav.skills-evals",
     "pl": "Skille i Ewaluacje",
     "en": "Skills and evaluations"
   },
@@ -1465,6 +1470,11 @@
     "en": "Skills"
   },
   {
+    "key": "navShort.skills-evals",
+    "pl": "Skille i Ewaluacje",
+    "en": "Skills & evals"
+  },
+  {
     "key": "navShort.skill-matrix",
     "pl": "Macierz",
     "en": "Matrix"
@@ -2570,6 +2580,16 @@
     "en": "Last call"
   },
   {
+    "key": "costs.budget.estimated",
+    "pl": "oszacowane",
+    "en": "estimated"
+  },
+  {
+    "key": "costs.budget.lastCallMeta",
+    "pl": "{tool} · wejście {input} / wyjście {output} tokenów · {when}",
+    "en": "{tool} · input {input} / output {output} tokens · {when}"
+  },
+  {
     "key": "costs.budget.fresh",
     "pl": "świeża sesja — brak wywołań",
     "en": "fresh session — no calls yet"
@@ -2730,6 +2750,11 @@
     "en": "no dispatch measurement"
   },
   {
+    "key": "costs.savings.dispatchSamples",
+    "pl": "próbki dispatchu gateway: {samples} (minimum 5)",
+    "en": "gateway dispatch samples: {samples} (minimum 5)"
+  },
+  {
     "key": "costs.savings.noFull",
     "pl": "Brak zadań full w trace — nie ma czego porównać.",
     "en": "No full-profile tasks in the trace — nothing to compare."
@@ -2743,5 +2768,155 @@
     "key": "costs.noRecommendation",
     "pl": "Brak rekomendacji w tym okresie.",
     "en": "No recommendation for this period."
+  },
+  {
+    "key": "skills.title",
+    "pl": "Skille",
+    "en": "Skills"
+  },
+  {
+    "key": "skills.subtitle",
+    "pl": "Bramka skilli z trace: status, przebiegi, skuteczność, górna granica przedziału, koszt i wiek kandydata oraz brakujące warunki przed promocją.",
+    "en": "Trace-driven skill gate: status, runs, success rate, confidence bound, cost and age, plus the missing conditions before promotion."
+  },
+  {
+    "key": "skills.lastRead",
+    "pl": "Ostatni odczyt: {when}",
+    "en": "Last read: {when}"
+  },
+  {
+    "key": "skills.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "skills.docs",
+    "pl": "Dokumentacja skilli",
+    "en": "Skills documentation"
+  },
+  {
+    "key": "skills.loading",
+    "pl": "Wczytywanie skilli…",
+    "en": "Loading skills…"
+  },
+  {
+    "key": "skills.loadError",
+    "pl": "Nie udało się wczytać raportu bramki skilli.",
+    "en": "Could not load the skill gate report."
+  },
+  {
+    "key": "skills.noData",
+    "pl": "brak danych",
+    "en": "no data"
+  },
+  {
+    "key": "skills.section.registry",
+    "pl": "Rejestr skilli",
+    "en": "Skill registry"
+  },
+  {
+    "key": "skills.sortHint",
+    "pl": "Kliknij nagłówek kolumny, aby sortować.",
+    "en": "Click a column header to sort."
+  },
+  {
+    "key": "skills.filter.label",
+    "pl": "Filtruj po statusie",
+    "en": "Filter by status"
+  },
+  {
+    "key": "skills.filter.all",
+    "pl": "Wszystkie",
+    "en": "All"
+  },
+  {
+    "key": "skills.table.skill",
+    "pl": "Skill",
+    "en": "Skill"
+  },
+  {
+    "key": "skills.table.status",
+    "pl": "Status",
+    "en": "Status"
+  },
+  {
+    "key": "skills.table.successful",
+    "pl": "Udane przebiegi",
+    "en": "Successful runs"
+  },
+  {
+    "key": "skills.table.successRate",
+    "pl": "Skuteczność",
+    "en": "Success rate"
+  },
+  {
+    "key": "skills.table.upperBound",
+    "pl": "Górna granica",
+    "en": "Upper bound"
+  },
+  {
+    "key": "skills.table.averageCost",
+    "pl": "Średni koszt / limit",
+    "en": "Avg cost / limit"
+  },
+  {
+    "key": "skills.table.age",
+    "pl": "Wiek kandydata",
+    "en": "Candidate age"
+  },
+  {
+    "key": "skills.table.missing",
+    "pl": "Brakujące warunki",
+    "en": "Missing conditions"
+  },
+  {
+    "key": "skills.status.candidate",
+    "pl": "Kandydat",
+    "en": "Candidate"
+  },
+  {
+    "key": "skills.status.promoted",
+    "pl": "Promowany",
+    "en": "Promoted"
+  },
+  {
+    "key": "skills.status.demoted",
+    "pl": "Zdemotowany",
+    "en": "Demoted"
+  },
+  {
+    "key": "skills.status.rejected",
+    "pl": "Odrzucony",
+    "en": "Rejected"
+  },
+  {
+    "key": "skills.runs",
+    "pl": "{successful} z {total}",
+    "en": "{successful} of {total}"
+  },
+  {
+    "key": "skills.costValue",
+    "pl": "{average} z {limit}",
+    "en": "{average} / {limit}"
+  },
+  {
+    "key": "skills.ageHours",
+    "pl": "{hours} godz.",
+    "en": "{hours} h"
+  },
+  {
+    "key": "skills.missingNone",
+    "pl": "Wszystkie warunki spełnione",
+    "en": "All conditions met"
+  },
+  {
+    "key": "skills.empty",
+    "pl": "Brak skilli w rejestrze bramki. Nowy skill pojawi się tu jako kandydat po utworzeniu.",
+    "en": "No skills in the gate registry yet. A new skill appears here as a candidate after it is created."
+  },
+  {
+    "key": "skills.emptyFilter",
+    "pl": "Brak skilli w tym filtrze.",
+    "en": "No skills match this filter."
   }
 ]

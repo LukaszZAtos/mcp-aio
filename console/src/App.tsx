@@ -23,6 +23,7 @@ import {
   KeyRound,
   Layers,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Languages,
   Menu,
@@ -195,6 +196,9 @@ const CallHealthView = lazy(() =>
 const CostsView = lazy(() =>
   import('./views/CostsView').then((m) => ({ default: m.CostsView })),
 )
+const SkillsGateView = lazy(() =>
+  import('./views/SkillsGateView').then((m) => ({ default: m.SkillsGateView })),
+)
 const McpFleetOverviewView = lazy(() =>
   import('./views/McpFleetOverviewView').then((m) => ({ default: m.McpFleetOverviewView })),
 )
@@ -254,12 +258,13 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'git', labelKey: 'nav.git', icon: GitBranch, actionKey: 'nav.action.workspace', primaryActionTarget: 'workspace' },
   { id: 'database', labelKey: 'nav.database', icon: Database, actionKey: 'nav.action.mcp-catalog', primaryActionTarget: 'mcp-catalog' },
   { id: 'automations', labelKey: 'nav.automations', icon: Clock, actionKey: 'nav.action.dojo-ai', primaryActionTarget: 'dojo' },
-  { id: 'skills', labelKey: 'nav.skills', icon: Sparkles, actionKey: 'nav.skill-matrix', primaryActionTarget: 'skill-matrix' },
+  { id: 'skills-evals', labelKey: 'nav.skills-evals', icon: Sparkles, actionKey: 'nav.skill-matrix', primaryActionTarget: 'skill-matrix' },
   { id: 'skill-matrix', labelKey: 'nav.skill-matrix', icon: Grid, actionKey: 'nav.training', primaryActionTarget: 'training' },
   { id: 'training', labelKey: 'nav.training', icon: GraduationCap, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
   { id: 'agent-ux-eval', labelKey: 'nav.agent-ux-eval', icon: ShieldCheck, actionKey: 'nav.action.efficiency-audit' },
   { id: 'call-health', labelKey: 'nav.call-health', icon: HeartPulse, actionKey: 'nav.action.efficiency-audit' },
   { id: 'costs', labelKey: 'nav.costs', icon: Coins, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'skills', labelKey: 'nav.skills', icon: ListChecks, actionKey: 'nav.action.efficiency-audit' },
   { id: 'heatmap', labelKey: 'nav.heatmap', icon: Flame, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
   { id: 'health', labelKey: 'nav.health', icon: HeartPulse, actionKey: 'nav.heatmap', primaryActionTarget: 'heatmap' },
   { id: 'reflections', labelKey: 'nav.reflections', icon: Activity, actionKey: 'nav.skills', primaryActionTarget: 'skills' },
@@ -974,7 +979,7 @@ export default function App() {
           {section === 'git' && <GitControlView refreshSignal={refreshSignal} />}
           {section === 'database' && <SqliteDatabaseView refreshSignal={refreshSignal} />}
           {section === 'automations' && <AutomationsBrowserView refreshSignal={refreshSignal} />}
-          {section === 'skills' && (
+          {section === 'skills-evals' && (
             <SkillsEvalsView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
           {section === 'skill-matrix' && (
@@ -986,6 +991,7 @@ export default function App() {
           {section === 'agent-ux-eval' && <AgentEvalView refreshSignal={refreshSignal} />}
           {section === 'call-health' && <CallHealthView refreshSignal={refreshSignal} />}
           {section === 'costs' && <CostsView refreshSignal={refreshSignal} />}
+          {section === 'skills' && <SkillsGateView refreshSignal={refreshSignal} />}
           {section === 'health' && (
             <AgentHealthView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}

@@ -18,6 +18,20 @@ SEO 1.0, with the same URLs and desktop preset.
 
 The server now bounds every in-memory cache and registry and reads the limit from `AGENT_ENV_*`: `TraceStore` keeps a parsed-event cache capped by events, bytes and TTL (`AGENT_ENV_TRACE_CACHE_MAX_EVENTS`, `AGENT_ENV_TRACE_CACHE_MAX_BYTES`, `AGENT_ENV_TRACE_CACHE_TTL_MS`) and is invalidated when the trace file changes; ContextGuard caps sessions, idle TTL, failure streaks, per-session and total read-cache bytes and recent events, with LRU eviction and expiry pruning; the console caps external MCP sessions, memory sessions, SSE tickets, auth failure keys, scope elevations and the elevation log. Production (`npm start` and Docker `CMD`) starts Node with `--max-old-space-size=192 --max-semi-space-size=8`, so after 100 calls RSS stays under 450 MB and growth from 100 to 1000 calls stays under 15%; the cap costs about 5% sequential time (6.2-6.4 s to 6.6 s for 1000 mixed calls in paired runs). A `tools/call` now registers only the requested tool on its fresh SDK server (the full catalog template stays cached), which removes hundreds of tool registrations per call and cuts p95 at 50 clients from 524 ms to 247 ms in the final run (about 250-325 ms across runs). `scripts/memory-load.mts` runs 1000 mixed calls, 200 extra sessions and forced GC as a separate CI job (short 300-call run); `startup.md` carries the new before/after table with R10 as the baseline.
 
+### Measured token fields, dispatch samples and the Skille view
+
+`token_savings_report.gatewaySavings` now carries `dispatchSamples`, `dispatchMeasured` and `dispatchReason`. `dispatchMeasured` is true only with at least 5 gateway dispatch samples; with fewer samples `gatewayMetaOverheadPerCall` and `gatewayMetaOverheadTotal` are `null` and `dispatchReason` says how many samples are still needed, while a measured zero stays a real 0. The recommendation says when dispatch is not measured yet instead of quoting 0.
+
+`usage_report.tokenBudget` now carries `lastCall`: `tool`, `ts`, `inputTokens`, `outputTokens`, `totalTokens`, `resultTokens`, `measured` and `source` (`measured` or `estimated`). The console `/api/costs` endpoint and the tool share `buildUsageBudget`; `CostsView` no longer computes `ceil(outputChars / 4)` or reads the last call from the trace, and shows the one word "oszacowane" beside an estimated number. The dispatch card uses `dispatchMeasured` and shows "brak pomiaru dispatchu" with the sample count, not a zero.
+
+The new route `skills` (sidebar "Skille") shows the `skill_gate_report` table: status, successful runs, success rate, upper 95% confidence bound, average cost against the limit, candidate age and missing conditions, with status filters, column sorting, refresh, a link to `docs/skills.md` and an empty state for a fresh installation. It reads `GET /api/skills/gate` and adds no fields to the MCP tool, and it offers no promotion action. The previous Skills and evaluations view moved to `skills-evals` (`?view=skills-evals`). `console/tests/console-views.test.ts` boots the real console and asserts that the Koszty and Skille numbers equal the MCP tool answers on the same data. Tool descriptions, `docs/skills.md`, `docs/agent-ux.md` and `docs/operator-runbook.md` section 44 describe the new fields. All six catalogs gain the new keys; the width, density and axe scans cover 42 routes. No version bump.
+
+### Capability map and three keyless tools (R11)
+
+Added `console/docs/capability-map.md`, comparing common agent task categories from the official MCP registry and popular community servers against the tool catalogue, with a status and group link per category.
+
+Closed three gaps with no duplicate in the catalogue and no API key or external service: `time_convert` in the `environment` group converts current time or an ISO/local time between IANA time zones and returns ISO, local date/time, weekday, offset, epoch milliseconds and DST state; `doc_to_markdown` in the `files` group converts local PDF, DOCX, XLSX, PPTX, HTML, CSV, TSV, JSON and text files to Markdown with Node built-ins only; `archive_read` in the `files` group lists or reads entries from zip, tar, tar.gz and gz archives without extracting to disk. Each tool declares an input and output schema, a model-facing description, path-traversal protection and a test in `console/tests/capability-gaps.test.ts`. The README group table, snapshot, evaluation, facts and security scan were refreshed.
+
 ### Capability lookup, planning notebook and symbol search (R12)
 
 Added `capability_lookup` in a new `discovery` group. It accepts a natural-language question or a category name and returns matching categories with status (pełne, częściowe, brak), the tools that do the work and the profiles where they are available, a one-sentence limitation, and for partial or none categories the exact missing part and the nearest alternative. The capability table moved to `console/agent-env-mcp-server/src/lib/capabilities.ts`; `console/docs/capability-map.md` is generated from that data with `npm run capability-map -- --write`, and `console/tests/capabilities.test.ts` checks the document, the snapshot and tool coverage.
@@ -54,12 +68,6 @@ read-only and live-server doctor runs, all seven hosts as valid JSON, and
 offline timings.
 
 ## 0.1.71 - 2026-12-16
-
-### Capability map and three keyless tools (R11)
-
-Added `console/docs/capability-map.md`, comparing common agent task categories from the official MCP registry and popular community servers against the tool catalogue, with a status and group link per category.
-
-Closed three gaps with no duplicate in the catalogue and no API key or external service: `time_convert` in the `environment` group converts current time or an ISO/local time between IANA time zones and returns ISO, local date/time, weekday, offset, epoch milliseconds and DST state; `doc_to_markdown` in the `files` group converts local PDF, DOCX, XLSX, PPTX, HTML, CSV, TSV, JSON and text files to Markdown with Node built-ins only; `archive_read` in the `files` group lists or reads entries from zip, tar, tar.gz and gz archives without extracting to disk. Each tool declares an input and output schema, a model-facing description, path-traversal protection and a test in `console/tests/capability-gaps.test.ts`. The README group table, snapshot, evaluation, facts and security scan were refreshed.
 
 ### Console "Koszty" view shows token budgets, tool/profile cost and full vs gateway saving
 

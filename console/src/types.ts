@@ -15,6 +15,7 @@ export type NavSection =
   | 'git'
   | 'database'
   | 'automations'
+  | 'skills-evals'
   | 'skills'
   | 'training'
   | 'agent-ux-eval'

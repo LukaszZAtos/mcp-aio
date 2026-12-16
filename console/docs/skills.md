@@ -108,3 +108,16 @@ A new skill created with `skill_create` starts as a `candidate` automatically.
 The old promotion tools (`skill_promote`, `skill_candidate_accept`) still use
 the outcome ledger and eval gate; this registry is the trace-based gate that
 adds the run-count, statistical and cost conditions.
+
+## Console view (Skille)
+
+The console route `skills` (`?view=skills`, sidebar "Skille") reads
+`GET /api/skills/gate`, which returns the `skill_gate_report` payload unchanged
+(no new fields in the tool). The table shows every skill with status, successful
+runs, success rate, upper 95% confidence bound, average cost against the limit,
+candidate age and the missing conditions. The status buttons filter the table,
+a column header sorts it, and the refresh button reads the report again. A link
+opens this document. A fresh installation shows an empty state. There is no
+promotion or demotion button in the console: the gate decides, and the agent
+changes the status through recorded runs. The older Skills and evaluations view
+now lives under `?view=skills-evals`.

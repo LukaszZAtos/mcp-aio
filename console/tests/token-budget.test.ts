@@ -216,6 +216,16 @@ async function main(): Promise<void> {
         assert.equal(usage.isError, false)
         assert.ok(usage.json.tokenBudget, 'usage_report must include tokenBudget status')
         assert.equal(usage.json.tokenBudget.sessionId, sessionId)
+        const lastCall = usage.json.tokenBudget.lastCall
+        assert.ok(lastCall, 'usage_report tokenBudget must include lastCall')
+        assert.equal(lastCall.tool, 'task_list')
+        assert.equal(lastCall.ts, event.ts)
+        assert.equal(lastCall.outputTokens, event.resultTokens, 'outputTokens match the trace resultTokens')
+        assert.equal(lastCall.totalTokens, event.tokens, 'totalTokens match the trace tokens')
+        assert.equal(lastCall.inputTokens, (event.tokens ?? 0) - (event.resultTokens ?? 0), 'inputTokens is total minus output')
+        assert.equal(lastCall.measured, false)
+        assert.equal(lastCall.source, 'estimated')
+        assert.equal(lastCall.usedTokens, event.resultTokens, 'per-call snapshot uses the output tokens')
       } finally {
         await server.close()
       }
@@ -298,6 +308,10 @@ async function main(): Promise<void> {
         seedTool('gw-task-1', 'tool_search', 90, 'gateway'),
         seedTool('gw-task-1', 'tool_dispatch', 180, 'gateway'),
         seedTool('gw-task-1', 'memory_list', 140, 'gateway', { meta: { dispatched: true } }),
+        seedTool('gw-task-1', 'fs_list', 0, 'gateway', { meta: { dispatched: true } }),
+        seedTool('gw-task-1', 'task_list', 0, 'gateway', { meta: { dispatched: true } }),
+        seedTool('gw-task-1', 'memory_get', 0, 'gateway', { meta: { dispatched: true } }),
+        seedTool('gw-task-1', 'fs_read', 0, 'gateway', { meta: { dispatched: true } }),
       ]
       const server = await openServer(home, sessionId, 'full', {}, seed)
       try {
@@ -305,7 +319,7 @@ async function main(): Promise<void> {
         assert.equal(reply.isError, false, `token_savings_report failed: ${reply.text}`)
         const report = reply.json
         assert.match(report.source.traceFile, /events\.jsonl$/)
-        assert.equal(report.source.eventsAnalyzed, 6, 'report reads the prepared trace from home')
+        assert.equal(report.source.eventsAnalyzed, 10, 'report reads the prepared trace from home')
 
         // Nested dispatch call is not counted twice in the visible totals.
         assert.equal(report.totals.calls, 5)
@@ -330,7 +344,11 @@ async function main(): Promise<void> {
         assert.equal(savings.tasks, 2, 'the same two full-profile tasks')
         assert.equal(savings.calls, 3)
         assert.equal(savings.fullTokens, 1220)
-        assert.equal(savings.gatewayMetaOverheadPerCall, 130, 'observed gateway meta overhead: 90 + 180 - 140')
+        assert.equal(savings.dispatchSamples, 5, 'five gateway dispatch samples are counted')
+        assert.equal(savings.dispatchMeasured, true, 'five samples make the dispatch measurement valid')
+        assert.equal(savings.dispatchReason, null)
+        assert.equal(savings.gatewayMetaOverheadPerCall, 26, 'observed overhead: (90 + 180 - 140) / 5')
+        assert.equal(savings.gatewayMetaOverheadTotal, 78, 'overhead per call times three full calls')
         assert.equal(savings.gatewaySchemaTokensPerTask, 195)
         assert.ok(savings.fullSchemaTokensPerTask > 20_000)
         assert.ok(savings.estimatedSavingTokens > 40_000, `saving should be large, got ${savings.estimatedSavingTokens}`)
@@ -361,7 +379,56 @@ async function main(): Promise<void> {
       }
     }
 
-    console.log('token budget tests passed: warning, hard stop, per-call stop, savings report')
+    // 5. Dispatch measurement: fewer than five samples is null plus a reason;
+    //    five zero-overhead samples are a measured real zero.
+    {
+      const home = join(root, 'dispatch-unmeasured')
+      const seed: SeedEvent[] = [
+        seedTool('full-1', 'memory_list', 420, 'full'),
+        seedTool('gw-1', 'tool_dispatch', 180, 'gateway'),
+        seedTool('gw-1', 'memory_list', 140, 'gateway', { meta: { dispatched: true } }),
+      ]
+      const server = await openServer(home, 'dispatch-session', 'full', {}, seed)
+      try {
+        const reply = await server.call('token_savings_report', { limit: 5 })
+        const savings = reply.json.gatewaySavings
+        assert.equal(savings.dispatchSamples, 1)
+        assert.equal(savings.dispatchMeasured, false)
+        assert.equal(savings.gatewayMetaOverheadPerCall, null, 'one sample must not report a number')
+        assert.equal(savings.gatewayMetaOverheadTotal, null)
+        assert.match(savings.dispatchReason, /1 gateway dispatch sample/)
+        assert.match(savings.dispatchReason, /at least 5 required/)
+        assert.match(reply.json.recommendation.message, /not measured yet/)
+      } finally {
+        await server.close()
+      }
+    }
+    {
+      const home = join(root, 'dispatch-zero')
+      const seed: SeedEvent[] = [
+        seedTool('full-1', 'memory_list', 420, 'full'),
+        seedTool('gw-1', 'tool_dispatch', 100, 'gateway'),
+        seedTool('gw-1', 'memory_list', 100, 'gateway', { meta: { dispatched: true } }),
+        seedTool('gw-1', 'fs_list', 0, 'gateway', { meta: { dispatched: true } }),
+        seedTool('gw-1', 'task_list', 0, 'gateway', { meta: { dispatched: true } }),
+        seedTool('gw-1', 'memory_get', 0, 'gateway', { meta: { dispatched: true } }),
+        seedTool('gw-1', 'fs_read', 0, 'gateway', { meta: { dispatched: true } }),
+      ]
+      const server = await openServer(home, 'dispatch-session', 'full', {}, seed)
+      try {
+        const reply = await server.call('token_savings_report', { limit: 5 })
+        const savings = reply.json.gatewaySavings
+        assert.equal(savings.dispatchSamples, 5)
+        assert.equal(savings.dispatchMeasured, true)
+        assert.equal(savings.gatewayMetaOverheadPerCall, 0, 'a measured zero is a real number')
+        assert.equal(savings.gatewayMetaOverheadTotal, 0)
+        assert.equal(savings.dispatchReason, null)
+      } finally {
+        await server.close()
+      }
+    }
+
+    console.log('token budget tests passed: warning, hard stop, per-call stop, savings report, dispatch measurement')
   } finally {
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
   }

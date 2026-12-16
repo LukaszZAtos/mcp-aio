@@ -13,11 +13,11 @@ npx tsx scripts/i18n-widths.mts
 `culprit` is the widest element that crosses the right edge and
 that no scroll container clips.
 
-Run of 2026-12-16T02:19:16.858Z: 41 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
+Run of 2026-12-16T04:18:43.044Z: 42 routes x 375/768/1024/1440 px x en/pl/de/es/uk/fr in Chromium 141.0.7390.37.
 
-Overflow: **0** of 984 measurements read over 0 px.
-Polish in English: **0** Polish words and **0** letters on 0 routes (41 routes read clean).
-Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label, chrome height).
+Overflow: **0** of 1008 measurements read over 0 px.
+Polish in English: **0** Polish words and **0** letters on 0 routes (42 routes read clean).
+Layout QA: **0** findings on 0 of 1008 views (3024 checks: overlap, clipped label, chrome height).
 
 | Route | Width | Language | Overflow px | Culprit |
 | --- | ---: | --- | ---: | --- |
@@ -117,10 +117,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `automations` | 768 | en | 0 | — |
 | `automations` | 1024 | en | 0 | — |
 | `automations` | 1440 | en | 0 | — |
-| `skills` | 375 | en | 0 | — |
-| `skills` | 768 | en | 0 | — |
-| `skills` | 1024 | en | 0 | — |
-| `skills` | 1440 | en | 0 | — |
+| `skills-evals` | 375 | en | 0 | — |
+| `skills-evals` | 768 | en | 0 | — |
+| `skills-evals` | 1024 | en | 0 | — |
+| `skills-evals` | 1440 | en | 0 | — |
 | `skill-matrix` | 375 | en | 0 | — |
 | `skill-matrix` | 768 | en | 0 | — |
 | `skill-matrix` | 1024 | en | 0 | — |
@@ -141,6 +141,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `costs` | 768 | en | 0 | — |
 | `costs` | 1024 | en | 0 | — |
 | `costs` | 1440 | en | 0 | — |
+| `skills` | 375 | en | 0 | — |
+| `skills` | 768 | en | 0 | — |
+| `skills` | 1024 | en | 0 | — |
+| `skills` | 1440 | en | 0 | — |
 | `heatmap` | 375 | en | 0 | — |
 | `heatmap` | 768 | en | 0 | — |
 | `heatmap` | 1024 | en | 0 | — |
@@ -281,10 +285,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `automations` | 768 | pl | 0 | — |
 | `automations` | 1024 | pl | 0 | — |
 | `automations` | 1440 | pl | 0 | — |
-| `skills` | 375 | pl | 0 | — |
-| `skills` | 768 | pl | 0 | — |
-| `skills` | 1024 | pl | 0 | — |
-| `skills` | 1440 | pl | 0 | — |
+| `skills-evals` | 375 | pl | 0 | — |
+| `skills-evals` | 768 | pl | 0 | — |
+| `skills-evals` | 1024 | pl | 0 | — |
+| `skills-evals` | 1440 | pl | 0 | — |
 | `skill-matrix` | 375 | pl | 0 | — |
 | `skill-matrix` | 768 | pl | 0 | — |
 | `skill-matrix` | 1024 | pl | 0 | — |
@@ -305,6 +309,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `costs` | 768 | pl | 0 | — |
 | `costs` | 1024 | pl | 0 | — |
 | `costs` | 1440 | pl | 0 | — |
+| `skills` | 375 | pl | 0 | — |
+| `skills` | 768 | pl | 0 | — |
+| `skills` | 1024 | pl | 0 | — |
+| `skills` | 1440 | pl | 0 | — |
 | `heatmap` | 375 | pl | 0 | — |
 | `heatmap` | 768 | pl | 0 | — |
 | `heatmap` | 1024 | pl | 0 | — |
@@ -445,10 +453,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `automations` | 768 | de | 0 | — |
 | `automations` | 1024 | de | 0 | — |
 | `automations` | 1440 | de | 0 | — |
-| `skills` | 375 | de | 0 | — |
-| `skills` | 768 | de | 0 | — |
-| `skills` | 1024 | de | 0 | — |
-| `skills` | 1440 | de | 0 | — |
+| `skills-evals` | 375 | de | 0 | — |
+| `skills-evals` | 768 | de | 0 | — |
+| `skills-evals` | 1024 | de | 0 | — |
+| `skills-evals` | 1440 | de | 0 | — |
 | `skill-matrix` | 375 | de | 0 | — |
 | `skill-matrix` | 768 | de | 0 | — |
 | `skill-matrix` | 1024 | de | 0 | — |
@@ -469,6 +477,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `costs` | 768 | de | 0 | — |
 | `costs` | 1024 | de | 0 | — |
 | `costs` | 1440 | de | 0 | — |
+| `skills` | 375 | de | 0 | — |
+| `skills` | 768 | de | 0 | — |
+| `skills` | 1024 | de | 0 | — |
+| `skills` | 1440 | de | 0 | — |
 | `heatmap` | 375 | de | 0 | — |
 | `heatmap` | 768 | de | 0 | — |
 | `heatmap` | 1024 | de | 0 | — |
@@ -609,10 +621,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `automations` | 768 | es | 0 | — |
 | `automations` | 1024 | es | 0 | — |
 | `automations` | 1440 | es | 0 | — |
-| `skills` | 375 | es | 0 | — |
-| `skills` | 768 | es | 0 | — |
-| `skills` | 1024 | es | 0 | — |
-| `skills` | 1440 | es | 0 | — |
+| `skills-evals` | 375 | es | 0 | — |
+| `skills-evals` | 768 | es | 0 | — |
+| `skills-evals` | 1024 | es | 0 | — |
+| `skills-evals` | 1440 | es | 0 | — |
 | `skill-matrix` | 375 | es | 0 | — |
 | `skill-matrix` | 768 | es | 0 | — |
 | `skill-matrix` | 1024 | es | 0 | — |
@@ -633,6 +645,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `costs` | 768 | es | 0 | — |
 | `costs` | 1024 | es | 0 | — |
 | `costs` | 1440 | es | 0 | — |
+| `skills` | 375 | es | 0 | — |
+| `skills` | 768 | es | 0 | — |
+| `skills` | 1024 | es | 0 | — |
+| `skills` | 1440 | es | 0 | — |
 | `heatmap` | 375 | es | 0 | — |
 | `heatmap` | 768 | es | 0 | — |
 | `heatmap` | 1024 | es | 0 | — |
@@ -773,10 +789,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `automations` | 768 | uk | 0 | — |
 | `automations` | 1024 | uk | 0 | — |
 | `automations` | 1440 | uk | 0 | — |
-| `skills` | 375 | uk | 0 | — |
-| `skills` | 768 | uk | 0 | — |
-| `skills` | 1024 | uk | 0 | — |
-| `skills` | 1440 | uk | 0 | — |
+| `skills-evals` | 375 | uk | 0 | — |
+| `skills-evals` | 768 | uk | 0 | — |
+| `skills-evals` | 1024 | uk | 0 | — |
+| `skills-evals` | 1440 | uk | 0 | — |
 | `skill-matrix` | 375 | uk | 0 | — |
 | `skill-matrix` | 768 | uk | 0 | — |
 | `skill-matrix` | 1024 | uk | 0 | — |
@@ -797,6 +813,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `costs` | 768 | uk | 0 | — |
 | `costs` | 1024 | uk | 0 | — |
 | `costs` | 1440 | uk | 0 | — |
+| `skills` | 375 | uk | 0 | — |
+| `skills` | 768 | uk | 0 | — |
+| `skills` | 1024 | uk | 0 | — |
+| `skills` | 1440 | uk | 0 | — |
 | `heatmap` | 375 | uk | 0 | — |
 | `heatmap` | 768 | uk | 0 | — |
 | `heatmap` | 1024 | uk | 0 | — |
@@ -937,10 +957,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `automations` | 768 | fr | 0 | — |
 | `automations` | 1024 | fr | 0 | — |
 | `automations` | 1440 | fr | 0 | — |
-| `skills` | 375 | fr | 0 | — |
-| `skills` | 768 | fr | 0 | — |
-| `skills` | 1024 | fr | 0 | — |
-| `skills` | 1440 | fr | 0 | — |
+| `skills-evals` | 375 | fr | 0 | — |
+| `skills-evals` | 768 | fr | 0 | — |
+| `skills-evals` | 1024 | fr | 0 | — |
+| `skills-evals` | 1440 | fr | 0 | — |
 | `skill-matrix` | 375 | fr | 0 | — |
 | `skill-matrix` | 768 | fr | 0 | — |
 | `skill-matrix` | 1024 | fr | 0 | — |
@@ -961,6 +981,10 @@ Layout QA: **0** findings on 0 of 984 views (2952 checks: overlap, clipped label
 | `costs` | 768 | fr | 0 | — |
 | `costs` | 1024 | fr | 0 | — |
 | `costs` | 1440 | fr | 0 | — |
+| `skills` | 375 | fr | 0 | — |
+| `skills` | 768 | fr | 0 | — |
+| `skills` | 1024 | fr | 0 | — |
+| `skills` | 1440 | fr | 0 | — |
 | `heatmap` | 375 | fr | 0 | — |
 | `heatmap` | 768 | fr | 0 | — |
 | `heatmap` | 1024 | fr | 0 | — |

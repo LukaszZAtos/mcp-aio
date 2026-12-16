@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
-import { tokenBudgetFromConfig, tokenBudgetSnapshot } from '../lib/token-budget.js'
+import { perCallBudgetSnapshot, tokenBudgetFromConfig, tokenBudgetSnapshot, type TokenBudgetSnapshot } from '../lib/token-budget.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { TraceStore } from '../store/traces.js'
@@ -14,6 +14,74 @@ export type TraceContext = AgentContext
 
 export function newSessionId(): string {
   return `ses_${Date.now().toString(36)}_${randomBytes(4).toString('hex')}`
+}
+
+export interface LastCallBudget extends TokenBudgetSnapshot {
+  tool: string
+  ts: string
+  inputTokens: number
+  outputTokens: number
+  totalTokens: number
+  resultTokens: number
+  measured: boolean
+  source: 'measured' | 'estimated'
+}
+
+export interface UsageBudget extends TokenBudgetSnapshot {
+  sessionId: string
+  perCallTokens: number
+  sessionCalls: number
+  sessionResultTokens: number
+  lastCall: LastCallBudget | null
+}
+
+/**
+ * One definition of the session token budget shared by `usage_report` and the
+ * console `/api/costs` endpoint. `lastCall` carries the split into input and
+ * output tokens, the tool, the time and whether the numbers were measured or
+ * estimated; the console never reads a trace event to guess them.
+ */
+export async function buildUsageBudget(
+  traces: TraceStore,
+  config: Config | undefined,
+  sessionId: string,
+): Promise<UsageBudget> {
+  const [usage, events] = await Promise.all([
+    traces.sessionTokenUsage(sessionId),
+    traces.read({ sessionId, limit: 2000 }),
+  ])
+  const budget = config ? tokenBudgetFromConfig(config) : tokenBudgetFromConfig({})
+  const lastEvent = events.find((event) => event.kind === 'tool' && event.meta?.dispatched !== true)
+  let lastCall: LastCallBudget | null = null
+  if (lastEvent) {
+    const outputTokens = typeof lastEvent.resultTokens === 'number' && Number.isFinite(lastEvent.resultTokens)
+      ? Math.max(0, lastEvent.resultTokens)
+      : Math.max(0, Math.ceil((lastEvent.outputChars ?? 0) / 4))
+    const totalTokens = typeof lastEvent.tokens === 'number' && Number.isFinite(lastEvent.tokens)
+      ? Math.max(0, lastEvent.tokens)
+      : outputTokens
+    const inputTokens = Math.max(0, totalTokens - outputTokens)
+    const measured = lastEvent.meta?.tokensMeasured === true
+    lastCall = {
+      ...perCallBudgetSnapshot(outputTokens, budget),
+      tool: lastEvent.tool ?? 'unknown',
+      ts: lastEvent.ts,
+      inputTokens,
+      outputTokens,
+      totalTokens,
+      resultTokens: outputTokens,
+      measured,
+      source: measured ? 'measured' : 'estimated',
+    }
+  }
+  return {
+    sessionId,
+    ...tokenBudgetSnapshot(usage.tokens, budget),
+    perCallTokens: budget.perCallTokens,
+    sessionCalls: usage.calls,
+    sessionResultTokens: usage.resultTokens,
+    lastCall,
+  }
 }
 
 export function registerTraceTools(
@@ -134,7 +202,8 @@ export function registerTraceTools(
     'usage_report',
     {
       title: 'Summarize token and tool usage',
-      description: 'Return aggregate tool call counts, token totals, and error rates.',
+      description:
+        'Return aggregate tool call counts, token totals, and error rates, plus tokenBudget for the session. tokenBudget.lastCall names the last non-dispatched tool call with inputTokens, outputTokens, totalTokens, ts, tool, and measured/source (measured or estimated) so callers never guess from output size.',
       inputSchema: z.object({
         sessionId: z.string().max(120).optional(),
       }),
@@ -143,25 +212,17 @@ export function registerTraceTools(
     async (args) => {
       try {
         const budgetSessionId = args.sessionId ?? context.sessionId
-        const [summary, analysis, usage] = await Promise.all([
+        const [summary, analysis, tokenBudget] = await Promise.all([
           traces.summary(),
           traces.analyze({ sessionId: args.sessionId, limit: 1000 }),
-          traces.sessionTokenUsage(budgetSessionId),
+          buildUsageBudget(traces, config, budgetSessionId),
         ])
-        const budget = config ? tokenBudgetFromConfig(config) : tokenBudgetFromConfig({})
-        const snapshot = tokenBudgetSnapshot(usage.tokens, budget)
         return okJson({
           summary,
           totals: analysis.totals,
           topTools: analysis.tools.slice(0, 10),
           insights: analysis.insights,
-          tokenBudget: {
-            sessionId: budgetSessionId,
-            ...snapshot,
-            perCallTokens: budget.perCallTokens,
-            sessionCalls: usage.calls,
-            sessionResultTokens: usage.resultTokens,
-          },
+          tokenBudget,
         })
       } catch (error) {
         return fail(describeError(error))
@@ -174,7 +235,7 @@ export function registerTraceTools(
     {
       title: 'Report token cost and savings',
       description:
-        'Read the real trace and show where tokens go: the most expensive tools and profiles (average tokens per task), the projected saving of running the same full-profile tasks on the 3-tool gateway profile, and one data-backed recommendation.',
+        'Read the real trace and show where tokens go: the most expensive tools and profiles (average tokens per task), the projected saving of running the same full-profile tasks on the 3-tool gateway profile, and one data-backed recommendation. gatewaySavings names gatewayMetaOverheadPerCall and gatewayMetaOverheadTotal only when dispatchMeasured is true (dispatchSamples at least 5); otherwise both are null and dispatchReason says why, while a measured zero means a real zero.',
       inputSchema: z.object({
         sessionId: z.string().max(120).optional(),
         limit: z.number().int().min(1).max(50).optional().default(10),

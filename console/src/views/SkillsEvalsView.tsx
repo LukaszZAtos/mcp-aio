@@ -57,7 +57,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
 
   // The open tab lives in `?tab=`; a click replaces the URL, so Back stays on
   // the route rather than walking through tabs.
-  const [activeTab, setActiveTab] = useUrlTab<SkillTabId>(ROUTE_TABS.skills, 'instructions')
+  const [activeTab, setActiveTab] = useUrlTab<SkillTabId>(ROUTE_TABS['skills-evals'], 'instructions')
   const [diffFrom, setDiffFrom] = useState<string>('v1')
   const [diffTo, setDiffTo] = useState<string>('v2')
   const [diffResult, setDiffResult] = useState<SkillDiffResult | null>(null)

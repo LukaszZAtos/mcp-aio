@@ -37,6 +37,11 @@ interface SessionInfo extends SnapshotInfo {
 
 interface LastCallInfo extends SnapshotInfo {
   resultTokens: number | null
+  inputTokens: number | null
+  outputTokens: number | null
+  totalTokens: number | null
+  measured: boolean | null
+  source: 'measured' | 'estimated' | null
   tool: string | null
   ts: string | null
 }
@@ -67,6 +72,9 @@ interface GatewaySavings {
   gatewaySchemaTokensPerTask: number | null
   gatewayMetaOverheadPerCall: number | null
   gatewayMetaOverheadTotal: number | null
+  dispatchSamples: number | null
+  dispatchMeasured: boolean | null
+  dispatchReason: string | null
   projectedFullTokens: number | null
   projectedGatewayTokens: number | null
   estimatedSavingTokens: number | null
@@ -161,9 +169,15 @@ function parseSession(value: unknown): SessionInfo | null | undefined {
 
 function parseLastCall(value: unknown): LastCallInfo | null {
   if (!isRecord(value)) return null
+  const source = value.source === 'measured' || value.source === 'estimated' ? value.source : null
   return {
     ...parseSnapshot(value),
     resultTokens: numOrNull(value.resultTokens),
+    inputTokens: numOrNull(value.inputTokens),
+    outputTokens: numOrNull(value.outputTokens),
+    totalTokens: numOrNull(value.totalTokens),
+    measured: typeof value.measured === 'boolean' ? value.measured : source === null ? null : source === 'measured',
+    source,
     tool: strOrNull(value.tool),
     ts: strOrNull(value.ts),
   }
@@ -203,6 +217,9 @@ function parseGatewaySavings(value: unknown): GatewaySavings | null {
     gatewaySchemaTokensPerTask: numOrNull(value.gatewaySchemaTokensPerTask),
     gatewayMetaOverheadPerCall: numOrNull(value.gatewayMetaOverheadPerCall),
     gatewayMetaOverheadTotal: numOrNull(value.gatewayMetaOverheadTotal),
+    dispatchSamples: numOrNull(value.dispatchSamples),
+    dispatchMeasured: typeof value.dispatchMeasured === 'boolean' ? value.dispatchMeasured : null,
+    dispatchReason: strOrNull(value.dispatchReason),
     projectedFullTokens: numOrNull(value.projectedFullTokens),
     projectedGatewayTokens: numOrNull(value.projectedGatewayTokens),
     estimatedSavingTokens: numOrNull(value.estimatedSavingTokens),
@@ -422,7 +439,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
   const callFresh = sessionFresh || lastCall === null
   const callMissing = !budget && !lastCall
   const callLimit = lastCall?.limitTokens ?? budget?.perCallTokens ?? null
-  const callUsed = lastCall?.usedTokens ?? lastCall?.resultTokens ?? null
+  const callUsed = lastCall?.usedTokens ?? null
   const callPct = callFresh || callMissing ? null : (lastCall?.usedPct ?? null)
   const callWarningPct = lastCall?.warningAtPct ?? budget?.warningPct ?? null
   const callState = callFresh || callMissing ? null : (lastCall?.state ?? null)
@@ -430,7 +447,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
   const gateway = report?.gatewaySavings ?? null
   const recommendation = report?.recommendation
   const recommendationText = recommendation && (recommendation.message ?? recommendation.title)
-  const dispatchMeasured = gateway !== null && gateway.gatewayMetaOverheadPerCall !== null && gateway.gatewayMetaOverheadPerCall > 0
+  const dispatchMeasured = gateway !== null && gateway.dispatchMeasured === true && gateway.gatewayMetaOverheadPerCall !== null
 
   return (
     <div className="space-y-6">
@@ -475,10 +492,22 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                     limit: formatNumber(callLimit),
                     pct: formatNumber(callPct),
                   })}
+                  {lastCall?.source === 'estimated' && (
+                    <span className="text-micro text-muted-ink"> {__t('costs.budget.estimated')}</span>
+                  )}
                 </p>
                 <p className="font-mono text-micro text-muted-ink">
-                  {__t('costs.budget.lastCallLabel')}
-                  {lastCall?.tool ? ` · ${lastCall.tool}` : ''}
+                  {lastCall?.tool &&
+                  lastCall.inputTokens !== null &&
+                  lastCall.outputTokens !== null &&
+                  lastCall.ts
+                    ? __t('costs.budget.lastCallMeta', {
+                        tool: lastCall.tool,
+                        input: formatNumber(lastCall.inputTokens),
+                        output: formatNumber(lastCall.outputTokens),
+                        when: formatTimestamp(lastCall.ts),
+                      })
+                    : `${__t('costs.budget.lastCallLabel')}${lastCall?.tool ? ` · ${lastCall.tool}` : ` · ${__t('costs.noData')}`}`}
                 </p>
               </>
             )}
@@ -703,9 +732,9 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                 <dd className="mt-1 font-mono text-body tabular-nums text-ink">
                   {dispatchMeasured
                     ? formatNumber(gateway.gatewayMetaOverheadPerCall ?? 0)
-                    : gateway.gatewayMetaOverheadPerCall === null
-                      ? __t('costs.noData')
-                      : __t('costs.savings.dispatchMissing')}
+                    : gateway.dispatchMeasured === false || gateway.gatewayMetaOverheadPerCall === null
+                      ? __t('costs.savings.dispatchMissing')
+                      : __t('costs.noData')}
                 </dd>
               </div>
               <div className="rounded-md border border-line p-3">
@@ -715,9 +744,9 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                     ? gateway.gatewayMetaOverheadTotal === null
                       ? __t('costs.noData')
                       : formatNumber(gateway.gatewayMetaOverheadTotal)
-                    : gateway.gatewayMetaOverheadPerCall === null
-                      ? __t('costs.noData')
-                      : __t('costs.savings.dispatchMissing')}
+                    : gateway.dispatchMeasured === false || gateway.gatewayMetaOverheadPerCall === null
+                      ? __t('costs.savings.dispatchMissing')
+                      : __t('costs.noData')}
                 </dd>
               </div>
               <div className="rounded-md border border-line p-3">
@@ -751,6 +780,13 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                 </dd>
               </div>
             </dl>
+          )}
+          {gateway !== null && gateway.tasks !== 0 && (
+            <p className="mt-3 font-mono text-micro text-muted-ink">
+              {gateway.dispatchSamples === null
+                ? __t('costs.noData')
+                : __t('costs.savings.dispatchSamples', { samples: formatNumber(gateway.dispatchSamples) })}
+            </p>
           )}
         </div>
       </section>

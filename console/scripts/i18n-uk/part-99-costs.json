@@ -48,5 +48,8 @@
   "costs.savings.dispatchMissing": "немає вимірювання dispatch",
   "costs.savings.noFull": "У trace немає завдань full — немає що порівнювати.",
   "costs.section.recommendation": "Рекомендація",
-  "costs.noRecommendation": "Немає рекомендації за цей період."
+  "costs.noRecommendation": "Немає рекомендації за цей період.",
+  "costs.budget.estimated": "оцінено",
+  "costs.budget.lastCallMeta": "{tool} · вхід {input} / вихід {output} токенів · {when}",
+  "costs.savings.dispatchSamples": "вибірки dispatch gateway: {samples} (мінімум 5)"
 }

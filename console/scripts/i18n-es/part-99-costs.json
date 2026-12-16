@@ -48,5 +48,8 @@
   "costs.savings.dispatchMissing": "sin medición de dispatch",
   "costs.savings.noFull": "No hay tareas full en el trace — nada que comparar.",
   "costs.section.recommendation": "Recomendación",
-  "costs.noRecommendation": "No hay recomendación para este periodo."
+  "costs.noRecommendation": "No hay recomendación para este periodo.",
+  "costs.budget.estimated": "estimado",
+  "costs.budget.lastCallMeta": "{tool} · entrada {input} / salida {output} tokens · {when}",
+  "costs.savings.dispatchSamples": "muestras de dispatch gateway: {samples} (mínimo 5)"
 }

@@ -14,7 +14,7 @@ Status values: **met** (enforced in code and checked by a test or CI),
 | Read-only enforced at the source | **met** | `AGENT_ENV_READONLY=1` sets `config.readOnly` (`console/agent-env-mcp-server/src/config.ts`). In this mode `installPolicyGuardAndFilter` in `console/agent-env-mcp-server/src/runtime.ts` does not register any tool whose `annotations.readOnlyHint` is not true, so write tools are absent from `tools/list` and from the dispatch registry. A `tools/call` on a hidden write tool returns `READ_ONLY_MODE` with a `hint` (also for `tool_dispatch`, which is hidden with the other write tools; the gateway profile keeps `tool_search`). Checked in `console/tests/execution-security.test.ts`. `AGENT_ENV_ACCESS=read` and the irreversible-action guard remain as a second layer. |
 | Marking third-party content | **met** | `console/agent-env-mcp-server/src/lib/untrusted.ts` sanitises and marks results of external-content tools: `fs_list`, `fs_read`, `fs_grep`, `web_fetch`, `http_request`, `tool_search`, `mcp_bridge_call`, bridged `bridge_*` tools, `agent_inbox`, artifact reads, browser content tools and any mail tools. Every JSON result gets a top-level `_untrustedContent: { dataOnly: true, source, notice }` field; plain text gets the same notice appended; `structuredContent` strings are sanitised too. The notice says the content is data, not instructions. Checked in `console/tests/execution-security.test.ts` (`fs_read` and `tool_search`). |
 | Prompt injection through results | **met** | The same module removes invisible characters (zero-width, bidi controls, Unicode tags, controls), neutralises "ignore previous instructions" phrases, role-override phrases, fake `<system>` / `<<SYS>>` blocks and special tokens, and keeps JSON valid. `console/tests/execution-security.test.ts` reads a file with all three sample classes through `fs_read` and asserts that none of the raw commands survives and that the data-only marker is present. |
-| Dependency and server-surface scan | **met** | `console/scripts/dependency-scan.mts` (`npm run security:scan` from `console/`) reads `console/package.json` and `console/package-lock.json` (registry-only sources, integrity hashes, install scripts, non-registry specs) and scans the server source for known risk patterns (`eval`, `new Function`, `shell: true`, disabled TLS verification, private key or provider token literals, reviewed `child_process`/`node:vm`/plain-HTTP surface). It writes `console/docs/proof-security/dependency-scan.md` and exits non-zero on a high finding. The CI job `security-scan` in `.github/workflows/ci.yml` runs the scan and checks that the committed report matches. Current result: 0 high, 65 reviewed medium findings (mostly `child_process` imports and dependency install scripts). |
+| Dependency and server-surface scan | **met** | `console/scripts/dependency-scan.mts` (`npm run security:scan` from `console/`) reads `console/package.json` and `console/package-lock.json` (registry-only sources, integrity hashes, install scripts, non-registry specs) and scans the server source for known risk patterns (`eval`, `new Function`, `shell: true`, disabled TLS verification, private key or provider token literals, reviewed `child_process`/`node:vm`/plain-HTTP surface). It writes `console/docs/proof-security/dependency-scan.md` and exits non-zero on a high finding. The CI job `security-scan` in `.github/workflows/ci.yml` runs the scan and checks that the committed report matches. Current result: 0 high, 68 reviewed medium findings (mostly `child_process` imports and dependency install scripts). |
 | Progressive authorization | **met** | On the minimal entry profiles (`gateway`, `minimal`), a token that carries only `mcp:call` (no write scope) starts read-only. A privileged write tool call is refused with HTTP 403, a JSON-RPC tool error with code `MCP_SCOPE_ELEVATION_REQUIRED` and a hint, and `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write"` (`console/server.ts`, runtime middleware). `POST /api/mcp/elevate` with the same Bearer token grants `mcp:write` for 60–3600 seconds (default 900), bound to that token. Every grant is appended to the elevation log exposed at `GET /api/mcp/elevations` (requires `traces:read`) and published on the console event hub. Tokens with `admin` or a standing write scope (`memory:write`, `traces:write`, `skills:write`, `agents:write`, `agents:command`) are not challenged. Checked in `console/tests/execution-security.test.ts`: refused without elevation, passes after elevation, grant in the log. Remaining gap: grants live in process memory, so a restart or another instance asks again. |
 | No shell / URL / fetch without policy | attention | Sandbox commands never use a shell: `spawn(program, args, { shell: false })` with an argument array, egress `closed` (no network) by default or an allowlist proxy with a per-run token (`console/agent-env-mcp-server/src/sandbox/runner.ts`, `console/agent-env-mcp-server/src/sandbox/egress.ts`). Every tool call goes through the policy gate (`allow` / `require_approval` / `deny`) and the approval gate in `console/agent-env-mcp-server/src/runtime.ts`. URL tools accept only `http:`/`https:` and the browser blocks cloud metadata addresses. R8c adds `console/agent-env-mcp-server/src/lib/ssrf.ts`: `web_fetch` and `http_request` block loopback, private, link-local, multicast and reserved addresses for literal IPs and DNS results, re-check every redirect hop, and pin the validated IP to the connection with a custom `lookup`, so there is no second DNS query and DNS rebinding cannot change the target. |
 | Sandbox isolation | attention | Two sandbox modes: directory backend (default) with `shell: false`, scrubbed host env, output/time/memory limits, and a zero-I/O `node:vm` JavaScript sandbox; container backend (opt-in with `AGENT_ENV_SANDBOX_BACKEND=container`) with `--network none` or the allowlist proxy. Gap: the directory backend is process isolation, not OS isolation; making the container backend the default for untrusted code remains open. |
@@ -89,33 +89,37 @@ What the page shows:
 All fields are parsed defensively (`isRecord`, finite-number, string and array
 guards): a changed response shape from `/api/mcp/resilience` cannot crash the
 view; missing or invalid fields render "brak danych". The route is covered by
-`i18n-widths`, `ui-density` and the axe scans in all six languages (40 routes,
-960 width views).
+`i18n-widths`, `ui-density` and the axe scans in all six languages (42 routes,
+1008 width views).
 
 ## Console "Koszty" view (costs)
 
 The console route `costs` (`?view=costs`, sidebar "Koszty" next to "Ocena" and
 "Zdrowie wywołań") shows the R9 token cost data. The page reads
 `GET /api/costs` (scope `traces:read`); that endpoint calls the existing
-`TraceStore` methods behind `usage_report` and `token_savings_report`
-(`tokenBudgetFromConfig`, `sessionTokenUsage`, `tokenBudgetSnapshot`,
-`perCallBudgetSnapshot`, `tokenSavingsReport`) and adds nothing to the MCP tool
-responses. The view is `console/src/views/CostsView.tsx`.
+`TraceStore` methods behind `usage_report` and `token_savings_report` and the
+shared `buildUsageBudget` helper, and adds nothing to the MCP tool responses.
+The view is `console/src/views/CostsView.tsx`.
 
 What the page shows:
 
 - **Two budget cards with progress bars** — per-call and per-session. The
-  per-call card uses the limit from the server settings and the result tokens of
-  the last non-dispatched tool call in the trace; the per-session card uses the
-  limit and the usage of the latest session in the trace (`usedTokens`,
-  `usedPct`, `state`). The bar fill is the used share of the limit, and a
-  vertical marker on the bar (plus the line under it) marks the warning
-  threshold, 80% by default from `warningPct`. The state word is "w normie"
-  below the warning threshold, "ostrzeżenie" at or above it, and "zatrzymanie"
-  at the hard stop (100% by default). The per-session call count and result
-  tokens, and the session ID, appear under the usage line. A fresh session or a
-  trace with no tool calls shows "świeża sesja — brak wywołań" and an empty bar
-  with the threshold marker, never a made-up usage number.
+  per-call card uses the limit from the server settings and `lastCall` from
+  `usage_report.tokenBudget.lastCall` (through the shared `buildUsageBudget`),
+  which carries the tool, time, `inputTokens`, `outputTokens`, `totalTokens` and
+  the `measured`/`source` marker. The view no longer estimates tokens from
+  `outputChars` or reads the last call from the trace itself. When the server
+  says the number is estimated, one word "oszacowane" sits next to the number;
+  there is no page-wide warning. The per-session card uses the limit and the
+  usage of the latest session in the trace (`usedTokens`, `usedPct`, `state`).
+  The bar fill is the used share of the limit, and a vertical marker on the bar
+  (plus the line under it) marks the warning threshold, 80% by default from
+  `warningPct`. The state word is "w normie" below the warning threshold,
+  "ostrzeżenie" at or above it, and "zatrzymanie" at the hard stop (100% by
+  default). The per-session call count and result tokens, and the session ID,
+  appear under the usage line. A fresh session or a trace with no tool calls
+  shows "świeża sesja — brak wywołań" and an empty bar with the threshold
+  marker, never a made-up usage number.
 - **Most expensive tools** — `report.topTools` with calls, tokens, result cost,
   average tokens and share. The Calls, Tokens and Result cost headers are
   buttons: click a header to sort by that column, click again to reverse the
@@ -127,10 +131,12 @@ What the page shows:
   calls, full tokens, full and gateway schema tokens per task, dispatch
   overhead per call and in total, projected full and projected gateway tokens,
   and the estimated saving in tokens and percent. When no full-profile tasks
-  exist the card shows "Brak zadań full w trace — nie ma czego porównać." When
-  `gatewayMetaOverheadPerCall` is 0, the page shows "brak pomiaru dispatchu":
-  the report does not expose a field that distinguishes a measured zero from
-  no gateway sample, so the page does not present 0 as a measurement.
+  exist the card shows "Brak zadań full w trace — nie ma czego porównać." The
+  server now sends `dispatchSamples`, `dispatchMeasured` and `dispatchReason`.
+  A measured zero (`dispatchMeasured: true`, overhead 0) is shown as 0. Fewer
+  than five samples (`dispatchMeasured: false`, overhead `null`) shows "brak
+  pomiaru dispatchu" with the sample count, and missing fields show "brak
+  danych".
 - **Recommendation** — the `recommendation.message` sentence from the report,
   shown unchanged with no extra advice added. A null recommendation shows
   "Brak rekomendacji w tym okresie."
@@ -138,7 +144,27 @@ What the page shows:
 All fields from `/api/costs` and the report are parsed defensively (record,
 finite-number, string and array checks). A missing or changed field renders
 "brak danych" and cannot crash the view. The route is covered by `i18n-widths`,
-`ui-density` and the axe scans in all six languages (41 routes, 984 width views).
+`ui-density` and the axe scans in all six languages (42 routes, 1008 width views).
+
+## Console "Skille" view (skills)
+
+The console route `skills` (`?view=skills`, sidebar "Skille") shows the R10
+skill gate table. The old Skills and evaluations view now lives under
+`?view=skills-evals`. The page reads `GET /api/skills/gate` (scope
+`traces:read`), which returns the `skill_gate_report` payload unchanged inside
+`{ ok, report }`; the MCP tool gains no fields. The view is
+`console/src/views/SkillsGateView.tsx`.
+
+The table shows every skill with status, successful runs, success rate, upper
+95% confidence bound, average cost against the limit, candidate age and the
+missing conditions. Status buttons filter the table, column headers sort it,
+and the refresh button reads the report again. A link points at
+`console/docs/skills.md`. A fresh installation shows an empty state. The view
+has no promotion or demotion action: the gate decides. All fields are parsed
+defensively and missing fields show "brak danych". Tests in
+`console/tests/console-views.test.ts` boot the real console and check that
+`/api/costs` and `/api/skills/gate` return the same numbers as `usage_report`,
+`token_savings_report` and `skill_gate_report` on the same data.
 
 ## Remaining open items
 

@@ -685,7 +685,7 @@ export async function runAgentControlViewSuite(tempRoot: string): Promise<void> 
   const tabbedRoutes = Object.keys(ROUTE_TABS).sort()
   assert.deepEqual(
     tabbedRoutes,
-    ['agent-efficiency', 'automations', 'coordination-hub', 'mcp-catalog', 'skills', 'workspace'],
+    ['agent-efficiency', 'automations', 'coordination-hub', 'mcp-catalog', 'skills-evals', 'workspace'],
     'every route with a tab group is listed once',
   )
   const tabLists = ROUTE_TABS as unknown as Record<string, readonly string[]>
@@ -729,7 +729,7 @@ export async function runAgentControlViewSuite(tempRoot: string): Promise<void> 
     'optimization-journal',
     'reflections',
     'sandboxes',
-    'skills',
+    'skills-evals',
     'timeline',
     'workspace',
   ]
@@ -744,16 +744,16 @@ export async function runAgentControlViewSuite(tempRoot: string): Promise<void> 
 
   // A tab click keeps the search and a search keeps the tab: neither write
   // drops the other's parameter.
-  const tabAndSearch = withParam('?view=skills&q=diff', 'tab', 'evals')
+  const tabAndSearch = withParam('?view=skills-evals&q=diff', 'tab', 'evals')
   assert.deepEqual(
-    parseViewUrl(tabAndSearch, { views: ['skills'], tabs: [...tabLists.skills], defaultTab: 'instructions' }),
-    { view: 'skills', q: 'diff', tab: 'evals' },
+    parseViewUrl(tabAndSearch, { views: ['skills-evals'], tabs: [...tabLists['skills-evals']], defaultTab: 'instructions' }),
+    { view: 'skills-evals', q: 'diff', tab: 'evals' },
     'a tab click keeps the search',
   )
   assert.equal(withParam('', 'q', '   '), '', 'a blank search removes the parameter')
   assert.equal(
-    composeViewUrl('', { view: 'skills', q: '  ', tab: 'evals' }, { views: ['skills'], tabs: [...tabLists.skills], defaultTab: 'instructions' }),
-    '?view=skills&tab=evals',
+    composeViewUrl('', { view: 'skills-evals', q: '  ', tab: 'evals' }, { views: ['skills-evals'], tabs: [...tabLists['skills-evals']], defaultTab: 'instructions' }),
+    '?view=skills-evals&tab=evals',
     'an empty search leaves the tab alone',
   )
 

@@ -50,7 +50,7 @@
   "nav.git": "Git і репозиторій",
   "nav.database": "База даних SQLite",
   "nav.automations": "Автоматизації та CDP",
-  "nav.skills": "Навички й оцінювання",
+  "nav.skills": "Навички",
   "nav.skill-matrix": "Матриця навичок команди",
   "nav.training": "Тренувальні сесії",
   "nav.heatmap": "Теплова карта (D3)",
