@@ -5,8 +5,14 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 import { MCP_PROFILE_IDS, sanitizeSessionId, TOOL_GROUPS, type McpProfileId } from '../tools/env.js'
 
+/**
+ * Scopes that apply to the MCP endpoint and its discovery metadata.
+ * The list is defined once here and spread into SCOPES below, so token
+ * validation, enforcement and /.well-known metadata read the same registry.
+ */
+export const MCP_SCOPES = ['mcp:call', 'mcp:write', 'admin'] as const
+
 export const SCOPES = [
-  'admin',
   'memory:read',
   'memory:write',
   'traces:read',
@@ -16,7 +22,7 @@ export const SCOPES = [
   'agents:read',
   'agents:write',
   'agents:command',
-  'mcp:call',
+  ...MCP_SCOPES,
 ] as const
 
 export type Scope = (typeof SCOPES)[number]

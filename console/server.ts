@@ -22,7 +22,9 @@ import {
   MCP_REGISTRY_NAME,
   MCP_SERVER_NAME,
   MCP_TRANSPORT,
-  NO_OAUTH_DETAIL,
+  oauthAuthorizationServerUnsupported,
+  protectedResourceMetadata,
+  protectedResourceMetadataUrl,
   readProductVersion,
 } from './src/server/well-known.js'
 import { demoMode, hasSeedRows, stripSeedEntries } from './agent-env-mcp-server/src/lib/demo.js'
@@ -372,7 +374,7 @@ export async function createMcpAioApp(
   }
 
   function hasStandingWriteGrant(caller: AuthenticatedCaller): boolean {
-    if (hasScope(caller, 'admin')) return true
+    if (hasScope(caller, WRITE_SCOPE)) return true
     return caller.scopes.some((scope) => STANDING_WRITE_SCOPES.has(scope))
   }
 
@@ -705,9 +707,23 @@ export async function createMcpAioApp(
     res.setHeader('Cache-Control', 'public, max-age=300')
     res.status(status).json(body)
   }
-  const noOAuth = { error: 'not_found', detail: NO_OAUTH_DETAIL }
-  app.get('/.well-known/oauth-protected-resource', (_req, res) => sendWellKnown(res, 404, noOAuth))
-  app.get('/.well-known/oauth-authorization-server', (_req, res) => sendWellKnown(res, 404, noOAuth))
+  const requestBaseUrl = (req: Request): string => {
+    const configured = process.env.APP_URL?.trim()
+    if (configured) return configured.replace(/\/+$/, '')
+    const forwardedProto = req.headers['x-forwarded-proto']
+    const proto =
+      (typeof forwardedProto === 'string' ? forwardedProto.split(',')[0]?.trim() : undefined) || req.protocol || 'http'
+    const forwardedHost = req.headers['x-forwarded-host']
+    const host =
+      (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host || 'localhost:3000'
+    return `${proto}://${host}`
+  }
+  app.get('/.well-known/oauth-protected-resource', (req, res) =>
+    sendWellKnown(res, 200, protectedResourceMetadata(requestBaseUrl(req))),
+  )
+  app.get('/.well-known/oauth-authorization-server', (req, res) =>
+    sendWellKnown(res, 404, oauthAuthorizationServerUnsupported(requestBaseUrl(req))),
+  )
   app.get('/.well-known/mcp-server', (_req, res) =>
     sendWellKnown(res, 200, {
       name: MCP_SERVER_NAME,
@@ -728,6 +744,10 @@ export async function createMcpAioApp(
     try {
       const caller = await extractCaller(req)
       if (!caller) {
+        res.setHeader(
+          'WWW-Authenticate',
+          `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
+        )
         res.status(401).json({ ok: false, error: 'Provide Authorization: Bearer <aenv_token>.' })
         return
       }
@@ -849,6 +869,10 @@ export async function createMcpAioApp(
     try {
       const caller = await extractCaller(req)
       if (!caller) {
+        res.setHeader(
+          'WWW-Authenticate',
+          `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
+        )
         res.status(401).json({
           jsonrpc: '2.0',
           error: { code: -32001, message: 'Unauthorized: Provide Authorization: Bearer <aenv_token>' },

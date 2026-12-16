@@ -12,6 +12,31 @@ the median score (`aggregationMethod: "median"`), not on the best run. The
 thresholds stay at Performance 0.95, Accessibility 1.0, Best practices 1.0 and
 SEO 1.0, with the same URLs and desktop preset.
 
+## 0.1.68 - 2026-12-16
+
+### OAuth discovery metadata and resource_metadata challenge
+
+The console now describes its authentication truthfully for MCP clients.
+`/.well-known/oauth-protected-resource` returns RFC 9728 metadata for the real
+`/mcp` resource: `resource`, `resource_name`, `bearer_methods_supported:
+["header"]`, `scopes_supported` from the single scope registry
+(`mcp:call`, `mcp:write`, `admin`), `authorization_servers: []`,
+`oauth_supported: false` and `authentication: "operator-issued-bearer"` with a
+pointer to `POST /api/tokens`. There is no OAuth authorization server yet, so
+`/.well-known/oauth-authorization-server` answers `404` with
+`error: "oauth_not_supported"`, a clear operator-Bearer explanation and the
+protected-resource metadata URL; it does not advertise endpoints or PKCE
+methods that do not exist. A `401` on `/mcp` (and `/api/mcp/elevate`) now sends
+`WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource"`,
+using `APP_URL` or the forwarded host/proto. `mcp:write` is now part of the
+token scope registry, and a token with `mcp:call` plus `mcp:write` gets the same
+write access as an elevated or standing-write token; `mcp:call` alone stays
+read-only on the minimal entry profiles and `admin` grants all scopes.
+`console/tests/oauth-discovery.test.ts` covers the metadata fields, the no-AS
+answer, the `401` header, forwarded public URLs, scope-registry agreement and
+the `mcp:write` access check. Host guide and runbook documentation plus the
+security proof are updated; locale files and UI views are untouched.
+
 ## 0.1.67 - 2026-12-15
 
 ### Console "Ocena" view reads the agent UX evaluation

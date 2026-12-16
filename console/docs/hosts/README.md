@@ -23,6 +23,33 @@ header).
 | VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; input variable or `${AENV_TOKEN}`. |
 | Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; `url` is SSE. Use alias `mcp-aio` (no underscore). |
 
+## Authentication: operator Bearer token and OAuth discovery
+
+Two connection modes exist today. Both use the same scoped token records, so a
+token with the same scopes gives the same access no matter how it is sent.
+
+1. **Token variant (works now):** create a token in the console (or with
+   `POST /api/tokens`) and send it as `Authorization: Bearer <aenv_token>`.
+   Every client needs the `mcp:call` scope. On the `gateway` and `minimal`
+   profiles a token with only `mcp:call` starts read-only; add the `mcp:write`
+   scope (or call `POST /api/mcp/elevate`) to allow write tools. A token with
+   the `admin` scope has every right. The `Authorization` request-header option
+   in the host configuration is the simplest path.
+2. **OAuth variant (not available yet):** the server has no OAuth authorization
+   server, so a client that can only run an OAuth browser flow cannot finish a
+   connection. The metadata states this honestly:
+   `/.well-known/oauth-protected-resource` returns `200` with the real `/mcp`
+   resource, `bearer_methods_supported: ["header"]`, `scopes_supported`
+   (`mcp:call`, `mcp:write`, `admin`), `authorization_servers: []`,
+   `oauth_supported: false` and `authentication: "operator-issued-bearer"`.
+   `/.well-known/oauth-authorization-server` returns `404` with
+   `error: "oauth_not_supported"` and the operator-Bearer explanation. A `401`
+   on `/mcp` includes `WWW-Authenticate: Bearer
+   resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource"`.
+   For an OAuth-only host, put an OAuth 2.1 gateway in front of `/mcp` that maps
+   the issued token to a scoped `aenv_...` token, or use a host that accepts a
+   fixed `Authorization` header.
+
 ## Check the connection
 
 After you save the config, the host should show `mcp-aio` with three tools. From a

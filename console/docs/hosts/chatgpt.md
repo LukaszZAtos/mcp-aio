@@ -23,9 +23,13 @@ Checked against the OpenAI documentation on 15 December 2026:
 ## Current state of MCP-AIO auth
 
 `/mcp` requires `Authorization: Bearer aenv_...` with the `mcp:call` scope.
-The console answers `/.well-known/oauth-protected-resource` and
-`/.well-known/oauth-authorization-server` with **404** on purpose (the server
-has no OAuth authorization server). Therefore, as of today:
+The console answers `/.well-known/oauth-protected-resource` with RFC 9728 JSON
+that names the real `/mcp` resource, the scopes and
+`oauth_supported: false` / `authentication: "operator-issued-bearer"`; it has
+`authorization_servers: []` because there is no OAuth authorization server.
+`/.well-known/oauth-authorization-server` answers **404** with
+`error: "oauth_not_supported"`. A `401` on `/mcp` sends the
+`resource_metadata` URL. Therefore, as of today:
 
 - **No authentication** cannot work against the protected endpoint: every
   request is refused with 401.

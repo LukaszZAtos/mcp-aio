@@ -27,9 +27,13 @@ Checked against the Anthropic documentation on 15 December 2026:
 ## Current state of MCP-AIO auth
 
 `/mcp` requires `Authorization: Bearer aenv_...` with the `mcp:call` scope.
-The console answers the OAuth discovery endpoints with **404** by design, so
-the OAuth options (CIMD, DCR, your own client) have no authorization server to
-talk to. Use the fixed bearer token instead:
+The console publishes truthful protected-resource metadata at
+`/.well-known/oauth-protected-resource` (`oauth_supported: false`,
+`authentication: "operator-issued-bearer"`, `authorization_servers: []`) and
+answers `/.well-known/oauth-authorization-server` with **404**
+`oauth_not_supported`. The OAuth options (CIMD, DCR, your own client) have no
+authorization server to talk to, so use the fixed bearer token (add
+`mcp:write` for write tools on the gateway/minimal profiles):
 
 1. In the console open **Access & Secrets** and create a token with the
    `mcp:call` scope (plus any scopes the tools you plan to call need). Copy the

@@ -2641,8 +2641,8 @@ Trasy siedzą w `console/server.ts` przed `app.all('/mcp', ...)`:
 
 | Ścieżka | Kod | Treść |
 | --- | --- | --- |
-| `/.well-known/oauth-protected-resource` | 404 | `{"error":"not_found","detail":"This server does not use OAuth. Send Authorization: Bearer <token>."}` |
-| `/.well-known/oauth-authorization-server` | 404 | to samo |
+| `/.well-known/oauth-protected-resource` | 200 | `resource` (`<base>/mcp`), `resource_name`, `bearer_methods_supported` (`["header"]`), `scopes_supported` (`mcp:call`, `mcp:write`, `admin`), `authorization_servers` (`[]`), `oauth_supported` (`false`), `authentication` (`operator-issued-bearer`), `token_source` |
+| `/.well-known/oauth-authorization-server` | 404 | `error` (`oauth_not_supported`), `detail` (brak serwera OAuth, użyj tokenu Bearer wydanego przez operatora), `resource_metadata`, `scopes_supported` |
 | `/.well-known/mcp-server` | 200 | `name`, `version`, `transport`, `endpoint`, `auth` |
 | `/.well-known/mcp-registry-auth` | 200 | `serverName`, `version` |
 | inne `/.well-known/*` | 404 | `{"error":"not_found"}` |
@@ -2653,10 +2653,18 @@ logu błędów. Nazwa i wersja pochodzą z `src/facts.ts` przez
 `console/src/server/well-known.ts`; `console/package.json` jest tylko zapasem,
 gdy konsola działa poza repozytorium.
 
+### Połączenie klienta: token a OAuth
+
+Serwer nie ma jeszcze serwera autoryzacji OAuth, więc metadane nie udają pełnego przepływu OAuth. `/.well-known/oauth-protected-resource` mówi wprost: `oauth_supported: false`, `authentication: "operator-issued-bearer"`, `authorization_servers: []`, a `scopes_supported` pochodzi z jednego rejestru `MCP_SCOPES` w `console/agent-env-mcp-server/src/store/tokens.ts` (rozszerzonego do `SCOPES`, więc walidacja tokenów, egzekwowanie i metadane czytają tę samą listę). `/.well-known/oauth-authorization-server` zwraca 404 `oauth_not_supported`, bez wymyślonych `authorization_endpoint`, `token_endpoint` ani `code_challenge_methods_supported`.
+
+- **Wariant z tokenem:** utwórz token w konsoli (`POST /api/tokens`) i wyślij `Authorization: Bearer aenv_...`. Token z `mcp:call` daje dostęp do `/mcp`; na profilach `gateway`/`minimal` sam `mcp:call` jest tylko do odczytu, a `mcp:call` + `mcp:write` pozwala na zapis bez podnoszenia zakresu. `admin` daje wszystkie uprawnienia. Token z tymi samymi zakresami ma ten sam dostęp niezależnie od tego, czy przyszedł z OAuth, czy jako `aenv_`.
+- **Wariant z OAuth:** nie jest jeszcze obsługiwany; klient, który umie tylko OAuth, potrzebuje zewnętrznego gatewaya OAuth 2.1 przed `/mcp`, który zamieni token z gatewaya na token `aenv_...` z tymi samymi zakresami, albo hosta z opcją stałego nagłówka `Authorization`.
+- **401 na `/mcp`:** odpowiedź ma nagłówek `WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource"` (ten sam nagłówek jest na `/api/mcp/elevate`). Bazę wyznacza `APP_URL`, a bez niego `X-Forwarded-Proto`/`X-Forwarded-Host` albo host żądania, więc klient w publicznym wdrożeniu dostaje `https://mcp.zielu.uk/...`.
+- **Zakresy w kodzie:** `MCP_SCOPES` to `mcp:call`, `mcp:write`, `admin`; `SCOPES` zawiera je przez `...MCP_SCOPES`. `mcp:write` jest też stałym uprawnieniem zapisu (nie wymaga `POST /api/mcp/elevate`), a test `console/tests/oauth-discovery.test.ts` sprawdza metadane, 401, nagłówki proxy, rejestr zakresów i dostęp tokenu z `mcp:write`.
+
 `wrangler.jsonc` ma teraz `"assets": { "directory": "./dist/client" }`. Build z
 pluginem Cloudflare zapisuje ten sam folder w `dist/retro_terminal/wrangler.json`
-jako `../client`, więc konfiguracja i build są zgodne. Dowód z lokalnego serwera:
-`docs/proof-p9/well-known.md` (bez deployu, bo nie ma sekretów Cloudflare).
+jako `../client`, więc konfiguracja i build są zgodne.
 
 ### Bramki tej wersji
 
