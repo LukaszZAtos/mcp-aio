@@ -3,7 +3,7 @@ import { cx } from '../../lib/cx'
 import { DIAGRAM_FONT, useDraw } from '../diagrams/useDraw'
 
 /*
-  First-result accuracy on the four fresh measurement sets. The desktop chart
+  First-result accuracy on the six fresh measurement sets. The desktop chart
   is an SVG column chart; on narrow screens the same sets stack vertically as
   rows with full-width bars. Values come from src/accuracy-data.ts. Bars grow
   once when the chart reaches the viewport and sit still under
@@ -25,6 +25,7 @@ const TONE = [
   { bar: 'var(--color-brand)', text: 'var(--color-brand-text)' },
   { bar: 'var(--color-proof)', text: 'var(--color-proof)' },
   { bar: 'var(--color-soft)', text: 'var(--color-fg)' },
+  { bar: 'var(--color-muted)', text: 'var(--color-muted)' },
 ] as const
 
 export function AccuracyChart({
