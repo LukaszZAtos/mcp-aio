@@ -1,0 +1,22 @@
+{
+ "learning.server.badge": "Données du serveur",
+ "learning.transitions.title": "Suggestion du prochain outil",
+ "learning.transitions.help": "Paires précédent → suivant et statistiques de suggestion depuis GET /api/usage-learning. Ce sont les données de ce serveur, pas une simulation.",
+ "learning.transitions.pairsTitle": "Paires de transition les plus fréquentes",
+ "learning.transitions.pairsHelp": "Outil précédent → outil suivant dans une tâche ; nombre d’observations.",
+ "learning.transitions.observations": "{count} occurrences",
+ "learning.transitions.pairsShown": "{shown} sur {total} affichés",
+ "learning.transitions.hintTitle": "Efficacité des suggestions",
+ "learning.transitions.hintHelp": "La suggestion _meta.next_likely propose l’outil suivant après un appel réussi. Les chiffres viennent de ce serveur.",
+ "learning.transitions.shown": "Affichées",
+ "learning.transitions.followed": "Suivies",
+ "learning.transitions.missed": "Manquées",
+ "learning.transitions.expired": "Expirées",
+ "learning.transitions.followedRate": "Efficacité",
+ "learning.transitions.stepsSaved": "Étapes économisées",
+ "learning.transitions.stepsSavedHelp": "Limite supérieure : chaque suggestion suivie remplace une étape erronée.",
+ "learning.transitions.emptyTitle": "Pas encore de données de transition",
+ "learning.transitions.emptyHelp": "Le serveur n’a pas encore de paires précédent → suivant ou utilise une ancienne API sans section transitions. Appelez plusieurs outils à la suite dans une tâche pour enregistrer les premières transitions.",
+ "learning.transitions.disabled": "L’apprentissage est désactivé (AGENT_ENV_USAGE_LEARNING=0), donc le serveur n’enregistre ni paires de transition ni suggestions.",
+ "learning.transitions.hintsOff": "Les suggestions sont désactivées (AGENT_ENV_USAGE_HINTS=0) ; les paires de transition sont toujours comptées."
+}

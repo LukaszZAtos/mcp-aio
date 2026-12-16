@@ -66,6 +66,131 @@ function LiveSwitch({ summary }: { summary: UsageLearningLiveSummary }) {
   )
 }
 
+function ServerBadge() {
+  return (
+    <span className="border border-line bg-raised px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide text-ink">
+      {__t('learning.server.badge')}
+    </span>
+  )
+}
+
+function TransitionsSection({ summary }: { summary: UsageLearningLiveSummary }) {
+  const transitions = summary.transitions
+  const hasPairs = Boolean(transitions && transitions.pairs.length > 0)
+  return (
+    <section className="border border-line bg-surface p-4" aria-labelledby="learning-transitions-heading">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id="learning-transitions-heading" className="min-w-0 text-sm font-semibold text-ink">
+          {__t('learning.transitions.title')}
+        </h3>
+        <ServerBadge />
+      </div>
+      <p className="mt-1 text-xs text-muted-ink">{__t('learning.transitions.help')}</p>
+
+      {!summary.enabled ? (
+        <div className="mt-3 border border-line bg-raised p-3">
+          <p className="text-xs text-ink">{__t('learning.transitions.disabled')}</p>
+        </div>
+      ) : !hasPairs || !transitions ? (
+        <div className="mt-3 border border-line bg-raised p-3">
+          <h4 className="text-sm font-semibold text-ink">{__t('learning.transitions.emptyTitle')}</h4>
+          <p className="mt-1 text-xs text-ink">{__t('learning.transitions.emptyHelp')}</p>
+        </div>
+      ) : (
+        <div className="mt-3 space-y-4">
+          {!transitions.hint.enabled && (
+            <p className="text-xs text-muted-ink">{__t('learning.transitions.hintsOff')}</p>
+          )}
+
+          <div>
+            <h4 className="text-sm font-semibold text-ink">{__t('learning.transitions.hintTitle')}</h4>
+            <p className="mt-1 text-xs text-muted-ink">{__t('learning.transitions.hintHelp')}</p>
+            <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="min-w-0 border border-line bg-raised p-2.5">
+                <dt className="text-[11px] text-muted-ink">{__t('learning.transitions.shown')}</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                  {formatNumber(transitions.hint.shown)}
+                </dd>
+              </div>
+              <div className="min-w-0 border border-line bg-raised p-2.5">
+                <dt className="text-[11px] text-muted-ink">{__t('learning.transitions.followed')}</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                  {formatNumber(transitions.hint.followed)}
+                </dd>
+              </div>
+              <div className="min-w-0 border border-line bg-raised p-2.5">
+                <dt className="text-[11px] text-muted-ink">{__t('learning.transitions.missed')}</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                  {formatNumber(transitions.hint.missed)}
+                </dd>
+              </div>
+              <div className="min-w-0 border border-line bg-raised p-2.5">
+                <dt className="text-[11px] text-muted-ink">{__t('learning.transitions.expired')}</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                  {formatNumber(transitions.hint.expired)}
+                </dd>
+              </div>
+              <div className="min-w-0 border border-line bg-raised p-2.5">
+                <dt className="text-[11px] text-muted-ink">{__t('learning.transitions.followedRate')}</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                  {formatPercent(transitions.hint.followedRate, 1)}
+                </dd>
+              </div>
+              <div className="min-w-0 border border-line bg-raised p-2.5">
+                <dt className="text-[11px] text-muted-ink">{__t('learning.transitions.stepsSaved')}</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                  {formatNumber(transitions.hint.estimatedStepsSaved)}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-1 text-[11px] text-muted-ink">{__t('learning.transitions.stepsSavedHelp')}</p>
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-sm font-semibold text-ink">{__t('learning.transitions.pairsTitle')}</h4>
+              {transitions.totalPairs > transitions.pairs.length && (
+                <p className="font-mono text-[11px] text-muted-ink">
+                  {__t('learning.transitions.pairsShown', {
+                    shown: formatNumber(transitions.pairs.length),
+                    total: formatNumber(transitions.totalPairs),
+                  })}
+                </p>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-muted-ink">{__t('learning.transitions.pairsHelp')}</p>
+            <ul className="mt-2 space-y-2">
+              {transitions.pairs.map((pair, index) => (
+                <li
+                  key={`${pair.from}-${pair.to}-${index}`}
+                  className="min-w-0 border border-line bg-raised p-2.5"
+                >
+                  <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className="min-w-0 break-all font-mono text-xs font-semibold text-ink">
+                        {pair.from}
+                      </span>
+                      <span className="text-muted-ink" aria-hidden="true">
+                        →
+                      </span>
+                      <span className="min-w-0 break-all font-mono text-xs font-semibold text-ink">
+                        {pair.to}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-ink">
+                      {__t('learning.transitions.observations', { count: formatNumber(pair.count) })}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 function LiveData({ summary }: { summary: UsageLearningLiveSummary }) {
   const showNeverUsed = summary.neverUsedCount > summary.neverUsedSample.length
   return (
@@ -367,9 +492,12 @@ export function LearningView({ refreshSignal = 0 }: { refreshSignal?: number }) 
       <section className="border border-line bg-surface p-4" aria-labelledby="learning-live-heading">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 id="learning-live-heading" className="text-sm font-semibold text-ink">
-              {__t('learning.live.title')}
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="learning-live-heading" className="text-sm font-semibold text-ink">
+                {__t('learning.live.title')}
+              </h3>
+              <ServerBadge />
+            </div>
             <p className="mt-1 text-xs text-muted-ink">{__t('learning.live.help')}</p>
           </div>
           <button
@@ -406,6 +534,7 @@ export function LearningView({ refreshSignal = 0 }: { refreshSignal?: number }) 
             <p className="font-mono text-[11px] text-muted-ink">
               {__t('learning.live.updated', { when: formatTimestamp(summary.generatedAt) })}
             </p>
+            <TransitionsSection summary={summary} />
             {summary.isEmpty ? (
               <div className="border border-line bg-raised p-4">
                 <h4 className="text-sm font-semibold text-ink">{__t('learning.empty.title')}</h4>

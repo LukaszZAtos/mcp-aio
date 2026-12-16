@@ -1,0 +1,22 @@
+{
+ "learning.server.badge": "Datos del servidor",
+ "learning.transitions.title": "Sugerencia de la siguiente herramienta",
+ "learning.transitions.help": "Pares anterior → siguiente y estadísticas de sugerencias de GET /api/usage-learning. Son datos de este servidor, no una simulación.",
+ "learning.transitions.pairsTitle": "Pares de transición más frecuentes",
+ "learning.transitions.pairsHelp": "Herramienta anterior → siguiente herramienta en una tarea; número de observaciones.",
+ "learning.transitions.observations": "{count} observaciones",
+ "learning.transitions.pairsShown": "Mostrados {shown} de {total}",
+ "learning.transitions.hintTitle": "Eficacia de las sugerencias",
+ "learning.transitions.hintHelp": "La sugerencia _meta.next_likely propone la siguiente herramienta tras una llamada correcta. Los números vienen de este servidor.",
+ "learning.transitions.shown": "Mostradas",
+ "learning.transitions.followed": "Seguidas",
+ "learning.transitions.missed": "Perdidas",
+ "learning.transitions.expired": "Caducadas",
+ "learning.transitions.followedRate": "Eficacia",
+ "learning.transitions.stepsSaved": "Pasos ahorrados",
+ "learning.transitions.stepsSavedHelp": "Límite superior: cada sugerencia seguida sustituye un paso incorrecto.",
+ "learning.transitions.emptyTitle": "Aún no hay datos de transiciones",
+ "learning.transitions.emptyHelp": "El servidor aún no tiene pares anterior → siguiente o usa una API antigua sin la sección transitions. Llama a varias herramientas en secuencia en una tarea para guardar las primeras transiciones.",
+ "learning.transitions.disabled": "El aprendizaje está desactivado (AGENT_ENV_USAGE_LEARNING=0), así que el servidor no guarda pares de transición ni sugerencias.",
+ "learning.transitions.hintsOff": "Las sugerencias están desactivadas (AGENT_ENV_USAGE_HINTS=0); los pares de transición se siguen contando."
+}

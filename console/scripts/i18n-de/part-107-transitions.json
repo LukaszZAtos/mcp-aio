@@ -1,0 +1,22 @@
+{
+ "learning.server.badge": "Serverdaten",
+ "learning.transitions.title": "Hinweis auf das nächste Werkzeug",
+ "learning.transitions.help": "Paare vorher → nachher und Hinweisstatistik aus GET /api/usage-learning. Das sind Daten dieses Servers, keine Simulation.",
+ "learning.transitions.pairsTitle": "Häufigste Übergangspaare",
+ "learning.transitions.pairsHelp": "Vorheriges Werkzeug → nächstes Werkzeug in einer Aufgabe; Anzahl der Beobachtungen.",
+ "learning.transitions.observations": "{count} Beobachtungen",
+ "learning.transitions.pairsShown": "{shown} von {total} angezeigt",
+ "learning.transitions.hintTitle": "Wirksamkeit der Hinweise",
+ "learning.transitions.hintHelp": "Der Hinweis _meta.next_likely schlägt nach einem erfolgreichen Aufruf das nächste Werkzeug vor. Die Zahlen stammen von diesem Server.",
+ "learning.transitions.shown": "Angezeigt",
+ "learning.transitions.followed": "Befolgt",
+ "learning.transitions.missed": "Verpasst",
+ "learning.transitions.expired": "Abgelaufen",
+ "learning.transitions.followedRate": "Wirksamkeit",
+ "learning.transitions.stepsSaved": "Gesparte Schritte",
+ "learning.transitions.stepsSavedHelp": "Obergrenze: jeder befolgte Hinweis ersetzt einen falschen Schritt.",
+ "learning.transitions.emptyTitle": "Noch keine Übergangsdaten",
+ "learning.transitions.emptyHelp": "Der Server hat noch keine Paare vorher → nachher oder nutzt eine ältere API ohne transitions-Abschnitt. Rufe mehrere Werkzeuge nacheinander in einer Aufgabe auf, um die ersten Übergänge zu speichern.",
+ "learning.transitions.disabled": "Lernen ist aus (AGENT_ENV_USAGE_LEARNING=0), daher speichert der Server keine Übergangspaare oder Hinweise.",
+ "learning.transitions.hintsOff": "Hinweise sind aus (AGENT_ENV_USAGE_HINTS=0); Übergangspaare werden weiter gezählt."
+}

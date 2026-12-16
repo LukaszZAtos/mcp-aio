@@ -21,6 +21,34 @@ export interface UsageZeroHitQuery {
   ts: string
 }
 
+export interface UsageTransitionPair {
+  from: string
+  to: string
+  count: number
+  weight?: number
+  share?: number
+  lastSeen?: string
+}
+
+export interface UsageTransitionHint {
+  enabled?: boolean
+  minObservations?: number
+  leadRatio?: number
+  maxGapMs?: number
+  shown?: number
+  followed?: number
+  missed?: number
+  expired?: number
+  followedRate?: number
+  estimatedStepsSaved?: number
+}
+
+export interface UsageTransitions {
+  totalPairs?: number
+  pairs?: UsageTransitionPair[]
+  hint?: UsageTransitionHint
+}
+
 export interface UsageLearningApiReport {
   generatedAt: string
   enabled: boolean
@@ -54,12 +82,36 @@ export interface UsageLearningApiReport {
     weight: number
     decayHalfLifeMs: number
   }
+  /** R63: optional so an older API or a disabled store still reads cleanly. */
+  transitions?: UsageTransitions | null
 }
 
 type AlignLeftUnknown = Record<string, unknown>
 
 export interface UsageLearningApiResponse extends UsageLearningApiReport {
   ok: boolean
+}
+
+export interface UsageTransitionPairSummary {
+  from: string
+  to: string
+  count: number
+}
+
+export interface UsageTransitionHintSummary {
+  enabled: boolean
+  shown: number
+  followed: number
+  missed: number
+  expired: number
+  followedRate: number
+  estimatedStepsSaved: number
+}
+
+export interface UsageTransitionsSummary {
+  totalPairs: number
+  pairs: UsageTransitionPairSummary[]
+  hint: UsageTransitionHintSummary
 }
 
 export interface UsageLearningLiveSummary {
@@ -78,11 +130,47 @@ export interface UsageLearningLiveSummary {
   missedTop1Queries: number
   avgSearchTokens: number
   wastedTokensEstimate: number
+  transitions: UsageTransitionsSummary | null
 }
 
 const TOP_TOOLS_LIMIT = 10
 const NEVER_USED_SAMPLE_LIMIT = 12
 const ZERO_HITS_LIMIT = 10
+const TRANSITION_PAIRS_LIMIT = 20
+
+function nonNegativeNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0
+}
+
+/** Defensive read of the optional R63 `transitions` block. */
+export function readTransitions(raw: unknown): UsageTransitionsSummary | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const source = raw as Record<string, unknown>
+  const rawPairs = Array.isArray(source.pairs) ? source.pairs : []
+  const pairs: UsageTransitionPairSummary[] = []
+  for (const item of rawPairs) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const row = item as Record<string, unknown>
+    if (typeof row.from !== 'string' || !row.from || typeof row.to !== 'string' || !row.to) continue
+    pairs.push({ from: row.from, to: row.to, count: nonNegativeNumber(row.count) })
+    if (pairs.length >= TRANSITION_PAIRS_LIMIT) break
+  }
+  const rawHint =
+    source.hint && typeof source.hint === 'object' && !Array.isArray(source.hint)
+      ? (source.hint as Record<string, unknown>)
+      : {}
+  const hint: UsageTransitionHintSummary = {
+    enabled: rawHint.enabled !== false,
+    shown: nonNegativeNumber(rawHint.shown),
+    followed: nonNegativeNumber(rawHint.followed),
+    missed: nonNegativeNumber(rawHint.missed),
+    expired: nonNegativeNumber(rawHint.expired),
+    followedRate: Math.min(1, nonNegativeNumber(rawHint.followedRate)),
+    estimatedStepsSaved: nonNegativeNumber(rawHint.estimatedStepsSaved),
+  }
+  const totalPairs = Math.max(nonNegativeNumber(source.totalPairs), pairs.length)
+  return { totalPairs, pairs, hint }
+}
 
 export function isUsageLearningEmpty(report: UsageLearningApiReport): boolean {
   return (
@@ -120,5 +208,6 @@ export function summarizeLiveUsage(report: UsageLearningApiReport): UsageLearnin
     missedTop1Queries,
     avgSearchTokens,
     wastedTokensEstimate,
+    transitions: readTransitions(report.transitions),
   }
 }

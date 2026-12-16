@@ -3715,6 +3715,106 @@
     "en": "State from: {when}"
   },
   {
+    "key": "learning.server.badge",
+    "pl": "Dane z serwera",
+    "en": "Server data"
+  },
+  {
+    "key": "learning.transitions.title",
+    "pl": "Podpowiedź następnego narzędzia",
+    "en": "Next-tool hint"
+  },
+  {
+    "key": "learning.transitions.help",
+    "pl": "Pary poprzednie → następne i statystyki podpowiedzi z GET /api/usage-learning. To dane z tego serwera, nie symulacja.",
+    "en": "Previous → next pairs and hint statistics from GET /api/usage-learning. These are this server's data, not a simulation."
+  },
+  {
+    "key": "learning.transitions.pairsTitle",
+    "pl": "Najczęstsze pary przejść",
+    "en": "Most frequent transition pairs"
+  },
+  {
+    "key": "learning.transitions.pairsHelp",
+    "pl": "Poprzednie narzędzie → następne narzędzie w jednym zadaniu; liczba obserwacji.",
+    "en": "Previous tool → next tool in one task; number of observations."
+  },
+  {
+    "key": "learning.transitions.observations",
+    "pl": "{count} obserwacji",
+    "en": "{count} observations"
+  },
+  {
+    "key": "learning.transitions.pairsShown",
+    "pl": "Pokazano {shown} z {total}",
+    "en": "Showing {shown} of {total}"
+  },
+  {
+    "key": "learning.transitions.hintTitle",
+    "pl": "Skuteczność podpowiedzi",
+    "en": "Hint effectiveness"
+  },
+  {
+    "key": "learning.transitions.hintHelp",
+    "pl": "Podpowiedź _meta.next_likely pokazuje następne narzędzie po udanym wywołaniu. Liczby pochodzą z tego serwera.",
+    "en": "The _meta.next_likely hint suggests the next tool after a successful call. Numbers come from this server."
+  },
+  {
+    "key": "learning.transitions.shown",
+    "pl": "Pokazane",
+    "en": "Shown"
+  },
+  {
+    "key": "learning.transitions.followed",
+    "pl": "Wykonane",
+    "en": "Followed"
+  },
+  {
+    "key": "learning.transitions.missed",
+    "pl": "Pominięte",
+    "en": "Missed"
+  },
+  {
+    "key": "learning.transitions.expired",
+    "pl": "Wygasłe",
+    "en": "Expired"
+  },
+  {
+    "key": "learning.transitions.followedRate",
+    "pl": "Skuteczność",
+    "en": "Effectiveness"
+  },
+  {
+    "key": "learning.transitions.stepsSaved",
+    "pl": "Oszczędzone kroki",
+    "en": "Steps saved"
+  },
+  {
+    "key": "learning.transitions.stepsSavedHelp",
+    "pl": "Górna granica: każda wykonana podpowiedź zastępuje jeden błędny krok.",
+    "en": "Upper bound: each followed hint replaces one wrong step."
+  },
+  {
+    "key": "learning.transitions.emptyTitle",
+    "pl": "Brak danych o przejściach",
+    "en": "No transition data yet"
+  },
+  {
+    "key": "learning.transitions.emptyHelp",
+    "pl": "Serwer nie ma jeszcze par poprzednie → następne albo używa starszego API bez sekcji transitions. Wywołaj kilka narzędzi po kolei w jednym zadaniu, aby zapisać pierwsze przejścia.",
+    "en": "The server has no previous → next pairs yet, or uses an older API without a transitions section. Call a few tools in sequence in one task to save the first transitions."
+  },
+  {
+    "key": "learning.transitions.disabled",
+    "pl": "Nauka jest wyłączona (AGENT_ENV_USAGE_LEARNING=0), więc serwer nie zapisuje par przejść ani podpowiedzi.",
+    "en": "Learning is off (AGENT_ENV_USAGE_LEARNING=0), so the server does not save transition pairs or hints."
+  },
+  {
+    "key": "learning.transitions.hintsOff",
+    "pl": "Podpowiedzi są wyłączone (AGENT_ENV_USAGE_HINTS=0); pary przejść są nadal liczone.",
+    "en": "Hints are off (AGENT_ENV_USAGE_HINTS=0); transition pairs are still counted."
+  },
+  {
     "key": "learning.empty.title",
     "pl": "Brak zapisanych danych nauki",
     "en": "No saved usage learning data yet"

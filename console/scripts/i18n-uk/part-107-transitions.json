@@ -1,0 +1,22 @@
+{
+ "learning.server.badge": "Дані сервера",
+ "learning.transitions.title": "Підказка наступного інструменту",
+ "learning.transitions.help": "Пари попередній → наступний і статистика підказок із GET /api/usage-learning. Це дані цього сервера, не симуляція.",
+ "learning.transitions.pairsTitle": "Найчастіші пари переходів",
+ "learning.transitions.pairsHelp": "Попередній інструмент → наступний інструмент в одному завданні; кількість спостережень.",
+ "learning.transitions.observations": "{count} спостережень",
+ "learning.transitions.pairsShown": "Показано {shown} з {total}",
+ "learning.transitions.hintTitle": "Ефективність підказок",
+ "learning.transitions.hintHelp": "Підказка _meta.next_likely пропонує наступний інструмент після успішного виклику. Числа походять із цього сервера.",
+ "learning.transitions.shown": "Показано",
+ "learning.transitions.followed": "Виконано",
+ "learning.transitions.missed": "Пропущено",
+ "learning.transitions.expired": "Прострочено",
+ "learning.transitions.followedRate": "Ефективність",
+ "learning.transitions.stepsSaved": "Збережені кроки",
+ "learning.transitions.stepsSavedHelp": "Верхня межа: кожна виконана підказка замінює один хибний крок.",
+ "learning.transitions.emptyTitle": "Ще немає даних про переходи",
+ "learning.transitions.emptyHelp": "Сервер ще не має пар попередній → наступний або використовує старий API без розділу transitions. Викличте кілька інструментів послідовно в одному завданні, щоб зберегти перші переходи.",
+ "learning.transitions.disabled": "Навчання вимкнено (AGENT_ENV_USAGE_LEARNING=0), тому сервер не зберігає пари переходів і підказки.",
+ "learning.transitions.hintsOff": "Підказки вимкнено (AGENT_ENV_USAGE_HINTS=0); пари переходів усе ще рахуються."
+}

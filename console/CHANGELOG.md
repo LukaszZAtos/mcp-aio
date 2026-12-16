@@ -29,6 +29,35 @@ unchanged budget. Proof captures refreshed in place:
 `console/docs/proof/learning-pl-{1440,390}.png` and
 `console/docs/proof/learning-en-{1440,390}.png`. Version stays 0.1.72.
 
+### Usage learning route shows R63 next-tool hints (R70)
+
+The `?view=learning` route now renders the R63 `transitions` block from live
+`GET /api/usage-learning`: a **Next-tool hint** section with the most frequent
+`previous → next` pairs (tool names, observation count, shown/total count) and
+hint statistics (shown, followed, missed, expired, effectiveness as a percent,
+estimated steps saved, with the upper-bound note). The report section keeps its
+**Report simulation** badge, while the live section and the transitions section
+carry a separate **Server data** badge so simulated and real numbers are not
+confused. The console type keeps `transitions` optional and reads it
+defensively: missing or null transitions become a human empty state (no error),
+an empty `pairs` list shows the same empty state, invalid pairs are skipped and
+numbers are clamped; with `AGENT_ENV_USAGE_LEARNING=0` the section shows the
+disabled state and with hints off it notes that pairs are still counted. Pair
+rows are wrapping cards, readable in dark themes and at 375 px without
+horizontal scroll. Ranking and the MCP server are unchanged; the route only
+reads the API. `tests/usage-learning-view.test.ts` covers full transitions,
+missing transitions, empty pairs, defensive values, disabled ranking and the
+rendered full, empty and disabled states. All UI text is in the six-language
+catalog (20 new keys, 7 091 -> 7 111); `i18n:gate` is green. axe reports 0
+violations on `?view=learning` in all 8 themes × 6 languages (48 scans), and
+375 px checks show 0 overflow in all 48 theme/language combinations; the full
+`Console widths` gate passed on 46 routes × 4 widths × 6 languages = 1104
+measurements with 0 overflow, 0 Polish in English and 0 layout QA findings.
+Refreshed screenshots: `docs/proof/learning-route-pl-1440.png` and
+`docs/proof/learning-route-en-1440.png` (site screenshots `learning-pl/en-1440.png`
+untouched); proof details are in `docs/proof/learning-a11y.md` and the route is
+described in `docs/usage-learning.md`. Version stays 0.1.72.
+
 ### Search probe console route (R65)
 
 Added the `?view=search` route (sidebar **Search probe**) with a plain-language

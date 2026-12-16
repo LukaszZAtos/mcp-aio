@@ -6,6 +6,12 @@ Checked on the production build with a seeded local `usage-learning.json` on
 - **axe-core 4.14.1**: 0 violations on `?view=learning` in all 8 themes
   (`phosphor`, `paper`, `graphite`, `sand`, `nord`, `contrast`, `solarized`,
   `pastel`) × 6 languages (`en`, `pl`, `de`, `es`, `fr`, `uk`) = 48 combinations.
+- **R63 next-tool hint section**: the seeded live store shows 10 pairs and hint
+  statistics (565 shown, 508 followed, 0 missed, 57 expired, 100%, 508 saved
+  steps) under the separate **Server data** badge, next to the **Report
+  simulation** badge on the report section.
+- **375 px width**: 0 px document overflow in all 8 themes × 6 languages = 48
+  checks; the transition pair cards wrap tool names and do not scroll sideways.
 - **1024 px width**: 0 px document overflow in every language; the tables use
   horizontal scroll wrappers and no view text is clipped.
 - **Ctrl/Cmd+K palette**: typing `learning` shows the route option

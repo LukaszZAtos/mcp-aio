@@ -137,6 +137,88 @@ assert.equal(populatedSummary.zeroHitQueries.length, 2)
 assert.equal(populatedSummary.neverUsedCount, 15)
 assert.equal(populatedSummary.neverUsedSample.length, 12)
 
+// --- R63 transitions: full, missing, empty pairs, defensive, ranking off ----
+const fullTransitions = {
+  totalPairs: 47,
+  pairs: [
+    {
+      from: 'orchestrator_status',
+      to: 'orchestrator_sync',
+      count: 22,
+      weight: 21.031,
+      share: 1,
+      lastSeen: '2026-12-16T17:00:00.000Z',
+    },
+    { from: 'memory_get', to: 'task_list', count: 8 },
+  ],
+  hint: {
+    enabled: true,
+    minObservations: 5,
+    leadRatio: 1.5,
+    maxGapMs: 300000,
+    shown: 565,
+    followed: 508,
+    missed: 0,
+    expired: 57,
+    followedRate: 1,
+    estimatedStepsSaved: 508,
+  },
+}
+const fullSummary = summarizeLiveUsage(liveReport({ transitions: fullTransitions }))
+assert.ok(fullSummary.transitions, 'full transitions are read')
+assert.equal(fullSummary.transitions.totalPairs, 47)
+assert.equal(fullSummary.transitions.pairs.length, 2)
+assert.equal(fullSummary.transitions.pairs[0]?.from, 'orchestrator_status')
+assert.equal(fullSummary.transitions.pairs[0]?.to, 'orchestrator_sync')
+assert.equal(fullSummary.transitions.pairs[0]?.count, 22)
+assert.equal(fullSummary.transitions.hint.enabled, true)
+assert.equal(fullSummary.transitions.hint.shown, 565)
+assert.equal(fullSummary.transitions.hint.followed, 508)
+assert.equal(fullSummary.transitions.hint.missed, 0)
+assert.equal(fullSummary.transitions.hint.expired, 57)
+assert.equal(fullSummary.transitions.hint.followedRate, 1)
+assert.equal(fullSummary.transitions.hint.estimatedStepsSaved, 508)
+
+assert.equal(emptySummary.transitions, null, 'response without transitions reads as null')
+assert.equal(summarizeLiveUsage(liveReport({ transitions: null })).transitions, null)
+
+const emptyPairsSummary = summarizeLiveUsage(
+  liveReport({
+    transitions: {
+      totalPairs: 0,
+      pairs: [],
+      hint: { enabled: true, shown: 0, followed: 0, missed: 0, expired: 0, followedRate: 0, estimatedStepsSaved: 0 },
+    },
+  }),
+)
+assert.ok(emptyPairsSummary.transitions, 'empty pairs still produce a transitions block')
+assert.equal(emptyPairsSummary.transitions.pairs.length, 0)
+assert.equal(emptyPairsSummary.transitions.totalPairs, 0)
+
+const defensiveSummary = summarizeLiveUsage(
+  liveReport({
+    transitions: {
+      totalPairs: 2,
+      pairs: [
+        { from: 'a', to: 'b', count: 3 },
+        { from: '', to: 'x', count: 1 },
+        { from: 'c', to: 'd', count: -5 },
+      ],
+      hint: { shown: -1, followed: 2, missed: 1, expired: 0, followedRate: 2, estimatedStepsSaved: 2 },
+    },
+  }),
+)
+assert.ok(defensiveSummary.transitions)
+assert.equal(defensiveSummary.transitions.pairs.length, 2, 'invalid pairs are skipped')
+assert.equal(defensiveSummary.transitions.pairs[1]?.count, 0, 'negative counts clamp to zero')
+assert.equal(defensiveSummary.transitions.hint.shown, 0)
+assert.equal(defensiveSummary.transitions.hint.followedRate, 1, 'rate clamps to 100%')
+
+const rankingOffSummary = summarizeLiveUsage(liveReport({ rankingEnabled: false, transitions: fullTransitions }))
+assert.equal(rankingOffSummary.rankingEnabled, false)
+assert.equal(rankingOffSummary.enabled, true)
+assert.equal(rankingOffSummary.transitions?.pairs.length, 2, 'ranking off keeps transitions visible')
+
 // --- route registration -----------------------------------------------------
 const appSource = readFileSync(join(consoleRoot, 'src', 'App.tsx'), 'utf8')
 assert.ok(appSource.includes("id: 'learning'"), 'sidebar has the learning route')
@@ -193,10 +275,11 @@ win.matchMedia = ((query: string) => ({
 })) as unknown as typeof win.matchMedia
 
 const fetchCalls: string[] = []
+let currentReport: UsageLearningApiReport = emptyReport
 const originalFetch = globalThis.fetch
 globalThis.fetch = (async (input: string | URL | Request) => {
   fetchCalls.push(String(input))
-  const body: UsageLearningApiResponse = { ok: true, ...emptyReport }
+  const body: UsageLearningApiResponse = { ok: true, ...currentReport }
   return {
     ok: true,
     status: 200,
@@ -210,21 +293,86 @@ try {
   saveLang('en')
   applyLang('en')
   const { LearningView } = await import('../src/views/LearningView')
-  const root = createRoot(win.document.getElementById('root') as HTMLElement)
-  await act(async () => {
-    root.render(createElement(LearningView, { refreshSignal: 0 }))
-  })
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 30))
-  })
+  const mount = async (report: UsageLearningApiReport) => {
+    currentReport = report
+    const root = createRoot(win.document.getElementById('root') as HTMLElement)
+    await act(async () => {
+      root.render(createElement(LearningView, { refreshSignal: 0 }))
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    return root
+  }
+
+  let root = await mount(emptyReport)
   const text = win.document.body.textContent ?? ''
   assert.ok(fetchCalls.some((url) => url.includes('/api/usage-learning')), 'view reads GET /api/usage-learning')
   assert.ok(text.includes('No saved usage learning data yet'), 'empty state title is visible')
   assert.ok(text.includes('usage-learning.json'), 'empty state explains where the state lives')
   assert.ok(text.includes('npx tsx scripts/usage-learning-sim.mts'), 'empty state gives the simulation command')
   assert.ok(text.includes('Learning on'), 'read-only switch shows the server state')
+  assert.ok(text.includes('No transition data yet'), 'missing transitions show the human empty state')
+  assert.ok(text.includes('Server data'), 'live section carries the server-data badge')
   assert.equal(win.document.querySelector('[role="switch"]')?.getAttribute('aria-checked'), 'true')
   assert.equal(win.document.querySelector('[role="alert"]'), null, 'empty state is not an error')
+  await act(async () => {
+    root.unmount()
+  })
+
+  root = await mount(liveReport({ transitions: fullTransitions }))
+  const fullText = win.document.body.textContent ?? ''
+  assert.ok(fullText.includes('Next-tool hint'), 'transitions section title is visible')
+  assert.ok(fullText.includes('Server data'), 'transitions section carries the server-data badge')
+  assert.ok(fullText.includes('Report simulation'), 'simulation badge stays separate')
+  assert.ok(fullText.includes('orchestrator_status'), 'previous tool name is visible')
+  assert.ok(fullText.includes('orchestrator_sync'), 'next tool name is visible')
+  assert.ok(fullText.includes('22 observations'), 'pair observation count is visible')
+  assert.ok(fullText.includes('Showing 2 of 47'), 'total pair count is visible')
+  assert.ok(fullText.includes('565'), 'shown hint count is visible')
+  assert.ok(fullText.includes('508'), 'followed hint count is visible')
+  assert.ok(fullText.includes('100%'), 'effectiveness is formatted as a percent')
+  assert.ok(fullText.includes('Steps saved'), 'steps saved label is visible')
+  assert.equal(win.document.querySelector('[role="alert"]'), null, 'full transitions render without an error')
+  await act(async () => {
+    root.unmount()
+  })
+
+  root = await mount(
+    liveReport({
+      transitions: {
+        totalPairs: 0,
+        pairs: [],
+        hint: { enabled: true, shown: 0, followed: 0, missed: 0, expired: 0, followedRate: 0, estimatedStepsSaved: 0 },
+      },
+    }),
+  )
+  const emptyPairsText = win.document.body.textContent ?? ''
+  assert.ok(emptyPairsText.includes('No transition data yet'), 'empty pairs show the human empty state')
+  assert.ok(emptyPairsText.includes('No saved usage learning data yet'), 'rest of the view keeps its empty state')
+  assert.equal(win.document.querySelector('[role="alert"]'), null, 'empty pairs are not an error')
+  await act(async () => {
+    root.unmount()
+  })
+
+  root = await mount(liveReport({ enabled: false, rankingEnabled: false, transitions: fullTransitions }))
+  const disabledText = win.document.body.textContent ?? ''
+  assert.ok(disabledText.includes('Learning off'), 'disabled switch is visible')
+  assert.ok(disabledText.includes('Ranking boost and auto-pinning: off'), 'disabled ranking is visible')
+  assert.ok(
+    disabledText.includes('Learning is off (AGENT_ENV_USAGE_LEARNING=0), so the server does not save transition pairs or hints.'),
+    'transitions section shows the disabled state',
+  )
+  assert.equal(win.document.querySelector('[role="switch"]')?.getAttribute('aria-checked'), 'false')
+  await act(async () => {
+    root.unmount()
+  })
+
+  root = await mount(liveReport({ rankingEnabled: false, transitions: fullTransitions }))
+  const rankingOffText = win.document.body.textContent ?? ''
+  assert.ok(rankingOffText.includes('Ranking boost and auto-pinning: off'), 'ranking off is visible')
+  assert.ok(rankingOffText.includes('Next-tool hint'), 'transitions stay visible with ranking off')
+  assert.ok(rankingOffText.includes('orchestrator_status'), 'pairs stay visible with ranking off')
   await act(async () => {
     root.unmount()
   })
@@ -232,4 +380,4 @@ try {
   globalThis.fetch = originalFetch
 }
 
-console.log('usage-learning-view: report matches usage-learning.json, empty state and route checks OK')
+console.log('usage-learning-view: report, transitions, empty/disabled states and route checks OK')
