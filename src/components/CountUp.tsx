@@ -46,9 +46,16 @@ export function CountUp({ value, suffix = '', className, duration = 800 }: { val
   )
 }
 
-/** Keeps a written number such as "98%" or "1,536" and counts its digits. */
+/** Keeps a written number such as "98%", "1,536" or "1\u00A0153" and counts its digits. */
 export function StatText({ text, className }: { text: string; className?: string }) {
-  const m = text.match(/^([\d,]+)(.*)$/)
-  if (!m) return <span className={className}>{text}</span>
-  return <CountUp value={Number(m[1].replace(/,/g, ''))} suffix={m[2]} className={className} />
+  const { lang } = useI18n()
+  const normalized = text.replace(/[\u00A0\u202F]/g, ' ')
+  const prefix =
+    lang === 'fr' || lang === 'uk'
+      ? normalized.match(/^\d+(?:(?:[ ,]\d{3})*)/)?.[0]
+      : lang === 'en'
+        ? normalized.match(/^\d+(?:,\d{3})*/)?.[0]
+        : normalized.match(/^\d+(?:\.\d{3})*/)?.[0]
+  if (!prefix) return <span className={className}>{text}</span>
+  return <CountUp value={Number(prefix.replace(/[^\d]/g, ''))} suffix={text.slice(prefix.length)} className={className} />
 }

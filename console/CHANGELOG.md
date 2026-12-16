@@ -14,6 +14,10 @@ SEO 1.0, with the same URLs and desktop preset.
 
 ## 0.1.72 - 2026-12-16
 
+### French and Ukrainian join the site, completing five languages
+
+The root site now carries full French (`src/i18n/fr.ts`) and Ukrainian (`src/i18n/uk.ts`) catalogs, each loaded as its own `fr-*.js` or `uk-*.js` chunk only when chosen. The header and footer switches list EN, DE, ES, FR, UK in order, `?lang=fr` and `?lang=uk` win over a saved choice, and `html lang`, title, description, Open Graph, 404 and error messages follow the active language. French uses `fr-FR` number, percent, currency (`6,95 $US`), date (`15 déc. 2026`) and NBSP before `%` and `:` formatting with two plural forms; Ukrainian uses `uk-UA` decimal comma, `1 153`, `6,95 дол. США`, `15 груд. 2026` and three plural forms. The budget gate measures all five languages separately under 180 kB gzip (EN 137.7, DE 168.0, ES 167.2, FR 168.2, UK 173.2 kB), the 375 px and 1440 px layout checks pass in all five, and the header adapts at 1440 px so the five-language switch fits without overflow. No version bump.
+
 ### First-run diagnostics and host config generator
 
 `npx agent-env-mcp-server doctor [url]` checks Node, `AGENT_ENV_HOME` write

@@ -55,7 +55,7 @@ export function OneServer({ className }: { className?: string }) {
           <g>
             <rect x="458" y={height / 2 - 92} width="252" height="184" rx="16" fill="var(--color-panel)" stroke="var(--color-line-strong)" strokeWidth="1.5" />
             <rect x="458" y={height / 2 - 92} width="5" height="184" rx="2.5" fill="var(--color-brand)" />
-            <text x="486" y={height / 2 - 40} fill="var(--color-fg)" fontFamily={DIAGRAM_TITLE_FONT} fontSize="34" fontWeight="500">
+            <text x="486" y={height / 2 - 40} fill="var(--color-fg)" fontFamily={DIAGRAM_TITLE_FONT} fontSize={d.server.length > 10 ? 28 : 34} fontWeight="500">
               {d.server}
             </text>
             <text

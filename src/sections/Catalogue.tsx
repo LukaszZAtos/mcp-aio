@@ -220,7 +220,7 @@ export function Catalogue() {
                     <td className="hidden py-2.5 pr-2 text-right align-middle t-mono tabular-nums text-fg sm:table-cell">{r.groups}</td>
                     <td className="py-2.5 pr-2 align-middle t-mono tabular-nums text-fg">{num(r.tokens)}</td>
                     <td className="py-2.5 text-right align-middle t-mono tabular-nums text-brand-text">
-                      {r.saved === 0 ? '—' : lang === 'en' ? `−${r.saved}%` : `−${r.saved} %`}
+                      {r.saved === 0 ? '—' : lang === 'en' ? `−${r.saved}%` : `−${formatNumber(r.saved, lang)}${lang === 'fr' || lang === 'uk' ? '\u00A0%' : ' %'}`}
                     </td>
                   </tr>
                 ))}

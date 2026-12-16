@@ -27,6 +27,8 @@ export const en = {
     languageEn: 'English',
     languageDe: 'Deutsch',
     languageEs: 'Español',
+    languageFr: 'Français',
+    languageUk: 'Українська',
     switchTo: (name: string) => `Switch language to ${name}`,
     openMenu: 'Open menu',
     closeMenu: 'Close menu',

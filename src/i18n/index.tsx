@@ -2,7 +2,7 @@ import { createContext, useContext, useRef, useState, type ReactNode } from 'rea
 
 import { en, type Copy } from './en'
 
-export type Lang = 'en' | 'de' | 'es'
+export type Lang = 'en' | 'de' | 'es' | 'fr' | 'uk'
 
 type State = { lang: Lang; t: Copy }
 type ContextValue = State & { setLang: (lang: Lang) => void }
@@ -10,7 +10,8 @@ type ContextValue = State & { setLang: (lang: Lang) => void }
 const STORAGE_KEY = 'site.lang'
 const I18nContext = createContext<ContextValue | null>(null)
 
-const isLang = (value: string | null): value is Lang => value === 'en' || value === 'de' || value === 'es'
+const isLang = (value: string | null): value is Lang =>
+  value === 'en' || value === 'de' || value === 'es' || value === 'fr' || value === 'uk'
 
 /* Query wins, then a saved choice, then the first supported browser language. */
 export function detectLang(): Lang {
@@ -29,6 +30,8 @@ export function detectLang(): Lang {
     const tag = language.toLowerCase()
     if (tag.startsWith('de')) return 'de'
     if (tag.startsWith('es')) return 'es'
+    if (tag.startsWith('fr')) return 'fr'
+    if (tag.startsWith('uk')) return 'uk'
     if (tag.startsWith('en')) return 'en'
   }
   return 'en'
@@ -43,12 +46,15 @@ export function formatNumber(value: number, lang: Lang, digits = 0): string {
     const body = fraction ? `${grouped},${fraction}` : grouped
     return value < 0 ? `-${body}` : body
   }
-  return value.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  const locale = lang === 'de' ? 'de-DE' : lang === 'fr' ? 'fr-FR' : lang === 'uk' ? 'uk-UA' : 'en-US'
+  return value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
 }
 
 async function load(lang: Lang): Promise<Copy> {
   if (lang === 'de') return (await import('./de')).de
   if (lang === 'es') return (await import('./es')).es
+  if (lang === 'fr') return (await import('./fr')).fr
+  if (lang === 'uk') return (await import('./uk')).uk
   return en
 }
 

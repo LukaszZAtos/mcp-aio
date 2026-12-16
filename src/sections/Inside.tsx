@@ -21,7 +21,7 @@ export function Inside() {
   const looks = themes.looks as Record<string, string>
   const date = t.agentUx.playbooks.date
   const keyRows = [
-    ...LANGUAGE_CATALOGS.map((l) => ({ label: languages.keysIn(l.id), value: lang === 'es' ? formatNumber(l.keys, lang) : l.display })),
+    ...LANGUAGE_CATALOGS.map((l) => ({ label: languages.keysIn(l.id), value: lang === 'en' ? l.display : formatNumber(l.keys, lang) })),
     { label: languages.consoleRoutes, value: '38' },
     { label: languages.polishLetters, value: '14' },
   ]
@@ -59,7 +59,7 @@ export function Inside() {
                         <span className="mt-0.5 block t-body-sm leading-[1.35] text-faint">{looks[theme.id]}</span>
                       </th>
                       <td className="hidden py-2 pr-2 align-top t-mono text-muted sm:table-cell">{theme.accent}</td>
-                      <td className="py-2 align-top t-mono tabular-nums break-words text-muted">{theme.contrast.map((c) => (lang === 'es' ? formatNumber(c, lang, 2) : c.toFixed(2))).join(' · ')}</td>
+                      <td className="py-2 align-top t-mono tabular-nums break-words text-muted">{theme.contrast.map((c) => (lang === 'en' ? c.toFixed(2) : formatNumber(c, lang, 2))).join(' · ')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -97,7 +97,7 @@ export function Inside() {
                 title={languages.keysChartTitle}
                 unit={t.ui.keysUnit}
                 max={LANGUAGE_KEYS}
-                bars={LANGUAGE_CATALOGS.map((l) => ({ label: l.id, value: l.keys, display: lang === 'es' ? formatNumber(l.keys, lang) : l.display, tone: l.tone }))}
+                bars={LANGUAGE_CATALOGS.map((l) => ({ label: l.id, value: l.keys, display: lang === 'en' ? l.display : formatNumber(l.keys, lang), tone: l.tone }))}
               />
               <p className="mt-2 t-mono leading-[1.4] text-faint">
                 {t.ui.source} · console/src/lib/locales/pl.ts · en.ts · de.ts · es.ts · uk.ts · fr.ts · {date}

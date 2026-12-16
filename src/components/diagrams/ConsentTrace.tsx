@@ -7,6 +7,10 @@ import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from 
   — a blocked call is written down as well.
 */
 const TONES = ['muted', 'muted', 'accent', 'proof'] as const
+const isCyrillic = (text: string) => [...text].some((ch) => {
+  const code = ch.charCodeAt(0)
+  return code >= 0x400 && code <= 0x4ff
+})
 
 export function ConsentTrace({ className }: { className?: string }) {
   const { t } = useI18n()
@@ -30,6 +34,9 @@ export function ConsentTrace({ className }: { className?: string }) {
             const y = 12 + i * 114
             const tone = TONES[i] ?? 'muted'
             const edge = tone === 'accent' ? 'var(--color-amber)' : tone === 'proof' ? 'var(--color-proof)' : 'var(--color-brand)'
+            const allowWidth = d.allow.length * (isCyrillic(d.allow) ? 0.63 : 0.57) * 34
+            const titleFit = (676 - allowWidth - 14 - 104) / (s.title.length * (isCyrillic(s.title) ? 0.62 : 0.54))
+            const titleSize = Math.min(34, Math.floor(titleFit))
             return (
               <g key={s.n}>
                 <rect x="16" y={y} width="688" height="92" rx="14" fill="var(--color-panel)" stroke="var(--color-line-strong)" strokeWidth="1.5" />
@@ -37,7 +44,7 @@ export function ConsentTrace({ className }: { className?: string }) {
                 <text x="48" y={y + 40} fill="var(--color-faint)" fontFamily={DIAGRAM_FONT} fontSize="30">
                   {s.n}
                 </text>
-                <text x="104" y={y + 40} fill="var(--color-fg)" fontFamily={DIAGRAM_TITLE_FONT} fontSize="34" fontWeight="500">
+                <text x="104" y={y + 40} fill="var(--color-fg)" fontFamily={DIAGRAM_TITLE_FONT} fontSize={titleSize} fontWeight="500">
                   {s.title}
                 </text>
                 <text x="104" y={y + 74} fill="var(--color-muted)" fontFamily={DIAGRAM_FONT} fontSize={s.body.length > 36 ? 24 : 30}>
