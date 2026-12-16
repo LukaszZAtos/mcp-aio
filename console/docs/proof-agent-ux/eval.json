@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-16T16:17:24.649Z",
+  "generatedAt": "2026-12-16T17:48:16.313Z",
   "version": "0.1.72",
-  "configVersion": 7,
+  "configVersion": 8,
   "thresholds": {
     "top1Min": 1,
     "top3Min": 1,
@@ -44,12 +44,12 @@
         {
           "name": "unique tool names",
           "ok": true,
-          "detail": "376/376 unique"
+          "detail": "377/377 unique"
         },
         {
           "name": "strict input schemas (object + additionalProperties: false)",
           "ok": true,
-          "detail": "376/376"
+          "detail": "377/377"
         },
         {
           "name": "invalid input rejected before side effect",
@@ -170,12 +170,12 @@
     "redundantCalls": 0,
     "tokensOverLimit": 0,
     "durationOverLimit": 0,
-    "maxScenarioTokens": 799,
-    "totalScenarioTokens": 9758,
-    "searchTokensTotal": 7748,
-    "searchTokensAvg": 387,
+    "maxScenarioTokens": 796,
+    "totalScenarioTokens": 9765,
+    "searchTokensTotal": 7755,
+    "searchTokensAvg": 388,
     "searchTokensMax": 462,
-    "maxScenarioMs": 109,
+    "maxScenarioMs": 113,
     "elicitationPassed": 6,
     "thresholdPass": true,
     "failedThresholds": []
@@ -274,7 +274,7 @@
     {
       "metric": "discovery full/gateway token ratio",
       "threshold": ">= 10x",
-      "actual": "61.21x",
+      "actual": "61.36x",
       "ok": true
     },
     {
@@ -298,30 +298,30 @@
     {
       "metric": "control control1 top-1 (80 blind queries)",
       "threshold": ">= 0.85",
-      "actual": "0.925",
-      "actualValue": 0.925,
+      "actual": "0.950",
+      "actualValue": 0.95,
       "thresholdValue": 0.85,
-      "margin": 0.075,
+      "margin": 0.1,
       "ok": true,
       "nearBoundary": false
     },
     {
       "metric": "control control1 top-3 (80 blind queries)",
       "threshold": ">= 0.92",
-      "actual": "0.963",
-      "actualValue": 0.9625,
+      "actual": "0.988",
+      "actualValue": 0.9875,
       "thresholdValue": 0.92,
-      "margin": 0.0425,
+      "margin": 0.0675,
       "ok": true,
       "nearBoundary": false
     },
     {
       "metric": "control control1 MRR (80 blind queries)",
       "threshold": ">= 0.85",
-      "actual": "0.942",
-      "actualValue": 0.9421,
+      "actual": "0.967",
+      "actualValue": 0.9671,
       "thresholdValue": 0.85,
-      "margin": 0.0921,
+      "margin": 0.1171,
       "ok": true,
       "nearBoundary": false
     },
@@ -505,12 +505,12 @@
     {
       "name": "unique tool names",
       "ok": true,
-      "detail": "376/376 unique"
+      "detail": "377/377 unique"
     },
     {
       "name": "strict input schemas (object + additionalProperties: false)",
       "ok": true,
-      "detail": "376/376"
+      "detail": "377/377"
     },
     {
       "name": "invalid input rejected before side effect",
@@ -578,7 +578,7 @@
       "tokens": 554,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 109,
+      "durationMs": 113,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -644,7 +644,7 @@
       "tokens": 555,
       "searchTokens": 437,
       "tokenLimit": 1500,
-      "durationMs": 45,
+      "durationMs": 30,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -677,7 +677,7 @@
       "tokens": 515,
       "searchTokens": 460,
       "tokenLimit": 1500,
-      "durationMs": 29,
+      "durationMs": 44,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -701,16 +701,16 @@
         "predicted": [
           "tool_search",
           "mcp_universal_registry_query",
-          "mcp_bridge_list"
+          "mcp_bridge_toggle"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 799,
-      "searchTokens": 450,
+      "tokens": 796,
+      "searchTokens": 447,
       "tokenLimit": 1500,
-      "durationMs": 61,
+      "durationMs": 58,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -746,7 +746,7 @@
       "tokens": 435,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 31,
+      "durationMs": 34,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -772,8 +772,8 @@
         "reciprocalRank": 1,
         "predicted": [
           "task_add",
-          "orchestrator_list_task_plans",
-          "orchestrator_submit_task_plan"
+          "orchestrator_submit_task_plan",
+          "orchestrator_list_task_plans"
         ]
       },
       "calls": 2,
@@ -782,7 +782,7 @@
       "tokens": 532,
       "searchTokens": 462,
       "tokenLimit": 1500,
-      "durationMs": 33,
+      "durationMs": 32,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -817,7 +817,7 @@
       "tokens": 508,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 32,
+      "durationMs": 40,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -850,7 +850,7 @@
       "tokens": 355,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 27,
+      "durationMs": 34,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -883,7 +883,7 @@
       "tokens": 381,
       "searchTokens": 381,
       "tokenLimit": 1500,
-      "durationMs": 39,
+      "durationMs": 27,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -916,7 +916,7 @@
       "tokens": 498,
       "searchTokens": 355,
       "tokenLimit": 1800,
-      "durationMs": 38,
+      "durationMs": 31,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -949,7 +949,7 @@
       "tokens": 622,
       "searchTokens": 381,
       "tokenLimit": 1800,
-      "durationMs": 46,
+      "durationMs": 32,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -973,7 +973,7 @@
         "predicted": [
           "memory_delete",
           "memory_get",
-          "memory_set"
+          "memory_list"
         ]
       },
       "calls": 2,
@@ -982,7 +982,7 @@
       "tokens": 351,
       "searchTokens": 351,
       "tokenLimit": 1200,
-      "durationMs": 31,
+      "durationMs": 38,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -1006,7 +1006,7 @@
         "predicted": [
           "memory_delete",
           "memory_get",
-          "memory_set"
+          "memory_list"
         ]
       },
       "calls": 2,
@@ -1015,7 +1015,7 @@
       "tokens": 351,
       "searchTokens": 351,
       "tokenLimit": 1200,
-      "durationMs": 33,
+      "durationMs": 29,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -1051,7 +1051,7 @@
       "tokens": 474,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 48,
+      "durationMs": 30,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1087,7 +1087,7 @@
       "tokens": 471,
       "searchTokens": 352,
       "tokenLimit": 1500,
-      "durationMs": 47,
+      "durationMs": 30,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1120,7 +1120,7 @@
       "tokens": 465,
       "searchTokens": 405,
       "tokenLimit": 1500,
-      "durationMs": 58,
+      "durationMs": 47,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1153,7 +1153,7 @@
       "tokens": 464,
       "searchTokens": 404,
       "tokenLimit": 1500,
-      "durationMs": 39,
+      "durationMs": 51,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1176,17 +1176,17 @@
         "reciprocalRank": 1,
         "predicted": [
           "fs_read",
-          "fs_list",
-          "archive_read"
+          "archive_read",
+          "fs_list"
         ]
       },
       "calls": 2,
       "maxCalls": 2,
       "redundantCalls": 0,
-      "tokens": 446,
-      "searchTokens": 380,
+      "tokens": 456,
+      "searchTokens": 390,
       "tokenLimit": 1500,
-      "durationMs": 26,
+      "durationMs": 27,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1219,7 +1219,7 @@
       "tokens": 446,
       "searchTokens": 380,
       "tokenLimit": 1500,
-      "durationMs": 29,
+      "durationMs": 33,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1239,32 +1239,32 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 376,
-          "catalogTokens": 121768,
+          "tools": 377,
+          "catalogTokens": 122066,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
           "avgSearchTokens": 199,
           "maxSearchTokens": 274,
-          "totalSearchTokens": 3983,
+          "totalSearchTokens": 3979,
           "misses": []
         },
         {
           "multiplier": 3,
-          "tools": 1128,
-          "catalogTokens": 366470,
+          "tools": 1131,
+          "catalogTokens": 367368,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
-          "avgSearchTokens": 198,
+          "avgSearchTokens": 199,
           "maxSearchTokens": 267,
-          "totalSearchTokens": 3963,
+          "totalSearchTokens": 3976,
           "misses": []
         },
         {
           "multiplier": 5,
-          "tools": 1880,
-          "catalogTokens": 611356,
+          "tools": 1885,
+          "catalogTokens": 612855,
           "top1": 1,
           "top3": 1,
           "mrr": 1,
@@ -1287,14 +1287,14 @@
       "levels": [
         {
           "multiplier": 1,
-          "tools": 376,
-          "catalogTokens": 121768,
-          "top1": 0.8167,
-          "top3": 0.8833,
-          "mrr": 0.8556,
-          "avgSearchTokens": 224,
-          "maxSearchTokens": 395,
-          "totalSearchTokens": 13454,
+          "tools": 377,
+          "catalogTokens": 122066,
+          "top1": 0.85,
+          "top3": 0.9167,
+          "mrr": 0.8889,
+          "avgSearchTokens": 228,
+          "maxSearchTokens": 376,
+          "totalSearchTokens": 13654,
           "misses": [
             {
               "id": "pl-08",
@@ -1307,15 +1307,6 @@
               ],
               "expected": [
                 "fs_edit"
-              ]
-            },
-            {
-              "id": "pl-19",
-              "query": "sprawdź status deploymentu",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "deploy_status"
               ]
             },
             {
@@ -1363,20 +1354,11 @@
               "rank": null,
               "predicted": [
                 "mcp_fleet_server_analytics",
-                "mcp_fleet_health_probe",
-                "mcp_fleet_heartbeat_poll"
+                "usage_learning_report",
+                "mcp_fleet_health_probe"
               ],
               "expected": [
                 "fs_edit"
-              ]
-            },
-            {
-              "id": "en-17",
-              "query": "check deployment status",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "deploy_status"
               ]
             },
             {
@@ -1435,14 +1417,14 @@
         },
         {
           "multiplier": 3,
-          "tools": 1128,
-          "catalogTokens": 366470,
-          "top1": 0.8333,
-          "top3": 0.8833,
-          "mrr": 0.8672,
-          "avgSearchTokens": 223,
-          "maxSearchTokens": 395,
-          "totalSearchTokens": 13353,
+          "tools": 1131,
+          "catalogTokens": 367368,
+          "top1": 0.8667,
+          "top3": 0.9,
+          "mrr": 0.8992,
+          "avgSearchTokens": 225,
+          "maxSearchTokens": 376,
+          "totalSearchTokens": 13516,
           "misses": [
             {
               "id": "pl-08",
@@ -1455,15 +1437,6 @@
               ],
               "expected": [
                 "fs_edit"
-              ]
-            },
-            {
-              "id": "pl-19",
-              "query": "sprawdź status deploymentu",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "deploy_status"
               ]
             },
             {
@@ -1498,20 +1471,11 @@
               "rank": null,
               "predicted": [
                 "mcp_fleet_server_analytics",
-                "mcp_fleet_health_probe",
-                "mcp_fleet_heartbeat_poll"
+                "usage_learning_report",
+                "mcp_fleet_health_probe"
               ],
               "expected": [
                 "fs_edit"
-              ]
-            },
-            {
-              "id": "en-17",
-              "query": "check deployment status",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "deploy_status"
               ]
             },
             {
@@ -1556,11 +1520,11 @@
             {
               "id": "en-29",
               "query": "open page in browser",
-              "rank": 3,
+              "rank": 4,
               "predicted": [
                 "browser_open",
                 "browser_inspect",
-                "browser_navigate"
+                "browser_open_get_v3"
               ],
               "expected": [
                 "browser_navigate"
@@ -1570,14 +1534,14 @@
         },
         {
           "multiplier": 5,
-          "tools": 1880,
-          "catalogTokens": 611356,
-          "top1": 0.8333,
-          "top3": 0.8833,
-          "mrr": 0.8639,
-          "avgSearchTokens": 221,
-          "maxSearchTokens": 395,
-          "totalSearchTokens": 13248,
+          "tools": 1885,
+          "catalogTokens": 612855,
+          "top1": 0.8667,
+          "top3": 0.9167,
+          "mrr": 0.9014,
+          "avgSearchTokens": 223,
+          "maxSearchTokens": 351,
+          "totalSearchTokens": 13400,
           "misses": [
             {
               "id": "pl-08",
@@ -1590,15 +1554,6 @@
               ],
               "expected": [
                 "fs_edit"
-              ]
-            },
-            {
-              "id": "pl-19",
-              "query": "sprawdź status deploymentu",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "deploy_status"
               ]
             },
             {
@@ -1630,23 +1585,14 @@
             {
               "id": "en-07",
               "query": "edit server.ts to fix the handler",
-              "rank": null,
+              "rank": 3,
               "predicted": [
                 "mcp_fleet_server_analytics",
-                "mcp_fleet_health_probe",
-                "mcp_fleet_heartbeat_poll"
+                "usage_learning_report",
+                "fs_edit"
               ],
               "expected": [
                 "fs_edit"
-              ]
-            },
-            {
-              "id": "en-17",
-              "query": "check deployment status",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "deploy_status"
               ]
             },
             {
@@ -1691,11 +1637,11 @@
             {
               "id": "en-29",
               "query": "open page in browser",
-              "rank": 3,
+              "rank": 4,
               "predicted": [
                 "browser_open",
                 "browser_inspect",
-                "browser_navigate"
+                "browser_open_get_v3"
               ],
               "expected": [
                 "browser_navigate"
@@ -2472,7 +2418,7 @@
       "mrr": 0.9621,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 230,
+      "avgSearchTokens": 229,
       "maxSearchTokens": 331,
       "misses": [
         {
@@ -2648,7 +2594,7 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 376,
+        "tools": 377,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -2656,7 +2602,7 @@
           "mrr": 0.9621,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 230,
+          "avgSearchTokens": 229,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -2832,7 +2778,7 @@
       },
       {
         "multiplier": 3,
-        "tools": 1128,
+        "tools": 1131,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -3016,7 +2962,7 @@
       },
       {
         "multiplier": 5,
-        "tools": 1880,
+        "tools": 1885,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -3214,8 +3160,8 @@
       "toolQueries": 42,
       "invocationRate": 0.9048,
       "schemaTokens": 1411,
-      "totalScenarioTokens": 103896,
-      "avgScenarioTokens": 2165,
+      "totalScenarioTokens": 103895,
+      "avgScenarioTokens": 2164,
       "maxScenarioTokens": 2877
     },
     "full": {
@@ -3228,12 +3174,12 @@
       "correctToolInvocations": 38,
       "toolQueries": 42,
       "invocationRate": 0.9048,
-      "schemaTokens": 132472,
-      "totalScenarioTokens": 6359247,
-      "avgScenarioTokens": 132484,
-      "maxScenarioTokens": 132498
+      "schemaTokens": 132796,
+      "totalScenarioTokens": 6374799,
+      "avgScenarioTokens": 132808,
+      "maxScenarioTokens": 132822
     },
-    "costRatio": 61.21,
+    "costRatio": 61.36,
     "example": {
       "query": "Check whether anyone has approved my latest changes yet.",
       "searchText": "{\n  \"query\": \"Check whether anyone has approved my latest changes yet.\",\n  \"count\": 8,\n  \"matches\": [\n    {\n      \"name\": \"pr_status\",\n      \"description\": \"Inspect a pull request: state, reviews, conflicts.\",\n      \"whenToUse\": \"Use when: Inspect a pull request: state, reviews, conflicts.\"\n    },\n    {\n      \"name\": \"pr_checks\",\n      \"description\": \"Inspect pull request checks: green or red.\",\n      \"whenToUse\": \"Use when: Inspect pull request checks: green or red.\"\n    },\n    {\n      \"name\": \"pr_prepare\",\n      \"description\": \"Prepare a pull request from the current branch.\",\n      \"whenToUse\": \"Use when: Prepare a pull request from the current branch.\"\n    },\n    {\n      \"name\": \"pr_create\",\n      \"description\": \"Commit, push the branch and open a pull request.\",\n      \"whenToUse\": \"Use when: Commit, push the branch and open a pull request.\"\n    },\n    {\n      \"name\": \"policy_status\",\n      \"description\": \"Inspect active security policies and pending approvals.\",\n      \"whenToUse\": \"Use when: Inspect active security policies and pending approvals.\"\n    },\n    {\n      \"name\": \"pages_status\",\n      \"description\": \"Check Cloudflare Pages credentials and projects.\",\n      \"whenToUse\": \"Use when: Check Cloudflare Pages credentials and projects.\"\n    },\n    {\n      \"name\": \"deploy_status\",\n      \"description\": \"Read the deploy history and the live version.\",\n      \"whenToUse\": \"Use when: Read the deploy history and the live version.\"\n    },\n    {\n      \"name\": \"agent_state_sync_status\",\n      \"description\": \"Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector.\",\n      \"whenToUse\": \"Use when: Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector.\"\n    }\n  ],\n  \"missing\": null,\n  \"nearestCategory\": null\n}",
@@ -3244,9 +3190,9 @@
       "describeTokens": 289
     },
     "gatewayTools": 4,
-    "fullTools": 376,
+    "fullTools": 377,
     "gatewaySchemaTokens": 1411,
-    "fullSchemaTokens": 132472,
+    "fullSchemaTokens": 132796,
     "averageSearchTokens": 405,
     "maxSearchTokens": 555,
     "averageDescribeTokens": 331,
@@ -4245,12 +4191,12 @@
     ],
     "metrics": {
       "total": 80,
-      "top1": 0.925,
-      "top3": 0.9625,
-      "mrr": 0.9421,
+      "top1": 0.95,
+      "top3": 0.9875,
+      "mrr": 0.9671,
       "noToolTotal": 12,
       "noToolCorrect": 12,
-      "avgSearchTokens": 207,
+      "avgSearchTokens": 210,
       "maxSearchTokens": 346,
       "misses": [
         {
@@ -4312,28 +4258,6 @@
           "expected": [
             "db_schema"
           ]
-        },
-        {
-          "id": "c59",
-          "lang": "en",
-          "kind": "typo",
-          "query": "show deplyment status",
-          "rank": null,
-          "predicted": [],
-          "expected": [
-            "deploy_status"
-          ]
-        },
-        {
-          "id": "c61",
-          "lang": "mixed",
-          "kind": "mixed_language",
-          "query": "pokaż status deployment w produkcji",
-          "rank": null,
-          "predicted": [],
-          "expected": [
-            "deploy_status"
-          ]
         }
       ],
       "byKind": {
@@ -4357,15 +4281,15 @@
         },
         "typo": {
           "total": 10,
-          "top1": 0.9,
-          "top3": 0.9,
-          "mrr": 0.9
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
         },
         "mixed_language": {
           "total": 8,
-          "top1": 0.875,
-          "top3": 0.875,
-          "mrr": 0.875
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
         },
         "no_tool": {
           "total": 12,
@@ -4383,15 +4307,15 @@
         },
         "en": {
           "total": 33,
-          "top1": 0.9697,
-          "top3": 0.9697,
-          "mrr": 0.9697
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
         },
         "mixed": {
           "total": 8,
-          "top1": 0.875,
-          "top3": 0.875,
-          "mrr": 0.875
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
         }
       },
       "byTag": {
@@ -4439,21 +4363,21 @@
         },
         "typo": {
           "total": 10,
-          "top1": 0.9,
-          "top3": 0.9,
-          "mrr": 0.9
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
         },
         "code_switching": {
           "total": 8,
-          "top1": 0.875,
-          "top3": 0.875,
-          "mrr": 0.875
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
         },
         "pl_en": {
           "total": 1,
-          "top1": 0,
-          "top3": 0,
-          "mrr": 0
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
         },
         "en_pl": {
           "total": 3,
@@ -4746,30 +4670,30 @@
         {
           "metric": "control control1 top-1 (80 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.925",
-          "actualValue": 0.925,
+          "actual": "0.950",
+          "actualValue": 0.95,
           "thresholdValue": 0.85,
-          "margin": 0.075,
+          "margin": 0.1,
           "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control1 top-3 (80 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.963",
-          "actualValue": 0.9625,
+          "actual": "0.988",
+          "actualValue": 0.9875,
           "thresholdValue": 0.92,
-          "margin": 0.0425,
+          "margin": 0.0675,
           "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control1 MRR (80 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.942",
-          "actualValue": 0.9421,
+          "actual": "0.967",
+          "actualValue": 0.9671,
           "thresholdValue": 0.85,
-          "margin": 0.0921,
+          "margin": 0.1171,
           "ok": true,
           "nearBoundary": false
         }
@@ -5767,12 +5691,12 @@
         ],
         "metrics": {
           "total": 80,
-          "top1": 0.925,
-          "top3": 0.9625,
-          "mrr": 0.9421,
+          "top1": 0.95,
+          "top3": 0.9875,
+          "mrr": 0.9671,
           "noToolTotal": 12,
           "noToolCorrect": 12,
-          "avgSearchTokens": 207,
+          "avgSearchTokens": 210,
           "maxSearchTokens": 346,
           "misses": [
             {
@@ -5834,28 +5758,6 @@
               "expected": [
                 "db_schema"
               ]
-            },
-            {
-              "id": "c59",
-              "lang": "en",
-              "kind": "typo",
-              "query": "show deplyment status",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "deploy_status"
-              ]
-            },
-            {
-              "id": "c61",
-              "lang": "mixed",
-              "kind": "mixed_language",
-              "query": "pokaż status deployment w produkcji",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "deploy_status"
-              ]
             }
           ],
           "byKind": {
@@ -5879,15 +5781,15 @@
             },
             "typo": {
               "total": 10,
-              "top1": 0.9,
-              "top3": 0.9,
-              "mrr": 0.9
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "mixed_language": {
               "total": 8,
-              "top1": 0.875,
-              "top3": 0.875,
-              "mrr": 0.875
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "no_tool": {
               "total": 12,
@@ -5905,15 +5807,15 @@
             },
             "en": {
               "total": 33,
-              "top1": 0.9697,
-              "top3": 0.9697,
-              "mrr": 0.9697
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "mixed": {
               "total": 8,
-              "top1": 0.875,
-              "top3": 0.875,
-              "mrr": 0.875
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "byTag": {
@@ -5961,21 +5863,21 @@
             },
             "typo": {
               "total": 10,
-              "top1": 0.9,
-              "top3": 0.9,
-              "mrr": 0.9
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "code_switching": {
               "total": 8,
-              "top1": 0.875,
-              "top3": 0.875,
-              "mrr": 0.875
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "pl_en": {
               "total": 1,
-              "top1": 0,
-              "top3": 0,
-              "mrr": 0
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "en_pl": {
               "total": 3,
@@ -11812,38 +11714,36 @@
       "file": "scripts/agent-ux-control8-queries.json",
       "role": "measurement",
       "sha256": "a6bd7a8a9d2e4771115bf4550db8307cfc737e1f67d71964a9b6045a836bdd4d",
-      "status": "POMIAR — na granicy",
-      "warnings": [
-        "na granicy control8: control control8 top-3 (60 blind queries) = 0.933, margin +0.013"
-      ],
+      "status": "POMIAR",
+      "warnings": [],
       "thresholdRows": [
         {
           "metric": "control control8 top-1 (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.917",
-          "actualValue": 0.9167,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": 0.0667,
+          "margin": 0.15,
           "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control8 top-3 (60 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.933",
-          "actualValue": 0.9333,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.92,
-          "margin": 0.0133,
+          "margin": 0.08,
           "ok": true,
-          "nearBoundary": true
+          "nearBoundary": false
         },
         {
           "metric": "control control8 MRR (60 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.930",
-          "actualValue": 0.9297,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": 0.0797,
+          "margin": 0.15,
           "ok": true,
           "nearBoundary": false
         }
@@ -12650,103 +12550,32 @@
         ],
         "metrics": {
           "total": 60,
-          "top1": 0.9167,
-          "top3": 0.9333,
-          "mrr": 0.9297,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1,
           "noToolTotal": 6,
-          "noToolCorrect": 5,
-          "avgSearchTokens": 203,
+          "noToolCorrect": 6,
+          "avgSearchTokens": 202,
           "maxSearchTokens": 282,
-          "misses": [
-            {
-              "id": "c8-23",
-              "lang": "es",
-              "kind": "voice_dictation",
-              "query": "lee el archivo config punto json del proyecto",
-              "rank": 3,
-              "predicted": [
-                "symbol_search",
-                "agent_efficiency_json_repair",
-                "fs_read"
-              ],
-              "expected": [
-                "fs_read"
-              ]
-            },
-            {
-              "id": "c8-38",
-              "lang": "fr",
-              "kind": "voice_dictation_typo",
-              "query": "verifie l etat du deploiement en production",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "deploy_status"
-              ]
-            },
-            {
-              "id": "c8-39",
-              "lang": "fr",
-              "kind": "voice_dictation_typo",
-              "query": "met en pausse le cron de nuit",
-              "rank": 4,
-              "predicted": [
-                "cron_create",
-                "cron_list",
-                "cron_delete"
-              ],
-              "expected": [
-                "cron_toggle"
-              ]
-            },
-            {
-              "id": "c8-40",
-              "lang": "fr",
-              "kind": "voice_dictation_no_tool",
-              "query": "trouve un restaurant italien pres de la gare",
-              "rank": null,
-              "predicted": [
-                "tool_search",
-                "roi_budget_guard",
-                "mcp_booster_tx_rollback"
-              ],
-              "expected": [],
-              "note": "confident match returned for an out-of-scope request"
-            },
-            {
-              "id": "c8-55",
-              "lang": "pl",
-              "kind": "voice_dictation",
-              "query": "poszukaj w notatkach pamięci planu wdrożenia",
-              "rank": 5,
-              "predicted": [
-                "memory_get",
-                "memory_set",
-                "memory_list"
-              ],
-              "expected": [
-                "memory_search"
-              ]
-            }
-          ],
+          "misses": [],
           "byKind": {
             "voice_dictation": {
               "total": 35,
-              "top1": 0.9429,
-              "top3": 0.9714,
-              "mrr": 0.9581
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "voice_dictation_typo": {
               "total": 19,
-              "top1": 0.8947,
-              "top3": 0.8947,
-              "mrr": 0.9079
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "voice_dictation_no_tool": {
               "total": 6,
-              "top1": 0.8333,
-              "top3": 0.8333,
-              "mrr": 0.8333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "byLang": {
@@ -12764,15 +12593,15 @@
             },
             "es": {
               "total": 10,
-              "top1": 0.9,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.9333
+              "mrr": 1
             },
             "fr": {
               "total": 10,
-              "top1": 0.7,
-              "top3": 0.7,
-              "mrr": 0.725
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "uk": {
               "total": 10,
@@ -12782,29 +12611,1048 @@
             },
             "pl": {
               "total": 10,
-              "top1": 0.9,
-              "top3": 0.9,
-              "mrr": 0.92
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "byTag": {
             "measurement": {
               "total": 60,
-              "top1": 0.9167,
-              "top3": 0.9333,
-              "mrr": 0.9297
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "voice": {
               "total": 60,
-              "top1": 0.9167,
-              "top3": 0.9333,
-              "mrr": 0.9297
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "typo": {
               "total": 19,
-              "top1": 0.8947,
-              "top3": 0.8947,
-              "mrr": 0.9079
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            }
+          },
+          "tricky": []
+        }
+      }
+    },
+    {
+      "id": "control9",
+      "label": "Support-chat shorthand and runbook FAQ measurement set (60 queries, written after control8, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control9-queries.json",
+      "role": "measurement",
+      "sha256": "97a1a11b1ce84a1d60ea629e06b270ceb2b398a7594e727636708ed176967a1e",
+      "status": "POMIAR",
+      "warnings": [],
+      "thresholdRows": [
+        {
+          "metric": "control control9 top-1 (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.900",
+          "actualValue": 0.9,
+          "thresholdValue": 0.85,
+          "margin": 0.05,
+          "ok": true,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control9 top-3 (60 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "0.967",
+          "actualValue": 0.9667,
+          "thresholdValue": 0.92,
+          "margin": 0.0467,
+          "ok": true,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control9 MRR (60 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "0.934",
+          "actualValue": 0.9339,
+          "thresholdValue": 0.85,
+          "margin": 0.0839,
+          "ok": true,
+          "nearBoundary": false
+        }
+      ],
+      "report": {
+        "note": "Support-chat shorthand and runbook FAQ measurement set (60 queries: 10 each EN, DE, ES, FR, UK, PL). Authored as clipped internal support-chat snippets and runbook FAQ questions in team shorthand with jargon and abbreviations (repo, cfg, cron, pr, session), including typos and missing diacritics; a different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log keyword fragments and control8 voice dictation. Includes 19 typo or missing-diacritic snippets and 6 no-tool everyday consumer requests. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+        "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+        "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+        "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+        "queries": 60,
+        "origins": {
+          "support_shorthand": "Clipped internal support-chat snippet or runbook FAQ question in team shorthand with jargon and abbreviations.",
+          "support_shorthand_typo": "The same support-chat or runbook shorthand with a realistic typo or missing diacritic.",
+          "support_shorthand_no_tool": "Out-of-scope everyday consumer request pasted into support chat; no covered tool should match."
+        },
+        "queriesList": [
+          {
+            "id": "c9-01",
+            "lang": "en",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "support chat: customer wants repo commit history from last week",
+            "expected": [
+              "git_log"
+            ]
+          },
+          {
+            "id": "c9-02",
+            "lang": "en",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "runbook faq: how do i see uncommited changes in the working tree",
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "c9-03",
+            "lang": "en",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "support snippet: ci pipeline needs a full test suite run now",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c9-04",
+            "lang": "en",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "runbook faq: whcih tests failed in the last suite run",
+            "expected": [
+              "test_failures"
+            ]
+          },
+          {
+            "id": "c9-05",
+            "lang": "en",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "support snippet: read cfg file config dot json in workspace",
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "c9-06",
+            "lang": "en",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "runbook faq: serch a string across repo files",
+            "expected": [
+              "fs_grep"
+            ]
+          },
+          {
+            "id": "c9-07",
+            "lang": "en",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "support chat: note this for team memory, friday deply freeze",
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "c9-08",
+            "lang": "en",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "runbook faq: find old release notes in memory",
+            "expected": [
+              "memory_search"
+            ]
+          },
+          {
+            "id": "c9-09",
+            "lang": "en",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "support snippet: pause the nightly cron job until monday",
+            "expected": [
+              "cron_toggle"
+            ]
+          },
+          {
+            "id": "c9-10",
+            "lang": "en",
+            "kind": "support_shorthand_no_tool",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "book me a taxi to the airport at six",
+            "expected": []
+          },
+          {
+            "id": "c9-11",
+            "lang": "de",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "support chat: brauche die letzen commits aus dem repo",
+            "expected": [
+              "git_log"
+            ]
+          },
+          {
+            "id": "c9-12",
+            "lang": "de",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "runbook faq: wie starte ich die test suite im projekt",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c9-13",
+            "lang": "de",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "support snippet: zeig mir die dateien im ordner",
+            "expected": [
+              "fs_list"
+            ]
+          },
+          {
+            "id": "c9-14",
+            "lang": "de",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "runbook faq: lies die notiz mit dem schlüssel release plan",
+            "expected": [
+              "memory_get"
+            ]
+          },
+          {
+            "id": "c9-15",
+            "lang": "de",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "support snippet: entferne die alte notiz aus dem gedächtnis",
+            "expected": [
+              "memory_delete"
+            ]
+          },
+          {
+            "id": "c9-16",
+            "lang": "de",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "runbook faq: plane einen täglichen bericht um acht uhr",
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "c9-17",
+            "lang": "de",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "support chat: status des letzten deployments bitte",
+            "expected": [
+              "deploy_status"
+            ]
+          },
+          {
+            "id": "c9-18",
+            "lang": "de",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "runbook faq: markiere die aufgabe im plan als erledgit",
+            "expected": [
+              "task_update"
+            ]
+          },
+          {
+            "id": "c9-19",
+            "lang": "de",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "support snippet: liste alle cron jbos auf",
+            "expected": [
+              "cron_list"
+            ]
+          },
+          {
+            "id": "c9-20",
+            "lang": "de",
+            "kind": "support_shorthand_no_tool",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "reservier mir bitte einen tisch im kino",
+            "expected": []
+          },
+          {
+            "id": "c9-21",
+            "lang": "es",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat soporte: revisa el estado del repositorio git",
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c9-22",
+            "lang": "es",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "faq runbook: ejecuta la suite de pruebas del proycto",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c9-23",
+            "lang": "es",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat soporte: busca una cadena de texto en los archivos del repo",
+            "expected": [
+              "fs_grep"
+            ]
+          },
+          {
+            "id": "c9-24",
+            "lang": "es",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: muestra la lista de notas de memoria",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "c9-25",
+            "lang": "es",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat soporte: agrega una tarea al plan compartido",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c9-26",
+            "lang": "es",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "faq runbook: actualiza la tarea de revision como completada",
+            "expected": [
+              "task_update"
+            ]
+          },
+          {
+            "id": "c9-27",
+            "lang": "es",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat soporte: pausa el cron nocturno hasta el lunes",
+            "expected": [
+              "cron_toggle"
+            ]
+          },
+          {
+            "id": "c9-28",
+            "lang": "es",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: muestra el estado del presupuesto actual",
+            "expected": [
+              "budget_status"
+            ]
+          },
+          {
+            "id": "c9-29",
+            "lang": "es",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "chat soporte: toma una captura de la pagina de facturación",
+            "expected": [
+              "browser_screenshot"
+            ]
+          },
+          {
+            "id": "c9-30",
+            "lang": "es",
+            "kind": "support_shorthand_no_tool",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "pide una pizza margarita para cenar",
+            "expected": []
+          },
+          {
+            "id": "c9-31",
+            "lang": "fr",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "chat support: montre le diff des changemnts non valides",
+            "expected": [
+              "git_diff"
+            ]
+          },
+          {
+            "id": "c9-32",
+            "lang": "fr",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: lance la suite de tests du projet",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c9-33",
+            "lang": "fr",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat support: ouvre le fichier config point json dans le dossier",
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "c9-34",
+            "lang": "fr",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: cherche dans les notes de mémoire le plan de vacances",
+            "expected": [
+              "memory_search"
+            ]
+          },
+          {
+            "id": "c9-35",
+            "lang": "fr",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "chat support: supprime la vieile note de memoire",
+            "expected": [
+              "memory_delete"
+            ]
+          },
+          {
+            "id": "c9-36",
+            "lang": "fr",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: mets en pause le cron de nuit",
+            "expected": [
+              "cron_toggle"
+            ]
+          },
+          {
+            "id": "c9-37",
+            "lang": "fr",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat support: affiche la liste des cron jobs planifiés",
+            "expected": [
+              "cron_list"
+            ]
+          },
+          {
+            "id": "c9-38",
+            "lang": "fr",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "faq runbook: verifie l etat du deploiement en prod",
+            "expected": [
+              "deploy_status"
+            ]
+          },
+          {
+            "id": "c9-39",
+            "lang": "fr",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat support: liste les tâches du plan partagé",
+            "expected": [
+              "task_list"
+            ]
+          },
+          {
+            "id": "c9-40",
+            "lang": "fr",
+            "kind": "support_shorthand_no_tool",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "commande un taxi pour l aéroport demain",
+            "expected": []
+          },
+          {
+            "id": "c9-41",
+            "lang": "uk",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "чат підтримки: покажи останні коміти гілки в репозиторії",
+            "expected": [
+              "git_log"
+            ]
+          },
+          {
+            "id": "c9-42",
+            "lang": "uk",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "faq runbook: запусни тести проєкту та покажи звіт",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c9-43",
+            "lang": "uk",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "чат підтримки: покажи список файлів у теці проєкту",
+            "expected": [
+              "fs_list"
+            ]
+          },
+          {
+            "id": "c9-44",
+            "lang": "uk",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: прочитай файл config у робочій області",
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "c9-45",
+            "lang": "uk",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "чат підтримки: знайди в нотатках памяти план релізу",
+            "expected": [
+              "memory_search"
+            ]
+          },
+          {
+            "id": "c9-46",
+            "lang": "uk",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: прочитай нотатку пам'яті за ключем release",
+            "expected": [
+              "memory_get"
+            ]
+          },
+          {
+            "id": "c9-47",
+            "lang": "uk",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "чат підтримки: додай завдання до спільного плану",
+            "expected": [
+              "task_add"
+            ]
+          },
+          {
+            "id": "c9-48",
+            "lang": "uk",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "faq runbook: зупни щоденне cron завдання",
+            "expected": [
+              "cron_toggle"
+            ]
+          },
+          {
+            "id": "c9-49",
+            "lang": "uk",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "чат підтримки: перевір статус розгортання на продакшені",
+            "expected": [
+              "deploy_status"
+            ]
+          },
+          {
+            "id": "c9-50",
+            "lang": "uk",
+            "kind": "support_shorthand_no_tool",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "виклич мені таксі до аеропорту на шосту",
+            "expected": []
+          },
+          {
+            "id": "c9-51",
+            "lang": "pl",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat wsparcia: sprawdź stan repo gita",
+            "expected": [
+              "git_status"
+            ]
+          },
+          {
+            "id": "c9-52",
+            "lang": "pl",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "faq runbook: uruchom testy projektu i pokasz raport",
+            "expected": [
+              "test_run"
+            ]
+          },
+          {
+            "id": "c9-53",
+            "lang": "pl",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "chat wsparcia: przeczytaj plik config json w workspce",
+            "expected": [
+              "fs_read"
+            ]
+          },
+          {
+            "id": "c9-54",
+            "lang": "pl",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: przeszukaj pliki projektu pod kątem frazy buildWidget",
+            "expected": [
+              "fs_grep"
+            ]
+          },
+          {
+            "id": "c9-55",
+            "lang": "pl",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat wsparcia: zapisz w pamięci notatkę o oknie wdrożenia",
+            "expected": [
+              "memory_set"
+            ]
+          },
+          {
+            "id": "c9-56",
+            "lang": "pl",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: wypisz wszystkie notatki z pamięci",
+            "expected": [
+              "memory_list"
+            ]
+          },
+          {
+            "id": "c9-57",
+            "lang": "pl",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "chat wsparcia: zaplanuj codzienny raport o ósmej rano",
+            "expected": [
+              "cron_create"
+            ]
+          },
+          {
+            "id": "c9-58",
+            "lang": "pl",
+            "kind": "support_shorthand",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "faq runbook: oznacz zadanie w planie jako zrobione",
+            "expected": [
+              "task_update"
+            ]
+          },
+          {
+            "id": "c9-59",
+            "lang": "pl",
+            "kind": "support_shorthand_typo",
+            "tags": [
+              "measurement",
+              "support_shorthand",
+              "typo"
+            ],
+            "query": "chat wsparcia: pokaż status budzetu projektu",
+            "expected": [
+              "budget_status"
+            ]
+          },
+          {
+            "id": "c9-60",
+            "lang": "pl",
+            "kind": "support_shorthand_no_tool",
+            "tags": [
+              "measurement",
+              "support_shorthand"
+            ],
+            "query": "zarezerwuj mi taksówkę na lotnisko na szóstą",
+            "expected": []
+          }
+        ],
+        "metrics": {
+          "total": 60,
+          "top1": 0.9,
+          "top3": 0.9667,
+          "mrr": 0.9339,
+          "noToolTotal": 6,
+          "noToolCorrect": 6,
+          "avgSearchTokens": 200,
+          "maxSearchTokens": 277,
+          "misses": [
+            {
+              "id": "c9-02",
+              "lang": "en",
+              "kind": "support_shorthand_typo",
+              "query": "runbook faq: how do i see uncommited changes in the working tree",
+              "rank": null,
+              "predicted": [],
+              "expected": [
+                "git_diff"
+              ]
+            },
+            {
+              "id": "c9-07",
+              "lang": "en",
+              "kind": "support_shorthand_typo",
+              "query": "support chat: note this for team memory, friday deply freeze",
+              "rank": 2,
+              "predicted": [
+                "memory_get",
+                "memory_set",
+                "memory_list"
+              ],
+              "expected": [
+                "memory_set"
+              ]
+            },
+            {
+              "id": "c9-14",
+              "lang": "de",
+              "kind": "support_shorthand",
+              "query": "runbook faq: lies die notiz mit dem schlüssel release plan",
+              "rank": 3,
+              "predicted": [
+                "deploy_plan",
+                "planning_notebook",
+                "memory_get"
+              ],
+              "expected": [
+                "memory_get"
+              ]
+            },
+            {
+              "id": "c9-31",
+              "lang": "fr",
+              "kind": "support_shorthand_typo",
+              "query": "chat support: montre le diff des changemnts non valides",
+              "rank": 2,
+              "predicted": [
+                "skill_diff",
+                "git_diff",
+                "mcp_apps_diff"
+              ],
+              "expected": [
+                "git_diff"
+              ]
+            },
+            {
+              "id": "c9-33",
+              "lang": "fr",
+              "kind": "support_shorthand",
+              "query": "chat support: ouvre le fichier config point json dans le dossier",
+              "rank": 5,
+              "predicted": [
+                "fs_delete",
+                "fs_list",
+                "fs_edit"
+              ],
+              "expected": [
+                "fs_read"
+              ]
+            },
+            {
+              "id": "c9-41",
+              "lang": "uk",
+              "kind": "support_shorthand",
+              "query": "чат підтримки: покажи останні коміти гілки в репозиторії",
+              "rank": 2,
+              "predicted": [
+                "git_branch",
+                "git_log",
+                "git_diff"
+              ],
+              "expected": [
+                "git_log"
+              ]
+            }
+          ],
+          "byKind": {
+            "support_shorthand": {
+              "total": 35,
+              "top1": 0.9143,
+              "top3": 0.9714,
+              "mrr": 0.9438
+            },
+            "support_shorthand_typo": {
+              "total": 19,
+              "top1": 0.8421,
+              "top3": 0.9474,
+              "mrr": 0.8947
+            },
+            "support_shorthand_no_tool": {
+              "total": 6,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            }
+          },
+          "byLang": {
+            "en": {
+              "total": 10,
+              "top1": 0.8,
+              "top3": 0.9,
+              "mrr": 0.85
+            },
+            "de": {
+              "total": 10,
+              "top1": 0.9,
+              "top3": 1,
+              "mrr": 0.9333
+            },
+            "es": {
+              "total": 10,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            },
+            "fr": {
+              "total": 10,
+              "top1": 0.8,
+              "top3": 0.9,
+              "mrr": 0.87
+            },
+            "uk": {
+              "total": 10,
+              "top1": 0.9,
+              "top3": 1,
+              "mrr": 0.95
+            },
+            "pl": {
+              "total": 10,
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
+            }
+          },
+          "byTag": {
+            "measurement": {
+              "total": 60,
+              "top1": 0.9,
+              "top3": 0.9667,
+              "mrr": 0.9339
+            },
+            "support_shorthand": {
+              "total": 60,
+              "top1": 0.9,
+              "top3": 0.9667,
+              "mrr": 0.9339
+            },
+            "typo": {
+              "total": 19,
+              "top1": 0.8421,
+              "top3": 0.9474,
+              "mrr": 0.8947
             }
           },
           "tricky": []
@@ -12825,9 +13673,9 @@
         "calls": 21,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 18,
-        "p95Ms": 28,
-        "tokens": 13147,
+        "p50Ms": 17,
+        "p95Ms": 29,
+        "tokens": 13154,
         "averageTokens": 626,
         "throttled": 0
       },
@@ -12838,8 +13686,8 @@
         "errorRate": 0.25,
         "p50Ms": 2,
         "p95Ms": 9,
-        "tokens": 2238,
-        "averageTokens": 140,
+        "tokens": 2215,
+        "averageTokens": 138,
         "throttled": 0
       },
       {
@@ -12849,7 +13697,7 @@
         "errorRate": 0.5,
         "p50Ms": 2,
         "p95Ms": 3,
-        "tokens": 600,
+        "tokens": 601,
         "averageTokens": 100,
         "throttled": 0
       },
@@ -12859,9 +13707,9 @@
         "errors": 1,
         "errorRate": 0.2,
         "p50Ms": 3,
-        "p95Ms": 17,
-        "tokens": 948,
-        "averageTokens": 190,
+        "p95Ms": 12,
+        "tokens": 940,
+        "averageTokens": 188,
         "throttled": 0
       },
       {
@@ -12870,7 +13718,7 @@
         "errors": 1,
         "errorRate": 0.333,
         "p50Ms": 2,
-        "p95Ms": 3,
+        "p95Ms": 2,
         "tokens": 211,
         "averageTokens": 70,
         "throttled": 0
@@ -12882,8 +13730,8 @@
         "errorRate": 0,
         "p50Ms": 4,
         "p95Ms": 5,
-        "tokens": 337,
-        "averageTokens": 169,
+        "tokens": 334,
+        "averageTokens": 167,
         "throttled": 0
       },
       {
@@ -12892,7 +13740,7 @@
         "errors": 0,
         "errorRate": 0,
         "p50Ms": 3,
-        "p95Ms": 5,
+        "p95Ms": 8,
         "tokens": 828,
         "averageTokens": 414,
         "throttled": 0
@@ -12903,7 +13751,7 @@
         "errors": 2,
         "errorRate": 1,
         "p50Ms": 15,
-        "p95Ms": 30,
+        "p95Ms": 23,
         "tokens": 168,
         "averageTokens": 84,
         "throttled": 0
@@ -12913,10 +13761,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 4,
-        "tokens": 570,
-        "averageTokens": 570,
+        "p50Ms": 5,
+        "p95Ms": 5,
+        "tokens": 574,
+        "averageTokens": 574,
         "throttled": 0
       },
       {
@@ -12924,8 +13772,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 8,
-        "p95Ms": 8,
+        "p50Ms": 2,
+        "p95Ms": 2,
         "tokens": 2,
         "averageTokens": 2,
         "throttled": 0
@@ -12959,8 +13807,8 @@
         "errorRate": 0,
         "p50Ms": 3,
         "p95Ms": 3,
-        "tokens": 237,
-        "averageTokens": 237,
+        "tokens": 236,
+        "averageTokens": 236,
         "throttled": 0
       },
       {
@@ -12968,8 +13816,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 4,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 249,
         "averageTokens": 249,
         "throttled": 0
@@ -12979,8 +13827,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 1,
-        "p95Ms": 1,
+        "p50Ms": 2,
+        "p95Ms": 2,
         "tokens": 110,
         "averageTokens": 110,
         "throttled": 0
@@ -12990,8 +13838,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 5,
+        "p95Ms": 5,
         "tokens": 317,
         "averageTokens": 317,
         "throttled": 0

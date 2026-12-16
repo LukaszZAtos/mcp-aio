@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T15:56:44.168Z",
+  "generatedAt": "2026-12-16T17:48:04.597Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -12,32 +12,32 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 376,
-        "catalogTokens": 121768,
+        "tools": 377,
+        "catalogTokens": 122066,
         "top1": 1,
         "top3": 1,
         "mrr": 1,
         "avgSearchTokens": 199,
         "maxSearchTokens": 274,
-        "totalSearchTokens": 3983,
+        "totalSearchTokens": 3979,
         "misses": []
       },
       {
         "multiplier": 3,
-        "tools": 1128,
-        "catalogTokens": 366470,
+        "tools": 1131,
+        "catalogTokens": 367368,
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 198,
+        "avgSearchTokens": 199,
         "maxSearchTokens": 267,
-        "totalSearchTokens": 3963,
+        "totalSearchTokens": 3976,
         "misses": []
       },
       {
         "multiplier": 5,
-        "tools": 1880,
-        "catalogTokens": 611356,
+        "tools": 1885,
+        "catalogTokens": 612855,
         "top1": 1,
         "top3": 1,
         "mrr": 1,
@@ -60,14 +60,14 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 376,
-        "catalogTokens": 121768,
-        "top1": 0.8167,
-        "top3": 0.8833,
-        "mrr": 0.8556,
-        "avgSearchTokens": 224,
-        "maxSearchTokens": 395,
-        "totalSearchTokens": 13454,
+        "tools": 377,
+        "catalogTokens": 122066,
+        "top1": 0.85,
+        "top3": 0.9167,
+        "mrr": 0.8889,
+        "avgSearchTokens": 228,
+        "maxSearchTokens": 376,
+        "totalSearchTokens": 13654,
         "misses": [
           {
             "id": "pl-08",
@@ -80,15 +80,6 @@
             ],
             "expected": [
               "fs_edit"
-            ]
-          },
-          {
-            "id": "pl-19",
-            "query": "sprawdź status deploymentu",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "deploy_status"
             ]
           },
           {
@@ -136,20 +127,11 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_fleet_health_probe",
-              "mcp_fleet_heartbeat_poll"
+              "usage_learning_report",
+              "mcp_fleet_health_probe"
             ],
             "expected": [
               "fs_edit"
-            ]
-          },
-          {
-            "id": "en-17",
-            "query": "check deployment status",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "deploy_status"
             ]
           },
           {
@@ -208,14 +190,14 @@
       },
       {
         "multiplier": 3,
-        "tools": 1128,
-        "catalogTokens": 366470,
-        "top1": 0.8333,
-        "top3": 0.8833,
-        "mrr": 0.8672,
-        "avgSearchTokens": 223,
-        "maxSearchTokens": 395,
-        "totalSearchTokens": 13353,
+        "tools": 1131,
+        "catalogTokens": 367368,
+        "top1": 0.8667,
+        "top3": 0.9,
+        "mrr": 0.8992,
+        "avgSearchTokens": 225,
+        "maxSearchTokens": 376,
+        "totalSearchTokens": 13516,
         "misses": [
           {
             "id": "pl-08",
@@ -228,15 +210,6 @@
             ],
             "expected": [
               "fs_edit"
-            ]
-          },
-          {
-            "id": "pl-19",
-            "query": "sprawdź status deploymentu",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "deploy_status"
             ]
           },
           {
@@ -271,20 +244,11 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_fleet_health_probe",
-              "mcp_fleet_heartbeat_poll"
+              "usage_learning_report",
+              "mcp_fleet_health_probe"
             ],
             "expected": [
               "fs_edit"
-            ]
-          },
-          {
-            "id": "en-17",
-            "query": "check deployment status",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "deploy_status"
             ]
           },
           {
@@ -329,11 +293,11 @@
           {
             "id": "en-29",
             "query": "open page in browser",
-            "rank": 3,
+            "rank": 4,
             "predicted": [
               "browser_open",
               "browser_inspect",
-              "browser_navigate"
+              "browser_open_get_v3"
             ],
             "expected": [
               "browser_navigate"
@@ -343,14 +307,14 @@
       },
       {
         "multiplier": 5,
-        "tools": 1880,
-        "catalogTokens": 611356,
-        "top1": 0.8333,
-        "top3": 0.8833,
-        "mrr": 0.8639,
-        "avgSearchTokens": 221,
-        "maxSearchTokens": 395,
-        "totalSearchTokens": 13248,
+        "tools": 1885,
+        "catalogTokens": 612855,
+        "top1": 0.8667,
+        "top3": 0.9167,
+        "mrr": 0.9014,
+        "avgSearchTokens": 223,
+        "maxSearchTokens": 351,
+        "totalSearchTokens": 13400,
         "misses": [
           {
             "id": "pl-08",
@@ -363,15 +327,6 @@
             ],
             "expected": [
               "fs_edit"
-            ]
-          },
-          {
-            "id": "pl-19",
-            "query": "sprawdź status deploymentu",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "deploy_status"
             ]
           },
           {
@@ -403,23 +358,14 @@
           {
             "id": "en-07",
             "query": "edit server.ts to fix the handler",
-            "rank": null,
+            "rank": 3,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_fleet_health_probe",
-              "mcp_fleet_heartbeat_poll"
+              "usage_learning_report",
+              "fs_edit"
             ],
             "expected": [
               "fs_edit"
-            ]
-          },
-          {
-            "id": "en-17",
-            "query": "check deployment status",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "deploy_status"
             ]
           },
           {
@@ -464,11 +410,11 @@
           {
             "id": "en-29",
             "query": "open page in browser",
-            "rank": 3,
+            "rank": 4,
             "predicted": [
               "browser_open",
               "browser_inspect",
-              "browser_navigate"
+              "browser_open_get_v3"
             ],
             "expected": [
               "browser_navigate"
@@ -1244,7 +1190,7 @@
       "mrr": 0.9621,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 230,
+      "avgSearchTokens": 229,
       "maxSearchTokens": 331,
       "misses": [
         {
@@ -1420,7 +1366,7 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 376,
+        "tools": 377,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -1428,7 +1374,7 @@
           "mrr": 0.9621,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 230,
+          "avgSearchTokens": 229,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -1604,7 +1550,7 @@
       },
       {
         "multiplier": 3,
-        "tools": 1128,
+        "tools": 1131,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -1788,7 +1734,7 @@
       },
       {
         "multiplier": 5,
-        "tools": 1880,
+        "tools": 1885,
         "metrics": {
           "total": 66,
           "top1": 0.9394,

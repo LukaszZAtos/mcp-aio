@@ -14,9 +14,11 @@ Control sets `control1` (80 queries), `control2` (60 queries) and `control3` (40
 
 `control7` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 19 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a fourth method: terse command-bar/search-log keyword fragments from a mock internal tool-finder search box grouped by team topic, not full first-time-user prompts, workflow tickets or conversational chat. It was frozen with SHA-256 `88640300e55fedab26abbf4a8ee84b1c74afb796edfbee7411040761d91bf277` before its first run and run once without tuning. First-run result: top-1 0.933 (56/60; meets the R52 >= 0.70 target), top-3 0.983, MRR 0.956, no-tool 5/6, 4 misses; all three shared thresholds are met (margins +0.083 / +0.063 / +0.106), the harness status is `POMIAR` and it never blocks. The R52 report text wrongly called it below 0.85; no threshold failed. no-tool 5/6 is shown for information only: control status is set by top-1, top-3 and MRR, and there is no no-tool threshold for control sets. No ranking change was made after that first run. In R53 its 4 misses were grouped into error classes and fixed with general ranking changes: concrete update/delete action no longer hidden by a schedule intent (1); stronger strong-content name/title bonus for search intent (2); no-tool guard extended from four to three content concepts when an unsupported request matches only one generic concept (1). control7 was rerun unchanged as an after-fix measurement: top-1 1.000, top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses. That after-fix value is a regression measurement, not unseen-user evidence; the file and checksum were not edited.
 
-`control8` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 19 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a fifth method: spoken commands and questions dictated to an internal ops voice assistant, with wake words, filler words, polite spoken phrasing and speech-recognition typos, different from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat and control7 command-bar/search-log keyword fragments. It was frozen with SHA-256 `a6bd7a8a9d2e4771115bf4550db8307cfc737e1f67d71964a9b6045a836bdd4d` before its first run and run once without tuning. First-run result: top-1 0.917 (55/60; meets the R53 >= 0.80 target), top-3 0.933, MRR 0.930, no-tool 5/6, 5 misses. All three shared thresholds pass, but the top-3 margin is +0.013 (< 0.03), so the status is `POMIAR — na granicy` with a warning, never blocking. The R53 no-tool target (6/6) was missed: one out-of-scope French consumer request returned a confident match (5/6). No ranking change was made after that first run; its file and checksum must not be edited.
+`control8` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 19 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a fifth method: spoken commands and questions dictated to an internal ops voice assistant, with wake words, filler words, polite spoken phrasing and speech-recognition typos, different from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat and control7 command-bar/search-log keyword fragments. It was frozen with SHA-256 `a6bd7a8a9d2e4771115bf4550db8307cfc737e1f67d71964a9b6045a836bdd4d` before its first run and run once without tuning. First-run result: top-1 0.917 (55/60; meets the R53 >= 0.80 target), top-3 0.933, MRR 0.930, no-tool 5/6, 5 misses. All three shared thresholds pass, but the top-3 margin is +0.013 (< 0.03), so the status was `POMIAR — na granicy` with a warning, never blocking. The R53 no-tool target (6/6) was missed: one out-of-scope French consumer request returned a confident match (5/6). In R57 its 5 misses were grouped into error classes and fixed with general ranking changes: a stronger action-agreement boost for get plus demotion of a different retrieval action tool, deploy treated as a domain action with multilingual deployment nouns, pause typo variants, Polish poszukaj, and a short-stem guard for unknown foreign words (which also removes the no-tool false positive); 35 consumer no-tool examples across six languages were checked and all return no match. control8 was rerun unchanged as an after-fix measurement: top-1 1.000, top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses. That after-fix value is a regression measurement, not unseen-user evidence; its file and checksum were not edited.
 
-How to read the table: `control1`-`control3` are tuning/regression sets and gate CI; `control4`-`control8` are measurement-only and never gate. The first run of a frozen measurement set is the honest blind number for its authoring method. A value marked after-fix (control4, control5, control6, control7) is a regression measurement: its misses were already used to design general class fixes, so it is not evidence for new users. To test real improvement, add a new frozen measurement set and run it once without tuning.
+`control9` (60 queries: 10 each in EN, DE, ES, FR, UK and PL; 19 typo or missing-diacritic forms; 6 no-tool) is a **measurement-only set** written with a sixth method: clipped internal support-chat snippets and runbook FAQ questions in team shorthand with jargon and abbreviations, different from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log keyword fragments and control8 voice dictation. It was frozen with SHA-256 `97a1a11b1ce84a1d60ea629e06b270ceb2b398a7594e727636708ed176967a1e` before its first run and run once without tuning. First-run result: top-1 0.900 (54/60; meets the R57 >= 0.80 target), top-3 0.967, MRR 0.934, no-tool 6/6, 6 misses. All three shared thresholds pass with margins +0.050 / +0.047 / +0.084, so the status is `POMIAR` with no near-boundary warning. No ranking change was made after that first run; its file and checksum must not be edited.
+
+How to read the table: `control1`-`control3` are tuning/regression sets and gate CI; `control4`-`control9` are measurement-only and never gate. The first run of a frozen measurement set is the honest blind number for its authoring method. A value marked after-fix (control4, control5, control6, control7, control8) is a regression measurement: its misses were already used to design general class fixes, so it is not evidence for new users. To test real improvement, add a new frozen measurement set and run it once without tuning.
 
 Margins are `actual - threshold`. A passing set with any margin below 0.03 is marked **na granicy** and reported as a warning (with the set name and number) in the control report and the CI step summary; it does not block merge. The thresholds stay at top-1 >= 0.85, top-3 >= 0.92, MRR >= 0.85 and are not lowered. Control status is computed from these three threshold rows only; no-tool accuracy is shown separately and is not a control threshold. Mixing the roles gives false confidence: tuning on a measurement set turns it into another tuning set, and quoting a tuned set as unseen-user quality hides that its misses were already used to change ranking. A set that passes only on the boundary is a warning to watch, not evidence of headroom.
 
@@ -133,16 +135,16 @@ Query: `Check whether anyone has approved my latest changes yet.`
 
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
-| Tools in tools/list | 4 | 376 |
-| tools/list schema tokens | 1,411 | 132,472 |
+| Tools in tools/list | 4 | 377 |
+| tools/list schema tokens | 1,411 | 132,796 |
 | Average tool_search response tokens | 405 | 405 |
 | Max tool_search response tokens | 555 | 555 |
 | Average tool_describe response tokens | 331 | 331 |
 | Max tool_describe response tokens | 883 | 883 |
-| Average tokens per scenario | 2,165 | 132,484 |
-| Max tokens per scenario | 2,877 | 132,498 |
-| Total tokens for 48 scenarios | 103,896 | 6,359,247 |
-| Full / gateway cost ratio | 61.21x | 1x |
+| Average tokens per scenario | 2,164 | 132,808 |
+| Max tokens per scenario | 2,877 | 132,822 |
+| Total tokens for 48 scenarios | 103,895 | 6,374,799 |
+| Full / gateway cost ratio | 61.36x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -154,7 +156,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 61.21x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 61.36x fewer tokens per scenario.
 
 ## Formula
 
@@ -170,21 +172,21 @@ Calls, duplicate calls, status, duration and every token number come from the se
 
 | Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Znajdź plik i popraw błąd | gateway | 44,199 | 12,622 | 56,821 | 22 | 0 | 726 ms | ok |
-| Znajdź plik i popraw błąd | coding | 165,514 | 2,358 | 167,872 | 8 | 0 | 309 ms | ok |
-| Znajdź plik i popraw błąd | full | 1,481,522 | 2,347 | 1,483,869 | 8 | 0 | 274 ms | ok |
-| Sprawdź stan instalacji i napraw | gateway | 44,140 | 19,685 | 63,825 | 22 | 0 | 1047 ms | ok |
-| Sprawdź stan instalacji i napraw | coding | 165,460 | 11,094 | 176,554 | 8 | 0 | 949 ms | ok |
-| Sprawdź stan instalacji i napraw | full | 1,481,471 | 11,136 | 1,492,607 | 8 | 0 | 1075 ms | ok |
-| Uratuj pamięć i sprawdź jakość | gateway | 36,227 | 8,877 | 45,104 | 18 | 0 | 210 ms | ok |
-| Uratuj pamięć i sprawdź jakość | coding | 165,559 | 2,531 | 168,090 | 8 | 0 | 63 ms | ok |
-| Uratuj pamięć i sprawdź jakość | full | 1,481,569 | 3,000 | 1,484,569 | 8 | 0 | 44 ms | ok |
-| Przygotuj raport z dwóch źródeł | gateway | 40,263 | 10,019 | 50,282 | 20 | 0 | 169 ms | ok |
-| Przygotuj raport z dwóch źródeł | coding | 165,589 | 1,868 | 167,457 | 8 | 0 | 38 ms | ok |
-| Przygotuj raport z dwóch źródeł | full | 1,481,597 | 1,854 | 1,483,451 | 8 | 0 | 39 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | gateway | 34,259 | 6,538 | 40,797 | 17 | 0 | 166 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | coding | 186,257 | 1,479 | 187,736 | 9 | 0 | 74 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | full | 1,666,766 | 1,471 | 1,668,237 | 9 | 0 | 111 ms | ok |
+| Znajdź plik i popraw błąd | gateway | 44,199 | 12,510 | 56,709 | 22 | 0 | 1609 ms | ok |
+| Znajdź plik i popraw błąd | coding | 165,514 | 2,363 | 167,877 | 8 | 0 | 830 ms | ok |
+| Znajdź plik i popraw błąd | full | 1,485,314 | 2,346 | 1,487,660 | 8 | 0 | 873 ms | ok |
+| Sprawdź stan instalacji i napraw | gateway | 44,140 | 19,531 | 63,671 | 22 | 0 | 1761 ms | ok |
+| Sprawdź stan instalacji i napraw | coding | 165,460 | 11,109 | 176,569 | 8 | 0 | 1548 ms | ok |
+| Sprawdź stan instalacji i napraw | full | 1,485,263 | 11,155 | 1,496,418 | 8 | 0 | 1480 ms | ok |
+| Uratuj pamięć i sprawdź jakość | gateway | 36,227 | 8,789 | 45,016 | 18 | 0 | 394 ms | ok |
+| Uratuj pamięć i sprawdź jakość | coding | 165,559 | 2,529 | 168,088 | 8 | 0 | 88 ms | ok |
+| Uratuj pamięć i sprawdź jakość | full | 1,485,361 | 3,000 | 1,488,361 | 8 | 0 | 98 ms | ok |
+| Przygotuj raport z dwóch źródeł | gateway | 40,263 | 9,934 | 50,197 | 20 | 0 | 365 ms | ok |
+| Przygotuj raport z dwóch źródeł | coding | 165,589 | 1,863 | 167,452 | 8 | 0 | 64 ms | ok |
+| Przygotuj raport z dwóch źródeł | full | 1,485,389 | 1,851 | 1,487,240 | 8 | 0 | 101 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | gateway | 34,259 | 6,421 | 40,680 | 17 | 0 | 303 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | coding | 186,257 | 1,492 | 187,749 | 9 | 0 | 97 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | full | 1,671,032 | 1,476 | 1,672,508 | 9 | 0 | 125 ms | ok |
 
 Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.
 

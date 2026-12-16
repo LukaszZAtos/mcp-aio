@@ -20,12 +20,13 @@ The test is part of `npm test`.
 
 ## What the screen shows
 
-- **Measurement sets** (`control4`–`control8`, plus any newer measurement set in
-  the reports; `control8` is the voice-dictation set): query count, first-run top-1/top-3/MRR
-  and no-tool, and the current after-fix score. The first run is the blind
-  number because the set was frozen before its first run and never tuned on.
-  An after-fix value is a regression measurement, not evidence for new users; a set
-  without an after-fix rerun (`control8`) shows `—` in that column.
+- **Measurement sets** (`control4`–`control8`, plus control9 and any newer
+  measurement set in the reports; `control8` is the voice-dictation set and
+  `control9` is the support-chat shorthand set): query count, first-run
+  top-1/top-3/MRR and no-tool, and the current after-fix score. The first run is
+  the blind number because the set was frozen before its first run and never
+  tuned on. An after-fix value is a regression measurement, not evidence for new
+  users; a set without an after-fix rerun (`control9`) shows `—` in that column.
 - **First-run chart**: top-1 of each measurement set in order, on a 0–100% scale.
 - **Tuning sets** (`control1`–`control3`): shown in a separate group with the
   note that they gate regressions and are not evidence for new users.

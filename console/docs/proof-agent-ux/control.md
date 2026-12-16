@@ -1,6 +1,6 @@
 # Blind control query report
 
-Generated: 2026-12-16T16:05:29.735Z
+Generated: 2026-12-16T17:47:56.380Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
@@ -12,19 +12,20 @@ Disclosure: Set 1 was written before any ranking run. General fixes were made af
 
 | Set | Role | Queries | Top-1 (margin) | Top-3 (margin) | MRR (margin) | No-tool | Status |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| control1 | tuning | 80 | 0.925 (+0.075) | 0.963 (+0.043) | 0.942 (+0.092) | 12/12 | PASS |
+| control1 | tuning | 80 | 0.950 (+0.100) | 0.988 (+0.068) | 0.967 (+0.117) | 12/12 | PASS |
 | control2 | tuning | 60 | 0.917 (+0.067) | 1.000 (+0.080) | 0.953 (+0.103) | 12/12 | PASS |
 | control3 | tuning | 40 | 0.975 (+0.125) | 1.000 (+0.080) | 0.983 (+0.133) | 6/6 | PASS |
 | control4 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control5 | measurement | 63 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 5/5 | POMIAR |
 | control6 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control7 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
-| control8 | measurement | 60 | 0.917 (+0.067) | 0.933 (+0.013) | 0.930 (+0.080) | 5/6 | POMIAR — na granicy |
-| all | — | 483 | 0.965 | 0.986 | 0.974 | 58/59 | informational |
+| control8 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
+| control9 | measurement | 60 | 0.900 (+0.050) | 0.967 (+0.047) | 0.934 (+0.084) | 6/6 | POMIAR |
+| all | — | 543 | 0.971 | 0.995 | 0.981 | 65/65 | informational |
 
 ## Warnings
 
-- WARN na granicy control8 (Voice-dictation measurement set (60 queries, written after control7, never tuned on, frozen before first run)): control control8 top-3 (60 blind queries) = 0.933, margin +0.013 < 0.03 (threshold >= 0.92)
+- none (all passing sets have margin >= 0.03).
 
 ## Blind control set 1 (80 queries, written before any ranking run) (80 frozen queries)
 
@@ -42,18 +43,18 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control1 top-1 (80 blind queries) | >= 0.85 | 0.925 | +0.075 | PASS |
-| control control1 top-3 (80 blind queries) | >= 0.92 | 0.963 | +0.043 | PASS |
-| control control1 MRR (80 blind queries) | >= 0.85 | 0.942 | +0.092 | PASS |
+| control control1 top-1 (80 blind queries) | >= 0.85 | 0.950 | +0.100 | PASS |
+| control control1 top-3 (80 blind queries) | >= 0.92 | 0.988 | +0.068 | PASS |
+| control control1 MRR (80 blind queries) | >= 0.85 | 0.967 | +0.117 | PASS |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 80 |
-| Top-1 | 0.925 |
-| Top-3 | 0.963 |
-| MRR | 0.942 |
+| Top-1 | 0.950 |
+| Top-3 | 0.988 |
+| MRR | 0.967 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 207 |
+| Avg search tokens | 210 |
 | Max search tokens | 346 |
 
 By kind:
@@ -63,8 +64,8 @@ By kind:
 | `short` | 18 | 1.000 | 1.000 | 1.000 |
 | `sentence` | 20 | 0.900 | 1.000 | 0.942 |
 | `no_verb` | 12 | 0.833 | 0.917 | 0.878 |
-| `typo` | 10 | 0.900 | 0.900 | 0.900 |
-| `mixed_language` | 8 | 0.875 | 0.875 | 0.875 |
+| `typo` | 10 | 1.000 | 1.000 | 1.000 |
+| `mixed_language` | 8 | 1.000 | 1.000 | 1.000 |
 | `no_tool` | 12 | 1.000 | 1.000 | 1.000 |
 
 By language:
@@ -72,8 +73,8 @@ By language:
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
 | `pl` | 39 | 0.897 | 0.974 | 0.932 |
-| `en` | 33 | 0.970 | 0.970 | 0.970 |
-| `mixed` | 8 | 0.875 | 0.875 | 0.875 |
+| `en` | 33 | 1.000 | 1.000 | 1.000 |
+| `mixed` | 8 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
 
@@ -86,9 +87,9 @@ By trait (a query can carry several tags):
 | `cross_domain_name` | 2 | 1.000 | 1.000 | 1.000 |
 | `two_groups` | 3 | 1.000 | 1.000 | 1.000 |
 | `no_verb` | 12 | 0.833 | 0.917 | 0.878 |
-| `typo` | 10 | 0.900 | 0.900 | 0.900 |
-| `code_switching` | 8 | 0.875 | 0.875 | 0.875 |
-| `pl_en` | 1 | 0.000 | 0.000 | 0.000 |
+| `typo` | 10 | 1.000 | 1.000 | 1.000 |
+| `code_switching` | 8 | 1.000 | 1.000 | 1.000 |
+| `pl_en` | 1 | 1.000 | 1.000 | 1.000 |
 | `en_pl` | 3 | 1.000 | 1.000 | 1.000 |
 | `pl_de` | 1 | 1.000 | 1.000 | 1.000 |
 | `en_es` | 1 | 1.000 | 1.000 | 1.000 |
@@ -118,8 +119,6 @@ Misses:
 - `c21` (sentence, pl) "Pokaż strukturę tabel w bazie danych." rank 2; predicted db_list, db_schema, db_query; expected db_schema
 - `c43` (no_verb, pl) "raport kosztów agenta" rank 5; predicted cost_attribution_report, agent_executive_summary, agent_efficiency_audit_report; expected budget_report
 - `c44` (no_verb, pl) "schemat bazy danych" rank 3; predicted db_list, db_query, db_schema; expected db_schema
-- `c59` (typo, en) "show deplyment status" rank none; predicted none; expected deploy_status
-- `c61` (mixed_language, mixed) "pokaż status deployment w produkcji" rank none; predicted none; expected deploy_status
 
 Where the queries come from:
 
@@ -1104,29 +1103,27 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control8 top-1 (60 blind queries) | >= 0.85 | 0.917 | +0.067 | PASS (pomiar) |
-| control control8 top-3 (60 blind queries) | >= 0.92 | 0.933 | +0.013 | PASS — na granicy (pomiar) |
-| control control8 MRR (60 blind queries) | >= 0.85 | 0.930 | +0.080 | PASS (pomiar) |
-
-Na granicy (zapas < 0.03): control control8 top-3 (60 blind queries) — zapas +0.013 (wynik 0.933, próg >= 0.92).
+| control control8 top-1 (60 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+| control control8 top-3 (60 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS (pomiar) |
+| control control8 MRR (60 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 60 |
-| Top-1 | 0.917 |
-| Top-3 | 0.933 |
-| MRR | 0.930 |
-| No-tool accuracy | 5/6 |
-| Avg search tokens | 203 |
+| Top-1 | 1.000 |
+| Top-3 | 1.000 |
+| MRR | 1.000 |
+| No-tool accuracy | 6/6 |
+| Avg search tokens | 202 |
 | Max search tokens | 282 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `voice_dictation` | 35 | 0.943 | 0.971 | 0.958 |
-| `voice_dictation_typo` | 19 | 0.895 | 0.895 | 0.908 |
-| `voice_dictation_no_tool` | 6 | 0.833 | 0.833 | 0.833 |
+| `voice_dictation` | 35 | 1.000 | 1.000 | 1.000 |
+| `voice_dictation_typo` | 19 | 1.000 | 1.000 | 1.000 |
+| `voice_dictation_no_tool` | 6 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
@@ -1134,18 +1131,18 @@ By language:
 | --- | ---: | ---: | ---: | ---: |
 | `en` | 10 | 1.000 | 1.000 | 1.000 |
 | `de` | 10 | 1.000 | 1.000 | 1.000 |
-| `es` | 10 | 0.900 | 1.000 | 0.933 |
-| `fr` | 10 | 0.700 | 0.700 | 0.725 |
+| `es` | 10 | 1.000 | 1.000 | 1.000 |
+| `fr` | 10 | 1.000 | 1.000 | 1.000 |
 | `uk` | 10 | 1.000 | 1.000 | 1.000 |
-| `pl` | 10 | 0.900 | 0.900 | 0.920 |
+| `pl` | 10 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `measurement` | 60 | 0.917 | 0.933 | 0.930 |
-| `voice` | 60 | 0.917 | 0.933 | 0.930 |
-| `typo` | 19 | 0.895 | 0.895 | 0.908 |
+| `measurement` | 60 | 1.000 | 1.000 | 1.000 |
+| `voice` | 60 | 1.000 | 1.000 | 1.000 |
+| `typo` | 19 | 1.000 | 1.000 | 1.000 |
 
 Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
 
@@ -1154,11 +1151,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 Misses:
 
-- `c8-23` (voice_dictation, es) "lee el archivo config punto json del proyecto" rank 3; predicted symbol_search, agent_efficiency_json_repair, fs_read; expected fs_read
-- `c8-38` (voice_dictation_typo, fr) "verifie l etat du deploiement en production" rank none; predicted none; expected deploy_status
-- `c8-39` (voice_dictation_typo, fr) "met en pausse le cron de nuit" rank 4; predicted cron_create, cron_list, cron_delete; expected cron_toggle
-- `c8-40` (voice_dictation_no_tool, fr) "trouve un restaurant italien pres de la gare" rank none; predicted tool_search, roi_budget_guard, mcp_booster_tx_rollback; expected (no tool); confident match returned for an out-of-scope request
-- `c8-55` (voice_dictation, pl) "poszukaj w notatkach pamięci planu wdrożenia" rank 5; predicted memory_get, memory_set, memory_list; expected memory_search
+- none on the base catalog.
 
 Where the queries come from:
 
@@ -1234,3 +1227,150 @@ The data file is `console/scripts/agent-ux-control8-queries.json`. The queries a
 | `c8-58` | voice_dictation_typo | pl | measurement, voice, typo | sprawdz status ostatniego wdrozenia na produkcji | `deploy_status` |
 | `c8-59` | voice_dictation_typo | pl | measurement, voice, typo | wstrzymaj codzieny cron job | `cron_toggle` |
 | `c8-60` | voice_dictation_no_tool | pl | measurement, voice | zamów mi pizzę na kolację | (no tool) |
+
+
+## Support-chat shorthand and runbook FAQ measurement set (60 queries, written after control8, never tuned on, frozen before first run) (60 frozen queries)
+
+Role: **measurement** (measurement-only: never used for tuning, never blocks CI).
+
+Queries: 60. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+
+No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
+
+Frozen-set rule: The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.
+
+Note: Support-chat shorthand and runbook FAQ measurement set (60 queries: 10 each EN, DE, ES, FR, UK, PL). Authored as clipped internal support-chat snippets and runbook FAQ questions in team shorthand with jargon and abbreviations (repo, cfg, cron, pr, session), including typos and missing diacritics; a different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log keyword fragments and control8 voice dictation. Includes 19 typo or missing-diacritic snippets and 6 no-tool everyday consumer requests. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.
+
+Control gate:
+
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control9 top-1 (60 blind queries) | >= 0.85 | 0.900 | +0.050 | PASS (pomiar) |
+| control control9 top-3 (60 blind queries) | >= 0.92 | 0.967 | +0.047 | PASS (pomiar) |
+| control control9 MRR (60 blind queries) | >= 0.85 | 0.934 | +0.084 | PASS (pomiar) |
+
+| Metric | Value |
+| --- | ---: |
+| Queries | 60 |
+| Top-1 | 0.900 |
+| Top-3 | 0.967 |
+| MRR | 0.934 |
+| No-tool accuracy | 6/6 |
+| Avg search tokens | 200 |
+| Max search tokens | 277 |
+
+By kind:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `support_shorthand` | 35 | 0.914 | 0.971 | 0.944 |
+| `support_shorthand_typo` | 19 | 0.842 | 0.947 | 0.895 |
+| `support_shorthand_no_tool` | 6 | 1.000 | 1.000 | 1.000 |
+
+By language:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `en` | 10 | 0.800 | 0.900 | 0.850 |
+| `de` | 10 | 0.900 | 1.000 | 0.933 |
+| `es` | 10 | 1.000 | 1.000 | 1.000 |
+| `fr` | 10 | 0.800 | 0.900 | 0.870 |
+| `uk` | 10 | 0.900 | 1.000 | 0.950 |
+| `pl` | 10 | 1.000 | 1.000 | 1.000 |
+
+By trait (a query can carry several tags):
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `measurement` | 60 | 0.900 | 0.967 | 0.934 |
+| `support_shorthand` | 60 | 0.900 | 0.967 | 0.934 |
+| `typo` | 19 | 0.842 | 0.947 | 0.895 |
+
+Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
+
+| ID | Query | Picked (top 3) | Acceptable | Rank |
+| --- | --- | --- | --- | ---: |
+
+Misses:
+
+- `c9-02` (support_shorthand_typo, en) "runbook faq: how do i see uncommited changes in the working tree" rank none; predicted none; expected git_diff
+- `c9-07` (support_shorthand_typo, en) "support chat: note this for team memory, friday deply freeze" rank 2; predicted memory_get, memory_set, memory_list; expected memory_set
+- `c9-14` (support_shorthand, de) "runbook faq: lies die notiz mit dem schlüssel release plan" rank 3; predicted deploy_plan, planning_notebook, memory_get; expected memory_get
+- `c9-31` (support_shorthand_typo, fr) "chat support: montre le diff des changemnts non valides" rank 2; predicted skill_diff, git_diff, mcp_apps_diff; expected git_diff
+- `c9-33` (support_shorthand, fr) "chat support: ouvre le fichier config point json dans le dossier" rank 5; predicted fs_delete, fs_list, fs_edit; expected fs_read
+- `c9-41` (support_shorthand, uk) "чат підтримки: покажи останні коміти гілки в репозиторії" rank 2; predicted git_branch, git_log, git_diff; expected git_log
+
+Where the queries come from:
+
+| Kind | Origin |
+| --- | --- |
+| `support_shorthand` | Clipped internal support-chat snippet or runbook FAQ question in team shorthand with jargon and abbreviations. |
+| `support_shorthand_typo` | The same support-chat or runbook shorthand with a realistic typo or missing diacritic. |
+| `support_shorthand_no_tool` | Out-of-scope everyday consumer request pasted into support chat; no covered tool should match. |
+
+### Queries in the blind control set
+
+The data file is `console/scripts/agent-ux-control9-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `c9-01` | support_shorthand | en | measurement, support_shorthand | support chat: customer wants repo commit history from last week | `git_log` |
+| `c9-02` | support_shorthand_typo | en | measurement, support_shorthand, typo | runbook faq: how do i see uncommited changes in the working tree | `git_diff` |
+| `c9-03` | support_shorthand | en | measurement, support_shorthand | support snippet: ci pipeline needs a full test suite run now | `test_run` |
+| `c9-04` | support_shorthand_typo | en | measurement, support_shorthand, typo | runbook faq: whcih tests failed in the last suite run | `test_failures` |
+| `c9-05` | support_shorthand | en | measurement, support_shorthand | support snippet: read cfg file config dot json in workspace | `fs_read` |
+| `c9-06` | support_shorthand_typo | en | measurement, support_shorthand, typo | runbook faq: serch a string across repo files | `fs_grep` |
+| `c9-07` | support_shorthand_typo | en | measurement, support_shorthand, typo | support chat: note this for team memory, friday deply freeze | `memory_set` |
+| `c9-08` | support_shorthand | en | measurement, support_shorthand | runbook faq: find old release notes in memory | `memory_search` |
+| `c9-09` | support_shorthand | en | measurement, support_shorthand | support snippet: pause the nightly cron job until monday | `cron_toggle` |
+| `c9-10` | support_shorthand_no_tool | en | measurement, support_shorthand | book me a taxi to the airport at six | (no tool) |
+| `c9-11` | support_shorthand_typo | de | measurement, support_shorthand, typo | support chat: brauche die letzen commits aus dem repo | `git_log` |
+| `c9-12` | support_shorthand | de | measurement, support_shorthand | runbook faq: wie starte ich die test suite im projekt | `test_run` |
+| `c9-13` | support_shorthand | de | measurement, support_shorthand | support snippet: zeig mir die dateien im ordner | `fs_list` |
+| `c9-14` | support_shorthand | de | measurement, support_shorthand | runbook faq: lies die notiz mit dem schlüssel release plan | `memory_get` |
+| `c9-15` | support_shorthand | de | measurement, support_shorthand | support snippet: entferne die alte notiz aus dem gedächtnis | `memory_delete` |
+| `c9-16` | support_shorthand | de | measurement, support_shorthand | runbook faq: plane einen täglichen bericht um acht uhr | `cron_create` |
+| `c9-17` | support_shorthand | de | measurement, support_shorthand | support chat: status des letzten deployments bitte | `deploy_status` |
+| `c9-18` | support_shorthand_typo | de | measurement, support_shorthand, typo | runbook faq: markiere die aufgabe im plan als erledgit | `task_update` |
+| `c9-19` | support_shorthand_typo | de | measurement, support_shorthand, typo | support snippet: liste alle cron jbos auf | `cron_list` |
+| `c9-20` | support_shorthand_no_tool | de | measurement, support_shorthand | reservier mir bitte einen tisch im kino | (no tool) |
+| `c9-21` | support_shorthand | es | measurement, support_shorthand | chat soporte: revisa el estado del repositorio git | `git_status` |
+| `c9-22` | support_shorthand_typo | es | measurement, support_shorthand, typo | faq runbook: ejecuta la suite de pruebas del proycto | `test_run` |
+| `c9-23` | support_shorthand | es | measurement, support_shorthand | chat soporte: busca una cadena de texto en los archivos del repo | `fs_grep` |
+| `c9-24` | support_shorthand | es | measurement, support_shorthand | faq runbook: muestra la lista de notas de memoria | `memory_list` |
+| `c9-25` | support_shorthand | es | measurement, support_shorthand | chat soporte: agrega una tarea al plan compartido | `task_add` |
+| `c9-26` | support_shorthand_typo | es | measurement, support_shorthand, typo | faq runbook: actualiza la tarea de revision como completada | `task_update` |
+| `c9-27` | support_shorthand | es | measurement, support_shorthand | chat soporte: pausa el cron nocturno hasta el lunes | `cron_toggle` |
+| `c9-28` | support_shorthand | es | measurement, support_shorthand | faq runbook: muestra el estado del presupuesto actual | `budget_status` |
+| `c9-29` | support_shorthand_typo | es | measurement, support_shorthand, typo | chat soporte: toma una captura de la pagina de facturación | `browser_screenshot` |
+| `c9-30` | support_shorthand_no_tool | es | measurement, support_shorthand | pide una pizza margarita para cenar | (no tool) |
+| `c9-31` | support_shorthand_typo | fr | measurement, support_shorthand, typo | chat support: montre le diff des changemnts non valides | `git_diff` |
+| `c9-32` | support_shorthand | fr | measurement, support_shorthand | faq runbook: lance la suite de tests du projet | `test_run` |
+| `c9-33` | support_shorthand | fr | measurement, support_shorthand | chat support: ouvre le fichier config point json dans le dossier | `fs_read` |
+| `c9-34` | support_shorthand | fr | measurement, support_shorthand | faq runbook: cherche dans les notes de mémoire le plan de vacances | `memory_search` |
+| `c9-35` | support_shorthand_typo | fr | measurement, support_shorthand, typo | chat support: supprime la vieile note de memoire | `memory_delete` |
+| `c9-36` | support_shorthand | fr | measurement, support_shorthand | faq runbook: mets en pause le cron de nuit | `cron_toggle` |
+| `c9-37` | support_shorthand | fr | measurement, support_shorthand | chat support: affiche la liste des cron jobs planifiés | `cron_list` |
+| `c9-38` | support_shorthand_typo | fr | measurement, support_shorthand, typo | faq runbook: verifie l etat du deploiement en prod | `deploy_status` |
+| `c9-39` | support_shorthand | fr | measurement, support_shorthand | chat support: liste les tâches du plan partagé | `task_list` |
+| `c9-40` | support_shorthand_no_tool | fr | measurement, support_shorthand | commande un taxi pour l aéroport demain | (no tool) |
+| `c9-41` | support_shorthand | uk | measurement, support_shorthand | чат підтримки: покажи останні коміти гілки в репозиторії | `git_log` |
+| `c9-42` | support_shorthand_typo | uk | measurement, support_shorthand, typo | faq runbook: запусни тести проєкту та покажи звіт | `test_run` |
+| `c9-43` | support_shorthand | uk | measurement, support_shorthand | чат підтримки: покажи список файлів у теці проєкту | `fs_list` |
+| `c9-44` | support_shorthand | uk | measurement, support_shorthand | faq runbook: прочитай файл config у робочій області | `fs_read` |
+| `c9-45` | support_shorthand_typo | uk | measurement, support_shorthand, typo | чат підтримки: знайди в нотатках памяти план релізу | `memory_search` |
+| `c9-46` | support_shorthand | uk | measurement, support_shorthand | faq runbook: прочитай нотатку пам'яті за ключем release | `memory_get` |
+| `c9-47` | support_shorthand | uk | measurement, support_shorthand | чат підтримки: додай завдання до спільного плану | `task_add` |
+| `c9-48` | support_shorthand_typo | uk | measurement, support_shorthand, typo | faq runbook: зупни щоденне cron завдання | `cron_toggle` |
+| `c9-49` | support_shorthand | uk | measurement, support_shorthand | чат підтримки: перевір статус розгортання на продакшені | `deploy_status` |
+| `c9-50` | support_shorthand_no_tool | uk | measurement, support_shorthand | виклич мені таксі до аеропорту на шосту | (no tool) |
+| `c9-51` | support_shorthand | pl | measurement, support_shorthand | chat wsparcia: sprawdź stan repo gita | `git_status` |
+| `c9-52` | support_shorthand_typo | pl | measurement, support_shorthand, typo | faq runbook: uruchom testy projektu i pokasz raport | `test_run` |
+| `c9-53` | support_shorthand_typo | pl | measurement, support_shorthand, typo | chat wsparcia: przeczytaj plik config json w workspce | `fs_read` |
+| `c9-54` | support_shorthand | pl | measurement, support_shorthand | faq runbook: przeszukaj pliki projektu pod kątem frazy buildWidget | `fs_grep` |
+| `c9-55` | support_shorthand | pl | measurement, support_shorthand | chat wsparcia: zapisz w pamięci notatkę o oknie wdrożenia | `memory_set` |
+| `c9-56` | support_shorthand | pl | measurement, support_shorthand | faq runbook: wypisz wszystkie notatki z pamięci | `memory_list` |
+| `c9-57` | support_shorthand | pl | measurement, support_shorthand | chat wsparcia: zaplanuj codzienny raport o ósmej rano | `cron_create` |
+| `c9-58` | support_shorthand | pl | measurement, support_shorthand | faq runbook: oznacz zadanie w planie jako zrobione | `task_update` |
+| `c9-59` | support_shorthand_typo | pl | measurement, support_shorthand, typo | chat wsparcia: pokaż status budzetu projektu | `budget_status` |
+| `c9-60` | support_shorthand_no_tool | pl | measurement, support_shorthand | zarezerwuj mi taksówkę na lotnisko na szóstą | (no tool) |

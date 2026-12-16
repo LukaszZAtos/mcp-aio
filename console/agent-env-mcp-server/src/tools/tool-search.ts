@@ -1075,6 +1075,17 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   pausieren: ['pause', 'stop', 'update', 'toggle'],
   pausiert: ['pause', 'stop', 'update', 'toggle'],
   pausiertest: ['pause', 'stop', 'update', 'toggle'],
+  pausse: ['pause', 'update', 'toggle'],
+  paussez: ['pause', 'update', 'toggle'],
+  deploiement: ['deployment', 'deploy', 'release'],
+  deploiements: ['deployment', 'deploy', 'release'],
+  despliegue: ['deployment', 'deploy', 'release'],
+  despliegues: ['deployment', 'deploy', 'release'],
+  bereitstellung: ['deployment', 'deploy', 'release'],
+  bereitstellungen: ['deployment', 'deploy', 'release'],
+  розгортання: ['deployment', 'deploy', 'release'],
+  poszukaj: ['search', 'find'],
+  poszukajcie: ['search', 'find'],
   mets: ['pause', 'update', 'set'],
   met: ['pause', 'update', 'set'],
   mettre: ['pause', 'update', 'set'],
@@ -1520,11 +1531,17 @@ function stem(token: string): string {
 }
 
 function expandToken(raw: string): string[] {
-  const out = new Set([raw, stem(raw)])
+  const rawStem = stem(raw)
+  const out = new Set([raw])
+  // A stem that removes a final "s" from an unknown foreign word (French
+  // "pres" -> "pre") must not create a short accidental match such as the
+  // generic prefix in "Pre-flight". Keep short stems only for known forms.
+  if (rawStem === raw || rawStem.length >= 4 || FORM_TO_EXPANSIONS.has(raw) || FORM_TO_EXPANSIONS.has(rawStem)) {
+    out.add(rawStem)
+  }
   const cluster = FORM_TO_EXPANSIONS.get(raw)
   if (cluster) for (const word of cluster) out.add(word)
   // Inflected forms (failing -> fail) inherit the cluster of their stem.
-  const rawStem = stem(raw)
   if (rawStem !== raw) {
     const stemCluster = FORM_TO_EXPANSIONS.get(rawStem)
     if (stemCluster) for (const word of stemCluster) out.add(word)
@@ -1950,7 +1967,14 @@ function prepareTerms(terms: QueryTerm[], idf: Map<string, number>): PreparedTer
     actionOnly: term.actionOnly,
     actionCanons: term.actionCanons,
     expansions: term.expansions.map((expanded) => {
-      const stemmed = stem(expanded)
+      const rawStem = stem(expanded)
+      const skipShortStem =
+        expanded === term.raw &&
+        rawStem !== expanded &&
+        rawStem.length < 4 &&
+        !FORM_TO_EXPANSIONS.has(expanded) &&
+        !FORM_TO_EXPANSIONS.has(rawStem)
+      const stemmed = skipShortStem ? expanded : rawStem
       const isAction = actionCanonOfToken(expanded).size > 0
       return {
         expanded,
@@ -2009,7 +2033,7 @@ const GENERIC_HISTORY_TERMS = new Set(
 // tests"). They rank as a command intent and as content when they match a tool
 // name or title, so a short request with no other domain word still finds the
 // test tools instead of returning no match.
-const DOMAIN_ACTION_CANONS = new Set(['test', 'schedule', 'remember'])
+const DOMAIN_ACTION_CANONS = new Set(['test', 'schedule', 'remember', 'deploy'])
 // Generic hypernyms appear in many unrelated tool names. They still match
 // their own tools, but get ordinary content weight instead of the strong
 // head-of-name bonus, so a specific object word (`screenshot`, `diff`) wins.
@@ -2176,11 +2200,16 @@ function scoreTool(
     for (const value of action) if (compatible.has(value)) agrees = true
     if (agrees) {
       agreesPrimary = true
-      score *= primary === 'check' ? 1.1 : 1.35
+      score *= primary === 'check' ? 1.1 : primary === 'get' ? 1.5 : 1.35
     } else if (context.familyMatchesIntent) {
       const toolIsRead = [...action].some((value) => READ_ACTIONS.has(value))
       const primaryIsRead = READ_ACTIONS.has(primary)
       score *= primaryIsRead && toolIsRead ? 0.8 : 0.7
+    } else if ((primary === 'get' || primary === 'search' || primary === 'list') && [...action].some((value) => READ_ACTIONS.has(value))) {
+      // A specific retrieval verb should prefer a tool whose declared action
+      // matches it over another retrieval tool that only shares incidental
+      // words (for example symbol_search for "read config file").
+      score *= 0.85
     }
     const negatedOnly = context.negatedOnly
     if (!agrees && negatedOnly && negatedOnly.size > 0) {
