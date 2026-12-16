@@ -142,11 +142,27 @@ function truncateCore(text: string, maxChars: number): string {
   return `${body.replace(/[,;:\-]+$/, '')}.`
 }
 
+export type RetrySafety = 'safe_read_only' | 'safe_idempotent' | 'never_retry'
+
+/**
+ * What an agent may do after a broken stream or timeout, derived from the
+ * existing MCP annotations. A read-only tool is always safe to repeat. A
+ * tool with idempotentHint=true is safe to repeat with the same arguments
+ * (no extra side effect). Every other write is never retried without an
+ * Idempotency-Key.
+ */
+export function retrySafetyFor(readOnlyHint?: boolean, idempotentHint?: boolean): RetrySafety {
+  if (readOnlyHint === true) return 'safe_read_only'
+  if (idempotentHint === true) return 'safe_idempotent'
+  return 'never_retry'
+}
+
 export interface SurfaceDescriptionInput {
   name: string
   baseDescription: string
   readOnlyHint?: boolean
   destructiveHint?: boolean
+  idempotentHint?: boolean
   openWorldHint?: boolean
   hasOutputSchema?: boolean
   siblings?: string[]
@@ -196,7 +212,14 @@ export function surfaceDescriptionFor(input: SurfaceDescriptionInput): string {
   const healedMarkers = /\[WHEN\]:/.test(input.baseDescription)
     ? ' [WHEN]: task matches; [PARAMS]: see schema; [RECOVERY]: fix input or use alternative.'
     : ''
-  return `${core} When to use: ${when}; ${altText}. Returns: ${returns}. Side effects: ${side}.${healedMarkers}`
+  const retry = retrySafetyFor(input.readOnlyHint, input.idempotentHint)
+  const retryText =
+    retry === 'safe_read_only'
+      ? 'Retry safety: safe_read_only.'
+      : retry === 'safe_idempotent'
+        ? 'Retry safety: safe_idempotent (same arguments have no extra effect).'
+        : 'Retry safety: never_retry (retry only with the same Idempotency-Key).'
+  return `${core} When to use: ${when}; ${altText}. Returns: ${returns}. Side effects: ${side}. ${retryText}${healedMarkers}`
 }
 
 /** Returns true when a JSON schema exposes more than the top-level parameter limit. */

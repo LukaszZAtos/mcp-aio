@@ -934,7 +934,9 @@ jobs:
           caddy_path="$(command -v caddy || echo /tmp/caddy)"
           "$nginx_path" -v
           "$caddy_path" version
-      - name: Run TS and Python clients, stdio and real proxies
+      - name: Run clients, proxies and injected-failure recovery
+        # Loopback only, no external network. The whole suite must finish in 2 minutes.
+        timeout-minutes: 2
         shell: bash
         env:
           PYTHON_BIN: .venv-interop/bin/python

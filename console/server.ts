@@ -881,8 +881,10 @@ export async function createMcpAioApp(
       sseTickets.delete(oldest)
     }
     const ticket = `tkt_${randomBytes(16).toString('hex')}`
-    sseTickets.set(ticket, { ticket, expiresAt: now + 60_000 })
-    sendRedactedJson(res, 200, { ticket })
+    const ttlMs = Math.max(50, stores.config.sseTicketTtlMs)
+    const expiresAt = now + ttlMs
+    sseTickets.set(ticket, { ticket, expiresAt })
+    sendRedactedJson(res, 200, { ticket, expiresAt: new Date(expiresAt).toISOString(), ttlMs })
   })
 
   app.get('/api/events', (req, res) => {
@@ -890,7 +892,12 @@ export async function createMcpAioApp(
     const found = sseTickets.get(rawTicket)
     if (!found || found.expiresAt <= Date.now()) {
       sseTickets.delete(rawTicket)
-      res.status(401).json({ error: 'Wygasły lub nieprawidłowy bilet strumienia SSE.' })
+      res.status(401).json({
+        error: 'Wygasły lub nieprawidłowy bilet strumienia SSE.',
+        code: 'SSE_TICKET_EXPIRED',
+        retryable: true,
+        hint: 'Request a fresh one-time ticket with POST /api/events/ticket, then reconnect to GET /api/events?ticket=...',
+      })
       return
     }
     sseTickets.delete(rawTicket)
@@ -1291,7 +1298,16 @@ export async function createMcpAioApp(
       ) {
         res.status(404).json({
           jsonrpc: '2.0',
-          error: { code: -32001, message: 'Session not found or expired. Send a new initialize request.' },
+          error: {
+            code: -32001,
+            message:
+              'Session expired: the server restarted, the session timed out, or it was evicted. Start over with a new initialize request.',
+            data: {
+              code: 'SESSION_EXPIRED',
+              retryable: true,
+              recovery: 'initialize',
+            },
+          },
           id: null,
         })
         return

@@ -70,6 +70,27 @@ the catalogue chunk. Version stays 0.1.72.
 `GET /api/audit` (scope `traces:read`) lists real tool calls from the trace store with time (`range=hour|day|week|custom` plus `from`/`to`), `tool`, `group`, `profile`, `session` and `result` (`success`, `error`, `refusal`) filters, newest first, 50 items per page, keyset cursor paging (`nextCursor`), `total`, `facets` and `installationCalls`. `GET /api/audit/export.csv` applies the same filters and returns `text/csv` with a header row and the same redaction. Arguments, errors and CSV cells pass through the shared `redactText` filter and stored secret values, so a key or token in arguments appears only as `[REDACTED:aenv_token]` or `[REDACTED:api_key]`.
 
 The new console route `audit` (`?view=audit`, sidebar "Dziennik", `console/src/views/AuditView.tsx`) shows time, tool, session, duration and result in a table; a click opens details with redacted arguments, result length, error code, group, profile, agent and trace id. It has a refresh button, a live mode that polls every 3 seconds and merges new rows without a page reload, an "Eksport CSV" button for the visible filter range, and a fresh-installation empty state with a hint to call any MCP tool. All new keys are in all six catalogs; the width, density and axe scans cover 43 routes (1032 width views). `console/tests/audit.test.ts` checks filters, cursor paging, CSV export and that a token placed in arguments never leaks into the API or CSV. Operator details are in `docs/operator-runbook.md` section 45. No version bump.
+### Failure recovery: injected faults, retry safety and idempotent replay
+
+Added `console/tests/failure-recovery.test.ts` (about 22-25 s locally, loopback only,
+2-minute CI step timeout) with real nginx and Caddy: proxy killed mid-SSE,
+server killed during a call and restarted, expired SSE ticket, client short
+timeout, paused slow reader, and a dropped response after a completed write.
+The client-visible results are in `docs/failure-recovery.md`; the short form is
+linked from `docs/client-compatibility.md` and `docs/agent-ux.md`. The legacy
+session response after restart now carries JSON-RPC `-32001` with
+`error.data.code = "SESSION_EXPIRED"`, `retryable: true` and
+`recovery: "initialize"`; expired SSE tickets answer 401 with
+`code: "SSE_TICKET_EXPIRED"` and the ticket lifetime is configurable with
+`AGENT_ENV_SSE_TICKET_TTL_MS` (default 60 s). Every `tools/list` description
+now ends with `Retry safety: safe_read_only`, `safe_idempotent`, or
+`never_retry`, derived from its annotations (171 / 108 / 97 of 376 tools), so
+an agent knows what it may repeat after a break. A dropped response after a
+write completed and persisted its idempotency record replays the first result
+with the same `Idempotency-Key` across a server restart and rejects different
+arguments with `IDEMPOTENCY_CONFLICT`; no second upstream write occurs. The
+CI `client-interop` job runs the suite on Node 22 with nginx and Caddy inside
+the two-minute step limit. No version bump.
 
 ### Five-language site weight under 130/165 kB and full SEO marking
 

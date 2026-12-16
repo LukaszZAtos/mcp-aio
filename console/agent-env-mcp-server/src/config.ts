@@ -158,6 +158,8 @@ export interface Config {
   externalMcpSessionsMax: number
   memorySessionsMax: number
   sseTicketsMax: number
+  /** Lifetime of a one-time SSE stream ticket in milliseconds (default 60 s). */
+  sseTicketTtlMs: number
   authFailureKeysMax: number
   scopeElevationsMax: number
   elevationLogMax: number
@@ -337,6 +339,7 @@ export const config: Config = {
   externalMcpSessionsMax: intEnv('AGENT_ENV_EXTERNAL_MCP_SESSIONS_MAX', 200),
   memorySessionsMax: intEnv('AGENT_ENV_MEMORY_SESSIONS_MAX', 200),
   sseTicketsMax: intEnv('AGENT_ENV_SSE_TICKETS_MAX', 200),
+  sseTicketTtlMs: intEnv('AGENT_ENV_SSE_TICKET_TTL_MS', 60_000),
   authFailureKeysMax: intEnv('AGENT_ENV_AUTH_FAILURE_KEYS_MAX', 1000),
   scopeElevationsMax: intEnv('AGENT_ENV_SCOPE_ELEVATIONS_MAX', 200),
   elevationLogMax: intEnv('AGENT_ENV_ELEVATION_LOG_MAX', 100),

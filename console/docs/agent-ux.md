@@ -333,6 +333,20 @@ npx tsx scripts/agent-ux-hard.mts
 npx tsx scripts/agent-ux-snapshot.mts
 ```
 
+## Retry safety in `tools/list`
+
+Every tool description carries one retry-safety field derived from its MCP
+annotations: `Retry safety: safe_read_only.` for read-only tools (171 of 376),
+`Retry safety: safe_idempotent (same arguments have no extra effect).` for
+repeat-safe read/write tools (108), and `Retry safety: never_retry (retry only
+with the same Idempotency-Key).` for side-effecting writes (97). The field sits
+after `Side effects:` so `tool_search` does not index it as a keyword, and an
+agent reading `tools/list` sees it on every tool. For `never_retry` writes,
+resending the same `Idempotency-Key` and arguments after a broken stream
+returns the first result without a second write, including after a restart.
+The injected-failure table and client-visible errors are in
+[failure-recovery.md](failure-recovery.md).
+
 # Kształt wyników narzędzi MCP-AIO (R8d)
 
 Ten dokument opisuje kontrakt wyniku, który widzi agent i operator. Szczegóły

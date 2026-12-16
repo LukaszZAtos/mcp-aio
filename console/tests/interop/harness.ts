@@ -6,7 +6,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createServer as createHttpServer, type Server } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -159,19 +159,34 @@ export interface BuiltServer {
   base: string
   token: string
   home: string
+  port: number
   logs(): string
+  /** Abrupt SIGKILL (crash simulation); leaves the home directory for a restart. */
+  killHard(): Promise<void>
   stop(): Promise<void>
 }
 
-export async function startBuiltServer(options: { allowedOrigins?: string[]; env?: Record<string, string> } = {}): Promise<BuiltServer> {
+export async function startBuiltServer(
+  options: {
+    allowedOrigins?: string[]
+    env?: Record<string, string>
+    /** Reuse an existing home (restart); the caller removes it after the test. */
+    home?: string
+    port?: number
+    /** Reuse an existing bearer token (restart skips claim/mint). */
+    token?: string
+  } = {},
+): Promise<BuiltServer> {
   if (!existsSync(serverBundle)) {
     throw new Error(`missing ${serverBundle}; run "npm run build:server" in console/ before the interoperability suite`)
   }
   if (!existsSync(stdioBundle)) {
     throw new Error(`missing ${stdioBundle}; run "npm run build:server" in console/ before the interoperability suite`)
   }
-  const home = await mkdtemp(join(tmpdir(), 'mcp-interop-server-'))
-  const port = await freePort()
+  const reused = Boolean(options.home)
+  const home = options.home ?? (await mkdtemp(join(tmpdir(), 'mcp-interop-server-')))
+  if (reused) await mkdir(home, { recursive: true })
+  const port = options.port ?? (await freePort())
   const base = `http://127.0.0.1:${port}`
   let logs = ''
   const child: ChildProcess = spawn(process.execPath, [serverBundle], {
@@ -199,6 +214,14 @@ export async function startBuiltServer(options: { allowedOrigins?: string[]; env
     exited = true
   })
 
+  const killHard = async (): Promise<void> => {
+    if (exited) return
+    child.kill('SIGKILL')
+    await Promise.race([
+      new Promise<void>((done) => child.once('exit', () => done())),
+      delay(1500),
+    ])
+  }
   const stop = async (): Promise<void> => {
     if (!exited) {
       child.kill('SIGTERM')
@@ -214,7 +237,7 @@ export async function startBuiltServer(options: { allowedOrigins?: string[]; env
         ])
       }
     }
-    await rm(home, { recursive: true, force: true }).catch(() => undefined)
+    if (!reused) await rm(home, { recursive: true, force: true }).catch(() => undefined)
   }
 
   try {
@@ -232,6 +255,18 @@ export async function startBuiltServer(options: { allowedOrigins?: string[]; env
       }
     }
     if (!ready) throw new Error(`built server did not become ready within 20 s:\n${logs.slice(-2000)}`)
+
+    if (options.token) {
+      return {
+        base,
+        token: options.token,
+        home,
+        port,
+        logs: () => logs,
+        killHard,
+        stop,
+      }
+    }
 
     const claim = await fetch(`${base}/api/auth/claim`, {
       method: 'POST',
@@ -259,7 +294,9 @@ export async function startBuiltServer(options: { allowedOrigins?: string[]; env
       base,
       token: mintedBody.token,
       home,
+      port,
       logs: () => logs,
+      killHard,
       stop,
     }
   } catch (error) {

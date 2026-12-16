@@ -50,6 +50,18 @@ same job on Node 22.23.5 with the runner's available Python 3.14.4 and nginx
 
 No client or proxy failed.
 
+## Failure injection
+
+The same suite also checks the bad path with real nginx and Caddy: a proxy
+killed in the middle of an SSE stream, the server killed and restarted during
+a call (old legacy session gets `SESSION_EXPIRED` with `recovery: initialize`),
+an expired SSE ticket (`SSE_TICKET_EXPIRED`), a client timeout, a paused
+stream reader, and a dropped response after a write completed. The write
+replay with the same `Idempotency-Key` returned the first result and did not
+create a second resource. Every tool in `tools/list` now carries a
+`Retry safety:` field (`safe_read_only`, `safe_idempotent`, `never_retry`).
+The full client-visible table is in [failure-recovery.md](failure-recovery.md).
+
 ## Run it yourself
 
 ```sh

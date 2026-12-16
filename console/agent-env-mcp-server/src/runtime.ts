@@ -1107,6 +1107,7 @@ function installPolicyGuardAndFilter(
         baseDescription: rawDescription,
         readOnlyHint: cfg.annotations?.readOnlyHint,
         destructiveHint: cfg.annotations?.destructiveHint,
+        idempotentHint: cfg.annotations?.idempotentHint,
         openWorldHint: cfg.annotations?.openWorldHint,
         hasOutputSchema: Boolean(effectiveOutputSchema),
         siblings: groupToolsByName.get(group) ?? [],
