@@ -827,3 +827,91 @@ jobs:
             exit 1
           fi
           echo "The root site builds, serves its Worker API and answers on every route."
+
+  client-interop:
+    name: Official client interoperability
+    # Independent of every other job: a network failure here must not hold up
+    # the rest of CI. Three install attempts for the Python SDK and proxies,
+    # then a clear message; the job has a short timeout of its own.
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Build the server the clients drive
+        run: npm run build:server
+      - name: Show the Python version the runner provides
+        run: python3 --version
+      - name: Install the official Python MCP SDK (3 attempts)
+        shell: bash
+        run: |
+          set -u
+          python3 -m venv .venv-interop
+          ok=0
+          for attempt in 1 2 3; do
+            echo "Python SDK install attempt ${attempt}/3"
+            if timeout 90 .venv-interop/bin/python -m pip install --disable-pip-version-check --retries 1 --timeout 25 'mcp==2.3.0'; then
+              ok=1
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 4)); fi
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::error::Python MCP SDK install failed after 3 attempts. Network or PyPI is unavailable; the client interoperability job did not run. Other jobs are unaffected."
+            exit 1
+          fi
+          .venv-interop/bin/python -c "import importlib.metadata as m; print('mcp', m.version('mcp'))"
+      - name: Install real proxies nginx and Caddy (3 attempts)
+        shell: bash
+        run: |
+          set -u
+          if ! command -v nginx >/dev/null 2>&1; then
+            nginx_ok=0
+            for attempt in 1 2 3; do
+              echo "nginx install attempt ${attempt}/3"
+              if timeout 90 bash -c 'sudo apt-get update -qq && sudo apt-get install -y -qq nginx'; then
+                nginx_ok=1
+                break
+              fi
+              if [ "$attempt" -lt 3 ]; then sleep $((attempt * 4)); fi
+            done
+            if [ "$nginx_ok" != 1 ]; then
+              echo "::error::nginx install failed after 3 attempts; proxy checks cannot run."
+              exit 1
+            fi
+          fi
+          if ! command -v caddy >/dev/null 2>&1; then
+            caddy_ok=0
+            for attempt in 1 2 3; do
+              echo "Caddy download attempt ${attempt}/3"
+              if timeout 60 curl -fsSL -o /tmp/caddy.tar.gz "https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_linux_amd64.tar.gz" && tar xzf /tmp/caddy.tar.gz -C /tmp caddy; then
+                caddy_ok=1
+                break
+              fi
+              if [ "$attempt" -lt 3 ]; then sleep $((attempt * 4)); fi
+            done
+            if [ "$caddy_ok" != 1 ]; then
+              echo "::error::Caddy download failed after 3 attempts; proxy checks cannot run."
+              exit 1
+            fi
+            echo "/tmp" >> "$GITHUB_PATH"
+          fi
+          (command -v nginx || echo /usr/sbin/nginx) -v
+          (command -v caddy || echo /tmp/caddy) version
+      - name: Run TS and Python clients, stdio and real proxies
+        shell: bash
+        env:
+          PYTHON_BIN: .venv-interop/bin/python
+        run: |
+          export NGINX_BIN="$(command -v nginx || echo /usr/sbin/nginx)"
+          export CADDY_BIN="$(command -v caddy || echo /tmp/caddy)"
+          npm run test:interop

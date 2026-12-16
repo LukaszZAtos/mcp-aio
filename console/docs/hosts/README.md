@@ -139,6 +139,14 @@ the event buffer are process-local with hard caps; another replica answers
 `404`/`400` and the client re-initializes. The requirement table, limits and
 what stays open are in [../transport-conformance.md](../transport-conformance.md).
 
+## Client compatibility and proxies
+
+The official TypeScript and Python MCP SDK clients, the built stdio entry and
+real nginx/Caddy proxies are checked by `npm run test:interop`. Results, versions
+and timings are in [client-compatibility.md](../client-compatibility.md); the
+tested proxy configs are [nginx-mcp.conf](../../deploy/proxy/nginx-mcp.conf) and
+[Caddyfile](../../deploy/proxy/Caddyfile).
+
 ## Sources
 
 The syntax of each host was checked against its documentation on 2026-12-15:

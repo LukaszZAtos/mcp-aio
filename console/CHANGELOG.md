@@ -68,6 +68,24 @@ All 375 tools in the snapshot now have a category in the capability map and `cap
 ### French and Ukrainian join the site, completing five languages
 
 The root site now carries full French (`src/i18n/fr.ts`) and Ukrainian (`src/i18n/uk.ts`) catalogs, each loaded as its own `fr-*.js` or `uk-*.js` chunk only when chosen. The header and footer switches list EN, DE, ES, FR, UK in order, `?lang=fr` and `?lang=uk` win over a saved choice, and `html lang`, title, description, Open Graph, 404 and error messages follow the active language. French uses `fr-FR` number, percent, currency (`6,95 $US`), date (`15 déc. 2026`) and NBSP before `%` and `:` formatting with two plural forms; Ukrainian uses `uk-UA` decimal comma, `1 153`, `6,95 дол. США`, `15 груд. 2026` and three plural forms. The budget gate measures all five languages separately under 180 kB gzip (EN 137.7, DE 168.0, ES 167.2, FR 168.2, UK 173.2 kB), the 375 px and 1440 px layout checks pass in all five, and the header adapts at 1440 px so the five-language switch fits without overflow. No version bump.
+### Official client interoperability suite and proxy configs
+
+Added `npm run test:interop` with the official MCP SDK clients against the built
+artifacts. The TypeScript SDK 2.5.0 and Python SDK 2.3.0 (Python 3.12) each run
+`initialize`/connect, `tools/list`, two `tools/call`, `resources/read`, a slow
+call cancellation, a mid-stream disconnect and reconnect over HTTP in both
+protocol versions (2026-07-28 and 2025-11-25), plus stdio against
+`dist-server/stdio.mjs`. All six client scenarios pass; modern 2026-07-28 has
+JSON tool responses without progress, so its live stream is
+`subscriptions/listen`. Real nginx 1.24.0 and Caddy 2.10.2 configs live in
+`console/deploy/proxy/`; the test proves SSE is not buffered (first chunk in
+5-9 ms, stream ends after 1.6 s), SSE headers arrive intact, and `Origin`,
+`MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Session-Id` pass unchanged. A new
+independent CI job runs on Node 22 with the runner's Python 3.12, retries each
+network install three times with a clear failure message and has a short
+timeout. Results and timings: `console/docs/client-compatibility.md`, linked
+from `console/docs/hosts/README.md`; tests: `console/tests/interop.test.ts` and
+`console/tests/proxy-interop.test.ts`.
 
 ### First-run diagnostics and host config generator
 

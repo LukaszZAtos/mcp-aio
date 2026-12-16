@@ -1,0 +1,15 @@
+# MCP-AIO Streamable HTTP behind Caddy.
+#
+# Replace __PROXY_PORT__ (for example 8080) and __UPSTREAM__ (for example
+# 127.0.0.1:3000). Do not add `encode` or a caching handler in front of /mcp.
+#
+# Caddy's reverse_proxy passes Origin, MCP-Protocol-Version, Mcp-Method,
+# Mcp-Session-Id, Last-Event-ID, Accept and Authorization unchanged by default.
+# `flush_interval -1` flushes every write immediately, so Server-Sent Events
+# (priming events, progress notifications, Last-Event-ID replay) arrive live
+# instead of waiting in the proxy buffer.
+:__PROXY_PORT__ {
+	reverse_proxy __UPSTREAM__ {
+		flush_interval -1
+	}
+}
