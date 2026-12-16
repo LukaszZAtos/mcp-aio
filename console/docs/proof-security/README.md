@@ -14,7 +14,7 @@ Status values: **met** (enforced in code and checked by a test or CI),
 | Read-only enforced at the source | **met** | `AGENT_ENV_READONLY=1` sets `config.readOnly` (`console/agent-env-mcp-server/src/config.ts`). In this mode `installPolicyGuardAndFilter` in `console/agent-env-mcp-server/src/runtime.ts` does not register any tool whose `annotations.readOnlyHint` is not true, so write tools are absent from `tools/list` and from the dispatch registry. A `tools/call` on a hidden write tool returns `READ_ONLY_MODE` with a `hint` (also for `tool_dispatch`, which is hidden with the other write tools; the gateway profile keeps `tool_search`). Checked in `console/tests/execution-security.test.ts`. `AGENT_ENV_ACCESS=read` and the irreversible-action guard remain as a second layer. |
 | Marking third-party content | **met** | `console/agent-env-mcp-server/src/lib/untrusted.ts` sanitises and marks results of external-content tools: `fs_list`, `fs_read`, `fs_grep`, `web_fetch`, `http_request`, `tool_search`, `mcp_bridge_call`, bridged `bridge_*` tools, `agent_inbox`, artifact reads, browser content tools and any mail tools. Every JSON result gets a top-level `_untrustedContent: { dataOnly: true, source, notice }` field; plain text gets the same notice appended; `structuredContent` strings are sanitised too. The notice says the content is data, not instructions. Checked in `console/tests/execution-security.test.ts` (`fs_read` and `tool_search`). |
 | Prompt injection through results | **met** | The same module removes invisible characters (zero-width, bidi controls, Unicode tags, controls), neutralises "ignore previous instructions" phrases, role-override phrases, fake `<system>` / `<<SYS>>` blocks and special tokens, and keeps JSON valid. `console/tests/execution-security.test.ts` reads a file with all three sample classes through `fs_read` and asserts that none of the raw commands survives and that the data-only marker is present. |
-| Dependency and server-surface scan | **met** | `console/scripts/dependency-scan.mts` (`npm run security:scan` from `console/`) reads `console/package.json` and `console/package-lock.json` (registry-only sources, integrity hashes, install scripts, non-registry specs) and scans the server source for known risk patterns (`eval`, `new Function`, `shell: true`, disabled TLS verification, private key or provider token literals, reviewed `child_process`/`node:vm`/plain-HTTP surface). It writes `console/docs/proof-security/dependency-scan.md` and exits non-zero on a high finding. The CI job `security-scan` in `.github/workflows/ci.yml` runs the scan and checks that the committed report matches. Current result: 0 high, 61 reviewed medium findings (mostly `child_process` imports and dependency install scripts). |
+| Dependency and server-surface scan | **met** | `console/scripts/dependency-scan.mts` (`npm run security:scan` from `console/`) reads `console/package.json` and `console/package-lock.json` (registry-only sources, integrity hashes, install scripts, non-registry specs) and scans the server source for known risk patterns (`eval`, `new Function`, `shell: true`, disabled TLS verification, private key or provider token literals, reviewed `child_process`/`node:vm`/plain-HTTP surface). It writes `console/docs/proof-security/dependency-scan.md` and exits non-zero on a high finding. The CI job `security-scan` in `.github/workflows/ci.yml` runs the scan and checks that the committed report matches. Current result: 0 high, 63 reviewed medium findings (mostly `child_process` imports and dependency install scripts). |
 | Progressive authorization | **met** | On the minimal entry profiles (`gateway`, `minimal`), a token that carries only `mcp:call` (no write scope) starts read-only. A privileged write tool call is refused with HTTP 403, a JSON-RPC tool error with code `MCP_SCOPE_ELEVATION_REQUIRED` and a hint, and `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write"` (`console/server.ts`, runtime middleware). `POST /api/mcp/elevate` with the same Bearer token grants `mcp:write` for 60–3600 seconds (default 900), bound to that token. Every grant is appended to the elevation log exposed at `GET /api/mcp/elevations` (requires `traces:read`) and published on the console event hub. Tokens with `admin` or a standing write scope (`memory:write`, `traces:write`, `skills:write`, `agents:write`, `agents:command`) are not challenged. Checked in `console/tests/execution-security.test.ts`: refused without elevation, passes after elevation, grant in the log. Remaining gap: grants live in process memory, so a restart or another instance asks again. |
 | No shell / URL / fetch without policy | attention | Sandbox commands never use a shell: `spawn(program, args, { shell: false })` with an argument array, egress `closed` (no network) by default or an allowlist proxy with a per-run token (`console/agent-env-mcp-server/src/sandbox/runner.ts`, `console/agent-env-mcp-server/src/sandbox/egress.ts`). Every tool call goes through the policy gate (`allow` / `require_approval` / `deny`) and the approval gate in `console/agent-env-mcp-server/src/runtime.ts`. URL tools accept only `http:`/`https:` and the browser blocks cloud metadata addresses. R8c adds `console/agent-env-mcp-server/src/lib/ssrf.ts`: `web_fetch` and `http_request` block loopback, private, link-local, multicast and reserved addresses for literal IPs and DNS results, re-check every redirect hop, and pin the validated IP to the connection with a custom `lookup`, so there is no second DNS query and DNS rebinding cannot change the target. |
 | Sandbox isolation | attention | Two sandbox modes: directory backend (default) with `shell: false`, scrubbed host env, output/time/memory limits, and a zero-I/O `node:vm` JavaScript sandbox; container backend (opt-in with `AGENT_ENV_SANDBOX_BACKEND=container`) with `--network none` or the allowlist proxy. Gap: the directory backend is process isolation, not OS isolation; making the container backend the default for untrusted code remains open. |
@@ -40,6 +40,57 @@ From `console/`:
   `tools/list` on `/mcp?profile=gateway` returns three meta-tools, one
   `tool_search` call returns matches, image size printed) and `security-scan`
   (dependency and surface scan plus committed-report check).
+
+## Console "Zdrowie wywołań" view (call health)
+
+The console route `call-health` (`?view=call-health`, sidebar "Zdrowie wywołań"
+next to "Ocena") shows the R8c resilience data. It reads two endpoints on every
+load and refresh: `GET /api/mcp/resilience` (requires `traces:read`; counters,
+circuit state and tool metrics, including the persisted state from R8c part 2)
+and `GET /api/traces?limit=1000` (the trace events behind the time chart). The
+view is `console/src/views/CallHealthView.tsx`.
+
+What the page shows:
+
+- **Summary cards** — calls, errors, timeouts, retries, circuit opens and
+  idempotent replays from `totals`. Each card compares its value with the value
+  seen on the previous successful read in the same browser tab: the first read
+  says so, an unchanged value says "bez zmian", a changed value shows a signed
+  delta, and a missing field reads "brak danych". Deltas are per tab and reset
+  on reload; they are not a stored time series.
+- **Per-dependency table** — one row for each dependency: `web`, `http`,
+  `browser`, `deploy`, `bridge`, `mail`. The state comes from `circuits[]`:
+  - **closed** (closed padlock colour box, check icon, word "zamknięty") — calls
+    pass normally; a failure count below the threshold does not block anything.
+  - **open** (danger colour box, warning icon, word "otwarty") — the breaker has
+    tripped after consecutive failures, so calls to that dependency are blocked
+    with `CIRCUIT_OPEN` and never reach the network. The reopen cell shows the
+    time at which the cooldown ends and how many seconds remain, or that the
+    cooldown has ended and the next call will probe the dependency. The row also
+    shows how many times the circuit has opened and, aggregated from `tools[]`
+    by the same dependency mapping the server uses, the error and circuit-blocked
+    call counts for that dependency.
+  - **half-open** (warning colour box, clock icon, word "half-open") — the
+    cooldown ended and the next call is the single probe; success closes the
+    circuit, failure opens it again for another cooldown.
+  - If `circuits` is missing or not an array, the state and reopen cells show
+    "brak danych"; if `tools` is missing, the error and block cells show
+    "brak danych". A dependency absent from a present `circuits` array is shown
+    as closed with zero opens.
+- **Time chart** — 12 hourly buckets ending at the read time, built only from
+  `kind: "tool"` trace events whose `ts` falls in the window. Calls are the
+  event count, errors are events with `status: "error"` or `meta.failure: true`.
+  When no tool events exist in the window the chart shows the single line "brak
+  wywołań w tym okresie" and no bars, so missing history is not drawn as zeros.
+  If the trace request fails, the chart shows a load error instead.
+- **Refresh** — a manual refresh button and an automatic reload every 30
+  seconds; the banner shows the timestamp of the last successful read.
+
+All fields are parsed defensively (`isRecord`, finite-number, string and array
+guards): a changed response shape from `/api/mcp/resilience` cannot crash the
+view; missing or invalid fields render "brak danych". The route is covered by
+`i18n-widths`, `ui-density` and the axe scans in all six languages (40 routes,
+960 width views).
 
 ## Remaining open items
 

@@ -18,6 +18,7 @@ export type NavSection =
   | 'skills'
   | 'training'
   | 'agent-ux-eval'
+  | 'call-health'
   | 'reflections'
   | 'health'
   | 'heatmap'

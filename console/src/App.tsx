@@ -189,6 +189,9 @@ const AgentCoordinationHubView = lazy(() =>
 const AgentEvalView = lazy(() =>
   import('./views/AgentEvalView').then((m) => ({ default: m.AgentEvalView })),
 )
+const CallHealthView = lazy(() =>
+  import('./views/CallHealthView').then((m) => ({ default: m.CallHealthView })),
+)
 const McpFleetOverviewView = lazy(() =>
   import('./views/McpFleetOverviewView').then((m) => ({ default: m.McpFleetOverviewView })),
 )
@@ -252,6 +255,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'skill-matrix', labelKey: 'nav.skill-matrix', icon: Grid, actionKey: 'nav.training', primaryActionTarget: 'training' },
   { id: 'training', labelKey: 'nav.training', icon: GraduationCap, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
   { id: 'agent-ux-eval', labelKey: 'nav.agent-ux-eval', icon: ShieldCheck, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'call-health', labelKey: 'nav.call-health', icon: HeartPulse, actionKey: 'nav.action.efficiency-audit' },
   { id: 'heatmap', labelKey: 'nav.heatmap', icon: Flame, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
   { id: 'health', labelKey: 'nav.health', icon: HeartPulse, actionKey: 'nav.heatmap', primaryActionTarget: 'heatmap' },
   { id: 'reflections', labelKey: 'nav.reflections', icon: Activity, actionKey: 'nav.skills', primaryActionTarget: 'skills' },
@@ -976,6 +980,7 @@ export default function App() {
             <TrainingSessionsView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
           {section === 'agent-ux-eval' && <AgentEvalView refreshSignal={refreshSignal} />}
+          {section === 'call-health' && <CallHealthView refreshSignal={refreshSignal} />}
           {section === 'health' && (
             <AgentHealthView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}

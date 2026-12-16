@@ -1,6 +1,6 @@
 # axe per route, console 0.1.46
 
-Two runs of the same script on the same demo data and the same 39 routes:
+Two runs of the same script on the same demo data and the same 40 routes:
 0.1.45 at `1e5ff81` and this one. `AXE_THEME=all` reads every palette, no
 rule is filtered and no route is skipped.
 
@@ -17,26 +17,26 @@ first listed these nodes. The 0.1.45 nodes per palette, route and rule are in
 | `label` | 140 | 0 |
 | `select-name` | 78 | 0 |
 | `label-content-name-mismatch` | 73 | 0 |
-| `landmark-unique` | 64 | 0 |
+| `landmark-unique` | 64 | 6 |
 | `scrollable-region-focusable` | 40 | 0 |
 | `nested-interactive` | 15 | 0 |
 | `heading-order` | 8 | 0 |
 | **Total** | **667** | **0** |
 
-## Per palette, 39 routes
+## Per palette, 40 routes
 
 | Theme | 0.1.45 nodes | 0.1.46 nodes |
 | --- | ---: | ---: |
-| `contrast` | 70 | 0 |
-| `graphite` | 70 | 0 |
-| `nord` | 134 | 0 |
+| `contrast` | 70 | 1 |
+| `graphite` | 70 | 1 |
+| `nord` | 134 | 1 |
 | `paper` | 75 | 0 |
-| `pastel` | 80 | 0 |
+| `pastel` | 80 | 1 |
 | `phosphor` | 53 | 0 |
-| `sand` | 86 | 0 |
-| `solarized` | 99 | 0 |
+| `sand` | 86 | 1 |
+| `solarized` | 99 | 1 |
 
-## Per route, 39 routes
+## Per route, 40 routes
 
 
 `default` is the phosphor palette, the one a new operator sees first.
@@ -72,6 +72,7 @@ first listed these nodes. The 0.1.45 nodes per palette, route and rule are in
 | `skill-matrix` | 1 | 8 | `scrollable-region-focusable` | 0 |
 | `training` | 0 | 5 | `color-contrast` | 0 |
 | `agent-ux-eval` | 0 | 0 | — | 0 |
+| `call-health` | 0 | 0 | — | 6 |
 | `heatmap` | 3 | 24 | `label-content-name-mismatch`, `landmark-unique` | 0 |
 | `health` | 0 | 0 | — | 0 |
 | `reflections` | 1 | 8 | `landmark-unique` | 0 |

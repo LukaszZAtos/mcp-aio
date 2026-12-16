@@ -46,6 +46,10 @@ security proof are updated; locale files and UI views are untouched.
 
 ## 0.1.67 - 2026-12-15
 
+### Console "Zdrowie wywołań" view shows tool-call resilience
+
+The console adds the `call-health` route (`?view=call-health`, shown as "Zdrowie wywołań" in the sidebar): six summary cards (calls, errors, timeouts, retries, circuit opens, idempotent replays) each compared with the previous read, a per-dependency circuit table (`web`, `http`, `browser`, `deploy`, `bridge`, `mail`) with the circuit state as a colour and a word, reopen time, error and block counts, and a 12-hour call/error chart read from trace data with the empty state "brak wywołań w tym okresie" when there are no calls. The page refreshes manually and every 30 seconds and shows the time of the last read. All fields from `GET /api/mcp/resilience` and `GET /api/traces` are parsed defensively: a missing or changed field shows "brak danych" instead of breaking the view. All new strings are in the six catalogs, and `i18n-widths`, `ui-density` and the axe scans now cover 40 routes. `docs/proof-security/README.md` describes the page and how to read an open circuit. No version bump.
+
 ### Console "Ocena" view reads the agent UX evaluation
 
 The console adds the `agent-ux-eval` route (`?view=agent-ux-eval`, shown as "Ocena" in the sidebar): quality thresholds beside the actual result, safety counters, elicitation 6/6, scenario cost charts and the table of 20 scenarios with translated error class and result. The page reads `docs/proof-agent-ux/eval.json` through `GET /api/agent-ux/eval` on every request, so a rerun of the harness changes the page without rebuilding. All new strings are in the six catalogs, and `i18n-widths`, `ui-density` and the axe scans now cover 39 routes. The proof files `docs/proof-agent-ux/eval.{json,md}` record the UI as delivered, and `docs/proof-agent-ux/README.md` explains how to read the page.

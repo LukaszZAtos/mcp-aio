@@ -2298,5 +2298,200 @@
     "key": "eval.source",
     "pl": "Źródło: docs/proof-agent-ux/eval.json · config v{config}",
     "en": "Source: docs/proof-agent-ux/eval.json · config v{config}"
+  },
+  {
+    "key": "nav.call-health",
+    "pl": "Zdrowie wywołań",
+    "en": "Call health"
+  },
+  {
+    "key": "navShort.call-health",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "callHealth.title",
+    "pl": "Zdrowie wywołań",
+    "en": "Call health"
+  },
+  {
+    "key": "callHealth.subtitle",
+    "pl": "Liczniki z TraceStore, stan obwodów per zależność i wywołania z ostatnich 12 godzin.",
+    "en": "Counters from TraceStore, circuit state per dependency and calls from the last 12 hours."
+  },
+  {
+    "key": "callHealth.lastRead",
+    "pl": "Ostatni odczyt: {when}",
+    "en": "Last read: {when}"
+  },
+  {
+    "key": "callHealth.autoRefresh",
+    "pl": "Automatyczne odświeżanie co 30 s",
+    "en": "Auto refresh every 30 s"
+  },
+  {
+    "key": "callHealth.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "callHealth.loading",
+    "pl": "Ładowanie…",
+    "en": "Loading…"
+  },
+  {
+    "key": "callHealth.loadError",
+    "pl": "Nie udało się wczytać stanu wywołań.",
+    "en": "Could not load call health."
+  },
+  {
+    "key": "callHealth.noData",
+    "pl": "brak danych",
+    "en": "no data"
+  },
+  {
+    "key": "callHealth.firstRead",
+    "pl": "pierwszy odczyt — brak porównania",
+    "en": "first read — no comparison"
+  },
+  {
+    "key": "callHealth.deltaMove",
+    "pl": "{delta} od poprzedniego odczytu",
+    "en": "{delta} vs previous read"
+  },
+  {
+    "key": "callHealth.deltaSame",
+    "pl": "bez zmian od poprzedniego odczytu",
+    "en": "unchanged since the previous read"
+  },
+  {
+    "key": "callHealth.section.totals",
+    "pl": "Liczniki wywołań",
+    "en": "Call counters"
+  },
+  {
+    "key": "callHealth.metric.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "callHealth.metric.errors",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "callHealth.metric.timeouts",
+    "pl": "Przekroczenia czasu",
+    "en": "Timeouts"
+  },
+  {
+    "key": "callHealth.metric.retries",
+    "pl": "Powtórki",
+    "en": "Retries"
+  },
+  {
+    "key": "callHealth.metric.circuitOpens",
+    "pl": "Otwarcia obwodu",
+    "en": "Circuit opens"
+  },
+  {
+    "key": "callHealth.metric.idempotentReplays",
+    "pl": "Powtórki idempotentne",
+    "en": "Idempotent replays"
+  },
+  {
+    "key": "callHealth.section.circuits",
+    "pl": "Obwody per zależność",
+    "en": "Circuits per dependency"
+  },
+  {
+    "key": "callHealth.circuitsNote",
+    "pl": "Otwarty obwód blokuje wywołania do zależności do końca cooldownu; potem pierwsze wywołanie jest próbą half-open.",
+    "en": "An open circuit blocks calls to its dependency until the cooldown ends; then the first call is a half-open probe."
+  },
+  {
+    "key": "callHealth.table.dependency",
+    "pl": "Zależność",
+    "en": "Dependency"
+  },
+  {
+    "key": "callHealth.table.state",
+    "pl": "Stan obwodu",
+    "en": "Circuit state"
+  },
+  {
+    "key": "callHealth.table.reopen",
+    "pl": "Ponowne otwarcie",
+    "en": "Reopens at"
+  },
+  {
+    "key": "callHealth.table.errors",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "callHealth.table.blocks",
+    "pl": "Blokady",
+    "en": "Blocks"
+  },
+  {
+    "key": "callHealth.state.closed",
+    "pl": "zamknięty",
+    "en": "closed"
+  },
+  {
+    "key": "callHealth.state.open",
+    "pl": "otwarty",
+    "en": "open"
+  },
+  {
+    "key": "callHealth.state.halfOpen",
+    "pl": "półotwarty",
+    "en": "half-open"
+  },
+  {
+    "key": "callHealth.reopenIn",
+    "pl": "za {seconds} s",
+    "en": "in {seconds} s"
+  },
+  {
+    "key": "callHealth.afterCooldown",
+    "pl": "po cooldownie",
+    "en": "after cooldown"
+  },
+  {
+    "key": "callHealth.section.chart",
+    "pl": "Wywołania i błędy w czasie",
+    "en": "Calls and errors over time"
+  },
+  {
+    "key": "callHealth.chartEmpty",
+    "pl": "brak wywołań w tym okresie",
+    "en": "no calls in this period"
+  },
+  {
+    "key": "callHealth.chartError",
+    "pl": "Nie udało się wczytać danych trace.",
+    "en": "Could not load trace data."
+  },
+  {
+    "key": "callHealth.chartCalls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "callHealth.chartErrors",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "callHealth.chartPeriod",
+    "pl": "Ostatnie {hours} h: {calls} wywołań, {errors} błędów",
+    "en": "Last {hours} h: {calls} calls, {errors} errors"
+  },
+  {
+    "key": "callHealth.chartBucketTitle",
+    "pl": "{hour}:00 — {calls} wywołań, {errors} błędów",
+    "en": "{hour}:00 — {calls} calls, {errors} errors"
   }
 ]

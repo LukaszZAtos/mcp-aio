@@ -1,13 +1,13 @@
-# axe on all 39 console routes
+# axe on all 40 console routes
 
 Run with `npx tsx scripts/axe-scan.mts` on the built console, signed in,
 at 1440x900, French, theme `all`. Every route is scanned, no rule is filtered and no
 route is skipped. `axe-fr.json` in this folder holds every failing node.
 
-- Routes: 39
+- Routes: 40
 - Violations: **0** nodes across 0 route/rule pairs
 
-| Theme | Failing nodes on 39 routes |
+| Theme | Failing nodes on 40 routes |
 | --- | ---: |
 | `phosphor` | 0 |
 | `paper` | 0 |
