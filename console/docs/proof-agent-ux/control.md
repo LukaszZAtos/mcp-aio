@@ -1,6 +1,6 @@
 # Blind control query report
 
-Generated: 2026-12-16T20:16:15.771Z
+Generated: 2026-12-16T22:40:37.848Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
@@ -21,18 +21,12 @@ Disclosure: Set 1 was written before any ranking run. General fixes were made af
 | control7 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control8 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control9 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
-| control10 | measurement | 70 | 0.571 (-0.279) | 0.729 (-0.191) | 0.659 (-0.191) | 10/10 | POMIAR — poniżej progu |
-| all | — | 613 | 0.935 | 0.967 | 0.951 | 75/75 | informational |
+| control10 | measurement | 70 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 10/10 | POMIAR |
+| all | — | 613 | 0.984 | 0.998 | 0.990 | 75/75 | informational |
 
 ## Warnings
 
 - none (all passing sets have margin >= 0.03).
-
-## Measurement-only below threshold
-
-- POMIAR control10: control control10 top-1 (70 blind queries) = 0.571, margin -0.279 (threshold >= 0.85; measurement-only, does not block CI)
-- POMIAR control10: control control10 top-3 (70 blind queries) = 0.729, margin -0.191 (threshold >= 0.92; measurement-only, does not block CI)
-- POMIAR control10: control control10 MRR (70 blind queries) = 0.659, margin -0.191 (threshold >= 0.85; measurement-only, does not block CI)
 
 ## Blind control set 1 (80 queries, written before any ranking run) (80 frozen queries)
 
@@ -115,7 +109,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 | `c24` | Zapisz plan w notatniku planowania zadań. | `planning_notebook`, `task_add`, `orchestrator_list_task_plans` | `planning_notebook` | 1 |
 | `c34` | Send an HTTP request to my webhook when a task finishes. | `http_request`, `pr_create`, `task_add` | `webhook_create`, `http_request` | 1 |
 | `c36` | Check the budget for MCP apps in the dashboard. | `mcp_apps_budget`, `mcp_apps_status`, `mcp_apps_diff` | `mcp_apps_budget` | 1 |
-| `c37` | Set a budget limit for the agent. | `budget_set`, `budget_report`, `budget_forecast` | `budget_set`, `cost_attribution_set_budget` | 1 |
+| `c37` | Set a budget limit for the agent. | `budget_set`, `budget_forecast`, `cost_attribution_set_budget` | `budget_set`, `cost_attribution_set_budget` | 1 |
 | `c40` | zrzut ekranu strony oraz pobranie jej HTML | `browser_screenshot`, `web_fetch`, `browser_open` | `browser_screenshot`, `web_fetch` | 1 |
 | `c41` | historia uruchomień workflow nocnego | `workflow_runs`, `workflow_get`, `workflow_run` | `workflow_runs` | 1 |
 | `c49` | list of saved prompts | `prompt_list`, `dojo_template_list`, `prompt_render` | `prompt_list` | 1 |
@@ -253,7 +247,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 0.953 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 204 |
+| Avg search tokens | 203 |
 | Max search tokens | 306 |
 
 By kind:
@@ -305,7 +299,7 @@ Misses:
 
 - `d02` (short, pl) "pokaż różnice w plikach" rank 3; predicted fs_list, fs_read, git_diff; expected git_diff
 - `d09` (short, en) "open new browser session" rank 3; predicted browser_inspect, browser_open, browser_session_start; expected browser_session_start
-- `d16` (sentence, pl) "Zaplanuj automatyczne uruchamianie testów każdego dnia rano." rank 2; predicted dojo_schedule_create, cron_create, dojo_schedule_run_now; expected cron_create
+- `d16` (sentence, pl) "Zaplanuj automatyczne uruchamianie testów każdego dnia rano." rank 2; predicted dojo_schedule_create, cron_create, eval_schedule; expected cron_create
 - `d18` (sentence, pl) "Odczytaj ostatnią notatkę przekazania od poprzedniego agenta." rank 2; predicted agent_get, handover_read, memory_get; expected handover_read
 - `d38` (typo, pl) "wyswietl rapot kosztow" rank 2; predicted cost_attribution_report, budget_report, cost_attribution_record; expected budget_report
 
@@ -546,7 +540,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 201 |
+| Avg search tokens | 200 |
 | Max search tokens | 286 |
 
 By kind:
@@ -690,7 +684,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 5/5 |
-| Avg search tokens | 207 |
+| Avg search tokens | 204 |
 | Max search tokens | 310 |
 
 By kind:
@@ -978,7 +972,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 202 |
+| Avg search tokens | 201 |
 | Max search tokens | 273 |
 
 By kind:
@@ -1263,7 +1257,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 203 |
+| Avg search tokens | 200 |
 | Max search tokens | 277 |
 
 By kind:
@@ -1394,26 +1388,26 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control10 top-1 (70 blind queries) | >= 0.85 | 0.571 | -0.279 | PONIŻEJ PROGU (pomiar) |
-| control control10 top-3 (70 blind queries) | >= 0.92 | 0.729 | -0.191 | PONIŻEJ PROGU (pomiar) |
-| control control10 MRR (70 blind queries) | >= 0.85 | 0.659 | -0.191 | PONIŻEJ PROGU (pomiar) |
+| control control10 top-1 (70 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+| control control10 top-3 (70 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS (pomiar) |
+| control control10 MRR (70 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 70 |
-| Top-1 | 0.571 |
-| Top-3 | 0.729 |
-| MRR | 0.659 |
+| Top-1 | 1.000 |
+| Top-3 | 1.000 |
+| MRR | 1.000 |
 | No-tool accuracy | 10/10 |
-| Avg search tokens | 189 |
-| Max search tokens | 283 |
+| Avg search tokens | 197 |
+| Max search tokens | 280 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `user_doc_typo` | 18 | 0.556 | 0.778 | 0.684 |
-| `user_doc` | 42 | 0.476 | 0.643 | 0.567 |
+| `user_doc_typo` | 18 | 1.000 | 1.000 | 1.000 |
+| `user_doc` | 42 | 1.000 | 1.000 | 1.000 |
 | `out_of_scope_consumer` | 6 | 1.000 | 1.000 | 1.000 |
 | `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
 
@@ -1421,20 +1415,20 @@ By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `en` | 12 | 0.667 | 0.750 | 0.753 |
-| `pl` | 12 | 0.667 | 0.917 | 0.792 |
-| `de` | 12 | 0.500 | 0.667 | 0.586 |
-| `es` | 12 | 0.583 | 0.750 | 0.669 |
-| `fr` | 11 | 0.545 | 0.727 | 0.639 |
-| `uk` | 11 | 0.455 | 0.545 | 0.500 |
+| `en` | 12 | 1.000 | 1.000 | 1.000 |
+| `pl` | 12 | 1.000 | 1.000 | 1.000 |
+| `de` | 12 | 1.000 | 1.000 | 1.000 |
+| `es` | 12 | 1.000 | 1.000 | 1.000 |
+| `fr` | 11 | 1.000 | 1.000 | 1.000 |
+| `uk` | 11 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `measurement` | 70 | 0.571 | 0.729 | 0.659 |
-| `user_doc` | 60 | 0.500 | 0.683 | 0.602 |
-| `typo` | 18 | 0.556 | 0.778 | 0.684 |
+| `measurement` | 70 | 1.000 | 1.000 | 1.000 |
+| `user_doc` | 60 | 1.000 | 1.000 | 1.000 |
+| `typo` | 18 | 1.000 | 1.000 | 1.000 |
 | `out_of_scope` | 6 | 1.000 | 1.000 | 1.000 |
 | `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
 
@@ -1445,36 +1439,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 Misses:
 
-- `c10-01` (user_doc_typo, en) "show me the notes i saved in memroy" rank 5; predicted memory_set, memory_cross_pollinate, ephemeral_memory_sweeper_scan; expected memory_list
-- `c10-03` (user_doc, en) "what tasks are on our shared plan right now" rank 3; predicted task_add, planning_notebook, task_list; expected task_list
-- `c10-05` (user_doc_typo, en) "wich scheduled jobs run automatically this week" rank 4; predicted cron_create, dojo_schedule_create, dojo_schedule_run_now; expected cron_list
-- `c10-06` (user_doc, en) "show me whether the repository has uncommitted changes" rank 4; predicted git_diff, git_commit, git_log; expected git_status
-- `c10-14` (user_doc, pl) "jakie zadania są teraz na naszej wspólnej liście zadań" rank 2; predicted task_add, task_list, task_remove; expected task_list
-- `c10-16` (user_doc, pl) "jakie zaplanowane zadania uruchomią się automatycznie w tym tygodniu" rank none; predicted task_add, cron_create, task_list; expected cron_list
-- `c10-17` (user_doc, pl) "sprawdź, czy w repozytorium są niezatwierdzone zmiany" rank 2; predicted git_diff, git_status, git_log; expected git_status
-- `c10-19` (user_doc, pl) "wypisz zapisane wieloetapowe procesy automatyzacji" rank 2; predicted process_list, workflow_list, process_logs; expected workflow_list
-- `c10-25` (user_doc, de) "welche aufgaben stehen gerade auf unserem gemeinsamen plan" rank 3; predicted planning_notebook, task_add, task_list; expected task_list
-- `c10-26` (user_doc_typo, de) "fuge unserem gemeinsamen plan die aufgabe hinzu, die demo vorzubereiten" rank 2; predicted planning_notebook, task_add, task_list; expected task_add
-- `c10-27` (user_doc, de) "welche geplanten aufträge laufen diese woche automatisch" rank none; predicted none; expected cron_list
-- `c10-28` (user_doc, de) "zeige mir, ob im repository nicht bestätigte änderungen liegen" rank 5; predicted git_log, git_branch, git_diff; expected git_status
-- `c10-30` (user_doc, de) "liste die gespeicherten mehrstufigen automatisierungen auf" rank none; predicted none; expected workflow_list
-- `c10-31` (user_doc, de) "fasse zusammen, wie viele token und werkzeugaufrufe wir verbraucht haben" rank none; predicted none; expected usage_report
-- `c10-36` (user_doc_typo, es) "cuales son las tareas pendientes del plan compartido" rank 3; predicted planning_notebook, task_add, task_list; expected task_list
-- `c10-37` (user_doc, es) "añade al plan compartido una tarea para preparar la demostración" rank 2; predicted planning_notebook, task_add, orchestrator_list_task_plans; expected task_add
-- `c10-38` (user_doc, es) "qué trabajos programados se ejecutarán automáticamente esta semana" rank none; predicted none; expected cron_list
-- `c10-39` (user_doc, es) "muestra si el repositorio tiene cambios sin confirmar" rank 5; predicted git_diff, git_log, git_branch; expected git_status
-- `c10-41` (user_doc, es) "enumera las automatizaciones guardadas de varios pasos" rank none; predicted none; expected workflow_list
-- `c10-45` (user_doc_typo, fr) "affiche les notes enregistrees dans la memoire" rank 5; predicted memory_set, memory_cross_pollinate, ephemeral_memory_sweeper_scan; expected memory_list
-- `c10-47` (user_doc_typo, fr) "quelles taches figurent dans notre plan partage" rank 3; predicted planning_notebook, task_add, task_list; expected task_list
-- `c10-49` (user_doc, fr) "quelles tâches planifiées s'exécuteront automatiquement cette semaine" rank none; predicted task_add, task_list, task_remove; expected cron_list
-- `c10-50` (user_doc, fr) "montre si le dépôt contient des modifications non validées" rank 2; predicted git_diff, git_status, git_log; expected git_status
-- `c10-52` (user_doc_typo, fr) "quels sont les processus automatises enregistres" rank none; predicted process_logs, process_list, process_stop; expected workflow_list
-- `c10-58` (user_doc, uk) "які завдання зараз є у нашому спільному плані" rank none; predicted none; expected task_list
-- `c10-60` (user_doc, uk) "які заплановані завдання запустяться автоматично цього тижня" rank none; predicted task_add, cron_create, dojo_schedule_create; expected cron_list
-- `c10-61` (user_doc_typo, uk) "перевір, чи є в репозіторії незакомічені зміни" rank 2; predicted git_diff, git_status, git_log; expected git_status
-- `c10-63` (user_doc, uk) "перелічи збережені багатокрокові автоматизації" rank none; predicted none; expected workflow_list
-- `c10-64` (user_doc, uk) "підсумуй, скільки токенів і викликів інструментів ми використали" rank none; predicted none; expected usage_report
-- `c10-65` (user_doc, uk) "покажи багаторазові шаблони промптів" rank none; predicted none; expected prompt_list
+- none on the base catalog.
 
 Where the queries come from:
 

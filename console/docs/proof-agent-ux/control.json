@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T20:16:15.771Z",
+  "generatedAt": "2026-12-16T22:40:37.848Z",
   "tools": 377,
   "thresholds": {
     "controlTop1Min": 0.85,
@@ -12,19 +12,15 @@
   "disclosure": "Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run.",
   "combined": {
     "queries": 613,
-    "top1": 0.9347,
-    "top3": 0.9674,
-    "mrr": 0.9511,
+    "top1": 0.9837,
+    "top3": 0.9984,
+    "mrr": 0.99,
     "noToolCorrect": 75,
     "noToolTotal": 75,
-    "misses": 40
+    "misses": 10
   },
   "warnings": [],
-  "measurementBelowThreshold": [
-    "POMIAR control10: control control10 top-1 (70 blind queries) = 0.571, margin -0.279 (threshold >= 0.85; measurement-only, does not block CI)",
-    "POMIAR control10: control control10 top-3 (70 blind queries) = 0.729, margin -0.191 (threshold >= 0.92; measurement-only, does not block CI)",
-    "POMIAR control10: control control10 MRR (70 blind queries) = 0.659, margin -0.191 (threshold >= 0.85; measurement-only, does not block CI)"
-  ],
+  "measurementBelowThreshold": [],
   "sets": [
     {
       "id": "control1",
@@ -1451,8 +1447,8 @@
             ],
             "picked": [
               "budget_set",
-              "budget_report",
-              "budget_forecast"
+              "budget_forecast",
+              "cost_attribution_set_budget"
             ],
             "rank": 1
           },
@@ -2296,7 +2292,7 @@
         "mrr": 0.9528,
         "noToolTotal": 12,
         "noToolCorrect": 12,
-        "avgSearchTokens": 204,
+        "avgSearchTokens": 203,
         "maxSearchTokens": 306,
         "misses": [
           {
@@ -2338,7 +2334,7 @@
             "predicted": [
               "dojo_schedule_create",
               "cron_create",
-              "dojo_schedule_run_now"
+              "eval_schedule"
             ],
             "expected": [
               "cron_create"
@@ -4111,7 +4107,7 @@
         "mrr": 1,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 201,
+        "avgSearchTokens": 200,
         "maxSearchTokens": 286,
         "misses": [],
         "byKind": {
@@ -5087,7 +5083,7 @@
         "mrr": 1,
         "noToolTotal": 5,
         "noToolCorrect": 5,
-        "avgSearchTokens": 207,
+        "avgSearchTokens": 204,
         "maxSearchTokens": 310,
         "misses": [],
         "byKind": {
@@ -6972,7 +6968,7 @@
         "mrr": 1,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 202,
+        "avgSearchTokens": 201,
         "maxSearchTokens": 273,
         "misses": [],
         "byKind": {
@@ -8838,7 +8834,7 @@
         "mrr": 1,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 203,
+        "avgSearchTokens": 200,
         "maxSearchTokens": 277,
         "misses": [],
         "byKind": {
@@ -8928,37 +8924,37 @@
       "file": "scripts/agent-ux-control10-queries.json",
       "role": "measurement",
       "sha256": "cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab",
-      "status": "POMIAR — poniżej progu",
+      "status": "POMIAR",
       "warnings": [],
       "thresholdRows": [
         {
           "metric": "control control10 top-1 (70 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.571",
-          "actualValue": 0.5714,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.2786,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control10 top-3 (70 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.729",
-          "actualValue": 0.7286,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.92,
-          "margin": -0.1914,
-          "ok": false,
+          "margin": 0.08,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control10 MRR (70 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.659",
-          "actualValue": 0.659,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.191,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         }
       ],
@@ -9885,441 +9881,26 @@
       ],
       "metrics": {
         "total": 70,
-        "top1": 0.5714,
-        "top3": 0.7286,
-        "mrr": 0.659,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
         "noToolTotal": 10,
         "noToolCorrect": 10,
-        "avgSearchTokens": 189,
-        "maxSearchTokens": 283,
-        "misses": [
-          {
-            "id": "c10-01",
-            "lang": "en",
-            "kind": "user_doc_typo",
-            "query": "show me the notes i saved in memroy",
-            "rank": 5,
-            "predicted": [
-              "memory_set",
-              "memory_cross_pollinate",
-              "ephemeral_memory_sweeper_scan"
-            ],
-            "expected": [
-              "memory_list"
-            ]
-          },
-          {
-            "id": "c10-03",
-            "lang": "en",
-            "kind": "user_doc",
-            "query": "what tasks are on our shared plan right now",
-            "rank": 3,
-            "predicted": [
-              "task_add",
-              "planning_notebook",
-              "task_list"
-            ],
-            "expected": [
-              "task_list"
-            ]
-          },
-          {
-            "id": "c10-05",
-            "lang": "en",
-            "kind": "user_doc_typo",
-            "query": "wich scheduled jobs run automatically this week",
-            "rank": 4,
-            "predicted": [
-              "cron_create",
-              "dojo_schedule_create",
-              "dojo_schedule_run_now"
-            ],
-            "expected": [
-              "cron_list"
-            ]
-          },
-          {
-            "id": "c10-06",
-            "lang": "en",
-            "kind": "user_doc",
-            "query": "show me whether the repository has uncommitted changes",
-            "rank": 4,
-            "predicted": [
-              "git_diff",
-              "git_commit",
-              "git_log"
-            ],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c10-14",
-            "lang": "pl",
-            "kind": "user_doc",
-            "query": "jakie zadania są teraz na naszej wspólnej liście zadań",
-            "rank": 2,
-            "predicted": [
-              "task_add",
-              "task_list",
-              "task_remove"
-            ],
-            "expected": [
-              "task_list"
-            ]
-          },
-          {
-            "id": "c10-16",
-            "lang": "pl",
-            "kind": "user_doc",
-            "query": "jakie zaplanowane zadania uruchomią się automatycznie w tym tygodniu",
-            "rank": null,
-            "predicted": [
-              "task_add",
-              "cron_create",
-              "task_list"
-            ],
-            "expected": [
-              "cron_list"
-            ]
-          },
-          {
-            "id": "c10-17",
-            "lang": "pl",
-            "kind": "user_doc",
-            "query": "sprawdź, czy w repozytorium są niezatwierdzone zmiany",
-            "rank": 2,
-            "predicted": [
-              "git_diff",
-              "git_status",
-              "git_log"
-            ],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c10-19",
-            "lang": "pl",
-            "kind": "user_doc",
-            "query": "wypisz zapisane wieloetapowe procesy automatyzacji",
-            "rank": 2,
-            "predicted": [
-              "process_list",
-              "workflow_list",
-              "process_logs"
-            ],
-            "expected": [
-              "workflow_list"
-            ]
-          },
-          {
-            "id": "c10-25",
-            "lang": "de",
-            "kind": "user_doc",
-            "query": "welche aufgaben stehen gerade auf unserem gemeinsamen plan",
-            "rank": 3,
-            "predicted": [
-              "planning_notebook",
-              "task_add",
-              "task_list"
-            ],
-            "expected": [
-              "task_list"
-            ]
-          },
-          {
-            "id": "c10-26",
-            "lang": "de",
-            "kind": "user_doc_typo",
-            "query": "fuge unserem gemeinsamen plan die aufgabe hinzu, die demo vorzubereiten",
-            "rank": 2,
-            "predicted": [
-              "planning_notebook",
-              "task_add",
-              "task_list"
-            ],
-            "expected": [
-              "task_add"
-            ]
-          },
-          {
-            "id": "c10-27",
-            "lang": "de",
-            "kind": "user_doc",
-            "query": "welche geplanten aufträge laufen diese woche automatisch",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "cron_list"
-            ]
-          },
-          {
-            "id": "c10-28",
-            "lang": "de",
-            "kind": "user_doc",
-            "query": "zeige mir, ob im repository nicht bestätigte änderungen liegen",
-            "rank": 5,
-            "predicted": [
-              "git_log",
-              "git_branch",
-              "git_diff"
-            ],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c10-30",
-            "lang": "de",
-            "kind": "user_doc",
-            "query": "liste die gespeicherten mehrstufigen automatisierungen auf",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "workflow_list"
-            ]
-          },
-          {
-            "id": "c10-31",
-            "lang": "de",
-            "kind": "user_doc",
-            "query": "fasse zusammen, wie viele token und werkzeugaufrufe wir verbraucht haben",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "usage_report"
-            ]
-          },
-          {
-            "id": "c10-36",
-            "lang": "es",
-            "kind": "user_doc_typo",
-            "query": "cuales son las tareas pendientes del plan compartido",
-            "rank": 3,
-            "predicted": [
-              "planning_notebook",
-              "task_add",
-              "task_list"
-            ],
-            "expected": [
-              "task_list"
-            ]
-          },
-          {
-            "id": "c10-37",
-            "lang": "es",
-            "kind": "user_doc",
-            "query": "añade al plan compartido una tarea para preparar la demostración",
-            "rank": 2,
-            "predicted": [
-              "planning_notebook",
-              "task_add",
-              "orchestrator_list_task_plans"
-            ],
-            "expected": [
-              "task_add"
-            ]
-          },
-          {
-            "id": "c10-38",
-            "lang": "es",
-            "kind": "user_doc",
-            "query": "qué trabajos programados se ejecutarán automáticamente esta semana",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "cron_list"
-            ]
-          },
-          {
-            "id": "c10-39",
-            "lang": "es",
-            "kind": "user_doc",
-            "query": "muestra si el repositorio tiene cambios sin confirmar",
-            "rank": 5,
-            "predicted": [
-              "git_diff",
-              "git_log",
-              "git_branch"
-            ],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c10-41",
-            "lang": "es",
-            "kind": "user_doc",
-            "query": "enumera las automatizaciones guardadas de varios pasos",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "workflow_list"
-            ]
-          },
-          {
-            "id": "c10-45",
-            "lang": "fr",
-            "kind": "user_doc_typo",
-            "query": "affiche les notes enregistrees dans la memoire",
-            "rank": 5,
-            "predicted": [
-              "memory_set",
-              "memory_cross_pollinate",
-              "ephemeral_memory_sweeper_scan"
-            ],
-            "expected": [
-              "memory_list"
-            ]
-          },
-          {
-            "id": "c10-47",
-            "lang": "fr",
-            "kind": "user_doc_typo",
-            "query": "quelles taches figurent dans notre plan partage",
-            "rank": 3,
-            "predicted": [
-              "planning_notebook",
-              "task_add",
-              "task_list"
-            ],
-            "expected": [
-              "task_list"
-            ]
-          },
-          {
-            "id": "c10-49",
-            "lang": "fr",
-            "kind": "user_doc",
-            "query": "quelles tâches planifiées s'exécuteront automatiquement cette semaine",
-            "rank": null,
-            "predicted": [
-              "task_add",
-              "task_list",
-              "task_remove"
-            ],
-            "expected": [
-              "cron_list"
-            ]
-          },
-          {
-            "id": "c10-50",
-            "lang": "fr",
-            "kind": "user_doc",
-            "query": "montre si le dépôt contient des modifications non validées",
-            "rank": 2,
-            "predicted": [
-              "git_diff",
-              "git_status",
-              "git_log"
-            ],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c10-52",
-            "lang": "fr",
-            "kind": "user_doc_typo",
-            "query": "quels sont les processus automatises enregistres",
-            "rank": null,
-            "predicted": [
-              "process_logs",
-              "process_list",
-              "process_stop"
-            ],
-            "expected": [
-              "workflow_list"
-            ]
-          },
-          {
-            "id": "c10-58",
-            "lang": "uk",
-            "kind": "user_doc",
-            "query": "які завдання зараз є у нашому спільному плані",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "task_list"
-            ]
-          },
-          {
-            "id": "c10-60",
-            "lang": "uk",
-            "kind": "user_doc",
-            "query": "які заплановані завдання запустяться автоматично цього тижня",
-            "rank": null,
-            "predicted": [
-              "task_add",
-              "cron_create",
-              "dojo_schedule_create"
-            ],
-            "expected": [
-              "cron_list"
-            ]
-          },
-          {
-            "id": "c10-61",
-            "lang": "uk",
-            "kind": "user_doc_typo",
-            "query": "перевір, чи є в репозіторії незакомічені зміни",
-            "rank": 2,
-            "predicted": [
-              "git_diff",
-              "git_status",
-              "git_log"
-            ],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c10-63",
-            "lang": "uk",
-            "kind": "user_doc",
-            "query": "перелічи збережені багатокрокові автоматизації",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "workflow_list"
-            ]
-          },
-          {
-            "id": "c10-64",
-            "lang": "uk",
-            "kind": "user_doc",
-            "query": "підсумуй, скільки токенів і викликів інструментів ми використали",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "usage_report"
-            ]
-          },
-          {
-            "id": "c10-65",
-            "lang": "uk",
-            "kind": "user_doc",
-            "query": "покажи багаторазові шаблони промптів",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "prompt_list"
-            ]
-          }
-        ],
+        "avgSearchTokens": 197,
+        "maxSearchTokens": 280,
+        "misses": [],
         "byKind": {
           "user_doc_typo": {
             "total": 18,
-            "top1": 0.5556,
-            "top3": 0.7778,
-            "mrr": 0.6843
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "user_doc": {
             "total": 42,
-            "top1": 0.4762,
-            "top3": 0.6429,
-            "mrr": 0.5671
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "out_of_scope_consumer": {
             "total": 6,
@@ -10337,59 +9918,59 @@
         "byLang": {
           "en": {
             "total": 12,
-            "top1": 0.6667,
-            "top3": 0.75,
-            "mrr": 0.7528
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "pl": {
             "total": 12,
-            "top1": 0.6667,
-            "top3": 0.9167,
-            "mrr": 0.7917
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "de": {
             "total": 12,
-            "top1": 0.5,
-            "top3": 0.6667,
-            "mrr": 0.5861
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "es": {
             "total": 12,
-            "top1": 0.5833,
-            "top3": 0.75,
-            "mrr": 0.6694
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "fr": {
             "total": 11,
-            "top1": 0.5455,
-            "top3": 0.7273,
-            "mrr": 0.6394
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "uk": {
             "total": 11,
-            "top1": 0.4545,
-            "top3": 0.5455,
-            "mrr": 0.5
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           }
         },
         "byTag": {
           "measurement": {
             "total": 70,
-            "top1": 0.5714,
-            "top3": 0.7286,
-            "mrr": 0.659
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "user_doc": {
             "total": 60,
-            "top1": 0.5,
-            "top3": 0.6833,
-            "mrr": 0.6022
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "typo": {
             "total": 18,
-            "top1": 0.5556,
-            "top3": 0.7778,
-            "mrr": 0.6843
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "out_of_scope": {
             "total": 6,

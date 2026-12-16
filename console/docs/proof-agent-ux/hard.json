@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T20:25:29.660Z",
+  "generatedAt": "2026-12-16T22:40:40.591Z",
   "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact tool_search payload with limit 5.",
   "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 with the missing explanation and nearest category. It counts as a rank-1 hit; a confident tool hit is a miss.",
   "queries": 66,
@@ -762,10 +762,10 @@
     "total": 66,
     "top1": 0.9394,
     "top3": 1,
-    "mrr": 0.9621,
+    "mrr": 0.9646,
     "noToolTotal": 6,
     "noToolCorrect": 6,
-    "avgSearchTokens": 229,
+    "avgSearchTokens": 228,
     "maxSearchTokens": 331,
     "misses": [
       {
@@ -775,9 +775,9 @@
         "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
         "rank": 2,
         "predicted": [
-          "fs_edit",
+          "fs_list",
           "fs_grep",
-          "fs_read"
+          "fs_edit"
         ],
         "expected": [
           "fs_grep"
@@ -803,11 +803,11 @@
         "lang": "pl",
         "kind": "paraphrase",
         "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-        "rank": 3,
+        "rank": 2,
         "predicted": [
           "db_list",
-          "db_query",
-          "db_schema"
+          "db_schema",
+          "db_query"
         ],
         "expected": [
           "db_schema"
@@ -834,7 +834,7 @@
         "total": 12,
         "top1": 0.75,
         "top3": 1,
-        "mrr": 0.8472
+        "mrr": 0.8611
       },
       "sibling": {
         "total": 8,
@@ -872,7 +872,7 @@
         "total": 26,
         "top1": 0.8462,
         "top3": 1,
-        "mrr": 0.9038
+        "mrr": 0.9103
       },
       "de": {
         "total": 3,
@@ -946,10 +946,10 @@
         "total": 66,
         "top1": 0.9394,
         "top3": 1,
-        "mrr": 0.9621,
+        "mrr": 0.9646,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 229,
+        "avgSearchTokens": 228,
         "maxSearchTokens": 331,
         "misses": [
           {
@@ -959,9 +959,9 @@
             "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
             "rank": 2,
             "predicted": [
-              "fs_edit",
+              "fs_list",
               "fs_grep",
-              "fs_read"
+              "fs_edit"
             ],
             "expected": [
               "fs_grep"
@@ -987,11 +987,11 @@
             "lang": "pl",
             "kind": "paraphrase",
             "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-            "rank": 3,
+            "rank": 2,
             "predicted": [
               "db_list",
-              "db_query",
-              "db_schema"
+              "db_schema",
+              "db_query"
             ],
             "expected": [
               "db_schema"
@@ -1018,7 +1018,7 @@
             "total": 12,
             "top1": 0.75,
             "top3": 1,
-            "mrr": 0.8472
+            "mrr": 0.8611
           },
           "sibling": {
             "total": 8,
@@ -1056,7 +1056,7 @@
             "total": 26,
             "top1": 0.8462,
             "top3": 1,
-            "mrr": 0.9038
+            "mrr": 0.9103
           },
           "de": {
             "total": 3,
@@ -1130,10 +1130,10 @@
         "total": 66,
         "top1": 0.9394,
         "top3": 0.9697,
-        "mrr": 0.9558,
+        "mrr": 0.9583,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 219,
+        "avgSearchTokens": 218,
         "maxSearchTokens": 331,
         "misses": [
           {
@@ -1143,7 +1143,7 @@
             "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
             "rank": 2,
             "predicted": [
-              "fs_edit",
+              "fs_list",
               "fs_grep",
               "fs_read"
             ],
@@ -1171,11 +1171,11 @@
             "lang": "pl",
             "kind": "paraphrase",
             "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-            "rank": 3,
+            "rank": 2,
             "predicted": [
               "db_list",
-              "db_query",
-              "db_schema"
+              "db_schema",
+              "db_query"
             ],
             "expected": [
               "db_schema"
@@ -1202,7 +1202,7 @@
             "total": 12,
             "top1": 0.75,
             "top3": 0.9167,
-            "mrr": 0.8403
+            "mrr": 0.8542
           },
           "sibling": {
             "total": 8,
@@ -1240,7 +1240,7 @@
             "total": 26,
             "top1": 0.8462,
             "top3": 0.9231,
-            "mrr": 0.8878
+            "mrr": 0.8942
           },
           "de": {
             "total": 3,
@@ -1314,10 +1314,10 @@
         "total": 66,
         "top1": 0.9394,
         "top3": 0.9697,
-        "mrr": 0.9581,
+        "mrr": 0.9606,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 216,
+        "avgSearchTokens": 215,
         "maxSearchTokens": 308,
         "misses": [
           {
@@ -1327,7 +1327,7 @@
             "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
             "rank": 2,
             "predicted": [
-              "fs_edit",
+              "fs_list",
               "fs_grep",
               "fs_read"
             ],
@@ -1355,11 +1355,11 @@
             "lang": "pl",
             "kind": "paraphrase",
             "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-            "rank": 3,
+            "rank": 2,
             "predicted": [
               "db_list",
-              "db_query",
-              "db_schema"
+              "db_schema",
+              "db_query"
             ],
             "expected": [
               "db_schema"
@@ -1386,7 +1386,7 @@
             "total": 12,
             "top1": 0.75,
             "top3": 0.9167,
-            "mrr": 0.8361
+            "mrr": 0.85
           },
           "sibling": {
             "total": 8,
@@ -1424,7 +1424,7 @@
             "total": 26,
             "top1": 0.8462,
             "top3": 0.9231,
-            "mrr": 0.8936
+            "mrr": 0.9
           },
           "de": {
             "total": 3,

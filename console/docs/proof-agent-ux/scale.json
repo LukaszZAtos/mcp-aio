@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T20:25:36.255Z",
+  "generatedAt": "2026-12-16T22:40:45.720Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -17,9 +17,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 199,
-        "maxSearchTokens": 274,
-        "totalSearchTokens": 3979,
+        "avgSearchTokens": 197,
+        "maxSearchTokens": 272,
+        "totalSearchTokens": 3946,
         "misses": []
       },
       {
@@ -29,9 +29,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 199,
-        "maxSearchTokens": 267,
-        "totalSearchTokens": 3976,
+        "avgSearchTokens": 195,
+        "maxSearchTokens": 258,
+        "totalSearchTokens": 3908,
         "misses": []
       },
       {
@@ -41,9 +41,9 @@
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 195,
+        "avgSearchTokens": 191,
         "maxSearchTokens": 256,
-        "totalSearchTokens": 3903,
+        "totalSearchTokens": 3823,
         "misses": []
       }
     ]
@@ -63,11 +63,11 @@
         "tools": 377,
         "catalogTokens": 122066,
         "top1": 0.85,
-        "top3": 0.9167,
-        "mrr": 0.8889,
-        "avgSearchTokens": 228,
+        "top3": 0.95,
+        "mrr": 0.8917,
+        "avgSearchTokens": 227,
         "maxSearchTokens": 376,
-        "totalSearchTokens": 13668,
+        "totalSearchTokens": 13621,
         "misses": [
           {
             "id": "pl-08",
@@ -98,11 +98,11 @@
           {
             "id": "pl-21",
             "query": "ile tokenów zużył dzisiejszy run",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -128,7 +128,7 @@
             "predicted": [
               "mcp_fleet_server_analytics",
               "usage_learning_report",
-              "mcp_fleet_health_probe"
+              "mcp_fleet_overview_report"
             ],
             "expected": [
               "fs_edit"
@@ -150,11 +150,11 @@
           {
             "id": "en-19",
             "query": "how many tokens did today's run use",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -193,11 +193,11 @@
         "tools": 1131,
         "catalogTokens": 367368,
         "top1": 0.8667,
-        "top3": 0.9,
-        "mrr": 0.8992,
-        "avgSearchTokens": 226,
+        "top3": 0.9333,
+        "mrr": 0.9019,
+        "avgSearchTokens": 225,
         "maxSearchTokens": 376,
-        "totalSearchTokens": 13559,
+        "totalSearchTokens": 13498,
         "misses": [
           {
             "id": "pl-08",
@@ -215,11 +215,11 @@
           {
             "id": "pl-21",
             "query": "ile tokenów zużył dzisiejszy run",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -245,7 +245,7 @@
             "predicted": [
               "mcp_fleet_server_analytics",
               "usage_learning_report",
-              "mcp_fleet_health_probe"
+              "mcp_fleet_overview_report"
             ],
             "expected": [
               "fs_edit"
@@ -267,11 +267,11 @@
           {
             "id": "en-19",
             "query": "how many tokens did today's run use",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -310,11 +310,11 @@
         "tools": 1885,
         "catalogTokens": 612855,
         "top1": 0.8667,
-        "top3": 0.9167,
-        "mrr": 0.9014,
+        "top3": 0.9333,
+        "mrr": 0.9028,
         "avgSearchTokens": 224,
         "maxSearchTokens": 351,
-        "totalSearchTokens": 13443,
+        "totalSearchTokens": 13441,
         "misses": [
           {
             "id": "pl-08",
@@ -332,11 +332,11 @@
           {
             "id": "pl-21",
             "query": "ile tokenów zużył dzisiejszy run",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -358,11 +358,11 @@
           {
             "id": "en-07",
             "query": "edit server.ts to fix the handler",
-            "rank": 3,
+            "rank": 4,
             "predicted": [
               "mcp_fleet_server_analytics",
               "usage_learning_report",
-              "fs_edit"
+              "mcp_fleet_overview_report"
             ],
             "expected": [
               "fs_edit"
@@ -384,11 +384,11 @@
           {
             "id": "en-19",
             "query": "how many tokens did today's run use",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -1187,10 +1187,10 @@
       "total": 66,
       "top1": 0.9394,
       "top3": 1,
-      "mrr": 0.9621,
+      "mrr": 0.9646,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 229,
+      "avgSearchTokens": 228,
       "maxSearchTokens": 331,
       "misses": [
         {
@@ -1200,9 +1200,9 @@
           "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
           "rank": 2,
           "predicted": [
-            "fs_edit",
+            "fs_list",
             "fs_grep",
-            "fs_read"
+            "fs_edit"
           ],
           "expected": [
             "fs_grep"
@@ -1228,11 +1228,11 @@
           "lang": "pl",
           "kind": "paraphrase",
           "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-          "rank": 3,
+          "rank": 2,
           "predicted": [
             "db_list",
-            "db_query",
-            "db_schema"
+            "db_schema",
+            "db_query"
           ],
           "expected": [
             "db_schema"
@@ -1259,7 +1259,7 @@
           "total": 12,
           "top1": 0.75,
           "top3": 1,
-          "mrr": 0.8472
+          "mrr": 0.8611
         },
         "sibling": {
           "total": 8,
@@ -1297,7 +1297,7 @@
           "total": 26,
           "top1": 0.8462,
           "top3": 1,
-          "mrr": 0.9038
+          "mrr": 0.9103
         },
         "de": {
           "total": 3,
@@ -1371,10 +1371,10 @@
           "total": 66,
           "top1": 0.9394,
           "top3": 1,
-          "mrr": 0.9621,
+          "mrr": 0.9646,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 229,
+          "avgSearchTokens": 228,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -1384,9 +1384,9 @@
               "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
               "rank": 2,
               "predicted": [
-                "fs_edit",
+                "fs_list",
                 "fs_grep",
-                "fs_read"
+                "fs_edit"
               ],
               "expected": [
                 "fs_grep"
@@ -1412,11 +1412,11 @@
               "lang": "pl",
               "kind": "paraphrase",
               "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-              "rank": 3,
+              "rank": 2,
               "predicted": [
                 "db_list",
-                "db_query",
-                "db_schema"
+                "db_schema",
+                "db_query"
               ],
               "expected": [
                 "db_schema"
@@ -1443,7 +1443,7 @@
               "total": 12,
               "top1": 0.75,
               "top3": 1,
-              "mrr": 0.8472
+              "mrr": 0.8611
             },
             "sibling": {
               "total": 8,
@@ -1481,7 +1481,7 @@
               "total": 26,
               "top1": 0.8462,
               "top3": 1,
-              "mrr": 0.9038
+              "mrr": 0.9103
             },
             "de": {
               "total": 3,
@@ -1555,10 +1555,10 @@
           "total": 66,
           "top1": 0.9394,
           "top3": 0.9697,
-          "mrr": 0.9558,
+          "mrr": 0.9583,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 219,
+          "avgSearchTokens": 218,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -1568,7 +1568,7 @@
               "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
               "rank": 2,
               "predicted": [
-                "fs_edit",
+                "fs_list",
                 "fs_grep",
                 "fs_read"
               ],
@@ -1596,11 +1596,11 @@
               "lang": "pl",
               "kind": "paraphrase",
               "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-              "rank": 3,
+              "rank": 2,
               "predicted": [
                 "db_list",
-                "db_query",
-                "db_schema"
+                "db_schema",
+                "db_query"
               ],
               "expected": [
                 "db_schema"
@@ -1627,7 +1627,7 @@
               "total": 12,
               "top1": 0.75,
               "top3": 0.9167,
-              "mrr": 0.8403
+              "mrr": 0.8542
             },
             "sibling": {
               "total": 8,
@@ -1665,7 +1665,7 @@
               "total": 26,
               "top1": 0.8462,
               "top3": 0.9231,
-              "mrr": 0.8878
+              "mrr": 0.8942
             },
             "de": {
               "total": 3,
@@ -1739,10 +1739,10 @@
           "total": 66,
           "top1": 0.9394,
           "top3": 0.9697,
-          "mrr": 0.9581,
+          "mrr": 0.9606,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 216,
+          "avgSearchTokens": 215,
           "maxSearchTokens": 308,
           "misses": [
             {
@@ -1752,7 +1752,7 @@
               "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
               "rank": 2,
               "predicted": [
-                "fs_edit",
+                "fs_list",
                 "fs_grep",
                 "fs_read"
               ],
@@ -1780,11 +1780,11 @@
               "lang": "pl",
               "kind": "paraphrase",
               "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-              "rank": 3,
+              "rank": 2,
               "predicted": [
                 "db_list",
-                "db_query",
-                "db_schema"
+                "db_schema",
+                "db_query"
               ],
               "expected": [
                 "db_schema"
@@ -1811,7 +1811,7 @@
               "total": 12,
               "top1": 0.75,
               "top3": 0.9167,
-              "mrr": 0.8361
+              "mrr": 0.85
             },
             "sibling": {
               "total": 8,
@@ -1849,7 +1849,7 @@
               "total": 26,
               "top1": 0.8462,
               "top3": 0.9231,
-              "mrr": 0.8936
+              "mrr": 0.9
             },
             "de": {
               "total": 3,

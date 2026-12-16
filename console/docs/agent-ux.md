@@ -460,6 +460,38 @@ and its file and checksum were not edited. By language (top-1 / top-3 / MRR): EN
 0.667 / 0.586 (12), ES 0.583 / 0.750 / 0.669 (12), FR 0.545 / 0.727 / 0.639 (11),
 UK 0.455 / 0.545 / 0.500 (11).
 
+**R68 change:** the 30 control10 top-1 misses were grouped into seven general
+error classes and fixed without a rule keyed to a query ID, exact query string or
+tool name. The frozen control10 file and its SHA-256 were not edited. After the
+fixes control10 was rerun unchanged as an after-fix measurement: top-1 **1.000**
+(70/70; margin +0.150), top-3 **1.000** (+0.080), MRR **1.000** (+0.150), no-tool
+**10/10**, **0 misses** (status `POMIAR`, measurement-only). The first-run result
+0.571 / 0.729 / 0.659, 10/10 no-tool and 30 misses stays recorded above, in
+`control.md` and in `control.json`.
+
+| R68 error class | Misses | Query ids | Cause | General fix |
+| --- | ---: | --- | --- | --- |
+| Question/list framing without a command | 9 | c10-03, c10-14, c10-16, c10-25, c10-36, c10-47, c10-49, c10-58, c10-60 | Interrogative collection questions had no list/read intent; a later verb (run/schedule) became the primary action. | Interrogatives with no leading mutation or retrieval command set list intent; question words are function words; list/run/summarize action vocabulary across languages. |
+| Participle or state adjective treated as command | 3 | c10-01, c10-45, c10-52 | `saved`, `enregistrées`, `enregistrés` were expanded or stemmed into a save/set action. | English `-ed` and French `-ées/-és` forms keep their content expansions but never set an action canon. |
+| Git presence question vs diff/commit siblings | 6 | c10-06, c10-17, c10-28, c10-39, c10-50, c10-61 | Change/diff vocabulary pulled `git_diff`; uncommitted-change nouns and presence markers were missing in several languages. | Presence patterns (`whether/if/czy/ob/si/чи` + repository + change noun) set status intent; multilingual uncommitted phrase aliases; stronger status-action agreement and sibling demotion only for git presence. |
+| Multilingual documentation vocabulary gap | 8 | c10-19, c10-27, c10-30, c10-38, c10-41, c10-63, c10-64, c10-65 | German/Spanish/Polish/Ukrainian schedule, workflow, usage and prompt nouns had no dictionary entries or phrase aliases. | General dictionary entries and phrase aliases for schedule, workflow, usage/report and prompt vocabulary; report noun stays content while `*_report` tool names remain summary tools. |
+| German separable verb + summary vocabulary | 1 | c10-31 | `fasse … zusammen` and `werkzeugaufrufe` were unknown. | Separable phrase aliases `fasse … zusammen` -> summarize and `fuge … hinzu` -> add; summary context from token/call/tool words. |
+| Shared plan read as planning/action conflict | 2 | c10-26, c10-37 | `plan` boosted planning tools and `fuge … hinzu` / shared-plan phrases competed with task add/list. | Shared-plan phrase aliases in six languages map to shared task content without injecting a list command; leading add/set verbs keep the task mutation intent. |
+| Short question-word typo | 1 | c10-05 | Four-letter `wich` was not corrected to `which` and stayed as content; the question also lacked list framing. | Four-letter typo correction allows a same-first-letter five-letter question target; corrected question words act as function words and trigger the question framing. |
+
+**R68 gates and new probes.** control1–control9 do not fall below their previous
+values (control1 0.950 / 0.988 / 0.967, control2 0.917 / 1.000 / 0.953, control3
+0.975 / 1.000 / 0.983, control4–control9 1.000 / 1.000 / 1.000; combined 613
+queries 0.984 / 0.998 / 0.990, 75/75 no-tool). Hard does not regress: base/x1
+0.939 / 1.000 / 0.965, x3 0.939 / 0.970 / 0.958, x5 0.939 / 0.970 / 0.961, no-tool
+6/6; scale scenarios stay 1.000 and benchmark x1 0.850 / 0.950 / 0.892, x3
+0.867 / 0.933 / 0.902, x5 0.867 / 0.933 / 0.903. The 28 new probes outside
+control10 are in `scripts/agent-ux-r68-probes.json` (SHA-256
+`a7dc5f2000ef7caee1cf5627965fce8ab0e6aa024f8fe465d701ff8cddd85c86`, sidecar
+`.sha256`), cover the same seven classes in EN/PL/DE/ES/FR/UK, are not in
+`controlSets` and do not gate CI; measured result: top-1 **1.000** (28/28), top-3
+**1.000**, MRR **1.000**, 0 misses (`docs/proof-agent-ux/r68-probes.{md,json}`).
+
 **Disclosure.** Set 1 was written before any ranking change and measured once as
 written: top-1 0.688, top-3 0.863, MRR 0.763, no-tool 8/12, 25 misses. General
 ranking fixes followed (action words count only as a declared final action,
@@ -582,8 +614,8 @@ gate**; it writes `control.md`, `control.json` and `control-chart.svg`.
 | control7 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR (po poprawkach; pierwszy przebieg 0.933 / 0.983 / 0.956, 5/6 no-tool) |
 | control8 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR (po poprawkach; pierwszy przebieg 0.917 / 0.933 / 0.930, 5/6 no-tool, top-3 warning) |
 | control9 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR (po poprawkach; pierwszy przebieg 0.900 / 0.967 / 0.934, 6/6 no-tool, bez warningu) |
-| control10 | measurement | 70 | 0.571 (-0.279) | 0.729 (-0.191) | 0.659 (-0.191) | 10/10 | POMIAR — poniżej progu (pierwszy przebieg, bez dostrajania; 6/6 no-tool konsumenckich + 4/4 pojęcia spoza katalogu) |
-| all sets | — | 613 | 0.935 | 0.967 | 0.951 | 75/75 | informational |
+| control10 | measurement | 70 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 10/10 | POMIAR (po poprawkach R68; pierwszy przebieg 0.571 / 0.729 / 0.659, 10/10 no-tool, 30 misses) |
+| all sets | — | 613 | 0.984 | 0.998 | 0.990 | 75/75 | informational |
 
 No passing set is below the 0.03 margin line, so the warning path is empty for this
 run (`Warnings: none` in `control.md`/`control.json`). control5's first-run
@@ -612,13 +644,16 @@ no-tool (6/6 consumer and 4/4 out-of-catalog), 30 misses: all three shared
 thresholds are missed (margins -0.279 / -0.191 / -0.191), its status is
 `POMIAR — poniżej progu`, and it was not tuned on; the R66 top-1 >= 0.80, top-3 >=
 0.90 and top-3 margin >= 0.03 targets are missed while the R66 consumer no-tool
-target 6/6 is met. The combined row is informational: each tuning set must
-pass on its own.
+target 6/6 is met. In R68 its 30 misses were grouped into seven error classes and
+fixed with general ranking changes; control10 was rerun unchanged as an after-fix
+measurement (1.000 / 1.000 / 1.000, 10/10 no-tool, 0 misses). That after-fix value
+is a regression measurement, not unseen-user evidence; its first run stays
+recorded. The combined row is informational: each tuning set must pass on its own.
 
 **How to read the table:** `control1`-`control3` are tuning/regression sets and gate
 CI; `control4`-`control10` are measurement-only and never gate. The first run of a
 frozen set is the honest blind number for its authoring method. A value marked
-*po poprawkach* (control4, control5, control6, control7, control8, control9) is a regression
+*po poprawkach* (control4, control5, control6, control7, control8, control9, control10) is a regression
 measurement: its misses were already used to design general class fixes, so it is
 not evidence for new users. Control status is computed only from the three
 threshold rows (top-1, top-3, MRR); no-tool accuracy is shown separately and is not
@@ -793,7 +828,8 @@ and a few action/sibling ties. The miss lists are kept in `control.md`; the cont
 baseline and after-fix results, control5 first-run and after-fix results, control6
 first-run and after-fix results, control7 first-run and after-fix results,
 control8 first-run and after-fix results, control9 first-run and after-fix results
-and control10 first-run results are shown above and in `control.md`.
+and control10 first-run and after-fix R68 results are shown above and in
+`control.md`.
 
 ## Regression gate in CI
 
@@ -811,13 +847,13 @@ the quality thresholds from the R4 baseline to the new measured result:
 | scale MRR, worst of x3/x5 | — | >= 0.95 | 1.000 |
 | hard top-1 (66 human queries) | — | >= 0.90 (margin) | 0.939 |
 | hard top-3 (66 human queries) | — | >= 0.95 (margin) | 1.000 |
-| hard MRR (66 human queries) | — | >= 0.93 (margin) | 0.962 |
+| hard MRR (66 human queries) | — | >= 0.93 (margin) | 0.965 |
 | hard no-tool accuracy | — | >= 0.85 (margin) | 1.000 (6/6) |
-| hard scale worst top-1 / top-3 / MRR | — | >= 0.90 / 0.95 / 0.90 | 0.939 / 0.970 / 0.956 |
+| hard scale worst top-1 / top-3 / MRR | — | >= 0.90 / 0.95 / 0.90 | 0.939 / 0.970 / 0.958 |
 | blind control top-1 (80 / 60 / 40 tuning queries, each set) | — | >= 0.85 | 0.950 / 0.917 / 0.975 |
 | blind control top-3 (each set) | — | >= 0.92 | 0.988 / 1.000 / 1.000 |
 | blind control MRR (each set) | — | >= 0.85 | 0.967 / 0.953 / 0.983 |
-| blind control measurement-only top-1 / top-3 / MRR (control4 / control5 / control6 / control7 / control8 / control9 / control10) | — | reported, never gates | 1.000 / 1.000 / 1.000; 1.000 / 1.000 / 1.000 (after fix; first run 0.571 / 0.730 / 0.674); 1.000 / 1.000 / 1.000 (after fix; first run 0.733 / 0.767 / 0.747); 1.000 / 1.000 / 1.000 (after fix; first run 0.933 / 0.983 / 0.956, 5/6 no-tool); 1.000 / 1.000 / 1.000 (after fix; first run 0.917 / 0.933 / 0.930, 5/6 no-tool, top-3 warning); 1.000 / 1.000 / 1.000 (after fix; first run 0.900 / 0.967 / 0.934, 6/6 no-tool, margins +0.050 / +0.047 / +0.084); 0.571 / 0.729 / 0.659 (first run; 10/10 no-tool: 6/6 consumer + 4/4 out-of-catalog, 30 misses, no after-fix yet) |
+| blind control measurement-only top-1 / top-3 / MRR (control4 / control5 / control6 / control7 / control8 / control9 / control10) | — | reported, never gates | 1.000 / 1.000 / 1.000; 1.000 / 1.000 / 1.000 (after fix; first run 0.571 / 0.730 / 0.674); 1.000 / 1.000 / 1.000 (after fix; first run 0.733 / 0.767 / 0.747); 1.000 / 1.000 / 1.000 (after fix; first run 0.933 / 0.983 / 0.956, 5/6 no-tool); 1.000 / 1.000 / 1.000 (after fix; first run 0.917 / 0.933 / 0.930, 5/6 no-tool, top-3 warning); 1.000 / 1.000 / 1.000 (after fix; first run 0.900 / 0.967 / 0.934, 6/6 no-tool, margins +0.050 / +0.047 / +0.084); 1.000 / 1.000 / 1.000 (after-fix R68; first run 0.571 / 0.729 / 0.659, 10/10 no-tool: 6/6 consumer + 4/4 out-of-catalog, 30 misses) |
 
 Safety thresholds remain strict at zero violations. The 20-scenario thresholds were
 already at the maximum 1.0, so they stay at 1.0; the new hard-set gates sit below

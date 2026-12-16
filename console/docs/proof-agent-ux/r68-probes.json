@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "role": "probe",
+  "source": "scripts/agent-ux-r68-probes.json",
+  "sha256": "a7dc5f2000ef7caee1cf5627965fce8ab0e6aa024f8fe465d701ff8cddd85c86",
+  "note": "R68 new probes outside control10 (28 queries) in the same classes as the 30 control10 misses: question/list requests, participles as state, git status presence, shared task plans, multilingual schedule/workflow/usage/prompt vocabulary and separable German verbs. Not part of control10 and not listed in controlSets. Frozen with a SHA-256 checksum before the first run.",
+  "metrics": {
+    "total": 28,
+    "top1": 1,
+    "top3": 1,
+    "mrr": 1,
+    "noToolTotal": 0,
+    "noToolCorrect": 0,
+    "avgSearchTokens": 209,
+    "maxSearchTokens": 285,
+    "misses": [],
+    "byKind": {
+      "r68_probe": {
+        "total": 28,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "pl": {
+        "total": 5,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "de": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "es": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "fr": {
+        "total": 5,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "uk": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byTag": {
+      "probe": {
+        "total": 28,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "typo": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "cron_list": {
+        "total": 5,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "task_list": {
+        "total": 5,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "workflow_list": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "memory_list": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "participle": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "git_status": {
+        "total": 5,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "usage_report": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "separable": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "task_add": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "shared_plan": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "summarize": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "tricky": []
+  }
+}
