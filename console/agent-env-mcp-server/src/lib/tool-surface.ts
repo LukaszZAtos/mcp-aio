@@ -85,6 +85,39 @@ const CORE_OVERRIDES: Record<string, string> = {
   symbol_search: 'Find definitions and usages of symbols in TypeScript, JavaScript and Python project files.',
   tool_search: 'Find up to 8 tools by natural-language query without loading their schemas.',
   tool_describe: 'Get the full input schema and an example call for up to 5 tools.',
+  tool_dispatch: 'Invoke one permitted tool by name with validated arguments.',
+  code_mode_exec: 'Run several MCP tool calls in one code-mode turn and return selected fields.',
+  submit_feedback: 'Report a blocked task, missing capability, bug or unclear documentation.',
+}
+
+/**
+ * R147: the five gateway meta-tools are not ordinary CRUD tools. The generic
+ * "read data / modify state" guidance sent an agent from tool_search to
+ * source_list, and from submit_feedback to tool_search, which made the first
+ * contact harder. Each meta-tool names its real next step instead; the shape
+ * (When to use / Returns / Side effects) stays the same for the surface gate.
+ */
+const META_GUIDANCE: Record<string, { when: string; alt: string }> = {
+  tool_search: {
+    when: 'you need a tool name or a shortlist for the task',
+    alt: 'not other tasks (use tool_describe for the schema next)',
+  },
+  tool_describe: {
+    when: 'you have a tool name from tool_search and need its schema and example call',
+    alt: 'not other tasks (use tool_dispatch after this)',
+  },
+  tool_dispatch: {
+    when: 'you know the exact tool name and arguments for one call',
+    alt: 'not other tasks (use tool_search first to find them)',
+  },
+  code_mode_exec: {
+    when: 'you need to chain several tool calls in one turn',
+    alt: 'not other tasks (use tool_dispatch for one call)',
+  },
+  submit_feedback: {
+    when: 'a task was blocked or made harder and no other tool fixes it',
+    alt: 'not other tasks (use tool_search for a missing capability)',
+  },
 }
 
 const SUFFIX_SIBLINGS: Array<[RegExp, string[]]> = [
@@ -177,19 +210,23 @@ export function surfaceDescriptionFor(input: SurfaceDescriptionInput): string {
   const core = CORE_OVERRIDES[input.name] ?? truncateCore(base || `Tool ${input.name} performs one MCP-AIO operation.`, DESCRIPTION_CORE_CHARS)
   const readOnly = input.readOnlyHint === true
   const destructive = input.destructiveHint === true && !readOnly
-  const when = readOnly
-    ? 'read data'
-    : destructive
-      ? 'remove state'
-      : input.openWorldHint
-        ? 'run action'
-        : 'modify state'
+  const meta = META_GUIDANCE[input.name]
+  const when =
+    meta?.when ??
+    (readOnly
+      ? 'read data'
+      : destructive
+        ? 'remove state'
+        : input.openWorldHint
+          ? 'run action'
+          : 'modify state')
   const related = PAIR_RELATED.get(input.name) ?? []
   const alt = related.length ? related : [suggestAlternative(input.name, input.siblings ?? [])]
   const altText =
-    alt.length === 1
+    meta?.alt ??
+    (alt.length === 1
       ? `not other tasks (use ${alt[0]})`
-      : `related tasks use ${alt.slice(0, -1).join(', ')} or ${alt[alt.length - 1]}, not this tool`
+      : `related tasks use ${alt.slice(0, -1).join(', ')} or ${alt[alt.length - 1]}, not this tool`)
   const returns = input.hasOutputSchema
     ? 'outputSchema'
     : readOnly

@@ -2649,7 +2649,10 @@ export async function createMcpAioApp(
             }
           : null,
         toolGroups: TOOL_GROUPS,
-        totalTools: TOOL_GROUPS.reduce((sum, g) => sum + g.tools.length, 0),
+        // Some tools (agent_inbox, agent_command_ack, agent_command_result) sit
+        // in two groups on purpose, so the total is the unique registry count
+        // (378), the same number the catalog and the MCP apps summary show.
+        totalTools: new Set(TOOL_GROUPS.flatMap((g) => g.tools)).size,
         endpoints: {
           mcpHttpUrl: `${publicBaseUrl.replace(/\/+$/, '')}/mcp`,
           stdioSnippet: renderHostConfig('json', stdioEntryPath),
