@@ -1,0 +1,158 @@
+# Skills over MCP (R83)
+
+R83 implements gap L1 from the round 11 research
+(`docs/research/round11-2026-12.md`): MCP-AIO serves skills over the
+[Skills extension](https://modelcontextprotocol.io/extensions/skills/overview)
+(SEP-2640, extension id `io.modelcontextprotocol/skills`), so a host can show
+the list of procedures and load only the one it needs instead of paying for
+all instructions in `tools/list`.
+
+## What is published
+
+| Source | Published | URI |
+| --- | --- | --- |
+| Repository playbooks in `agent-env-mcp-server/src/lib/playbooks.ts` (6: `first-run`, `fix-test`, `ship-pr`, `memory-loop`, `workflow`, `release-note`) | always, from the repository source | `skill://mcp-aio/playbook-<id>/SKILL.md` |
+| Local skill store skills with R10 gate status `promoted` | only `promoted` | `skill://mcp-aio/<slug>/SKILL.md` |
+
+Never published: `candidate`, `demoted` and `rejected` skills, pending
+candidates, raw files from `AGENT_ENV_HOME` outside the skill store folder,
+and any skill whose content matches a secret pattern.
+
+The existing `tools/list` does not change:
+
+- `skills/list` and `skills/get` are MCP JSON-RPC methods from SEP-2640, not
+  tools. MCP tool names also cannot contain `/` (`TOOL_NAME_PATTERN` is
+  `A-Za-z0-9_.-`), so the documented slash names are methods.
+- Result: 378 tools in 52 groups, gateway still five tools and 2,443 measured
+  schema tokens, minimal still twenty-one tools. No profile gained or lost a tool.
+- `USAGE_META_TOOLS` is unchanged because no meta-tool was added.
+
+### Playbooks
+
+Each playbook becomes one static skill. The generated `SKILL.md` has YAML
+frontmatter with `name: playbook-<id>` and a single-line `description` from
+`whenToUse`; the body is the full `playbookMarkdown` (goal, ordered steps with
+tool names, done, pitfalls, tip, alternatives). Tools named in a playbook are
+already checked against the registry by `tests/playbooks.test.ts`.
+
+### Promoted skills
+
+A promoted skill is read through `SkillStore` and the `SkillGateService`
+report with `status: 'promoted'`. The served `SKILL.md` has a normalized
+frontmatter (`name` = URI slug, 1–64 lowercase letters/digits/hyphens, and
+`description` from the store record) plus the stored instructions verbatim.
+Extra files from `record.files` are served verbatim with their relative paths
+under the skill root. Paths are validated (`..`, absolute paths, backslashes
+and symlinks are rejected) and only regular files up to 512 KiB, 200 files and
+2 MiB per skill are allowed; a skill that breaks a rule is skipped as a whole.
+
+## Secret scan
+
+Every published file is scanned with the same `redactText` patterns as the
+audit log (`aenv_`, `sk-`, `AIza`, `ghp_`, `xox`, `AKIA`, bearer tokens, private
+keys and generic `token=`/`password=` assignments). A skill with a hit in
+`SKILL.md` or any extra file is excluded completely; its name, description and
+content do not appear in `skills/list`, `skills/get` or `resources/read`.
+
+Result on the repository playbooks: 6 of 6 generated `SKILL.md` documents are
+clean (0 secret findings). Promoted skills are scanned on every build; a
+promoted skill with a hit is skipped with no partial exposure. There is no
+allowlist or redaction inside skill content: exclusion is all-or-nothing.
+
+## Protocol
+
+The same extension id is listed by the R82 Server Card and AI Catalog
+(`remotes[0].extensionsInfo`, from `DECLARED_EXTENSIONS`), so discovery
+before connection and live `server/discover` agree.
+
+`server/discover` advertises:
+
+```json
+{
+  "capabilities": {
+    "resources": {},
+    "extensions": { "io.modelcontextprotocol/skills": {} }
+  }
+}
+```
+
+`skills/list` returns `resultType: "complete"`, `skills`, and on the modern
+2026-07-28 era `ttlMs: 60000` and `cacheScope: "private"` (the list includes
+local promoted skills, so it is not shared between callers). Pagination uses
+opaque `nextCursor` / `params.cursor`, 50 entries per page.
+
+Each entry has the SEP-2640 shape:
+
+```json
+{
+  "uri": "skill://mcp-aio/deploy-checklist/SKILL.md",
+  "frontmatter": { "name": "deploy-checklist", "description": "Checklist before a deploy" },
+  "resources": [
+    { "uri": "skill://mcp-aio/deploy-checklist/SKILL.md", "digest": "sha256:...", "size": 231 },
+    { "uri": "skill://mcp-aio/deploy-checklist/references/guide.md", "digest": "sha256:...", "size": 32 }
+  ]
+}
+```
+
+`skills/get` takes `{ "uri": "<skill URI>" }` and returns the same entry in
+`result.skill`. An unknown URI returns JSON-RPC error `-32602` with a message
+that names `skills/list` and a `hint` plus the first 20 available URIs.
+
+Skill files are read with the standard `resources/read` method. The server
+registers one resource template `skill://mcp-aio/{+path}`; `resources/list`
+also lists the published `SKILL.md` resources.
+
+### Integrity
+
+Digests are `sha256:<64 lowercase hex>` over the served bytes, with the exact
+byte length in `size`. `skills/list` and `skills/get` refresh the cached
+manifest. `resources/read` reads the file live and compares its SHA-256 with
+the cached manifest: when the file changed, for example because an operator
+edited `SKILL.md` on disk, the read is refused with
+`SKILL_DIGEST_MISMATCH` and a hint to call `skills/get` for a fresh manifest.
+After `skills/get` the new digest is published, so a host sees a changed
+digest and asks the user for consent again. The cache lives per skill store in
+the process, so it also covers the per-request MCP servers of the HTTP
+endpoint.
+
+### Auth and profiles
+
+The methods and `skill://` resources use the same `/mcp` bearer token, scopes,
+profile clamping and redaction layer as everything else. No new tool group or
+profile flag exists; every profile receives the extension capability, and
+`minimal` stays at twenty-one tools with an unchanged `tools/list`.
+
+## What is not exposed
+
+- No hooks, scripts, executable files or code execution. Skill content is
+  data for the host model, never a command the server runs.
+- No `resources/directory/read` (the optional `directoryRead` setting is not
+  claimed).
+- No raw `AGENT_ENV_HOME` content: only repository playbooks and files inside
+  the validated skill folder of a promoted skill.
+- No grading, ranking or usage-learning entries: these are not tools and do
+  not touch `tool_search` or the control sets.
+
+## Protocol checks done here
+
+Checked over HTTP with the 2026-07-28 JSON-RPC envelope against the real app
+in `tests/skills-extension.test.ts`: `server/discover` capabilities,
+`tools/list` counts for gateway/minimal/full, `skills/list` filtering of
+candidate/demoted/rejected/secret skills, manifest digests and sizes against
+`resources/read` bytes, `skills/get` equality and unknown-URI hint, and the
+`SKILL_DIGEST_MISMATCH` path after a file change.
+
+Not run in this environment: Claude Code v2.1.331+ / v2.1.332+ and VS Code
+1.147 host flows (host loads the skill and asks for consent). To check on your
+side: connect the server as a modern client, confirm `server/discover` lists
+`io.modelcontextprotocol/skills`, call `skills/list`, read one URI with
+`resources/read`, then edit a promoted skill and confirm the host sees the
+digest change and asks for approval again.
+
+## Tests
+
+`console/tests/skills-extension.test.ts` covers the secret scan of all
+playbooks, manifest-to-file SHA-256 and size agreement, exclusion of
+`candidate`/`demoted`/`rejected` and secret-bearing skills, the unknown-skill
+error with a hint, `resources/read`, `skills/get`, changed-file rejection,
+extension advertisement and unchanged tool counts.

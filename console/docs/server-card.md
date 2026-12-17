@@ -50,7 +50,8 @@ wyliczony z tego samego publicznego adresu.
       "url": "https://example.test/mcp",
       "supportedProtocolVersions": ["2026-07-28"],
       "extensionsInfo": {
-        "io.modelcontextprotocol/tasks": {}
+        "io.modelcontextprotocol/tasks": {},
+        "io.modelcontextprotocol/skills": {}
       }
     }
   ]
@@ -73,7 +74,8 @@ wyliczony z tego samego publicznego adresu.
 ```
 
 `resourceUrl` i `remotes[0].url` to ten sam adres `/mcp`. `extensionsInfo`
-zawiera teraz wyłącznie Tasks (`io.modelcontextprotocol/tasks`). Gdy
+zawiera teraz Tasks (`io.modelcontextprotocol/tasks`) i Skills
+(`io.modelcontextprotocol/skills`, R83). Gdy
 `server/discover` zacznie deklarować Skills lub Events, wpis dochodzi do
 `DECLARED_EXTENSIONS` w module tożsamości i do `capabilities.extensions` w
 runtime; test porównuje oba miejsca.

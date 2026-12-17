@@ -10,6 +10,8 @@ console catalogue of 378 tools in 52 groups.
 
 Agents can report missing capabilities, bugs, unclear documentation, unexpected responses, unhelpful errors, performance problems and other friction with the `submit_feedback` tool (Agent Feedback Protocol v0.1); the console exposes `GET /.well-known/agent-feedback` and `GET /api/feedback`. See [console/docs/feedback.md](console/docs/feedback.md).
 
+Skills over MCP (SEP-2640): `server/discover` advertises `io.modelcontextprotocol/skills`; the methods `skills/list` and `skills/get` publish repository playbooks and promoted skills with SHA-256 manifests, read through `skill://` resources. No tool is added to `tools/list`. See [console/docs/skills-over-mcp.md](console/docs/skills-over-mcp.md).
+
 ```sh
 bun install
 bun run dev         # http://localhost:5326 (Vite + the Worker in workerd)

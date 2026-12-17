@@ -48,6 +48,7 @@ import { registerMcpAppsResources } from './mcp-apps/resources.js'
 import { registerMcpAppsTools } from './mcp-apps/tools.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
+import { attachSkillsExtension } from './lib/skills-extension.js'
 import { ProcessManager } from './runtime/processes.js'
 import { AgentControlStore } from './store/agent-control.js'
 import { AppStore } from './store/apps.js'
@@ -2795,6 +2796,10 @@ export function buildMcpServerInstance(
     template = created
   }
   registerMcpAppsResources(server)
+  // R83: Skills over MCP (SEP-2640): methods skills/list + skills/get and a
+  // skill:// resource template over promoted skills and repo playbooks. No
+  // tools are added to tools/list.
+  attachSkillsExtension(server, { skills: stores.skills, skillGate: stores.skillGate })
   registerResources(server, stores.config, stores.memory, stores.skills, {
     rag: stores.rag,
     workflows: stores.workflows,

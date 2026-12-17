@@ -348,9 +348,14 @@ export function installToolNameAliases(
 ): void {
   if (aliases.size === 0) return
   const low = server.server as unknown as LowLevelServer
-  const original = low.setRequestHandler.bind(low)
-  low.setRequestHandler = ((method: string, handler: (...args: unknown[]) => unknown) => {
-    if (method !== 'tools/call') return original(method, handler)
+  const original = low.setRequestHandler.bind(low) as (...args: unknown[]) => unknown
+  low.setRequestHandler = ((method: string, ...rest: unknown[]) => {
+    if (method !== 'tools/call') return original(method, ...rest)
+    // setRequestHandler accepts both (method, handler) and
+    // (method, { params: schema }, handler); the handler is always last.
+    const handler = rest[rest.length - 1]
+    if (typeof handler !== 'function') return original(method, ...rest)
+    const call = handler as (...args: unknown[]) => unknown
     const wrapped = async (...args: unknown[]) => {
       const request = args[0] as { params?: { name?: unknown } } | undefined
       const name = request?.params?.name
@@ -358,10 +363,12 @@ export function installToolNameAliases(
       if (typeof name === 'string' && target && target !== name) {
         log(`[agent-env-mcp] tool alias: "${name}" is the old name of "${target}"; the call runs as "${target}".`)
         const rewritten = { ...request, params: { ...request?.params, name: target } }
-        return handler(rewritten, ...args.slice(1))
+        return call(rewritten, ...args.slice(1))
       }
-      return handler(...args)
+      return call(...args)
     }
-    return original(method, wrapped)
+    const next = [...rest]
+    next[next.length - 1] = wrapped
+    return original(method, ...next)
   }) as LowLevelServer['setRequestHandler']
 }

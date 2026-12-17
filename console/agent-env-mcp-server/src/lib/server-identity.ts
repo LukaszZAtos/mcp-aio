@@ -52,13 +52,14 @@ export const MCP_PROTOCOL_ERAS = {
 } as const
 
 export const TASKS_EXTENSION_ID = 'io.modelcontextprotocol/tasks'
+export const SKILLS_EXTENSION_ID = 'io.modelcontextprotocol/skills'
 
 /**
  * Extensions the live server advertises in `server/discover` and the card
- * describes in `remotes[].extensionsInfo`. Tasks is live now; Skills and
- * Events join this list only when `server/discover` declares them.
+ * describes in `remotes[].extensionsInfo`. Tasks and Skills are live now;
+ * Events joins this list only when `server/discover` declares it.
  */
-export const DECLARED_EXTENSIONS = [TASKS_EXTENSION_ID] as const
+export const DECLARED_EXTENSIONS = [TASKS_EXTENSION_ID, SKILLS_EXTENSION_ID] as const
 
 export function declaredExtensionsInfo(): Record<string, Record<string, never>> {
   return Object.fromEntries(DECLARED_EXTENSIONS.map((id) => [id, {}]))

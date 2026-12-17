@@ -9,6 +9,30 @@ Notable changes to the operator console in `console/`. The format follows
 
 Added `GET /server-card` with media type `application/mcp-server-card+json` and `GET /.well-known/ai-catalog.json` with `application/ai-catalog+json`, so a host or catalog can discover the server before connecting without learning the tool list. Both documents are built from the shared identity in `console/agent-env-mcp-server/src/lib/server-identity.ts`, which also feeds `server/discover` and `initialize`: name `io.github.LukaszZAtos/agent-env`, product version 0.1.72 from `src/facts.ts`/`console/package.json`, `resourceUrl` and remote URL `<base>/mcp`, transport `streamable-http`, protocol versions `["2026-07-28"]` matching `server/discover`, and `extensionsInfo` for the Tasks extension (`io.modelcontextprotocol/tasks`, equal to `discover.capabilities.extensions`). Responses are public, stable and cacheable with `Cache-Control: public, max-age=3600`, strong `ETag` and `If-None-Match` -> `304`, CORS headers per SEP-2127 and `Vary: Accept`; missing `Accept`, wildcards, the exact card/catalog media type and `application/json` succeed, while an incompatible `Accept` returns a clear `406` JSON error naming the accepted type. Card and catalog contain no tokens, secrets or tool names. `console/tests/server-card.test.ts` validates the card against the locally copied official Server Card schema (`console/tests/fixtures/server-card.schema.json`, no network), checks equality of name, version, resourceUrl, remotes and extensionsInfo with live `server/discover` and `console/package.json`, checks ETag/304, Accept and leak rules, and is part of `npm test`. Documentation is in `console/docs/server-card.md`, with a README mention. Version stays 0.1.72. No ranking thresholds or control sets changed.
 
+### Skills over MCP: `skills/list`, `skills/get` and `skill://` (R83)
+
+R83 closes gap L1 from the round 11 research with the MCP Skills extension
+(SEP-2640, `io.modelcontextprotocol/skills`). `server/discover` advertises the
+extension and `resources`; the JSON-RPC methods `skills/list` and `skills/get`
+publish the six repository playbooks (`skill://mcp-aio/playbook-<id>/SKILL.md`)
+and local skills whose R10 gate status is `promoted`. Candidates, demoted and
+rejected skills are never listed, fetched or read. Each entry is a complete
+SEP-2640 manifest with `sha256:` digests and byte sizes; files are read with
+`resources/read` under `skill://mcp-aio/...` and a changed file answers
+`SKILL_DIGEST_MISMATCH` until `skills/get` refreshes the manifest. Every
+published file passes the audit secret scan; a skill with a hit is excluded
+completely (all 6 playbooks are clean; promoted skills are scanned on every
+build). Skill content is data, never code: no hooks, scripts, execution or
+`directoryRead`. No tool is added to `tools/list`: the catalogue stays at 378
+tools in 52 groups, gateway at five tools and 2,443 measured tokens, minimal at 21
+tools, and `USAGE_META_TOOLS` is unchanged. Auth, scopes and profiles are the
+same `/mcp` token and profile clamping as for tools. `skills/list` and
+`skills/get` are methods, not tools (tool names cannot contain `/`). Proof:
+`docs/skills-over-mcp.md` and the R83 section in `docs/agent-ux.md`; tests in
+`tests/skills-extension.test.ts`. The R82 Server Card
+`extensionsInfo` now lists `io.modelcontextprotocol/skills` too. Control1-control11, hard and scale values
+stay the same. Version stays 0.1.72.
+
 ### Console gallery refreshes usage-learning captures (R81)
 
 The six `?view=learning` tiles in the `#console` gallery now show the current
@@ -448,7 +472,7 @@ Added control5, a 63-query workflow-ticket measurement set (28 EN + 7 each DE, E
 
 ### Tool search holds 1.000 on 66 hard queries at x3 and x5 catalog scale
 
-The hard human query set grew from 48 to 66 queries (12 Italian, Portuguese, Dutch and Czech requests and 6 goal requests), measured on the rebased 375-tool snapshot. The previous ranking measured top-1 0.788 (x1), 0.621 (x3) and 0.606 (x5) on the extended set; the ranking now measures 1.000 top-1, top-3 and MRR on x1, x3 and x5, with 6/6 no-tool queries at every level. Action words score in a tool name only as the declared final action, versioned near-duplicate copies (`*_vN`) are stripped before action-family analysis and demoted, and generated `When to use / Returns / Side effects` description boilerplate is no longer indexed. Italian, Portuguese, Dutch and Czech vocabulary is covered, including Portuguese `no` as a preposition and goal wording without a verb. Parsed queries, per-tool indexes and catalog IDF/family maps are cached, so p50/p95 latency is lower than before at 100, 300 and 500 queries on 375 tools (p50 1.475 / 1.260 / 1.250 ms vs 11.103 / 9.405 / 9.263 ms). Hard scale gates are raised to top-1 >= 0.90, top-3 >= 0.95 and MRR >= 0.90. Version stays 0.1.72 because main already advanced past 0.1.70.
+The hard human query set grew from 48 to 66 queries (12 Italian, Portuguese, Dutch and Czech requests and 6 goal requests), measured on the rebased 375-tool snapshot. The previous ranking measured top-1 0.788 (x1), 0.621 (x3) and 0.606 (x5) on the extended set; the ranking now measures 1.000 top-1, top-3 and MRR on x1, x3 and x5, with 6/6 no-tool queries at every level. Action words score in a tool name only as the declared final action, versioned near-duplicate copies (`*_vN`) are stripped before action-family analysis and demoted, and generated `When to use / Returns / Side effects` description boilerplate is no longer indexed. Italian, Portuguese, Dutch and Czech vocabulary is covered, including Portuguese `no` as a preposition and goal wording without a verb. Parsed queries, per-tool indexes and catalog IDF/family maps are cached, so p50/p95 latency is lower than before at 100, 300 and 500 queries on 37five tools (p50 1.475 / 1.260 / 1.250 ms vs 11.103 / 9.405 / 9.263 ms). Hard scale gates are raised to top-1 >= 0.90, top-3 >= 0.95 and MRR >= 0.90. Version stays 0.1.72 because main already advanced past 0.1.70.
 
 ### Lighthouse gate measures the median of three runs
 
@@ -609,7 +633,7 @@ Added `capability_lookup` in a new `discovery` group. It accepts a natural-langu
 
 Closed two partial gaps without API keys or external services. `planning_notebook` in the `tasks` group keeps short working notes linked to a task id and an optional hypothesis id, with a state (`open`, `doing`, `blocked`, `done`); it checks that the task exists and that a given hypothesis exists in the ledger, so it complements the task list and hypothesis ledger. `symbol_search` in the `files` group finds definitions and usages in TypeScript, JavaScript and Python files with static parsing only, without running project code; `agent_efficiency_symbol_skeleton` still provides one-file outlines and `fs_grep` still handles plain text.
 
-All 375 tools in the snapshot now have a category in the capability map and `capability_lookup`. `capability_lookup` and `planning_notebook` stay out of the `coding` and `gateway` profiles, and `symbol_search` is excluded from `coding`, so `coding` remains at 40 tools and `gateway` at 3. Documentation, snapshot, evaluation, facts and security scan were refreshed.
+All 37five tools in the snapshot now have a category in the capability map and `capability_lookup`. `capability_lookup` and `planning_notebook` stay out of the `coding` and `gateway` profiles, and `symbol_search` is excluded from `coding`, so `coding` remains at 40 tools and `gateway` at 3. Documentation, snapshot, evaluation, facts and security scan were refreshed.
 
 ### French and Ukrainian join the site, completing five languages
 

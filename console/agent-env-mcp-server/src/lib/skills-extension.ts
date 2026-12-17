@@ -1,0 +1,387 @@
+/**
+ * R83: Skills over MCP (SEP-2640, extension `io.modelcontextprotocol/skills`).
+ *
+ * Two sources are published through the SDK Skills extension:
+ * - the repository playbooks in `lib/playbooks.ts`, one static skill each,
+ *   under `skill://mcp-aio/playbook-<id>/SKILL.md`;
+ * - skills from the local skill store whose R10 gate status is `promoted`,
+ *   under `skill://mcp-aio/<slug>/SKILL.md`. Candidates, demoted and rejected
+ *   skills are never listed, fetched or read.
+ *
+ * The extension adds MCP methods (`skills/list`, `skills/get`) and a resource
+ * template (`skill://`), not tools: `tools/list`, profiles and their token
+ * costs stay unchanged.
+ *
+ * Every manifest entry carries `sha256:<hex>` and a byte size for every file.
+ * Files are served through `resources/read`, checked live against the digest
+ * published in the last `skills/list` or `skills/get`; a changed file answers
+ * `SKILL_DIGEST_MISMATCH` instead of serving bytes the manifest does not cover.
+ * Skill content is data, never code: no hooks, scripts or execution. Any file
+ * with a secret pattern or a secret-store value is excluded completely.
+ */
+import { createHash } from 'node:crypto'
+import { lstat, readFile } from 'node:fs/promises'
+import { join, resolve, sep } from 'node:path'
+
+import { ProtocolError } from '@modelcontextprotocol/server'
+import type { McpServer } from '@modelcontextprotocol/server'
+import { SkillsExtension, skillEntry } from '@modelcontextprotocol/server/ext/skills'
+import type { Skill, SkillReadResult, SkillSource } from '@modelcontextprotocol/server/ext/skills'
+
+import type { SkillGateService } from '../store/skill-gate.js'
+import type { SkillStore } from '../store/skills.js'
+import { redactText } from './redact.js'
+import { PLAYBOOKS, playbookMarkdown } from './playbooks.js'
+import type { Playbook } from './playbooks.js'
+
+export const SKILLS_EXTENSION_ID = 'io.modelcontextprotocol/skills'
+export const SKILLS_BASE_URI = 'skill://mcp-aio/'
+export const SKILLS_CACHE_TTL_MS = 60_000
+export const PLAYBOOK_SKILL_PREFIX = 'playbook-'
+
+const MAX_SKILL_FILE_BYTES = 512 * 1024
+const MAX_SKILL_TOTAL_BYTES = 2 * 1024 * 1024
+const MAX_FILES = 200
+const PAGE_SIZE = 50
+const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+export interface SkillsExtensionDeps {
+  skills: SkillStore
+  skillGate: SkillGateService
+}
+
+type SkillKind = 'playbook' | 'promoted'
+
+interface SkillMeta {
+  kind: SkillKind
+  name: string
+  slug: string
+  playbookId?: string
+}
+
+/** True when the text matches a secret pattern from the audit redactor. */
+export function containsSecret(text: string): boolean {
+  return redactText(text) !== text
+}
+
+function oneLine(value: string, max: number): string {
+  const clean = value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
+  return Array.from(clean).slice(0, max).join('')
+}
+
+/** Agent Skills name rule: 1-64 lowercase letters, digits and single hyphens. */
+export function safeSkillName(input: string): string {
+  const cleaned = input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-')
+    .slice(0, 64)
+    .replace(/-+$/g, '')
+  return cleaned || 'skill'
+}
+
+export function playbookSkillName(id: string): string {
+  return `${PLAYBOOK_SKILL_PREFIX}${safeSkillName(id)}`
+}
+
+/** Playbook as a valid SKILL.md document: YAML frontmatter plus the full prompt. */
+export function playbookSkillMarkdown(playbook: Playbook): string {
+  const name = playbookSkillName(playbook.id)
+  const description = JSON.stringify(oneLine(playbook.whenToUse || playbook.title, 1024) || playbook.title)
+  return `---\nname: ${name}\ndescription: ${description}\n---\n\n${playbookMarkdown(playbook)}`
+}
+
+/** Promoted skill as a valid SKILL.md document (name = URI slug, instructions verbatim). */
+function promotedSkillMarkdown(name: string, description: string, instructions: string): string {
+  const desc = JSON.stringify(oneLine(description, 1024) || `Skill ${name}`)
+  return `---\nname: ${name}\ndescription: ${desc}\n---\n\n${instructions}`
+}
+
+function sha256(bytes: Uint8Array): string {
+  return `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+}
+
+function utf8(bytes: Uint8Array): string | undefined {
+  if (bytes.includes(0)) return undefined
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return undefined
+  }
+}
+
+function mimeFor(relPath: string): string {
+  const lower = relPath.toLowerCase()
+  if (lower.endsWith('.md') || lower.endsWith('.markdown')) return 'text/markdown'
+  if (lower.endsWith('.json')) return 'application/json'
+  if (lower.endsWith('.yaml') || lower.endsWith('.yml')) return 'application/yaml'
+  if (lower.endsWith('.txt')) return 'text/plain'
+  return 'application/octet-stream'
+}
+
+function safeRelative(relPath: string): string | null {
+  if (!relPath || relPath.includes('\\') || relPath.startsWith('/')) return null
+  const parts = relPath.split('/')
+  if (parts.some((part) => !part || part === '.' || part === '..')) return null
+  return parts.join('/')
+}
+
+function inside(baseDir: string, candidate: string): boolean {
+  const root = resolve(baseDir)
+  const full = resolve(candidate)
+  return full === root || full.startsWith(`${root}${sep}`)
+}
+
+interface BuiltCatalog {
+  entries: Skill[]
+  meta: Map<string, SkillMeta>
+}
+
+/**
+ * Builds the published skill set on demand. Only promoted gate entries and the
+ * repository playbooks are considered; files come from the skill store folder
+ * (validated relative paths, regular files only), never from arbitrary home
+ * paths. Returns the entries plus the metadata needed to read files live.
+ */
+export async function buildPublishedSkills(
+  deps: SkillsExtensionDeps,
+  options: { includePlaybooks?: boolean; secrets?: string[] } = {},
+): Promise<BuiltCatalog> {
+  const entries: Skill[] = []
+  const meta = new Map<string, SkillMeta>()
+  const extraSecrets = options.secrets ?? []
+
+  if (options.includePlaybooks !== false) {
+    for (const playbook of PLAYBOOKS) {
+      const name = playbookSkillName(playbook.id)
+      if (meta.has(name)) continue
+      const markdown = playbookSkillMarkdown(playbook)
+      if (containsSecret(markdown) || extraSecrets.some((secret) => secret.length >= 6 && markdown.includes(secret))) {
+        continue
+      }
+      try {
+        const entry = await skillEntry(name, { 'SKILL.md': markdown }, { baseUri: SKILLS_BASE_URI })
+        entries.push(entry)
+        meta.set(name, { kind: 'playbook', name, slug: name, playbookId: playbook.id })
+      } catch (error) {
+        process.stderr.write(`[agent-env-mcp] skills extension: playbook ${playbook.id} skipped: ${(error as Error).message}\n`)
+      }
+    }
+  }
+
+  let promoted: Array<{ skill: string; slug: string }> = []
+  try {
+    const report = await deps.skillGate.report({ status: 'promoted' })
+    promoted = report.promoted.map((item) => ({ skill: item.skill, slug: item.slug }))
+  } catch (error) {
+    process.stderr.write(`[agent-env-mcp] skills extension: skill gate unreadable: ${(error as Error).message}\n`)
+  }
+
+  for (const gate of promoted) {
+    const record = (await deps.skills.read(gate.slug)) ?? (await deps.skills.read(gate.skill))
+    if (!record) continue
+    const name = safeSkillName(record.slug || gate.slug || record.name)
+    if (!SKILL_NAME_PATTERN.test(name) || name.length > 64 || meta.has(name)) continue
+    const markdown = promotedSkillMarkdown(name, record.description, record.instructions)
+    if (containsSecret(markdown) || extraSecrets.some((secret) => secret.length >= 6 && markdown.includes(secret))) {
+      continue
+    }
+    const files: Record<string, Uint8Array | string> = { 'SKILL.md': markdown }
+    let total = Buffer.byteLength(markdown, 'utf8')
+    let excluded = false
+    const extras = record.files.filter((file) => file !== 'SKILL.md').sort()
+    if (extras.length + 1 > MAX_FILES) continue
+    for (const raw of extras) {
+      const rel = safeRelative(raw)
+      if (!rel) {
+        excluded = true
+        break
+      }
+      const full = join(record.dir, ...rel.split('/'))
+      if (!inside(record.dir, full)) {
+        excluded = true
+        break
+      }
+      let stat
+      try {
+        stat = await lstat(full)
+      } catch {
+        excluded = true
+        break
+      }
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_SKILL_FILE_BYTES) {
+        excluded = true
+        break
+      }
+      let bytes: Uint8Array
+      try {
+        bytes = await readFile(full)
+      } catch {
+        excluded = true
+        break
+      }
+      total += bytes.byteLength
+      if (total > MAX_SKILL_TOTAL_BYTES) {
+        excluded = true
+        break
+      }
+      const text = utf8(bytes)
+      if (text === undefined || containsSecret(text) || extraSecrets.some((secret) => secret.length >= 6 && text.includes(secret))) {
+        excluded = true
+        break
+      }
+      files[rel] = bytes
+    }
+    if (excluded) continue
+    try {
+      const entry = await skillEntry(name, files, { baseUri: SKILLS_BASE_URI })
+      entries.push(entry)
+      meta.set(name, { kind: 'promoted', name, slug: record.slug || gate.slug })
+    } catch (error) {
+      process.stderr.write(`[agent-env-mcp] skills extension: promoted skill ${name} skipped: ${(error as Error).message}\n`)
+    }
+  }
+
+  entries.sort((a, b) => a.uri.localeCompare(b.uri))
+  return { entries, meta }
+}
+
+/**
+ * Skill source for the SDK Skills extension. `list` and `get` refresh the
+ * published set and cache its manifests; `read` re-reads the live file and
+ * refuses it when the bytes no longer match the cached manifest digest.
+ */
+const sharedCatalog = new WeakMap<SkillStore, { catalog: BuiltCatalog | null }>()
+
+export function createSkillsSource(deps: SkillsExtensionDeps, options: { includePlaybooks?: boolean } = {}): SkillSource {
+  // The HTTP endpoint builds one McpServer per request from the same stores, so
+  // the last published manifest must outlive one request: a changed file is
+  // then refused on the next request until skills/list or skills/get refreshes it.
+  let state = sharedCatalog.get(deps.skills)
+  if (!state) {
+    state = { catalog: null }
+    sharedCatalog.set(deps.skills, state)
+  }
+
+  const refresh = async (): Promise<BuiltCatalog> => {
+    state!.catalog = await buildPublishedSkills(deps, options)
+    return state!.catalog
+  }
+
+  const metaForUri = (current: BuiltCatalog, uri: string): { meta: SkillMeta; rel: string } | null => {
+    for (const [name, meta] of current.meta) {
+      const root = `${SKILLS_BASE_URI}${name}/`
+      if (uri.startsWith(root)) {
+        const rel = safeRelative(uri.slice(root.length))
+        if (rel) return { meta, rel }
+      }
+    }
+    return null
+  }
+
+  const liveBytes = async (meta: SkillMeta, rel: string): Promise<Uint8Array | undefined> => {
+    if (meta.kind === 'playbook') {
+      if (rel !== 'SKILL.md') return undefined
+      const playbook = PLAYBOOKS.find((item) => item.id === meta.playbookId)
+      if (!playbook) return undefined
+      return new TextEncoder().encode(playbookSkillMarkdown(playbook))
+    }
+    let stillPromoted = false
+    try {
+      const report = await deps.skillGate.report({ status: 'promoted' })
+      stillPromoted = report.promoted.some((item) => item.slug === meta.slug || item.skill === meta.slug)
+    } catch {
+      stillPromoted = false
+    }
+    if (!stillPromoted) return undefined
+    const record = (await deps.skills.read(meta.slug)) ?? (await deps.skills.read(meta.name))
+    if (!record) return undefined
+    if (rel === 'SKILL.md') {
+      return new TextEncoder().encode(promotedSkillMarkdown(meta.name, record.description, record.instructions))
+    }
+    if (!record.files.includes(rel)) return undefined
+    const full = join(record.dir, ...rel.split('/'))
+    if (!inside(record.dir, full)) return undefined
+    try {
+      const stat = await lstat(full)
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_SKILL_FILE_BYTES) return undefined
+      return await readFile(full)
+    } catch {
+      return undefined
+    }
+  }
+
+  return {
+    async list(params) {
+      const current = await refresh()
+      const rawCursor = params.cursor as string | null | undefined
+      const offset = rawCursor === undefined || rawCursor === null || rawCursor === '' ? 0 : Number.parseInt(rawCursor, 10)
+      if (!Number.isInteger(offset) || offset < 0 || (rawCursor !== undefined && rawCursor !== null && rawCursor !== '' && String(offset) !== rawCursor)) {
+        throw new ProtocolError(-32602, 'Invalid skills/list cursor. Omit cursor to start from the first page.')
+      }
+      const skills = current.entries.slice(offset, offset + PAGE_SIZE)
+      const next = offset + PAGE_SIZE < current.entries.length ? String(offset + PAGE_SIZE) : undefined
+      return next === undefined ? { skills } : { skills, nextCursor: next }
+    },
+    async get(uri) {
+      const current = await refresh()
+      const entry = current.entries.find((item) => item.uri === uri)
+      if (entry) return entry
+      const available = current.entries.map((item) => item.uri).slice(0, 20)
+      throw new ProtocolError(
+        -32602,
+        `Unknown skill "${uri}". Call skills/list to see the published skill URIs.`,
+        { hint: 'Call skills/list, then pass a URI from its skills array (the SKILL.md URI).', available },
+      )
+    },
+    async read(uri) {
+      const current = state.catalog ?? (await refresh())
+      const found = metaForUri(current, uri)
+      if (!found) return undefined
+      const entry = current.entries.find((item) => item.frontmatter.name === found.meta.name)
+      if (!entry || !Array.isArray(entry.resources)) return undefined
+      const expected = entry.resources.find((resource) => resource.uri === uri)
+      if (!expected) return undefined
+      const bytes = await liveBytes(found.meta, found.rel)
+      if (bytes === undefined) return undefined
+      if (sha256(bytes) !== expected.digest) {
+        throw new ProtocolError(
+          -32603,
+          `SKILL_DIGEST_MISMATCH: ${uri} changed since the last skills/list or skills/get. Call skills/get for a fresh manifest, then read it.`,
+          { hint: 'Call skills/get with this URI to refresh the manifest and digest.', uri },
+        )
+      }
+      const text = utf8(bytes)
+      if (text !== undefined) {
+        return { text, mimeType: found.rel === 'SKILL.md' ? 'text/markdown' : mimeFor(found.rel) } satisfies SkillReadResult
+      }
+      return { bytes, mimeType: mimeFor(found.rel) } satisfies SkillReadResult
+    },
+    async listResources() {
+      const current = await refresh()
+      return current.entries.map((entry) => ({
+        uri: entry.uri,
+        name: entry.frontmatter.name,
+        title: entry.frontmatter.name,
+        description: entry.frontmatter.description,
+        mimeType: 'text/markdown',
+      }))
+    },
+  }
+}
+
+/** Attaches the Skills extension to one MCP server instance (before connect). */
+export function attachSkillsExtension(server: McpServer, deps: SkillsExtensionDeps): SkillSource {
+  const source = createSkillsSource(deps)
+  const extension = new SkillsExtension({
+    source,
+    cacheHint: { ttlMs: SKILLS_CACHE_TTL_MS, cacheScope: 'private' },
+    strict: false,
+    onWarning: (warning) => {
+      process.stderr.write(`[agent-env-mcp] skills extension: ${warning.path}: ${warning.message}\n`)
+    },
+  })
+  extension.attach(server)
+  return source
+}

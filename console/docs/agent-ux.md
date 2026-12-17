@@ -1045,3 +1045,22 @@ optional `tool`, `intent` and `runId`. It returns
   interpreted as an instruction.
 
 Full field table, examples, limits and test coverage: [feedback.md](feedback.md).
+
+## Skills over MCP (R83)
+
+The server now implements the MCP Skills extension
+(`io.modelcontextprotocol/skills`, SEP-2640), gap L1 from the round 11
+research. `server/discover` advertises the extension and `resources`; the MCP
+methods `skills/list` and `skills/get` publish the six repository playbooks
+(`skill://mcp-aio/playbook-<id>/SKILL.md`) and local skills whose R10 gate
+status is `promoted`. Candidates, demoted and rejected skills are never
+listed, fetched or read. Every entry carries a complete manifest with
+`sha256:` digests and byte sizes; files are read through `resources/read`
+under `skill://mcp-aio/...`, and a changed file answers
+`SKILL_DIGEST_MISMATCH` until `skills/get` refreshes the manifest. All skill
+content is scanned with the audit secret patterns; a skill with a hit is
+excluded completely. No tool is added to `tools/list`: the catalogue stays at
+378 tools in 52 groups, gateway at five tools and 2,443 measured tokens, and
+minimal at twenty-one tools. `skills/list` and `skills/get` are methods, not tools;
+tool names cannot contain `/`. Full contract, secret-scan result and host
+checklist: [skills-over-mcp.md](skills-over-mcp.md).
