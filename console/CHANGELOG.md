@@ -19,6 +19,30 @@ budget increase. Tests extend `console/tests/site-start-data.test.ts`. Version
 stays 0.1.72, 378 tools in 52 groups; proof in
 `console/docs/proof/r154-setup-recipe-on-site.md`, no publish, tag or force push.
 
+### Research round 16: gaps after round 15 (R153)
+
+Added `console/docs/research/round16-2026-12.md`, a Polish research document
+that checks five areas after round 15: the Agent Control Center (it exists with
+registry, per-agent tokens, activity, costs, commands and swarms, but the
+`maxCostUsd` and `maxTasksPerDay` limits are stored and shown, never enforced),
+data durability (state export/import, schema migration, locks, corrupt JSON: a
+broken `tokens.json` or `agents.json` is silently read as empty and the next
+write overwrites it; the file lock deletes a live lock after 15 s; import
+writes file by file without a lock and migration skips `events/`), why the
+startup/memory gate is flaky (thresholds measured on Node 24.22.1 with ~15%
+headroom, gate runs on Node 22 on shared runners, single `VmRSS` sample before
+GC, 20 ms poll step, median of 3 samples, and gate-integrity forbids a retry;
+no threshold or test is changed), the standalone package, site, README and
+registry gaps (`agentenv://setup` and the setup recipe exist only in the
+console copy, the site still says the package is not on npm, the registry
+entry still needs the owner's publish) and missing MCP 2025/2026 features
+(sampling, client roots, resource subscriptions, `notifications/elicitation/complete`).
+It records eight gaps L1-L8 with priority P1-P3, evidence (file:line), cost,
+risk, acceptance criteria and dependencies, plus a recommendation to take L1
+(corrupt-JSON quarantine) and L2 (enforce agent limits) as the next round.
+Version stays 0.1.72, 378 tools in 52 groups, 88 suites; no application source,
+test, dependency, registry or site file changed.
+
 ### Search-cost measurement and numeric next_step for `tool_search` (R152, L6)
 
 `console/agent-env-mcp-server/src/store/usage-learning.ts` adds anonymous
