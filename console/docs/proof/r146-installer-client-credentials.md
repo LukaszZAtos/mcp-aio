@@ -84,5 +84,8 @@ before R146; it is not staged or included.
 
 ## CI
 
-First commit: pending. This section is updated in the follow-up proof commit
-after CI finishes on `main`.
+Commit `24db39f` (R146, base `688cc35` R144): all 23 of 23 check runs on
+GitHub Actions finished `success` (no failures, no skipped, no red memory/start
+budget gate; the `Console widths` job finished last). The commit was then
+rebased on `e82a458` (R145, concurrent push) and this proof section was
+committed on top; the follow-up CI run covers R146 together with R145.
