@@ -49,6 +49,7 @@ import { registerMcpAppsTools } from './mcp-apps/tools.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { attachSkillsExtension } from './lib/skills-extension.js'
+import { createEventsExtension } from './lib/events-extension.js'
 import { ProcessManager } from './runtime/processes.js'
 import { AgentControlStore } from './store/agent-control.js'
 import { AppStore } from './store/apps.js'
@@ -104,6 +105,7 @@ import { createTasksExtension, createTaskResult, clientSupportsTasks, taskTtlFor
 import { TaskJobStore, type TaskJobToolResult } from './store/task-jobs.js'
 import { SqliteStore } from './store/sqlite.js'
 import { TaskStore } from './store/tasks.js'
+import { EventStore } from './store/events.js'
 import { TokenStore } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { UsageLearningStore } from './store/usage-learning.js'
@@ -184,6 +186,8 @@ export interface UnifiedStores {
   skillGate: SkillGateService
   /** R78: local agent feedback entries from submit_feedback. */
   feedback: FeedbackStore
+  /** R89: durable lightweight event log for the Events extension. */
+  events: EventStore
   tokens: TokenStore
   appStore: AppStore
   apps: AppsManager
@@ -874,6 +878,8 @@ export async function createUnifiedStores(
   const skills = new SkillStore(cfg.skillsDir)
   const handovers = new HandoverStore(cfg.handoversDir)
   const resume = new ResumeStore(join(cfg.home, 'resume.json'))
+  const events = new EventStore(join(cfg.home, 'events'))
+  await events.init()
   const feedback = new FeedbackStore(join(cfg.home, 'feedback.jsonl'))
   const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention, {
     maxEntries: cfg.traceCacheMaxEntries,
@@ -903,6 +909,9 @@ export async function createUnifiedStores(
     skillGateThresholdsFromConfig(cfg),
     { perCallTokens: cfg.tokenBudgetPerCall },
   )
+  skillGate.setEventHandler(async (input) => {
+    await events.record(input).catch(() => undefined)
+  })
   const tokens = new TokenStore(cfg.tokensFile)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
@@ -915,6 +924,9 @@ export async function createUnifiedStores(
   const policies = new PolicyStore(cfg.policiesFile, cfg.approvalsFile)
   const consents = new ConsentStore(cfg.consentsFile)
   const taskJobs = new TaskJobStore(join(cfg.home, 'tasks'))
+  taskJobs.setEventHandler(async (input) => {
+    await events.record(input).catch(() => undefined)
+  })
   // A task left working by a dead process is closed here, before any server
   // can answer `working` for a run that will never report again.
   await taskJobs.init()
@@ -949,6 +961,9 @@ export async function createUnifiedStores(
     maxArtifactBytes: cfg.artifactMaxBytes,
     maxTotalBytes: cfg.artifactMaxStoreBytes,
     maxEntries: cfg.artifactMaxEntries,
+    onEvent: async (input) => {
+      await events.record(input).catch(() => undefined)
+    },
   })
   const contextGuard = new ContextGuardService(cfg.guardConfigFile ?? join(cfg.home, 'context-guard.json'), artifacts, {
     maxSessions: cfg.contextGuardMaxSessions,
@@ -1062,6 +1077,7 @@ export async function createUnifiedStores(
     usageLearning,
     skillGate,
     feedback,
+    events,
     tokens,
     appStore,
     apps,
@@ -2219,6 +2235,14 @@ export function buildMcpServerInstance(
 
   // Roadmap P8: the server identifies itself with the same two marks the
   // console uses, so a client can show the product in its server list.
+  const eventsAccess = {
+    get ownerId() {
+      return mcpRequestStateStorage.getStore()?.callerId ?? options?.callerId ?? null
+    },
+    get operator() {
+      return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
+    },
+  }
   const server = new McpServer(
     { name: stores.config.name, version: stores.config.version, icons: serverIcons() },
     {
@@ -2235,7 +2259,13 @@ export function buildMcpServerInstance(
       },
       // Roadmap P5: the extension advertises itself in `server/discover` and
       // serves `tasks/get`, `tasks/update` and `tasks/cancel`.
-      extensions: [createTasksExtension(stores.taskJobs)],
+      extensions: [
+        createTasksExtension(stores.taskJobs),
+        createEventsExtension(stores.events, {
+          access: () => eventsAccess,
+          roots: { workspaceDir: stores.config.workspaceDir, sandboxDir: stores.config.sandboxDir },
+        }),
+      ],
       // Roadmap P7: the logging capability stays declared so a request that
       // named `io.modelcontextprotocol/logLevel` can receive one
       // `notifications/message` (SEP-2577 keeps it during the deprecation
@@ -2746,6 +2776,8 @@ export function buildMcpServerInstance(
     traces: stores.traces,
     secrets: stores.secrets,
     context,
+    events: stores.events,
+    ownerId: () => eventsAccess.ownerId,
   })
   registerAuditTools(server, {
     config: stores.config,

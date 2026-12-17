@@ -19,6 +19,12 @@ export interface ArtifactStoreOptions {
   maxArtifactBytes?: number
   maxTotalBytes?: number
   maxEntries?: number
+  /** R89: lightweight change notifications for the Events extension. */
+  onEvent?: (input: {
+    name: 'artifact.created' | 'artifact.deleted'
+    ownerId: string | null
+    data: Record<string, unknown>
+  }) => Promise<void> | void
 }
 
 /** Who asks for an artifact. An operator (console / local studio) sees all. */
@@ -144,6 +150,7 @@ export class ArtifactSpillStore {
   private readonly maxTotalBytes: number
   private readonly maxEntries: number
   private readonly now: () => number
+  private readonly onEvent: ArtifactStoreOptions['onEvent']
 
   constructor(dir: string, options: ArtifactStoreOptions = {}) {
     this.dir = resolve(dir)
@@ -152,11 +159,21 @@ export class ArtifactSpillStore {
     this.maxArtifactBytes = positiveInt(options.maxArtifactBytes, DEFAULT_MAX_ARTIFACT_BYTES)
     this.maxTotalBytes = positiveInt(options.maxTotalBytes, DEFAULT_MAX_ARTIFACT_STORE_BYTES)
     this.maxEntries = positiveInt(options.maxEntries, DEFAULT_MAX_ARTIFACT_ENTRIES)
+    this.onEvent = options.onEvent
     this.now = () => Date.now()
   }
 
   private get lockDir(): string {
     return join(this.dir, '.locks')
+  }
+
+  private async notify(name: 'artifact.created' | 'artifact.deleted', ownerId: string | null, data: Record<string, unknown>): Promise<void> {
+    if (!this.onEvent) return
+    try {
+      await this.onEvent({ name, ownerId, data })
+    } catch {
+      // Event logging never fails an artifact operation.
+    }
   }
 
   private payloadPath(id: string): string {
@@ -375,6 +392,11 @@ export class ArtifactSpillStore {
       }
       nextList[0] = record
       await this.saveIndex(nextList.filter((item): item is ArtifactRecord => item !== null))
+      await this.notify('artifact.created', record.ownerId ?? null, {
+        artifactId: record.id,
+        tool: record.tool,
+        totalBytes: record.totalBytes,
+      })
       return { artifact: record, deduplicated: false }
     })
   }
@@ -551,6 +573,7 @@ export class ArtifactSpillStore {
       list.splice(idx, 1)
       await this.saveIndex(list)
       await rm(this.payloadPath(safeId), { force: true }).catch(() => undefined)
+      await this.notify('artifact.deleted', record.ownerId ?? null, { artifactId: safeId })
       return true
     })
   }

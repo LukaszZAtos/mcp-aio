@@ -114,8 +114,36 @@ export class TaskJobStore {
   }
   private fallbackRunner: ((tool: string, args: Record<string, unknown>, answers: Record<string, unknown> | null) => Promise<TaskJobToolResult>) | null =
     null
+  /** R89: called after a task reaches a final status (completed, failed, cancelled). */
+  private onFinished: ((input: {
+    name: 'task.finished'
+    ownerId: string | null
+    data: { taskId: string; tool: string; status: TaskJobStatus }
+  }) => Promise<void> | void) | null = null
 
   constructor(readonly dir: string) {}
+
+  setEventHandler(handler: (input: {
+    name: 'task.finished'
+    ownerId: string | null
+    data: { taskId: string; tool: string; status: TaskJobStatus }
+  }) => Promise<void> | void): void {
+    this.onFinished = handler
+  }
+
+  private async emitFinished(record: TaskJobRecord): Promise<void> {
+    if (!this.onFinished) return
+    if (record.status !== 'completed' && record.status !== 'failed' && record.status !== 'cancelled') return
+    try {
+      await this.onFinished({
+        name: 'task.finished',
+        ownerId: record.tokenId ?? null,
+        data: { taskId: record.taskId, tool: record.tool, status: record.status },
+      })
+    } catch {
+      // An event log failure must never change the task result.
+    }
+  }
 
   private transition<T>(taskId: string, fn: (record: TaskJobRecord | null) => Promise<T>): Promise<T> {
     return withLock(join(this.dir, '.locks'), taskId, async () => fn(await this.read(taskId)))
@@ -129,7 +157,7 @@ export class TaskJobStore {
       if (candidate.status !== 'working' || ownerAlive(candidate.owner)) continue
       await this.transition(candidate.taskId, async record => {
         if (!record || record.status !== 'working' || ownerAlive(record.owner)) return
-        await this.write({
+        const recovered = await this.write({
           ...record,
           status: 'failed',
           statusMessage: 'Server restarted before the task finished.',
@@ -137,6 +165,7 @@ export class TaskJobStore {
           lastUpdatedAt: now,
           finishedAt: now,
         })
+        await this.emitFinished(recovered)
       })
     }
   }
@@ -234,6 +263,7 @@ export class TaskJobStore {
       const updated = await this.write({
         ...record, status: 'cancelled', statusMessage: reason, lastUpdatedAt: now, finishedAt: now,
       })
+      await this.emitFinished(updated)
       return { ...updated, expired: false }
     })
   }
@@ -334,7 +364,8 @@ export class TaskJobStore {
     await this.transition(taskId, async record => {
       if (!record || this.disposed || record.status !== 'working' || record.owner !== this.owner) return
       const now = new Date().toISOString()
-      await this.write({ ...record, ...outcome, lastUpdatedAt: now, finishedAt: now })
+      const finished = await this.write({ ...record, ...outcome, lastUpdatedAt: now, finishedAt: now })
+      await this.emitFinished(finished)
     })
   }
 

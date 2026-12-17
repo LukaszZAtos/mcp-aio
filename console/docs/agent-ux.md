@@ -1135,3 +1135,23 @@ only its own artifacts; the operator sees all. `tools/list` is unchanged: 378
 tools in 52 groups, gateway five entries and 2,443 measured tokens. Full
 contract, covered tools, limits and protocol checks:
 [large-results.md](large-results.md).
+
+## Events: poll with a cursor (R89)
+
+R89 closes gap L2 from the round 11 research. `server/discover` and
+`/server-card` advertise `io.modelcontextprotocol/events` (SEP-3415). Two MCP
+methods, not tools: `events/list` lists the event types with `inputSchema`,
+`payloadSchema` and `delivery: ["poll"]`, and `events/poll` returns lightweight
+occurrences for one type with `cursor` (`null` starts from now), `since`,
+`arguments` filters, `maxEvents` pagination, `hasMore`, `truncated` and
+`nextPollMs`. Real sources: `feedback.created` (submit_feedback, no message or
+secret), `task.finished` (durable task completion), `artifact.created` and
+`artifact.deleted` (R86 store), `file.changed` (poll a workspace/sandbox path;
+hash baseline, metadata only) and `skill.promoted` (skill gate). The buffer is
+a bounded, atomic log in `$AGENT_ENV_HOME/events/` with a 24 h TTL, 500 entries
+and a 512 KiB cap; a cursor older than the window answers `truncated: true`.
+A token sees its own events and shared system events; the operator sees all.
+Push and webhook are deferred in the research order (poll → push → webhook)
+and stay off; no half-working webhook is shipped. `tools/list` is unchanged:
+378 tools in 52 groups, gateway five entries and 2,443 measured tokens. Full
+contract, sources and limits: [events.md](events.md).

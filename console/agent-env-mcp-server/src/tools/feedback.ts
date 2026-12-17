@@ -9,6 +9,7 @@ import {
   FeedbackRateLimitError,
   type FeedbackStore,
 } from '../store/feedback.js'
+import type { EventStore } from '../store/events.js'
 import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
 
@@ -17,6 +18,9 @@ export interface FeedbackToolDeps {
   traces: TraceStore
   secrets?: SecretStore
   context: AgentContext
+  /** R89: lightweight feedback.created event; the message never enters it. */
+  events?: EventStore
+  ownerId?: () => string | null
 }
 
 /**
@@ -25,7 +29,7 @@ export interface FeedbackToolDeps {
  * untrusted data and never changes ranking, approvals or any other state.
  */
 export function registerFeedbackTools(server: McpServer, deps: FeedbackToolDeps): void {
-  const { feedback, traces, secrets, context } = deps
+  const { feedback, traces, secrets, context, events, ownerId } = deps
 
   server.registerTool(
     'submit_feedback',
@@ -60,6 +64,17 @@ export function registerFeedbackTools(server: McpServer, deps: FeedbackToolDeps)
           sessionId: context.sessionId,
           extraSecrets,
         })
+        if (events) {
+          await events.record({
+            name: 'feedback.created',
+            ownerId: ownerId?.() ?? null,
+            data: {
+              feedbackId: result.entry.id,
+              feedbackType: result.entry.type,
+              ...(result.entry.tool ? { tool: result.entry.tool } : {}),
+            },
+          }).catch(() => undefined)
+        }
         traces.record({
           sessionId: context.sessionId,
           agent: context.agent,
