@@ -1494,13 +1494,18 @@ export async function createMcpAioApp(
       sendManifestSigningError(res)
     }
   })
-  app.get(AI_CATALOG_PATH, (req, res) =>
-    sendDiscoveryDocument(req, res, {
-      mediaType: AI_CATALOG_MEDIA_TYPE,
-      body: buildAiCatalog({ baseUrl: requestBaseUrl(req) }),
-      acceptHint: `Send Accept: ${AI_CATALOG_MEDIA_TYPE} to get the AI Catalog.`,
-    }),
-  )
+  app.get(AI_CATALOG_PATH, async (req, res) => {
+    try {
+      const manifestSignature = manifestSigningEnabled ? await signedManifest(wellKnownVersion) : undefined
+      sendDiscoveryDocument(req, res, {
+        mediaType: AI_CATALOG_MEDIA_TYPE,
+        body: buildAiCatalog({ baseUrl: requestBaseUrl(req), version: wellKnownVersion, manifestSignature }),
+        acceptHint: `Send Accept: ${AI_CATALOG_MEDIA_TYPE} to get the AI Catalog.`,
+      })
+    } catch {
+      sendManifestSigningError(res)
+    }
+  })
   // R144: public machine-readable connection recipe referenced by the 401
   // authorizationDenial remediation.url and the Server Card _meta pointer.
   app.get(MCP_SETUP_PATH, (req, res) =>

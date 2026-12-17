@@ -14,6 +14,7 @@ import {
   AI_CATALOG_ENTRY_IDENTIFIER,
   AI_CATALOG_MEDIA_TYPE,
   AI_CATALOG_PATH,
+  AI_CATALOG_PUBLISHER,
   AI_CATALOG_SPEC_VERSION,
   MCP_ENDPOINT,
   MCP_PROTOCOL_ERAS,
@@ -117,8 +118,40 @@ export function buildMcpSetup({ baseUrl, version }: { baseUrl: string; version: 
   return buildSetupRecipe({ baseUrl, version })
 }
 
-export function buildAiCatalog({ baseUrl }: { baseUrl: string }): Record<string, unknown> {
+export interface AiCatalogOptions extends ServerCardOptions {}
+
+/**
+ * R151: AI Catalog v0.9 entry with publisher, version, card digest and an
+ * optional Trust Manifest. The digest covers the exact bytes `/server-card`
+ * sends (JSON.stringify of the same card object), not the request-dependent
+ * `_meta` of the catalog itself. Without R138 signing there is no
+ * `trustManifests` field at all; a client must verify the signature before
+ * treating the manifest as trusted.
+ */
+export function buildAiCatalog({ baseUrl, version, manifestSignature }: AiCatalogOptions): Record<string, unknown> {
   const base = cleanBaseUrl(baseUrl)
+  const card = buildServerCard({ baseUrl: base, version, manifestSignature })
+  const cardBytes = JSON.stringify(card)
+  const digest = `sha256:${createHash('sha256').update(cardBytes, 'utf8').digest('hex')}`
+  const subject = {
+    identifier: AI_CATALOG_ENTRY_IDENTIFIER,
+    type: SERVER_CARD_MEDIA_TYPE,
+    version,
+    digest,
+  }
+  const trustManifest = manifestSignature
+    ? {
+        contributor: { ...AI_CATALOG_PUBLISHER },
+        subject,
+        manifestFormat: manifestSignature.manifestFormat,
+        toolsDigest: manifestSignature.toolsDigest,
+        signature: manifestSignature.signature,
+        keyId: manifestSignature.keyId,
+        algorithm: manifestSignature.algorithm,
+        publicKeyPem: manifestSignature.publicKeyPem,
+        publicKeyFingerprint: manifestSignature.publicKeyFingerprint,
+      }
+    : undefined
   return {
     specVersion: AI_CATALOG_SPEC_VERSION,
     _meta: {
@@ -129,6 +162,12 @@ export function buildAiCatalog({ baseUrl }: { baseUrl: string }): Record<string,
         identifier: AI_CATALOG_ENTRY_IDENTIFIER,
         type: SERVER_CARD_MEDIA_TYPE,
         url: `${base}${SERVER_CARD_PATH}`,
+        displayName: SERVER_TITLE,
+        description: SERVER_DESCRIPTION,
+        version,
+        publisher: { ...AI_CATALOG_PUBLISHER },
+        digest,
+        ...(trustManifest ? { trustManifests: [trustManifest] } : {}),
       },
     ],
   }

@@ -50,7 +50,13 @@ export const SERVER_CARD_MEDIA_TYPE = 'application/mcp-server-card+json'
 export const AI_CATALOG_MEDIA_TYPE = 'application/ai-catalog+json'
 /** Current AI Catalog release candidate (v0.9, the format published by Agent-Card). */
 export const AI_CATALOG_SPEC_VERSION = '0.9'
+export const AI_CATALOG_HOST = 'github.com'
 export const AI_CATALOG_ENTRY_IDENTIFIER = 'urn:air:github.com:LukaszZAtos/agent-env:mcp'
+/** R151: publisher identity without a made-up DID; the repository is the stable address. */
+export const AI_CATALOG_PUBLISHER = {
+  identifier: `https://${AI_CATALOG_HOST}/LukaszZAtos/mcp-aio`,
+  displayName: 'LukaszZAtos',
+} as const
 
 /**
  * Protocol revisions `/mcp` serves. `server/discover` lists only the modern

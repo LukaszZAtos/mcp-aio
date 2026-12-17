@@ -2958,6 +2958,7 @@ Trasy siedzą w `console/server.ts` przed `app.all('/mcp', ...)`:
 | `/.well-known/mcp-server` | 200 | `name`, `version`, `transport`, `endpoint`, `auth`; po włączeniu `AGENT_ENV_SERVER_MANIFEST_SIGNING=1` dodatkowo `manifestFormat`, `toolsDigest`, `signature`, `keyId`, `algorithm`, `publicKeyPem`, `publicKeyFingerprint` (R138) |
 | `/.well-known/mcp-registry-auth` | 200 | `serverName`, `version` |
 | `/.well-known/mcp-setup.json` | 200 | `version: 1`, `server` (`name`, `version`, `endpoint` z `?profile=gateway`, `transport`), `headers`, `auth` (OAuth 2.1, `resource_metadata`, `scope`/`defaultScope` = `mcp:call`, `scopes`, `adminByDefault: false`, awaryjny `bearerHeader`), `profile`, `resources` (`agentenv://setup`, `agentenv://manual`), `next`; ten sam kontrakt `Accept`/`ETag`/`304`/`406`/CORS co karta i katalog, `Cache-Control: public, max-age=3600` (R144) |
+| `/.well-known/ai-catalog.json` | 200 | `specVersion: "0.9"`, `_meta` połączenia, `entries[]` z `identifier`, `type`, `url`, `displayName`, `description`, `version`, `publisher` (`identifier` = `https://github.com/LukaszZAtos/mcp-aio`, `displayName` = `LukaszZAtos`), `digest` = `sha256:<hex>` z dokładnych bajtów `/server-card`; przy `AGENT_ENV_SERVER_MANIFEST_SIGNING=1` dodatkowo `trustManifests` z `contributor`, `subject` i podpisem R138 (R151) |
 | inne `/.well-known/*` | 404 | `{"error":"not_found"}` |
 
 Każda odpowiedź z `sendWellKnown` ma `Content-Type: application/json; charset=utf-8` i
@@ -2998,6 +2999,27 @@ przykład payloadu, kod weryfikacji i zastrzeżenie o SEP-3140 są w
 `console/tests/server-card.test.ts` (bez nowej suity) pokrywają ważny i
 błędny podpis, zmianę digestu, brak podpisu przy wyłączonej fladze i brak
 prywatnego klucza w logach.
+
+### AI Catalog v0.9: poziomy, digest i Trust Manifest (R151)
+
+AI Catalog v0.9 (RC) ma poziomy **Minimal** (`identifier`, `type`, `url`),
+**Discoverable** (dodatkowo `displayName`, `description`, `version`,
+`publisher`, `digest`) i **Trusted** (dodatkowo `trustManifests` z podpisem).
+Nasz katalog jest na poziomie Discoverable: `version` to wersja produktu,
+`publisher.identifier` to stały adres repozytorium
+`https://github.com/LukaszZAtos/mcp-aio` z `displayName` `LukaszZAtos` (bez
+wymyślonego `did`), a `digest` to `sha256:<hex>` policzony z dokładnych bajtów
+odpowiedzi `GET /server-card` (zależnych od publicznego `baseUrl`, więc inny
+dla każdego hosta). Katalog nie ma `updatedAt`, więc `ETag`/`304` są stabilne.
+
+Przy włączonym R138 (`AGENT_ENV_SERVER_MANIFEST_SIGNING=1`) wpis dostaje
+`trustManifests` z `contributor`, `subject` (`identifier`, `type`, `version`,
+`digest`) i polami podpisu R138 (`manifestFormat`, `toolsDigest`, `signature`,
+`keyId`, `algorithm`, `publicKeyPem`, `publicKeyFingerprint`). To podpis
+Ed25519 nad kanonicznym payloadem R138, nie JWS. Manifest jest tylko
+deklaracją, dopóki klient nie sprawdzi podpisu zaufanym kluczem; przy
+wyłączonym R138 pole `trustManifests` nie występuje. Szczegóły i przykład w
+[server-card.md](server-card.md#ai-catalog-v09-wydawca-wersja-digest-i-trust-manifest-r151).
 
 ### Połączenie klienta: OAuth 2.1 albo token operatora
 

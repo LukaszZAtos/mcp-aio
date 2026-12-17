@@ -68,11 +68,58 @@ wyliczony z tego samego publicznego adresu.
     {
       "identifier": "urn:air:github.com:LukaszZAtos/agent-env:mcp",
       "type": "application/mcp-server-card+json",
-      "url": "https://example.test/server-card"
+      "url": "https://example.test/server-card",
+      "displayName": "MCP-AIO agent-env",
+      "description": "Remote MCP server for memory, skills, sandbox, browser, Docker hosting and handovers.",
+      "version": "0.1.72",
+      "publisher": {
+        "identifier": "https://github.com/LukaszZAtos/mcp-aio",
+        "displayName": "LukaszZAtos"
+      },
+      "digest": "sha256:<64 znaki hex z dokładnych bajtów /server-card>"
     }
   ]
 }
 ```
+
+### AI Catalog v0.9: wydawca, wersja, digest i Trust Manifest (R151)
+
+AI Catalog v0.9 (RC z 22.11.2026) ma trzy poziomy zgodności:
+
+- **Minimal** — wpis ma `identifier`, `type` i `url`/`data`; klient wie tylko,
+  gdzie jest karta.
+- **Discoverable** — wpis dodaje `displayName`, `description`, `version`,
+  `publisher` (`identifier` i `displayName`) oraz `digest` karty. Klient może
+  powiązać wpis z wersją produktu, odróżnić wydawcę i wykryć podmianę karty.
+- **Trusted** — wpis ma `trustManifests` z `contributor`, `subject`
+  (`identifier`, `type`, `version`, `digest`) i podpisem; klient musi sam
+  sprawdzić podpis, zanim uzna manifest za zaufany.
+
+MCP-AIO publikuje wpis na poziomie **Discoverable**, a przy włączonym R138
+(`AGENT_ENV_SERVER_MANIFEST_SIGNING=1`) dodatkowo `trustManifests`:
+
+- `version` pochodzi z `readProductVersion` (ta sama wersja co karta i
+  `server/discover`).
+- `publisher.identifier` to stały adres repozytorium
+  `https://github.com/LukaszZAtos/mcp-aio`, a `displayName` to `LukaszZAtos`.
+  Nie ma wymyślonego `did`; stałe `AI_CATALOG_PUBLISHER` i `AI_CATALOG_HOST`
+  leżą w `server-identity.ts`.
+- `digest` to `sha256:<hex>` z **dokładnych bajtów** odpowiedzi
+  `GET /server-card` (te same bajty, które klient pobiera; `JSON.stringify`
+  karty z tym samym `baseUrl`, wersją i podpisem). Karta zależy od publicznego
+  adresu bazowego, więc digest jest inny dla każdego hosta — to poprawne.
+  Digest nie obejmuje `_meta` katalogu ani żadnego `updatedAt`.
+- `trustManifests` pojawia się tylko, gdy R138 jest włączony. Ma
+  `contributor` (wydawca), `subject` (identyfikator wpisu, typ karty, wersja,
+  digest) i pola podpisu R138: `manifestFormat`, `toolsDigest`, `signature`,
+  `keyId`, `algorithm`, `publicKeyPem`, `publicKeyFingerprint`. To podpis
+  Ed25519 nad kanonicznym payloadem R138, a nie JWS; dopóki klient nie
+  zweryfikuje podpisu zaufanym kluczem, manifest jest tylko deklaracją, a nie
+  potwierdzeniem zaufania. Przy wyłączonym R138 pole `trustManifests` w ogóle
+  nie występuje (nie ma pustego manifestu).
+- Katalog jest deterministyczny i bez znacznika czasu, więc `ETag` i `304`
+  działają tak samo jak dla karty; przy włączonym podpisie `ETag` obejmuje
+  również podpisane pola karty i manifestu.
 
 Sekcja podłączenia (R135): karta i katalog niosą w
 `_meta["io.github.LukaszZAtos/agent-env/connection"]` ten sam obiekt z faktami
@@ -266,6 +313,8 @@ npx tsc --noEmit
 Test jest częścią pełnego `npm test` w `console/`. Obejmuje: kształt karty wg
 schematu, równość z `server/discover` i `console/package.json`, `resourceUrl`,
 `remotes`, `extensionsInfo`, brak tokenów i nazw narzędzi, katalog, `Accept`,
-`ETag`/`304`, nagłówki cache i CORS, stabilność odpowiedzi oraz podpisany
+`ETag`/`304`, nagłówki cache i CORS, stabilność odpowiedzi, pola AI Catalog
+v0.9 (`version`, `publisher`, `digest` z bajtów karty, brak `trustManifests`
+przy wyłączonym R138, podpisany manifest przy włączonym) oraz podpisany
 manifest R138 (ważny/błędny podpis, zmiana digestu, brak podpisu przy
 wyłączonej fladze, brak prywatnego klucza w logach).

@@ -16,7 +16,7 @@
  *   npx tsx tests/server-card.test.ts
  */
 import assert from 'node:assert/strict'
-import { generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -490,6 +490,29 @@ async function main(): Promise<void> {
     assert.ok(entry, 'catalog must have an entry with the Server Card media type')
     assert.equal(entry.url, `${base}/server-card`)
     assert.equal(entry.identifier, 'urn:air:github.com:LukaszZAtos/agent-env:mcp')
+    // R151: AI Catalog v0.9 binds the entry to the product version, publisher
+    // and the exact bytes of /server-card; no Trust Manifest without R138.
+    const cardDigest = `sha256:${createHash('sha256').update(cardText, 'utf8').digest('hex')}`
+    assert.equal(entry.version, pkg.version, 'catalog version must equal the product version')
+    assert.equal(entry.displayName, card.title)
+    assert.equal(entry.description, card.description)
+    assert.deepEqual(entry.publisher, {
+      identifier: 'https://github.com/LukaszZAtos/mcp-aio',
+      displayName: 'LukaszZAtos',
+    })
+    assert.equal('did' in entry.publisher, false, 'publisher must not invent a DID')
+    assert.equal(entry.digest, cardDigest, 'catalog digest must equal SHA-256 of the exact /server-card bytes')
+    assert.equal('trustManifests' in entry, false, 'signing off must not add an empty Trust Manifest')
+    const catalogEtag = catalogRes.headers.get('etag')
+    assert.ok(catalogEtag)
+    const catalogNotModified = await fetch(`${base}/.well-known/ai-catalog.json`, {
+      headers: { Accept: AI_CATALOG_MEDIA_TYPE, 'If-None-Match': catalogEtag! },
+    })
+    assert.equal(catalogNotModified.status, 304, 'catalog ETag must answer 304')
+    const catalogAgain = await fetch(`${base}/.well-known/ai-catalog.json`, {
+      headers: { Accept: AI_CATALOG_MEDIA_TYPE },
+    })
+    assert.equal(await catalogAgain.text(), catalogText, 'catalog must stay byte-stable for ETag')
     assert.ok(!catalogText.includes(token), 'catalog must not contain any token')
     assert.ok(!catalogText.includes(sessionToken), 'catalog must not contain the session token')
     for (const toolName of toolNames) {
@@ -556,6 +579,7 @@ async function main(): Promise<void> {
       let signedCardText = ''
       let signedCardAgainText = ''
       let signedWellKnownText = ''
+      let signedCatalogText = ''
       try {
         console.log = (...args: unknown[]) => { captured.push(args.map(String).join(' ')) }
         console.warn = (...args: unknown[]) => { captured.push(args.map(String).join(' ')) }
@@ -571,6 +595,21 @@ async function main(): Promise<void> {
         const signedWellKnownRes = await fetch(`${signedBase}/.well-known/mcp-server`)
         assert.equal(signedWellKnownRes.status, 200)
         signedWellKnownText = await signedWellKnownRes.text()
+        const signedCatalogRes = await fetch(`${signedBase}/.well-known/ai-catalog.json`, {
+          headers: { Accept: AI_CATALOG_MEDIA_TYPE },
+        })
+        assert.equal(signedCatalogRes.status, 200)
+        signedCatalogText = await signedCatalogRes.text()
+        const signedCatalogEtag = signedCatalogRes.headers.get('etag')
+        assert.ok(signedCatalogEtag)
+        const signedCatalogAgain = await fetch(`${signedBase}/.well-known/ai-catalog.json`, {
+          headers: { Accept: AI_CATALOG_MEDIA_TYPE },
+        })
+        assert.equal(await signedCatalogAgain.text(), signedCatalogText, 'signed catalog must stay byte-stable for ETag')
+        const signedCatalogNotModified = await fetch(`${signedBase}/.well-known/ai-catalog.json`, {
+          headers: { Accept: AI_CATALOG_MEDIA_TYPE, 'If-None-Match': signedCatalogEtag! },
+        })
+        assert.equal(signedCatalogNotModified.status, 304, 'signed catalog ETag must answer 304')
       } finally {
         console.log = originalConsole.log
         console.warn = originalConsole.warn
@@ -594,6 +633,45 @@ async function main(): Promise<void> {
       }
       assert.equal(verifyServerManifestSignature(signedCard), true, 'card signature must verify')
       assert.equal(verifyServerManifestSignature(signedWellKnown), true, 'well-known signature must verify')
+
+      // R151: with R138 signing on, the catalog carries a Trust Manifest whose
+      // subject binds the card digest and whose signature verifies with the
+      // same Ed25519 key. It is not called verified until a client checks it.
+      const signedCatalog = JSON.parse(signedCatalogText) as Record<string, any>
+      const signedEntry = signedCatalog.entries?.[0] as Record<string, any>
+      assert.ok(signedEntry, 'signed catalog must have an entry')
+      const signedCardDigest = `sha256:${createHash('sha256').update(signedCardText, 'utf8').digest('hex')}`
+      assert.equal(signedEntry.digest, signedCardDigest, 'signed catalog digest must match signed card bytes')
+      assert.equal(signedEntry.version, signedCard.version)
+      assert.equal(signedEntry.publisher?.identifier, 'https://github.com/LukaszZAtos/mcp-aio')
+      assert.equal(signedEntry.publisher?.displayName, 'LukaszZAtos')
+      assert.equal(Array.isArray(signedEntry.trustManifests), true)
+      assert.equal(signedEntry.trustManifests.length, 1)
+      const trustManifest = signedEntry.trustManifests[0] as Record<string, any>
+      assert.deepEqual(trustManifest.contributor, signedEntry.publisher)
+      assert.deepEqual(trustManifest.subject, {
+        identifier: signedEntry.identifier,
+        type: SERVER_CARD_MEDIA_TYPE,
+        version: signedCard.version,
+        digest: signedCardDigest,
+      })
+      for (const field of ['manifestFormat', 'toolsDigest', 'signature', 'keyId', 'algorithm', 'publicKeyPem', 'publicKeyFingerprint']) {
+        assert.equal(trustManifest[field], signedCard[field], `Trust Manifest must mirror R138 ${field}`)
+      }
+      const trustManifestDoc = {
+        manifestFormat: trustManifest.manifestFormat,
+        version: trustManifest.subject.version,
+        toolsDigest: trustManifest.toolsDigest,
+        signature: trustManifest.signature,
+        algorithm: trustManifest.algorithm,
+        publicKeyPem: trustManifest.publicKeyPem,
+      }
+      assert.equal(verifyServerManifestSignature(trustManifestDoc), true, 'Trust Manifest signature must verify')
+      assert.equal(
+        verifyServerManifestSignature({ ...trustManifestDoc, signature: `${String(trustManifest.signature).startsWith('A') ? 'B' : 'A'}${String(trustManifest.signature).slice(1)}` }),
+        false,
+        'a changed Trust Manifest signature must be rejected',
+      )
       assert.equal(
         verifyServerManifestSignature({ ...signedCard, signature: `${String(signedCard.signature).startsWith('A') ? 'B' : 'A'}${String(signedCard.signature).slice(1)}` }),
         false,
@@ -677,7 +755,7 @@ async function main(): Promise<void> {
       assert.ok(signingKey.encryptedPrivateKeyHex && signingKey.encryptedPrivateKeyHex.length > 20)
       assert.ok(!signingKeyRaw.includes('PRIVATE KEY'), 'the stored signing key must be encrypted, not plaintext PEM')
       const logText = captured.join('\n')
-      for (const text of [signedCardText, signedWellKnownText, logText]) {
+      for (const text of [signedCardText, signedWellKnownText, signedCatalogText, logText]) {
         assert.ok(!text.includes('PRIVATE KEY'), 'no private key marker may appear in responses or logs')
         assert.ok(!text.includes(signingKey.encryptedPrivateKeyHex!), 'no encrypted private key material may appear in responses or logs')
         assert.ok(!text.includes(signedToken), 'no bearer token may appear in responses or logs')

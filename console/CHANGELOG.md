@@ -5,6 +5,32 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### AI Catalog v0.9: publisher, version, card digest and Trust Manifest (R151, L5)
+
+`console/src/server/server-card.ts` `buildAiCatalog` now emits the optional AI
+Catalog v0.9 fields on the Server Card entry: `displayName`, `description`,
+`version` (from `readProductVersion`), `publisher` (`identifier`
+`https://github.com/LukaszZAtos/mcp-aio`, `displayName` `LukaszZAtos`, no
+invented DID), and `digest` = `sha256:<hex>` over the exact bytes of
+`GET /server-card` (the same card object serialized with `JSON.stringify`,
+not the request-dependent catalog `_meta`). With R138 signing enabled
+(`AGENT_ENV_SERVER_MANIFEST_SIGNING=1`) the entry also carries
+`trustManifests` with `contributor`, `subject` (`identifier`, `type`,
+`version`, `digest`) and the R138 Ed25519 fields (`manifestFormat`,
+`toolsDigest`, `signature`, `keyId`, `algorithm`, `publicKeyPem`,
+`publicKeyFingerprint`); with signing off the field is absent. The catalog
+stays deterministic without `updatedAt`, so ETag/304 remain stable.
+`console/agent-env-mcp-server/src/lib/server-identity.ts` adds
+`AI_CATALOG_PUBLISHER` and `AI_CATALOG_HOST`. Tests extend the existing
+`console/tests/server-card.test.ts` suite (still 88 suites): version equals the
+product version, digest equals SHA-256 of the exact card bytes, publisher
+fields, catalog ETag/304, no `trustManifests` when R138 is off, a verifiable
+Trust Manifest when R138 is on, and no tool names or secrets. Docs updated in
+`console/docs/server-card.md`, `console/docs/operator-runbook.md` section 38
+and proof in `console/docs/proof/r151-ai-catalog-v09.md`. Version stays
+0.1.72, 378 tools in 52 groups, no tool or ranking change, no publish, tag or
+force push.
+
 ### Opt-in automatic update from GitHub every 12 h (R148)
 
 `console/src/server/auto-update.ts` adds an opt-in updater for the Node/Docker
