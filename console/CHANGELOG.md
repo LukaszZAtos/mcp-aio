@@ -5,6 +5,44 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Readable authorization denials and out-of-band approval card (R121)
+
+Added one card in the `#security` section (`src/sections/Control.tsx`, fed by
+`src/approvals-data.ts` and the six lazy language copy files) that describes the
+R114 behavior without touching `#start` or its OAuth 2.1 card. The card lists
+all 16 refusal rows from `console/docs/operator-runbook.md` section 32 (code,
+reason, requestable/approvable/retryable and a localized next step):
+`AUTH_TOKEN_MISSING`, `AUTH_TOKEN_INVALID`, `AUTH_SCOPE_REQUIRED`,
+`MCP_SCOPE_ELEVATION_REQUIRED`, `READ_ONLY_MODE`, `CONSENT_REQUIRED`,
+`CONSENT_EXPIRED`, `CONSENT_REVOKED`, `CONSENT_PARAMS_MISMATCH`,
+`CONSENT_SECOND_EYE_REQUIRED`, `CONSENT_REJECTED`, `CONSENT_ALREADY_USED`,
+`APPROVAL_PENDING`, `APPROVAL_NOT_FOUND`, `POLICY_DENIED` and
+`POLICY_APPROVAL_REQUIRED`, plus the legacy-code note
+(`IRREVERSIBLE_CONSENT_REQUIRED`, `APPROVAL_REQUIRED`), the
+`structuredContent`/`_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`
+envelope and the no-argument/no-token/no-path rule.
+
+It also documents off-by-default out-of-band approval
+(`AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=0`; default TTL
+`AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS=900000`, range 1000–86400000 ms), the
+`APPROVAL_PENDING` + `oob_...` response,
+`$AGENT_ENV_HOME/consents/approvals.jsonl`, the CLI (`--consent approve|reject
+--id oob_...`, `--consent list --all`), the console API (`GET /api/consents/oob`
+with `traces:read`, `POST /api/consents/oob/:id/decide` with `admin`), one-time
+retry via `_meta["io.github.LukaszZAtos/agent-env/approvalId"]` or
+`X-MCP-Approval-Id`, binding to action/tool/arguments/profile/token, and the
+`CONSENT_PARAMS_MISMATCH`, `CONSENT_ALREADY_USED`, `CONSENT_REJECTED`,
+`CONSENT_EXPIRED` and `APPROVAL_NOT_FOUND` outcomes, including REST
+`/api/agents/...` 428 behaviour. Code samples use `$ADMIN` and `oob_...`
+placeholders only.
+
+`console/tests/site-start-data.test.ts` was extended (no new suite, still 88)
+to tie every row, flag, environment default and command to the runbook, README
+table, server source and R114 changelog, check all six languages with no Polish
+text outside PL, and render the real `Control` section in JSDOM in six languages
+(16 codes, 2 env rows, wrapping scrollable key regions). Version stays 0.1.72;
+no tool, dependency, budget or gate threshold changed.
+
 ### Gallery tile for the event deliveries view (R118)
 
 Added the `?view=deliveries` tile ("Dostarczenia zdarzeń" / "Event deliveries")

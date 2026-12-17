@@ -15,6 +15,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { APPROVAL_ENV, APPROVAL_FACTS, AUTHORIZATION_DENIALS } from '../../src/approvals-data.ts'
 import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
 import { START_ENDPOINT, START_HOSTS } from '../../src/start-data.ts'
 
@@ -65,6 +66,32 @@ const OAUTH_TITLES: Record<string, string> = {
   fr: 'Connexion OAuth 2.1 : DCR et CIMD',
   uk: 'Вхід OAuth 2.1: DCR і CIMD',
 }
+const APPROVAL_TITLES: Record<string, string> = {
+  en: 'Readable refusals and out-of-band approval',
+  pl: 'Czytelne odmowy i zatwierdzanie poza pasmem',
+  de: 'Lesbare Ablehnungen und Freigabe außerhalb des Bandes',
+  es: 'Denegaciones legibles y aprobación fuera de banda',
+  fr: 'Refus lisibles et approbation hors bande',
+  uk: 'Зрозумілі відмови й затвердження поза смугою',
+}
+const APPROVAL_DENIAL_KEYS = [
+  'authTokenMissing',
+  'authTokenInvalid',
+  'authScopeRequired',
+  'scopeElevation',
+  'readOnly',
+  'consentRequired',
+  'consentExpired',
+  'consentRevoked',
+  'paramsMismatch',
+  'secondEye',
+  'consentRejected',
+  'alreadyUsed',
+  'approvalPending',
+  'approvalNotFound',
+  'policyDenied',
+  'policyApprovalRequired',
+]
 const CIMD_ENV_EXPECTED: Array<[string, string]> = [
   ['AGENT_ENV_OAUTH_CIMD_ENABLED', '1'],
   ['AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP', '0'],
@@ -212,6 +239,215 @@ async function main(): Promise<void> {
   assert.ok(r113, 'R113 changelog section exists')
   for (const marker of ['site-start-data.test.ts', 'client_id_metadata_document_supported: true', 'AGENT_ENV_OAUTH_CIMD_ENABLED=0', '5120', '3000', '300000']) {
     assert.ok(r113!.includes(marker), `R113 changelog mentions ${marker}`)
+  }
+
+  // R114 authorization denials and out-of-band approvals come from the docs and server source.
+  const r114 = {
+    runbook: await readFile(join(root, 'console', 'docs', 'operator-runbook.md'), 'utf8'),
+    readme: await readFile(join(root, 'console', 'README.md'), 'utf8'),
+    changelog: await readFile(join(root, 'console', 'CHANGELOG.md'), 'utf8'),
+    denial: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'lib', 'authorization-denial.ts'), 'utf8'),
+    oob: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'irreversible', 'oob-approvals.ts'), 'utf8'),
+    config: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'config.ts'), 'utf8'),
+    server: await readFile(join(root, 'console', 'server.ts'), 'utf8'),
+  }
+  const expectedDenials: Array<[string, string, boolean, boolean, boolean]> = [
+    ['AUTH_TOKEN_MISSING', 'missing_token', false, false, true],
+    ['AUTH_TOKEN_INVALID', 'invalid_token', false, false, true],
+    ['AUTH_SCOPE_REQUIRED', 'missing_scope', false, false, true],
+    ['MCP_SCOPE_ELEVATION_REQUIRED', 'missing_scope', true, false, true],
+    ['READ_ONLY_MODE', 'read_only_access', false, false, false],
+    ['CONSENT_REQUIRED', 'no_consent', true, true, true],
+    ['CONSENT_EXPIRED', 'expired', true, true, true],
+    ['CONSENT_REVOKED', 'revoked', false, false, false],
+    ['CONSENT_PARAMS_MISMATCH', 'params_mismatch', true, true, true],
+    ['CONSENT_SECOND_EYE_REQUIRED', 'second_eye_required', true, true, true],
+    ['CONSENT_REJECTED', 'consent_rejected', true, false, false],
+    ['CONSENT_ALREADY_USED', 'approval_used', true, false, false],
+    ['APPROVAL_PENDING', 'approval_pending', true, true, true],
+    ['APPROVAL_NOT_FOUND', 'approval_not_found', true, false, false],
+    ['POLICY_DENIED', 'policy_denied', false, false, false],
+    ['POLICY_APPROVAL_REQUIRED', 'policy_approval_required', true, true, true],
+  ]
+  assert.deepEqual(
+    AUTHORIZATION_DENIALS.map((row) => [row.code, row.reason, row.requestable, row.approvable, row.retryable]),
+    expectedDenials,
+    'denial rows match the runbook table',
+  )
+  assert.deepEqual(AUTHORIZATION_DENIALS.map((row) => row.id), APPROVAL_DENIAL_KEYS)
+  for (const row of AUTHORIZATION_DENIALS) {
+    assert.ok(r114.denial.includes(`'${row.code}'`), `authorization-denial.ts declares ${row.code}`)
+    const tableRow = '`' + row.code + '` | `' + row.reason + '` | `' + String(row.requestable) + '` / `' + String(row.approvable) + '` / `' + String(row.retryable) + '`'
+    assert.ok(r114.runbook.includes(tableRow), `runbook table has ${row.code} with ${row.reason}`)
+  }
+  assert.equal(APPROVAL_FACTS.envelopeVersion, 1)
+  assert.equal(APPROVAL_FACTS.defaultEnabled, '0')
+  assert.equal(APPROVAL_FACTS.defaultTtlMs, 900000)
+  assert.equal(APPROVAL_FACTS.minTtlMs, 1000)
+  assert.equal(APPROVAL_FACTS.maxTtlMs, 86400000)
+  assert.equal(APPROVAL_FACTS.denialMetaKey, 'io.github.LukaszZAtos/agent-env/authorizationDenial')
+  assert.equal(APPROVAL_FACTS.approvalIdMetaKey, 'io.github.LukaszZAtos/agent-env/approvalId')
+  assert.equal(APPROVAL_FACTS.approvalIdHeader, 'X-MCP-Approval-Id')
+  assert.equal(APPROVAL_FACTS.approvalsFile, '$AGENT_ENV_HOME/consents/approvals.jsonl')
+  assert.equal(APPROVAL_FACTS.restStatus, 428)
+  assert.deepEqual(APPROVAL_ENV.map((row) => [row.name, row.default]), [
+    ['AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED', '0'],
+    ['AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS', '900000'],
+  ])
+  assert.deepEqual(APPROVAL_ENV.map((row) => row.id), ['enabled', 'ttl'])
+  for (const row of APPROVAL_ENV) {
+    const consoleRow = r114.readme.split('\n').find((line) => line.startsWith(`| \`${row.name}\` |`))
+    assert.ok(consoleRow?.endsWith(`| \`${row.default}\` |`), `console README env table has ${row.name}=${row.default}`)
+  }
+  assert.ok(r114.config.includes("boolEnv('AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED', false)"), 'config.ts defaults OOB to off')
+  assert.ok(r114.config.includes("intEnv('AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS', 900_000)"), 'config.ts defaults the TTL to 900000')
+  assert.ok(r114.oob.includes('OOB_DEFAULT_TTL_MS = 15 * 60_000'), 'oob-approvals.ts defines the 15 minute TTL')
+  assert.ok(r114.oob.includes('OOB_MIN_TTL_MS = 1_000'), 'oob-approvals.ts defines the minimum TTL')
+  assert.ok(r114.oob.includes('OOB_MAX_TTL_MS = 24 * 60 * 60_000'), 'oob-approvals.ts defines the maximum TTL')
+  assert.ok(r114.oob.includes("OOB_APPROVALS_FILE = 'approvals.jsonl'"), 'oob-approvals.ts names the ledger file')
+  assert.ok(r114.readme.includes('AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED'), 'console README documents the OOB switch')
+  for (const marker of [
+    'AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1',
+    'AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS',
+    '900000 ms',
+    '1000–86400000',
+    '--consent approve --id oob_... --by operator',
+    '--consent reject --id oob_... --by operator --note',
+    '--consent list --all',
+    '/api/consents/oob',
+    '/api/consents/oob/oob_.../decide',
+    '{"decision":"approved"}',
+    'X-MCP-Approval-Id',
+    'io.github.LukaszZAtos/agent-env/approvalId',
+    'io.github.LukaszZAtos/agent-env/authorizationDenial',
+    '$AGENT_ENV_HOME/consents/approvals.jsonl',
+    '428',
+    'fourEyes',
+    'revoked',
+    'consents.jsonl',
+    'traces:read',
+    'admin',
+    'APPROVAL_PENDING',
+    'CONSENT_PARAMS_MISMATCH',
+    'CONSENT_ALREADY_USED',
+    'CONSENT_REJECTED',
+    'CONSENT_EXPIRED',
+    'APPROVAL_NOT_FOUND',
+  ]) {
+    assert.ok(r114.runbook.includes(marker), `runbook documents ${marker}`)
+  }
+  for (const marker of [
+    'AUTHORIZATION_DENIAL_META_KEY',
+    'APPROVAL_ID_META_KEY',
+    'APPROVAL_ID_HEADER',
+    'legacyCode',
+    'paramsDigest',
+    'requestable',
+    'approvable',
+    'retryable',
+  ]) {
+    assert.ok(r114.denial.includes(marker), `authorization-denial.ts has ${marker}`)
+  }
+  for (const marker of [
+    'approvalsOutOfBandEnabled',
+    'approvalsOutOfBandTtlMs',
+    'verifyAndConsume',
+    'approval_not_found',
+    'params_mismatch',
+    'approval_pending',
+    'consent_rejected',
+    'approval_used',
+  ]) {
+    assert.ok(r114.oob.includes(marker), `oob-approvals.ts has ${marker}`)
+  }
+  for (const marker of [
+    "app.get('/api/consents/oob', requireScope('traces:read')",
+    "app.post('/api/consents/oob/:id/decide', requireScope('admin')",
+    "decision: z.enum(['approved', 'rejected'])",
+  ]) {
+    assert.ok(r114.server.includes(marker), `console server has ${marker}`)
+  }
+  const r114Entry = r114.changelog.split('### Structured authorization denials and out-of-band approvals (R114)')[1]
+  assert.ok(r114Entry, 'R114 changelog section exists')
+  for (const marker of ['AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED', 'AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS', '900000', '1000–86400000', 'approvals.jsonl', 'GET /api/consents/oob', 'POST /api/consents/oob/:id/decide', 'CONSENT_PARAMS_MISMATCH', 'CONSENT_ALREADY_USED']) {
+    assert.ok(r114Entry!.includes(marker), `R114 changelog mentions ${marker}`)
+  }
+
+  // R114 card lives once, in #security (Control.tsx), not in #start or #learning.
+  const control = await readFile(join(root, 'src', 'sections', 'Control.tsx'), 'utf8')
+  for (const marker of [
+    'id="security"',
+    'data-auth-denials',
+    'data-auth-denial=',
+    'data-denial-code',
+    'data-denial-reason',
+    'data-denial-flag',
+    'data-denial-next',
+    'data-approval-env',
+    'AUTHORIZATION_DENIALS.map',
+    'APPROVAL_ENV.map',
+    'APPROVAL_FACTS',
+    'approvals.nextSteps[row.id]',
+    'tabIndex={0}',
+    'role="region"',
+    'overflow-x-auto',
+    'overflow-auto',
+    'whitespace-pre-wrap',
+    'break-words',
+  ]) {
+    assert.ok(control.includes(marker), `Control.tsx has ${marker}`)
+  }
+  const startSection = await readFile(join(root, 'src', 'sections', 'Start.tsx'), 'utf8')
+  const learningSection = await readFile(join(root, 'src', 'sections', 'Learning.tsx'), 'utf8')
+  assert.ok(!startSection.includes('data-auth-denials'), 'Start.tsx does not duplicate the R114 card')
+  assert.ok(!learningSection.includes('data-auth-denials'), 'Learning.tsx does not duplicate the R114 card')
+  const approvalsData = await readFile(join(root, 'src', 'approvals-data.ts'), 'utf8')
+  for (const marker of ['AUTHORIZATION_DENIALS', 'APPROVAL_ENV', 'APPROVAL_FACTS', 'oob_...', 'apr_...', '--consent list --all', 'GET /api/consents/oob']) {
+    assert.ok(approvalsData.includes(marker), `approvals-data.ts has ${marker}`)
+  }
+  for (const lang of LANGS) {
+    const copy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
+    const start = copy.indexOf('    approvals: {')
+    const end = copy.indexOf('  },\n  control: {', start)
+    assert.ok(start >= 0 && end > start, `${lang} lazy copy has the approvals block`)
+    const block = copy.slice(start, end)
+    assert.ok(block.includes(`title: '${APPROVAL_TITLES[lang]}'`), `${lang} approvals title is localized`)
+    for (const key of APPROVAL_DENIAL_KEYS) assert.ok(block.includes(`${key}:`), `${lang} approvals next step has ${key}`)
+    for (const marker of [
+      'AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=0',
+      'AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1',
+      'io.github.LukaszZAtos/agent-env/authorizationDenial',
+      'io.github.LukaszZAtos/agent-env/approvalId',
+      'X-MCP-Approval-Id',
+      'oob_...',
+      'apr_...',
+      'GET /api/consents/oob',
+      'POST /api/consents/oob/:id/decide',
+      '$AGENT_ENV_HOME/consents/approvals.jsonl',
+      'consents.jsonl',
+      'traces:read',
+      'admin',
+      '428',
+      'fourEyes',
+      'revoked',
+      'isError: true',
+      'CONSENT_PARAMS_MISMATCH',
+      'CONSENT_ALREADY_USED',
+      'CONSENT_REJECTED',
+      'CONSENT_EXPIRED',
+      'APPROVAL_NOT_FOUND',
+      'APPROVAL_PENDING',
+      'no_consent',
+      'params_mismatch',
+      'IRREVERSIBLE_CONSENT_REQUIRED',
+      '--consent grant',
+    ]) {
+      assert.ok(block.includes(marker), `${lang} approvals copy mentions ${marker}`)
+    }
+    if (lang !== 'pl') {
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(block), `${lang} approvals copy has no Polish diacritics`)
+      assert.ok(!block.includes(APPROVAL_TITLES.pl), `${lang} approvals copy has no Polish title`)
+    }
   }
 
   // Section, copy button and keyboard/focus contract in source.
@@ -363,6 +599,7 @@ async function main(): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 60))
     })
     assert.ok(container.querySelector('#start'), `${lang}: start section renders`)
+    assert.equal(container.querySelector('[data-auth-denials]'), null, `${lang}: R114 card is not in #start`)
     assert.ok(container.textContent?.includes(EYEBROWS[lang]), `${lang}: localized eyebrow renders`)
     assert.equal(container.querySelectorAll('[data-start-step]').length, 3, `${lang}: three steps`)
     const oauth = container.querySelector('[data-start-oauth]') as HTMLElement | null
@@ -436,7 +673,128 @@ async function main(): Promise<void> {
     rootEl.unmount()
     container.remove()
   }
-  console.log('site start data tests passed: 3 host cards, 4 blocks match docs, OAuth/CIMD docs map + 8 env rows in 6 languages, copy and keyboard checks')
+
+  // Real render of the R114 card in Control (#security) in all six languages.
+  Object.defineProperty(win, 'matchMedia', {
+    value: (query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    }),
+    configurable: true,
+  })
+  const { Control } = await import('../../src/sections/Control.tsx')
+  for (const lang of LANGS) {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const rootEl = createRoot(container)
+    await act(async () => {
+      rootEl.render(createElement(I18nProvider, { initial: { lang, t: baseCopy[lang] }, children: createElement(Control) }))
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    assert.ok(container.querySelector('#security'), `${lang}: security section renders`)
+    assert.equal(container.querySelector('[data-start-oauth]'), null, `${lang}: R114 card is not in #start`)
+    const card = container.querySelector('[data-auth-denials]') as HTMLElement | null
+    assert.ok(card, `${lang}: R114 card renders`)
+    const cardText = card.textContent ?? ''
+    assert.ok(cardText.includes(APPROVAL_TITLES[lang]), `${lang}: R114 card title is localized`)
+    for (const marker of [
+      'structuredContent',
+      APPROVAL_FACTS.denialMetaKey,
+      APPROVAL_FACTS.approvalIdMetaKey,
+      APPROVAL_FACTS.approvalIdHeader,
+      'AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=0',
+      'AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1',
+      '$AGENT_ENV_HOME/consents/approvals.jsonl',
+      'GET /api/consents/oob',
+      'POST /api/consents/oob/:id/decide',
+      'traces:read',
+      'admin',
+      '428',
+      'fourEyes',
+      'revoked',
+      'CONSENT_PARAMS_MISMATCH',
+      'CONSENT_ALREADY_USED',
+      'CONSENT_REJECTED',
+      'CONSENT_EXPIRED',
+      'APPROVAL_NOT_FOUND',
+      'APPROVAL_PENDING',
+      'IRREVERSIBLE_CONSENT_REQUIRED',
+      'APPROVAL_REQUIRED',
+      'READ_ONLY_MODE',
+      'MCP_SCOPE_ELEVATION_REQUIRED',
+    ]) {
+      assert.ok(cardText.includes(marker), `${lang}: R114 card mentions ${marker}`)
+    }
+    const rows = Array.from(card.querySelectorAll('[data-auth-denial]')) as HTMLElement[]
+    assert.equal(rows.length, AUTHORIZATION_DENIALS.length, `${lang}: R114 card lists all denial codes`)
+    for (const row of AUTHORIZATION_DENIALS) {
+      const el = card.querySelector(`[data-auth-denial="${row.id}"]`) as HTMLElement | null
+      assert.ok(el, `${lang}: denial row ${row.id} renders`)
+      assert.equal(el.querySelector('[data-denial-code]')?.textContent?.trim(), row.code, `${lang}: ${row.id} code`)
+      assert.equal(el.querySelector('[data-denial-reason]')?.textContent?.trim(), row.reason, `${lang}: ${row.id} reason`)
+      for (const flag of ['requestable', 'approvable', 'retryable'] as const) {
+        const badge = el.querySelector(`[data-denial-flag="${flag}"]`) as HTMLElement | null
+        assert.ok(badge, `${lang}: ${row.id} has the ${flag} flag`)
+        assert.equal(badge.getAttribute('data-denial-value'), String(row[flag]), `${lang}: ${row.id} ${flag} value`)
+      }
+      assert.ok((el.querySelector('[data-denial-next]')?.textContent ?? '').trim().length > 12, `${lang}: ${row.id} has a next step`)
+    }
+    const envRows = Array.from(card.querySelectorAll('[data-approval-env]')) as HTMLElement[]
+    assert.equal(envRows.length, APPROVAL_ENV.length, `${lang}: R114 card lists both environment variables`)
+    for (const row of APPROVAL_ENV) {
+      const el = card.querySelector(`[data-approval-env="${row.id}"]`) as HTMLElement | null
+      assert.ok(el, `${lang}: approval env row ${row.id} renders`)
+      assert.equal(el.querySelector('[data-approval-name]')?.textContent?.trim(), row.name, `${lang}: ${row.id} name`)
+      assert.equal(el.querySelector('[data-approval-default]')?.textContent?.trim(), row.default, `${lang}: ${row.id} default`)
+      assert.ok((el.textContent ?? '').trim().length > row.name.length + row.default.length, `${lang}: ${row.id} has a description`)
+    }
+    const cli = card.querySelector('[data-approval-cli]') as HTMLElement | null
+    const api = card.querySelector('[data-approval-api]') as HTMLElement | null
+    const retry = card.querySelector('[data-approval-retry]') as HTMLElement | null
+    assert.ok(cli && api && retry, `${lang}: CLI, API and retry blocks render`)
+    for (const pre of [cli, api, retry]) {
+      assert.equal(pre.tagName, 'PRE', `${lang}: code block is a pre`)
+      assert.equal(pre.getAttribute('tabindex'), '0', `${lang}: code block is keyboard reachable`)
+      assert.equal(pre.getAttribute('role'), 'region', `${lang}: code block is a region`)
+      assert.ok((pre.getAttribute('aria-label') ?? '').trim().length > 0, `${lang}: code block has an accessible label`)
+      assert.ok(pre.className.includes('whitespace-pre-wrap'), `${lang}: code block wraps`)
+      assert.ok(pre.className.includes('break-words'), `${lang}: code block breaks long words`)
+    }
+    assert.ok(cli.className.includes('overflow-x-auto') && api.className.includes('overflow-x-auto'), `${lang}: CLI and API blocks scroll horizontally`)
+    assert.ok(retry.className.includes('overflow-auto'), `${lang}: retry block scrolls inside`)
+    const cliText = cli.textContent ?? ''
+    const apiText = api.textContent ?? ''
+    const retryText = retry.textContent ?? ''
+    for (const marker of [
+      '--consent approve --id oob_... --by operator',
+      '--consent reject --id oob_... --by operator --note "later"',
+      '--consent list --all',
+    ]) {
+      assert.ok(cliText.includes(marker), `${lang}: CLI block mentions ${marker}`)
+    }
+    for (const marker of ['GET /api/consents/oob', 'POST /api/consents/oob/:id/decide', '/api/consents/oob/oob_.../decide', '"decision":"approved"']) {
+      assert.ok(apiText.includes(marker), `${lang}: API block mentions ${marker}`)
+    }
+    for (const marker of ['"method": "tools/call"', '"memory_delete"', '"key": "notes/old"', '"io.github.LukaszZAtos/agent-env/approvalId": "oob_..."']) {
+      assert.ok(retryText.includes(marker), `${lang}: retry block mentions ${marker}`)
+    }
+    assert.ok(!/aenv_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(cardText), `${lang}: R114 card has no secret values`)
+    if (lang === 'pl') {
+      assert.match(cardText, /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/, 'pl: R114 card has Polish text')
+    } else {
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(cardText), `${lang}: R114 card has no Polish text`)
+      assert.ok(!cardText.includes(APPROVAL_TITLES.pl), `${lang}: R114 card has no Polish title`)
+    }
+    rootEl.unmount()
+    container.remove()
+  }
+  console.log('site start data tests passed: 3 host cards, 4 blocks match docs, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card in #security with 16 codes and 2 env rows in 6 languages, copy and keyboard checks')
 }
 
 main().catch((error) => {
