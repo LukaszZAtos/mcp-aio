@@ -1,0 +1,22 @@
+name: Apply R113 bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/r113-files.tar.gz -o /tmp/r113-files.tar.gz
+          echo "e5d22303de7e3ae0be2971014ef3f30e12a9fa02ef2c008800a04c0889f10697  /tmp/r113-files.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/r113-files.tar.gz -C .
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "feat(site): document OAuth DCR and CIMD in start card (R113)"
+          git push origin HEAD:main
