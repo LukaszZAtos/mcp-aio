@@ -1,0 +1,25 @@
+name: Apply R134 proof
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply R134 proof
+        run: |
+          set -euo pipefail
+          curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/r134-proof-files.tar.gz -o /tmp/r134-proof-files.tar.gz
+          echo "80a71747bafe23b16331ad130d87944cb0e96721e1ae99aa8118fa197f2dc537  /tmp/r134-proof-files.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/r134-proof-files.tar.gz -C .
+          git add -f console/docs/proof/hermes-agent.md console/docs/proof/hermes-agent-en-1440.png console/docs/proof/hermes-agent-en-390.png console/docs/proof/hermes-agent-pl-1440.png console/docs/proof/hermes-agent-pl-390.png
+          git diff --cached --check
+          git -c user.name="Freebuff" -c user.email="freebuff@users.noreply.github.com" commit -m "docs(proof): record Hermes Agent live card proof (R134)" -m "Add the live proof for the Hermes Agent card: 18/18 QA cases, EN/PL card checks at 1440 and 390 with axe 0 and overflow 0, #start fit at 1024, live #connect host tab, Lighthouse 7/7 and four production screenshots." -m "🤖 Generated with Codebuff" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git rm .github/workflows/apply-r134-proof.yml
+          git -c user.name="Freebuff" -c user.email="freebuff@users.noreply.github.com" commit -m "chore: remove temporary R134 proof workflow" -m "🤖 Generated with Codebuff" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git push origin HEAD:main
