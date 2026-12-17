@@ -134,7 +134,7 @@ const SYNONYM_CLUSTERS: string[][] = [
   ['secret', 'secrets', 'sekret', 'sekrety', 'sekretu', 'sejf', 'vault', 'credential', 'haslo', 'password', 'encrypted', 'encrypt'],
   ['agent', 'agents', 'agenta', 'agentow', 'agentem', 'team', 'zespol'],
   ['swarm', 'swarms', 'roju', 'rój'],
-  ['artifact', 'artifacts', 'artefakt', 'artefakty', 'artefaktu'],
+  ['artifact', 'artifacts', 'artefakt', 'artefakty', 'artefaktu', 'artefakte', 'artefakten', 'artefact', 'artefacts', 'artefacto', 'artefactos', 'артефакт', 'артефакти', 'артефактів', 'артефакту', 'артефактах'],
   ['snapshot', 'snapshots', 'migawka', 'backup', 'kopia', 'kopie', 'kopii', 'checkpoint', 'checkpointu'],
   ['cache', 'cached', 'caching', 'podreczna', 'podreczny', 'podrecznej', 'podreczne', 'podrecznych'],
   ['skill', 'skills', 'umiejetnosc', 'umiejetnosci'],
@@ -1609,6 +1609,15 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   повідомити: ['report', 'feedback'],
   повідом: ['report', 'feedback'],
   повідомте: ['report', 'feedback'],
+  hol: ['get', 'read', 'fetch'],
+  hole: ['get', 'read', 'fetch'],
+  komplette: ['complete', 'full', 'whole'],
+  kompletten: ['complete', 'full', 'whole'],
+  komplett: ['complete', 'full', 'whole'],
+  antwort: ['response', 'result', 'output'],
+  antworten: ['response', 'result', 'output'],
+  anfrage: ['request', 'http'],
+  anfragen: ['request', 'http'],
   vuelve: ['again', 'retry', 'rerun', 'repeat'],
   vuelvan: ['again', 'retry', 'rerun', 'repeat'],
   ejecutarlas: ['run', 'execute', 'test'],
@@ -1795,6 +1804,8 @@ const PHRASE_ALIASES: Array<[RegExp, string]> = [
   [/\bfehler\b(?=[^]*\b(?:melden|team|agenten?)\b)/g, 'feedback'],
   [/\breportar\b(?=[^]*\b(?:fallo|error|problema|bug)\b)/g, 'feedback'],
   [/\bsignaler\b(?=[^]*\b(?:bug|probleme|erreur)\b)/g, 'feedback'],
+  [/\benvia(?:r|me)?\b(?=[^]*\bopinion(?:es)?\b)/g, 'feedback'],
+  [/\benvoie(?:r|z)?\b(?=[^]*\bretour\b)/g, 'feedback'],
   [/(?<![\p{L}])повідомити(?=[^]*помилк[\p{L}]*)/gu, 'feedback'],
   [/(?<![\p{L}])відгук[\p{L}]*/gu, 'feedback'],
   [/\bgarde\s+en\s+memoire\b/g, 'save memory note'],
@@ -2163,6 +2174,7 @@ function parseQuery(query: string): {
   asksRerun: boolean
   gitPresence: boolean
   asksFeedback: boolean
+  asksFeedbackRead: boolean
   asksCapability: boolean
   recurringSchedule: boolean
   targetsFailedTests: boolean
@@ -2345,6 +2357,14 @@ function parseQuery(query: string): {
   const asksFeedback = terms.some(
     (term) => !term.negated && term.expansions.some((word) => word === 'feedback'),
   )
+  const feedbackSubmitCue =
+    /\b(?:bug|bugs|missing|feature|features|fehlende\w*|brakuj\w*|fallo|fallos|fehler|erreurs?|errors?|помилк[а-яіїєґ]*)\b/.test(rawNormalized) ||
+    /\breport\b[^]*\b(?:agent|team|maintainers?|support)\b/.test(rawNormalized)
+  const asksFeedbackRead =
+    asksFeedback &&
+    (intents.has('read') || intents.has('list') || intents.has('get')) &&
+    !intents.has('send') &&
+    !feedbackSubmitCue
   if (asksFeedback && !primary) {
     intents.add('list')
     primary = 'list'
@@ -2371,6 +2391,7 @@ function parseQuery(query: string): {
     asksRerun,
     gitPresence: asksGitPresence,
     asksFeedback,
+    asksFeedbackRead,
     asksCapability,
     recurringSchedule,
     targetsFailedTests,
@@ -3093,6 +3114,9 @@ export function searchToolCatalog(
     ),
   )
   if (hasWeatherConcept && !hasToolOperation && !hasWeatherTool) return emptyResult(options.query)
+  // R91: on this catalog feedback reports are read only through the console API,
+  // not through submit_feedback; a read/list question about feedback has no tool.
+  if (query.asksFeedbackRead) return emptyResult(options.query)
 
   // R13: rank with the same capability categories and keywords as capability_lookup.
   const capabilityBoost = new Map<string, number>()

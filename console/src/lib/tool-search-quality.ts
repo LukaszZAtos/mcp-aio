@@ -19,7 +19,7 @@ export interface QualitySet {
   afterFix: QualityMetrics
 }
 
-export const TOOL_SEARCH_QUALITY_GENERATED_AT = "2026-12-17T02:41:54.784Z"
+export const TOOL_SEARCH_QUALITY_GENERATED_AT = "2026-12-17T03:16:23.148Z"
 export const TOOL_SEARCH_QUALITY_SOURCE = "docs/proof-agent-ux/control.json + docs/agent-ux.md"
 export const TOOL_SEARCH_QUALITY_SETS: readonly QualitySet[] = [
   {

@@ -1,6 +1,6 @@
 # R8b hard human query report
 
-Generated: 2026-12-17T02:41:57.778Z
+Generated: 2026-12-17T03:16:27.808Z
 
 ## Hard human query set (R8b follow-up, 66 queries)
 

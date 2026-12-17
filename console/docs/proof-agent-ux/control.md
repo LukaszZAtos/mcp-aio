@@ -1,6 +1,6 @@
 # Blind control query report
 
-Generated: 2026-12-17T02:41:54.784Z
+Generated: 2026-12-17T03:16:23.148Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
