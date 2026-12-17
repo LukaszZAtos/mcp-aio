@@ -339,7 +339,8 @@ try {
       (await readFile(`${hermesPath}.bak`, 'utf8')) === hermesOriginal,
     hermesApplyRun.out.slice(0, 300),
   )
-  const hermesDoctor = run(bin, ['doctor', 'http://127.0.0.1:9/mcp', '--host', 'hermes', '--config', hermesPath, '--json'], { cwd: installDir, env: cleanEnv() })
+  const hermesDoctorPort = await freePort()
+  const hermesDoctor = run(bin, ['doctor', `http://127.0.0.1:${hermesDoctorPort}/mcp`, '--host', 'hermes', '--config', hermesPath, '--json'], { cwd: installDir, env: cleanEnv() })
   const hermesDoctorReport = JSON.parse(hermesDoctor.out || '{}')
   check(
     'doctor --host hermes reports the OAuth entry without secrets',

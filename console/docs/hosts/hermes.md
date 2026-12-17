@@ -104,9 +104,10 @@ hermes mcp configure mcp-aio
 ```
 
 `hermes mcp add` is interactive (it asks about authentication and tools), so
-`setup --apply` does not run it; it merges the YAML directly. With `--auth
-header`, Hermes asks for the bearer token and writes it to `~/.hermes/.env` as
-`MCP_<NAME>_API_KEY`. For an OAuth 2.1 server use `--auth oauth` and then
+`setup --apply` does not run it; it merges the YAML directly. With `--auth header`
+(on the CLI, or `auth: token` in the installer), Hermes asks for the bearer token
+and writes it to `~/.hermes/.env` as `MCP_<NAME>_API_KEY`. For an OAuth 2.1
+server use `--auth oauth` and then
 `hermes mcp login <name>`. Other management commands:
 
 ```bash

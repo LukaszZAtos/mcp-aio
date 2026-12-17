@@ -777,7 +777,8 @@ test('setup --host hermes merges YAML with auth oauth, keeps other servers and k
     assert.equal(JSON.parse(again.stdout).action, 'unchanged')
     assert.equal(JSON.parse(again.stdout).wrote, false)
 
-    const doctor = run(['doctor', 'http://127.0.0.1:9/mcp', '--host', 'hermes', '--json'], env, project)
+    const doctorPort = await freePort()
+    const doctor = run(['doctor', `http://127.0.0.1:${doctorPort}/mcp`, '--host', 'hermes', '--json'], env, project)
     assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr)
     const doctorReport = JSON.parse(doctor.stdout)
     const hostLine = doctorReport.lines.find((item) => item.label === 'host')
@@ -844,6 +845,7 @@ test('setup merges remote OAuth JSON entries for Claude Desktop, Zed and Continu
       },
     ]
     const env = cleanEnv(home, { HOME: home, PATH: '/usr/bin:/bin' })
+    const closedPort = await freePort()
     for (const entry of cases) {
       await mkdir(dirname(entry.path), { recursive: true })
       const originalObject = { ...entry.extra, [entry.key]: { other: entry.other } }
@@ -882,7 +884,7 @@ test('setup merges remote OAuth JSON entries for Claude Desktop, Zed and Continu
       assert.equal(again.status, 0, `${entry.host}: ${again.stdout}${again.stderr}`)
       assert.equal(JSON.parse(again.stdout).action, 'unchanged', `${entry.host} apply is idempotent`)
 
-      const doctor = run(['doctor', 'http://127.0.0.1:9/mcp', '--host', entry.host, '--json'], env, project)
+      const doctor = run(['doctor', `http://127.0.0.1:${closedPort}/mcp`, '--host', entry.host, '--json'], env, project)
       assert.equal(doctor.status, 0, `${entry.host}: ${doctor.stdout}${doctor.stderr}`)
       const report = JSON.parse(doctor.stdout)
       const hostLine = report.lines.find((item) => item.label === 'host')
@@ -901,7 +903,7 @@ test('setup merges remote OAuth JSON entries for Claude Desktop, Zed and Continu
     const zedSecret = run(['setup', '--host', 'zed', '--token', 'aenv_deadbeef_0123456789abcdef', '--json'], env, project)
     assert.equal(zedSecret.status, 1)
     assert.ok(!zedSecret.stdout.includes('aenv_deadbeef_0123456789abcdef'))
-    const missing = run(['doctor', 'http://127.0.0.1:9/mcp', '--host', 'hermes', '--json'], cleanEnv(join(root, 'empty-home'), { HOME: join(root, 'empty-home'), PATH: '/usr/bin:/bin' }), project)
+    const missing = run(['doctor', `http://127.0.0.1:${closedPort}/mcp`, '--host', 'hermes', '--json'], cleanEnv(join(root, 'empty-home'), { HOME: join(root, 'empty-home'), PATH: '/usr/bin:/bin' }), project)
     assert.equal(missing.status, 0, missing.stdout + missing.stderr)
     assert.equal(JSON.parse(missing.stdout).lines.find((item) => item.label === 'host')?.status, 'warn', 'missing Hermes entry is a warn, not a fail')
   } finally {

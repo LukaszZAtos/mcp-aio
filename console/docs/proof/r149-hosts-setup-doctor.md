@@ -52,10 +52,11 @@ Date: 2026-12-17 (UTC). Round 15, gap L3
 - R146 rules stay: `--token`, `--oauth-client-secret`, `--header` and similar
   secret arguments are rejected without echoing the value; missing
   `--oauth-client-id` for Copilot `--auth client-credentials` is still an error.
-- Docs: `console/docs/hosts/hermes.md` (OAuth first, setup/doctor, YAML merge,
-  SSH, elicitation), new cards `claude-desktop.md`, `zed.md`, `continue.md`,
-  updated `console/docs/hosts/README.md`, `doctor.md`, `console/README.md`, and
-  `console/CHANGELOG.md` under `0.1.72` (R149 entry).
+- Docs:   `console/docs/hosts/hermes.md` (OAuth first, setup/doctor, YAML merge,
+  SSH, elicitation), new cards `console/docs/hosts/claude-desktop.md`,
+  `console/docs/hosts/zed.md`, `console/docs/hosts/continue.md`, updated
+  `console/docs/hosts/README.md`, `console/docs/doctor.md`,
+  `console/README.md`, and `console/CHANGELOG.md` under `0.1.72` (R149 entry).
 - Tests only in existing files: `doctor-config.test.mjs` (config Hermes
   OAuth/token, Hermes YAML dry-run/apply/merge/backup/doctor/token switch,
   JSON Claude Desktop/Zed/Continue merge/doctor, detection + 13 candidates) and
