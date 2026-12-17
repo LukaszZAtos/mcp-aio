@@ -1,0 +1,484 @@
+{
+  "version": 1,
+  "role": "probe",
+  "source": "scripts/agent-ux-r88-probes.json",
+  "sha256": "5bfd8c0ddf4d70745979f4668381fed196c9aea585e4469b93af65ffe2cb2381",
+  "note": "R88 collision probes outside control1-control12: 24 frozen probes across EN, PL, DE, ES, FR and UK (4 per language) on intent collisions between new surfaces and older tasks: test in sandbox vs whole-suite rerun after failure; feedback question vs add note / show logs; capability, skills or server-card question vs run a tool request; time/time-zone vs recurring reminder; git working-tree presence vs diff. Written with a new method, not in controlSets, not used to tune control1-control12 and not gating CI. Frozen with SHA-256 before the first probe run.",
+  "firstRun": {
+    "total": 24,
+    "top1": 0.8333,
+    "top3": 0.9167,
+    "mrr": 0.8681,
+    "noToolTotal": 0,
+    "noToolCorrect": 0,
+    "avgSearchTokens": 236,
+    "maxSearchTokens": 316,
+    "misses": [
+      {
+        "id": "r88-11",
+        "lang": "de",
+        "kind": "logs",
+        "query": "zeig mir die logs vom prozess",
+        "rank": 2,
+        "predicted": [
+          "process_list",
+          "process_logs",
+          "process_stop"
+        ],
+        "expected": [
+          "process_logs"
+        ]
+      },
+      {
+        "id": "r88-13",
+        "lang": "es",
+        "kind": "logs",
+        "query": "muestra los logs de la aplicación",
+        "rank": 3,
+        "predicted": [
+          "interaction_log_query",
+          "git_log",
+          "app_logs"
+        ],
+        "expected": [
+          "app_logs"
+        ]
+      },
+      {
+        "id": "r88-21",
+        "lang": "uk",
+        "kind": "logs",
+        "query": "покажи логи процесу",
+        "rank": null,
+        "predicted": [],
+        "expected": [
+          "process_logs"
+        ]
+      },
+      {
+        "id": "r88-22",
+        "lang": "uk",
+        "kind": "capability_question",
+        "query": "що вміє цей MCP-сервер?",
+        "rank": null,
+        "predicted": [
+          "mcp_bridge_list",
+          "mcp_apps_diff",
+          "mcp_apps_budget"
+        ],
+        "expected": [
+          "capability_lookup"
+        ]
+      }
+    ],
+    "byKind": {
+      "test_sandbox": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_question": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "tool_request": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "time_question": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "note_add": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "reminder_recurring": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "git_presence": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "logs": {
+        "total": 3,
+        "top1": 0,
+        "top3": 0.6667,
+        "mrr": 0.2778
+      },
+      "test_rerun_failure": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "capability_question": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "git_diff": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "skills_question": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "pl": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "de": {
+        "total": 4,
+        "top1": 0.75,
+        "top3": 1,
+        "mrr": 0.875
+      },
+      "es": {
+        "total": 4,
+        "top1": 0.75,
+        "top3": 1,
+        "mrr": 0.8333
+      },
+      "fr": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "uk": {
+        "total": 4,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      }
+    },
+    "byTag": {
+      "probe": {
+        "total": 24,
+        "top1": 0.8333,
+        "top3": 0.9167,
+        "mrr": 0.8681
+      },
+      "r88": {
+        "total": 24,
+        "top1": 0.8333,
+        "top3": 0.9167,
+        "mrr": 0.8681
+      },
+      "test_sandbox": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_question": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "tool_request": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "time_question": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "note_add": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "reminder_recurring": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "git_presence": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "logs": {
+        "total": 3,
+        "top1": 0,
+        "top3": 0.6667,
+        "mrr": 0.2778
+      },
+      "test_rerun_failure": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "capability_question": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "git_diff": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "skills_question": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "tricky": []
+  },
+  "metrics": {
+    "total": 24,
+    "top1": 1,
+    "top3": 1,
+    "mrr": 1,
+    "noToolTotal": 0,
+    "noToolCorrect": 0,
+    "avgSearchTokens": 242,
+    "maxSearchTokens": 316,
+    "misses": [],
+    "byKind": {
+      "test_sandbox": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_question": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "tool_request": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "time_question": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "note_add": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "reminder_recurring": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "git_presence": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "logs": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "test_rerun_failure": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "capability_question": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "git_diff": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "skills_question": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "pl": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "de": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "es": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "fr": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "uk": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byTag": {
+      "probe": {
+        "total": 24,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "r88": {
+        "total": 24,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "test_sandbox": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_question": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "tool_request": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "time_question": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "note_add": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "reminder_recurring": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "git_presence": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "logs": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "test_rerun_failure": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "capability_question": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "git_diff": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "skills_question": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "tricky": []
+  }
+}

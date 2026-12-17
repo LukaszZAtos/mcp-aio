@@ -1,12 +1,12 @@
 # Blind control query report
 
-Generated: 2026-12-17T01:59:21.898Z
+Generated: 2026-12-17T02:41:54.784Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
 Roles and warnings: Tuning sets gate CI. Measurement sets were written before their first run, are never used for tuning and never block CI. A set that passes with any metric margin below 0.03 is marked "na granicy" and appears as a warning, not a failure.
 
-Disclosure: Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run. control11 was frozen before its first run in R77; in R80 its six first-run error classes were fixed with general ranking changes and control11 was rerun unchanged as an after-fix measurement (the first-run result stays recorded in docs/agent-ux.md, control11.* and the quality table).
+Disclosure: Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run. control11 was frozen before its first run in R77; in R80 its six first-run error classes were fixed with general ranking changes and control11 was rerun unchanged as an after-fix measurement (the first-run result stays recorded in docs/agent-ux.md, control11.* and the quality table). control12 was frozen before its first run in R84; its 30 first-run error classes were fixed with general changes in a separate after-fix round and control12 was rerun unchanged as an after-fix measurement (the first-run result stays recorded in docs/agent-ux.md, control12.* and the quality table).
 
 ## Summary (margins are actual minus threshold)
 
@@ -57,7 +57,7 @@ Control gate:
 | Top-3 | 0.988 |
 | MRR | 0.967 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 211 |
+| Avg search tokens | 210 |
 | Max search tokens | 346 |
 
 By kind:
@@ -974,7 +974,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 202 |
+| Avg search tokens | 205 |
 | Max search tokens | 273 |
 
 By kind:

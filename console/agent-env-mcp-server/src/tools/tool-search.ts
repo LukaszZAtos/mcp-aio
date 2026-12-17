@@ -102,14 +102,14 @@ const SYNONYM_CLUSTERS: string[][] = [
   ['history', 'historia', 'historie', 'historii', 'log', 'logi', 'recent', 'last', 'ostatni', 'ostatnie', 'ostatniego', 'ostatnich', 'ostatnim', 'latest'],
   ['handover', 'handovers', 'przekazanie', 'przekazania', 'przekazaniu', 'przekazac'],
   ['version', 'versions', 'wersja', 'wersje', 'wersji', 'wersjonowanie'],
-  ['log', 'logs', 'logi', 'logow', 'logu'],
+  ['log', 'logs', 'logi', 'logow', 'logu', 'логи', 'логів', 'логі', 'лог'],
   ['status', 'state', 'stan', 'check', 'sprawdz', 'sprawdzic'],
   ['test', 'tests', 'testy', 'testow', 'testu', 'testowanie', 'suite'],
   ['run', 'runs', 'running', 'execute', 'exec', 'start', 'trigger', 'uruchom', 'uruchomic', 'wykonaj', 'wykonac', 'play', 'zagraj', 'graj', 'wdroz', 'wdrozyc'],
   ['fail', 'failed', 'failures', 'failure', 'nieudane', 'nieudany', 'nieudanych', 'blad', 'bledy', 'errors'],
   ['sandbox', 'sandboxie', 'sandboxa', 'sandboxem', 'piaskownica', 'piaskownicy'],
   ['deploy', 'deployment', 'deploymentu', 'deployments', 'wdrozenie', 'wdrozenia', 'wdrozeniu', 'release', 'publish', 'produkcja', 'produkcje', 'production', 'prod'],
-  ['app', 'applications', 'application', 'aplikacja', 'aplikacje', 'aplikacji', 'aplikacje'],
+  ['app', 'applications', 'application', 'aplikacja', 'aplikacje', 'aplikacji', 'aplicacion', 'aplicaciones', 'anwendung', 'anwendungen', 'застосунок', 'застосунки', 'застосунку'],
   ['pr', 'pull', 'request', 'requesta', 'requests', 'pullrequest'],
   ['trace', 'traces', 'slad', 'sladu', 'wywolanie', 'wywolania', 'wywolan', 'call', 'calls', 'invoke'],
   ['cost', 'costs', 'koszt', 'koszty', 'kosztow', 'kosztu', 'expense', 'spend', 'usd', 'billing'],
@@ -781,6 +781,10 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   впала: ['fail', 'failed', 'failure'],
   впасти: ['fail', 'failed', 'failure'],
   перевір: ['check', 'verify', 'inspect', 'read'],
+  процес: ['process'],
+  процесу: ['process'],
+  процеси: ['process'],
+  процесів: ['process'],
   // English procedure synonyms
   procedure: ['workflow', 'process', 'pipeline', 'procedure'],
   procedures: ['workflow', 'process', 'pipeline', 'procedure'],
@@ -1799,7 +1803,8 @@ const PHRASE_ALIASES: Array<[RegExp, string]> = [
   [/\bwelche (?:aufgaben|fahigkeiten|funktionen) kann (?:dieser )?(?:mcp )?server(?: ubernehmen)?\b/g, 'capability lookup'],
   [/\bque puede hacer (?:este )?(?:servidor mcp|servidor)\b/g, 'capability lookup'],
   [/\bque peut faire (?:ce )?(?:serveur mcp|serveur)\b/g, 'capability lookup'],
-  [/(?<![\p{L}])які можливості (?:це[ий] )?(?:mcp )?сервер[\p{L}]*/gu, 'capability lookup'],
+  [/(?<![\p{L}])які (?:можливості|функції) (?:це[ий] )?(?:mcp[\s-]+)?сервер[\p{L}]*/gu, 'capability lookup'],
+  [/(?<![\p{L}])що (?:вміє|може робити) (?:це[ий] )?(?:mcp[\s-]+)?сервер[\p{L}]*/gu, 'capability lookup'],
   [/\b(?:every|each|evry)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekday|week|day|morning|evening)\b/g, 'cron job'],
   [/\b(?:w\s+)?kazd\w*\s+(?:poniedzial\w*|wtorek|srod\w*|czwart\w*|piatek|sobot\w*|niedziel\w*|tydzien|dzien|rano)\b/g, 'cron job'],
   [/\b(?:jeden|jede|jedes|alle)\s+(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|woche|tag|morgen)\b/g, 'cron job'],
@@ -2684,7 +2689,7 @@ const CAPABILITY_QUESTION_PATTERNS = [
   /\bwelche (?:aufgaben|fahigkeiten|funktionen) kann (?:dieser )?(?:mcp )?server\b/,
   /\bque puede hacer (?:este )?(?:servidor mcp|servidor)\b/,
   /\bque peut faire (?:ce )?(?:serveur mcp|serveur)\b/,
-  /(?:^| )які можливості (?:це[ий] )?(?:mcp )?сервер/,
+  /(?:^| )(?:які (?:можливості|функції)|що (?:вміє|може робити)) (?:це[ий] )?(?:mcp[ -])?сервер/,
 ]
 // i18n-data-end
 // i18n-data-end
@@ -3111,6 +3116,11 @@ export function searchToolCatalog(
       expandedWords.add(expansion.stemmed)
     }
   }
+  const asksLogs = preparedTerms.some(
+    (term) =>
+      !term.negated &&
+      ['log', 'logs', 'logi', 'logow', 'logu', 'логи', 'логів', 'логі', 'лог'].includes(term.raw),
+  )
   const preparedQuery: PreparedQuery = {
     normalized: query.normalized,
     primaryIntent: query.primaryIntent,
@@ -3150,6 +3160,12 @@ export function searchToolCatalog(
       if (query.asksFeedback && (tool.groupTokens.has('feedback') || tool.nameTokens.has('feedback'))) {
         score *= 2.5
         trace?.events.push({ kind: 'feedback_boost', op: 'multiply', value: 2.5 })
+      }
+      // R88: an explicit log noun prefers tools whose name carries log/logs,
+      // not a same-prefix list tool (process_list vs process_logs).
+      if (asksLogs && (tool.nameTokens.has('log') || tool.nameTokens.has('logs'))) {
+        score *= 1.5
+        trace?.events.push({ kind: 'log_tool_boost', op: 'multiply', value: 1.5 })
       }
       if (query.recurringSchedule && tool.groupTokens.has('memory')) {
         score *= 0.35

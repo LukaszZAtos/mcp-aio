@@ -197,7 +197,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
       'server capabilities', 'what can this server do', 'serwer', 'serwera', 'potrafi', 'mo\u017cliwo\u015bci', 'mo\u017cliwosci',
       'serveur', 'serveur mcp', 'que peut faire', 'servidor', 'servidor mcp', 'que puede hacer',
       'fahigkeiten', 'aufgaben', 'welche aufgaben', 'was kann der server', 'capacites', 'capacidades',
-      'potrafisz', 'umiesz', 'narz\u0119dzia', 'narzedzia', 'wyb\u00f3r narz\u0119dzia',
+      'potrafisz', 'umiesz', 'narz\u0119dzia', 'narzedzia', 'wyb\u00f3r narz\u0119dzia', 'вміє', 'можливості', 'може робити', 'сервер',
     ],
     tools: unique(
       ['capability_lookup', 'tool_search', 'env_overview', 'env_check'],
