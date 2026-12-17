@@ -5,6 +5,52 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Gallery tile for the event deliveries view (R118)
+
+Added the `?view=deliveries` tile ("Dostarczenia zdarzeń" / "Event deliveries")
+to the **New views** group of the `#console` gallery, with real console captures
+in the default phosphor theme in all six languages (EN, PL, DE, ES, FR, UK):
+180 captures and 360 WebP files at 640 and 1280 px (6 new views per language,
+12 new deliveries images). The tile title, description and localized alt text
+describe the R109 view and its API: `GET /api/events/deliveries`, summary
+attempts/delivered/failed and the `byResult` breakdown for the filtered set
+before `limit`, outcome and subscription filters, limit and cursor pagination,
+a list without event content, URLs, headers or secrets, manual replay with a
+confirmation dialog that creates a new `msg_replay_…` webhook-id and logs
+`replay: true`, and the disabled state with
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0`. The copy also references the R97/R100 log,
+`POST /api/events/replay` and `notifications/events/list_changed` evidence in
+`console/docs/deliveries.md` and `console/docs/events.md`. Captures seed
+the `webhooks.json` and `webhook-deliveries.json` files under `events/` in the
+temporary `AGENT_ENV_HOME` through a real admin token, open the real
+`?view=deliveries`
+route and check the rendered summary (4 attempts, 2 delivered, 2 failed), the
+three `byResult` rows (`delivered` 2, `http_error` 1, `timeout` 1), four table
+rows, the replay row `msg_replay_wsub_second_4_15348529` with the replay badge,
+and that no URL, secret, header or content marker reaches the DOM. The
+deliveries image uses the same WebP 640/1280 `srcset`, `loading="lazy"`,
+`decoding="async"`, 2880×1800 `width`/`height` without CLS and per-language alt
+text as the other tiles.
+
+The budgets were not raised and no further image optimisation was needed:
+final lazy sets (60 files per language) are PL 1609.0/1800 kB, EN 1542.3, DE
+1633.6, ES 1684.5, FR 1649.4, UK 1629.1 (WebP quality stays 32); main JS stays
+99.8/100 kB gzip and the EN page 111.9/120 kB. Initial gallery start payloads
+are 79.3–82.8 kB of 150 kB and theme switches 76.4–78.4 kB of 250 kB.
+
+`console/tests/site-gallery-data.test.ts` now checks 144 theme shots + 36 new
+views (360 WebP files, checksums and sizes), the deliveries copy and alt text
+against the R109 docs and source (`deliveries.md`, `events.md`,
+`src/lib/deliveries.ts`, `DeliveriesView.tsx`, `event-deliveries.ts`,
+`webhooks.ts`, `server.ts`), all six localized copies with no Polish fallback
+or Polish diacritics outside PL, and renders the real `ConsoleGallery` in six
+languages (JSDOM) to check the six lazy tiles and the deliveries title,
+description, `srcset`, alt and 2880×1800 dimensions. `scripts/check-images.mjs`,
+`scripts/check-budget.mjs`, `scripts/capture-console-gallery.mjs` and README
+were updated for six new views / 60 lazy files. Version stays 0.1.72; no new
+test file (still 88 suites), no tools, ranking, dependency or gate thresholds
+changed; `i18n:gate`, `verify:docs`, `check:facts`, `security:scan`, tests,
+Lighthouse and browser QA are in the R118 report.
 ### Structured authorization denials and out-of-band approvals (R114)
 
 Every authorization refusal now keeps its legacy code and text and adds one

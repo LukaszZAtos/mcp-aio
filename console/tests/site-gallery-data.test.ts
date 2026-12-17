@@ -1,13 +1,14 @@
 /**
  * Root site console gallery data suite: the canonical manifest and the six
  * lazy language slices must agree, every shot file must match its checksum
- * and size, the five new views (quality, learning, search, feedback and
- * discovery) must exist for all six languages in the default phosphor theme,
- * and the gallery copy must carry localized group labels and descriptions with
- * no fallback to Polish or English. The discovery tile copy is checked against
- * the R101 discovery evidence in the repository, and the real ConsoleGallery
- * component is rendered in all six languages to verify the lazy image markup,
- * localized title, description and alt text, srcset and dimensions.
+ * and size, the six new views (quality, learning, search, feedback, discovery
+ * and deliveries) must exist for all six languages in the default phosphor
+ * theme, and the gallery copy must carry localized group labels and
+ * descriptions with no fallback to Polish or English. The discovery and
+ * deliveries tile copy is checked against the R101 and R109 evidence in the
+ * repository, and the real ConsoleGallery component is rendered in all six
+ * languages to verify the lazy image markup, localized title, description and
+ * alt text, srcset and dimensions.
  *
  * Run from console/:
  *   npx tsx tests/site-gallery-data.test.ts
@@ -43,7 +44,7 @@ type Lang = 'pl' | 'en' | 'de' | 'es' | 'fr' | 'uk'
 const LANGS: Lang[] = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'discovery']
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'discovery', 'deliveries']
 const NEW_VIEW_THEME = 'phosphor'
 const SERVER_INFO = 'io.github.LukaszZAtos/agent-env'
 const CATALOG_SPEC_VERSION = '0.9'
@@ -148,12 +149,79 @@ async function main(): Promise<void> {
   const serverSource = await readFile(join(root, 'console', 'server.ts'), 'utf8')
   assert.ok(serverSource.includes("app.get('/api/discovery'"), 'GET /api/discovery route evidence')
 
+  // Deliveries tile copy must agree with the R109 evidence in the repository.
+  const deliveriesDoc = await readFile(join(root, 'console', 'docs', 'deliveries.md'), 'utf8')
+  const eventsDoc = await readFile(join(root, 'console', 'docs', 'events.md'), 'utf8')
+  for (const marker of [
+    'GET /api/events/deliveries',
+    'POST /api/events/replay',
+    'before `limit`',
+    'byResult',
+    'outcome',
+    'subscriptionId',
+    'cursor',
+    'content',
+    'URLs',
+    'secrets',
+    'headers',
+    'dialog',
+    'msg_replay_…',
+    'replay: true',
+    'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0',
+  ]) {
+    assert.ok(deliveriesDoc.includes(marker), `deliveries.md documents ${marker}`)
+  }
+  for (const marker of [
+    'events/deliveries',
+    'events/replay',
+    'notifications/events/list_changed',
+    'byResult',
+    'msg_replay_',
+    'replay: true',
+  ]) {
+    assert.ok(eventsDoc.includes(marker), `events.md documents ${marker}`)
+  }
+  const deliveriesLib = await readFile(join(root, 'console', 'src', 'lib', 'deliveries.ts'), 'utf8')
+  assert.ok(deliveriesLib.includes("DELIVERIES_PATH = '/api/events/deliveries'"), 'deliveries list path evidence')
+  assert.ok(deliveriesLib.includes("DELIVERIES_REPLAY_PATH = '/api/events/replay'"), 'deliveries replay path evidence')
+  assert.ok(
+    deliveriesLib.includes("DELIVERIES_SUBSCRIPTIONS_PATH = '/api/events/subscriptions'"),
+    'deliveries subscriptions path evidence',
+  )
+  const deliveriesView = await readFile(join(root, 'console', 'src', 'views', 'DeliveriesView.tsx'), 'utf8')
+  for (const marker of [
+    'deliveries.summary.byResult',
+    'deliveries.filters.outcome',
+    'deliveries.filters.subscription',
+    'deliveries.filters.limit',
+    'deliveries.replay.title',
+    'deliveries.replay.button',
+    'deliveries.row.replayBadge',
+    'deliveries.disabled.title',
+    'deliveries.note',
+    'role="dialog"',
+    'msg_replay_',
+  ]) {
+    assert.ok(deliveriesView.includes(marker), `DeliveriesView has ${marker}`)
+  }
+  const deliveriesServer = await readFile(join(root, 'console', 'src', 'server', 'event-deliveries.ts'), 'utf8')
+  assert.ok(deliveriesServer.includes('sanitizeDelivery'), 'deliveries server sanitizes rows')
+  const webhooksStore = await readFile(
+    join(root, 'console', 'agent-env-mcp-server', 'src', 'store', 'webhooks.ts'),
+    'utf8',
+  )
+  assert.ok(webhooksStore.includes('msg_replay_'), 'webhook store creates msg_replay_ ids')
+  assert.ok(serverSource.includes("app.get('/api/events/deliveries'"), 'GET /api/events/deliveries route evidence')
+  assert.ok(serverSource.includes("app.post('/api/events/replay'"), 'POST /api/events/replay route evidence')
+
   const consoleLocales: Record<string, Record<string, string>> = {}
   for (const lang of LANGS) {
     const locale = await readFile(join(root, 'console', 'src', 'lib', 'locales', `${lang}.ts`), 'utf8')
     consoleLocales[lang] = {
       navDiscovery: localeValue(locale, 'nav.discovery'),
       title: localeValue(locale, 'discovery.title'),
+      navDeliveries: localeValue(locale, 'nav.deliveries'),
+      deliveriesTitle: localeValue(locale, 'deliveries.title'),
       skills: localeValue(locale, EXTENSION_KEYS[0]!),
       tasks: localeValue(locale, EXTENSION_KEYS[1]!),
       events: localeValue(locale, EXTENSION_KEYS[2]!),
@@ -222,11 +290,25 @@ async function main(): Promise<void> {
     }
   }
 
+  for (const shot of manifest.newViews.filter((item) => item.route === 'deliveries')) {
+    const locale = consoleLocales[shot.lang]!
+    assert.equal(shot.theme, NEW_VIEW_THEME)
+    assert.equal(shot.heading, locale.deliveriesTitle, `${shot.id}: heading matches the console deliveries title`)
+    for (const marker of ['GET /api/events/deliveries', 'byResult', 'msg_replay_', 'replay: true', 'webhook-id', 'URL']) {
+      assert.ok(shot.alt.includes(marker), `${shot.id}: alt names ${marker}`)
+    }
+    assert.match(shot.alt, /limit|limite|límite|ліміт/i, `${shot.id}: alt names the limit`)
+    assert.match(shot.alt, /cursor|kursor|curseur|курсор/i, `${shot.id}: alt names cursor pagination`)
+    assert.match(shot.alt, /content|treść|treści|inhalt|contenido|contenu|вміст/i, `${shot.id}: alt names content`)
+    assert.match(shot.alt, /headers|nagłówk|header|cabeceras|en-têtes|заголовк/i, `${shot.id}: alt names headers`)
+    assert.match(shot.alt, /secrets|sekret|geheimnis|secretos|секрет/i, `${shot.id}: alt names secrets`)
+  }
+
   for (const lang of LANGS) {
     const shots = manifest.shots.filter((shot) => shot.lang === lang)
     const newViews = manifest.newViews.filter((shot) => shot.lang === lang)
     assert.equal(shots.length, 24, `${lang} has 24 theme shots`)
-    assert.equal(newViews.length, 5, `${lang} has 5 new views`)
+    assert.equal(newViews.length, 6, `${lang} has 6 new views`)
     for (const theme of THEMES) {
       for (const route of ROUTES) {
         assert.ok(
@@ -283,11 +365,13 @@ async function main(): Promise<void> {
       search: routeBlock.match(/search: '([^']+)'/)?.[1] ?? '',
       feedback: routeBlock.match(/feedback: '([^']+)'/)?.[1] ?? '',
       discovery: routeBlock.match(/discovery: '([^']+)'/)?.[1] ?? '',
+      deliveries: routeBlock.match(/deliveries: '([^']+)'/)?.[1] ?? '',
       qualityDescription: descriptionBlock.match(/quality: '([^']+)'/)?.[1] ?? '',
       learningDescription: descriptionBlock.match(/learning: '([^']+)'/)?.[1] ?? '',
       searchDescription: descriptionBlock.match(/search: '([^']+)'/)?.[1] ?? '',
       feedbackDescription: descriptionBlock.match(/feedback: '([^']+)'/)?.[1] ?? '',
       discoveryDescription: descriptionBlock.match(/discovery: '([^']+)'/)?.[1] ?? '',
+      deliveriesDescription: descriptionBlock.match(/deliveries: '([^']+)'/)?.[1] ?? '',
     }
     for (const [key, value] of Object.entries(copyValues[code]!)) {
       assert.ok(value.trim(), `${code} copy has non-empty ${key}`)
@@ -296,6 +380,11 @@ async function main(): Promise<void> {
       copyValues[code]!.discovery,
       consoleLocales[code]!.navDiscovery,
       `${code} discovery route name matches the console navigation`,
+    )
+    assert.equal(
+      copyValues[code]!.deliveries,
+      consoleLocales[code]!.navDeliveries,
+      `${code} deliveries route name matches the console navigation`,
     )
     assert.ok(
       copyValues[code]!.qualityDescription!.includes('control12'),
@@ -329,11 +418,34 @@ async function main(): Promise<void> {
         `${code} discovery tile description names extension ${label}`,
       )
     }
+    for (const marker of [
+      'GET /api/events/deliveries',
+      'byResult',
+      'msg_replay_',
+      'replay: true',
+      'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0',
+      'URL',
+    ]) {
+      assert.ok(
+        copyValues[code]!.deliveriesDescription!.includes(marker),
+        `${code} deliveries tile description names ${marker}`,
+      )
+    }
+    assert.match(copyValues[code]!.deliveriesDescription!, /outcome|wynik|ergebnis|resultado|résultat|результат/i, `${code} deliveries tile description names the outcome filter`)
+    assert.match(copyValues[code]!.deliveriesDescription!, /subscription|subskrypcj|abonnement|suscripción|підписк/i, `${code} deliveries tile description names the subscription filter`)
+    assert.match(copyValues[code]!.deliveriesDescription!, /limit|limite|límite|ліміт/i, `${code} deliveries tile description names the limit`)
+    assert.match(copyValues[code]!.deliveriesDescription!, /cursor|kursor|curseur|курсор/i, `${code} deliveries tile description names cursor pagination`)
+    assert.match(copyValues[code]!.deliveriesDescription!, /content|treść|treści|inhalt|contenido|contenu|вміст/i, `${code} deliveries tile description names content`)
+    assert.match(copyValues[code]!.deliveriesDescription!, /headers|nagłówk|header|cabeceras|en-têtes|заголовк/i, `${code} deliveries tile description names headers`)
+    assert.match(copyValues[code]!.deliveriesDescription!, /secrets|sekret|geheimnis|secretos|секрет/i, `${code} deliveries tile description names secrets`)
+    assert.match(copyValues[code]!.deliveriesDescription!, /dialog|diálog|діалог/i, `${code} deliveries tile description names the confirmation dialog`)
+    assert.match(copyValues[code]!.deliveriesDescription!, /replay|wiederhol|odtwórz|repetición|rejeu|повтор/i, `${code} deliveries tile description names manual replay`)
+    assert.match(copyValues[code]!.deliveriesDescription!, /disabled|deaktiviert|wyłącz|desactivad|désactiv|вимкн/i, `${code} deliveries tile description names the disabled state`)
     assert.ok(copyValues[code]!.countLabel!.includes('24'), `${code} countLabel has 24 theme shots`)
-    assert.ok(copyValues[code]!.countLabel!.includes('5'), `${code} countLabel has 5 new views`)
+    assert.ok(copyValues[code]!.countLabel!.includes('6'), `${code} countLabel has 6 new views`)
     assert.ok(
-      !/\b(?:2|4)\s+(?:nowe|new|neue|nuevas|nouvelles|нові|нових)/u.test(copyValues[code]!.countLabel!),
-      `${code} countLabel does not still say 2 or 4 new views`,
+      !/\b(?:2|4|5)\s+(?:nowe|new|neue|nuevas|nouvelles|нові|нових)/u.test(copyValues[code]!.countLabel!),
+      `${code} countLabel does not still say 2, 4 or 5 new views`,
     )
   }
   for (const code of LANGS.filter((lang) => lang !== 'pl')) {
@@ -344,16 +456,24 @@ async function main(): Promise<void> {
       'search',
       'feedback',
       'discovery',
+      'deliveries',
       'qualityDescription',
       'learningDescription',
       'searchDescription',
       'feedbackDescription',
       'discoveryDescription',
+      'deliveriesDescription',
     ]) {
       assert.notEqual(
         copyValues[code]![key],
         copyValues.pl![key],
         `${code} ${key} is not a Polish fallback`,
+      )
+    }
+    for (const key of ['deliveries', 'deliveriesDescription']) {
+      assert.ok(
+        !/[ąćęłńśźż]/i.test(copyValues[code]![key]!),
+        `${code} ${key} contains no Polish diacritics`,
       )
     }
   }
@@ -453,7 +573,7 @@ async function main(): Promise<void> {
       })
     }
     const tiles = Array.from(container.querySelectorAll('[data-gallery-new-views] figure[data-new-view]'))
-    assert.equal(tiles.length, NEW_VIEW_ROUTES.length, `${lang}: five new view tiles render`)
+    assert.equal(tiles.length, NEW_VIEW_ROUTES.length, `${lang}: six new view tiles render`)
     const discoveryTile = container.querySelector('[data-new-view="discovery"]') as HTMLElement | null
     assert.ok(discoveryTile, `${lang}: discovery tile renders`)
     const discoveryShot = manifest.newViews.find((shot) => shot.lang === lang && shot.route === 'discovery')
@@ -479,6 +599,33 @@ async function main(): Promise<void> {
     assert.ok(tileText.includes(copyValues[lang]!.discovery!), `${lang}: discovery title renders`)
     assert.ok(tileText.includes(copyValues[lang]!.discoveryDescription!), `${lang}: discovery description renders`)
     assert.ok(tileText.includes(SERVER_INFO), `${lang}: rendered description names serverInfo`)
+    const deliveriesTile = container.querySelector('[data-new-view="deliveries"]') as HTMLElement | null
+    assert.ok(deliveriesTile, `${lang}: deliveries tile renders`)
+    const deliveriesShot = manifest.newViews.find((shot) => shot.lang === lang && shot.route === 'deliveries')
+    assert.ok(deliveriesShot, `${lang}: deliveries shot exists in the manifest`)
+    assert.equal(deliveriesTile!.getAttribute('data-shot'), deliveriesShot!.id)
+    assert.equal(deliveriesTile!.getAttribute('data-theme'), NEW_VIEW_THEME)
+    assert.equal(deliveriesTile!.getAttribute('data-version'), manifest.version)
+    assert.equal(deliveriesTile!.getAttribute('data-capture-lang'), lang)
+    const deliveriesImage = deliveriesTile!.querySelector('img') as HTMLImageElement | null
+    assert.ok(deliveriesImage, `${lang}: deliveries tile has an image`)
+    assert.equal(deliveriesImage!.getAttribute('loading'), 'lazy', `${lang}: deliveries image is lazy`)
+    assert.equal(deliveriesImage!.getAttribute('width'), '2880', `${lang}: deliveries image width prevents CLS`)
+    assert.equal(deliveriesImage!.getAttribute('height'), '1800', `${lang}: deliveries image height prevents CLS`)
+    assert.equal(deliveriesImage!.getAttribute('alt'), deliveriesShot!.alt, `${lang}: deliveries alt matches evidence copy`)
+    assert.equal(deliveriesImage!.getAttribute('src'), deliveriesShot!.files['1280'], `${lang}: deliveries 1280px source`)
+    assert.equal(
+      deliveriesImage!.getAttribute('srcset'),
+      `${deliveriesShot!.files['640']} 640w, ${deliveriesShot!.files['1280']} 1280w`,
+      `${lang}: deliveries srcset has both WebP widths`,
+    )
+    assert.equal(deliveriesImage!.getAttribute('decoding'), 'async')
+    const deliveriesText = deliveriesTile!.textContent ?? ''
+    assert.ok(deliveriesText.includes(copyValues[lang]!.deliveries!), `${lang}: deliveries title renders`)
+    assert.ok(deliveriesText.includes(copyValues[lang]!.deliveriesDescription!), `${lang}: deliveries description renders`)
+    for (const marker of ['GET /api/events/deliveries', 'byResult', 'msg_replay_', 'replay: true', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0']) {
+      assert.ok(deliveriesText.includes(marker), `${lang}: rendered deliveries description names ${marker}`)
+    }
     if (lang !== 'pl') {
       const visible = `${container.textContent ?? ''} ${Array.from(container.querySelectorAll('img'))
         .map((item) => item.getAttribute('alt') ?? '')
@@ -490,7 +637,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    'site gallery data tests passed: 144 theme shots + 30 new views (6 languages), 348 WebP files, six localized copies, discovery evidence and rendered lazy tiles',
+    'site gallery data tests passed: 144 theme shots + 36 new views (6 languages), 360 WebP files, six localized copies, discovery and deliveries evidence and rendered lazy tiles',
   )
 }
 

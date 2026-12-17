@@ -535,7 +535,7 @@ export const lazyEn = {
     gallery: {
       themesGroup: 'Choose a console theme',
       routesGroup: 'Choose a console route',
-      countLabel: '8 themes × 3 routes = 24 captures, plus 5 new views from the local console',
+      countLabel: '8 themes × 3 routes = 24 captures, plus 6 new views from the local console',
       newViewsGroup: 'New views',
       meta: {
         theme: 'Theme',
@@ -562,6 +562,7 @@ export const lazyEn = {
         search: 'Search probe',
         feedback: 'Agent feedback',
         discovery: 'Server card & catalog',
+        deliveries: 'Event deliveries',
       },
       newViewDescriptions: {
         quality: 'First runs on frozen sets through control12, its blind baseline vs after-fix panel, the tuning sets and the combined row in one view.',
@@ -569,6 +570,7 @@ export const lazyEn = {
         search: 'A plain-language query, scored hits and the reasons behind each result from the local console.',
         feedback: 'Agent feedback from the real GET /api/feedback: type, tool and time-range filters, an active filter and counters that match the list.',
         discovery: 'The Server card & catalog view from the real GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, card version 0.1.72, catalog specVersion 0.9, remotes, Skills, Tasks and Events extensions, feedback endpoint media type application/json, ETag/304/406 probes and raw JSON with copy.',
+        deliveries: 'Event deliveries from the real GET /api/events/deliveries: attempts, delivered and failed summary with the byResult breakdown for the filtered set before the limit, outcome and subscription filters, limit and cursor pagination, a list without content, URLs, headers or secrets, manual replay with a confirmation dialog that creates a new msg_replay_… webhook-id and logs replay: true, and the disabled state with AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0.',
       },
       routeAlt: {
         overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',

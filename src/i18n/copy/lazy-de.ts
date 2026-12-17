@@ -510,7 +510,7 @@ export const lazyDe: LazyCopy = {
     gallery: {
       themesGroup: 'Konsolenthema wählen',
       routesGroup: 'Konsolenansicht wählen',
-      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 5 neue Ansichten der lokalen Konsole',
+      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 6 neue Ansichten der lokalen Konsole',
       newViewsGroup: 'Neue Ansichten',
       meta: {
         theme: 'Theme',
@@ -537,6 +537,7 @@ export const lazyDe: LazyCopy = {
         search: 'Suchprobe',
         feedback: 'Agent-Rückmeldungen',
         discovery: 'Serverkarte & Katalog',
+        deliveries: 'Ereigniszustellungen',
       },
       newViewDescriptions: {
         quality: 'Erste Läufe auf eingefrorenen Sätzen bis control12, die Ansicht Baseline vs. nach Korrekturen, die Tuning-Sätze und die Summenzeile in einer Ansicht.',
@@ -544,6 +545,7 @@ export const lazyDe: LazyCopy = {
         search: 'Eine Frage in natürlicher Sprache, bewertete Treffer und die Gründe für jedes Ergebnis aus der lokalen Konsole.',
         feedback: 'Agent-Rückmeldungen aus dem echten GET /api/feedback: Filter für Typ, Werkzeug und Zeitraum, ein aktiver Filter und Zähler passend zur Liste.',
         discovery: 'Die Ansicht Serverkarte & Katalog aus dem echten GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, Kartenversion 0.1.72, Katalog-specVersion 0.9, remotes, Erweiterungen Fähigkeiten, Aufgaben und Ereignisse, Medientyp des Feedback-Endpunkts application/json, ETag/304/406-Prüfungen und rohes JSON mit Kopieren.',
+        deliveries: 'Ereigniszustellungen aus dem echten GET /api/events/deliveries: Zusammenfassung der Versuche, zugestellten und fehlgeschlagenen mit der byResult-Verteilung für die gefilterte Menge vor dem Limit, Filter für Ergebnis und Abonnement, Limit und Cursor-Paginierung, eine Liste ohne Inhalt, URLs, Header oder Geheimnisse, manuelle Wiederholung mit Bestätigungsdialog, der eine neue webhook-id msg_replay_… erzeugt und replay: true protokolliert, sowie der deaktivierte Zustand mit AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0.',
       },
       routeAlt: {
         overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',

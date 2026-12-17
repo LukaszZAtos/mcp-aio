@@ -518,7 +518,7 @@ export const lazyPl: LazyCopy = {
     gallery: {
       themesGroup: 'Wybierz motyw konsoli',
       routesGroup: 'Wybierz trasę konsoli',
-      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 5 nowych widoków z lokalnej konsoli',
+      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 6 nowych widoków z lokalnej konsoli',
       newViewsGroup: 'Nowe widoki',
       meta: {
         theme: 'Motyw',
@@ -545,6 +545,7 @@ export const lazyPl: LazyCopy = {
         search: 'Próbnik wyszukiwania',
         feedback: 'Zgłoszenia agenta',
         discovery: 'Karta serwera i katalog',
+        deliveries: 'Dostarczenia zdarzeń',
       },
       newViewDescriptions: {
         quality: 'Pierwsze przebiegi na zamrożonych zestawach do control12, panel ślepego pomiaru bazowego vs po poprawkach, zestawy dostrajania i suma zbiorcza w jednym widoku.',
@@ -552,6 +553,7 @@ export const lazyPl: LazyCopy = {
         search: 'Zapytanie po ludzku, trafienia z punktacją i powody wyniku prosto z lokalnej konsoli.',
         feedback: 'Zgłoszenia agenta z prawdziwego GET /api/feedback: filtry typu, narzędzia i zakresu czasu, aktywny filtr i liczniki zgodne z listą.',
         discovery: 'Karta serwera i katalog z prawdziwego GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, wersja karty 0.1.72, specVersion katalogu 0.9, remotes, rozszerzenia Skills, Tasks i Events, typ mediów punktu zgłoszeń application/json, odpowiedzi ETag/304/406 i surowy JSON z kopiowaniem.',
+        deliveries: 'Dostarczenia zdarzeń z prawdziwego GET /api/events/deliveries: podsumowanie prób, dostarczonych i nieudanych z rozkładem byResult dla przefiltrowanego zbioru przed limitem, filtry wyniku i subskrypcji, limit i paginacja kursorami, lista bez treści, adresów URL, nagłówków i sekretów, ręczny replay z potwierdzeniem w dialogu, który tworzy nowe webhook-id msg_replay_… i zapisuje replay: true, oraz stan wyłączonych webhooków z AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0.',
       },
       routeAlt: {
         overview: 'widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP',
