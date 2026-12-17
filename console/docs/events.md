@@ -1,4 +1,4 @@
-# Events (R89 poll, R92 push)
+# Events (R89 poll, R92 push, R94 webhook)
 
 R89 closes gap L2 from the round 11 research
 (`docs/research/round11-2026-12.md`): the server records lightweight events and
@@ -9,12 +9,15 @@ The contract follows the MCP Events extension (SEP-3415,
 ## Discovery and methods
 
 `server/discover`, `/server-card` and `initialize` advertise
-`io.modelcontextprotocol/events`. The extension adds three MCP methods, never
-tools: the tool catalogue stays at 378 tools in 52 groups, gateway five tools
+`io.modelcontextprotocol/events`. The extension adds three core MCP methods,
+plus three opt-in webhook methods, never tools: the tool catalogue stays at 378 tools in 52 groups, gateway five tools
 and 2,443 measured schema tokens, and the `tools/list` snapshot is unchanged.
-The methods require the 2026-07-28 revision. The extension capability carries
-`delivery: ["poll", "stream"]` and `methods: ["events/list", "events/poll",
-"events/stream"]`, mirrored in `/server-card`.
+The methods require the 2026-07-28 revision. While webhooks are disabled the
+extension capability carries `delivery: ["poll", "stream"]` and
+`methods: ["events/list", "events/poll", "events/stream"]`; with
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1` they add `"webhook"` and
+`"events/subscribe"`, `"events/unsubscribe"`, `"events/subscriptions"`. The
+capability and `/server-card` are generated from the same function.
 
 `events/list` lists the event **types** (the SEP-3415 contract):
 `{ cursor?, limit? }` returns `resultType: "complete"`, `events[]` and
@@ -108,6 +111,71 @@ Resume rules:
   hint to close a stream or use `events/poll`.
 - A client that does not open a stream keeps using `events/poll` unchanged.
 
+## Webhook delivery (`events/subscribe`, R94)
+
+Webhook delivery is **off by default**. Set `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`
+to enable it; without the switch `events/subscribe`, `events/unsubscribe` and
+`events/subscriptions` answer `-32000` with a hint, and neither `events/list`
+nor the capability/card advertises `webhook`.
+
+Methods:
+
+- `events/subscribe { name, url, arguments?, ttlMs?, verify? }` creates a
+  subscription for one event type and returns
+  `{ subscription: { id, name, url, arguments, createdAt, expiresAt, status,
+  lastAttemptAt, lastDeliveredAt, lastStatus, lastError }, secret }`. `secret`
+  (`whsec_…`) is shown **once**; only an opaque digest/key is stored in
+  `webhooks.json` (in the events directory), and later `events/subscriptions` / `unsubscribe`
+  never return it. `ttlMs` is 100 ms–7 days (default 24 h,
+  `AGENT_ENV_EVENTS_WEBHOOK_TTL_MS`); `verify: true` first sends a Standard
+  Webhooks verification challenge (`{ "type": "webhook.verification",
+  "challenge": "…" }`) and requires a 2xx answer. `file.changed` needs
+  `arguments: { path, scope }` like polling.
+- `events/subscriptions {}` lists subscriptions owned by the caller; the
+  operator (admin token) sees all. Expired subscriptions and subscriptions of
+  expired or revoked tokens are removed automatically.
+- `events/unsubscribe { id }` removes one subscription (own, or any for the
+  operator).
+
+Signing follows Standard Webhooks:
+
+- Headers: `webhook-id` (`msg_<subscriptionId>_<seq>`, stable across retries),
+  `webhook-timestamp` (Unix seconds), `webhook-signature` (`v1,<base64>`), plus
+  `webhook-attempt` and `content-type: application/json`.
+- Signature: `v1,` + base64 of `HMAC-SHA256(key, "<webhook-id>.<timestamp>.<body>")`,
+  where `key` is the 32-byte key decoded from the one-time `whsec_…` secret.
+- Body: `{ id, type, timestamp, description, data, cursor, subscriptionId }` —
+  the same light event, redacted, with no message, file/artifact content or
+  secrets. `type` is the event type and `arguments` filters it as in poll.
+
+Delivery, retry and SSRF:
+
+- One queue per subscription, sequential delivery. The cursor advances after a
+  successful 2xx or after the final failed attempt; retries use exponential
+  backoff from `AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS` (default 500 ms, capped at
+  10 s) up to `AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS` (default 5). Timeouts use
+  `AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS` (default 5 s).
+- Body size is capped at `AGENT_ENV_EVENTS_WEBHOOK_MAX_BODY_BYTES` (16 KiB) and
+  the response body at `AGENT_ENV_EVENTS_WEBHOOK_MAX_RESPONSE_BYTES` (64 KiB).
+- Only `https://` URLs are accepted; plain `http://` is refused unless the
+  test-only switch `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1` is set. Credentials
+  in URLs are refused.
+- Before **every** attempt the host is checked and resolved; private, loopback,
+  link-local, multicast, reserved and cloud-metadata addresses (`127.0.0.0/8`,
+  `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `100.64/10`, `::1`,
+  `fc00::/7`, `fe80::/10`, `::ffff:127.0.0.1`, `metadata.google.internal`,
+  `169.254.169.254`, …) are refused and the connection is pinned to the
+  validated address. The test-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1`
+  switch allows loopback for local tests; never set it in production.
+- Redirects are never followed: a 3xx answer fails the attempt. The test
+  receiver in the suite runs on loopback with both test switches; all other
+  tests run with the webhook disabled or the URL gates active.
+- Limits: `AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN` (default 5) and
+  `AGENT_ENV_EVENTS_WEBHOOK_MAX_TOTAL` (default 50). The store is
+  `$AGENT_ENV_HOME/events/webhooks.json`, atomic under the events lock and
+  capped at 256 KiB. The background worker is stopped with the app; no timer
+  remains after shutdown.
+
 ## Event types and real sources
 
 Every type is fed by an existing server mechanism. No source is invented, and
@@ -163,7 +231,9 @@ Events are lightweight by design:
 
 SEP-3415 defines three delivery modes: poll (`events/poll`), push
 (`events/stream`) and webhook (`events/subscribe`). R89 implemented poll and
-R92 adds push; every type advertises `delivery: ["poll", "stream"]`.
+R92 adds push; R94 adds opt-in webhook. Every type advertises
+`delivery: ["poll", "stream"]`, plus `"webhook"` only while the webhook
+switch is on.
 
 - **Poll is complete**: durable buffer, cursor across restarts, `since`,
   pagination, `hasMore`, `truncated`, `nextPollMs`, filters and token
@@ -171,12 +241,12 @@ R92 adds push; every type advertises `delivery: ["poll", "stream"]`.
 - **Push is live**: SSE/stdio notifications, backlog replay from cursor or
   `Last-Event-ID`, heartbeat, TTL end, per-token stream limit and cleanup on
   disconnect.
-- **Webhook is deferred** to R93, as the research orders them
-  (poll → push → webhook). There is no half-working webhook: it needs a full
-  SSRF test, Standard Webhooks HMAC signature, retry with backoff, body size
-  limit, HTTPS-only callback, TTL refresh and endpoint verification; those are
-  not enabled here. No `AGENT_ENV_EVENTS_WEBHOOK_*` switch exists yet, so the
-  default is off by having no webhook path.
+- **Webhook is opt-in** (R94): `events/subscribe` signs deliveries with
+  Standard Webhooks, retries with backoff, validates the URL and DNS before
+  every attempt and refuses private/loopback/link-local/metadata targets and
+  redirects. It is off by default: without
+  `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1` the webhook methods answer `-32000`
+  with a hint and no `delivery` list includes `webhook`.
 - There is no double delivery to a client that waits on `tasks/get`: an event
   is triage only; the full task result still comes from `tasks/get`.
 
@@ -203,6 +273,15 @@ R92 adds push; every type advertises `delivery: ["poll", "stream"]`.
   `cursor` and from `Last-Event-ID` (backlog then live), heartbeat, TTL
   `notifications/events/end` and stream close, per-token limit and cleanup
   after disconnect, `file.changed` live change, and `events/poll` still works;
+- `events/subscribe`: disabled by default with a clear error and no `webhook`
+  delivery; one-time secret not stored in plaintext; verified Standard
+  Webhooks signature at a local receiver; `arguments` type filter; no message
+  or secret in the body; retry after a 500 with attempt 2 and a valid
+  signature; verification challenge; redirect refused and target host not
+  contacted; `http`, localhost, private, link-local, metadata and IPv6 loopback
+  URLs refused; per-token limit, TTL expiry, token isolation, subscription
+  removal on token revoke, owner-scoped unsubscribe, and operator visibility;
+  `isPrivateAddress` unit checks; no new tools (378/52);
 - store unit checks: TTL, entry cap, truncation cursor, redaction and dropped
   forbidden fields. The test removes its temporary home and unit directory.
 
@@ -210,7 +289,7 @@ No browser or long-running server is left behind by the test.
 
 ## What stays for later
 
-- Webhook (`events/subscribe`) with HMAC, retries and SSRF checks, default off
-  (R93).
+- A delivery log or manual replay for webhooks (the persisted cursor and
+  `lastStatus` are the current observability).
 - `notifications/events/list_changed` if the event type catalogue changes.
 - More sources only when their store exists and can emit a safe triage record.

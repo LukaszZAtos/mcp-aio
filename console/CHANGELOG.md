@@ -163,6 +163,44 @@ resume from cursor and `Last-Event-ID`, heartbeat, TTL end, stream limit,
 isolation, no content/secrets, `file.changed`, poll still works). Control
 sets, hard and scale stay unchanged. Version stays 0.1.72.
 
+### Events: opt-in signed webhook delivery (R94)
+
+R94 adds the last delivery mode of SEP-3415 (`io.modelcontextprotocol/events`):
+webhook subscriptions behind `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`, off by
+default. Without the switch `events/subscribe`, `events/unsubscribe` and
+`events/subscriptions` answer `-32000` with a hint, and `events/list`, the
+extension capability and `/server-card` advertise only `delivery: ["poll",
+"stream"]`. With the switch they advertise `"webhook"` and the three
+methods; no tool is added (378 tools in 52 groups, gateway five entries and
+2,443 measured tokens, snapshot unchanged). `events/subscribe` stores one
+subscription per event type with `arguments` filters and a TTL (100 ms–7 days,
+default 24 h, `AGENT_ENV_EVENTS_WEBHOOK_TTL_MS`), returns a one-time
+`whsec_…` secret and keeps only an opaque digest in
+`$AGENT_ENV_HOME/events/webhooks.json` (atomic, under lock, 256 KiB cap).
+Deliveries are signed with Standard Webhooks (`webhook-id`,
+`webhook-timestamp`, `webhook-signature` = `v1,` + HMAC-SHA256 of
+`<id>.<timestamp>.<body>`), use a per-subscription sequential queue, retry with
+exponential backoff (`AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS`, default 500 ms,
+`AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS`, default 5, timeout
+`AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS`, default 5 s), cap request/response body
+size and never follow redirects. Every attempt validates the URL and resolves
+DNS, rejects private, loopback, link-local, multicast, reserved and
+cloud-metadata addresses, and pins the connection to the checked address;
+plain `http` needs the test-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1` and
+loopback needs the test-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1`.
+Optional `verify: true` sends a Standard Webhooks verification challenge.
+Limits are `AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN` (default 5) and
+`AGENT_ENV_EVENTS_WEBHOOK_MAX_TOTAL` (default 50); subscriptions belong to
+their token, the operator sees and removes all, and expired subscriptions or
+subscriptions of expired/revoked tokens are removed automatically. The worker
+stops with the app. Events stay light and redacted: no message, file/artifact
+content or secrets. Proof: `docs/events.md` and `tests/events-extension.test.ts`
+(disabled default, one-time secret, signature verified by the receiver, retry
+after 500, TTL expiry, limits, http/private/link-local/localhost/metadata URL
+refusal, redirect refused, type filter, token isolation, no content/secrets,
+no new tools). Control sets, hard and scale stay unchanged. Version stays
+0.1.72.
+
 ### Large results: complete or artifact, never a silent preview (R86)
 
 R86 closes gap L4 from the round 11 research. The runtime envelope for tool

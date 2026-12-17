@@ -146,6 +146,27 @@ export function sanitizeEventData(value: unknown, depth = 0): unknown {
   return undefined
 }
 
+/** Shared `arguments` filter for poll, stream and webhook subscriptions. */
+export function eventArgumentsFilter(name: EventName, args: Record<string, unknown>): (event: EventRecord) => boolean {
+  const str = (key: string): string | undefined => {
+    const value = args[key]
+    return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
+  }
+  const tool = str('tool')
+  if (name === 'feedback.created') {
+    const type = str('type')
+    return (event) => (!type || event.data.feedbackType === type) && (!tool || event.data.tool === tool)
+  }
+  if (name === 'task.finished') {
+    const status = str('status')
+    return (event) => (!tool || event.data.tool === tool) && (!status || event.data.status === status)
+  }
+  if (name === 'artifact.created' || name === 'artifact.deleted') {
+    return (event) => !tool || event.data.tool === tool
+  }
+  return () => true
+}
+
 export function describeEvent(name: EventName, data: Record<string, unknown>): string {
   const text = (key: string): string => (typeof data[key] === 'string' ? shorten(data[key] as string, 80) : '')
   switch (name) {

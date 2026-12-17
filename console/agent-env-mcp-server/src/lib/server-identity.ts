@@ -62,14 +62,26 @@ export const EVENTS_EXTENSION_ID = 'io.modelcontextprotocol/events'
  */
 export const DECLARED_EXTENSIONS = [TASKS_EXTENSION_ID, SKILLS_EXTENSION_ID, EVENTS_EXTENSION_ID] as const
 
-export const EVENTS_CAPABILITY = {
-  delivery: ['poll', 'stream'],
-  methods: ['events/list', 'events/poll', 'events/stream'],
-} as const
+export function webhookDeliveryEnabled(): boolean {
+  return process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED === '1'
+}
+
+export function eventsCapability(): { delivery: string[]; methods: string[] } {
+  const delivery = ['poll', 'stream', ...(webhookDeliveryEnabled() ? ['webhook'] : [])]
+  const methods = [
+    'events/list',
+    'events/poll',
+    'events/stream',
+    ...(webhookDeliveryEnabled() ? ['events/subscribe', 'events/unsubscribe', 'events/subscriptions'] : []),
+  ]
+  return { delivery, methods }
+}
+
+export const EVENTS_CAPABILITY = eventsCapability()
 
 export function declaredExtensionsInfo(): Record<string, Record<string, unknown>> {
   return Object.fromEntries(
-    DECLARED_EXTENSIONS.map((id) => [id, id === EVENTS_EXTENSION_ID ? { ...EVENTS_CAPABILITY } : {}]),
+    DECLARED_EXTENSIONS.map((id) => [id, id === EVENTS_EXTENSION_ID ? eventsCapability() : {}]),
   )
 }
 

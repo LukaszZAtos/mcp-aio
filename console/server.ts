@@ -326,6 +326,7 @@ export async function createMcpAioApp(
     allowLocalBridge: options?.allowLocalBridge,
     allowLocalInference: options?.allowLocalInference,
   })
+  stores.webhooks.start()
   startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
   startupDiag('seed-done')
@@ -13147,6 +13148,7 @@ export async function createMcpAioApp(
   const stopBackground = async () => {
     // A closing app must not write a task another instance now owns.
     stores.taskJobs.dispose()
+    await stores.webhooks.stop()
     if (schedulerTimer) clearInterval(schedulerTimer)
     if (goldenEvalTimer) clearInterval(goldenEvalTimer)
     if (complianceAuditorTimer) clearInterval(complianceAuditorTimer)

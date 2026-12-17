@@ -5,13 +5,16 @@
  *   npx tsx tests/events-extension.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createServer } from 'node:http'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { EventStore, decodeEventCursor, encodeEventCursor } from '../agent-env-mcp-server/src/store/events.js'
+import { isPrivateAddress } from '../agent-env-mcp-server/src/store/webhooks.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -677,7 +680,303 @@ async function main(): Promise<void> {
     assert.equal(pollStillWorks.resultType, 'complete')
     assert.deepEqual(pollStillWorks.events, [])
 
-    // 9. Durable buffer: TTL, entry cap, truncation cursor and redaction.
+    // 9. Webhook delivery (R94): disabled by default, then opt-in with signing, retry, SSRF and cleanup.
+    const webhookEnvKeys = [
+      'AGENT_ENV_EVENTS_WEBHOOK_ENABLED', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE',
+      'AGENT_ENV_EVENTS_WEBHOOK_POLL_MS', 'AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS',
+      'AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN', 'AGENT_ENV_EVENTS_WEBHOOK_TTL_MS',
+    ]
+    for (const key of webhookEnvKeys) delete process.env[key]
+    const disabledSubscribe = await rpc(agentA, 'profile=full', 'events/subscribe', {
+      name: 'feedback.created', url: 'https://example.com/hook',
+    }, { name: 'feedback.created' })
+    assert.ok(disabledSubscribe.error, 'events/subscribe must be refused when disabled')
+    assert.match(JSON.stringify(disabledSubscribe.error), /AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1/)
+    const disabledList = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+    assert.ok(disabledList.error, 'events/subscriptions must be refused when disabled')
+    const disabledTypes = await rpc(adminToken, 'profile=full', 'events/list', {})
+    for (const type of disabledTypes.result.events as Array<Record<string, any>>) {
+      assert.deepEqual(type.delivery, ['poll', 'stream'], 'webhook is not advertised while disabled')
+    }
+    assert.deepEqual((disabledTypes.result.deliveryModes as string[]), ['poll', 'stream'])
+
+    // SSRF address checks and URL rules (unit-level, no network).
+    for (const address of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fe80::1', 'fc00::1', 'fd00:ec2::254', '::ffff:127.0.0.1', '::ffff:7f00:1', '::127.0.0.1']) {
+      assert.equal(isPrivateAddress(address), true, `${address} must be blocked`)
+    }
+    assert.equal(isPrivateAddress('8.8.8.8'), false)
+    assert.equal(isPrivateAddress('1.1.1.1'), false)
+
+    // Local test receivers. Only the explicit test switches allow http and loopback.
+    interface Received { path: string; headers: Record<string, string>; body: string }
+    const received: Received[] = []
+    const challenges: string[] = []
+    let failOnceRemaining = 0
+    const receiver = createServer((req, res) => {
+      let body = ''
+      req.on('data', (chunk) => { body += chunk })
+      req.on('end', () => {
+        const path = req.url ?? '/'
+        const headers: Record<string, string> = {}
+        for (const [key, value] of Object.entries(req.headers)) {
+          headers[key.toLowerCase()] = Array.isArray(value) ? value.join(',') : String(value ?? '')
+        }
+        if (path === '/redirect') {
+          res.writeHead(302, { Location: `http://127.0.0.1:${targetPort}/target` })
+          res.end()
+          return
+        }
+        received.push({ path, headers, body })
+        if (path === '/verify') {
+          const parsed = JSON.parse(body) as Record<string, unknown>
+          if (parsed.type === 'webhook.verification' && typeof parsed.challenge === 'string') challenges.push(parsed.challenge)
+        }
+        if (path === '/fail-once' && failOnceRemaining > 0) {
+          failOnceRemaining -= 1
+          res.writeHead(500)
+          res.end('fail')
+          return
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end('{"ok":true}')
+      })
+    })
+    let targetHits = 0
+    const redirectTarget = createServer((_req, res) => {
+      targetHits += 1
+      res.writeHead(200)
+      res.end('target')
+    })
+    await new Promise<void>((done) => receiver.listen(0, '127.0.0.1', () => done()))
+    await new Promise<void>((done) => redirectTarget.listen(0, '127.0.0.1', () => done()))
+    const receiverAddress = receiver.address()
+    const targetAddress = redirectTarget.address()
+    if (!receiverAddress || typeof receiverAddress !== 'object' || !targetAddress || typeof targetAddress !== 'object') {
+      throw new Error('webhook test receiver did not bind a port')
+    }
+    const receiverBase = `http://127.0.0.1:${receiverAddress.port}`
+    const targetPort = targetAddress.port
+    const verifySignature = (secret: string, headers: Record<string, string>, body: string): boolean => {
+      const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64')
+      const expected = `v1,${createHmac('sha256', key).update(`${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`).digest('base64')}`
+      const actual = Buffer.from(headers['webhook-signature'] ?? '', 'utf8')
+      const want = Buffer.from(expected, 'utf8')
+      return actual.length === want.length && timingSafeEqual(actual, want)
+    }
+    const waitForReceived = async (predicate: (entry: Received) => boolean, timeoutMs = 4_000): Promise<Received> => {
+      const started = Date.now()
+      for (;;) {
+        const found = received.find(predicate)
+        if (found) return found
+        if (Date.now() - started > timeoutMs) throw new Error(`timed out waiting for webhook: ${JSON.stringify(received.map((entry) => ({ path: entry.path, body: entry.body })))}`)
+        await new Promise((resolveWait) => setTimeout(resolveWait, 20))
+      }
+    }
+    const subscribeWebhook = async (token: string, params: Record<string, unknown>): Promise<Record<string, any>> => {
+      return rpc(token, 'profile=full', 'events/subscribe', params, { name: String(params.name) })
+    }
+    try {
+      // URL gates while only the enable switch is on: http and private targets must be refused.
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED = '1'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_POLL_MS = '30'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS = '30'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS = '3'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS = '500'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN = '2'
+      const httpRefused = await subscribeWebhook(agentA, { name: 'feedback.created', url: 'http://example.com/hook' })
+      assert.ok(httpRefused.error, 'http must be refused without the test switch')
+      assert.match(String(httpRefused.error.message), /https/i)
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP = '1'
+      for (const blockedUrl of [
+        `${receiverBase}/hook`,
+        'http://localhost:65535/hook',
+        'http://169.254.169.254/latest/meta-data',
+        'http://10.0.0.1/hook',
+        'http://192.168.1.1/hook',
+        'http://[::1]:65535/hook',
+        'http://metadata.google.internal/computeMetadata/v1/',
+      ]) {
+        const refused = await subscribeWebhook(agentA, { name: 'feedback.created', url: blockedUrl })
+        assert.ok(refused.error, `${blockedUrl} must be refused`)
+        assert.match(JSON.stringify(refused.error), /private|loopback|link-local|metadata|refused/i)
+      }
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE = '1'
+
+      // Capability and card advertise webhook only while enabled.
+      const discoverEnabled = await rpc(adminToken, 'profile=full', 'server/discover', {})
+      const capsEnabled = discoverEnabled.result.capabilities as Record<string, any>
+      assert.deepEqual(capsEnabled.extensions['io.modelcontextprotocol/events'].delivery, ['poll', 'stream', 'webhook'])
+      assert.ok(capsEnabled.extensions['io.modelcontextprotocol/events'].methods.includes('events/subscribe'))
+      const cardEnabled = (await (await fetch(`${base}/server-card`)).json()) as Record<string, any>
+      assert.deepEqual(cardEnabled.remotes[0].extensionsInfo, capsEnabled.extensions)
+      const listEnabled = await rpc(adminToken, 'profile=full', 'events/list', {})
+      assert.deepEqual(listEnabled.result.deliveryModes, ['poll', 'stream', 'webhook'])
+      for (const type of listEnabled.result.events as Array<Record<string, any>>) {
+        assert.deepEqual(type.delivery, ['poll', 'stream', 'webhook'])
+      }
+      assert.equal((await toolsOf('full')).length, 378, 'webhook methods add no tools')
+
+      // Subscribe: secret shown once, stored only as a digest, URL and TTL set.
+      const mainSub = await subscribeWebhook(agentA, {
+        name: 'feedback.created',
+        url: `${receiverBase}/main`,
+        arguments: { type: 'bug' },
+        ttlMs: 30_000,
+      })
+      assert.equal(mainSub.result.resultType, 'complete')
+      const mainSecret = mainSub.result.secret as string
+      assert.match(mainSecret, /^whsec_/)
+      const mainId = mainSub.result.subscription.id as string
+      assert.equal(mainSub.result.subscription.secret, undefined)
+      assert.equal(mainSub.result.subscription.secretDigest, undefined)
+      const webhooksFile = await readFile(stores.webhooks.filePath, 'utf8')
+      assert.equal(webhooksFile.includes(mainSecret), false, 'the full secret must not be stored')
+      assert.equal(webhooksFile.includes(mainSecret.replace(/^whsec_/, '')), false)
+      const listedSubs = await rpc(agentA, 'profile=full', 'events/subscriptions', {})
+      assert.equal(listedSubs.result.subscriptions.length, 1)
+      assert.equal(JSON.stringify(listedSubs.result).includes(mainSecret), false)
+      assert.equal(listedSubs.result.subscriptions[0].id, mainId)
+      const operatorSubs = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+      assert.ok((operatorSubs.result.subscriptions as Array<Record<string, any>>).some((sub) => sub.id === mainId), 'operator sees every subscription')
+      const otherTokenSubs = await rpc(agentB, 'profile=full', 'events/subscriptions', {})
+      assert.deepEqual(otherTokenSubs.result.subscriptions, [], 'another token cannot see the subscription')
+
+      // Delivery: signed Standard Webhooks POST, type filter, no message/secret.
+      const webhookFeedback = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: `${PRIVATE_BODY} ${RAW_SECRET}`,
+        tool: 'fs_read',
+      })
+      const webhookFeedbackId = JSON.parse((webhookFeedback.content?.[0]?.text ?? '{}') as string).id as string
+      const firstDelivery = await waitForReceived((entry) => entry.path === '/main' && entry.body.includes(webhookFeedbackId))
+      assert.equal(verifySignature(mainSecret, firstDelivery.headers, firstDelivery.body), true, 'receiver must verify the Standard Webhooks signature')
+      assert.ok(firstDelivery.headers['webhook-id'].startsWith(`msg_${mainId}_`))
+      assert.ok(Number.isFinite(Number(firstDelivery.headers['webhook-timestamp'])))
+      const delivered = JSON.parse(firstDelivery.body) as Record<string, any>
+      assert.equal(delivered.type, 'feedback.created')
+      assert.equal(delivered.data.feedbackId, webhookFeedbackId)
+      assert.equal(delivered.data.feedbackType, 'bug')
+      assert.equal(delivered.subscriptionId, mainId)
+      assert.equal(firstDelivery.body.includes(PRIVATE_BODY), false, 'webhook must not carry the feedback message')
+      assert.equal(firstDelivery.body.includes(RAW_SECRET), false, 'webhook must not carry secrets')
+      const filteredOut = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'performance',
+        message: 'webhook filter check',
+        tool: 'fs_read',
+      })
+      const filteredId = JSON.parse((filteredOut.content?.[0]?.text ?? '{}') as string).id as string
+      await new Promise((resolveWait) => setTimeout(resolveWait, 500))
+      assert.equal(received.some((entry) => entry.path === '/main' && entry.body.includes(filteredId)), false, 'arguments.type must filter webhook events')
+
+      // Retry: first attempt gets 500, the next attempt succeeds and is signed too.
+      const retrySub = await subscribeWebhook(adminToken, {
+        name: 'feedback.created',
+        url: `${receiverBase}/fail-once`,
+        ttlMs: 30_000,
+      })
+      assert.ok(retrySub.result.subscription.id)
+      failOnceRemaining = 1
+      const retryFeedback = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: 'webhook retry check',
+        tool: 'fs_read',
+      })
+      const retryId = JSON.parse((retryFeedback.content?.[0]?.text ?? '{}') as string).id as string
+      const retryDelivery = await waitForReceived((entry) => entry.path === '/fail-once' && entry.body.includes(retryId) && entry.headers['webhook-attempt'] === '2')
+      assert.equal(received.filter((entry) => entry.path === '/fail-once' && entry.body.includes(retryId)).length, 2, 'the failed attempt and the retry both arrive')
+      assert.equal(retryDelivery.headers['webhook-attempt'], '2', 'the second attempt succeeds after one 500')
+      assert.equal(verifySignature(retrySub.result.secret as string, retryDelivery.headers, retryDelivery.body), true)
+      await waitUntil(async () => {
+        const reply = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+        const sub = (reply.result.subscriptions as Array<Record<string, any>>).find((item) => item.id === retrySub.result.subscription.id)
+        return sub?.lastStatus === 'delivered'
+      }, 3_000)
+      await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: retrySub.result.subscription.id })
+
+      // Endpoint verification challenge.
+      const verifySub = await subscribeWebhook(adminToken, {
+        name: 'feedback.created',
+        url: `${receiverBase}/verify`,
+        ttlMs: 30_000,
+        verify: true,
+      })
+      assert.ok(verifySub.result.subscription.id)
+      assert.ok(challenges.length > 0, 'verify: true must send a Standard Webhooks verification challenge')
+      assert.equal(received.filter((entry) => entry.path === '/verify').every((entry) => verifySignature(verifySub.result.secret as string, entry.headers, entry.body)), true)
+      await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: verifySub.result.subscription.id })
+
+      // Redirect is refused; the target host is never called.
+      const redirectSub = await subscribeWebhook(adminToken, {
+        name: 'feedback.created',
+        url: `${receiverBase}/redirect`,
+        ttlMs: 30_000,
+      })
+      const redirectFeedback = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: 'webhook redirect check',
+        tool: 'fs_read',
+      })
+      await waitUntil(async () => {
+        const reply = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+        const sub = (reply.result.subscriptions as Array<Record<string, any>>).find((item) => item.id === redirectSub.result.subscription.id)
+        return sub?.lastStatus === 'failed' && /redirect/i.test(String(sub?.lastError ?? ''))
+      }, 4_000)
+      assert.equal(targetHits, 0, 'a redirect must never be followed')
+      assert.equal(received.some((entry) => entry.path === '/redirect'), false, 'a 3xx answer is not a delivery')
+      await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: redirectSub.result.subscription.id })
+
+      // Limit per token, TTL expiry, token isolation and token revocation cleanup.
+      const expirySub = await subscribeWebhook(agentA, {
+        name: 'feedback.created',
+        url: `${receiverBase}/expiry`,
+        ttlMs: 250,
+      })
+      const expiryId = expirySub.result.subscription.id as string
+      const overLimit = await subscribeWebhook(agentA, {
+        name: 'feedback.created',
+        url: `${receiverBase}/over-limit`,
+        ttlMs: 30_000,
+      })
+      assert.ok(overLimit.error, 'a third subscription for the same token must be refused')
+      assert.match(String(overLimit.error.message), /limit 2/i)
+      const bSub = await subscribeWebhook(agentB, {
+        name: 'feedback.created',
+        url: `${receiverBase}/b-iso`,
+        ttlMs: 30_000,
+      })
+      const bFeedback = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: 'webhook isolation check',
+        tool: 'fs_read',
+      })
+      const bFeedbackId = JSON.parse((bFeedback.content?.[0]?.text ?? '{}') as string).id as string
+      await waitForReceived((entry) => entry.path === '/main' && entry.body.includes(bFeedbackId))
+      await new Promise((resolveWait) => setTimeout(resolveWait, 300))
+      assert.equal(received.some((entry) => entry.path === '/b-iso' && entry.body.includes(bFeedbackId)), false, 'token B must not receive token A events')
+      await new Promise((resolveWait) => setTimeout(resolveWait, 350))
+      const afterExpiry = await rpc(agentA, 'profile=full', 'events/subscriptions', {})
+      assert.equal((afterExpiry.result.subscriptions as Array<Record<string, any>>).some((sub) => sub.id === expiryId), false, 'an expired subscription is removed')
+      const fileAfterExpiry = await readFile(stores.webhooks.filePath, 'utf8')
+      assert.equal(fileAfterExpiry.includes(expiryId), false)
+      const bTokenRecord = (await stores.tokens.list()).find((token) => token.label === 'r89-agent-b')
+      assert.ok(bTokenRecord)
+      await stores.tokens.revoke(bTokenRecord!.id)
+      await waitUntil(async () => {
+        const file = await readFile(stores.webhooks.filePath, 'utf8').catch(() => '')
+        return !file.includes(bSub.result.subscription.id as string)
+      }, 3_000)
+      // Unsubscribe is owner-scoped; operator can remove any subscription.
+      const otherUnsubscribe = await rpc(agentB, 'profile=full', 'events/unsubscribe', { id: mainId })
+      assert.ok(otherUnsubscribe.error, 'another token cannot remove a foreign subscription')
+      const removedMain = await rpc(agentA, 'profile=full', 'events/unsubscribe', { id: mainId })
+      assert.equal(removedMain.result.removed, true)
+    } finally {
+      await new Promise<void>((done) => receiver.close(() => done()))
+      await new Promise<void>((done) => redirectTarget.close(() => done()))
+      for (const key of webhookEnvKeys) delete process.env[key]
+    }
+
+    // 10. Durable buffer: TTL, entry cap, truncation cursor and redaction.
     let clock = 1_000_000
     const unitDir = join('/tmp', `events-store-test-${stamp}`)
     try {

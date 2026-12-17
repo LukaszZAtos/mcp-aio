@@ -21,7 +21,11 @@
  * no file content and no artifact content. A token sees its own events and the
  * shared system events; the operator sees all.
  *
- * Webhook (`events/subscribe`) stays off in this round and is the next step.
+ * - Webhook (`events/subscribe`, R94) is opt-in behind
+ *   `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`. It stores a subscription with a
+ *   one-time secret, signs deliveries with Standard Webhooks and keeps
+ *   subscriptions in the same events directory. When disabled the methods
+ *   return a clear error and no delivery mode advertises `webhook`.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
@@ -35,13 +39,15 @@ import {
   EVENT_NAMES,
   decodeEventCursor,
   encodeEventCursor,
+  eventArgumentsFilter,
   type EventAccess,
   type EventName,
   type EventRecord,
   type EventStore,
   type WatchSnapshot,
 } from '../store/events.js'
-import { EVENTS_CAPABILITY, EVENTS_EXTENSION_ID } from './server-identity.js'
+import { EVENTS_EXTENSION_ID, eventsCapability, webhookDeliveryEnabled } from './server-identity.js'
+import { WebhookError, type WebhookService } from '../store/webhooks.js'
 
 export { EVENTS_EXTENSION_ID }
 export const EVENTS_POLL_INTERVAL_MS = 5_000
@@ -57,6 +63,7 @@ const emptyInputSchema = { type: 'object', properties: {}, additionalProperties:
 export interface EventsExtensionDeps {
   access: () => EventAccess
   roots: { workspaceDir: string; sandboxDir: string }
+  webhooks?: WebhookService
 }
 
 function eventTypes(): Array<Record<string, unknown>> {
@@ -65,7 +72,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'feedback.created',
       title: 'Feedback report created',
       description: 'Fires when submit_feedback accepts a new report. The event has the report id, type and tool only; read the report with the console or the existing feedback query API.',
-      delivery: ['poll', 'stream'],
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -89,7 +96,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'task.finished',
       title: 'Background task finished',
       description: 'Fires when a durable task in the Tasks extension completes, fails or is cancelled. Read the full task with tasks/get.',
-      delivery: ['poll', 'stream'],
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -113,7 +120,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'artifact.created',
       title: 'Large result artifact created',
       description: 'Fires when a large tool result is stored as an artifact (R86). Read it with resources/read on agentenv://artifacts/<id>/content or artifact_read.',
-      delivery: ['poll', 'stream'],
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -136,7 +143,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'artifact.deleted',
       title: 'Artifact deleted',
       description: 'Fires when an artifact is removed. Read the list with artifact_list.',
-      delivery: ['poll', 'stream'],
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -155,7 +162,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'file.changed',
       title: 'Watched file changed',
       description: 'Fires when a workspace or sandbox file changes between two polls of this event type with the same path and scope. The event has the path, change kind, size and a hash prefix only; read the file with fs_read.',
-      delivery: ['poll', 'stream'],
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -182,7 +189,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'skill.promoted',
       title: 'Skill promoted',
       description: 'Fires when the skill gate promotes a skill. List published skills with skills/list and read one with resources/read on its skill:// URI.',
-      delivery: ['poll', 'stream'],
+      delivery: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
       inputSchema: emptyInputSchema,
       payloadSchema: {
         type: 'object',
@@ -210,6 +217,20 @@ const pollParamsSchema = z.object({
   maxEvents: z.number().int().min(1).max(100).optional(),
   since: z.string().max(80).optional(),
 })
+
+const subscribeParamsSchema = z.object({
+  name: z.string().min(1).max(120),
+  url: z.string().min(1).max(2048),
+  arguments: z.record(z.string(), z.unknown()).optional(),
+  ttlMs: z.number().int().min(100).max(7 * 24 * 3600_000).optional(),
+  verify: z.boolean().optional(),
+})
+
+const unsubscribeParamsSchema = z.object({
+  id: z.string().min(1).max(120),
+})
+
+const subscriptionsParamsSchema = z.object({})
 
 const streamParamsSchema = z.object({
   name: z.string().min(1).max(120),
@@ -291,19 +312,7 @@ function watchKey(access: EventAccess, scope: string, path: string): string {
 }
 
 function argumentsFilter(name: EventName, args: Record<string, unknown>): (event: EventRecord) => boolean {
-  const tool = argumentString(args, 'tool')
-  if (name === 'feedback.created') {
-    const type = argumentString(args, 'type')
-    return (event) => (!type || event.data.feedbackType === type) && (!tool || event.data.tool === tool)
-  }
-  if (name === 'task.finished') {
-    const status = argumentString(args, 'status')
-    return (event) => (!tool || event.data.tool === tool) && (!status || event.data.status === status)
-  }
-  if (name === 'artifact.created' || name === 'artifact.deleted') {
-    return (event) => !tool || event.data.tool === tool
-  }
-  return () => true
+  return eventArgumentsFilter(name, args)
 }
 
 /** The Events extension passed to `new McpServer(..., { extensions })`. */
@@ -311,7 +320,8 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
   return {
     id: EVENTS_EXTENSION_ID,
     setup(ctx) {
-      ctx.capability({ delivery: [...EVENTS_CAPABILITY.delivery], methods: [...EVENTS_CAPABILITY.methods] })
+      const capability = eventsCapability()
+      ctx.capability({ delivery: capability.delivery, methods: capability.methods })
       const guard = (context: ServerContext): void => {
         if (!isModernRequest(context)) {
           throw new ProtocolError(-32601, 'events/* belongs to the 2026-07-28 revision; this request is on the 2025 era.')
@@ -333,7 +343,7 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           resultType: 'complete',
           events: page,
           ...(next ? { nextCursor: next } : {}),
-          deliveryModes: ['poll', 'stream'],
+          deliveryModes: webhookDeliveryEnabled() ? ['poll', 'stream', 'webhook'] : ['poll', 'stream'],
           bufferTtlMs: store.ttlMs,
           maxEvents: store.maxEntries,
         }
@@ -422,6 +432,67 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           truncated: page.truncated,
           nextPollMs: page.hasMore ? 0 : EVENTS_POLL_INTERVAL_MS,
         }
+      })
+
+      const webhookReply = async <T>(operation: () => Promise<T>): Promise<T> => {
+        try {
+          return await operation()
+        } catch (error) {
+          if (error instanceof WebhookError) throw new ProtocolError(error.code, error.message, error.data)
+          throw error
+        }
+      }
+
+      ctx.setRequestHandler('events/subscribe', { params: subscribeParamsSchema }, async (rawParams, context) => {
+        guard(context)
+        const params = rawParams as z.infer<typeof subscribeParamsSchema>
+        if (!isEventName(params.name)) {
+          throw new ProtocolError(-32602, `Unknown event type "${params.name}". Call events/list to see the event types.`, {
+            available: [...EVENT_NAMES],
+          })
+        }
+        if (!deps.webhooks) {
+          throw new ProtocolError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/subscribe.', {
+            hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
+          })
+        }
+        const result = await webhookReply(() => deps.webhooks!.subscribe({
+          access: deps.access(),
+          name: params.name as EventName,
+          url: params.url,
+          ...(params.arguments ? { arguments: params.arguments } : {}),
+          ...(params.ttlMs !== undefined ? { ttlMs: params.ttlMs } : {}),
+          ...(params.verify !== undefined ? { verify: params.verify } : {}),
+        }))
+        return { resultType: 'complete', subscription: result.subscription, secret: result.secret }
+      })
+
+      ctx.setRequestHandler('events/unsubscribe', { params: unsubscribeParamsSchema }, async (rawParams, context) => {
+        guard(context)
+        const params = rawParams as z.infer<typeof unsubscribeParamsSchema>
+        if (!deps.webhooks) {
+          throw new ProtocolError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/unsubscribe.', {
+            hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
+          })
+        }
+        const removed = await webhookReply(() => deps.webhooks!.unsubscribe(deps.access(), params.id))
+        if (!removed) {
+          throw new ProtocolError(-32602, `Unknown webhook subscription "${params.id}".`, {
+            hint: 'Call events/subscriptions to list subscriptions visible to this token.',
+          })
+        }
+        return { resultType: 'complete', id: params.id, removed: true }
+      })
+
+      ctx.setRequestHandler('events/subscriptions', { params: subscriptionsParamsSchema }, async (_params, context) => {
+        guard(context)
+        if (!deps.webhooks) {
+          throw new ProtocolError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/subscriptions.', {
+            hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
+          })
+        }
+        const subscriptions = await webhookReply(() => deps.webhooks!.list(deps.access()))
+        return { resultType: 'complete', subscriptions }
       })
 
       ctx.setRequestHandler('events/stream', { params: streamParamsSchema }, async (rawParams, context) => {

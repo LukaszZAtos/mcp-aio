@@ -106,6 +106,7 @@ import { TaskJobStore, type TaskJobToolResult } from './store/task-jobs.js'
 import { SqliteStore } from './store/sqlite.js'
 import { TaskStore } from './store/tasks.js'
 import { EventStore } from './store/events.js'
+import { WebhookService } from './store/webhooks.js'
 import { TokenStore } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { UsageLearningStore } from './store/usage-learning.js'
@@ -188,6 +189,8 @@ export interface UnifiedStores {
   feedback: FeedbackStore
   /** R89: durable lightweight event log for the Events extension. */
   events: EventStore
+  /** R94: opt-in webhook subscriptions and delivery for the Events extension. */
+  webhooks: WebhookService
   tokens: TokenStore
   appStore: AppStore
   apps: AppsManager
@@ -913,6 +916,7 @@ export async function createUnifiedStores(
     await events.record(input).catch(() => undefined)
   })
   const tokens = new TokenStore(cfg.tokensFile)
+  const webhooks = new WebhookService(events, tokens)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
   const agentControl = new AgentControlStore(join(cfg.home, 'agents.json'))
@@ -1078,6 +1082,7 @@ export async function createUnifiedStores(
     skillGate,
     feedback,
     events,
+    webhooks,
     tokens,
     appStore,
     apps,
@@ -2264,6 +2269,7 @@ export function buildMcpServerInstance(
         createEventsExtension(stores.events, {
           access: () => eventsAccess,
           roots: { workspaceDir: stores.config.workspaceDir, sandboxDir: stores.config.sandboxDir },
+          webhooks: stores.webhooks,
         }),
       ],
       // Roadmap P7: the logging capability stays declared so a request that
