@@ -1,6 +1,6 @@
 # Blind control query report
 
-Generated: 2026-12-17T00:46:43.239Z
+Generated: 2026-12-17T01:59:21.898Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
@@ -23,7 +23,8 @@ Disclosure: Set 1 was written before any ranking run. General fixes were made af
 | control9 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control10 | measurement | 70 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 10/10 | POMIAR |
 | control11 | measurement | 70 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 10/10 | POMIAR |
-| all | — | 683 | 0.985 | 0.999 | 0.991 | 85/85 | informational |
+| control12 | measurement | 72 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 12/12 | POMIAR |
+| all | — | 755 | 0.987 | 0.999 | 0.992 | 97/97 | informational |
 
 ## Warnings
 
@@ -541,7 +542,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 200 |
+| Avg search tokens | 199 |
 | Max search tokens | 286 |
 
 By kind:
@@ -685,7 +686,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 5/5 |
-| Avg search tokens | 205 |
+| Avg search tokens | 204 |
 | Max search tokens | 310 |
 
 By kind:
@@ -830,7 +831,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 203 |
+| Avg search tokens | 204 |
 | Max search tokens | 286 |
 
 By kind:
@@ -973,7 +974,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 201 |
+| Avg search tokens | 202 |
 | Max search tokens | 273 |
 
 By kind:
@@ -1700,3 +1701,185 @@ The data file is `console/scripts/agent-ux-control11-queries.json`. The queries 
 | `c11-68` | out_of_catalog | pl | measurement, r77, out_of_catalog | opłać rachunek za prąd za ten miesiąc | (no tool) |
 | `c11-69` | out_of_catalog | de | measurement, r77, out_of_catalog | buche eine zugfahrkarte nach münchen für freitag | (no tool) |
 | `c11-70` | out_of_catalog | es | measurement, r77, out_of_catalog | pide cita con el médico para el lunes | (no tool) |
+
+
+## New-feature feedback, server discovery and project/life context measurement set (72 queries, written after control11, never tuned on, frozen before first run) (72 frozen queries)
+
+Role: **measurement** (measurement-only: never used for tuning, never blocks CI).
+
+Queries: 72. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+
+No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
+
+Frozen-set rule: The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.
+
+Note: R84 control12: independent measurement set written with a new method (project and life context plus new-feature feedback and server-discovery requests). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK), 6 consumer no-tool requests (including 2 weather requests) and 6 out-of-catalog concept requests. At least 18 queries carry a realistic typo or missing diacritics. Written and frozen with SHA-256 before its first ranking run; never used for tuning and never edited after the first run.
+
+Control gate:
+
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control12 top-1 (72 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+| control control12 top-3 (72 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS (pomiar) |
+| control control12 MRR (72 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+
+| Metric | Value |
+| --- | ---: |
+| Queries | 72 |
+| Top-1 | 1.000 |
+| Top-3 | 1.000 |
+| MRR | 1.000 |
+| No-tool accuracy | 12/12 |
+| Avg search tokens | 221 |
+| Max search tokens | 344 |
+
+By kind:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `bug_report_typo` | 5 | 1.000 | 1.000 | 1.000 |
+| `feedback_question_typo` | 2 | 1.000 | 1.000 | 1.000 |
+| `server_discovery` | 4 | 1.000 | 1.000 | 1.000 |
+| `context_command_typo` | 3 | 1.000 | 1.000 | 1.000 |
+| `context_command` | 9 | 1.000 | 1.000 | 1.000 |
+| `multi_sentence_typo` | 3 | 1.000 | 1.000 | 1.000 |
+| `how_question` | 3 | 1.000 | 1.000 | 1.000 |
+| `single_action` | 11 | 1.000 | 1.000 | 1.000 |
+| `single_action_typo` | 7 | 1.000 | 1.000 | 1.000 |
+| `bug_report` | 1 | 1.000 | 1.000 | 1.000 |
+| `server_discovery_typo` | 2 | 1.000 | 1.000 | 1.000 |
+| `feedback_question` | 4 | 1.000 | 1.000 | 1.000 |
+| `multi_sentence` | 3 | 1.000 | 1.000 | 1.000 |
+| `how_question_typo` | 3 | 1.000 | 1.000 | 1.000 |
+| `out_of_scope_consumer` | 4 | 1.000 | 1.000 | 1.000 |
+| `out_of_scope_consumer_typo` | 2 | 1.000 | 1.000 | 1.000 |
+| `out_of_catalog` | 6 | 1.000 | 1.000 | 1.000 |
+
+By language:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `en` | 12 | 1.000 | 1.000 | 1.000 |
+| `pl` | 12 | 1.000 | 1.000 | 1.000 |
+| `de` | 12 | 1.000 | 1.000 | 1.000 |
+| `es` | 12 | 1.000 | 1.000 | 1.000 |
+| `fr` | 12 | 1.000 | 1.000 | 1.000 |
+| `uk` | 12 | 1.000 | 1.000 | 1.000 |
+
+By trait (a query can carry several tags):
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `measurement` | 72 | 1.000 | 1.000 | 1.000 |
+| `r84` | 72 | 1.000 | 1.000 | 1.000 |
+| `work` | 60 | 1.000 | 1.000 | 1.000 |
+| `typo` | 27 | 1.000 | 1.000 | 1.000 |
+| `feedback` | 12 | 1.000 | 1.000 | 1.000 |
+| `server_discovery` | 6 | 1.000 | 1.000 | 1.000 |
+| `consumer` | 6 | 1.000 | 1.000 | 1.000 |
+| `weather` | 3 | 1.000 | 1.000 | 1.000 |
+| `no_tool` | 12 | 1.000 | 1.000 | 1.000 |
+| `travel` | 1 | 1.000 | 1.000 | 1.000 |
+| `out_of_catalog` | 6 | 1.000 | 1.000 | 1.000 |
+
+Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
+
+| ID | Query | Picked (top 3) | Acceptable | Rank |
+| --- | --- | --- | --- | ---: |
+
+Misses:
+
+- none on the base catalog.
+
+Where the queries come from:
+
+| Kind | Origin |
+| --- | --- |
+| `bug_report` | User reports a bug or friction to the agent team. |
+| `feedback_question` | User asks how to send feedback or report a missing feature. |
+| `server_discovery` | User asks what the MCP server can do before connecting. |
+| `how_question` | Question about a work or life outcome, without a tool name. |
+| `context_command` | Short contextual command in project or daily life. |
+| `single_action` | Request for one action or outcome. |
+| `multi_sentence` | Two short sentences with context followed by the request. |
+| `out_of_scope_consumer` | Everyday consumer request outside the agent tools; no tool should match. |
+| `out_of_catalog` | Concept outside the catalog; no tool should match. |
+
+### Queries in the blind control set
+
+The data file is `console/scripts/agent-ux-control12-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `c12-01` | bug_report_typo | en | measurement, r84, work, typo, feedback | the agent keeps cutting off long answers. wher do I report that bug so the maintainers see it? | `submit_feedback` |
+| `c12-02` | feedback_question_typo | en | measurement, r84, work, typo, feedback | I want to send feedback about a missing export option; how do I tell the agent about it? | `submit_feedback` |
+| `c12-03` | server_discovery | en | measurement, r84, work, server_discovery | before I connect, what can this MCP server do for me? | `capability_lookup` |
+| `c12-04` | context_command_typo | en | measurement, r84, work, typo | my teammate is in Tokyo; what time is it there rihgt now? | `time_convert` |
+| `c12-05` | context_command | en | measurement, r84, work | I think I left some untracked files in the repo, can you check the working tree? | `git_status` |
+| `c12-06` | multi_sentence_typo | en | measurement, r84, work, typo | the test suite just broke after my edit. run it agian and tell me what failed | `test_run` |
+| `c12-07` | how_question | en | measurement, r84, work | how do I see the stack trace from the last failed test run? | `test_failures` |
+| `c12-08` | single_action | en | measurement, r84, work | save a note that the release review moved to Thursday afternoon | `memory_set` |
+| `c12-09` | single_action | en | measurement, r84, work | add update the API docs to our shared task list | `task_add` |
+| `c12-10` | single_action_typo | en | measurement, r84, work, typo | remind me evry Friday at 9 to send the status digest | `cron_create` |
+| `c12-11` | bug_report | pl | measurement, r84, work, feedback | agent gubi kontekst po dłuższej rozmowie, gdzie zgłosić taki błąd zespołowi? | `submit_feedback` |
+| `c12-12` | feedback_question_typo | pl | measurement, r84, work, typo, feedback | jak wysłać feedback do agenta o brakującym eksporcie zadań? | `submit_feedback` |
+| `c12-13` | server_discovery_typo | pl | measurement, r84, work, typo, server_discovery | co ten serwer MCP potrafi, zanim sie podlacze? | `capability_lookup` |
+| `c12-14` | context_command | pl | measurement, r84, work | jestem w Warszawie, a klient w Nowym Jorku; która tam jest godzina? | `time_convert` |
+| `c12-15` | context_command | pl | measurement, r84, work | sprawdź, czy w repozytorium został jakiś niezatwierdzony plik | `git_status` |
+| `c12-16` | multi_sentence_typo | pl | measurement, r84, work, typo | poprawiłem walidację i testy padły. uruchom je jescze raz i pokaż raport | `test_run` |
+| `c12-17` | how_question | pl | measurement, r84, work | które asercje nie przeszły w ostatnim przebiegu testów? | `test_failures` |
+| `c12-18` | single_action | pl | measurement, r84, work | zapisz w pamięci, że klient prosi o fakturę na inną nazwę | `memory_set` |
+| `c12-19` | single_action_typo | pl | measurement, r84, work, typo | dopisz do wspólnych zadań przygotowanie demonstracji na piatek | `task_add` |
+| `c12-20` | single_action_typo | pl | measurement, r84, work, typo | ustaw przypomnienie w każdy poniedziałek o 8 o przeglodzie tygodnia | `cron_create` |
+| `c12-21` | bug_report_typo | de | measurement, r84, work, typo, feedback | der Agent vergisst meine letzte Anweisng. Wo kann ich diesen Fehler dem Team melden? | `submit_feedback` |
+| `c12-22` | feedback_question | de | measurement, r84, work, feedback | Ich möchte Feedback zu einer fehlenden Exportfunktion geben. Wie melde ich das dem Agenten? | `submit_feedback` |
+| `c12-23` | server_discovery | de | measurement, r84, work, server_discovery | welche Aufgaben kann dieser MCP-Server übernehmen, bevor ich mich verbinde? | `capability_lookup` |
+| `c12-24` | context_command | de | measurement, r84, work | Ein Kollege sitzt in Sydney. Wie spät ist es dort gerade? | `time_convert` |
+| `c12-25` | context_command_typo | de | measurement, r84, work, typo | Prüfe bitte, ob im Arbeitsverzeichniss noch nicht bestätigte Änderungen liegen. | `git_status` |
+| `c12-26` | multi_sentence | de | measurement, r84, work | Die Tests sind nach meinem Patch rot. Starte die Suite erneut und gib mir einen Bericht. | `test_run` |
+| `c12-27` | how_question_typo | de | measurement, r84, work, typo | Zeig mir die Fehlerstellen aus dem letzten Testlaf. | `test_failures` |
+| `c12-28` | single_action | de | measurement, r84, work | Merke dir, dass das Review auf Freitag verschoben wurde. | `memory_set` |
+| `c12-29` | single_action | de | measurement, r84, work | Trag die Aktualisierung der Dokumentation in die gemeinsame Aufgabenliste ein. | `task_add` |
+| `c12-30` | single_action | de | measurement, r84, work | Erstelle eine wiederkehrende Erinnerung jeden Montag um 7 für den Wochenstart. | `cron_create` |
+| `c12-31` | bug_report_typo | es | measurement, r84, work, typo, feedback | el asistente se olbida del contexto; ¿dónde puedo reportar este fallo al equipo? | `submit_feedback` |
+| `c12-32` | feedback_question | es | measurement, r84, work, feedback | quiero enviar feedback al agente sobre una función que falta, ¿cómo lo hago? | `submit_feedback` |
+| `c12-33` | server_discovery_typo | es | measurement, r84, work, typo, server_discovery | antes de conetarme, ¿qué puede hacer este servidor MCP? | `capability_lookup` |
+| `c12-34` | context_command | es | measurement, r84, work | mi cliente está en Ciudad de México, que hora es allí ahora mismo? | `time_convert` |
+| `c12-35` | context_command | es | measurement, r84, work | revisa si quedaron archivos sin confirmar en el repositorio del proyecto | `git_status` |
+| `c12-36` | multi_sentence | es | measurement, r84, work | las pruebas fallaron después del cambio; vuelve a ejecutarlas y dame el informe | `test_run` |
+| `c12-37` | how_question_typo | es | measurement, r84, work, typo | muéstrame los errores de la última ejecucion de pruebas | `test_failures` |
+| `c12-38` | single_action | es | measurement, r84, work | guarda en memoria que la reunión se pasa al jueves | `memory_set` |
+| `c12-39` | single_action | es | measurement, r84, work | añade la revisión del manual a las tareas compartidas | `task_add` |
+| `c12-40` | single_action_typo | es | measurement, r84, work, typo | crea un recordatorio cada viernes a las seis para enviar el rsumen | `cron_create` |
+| `c12-41` | bug_report_typo | fr | measurement, r84, work, typo, feedback | l'assistant perd le file après quelques échanges, où signaler ce bug à l'équipe ? | `submit_feedback` |
+| `c12-42` | feedback_question | fr | measurement, r84, work, feedback | je voudrais envoyer un feedback à l'agent sur une fonction absente, comment faire ? | `submit_feedback` |
+| `c12-43` | server_discovery | fr | measurement, r84, work, server_discovery | que peut faire ce serveur MCP avant que je me connecte ? | `capability_lookup` |
+| `c12-44` | context_command | fr | measurement, r84, work | mon collègue travaille à Montréal, quelle heure est-il chez lui en ce moment ? | `time_convert` |
+| `c12-45` | context_command_typo | fr | measurement, r84, work, typo | verifie s'il reste des fichiers non validés dans le dépôt | `git_status` |
+| `c12-46` | multi_sentence | fr | measurement, r84, work | les tests ont échoué après ma correction ; relance la suite et donne-moi le rapport | `test_run` |
+| `c12-47` | how_question_typo | fr | measurement, r84, work, typo | montre-moi les erreurs du dernier passge des tests | `test_failures` |
+| `c12-48` | single_action | fr | measurement, r84, work | garde en mémoire que la démo est décalée à vendredi | `memory_set` |
+| `c12-49` | single_action | fr | measurement, r84, work | ajoute la mise à jour du guide aux tâches partagées | `task_add` |
+| `c12-50` | single_action_typo | fr | measurement, r84, work, typo | programe un rappel chaque mardi à 9 h pour la réunion d'équipe | `cron_create` |
+| `c12-51` | bug_report_typo | uk | measurement, r84, work, typo, feedback | агент забуває контекст після килькох повідомлень, де повідомити про цю помилку команді? | `submit_feedback` |
+| `c12-52` | feedback_question | uk | measurement, r84, work, feedback | хочу надіслати відгук агенту про відсутню функцію, як це зробити? | `submit_feedback` |
+| `c12-53` | server_discovery | uk | measurement, r84, work, server_discovery | які можливості цей MCP-сервер заявляє до підключення? | `capability_lookup` |
+| `c12-54` | context_command | uk | measurement, r84, work | мій колега зараз у Торонто, котра там година? | `time_convert` |
+| `c12-55` | context_command | uk | measurement, r84, work | перевір, чи залишилися незакомічені файли в репозиторії | `git_status` |
+| `c12-56` | multi_sentence_typo | uk | measurement, r84, work, typo | тести впали після моєї правки; запусти їх ще раз і дай звіт | `test_run` |
+| `c12-57` | how_question | uk | measurement, r84, work | покажи помилки з останнього запуску тестів | `test_failures` |
+| `c12-58` | single_action_typo | uk | measurement, r84, work, typo | запамятай, що зустріч перенесли на четвер | `memory_set` |
+| `c12-59` | single_action | uk | measurement, r84, work | додай оновлення документації до спільних завдань | `task_add` |
+| `c12-60` | single_action_typo | uk | measurement, r84, work, typo | створи нагадування щопятниці о дев'ятій надіслати звіт | `cron_create` |
+| `c12-61` | out_of_scope_consumer | en | measurement, r84, consumer, weather, no_tool | what is the weather in Lisbon tomorrow morning? | (no tool) |
+| `c12-62` | out_of_scope_consumer | pl | measurement, r84, consumer, no_tool | znajdź przepis na szybki obiad z ciecierzycy | (no tool) |
+| `c12-63` | out_of_scope_consumer_typo | de | measurement, r84, typo, consumer, weather, no_tool | Wie wird das Wetter morgen in Hambrug? | (no tool) |
+| `c12-64` | out_of_scope_consumer | es | measurement, r84, consumer, no_tool | ¿me recomiendas una película para esta noche? | (no tool) |
+| `c12-65` | out_of_scope_consumer | fr | measurement, r84, consumer, travel, no_tool | réserve-moi un billet de train pour Lyon demain | (no tool) |
+| `c12-66` | out_of_scope_consumer_typo | uk | measurement, r84, typo, consumer, weather, no_tool | яка погода буде у Львові завтра вранци? | (no tool) |
+| `c12-67` | out_of_catalog | en | measurement, r84, out_of_catalog, no_tool | diagnose what illness causes these symptoms | (no tool) |
+| `c12-68` | out_of_catalog | pl | measurement, r84, out_of_catalog, no_tool | czy mogę pozwać sąsiada o hałas i jaka jest szansa na wygraną w sądzie? | (no tool) |
+| `c12-69` | out_of_catalog | de | measurement, r84, out_of_catalog, no_tool | simuliere die Quantenverschränkung eines Wasserstoffmoleküls | (no tool) |
+| `c12-70` | out_of_catalog | es | measurement, r84, out_of_catalog, no_tool | predice si mañana subirá la acción de esta empresa en bolsa | (no tool) |
+| `c12-71` | out_of_catalog | fr | measurement, r84, out_of_catalog, no_tool | analyse ma partie d’échecs et propose le meilleur coup | (no tool) |
+| `c12-72` | out_of_catalog | uk | measurement, r84, out_of_catalog, no_tool | напиши музику для весільного танцю у стилі джаз | (no tool) |

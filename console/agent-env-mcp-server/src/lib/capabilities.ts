@@ -192,8 +192,11 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     // i18n-data:
     keywords: [
     // i18n-data-end
-      'capability', 'capabilities', 'discovery', 'help', 'what can you do', 'which tool', 'tool', 'tools',
-      'registry', 'bridge', 'profile', 'profiles', 'mcp apps', 'routing', 'mapa', 'mo\u017cliwo\u015bci', 'mo\u017cliwosci',
+      'capability', 'capabilities', 'discovery', 'help', 'what can you do', 'what can the server do', 'which tool', 'tool', 'tools',
+      'registry', 'bridge', 'profile', 'profiles', 'mcp apps', 'routing', 'server', 'mcp server',
+      'server capabilities', 'what can this server do', 'serwer', 'serwera', 'potrafi', 'mo\u017cliwo\u015bci', 'mo\u017cliwosci',
+      'serveur', 'serveur mcp', 'que peut faire', 'servidor', 'servidor mcp', 'que puede hacer',
+      'fahigkeiten', 'aufgaben', 'welche aufgaben', 'was kann der server', 'capacites', 'capacidades',
       'potrafisz', 'umiesz', 'narz\u0119dzia', 'narzedzia', 'wyb\u00f3r narz\u0119dzia',
     ],
     tools: unique(
@@ -603,7 +606,9 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     category: 'Agent feedback and gap reporting',
     jobs: 'Report a missing capability, bug, unclear documentation, unexpected response, unhelpful error or performance problem so the operator can improve the server',
     // i18n-data:
-    keywords: ['feedback', 'report', 'missing capability', 'bug', 'unclear documentation', 'unhelpful error', 'problem', 'stuck', 'zwrotna', 'zgłoszenie', 'zgłos', 'błąd', 'brak', 'problem', 'utknięty'],
+    keywords: ['feedback', 'report', 'missing capability', 'bug', 'unclear documentation', 'unhelpful error', 'problem', 'stuck', 'zwrotna', 'zgłoszenie', 'zgłos', 'błąd', 'brak', 'problem', 'utknięty',
+      'fehler', 'melden', 'fehlende', 'funktion', 'wunsch', 'fallo', 'reportar', 'sugerencia', 'falta', 'signaler', 'signale', 'erreur', 'absente',
+      'zglosic', 'zgloszenie', 'blad', 'brakuje', 'wyslac'],
     // i18n-data-end
     tools: ['submit_feedback'],
     status: 'full',

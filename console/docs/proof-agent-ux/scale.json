@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T00:26:19.772Z",
+  "generatedAt": "2026-12-17T01:59:15.378Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -12,8 +12,8 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 377,
-        "catalogTokens": 122066,
+        "tools": 378,
+        "catalogTokens": 122373,
         "top1": 1,
         "top3": 1,
         "mrr": 1,
@@ -24,8 +24,8 @@
       },
       {
         "multiplier": 3,
-        "tools": 1131,
-        "catalogTokens": 367368,
+        "tools": 1134,
+        "catalogTokens": 368293,
         "top1": 1,
         "top3": 1,
         "mrr": 1,
@@ -36,8 +36,8 @@
       },
       {
         "multiplier": 5,
-        "tools": 1885,
-        "catalogTokens": 612855,
+        "tools": 1890,
+        "catalogTokens": 614399,
         "top1": 1,
         "top3": 1,
         "mrr": 1,
@@ -60,8 +60,8 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 377,
-        "catalogTokens": 122066,
+        "tools": 378,
+        "catalogTokens": 122373,
         "top1": 0.85,
         "top3": 0.95,
         "mrr": 0.8917,
@@ -190,8 +190,8 @@
       },
       {
         "multiplier": 3,
-        "tools": 1131,
-        "catalogTokens": 367368,
+        "tools": 1134,
+        "catalogTokens": 368293,
         "top1": 0.8667,
         "top3": 0.9333,
         "mrr": 0.9019,
@@ -307,8 +307,8 @@
       },
       {
         "multiplier": 5,
-        "tools": 1885,
-        "catalogTokens": 612855,
+        "tools": 1890,
+        "catalogTokens": 614399,
         "top1": 0.8667,
         "top3": 0.9333,
         "mrr": 0.9028,
@@ -1190,7 +1190,7 @@
       "mrr": 0.9646,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 228,
+      "avgSearchTokens": 227,
       "maxSearchTokens": 331,
       "misses": [
         {
@@ -1366,7 +1366,7 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 377,
+        "tools": 378,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -1374,7 +1374,7 @@
           "mrr": 0.9646,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 228,
+          "avgSearchTokens": 227,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -1550,7 +1550,7 @@
       },
       {
         "multiplier": 3,
-        "tools": 1131,
+        "tools": 1134,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -1558,7 +1558,7 @@
           "mrr": 0.9583,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 218,
+          "avgSearchTokens": 217,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -1734,7 +1734,7 @@
       },
       {
         "multiplier": 5,
-        "tools": 1885,
+        "tools": 1890,
         "metrics": {
           "total": 66,
           "top1": 0.9394,
@@ -1742,7 +1742,7 @@
           "mrr": 0.9606,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 215,
+          "avgSearchTokens": 214,
           "maxSearchTokens": 308,
           "misses": [
             {

@@ -1,6 +1,6 @@
 # R8b hard human query report
 
-Generated: 2026-12-17T00:26:14.550Z
+Generated: 2026-12-17T01:59:18.184Z
 
 ## Hard human query set (R8b follow-up, 66 queries)
 
@@ -15,7 +15,7 @@ No-tool rule: For a no_tool query the correct answer is that no tool matches: to
 | Top-3 | 1.000 |
 | MRR | 0.965 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 228 |
+| Avg search tokens | 227 |
 | Max search tokens | 331 |
 
 ### Before and after ranking fixes
@@ -164,6 +164,6 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 377 | 0.939 | 1.000 | 0.965 | 6/6 | 228 |
-| x3 | 1131 | 0.939 | 0.970 | 0.958 | 6/6 | 218 |
-| x5 | 1885 | 0.939 | 0.970 | 0.961 | 6/6 | 215 |
+| x1 | 378 | 0.939 | 1.000 | 0.965 | 6/6 | 227 |
+| x3 | 1134 | 0.939 | 0.970 | 0.958 | 6/6 | 217 |
+| x5 | 1890 | 0.939 | 0.970 | 0.961 | 6/6 | 214 |

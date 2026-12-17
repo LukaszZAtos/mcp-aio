@@ -1574,7 +1574,46 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   провалене: ['fail', 'failed', 'failure', 'error'],
   збій: ['fail', 'failed', 'failure', 'error'],
   збої: ['fail', 'failed', 'failure', 'error'],
-
+  // R84: general feedback reporting, recurring schedules, typo and
+  // multilingual action vocabulary used only for query matching.
+  feedback: ['feedback', 'report', 'bug', 'issue', 'problem', 'suggestion'],
+  agian: ['again', 'retry', 'rerun', 'repeat'],
+  evry: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
+  rihgt: ['right', 'time', 'now'],
+  passge: ['passage', 'run', 'test'],
+  zglosic: ['feedback', 'report', 'bug', 'submit'],
+  zglosisz: ['feedback', 'report', 'bug', 'submit'],
+  zglos: ['feedback', 'report', 'bug', 'submit'],
+  zgloszenie: ['feedback', 'report', 'bug'],
+  zgloszenia: ['feedback', 'report', 'bug'],
+  melden: ['report', 'feedback', 'submit'],
+  melde: ['report', 'feedback', 'submit'],
+  meldet: ['report', 'feedback', 'submit'],
+  fehler: ['error', 'bug'],
+  fehlers: ['error', 'bug'],
+  fehlende: ['missing', 'feedback', 'feature'],
+  fehlenden: ['missing', 'feedback', 'feature'],
+  fehlender: ['missing', 'feedback', 'feature'],
+  wunsch: ['request', 'feedback'],
+  reportar: ['report', 'feedback', 'bug'],
+  reporta: ['report', 'feedback', 'bug'],
+  signaler: ['report', 'feedback', 'submit'],
+  signale: ['report', 'feedback', 'submit'],
+  відгук: ['feedback', 'report'],
+  відгуку: ['feedback', 'report'],
+  відгуки: ['feedback', 'report'],
+  повідомити: ['report', 'feedback'],
+  повідом: ['report', 'feedback'],
+  повідомте: ['report', 'feedback'],
+  vuelve: ['again', 'retry', 'rerun', 'repeat'],
+  vuelvan: ['again', 'retry', 'rerun', 'repeat'],
+  ejecutarlas: ['run', 'execute', 'test'],
+  ejecutarlo: ['run', 'execute', 'test'],
+  ejecutarla: ['run', 'execute', 'test'],
+  ejecutarlos: ['run', 'execute', 'test'],
+  relance: ['again', 'rerun', 'retry', 'run'],
+  relancer: ['again', 'rerun', 'retry', 'run'],
+  relancez: ['again', 'rerun', 'retry', 'run'],
 }
 
 const STOPWORDS = new Set(
@@ -1745,6 +1784,31 @@ const PHRASE_ALIASES: Array<[RegExp, string]> = [
   [/\bbaza\s+wiedzy\b/g, 'rag knowledge base'],
   [/\bбаза\s+знань\b/g, 'rag knowledge base'],
   [/\b(?:zadanie|zadania)\s+harmonogramu\b/g, 'cron job'],
+  // R84: feedback report phrases and server capability questions in six
+  // languages; recurring weekday phrases become schedule jobs.
+  [/\bapi\s+(?:docs?|documentation)\b/g, 'documentation'],
+  [/\breport\b(?=[^]*\b(?:bug|error|issue|problem)\b[^]*\b(?:team|maintainers?|agents?|developers?|support)\b)/g, 'feedback'],
+  [/\bfehler\b(?=[^]*\b(?:melden|team|agenten?)\b)/g, 'feedback'],
+  [/\breportar\b(?=[^]*\b(?:fallo|error|problema|bug)\b)/g, 'feedback'],
+  [/\bsignaler\b(?=[^]*\b(?:bug|probleme|erreur)\b)/g, 'feedback'],
+  [/(?<![\p{L}])повідомити(?=[^]*помилк[\p{L}]*)/gu, 'feedback'],
+  [/(?<![\p{L}])відгук[\p{L}]*/gu, 'feedback'],
+  [/\bgarde\s+en\s+memoire\b/g, 'save memory note'],
+  [/\bwhat can (?:this |the )?(?:mcp )?server do(?: for me)?\b/g, 'capability lookup'],
+  [/\bco (?:ten )?(?:serwer mcp )?potrafi\b/g, 'capability lookup'],
+  [/\bwelche (?:aufgaben|fahigkeiten|funktionen) kann (?:dieser )?(?:mcp )?server(?: ubernehmen)?\b/g, 'capability lookup'],
+  [/\bque puede hacer (?:este )?(?:servidor mcp|servidor)\b/g, 'capability lookup'],
+  [/\bque peut faire (?:ce )?(?:serveur mcp|serveur)\b/g, 'capability lookup'],
+  [/(?<![\p{L}])які можливості (?:це[ий] )?(?:mcp )?сервер[\p{L}]*/gu, 'capability lookup'],
+  [/\b(?:every|each|evry)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekday|week|day|morning|evening)\b/g, 'cron job'],
+  [/\b(?:w\s+)?kazd\w*\s+(?:poniedzial\w*|wtorek|srod\w*|czwart\w*|piatek|sobot\w*|niedziel\w*|tydzien|dzien|rano)\b/g, 'cron job'],
+  [/\b(?:jeden|jede|jedes|alle)\s+(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|woche|tag|morgen)\b/g, 'cron job'],
+  [/\bwiederkehrend\w*\s+erinnerung\w*\b/g, 'cron job'],
+  [/\bcada\s+(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|semana|dia|manana)\b/g, 'cron job'],
+  [/\bchaque\s+(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine|jour|matin|soir)\b/g, 'cron job'],
+  [/що(?:пятниц|понеділк|вівторк|серед|четвер|субот|неділ)[а-яіїєґ]*/gu, 'cron job'],
+  [/(?<![\p{L}])кожн[а-яіїєґ]*\s+(?:понеділк|вівторк|серед|четверг|пятниц|субот|неділ|тиждень|день)[а-яіїєґ]*/gu, 'cron job'],
+  [/\btrag(?:e|st|t)?\b(?=[^]*\bein\b)/g, 'add'],
 ]
 
 function applyPhraseAliases(normalized: string): string {
@@ -2093,8 +2157,13 @@ function parseQuery(query: string): {
   asksAboutFailure: boolean
   asksRerun: boolean
   gitPresence: boolean
+  asksFeedback: boolean
+  asksCapability: boolean
+  recurringSchedule: boolean
+  targetsFailedTests: boolean
 } {
-  const normalized = applyPhraseAliases(normalizeText(query))
+  const rawNormalized = normalizeText(query)
+  const normalized = applyPhraseAliases(rawNormalized)
   const terms: QueryTerm[] = []
   const expanded = new Set<string>()
   const tokens = normalized ? normalized.split(' ') : []
@@ -2200,7 +2269,16 @@ function parseQuery(query: string): {
     normalizedTokens.some((word) => /^(?:uncommitted|uncommited|niezatwierdz|unbestatigt|незакоміч)/u.test(word)) ||
     hasExpansion(/^uncommitted$/)
   const commitContext = hasExpansion(/^(?:commit|commits|git|repo|repository)$/)
-  const asksGitPresence = presenceMarker && changeMention && (repoMention || uncommittedMarker || commitContext)
+  const statusCheckMarker = normalizedTokens.some((word) =>
+    ['check', 'sprawdz', 'prufe', 'revisa', 'verifie', 'перевір'].includes(word),
+  )
+  const explicitDiffWord = normalizedTokens.some((word) =>
+    ['diff', 'commit', 'commits', 'log', 'branch'].includes(word),
+  )
+  const asksGitPresence =
+    (presenceMarker || (statusCheckMarker && !explicitDiffWord)) &&
+    changeMention &&
+    (repoMention || uncommittedMarker || commitContext)
   if (asksGitPresence) {
     intents.add('status')
     primary = 'status'
@@ -2224,7 +2302,14 @@ function parseQuery(query: string): {
   // with a non-question word ("si en...", "sais-tu...", "en..."). Mark the
   // question-shaped list intent so the unsupported-topic guard does not drop it
   // just because the city names add several unmatched content words.
-  const hasTimeConcept = terms.some((term) => !term.negated && TIME_QUESTION_TERMS.has(term.raw))
+  const hasTimeConcept =
+    terms.some((term) => !term.negated && TIME_QUESTION_TERMS.has(term.raw)) ||
+    TIME_QUESTION_PATTERNS.some((pattern) => pattern.test(rawNormalized))
+  const asksCapability = CAPABILITY_QUESTION_PATTERNS.some((pattern) => pattern.test(rawNormalized))
+  if (asksCapability) {
+    intents.add('list')
+    primary = 'list'
+  }
   if (hasTimeConcept && !primary) {
     intents.add('list')
     primary = 'list'
@@ -2252,6 +2337,24 @@ function parseQuery(query: string): {
           RERUN_WORDS.has(stem(term.raw)) ||
           term.expansions.some((word) => RERUN_WORDS.has(word))),
     )
+  const asksFeedback = terms.some(
+    (term) => !term.negated && term.expansions.some((word) => word === 'feedback'),
+  )
+  if (asksFeedback && !primary) {
+    intents.add('list')
+    primary = 'list'
+  }
+  const recurringSchedule = terms.some((term) => !term.negated && term.raw === 'cron')
+  const targetsFailedTests =
+    /\bonly\b[^]*\btests?\b[^]*\b(?:failed|faild|failing)\b/.test(rawNormalized) ||
+    /\btests?\s+that\s+(?:failed|faild|fail)\b/.test(rawNormalized) ||
+    /\b(?:failed|faild)\s+tests?\b/.test(rawNormalized) ||
+    /\bnieudn\w*\s+test\w*/.test(rawNormalized) ||
+    /\btylko\b[^]*\bnieudn\w*/.test(rawNormalized) ||
+    /\bnur\b[^]*\b(?:fehlgeschlagen\w*)\s+test\w*/.test(rawNormalized) ||
+    /\bsolo\b[^]*\btest\w*[^]*\bfall\w*/.test(rawNormalized) ||
+    /\bseulement\b[^]*\btests?\b[^]*\b(?:echoue|echoues|rate)\w*/.test(rawNormalized) ||
+    /(?<![\p{L}])лише\b[^]*\bневдал\w*\s+тест\w*/u.test(rawNormalized)
   return {
     terms,
     normalized,
@@ -2262,6 +2365,10 @@ function parseQuery(query: string): {
     asksAboutFailure,
     asksRerun,
     gitPresence: asksGitPresence,
+    asksFeedback,
+    asksCapability,
+    recurringSchedule,
+    targetsFailedTests,
   }
 }
 
@@ -2434,6 +2541,10 @@ interface PreparedQuery {
   asksAboutFailure: boolean
   asksRerun: boolean
   gitPresence: boolean
+  asksFeedback: boolean
+  asksCapability: boolean
+  recurringSchedule: boolean
+  targetsFailedTests: boolean
   firstContentIndex: number
   expandedWords: Set<string>
 }
@@ -2525,7 +2636,7 @@ const GENERIC_HEAD_TERMS = new Set(
 // tools even when the query also mentions a test run.
 // i18n-data: failure and rerun vocabulary used only for query matching.
 const FAILURE_WORDS = new Set(
-  'fail failed failing failure failures error errors blad bladem bledem bledy bledow nieudane nieudany nieudanych nieudanego fehlgeschlagen fehler echoue echouer echouent echoues echec echecs tombe tombes tomber tombent errores fallo falla fallos fallaron cayeron caido caida caidos caidas broke broken rot roter rotes wysypalo wysypal wysypala padl padla padlo padly провалилися провалився провалилась провалилося провалено провалені провалений провалена провалене збій збої'.split(' '),
+  'fail failed failing failure failures error errors blad bladem bledem bledy bledow nieudane nieudany nieudanych nieudanego fehlgeschlagen fehler echoue echouer echouent echoues echec echecs erreur erreurs tombe tombes tomber tombent errores fallo falla fallos fallaron cayeron caido caida caidos caidas broke broken rot roter rotes wysypalo wysypal wysypala padl padla padlo padly провалилися провалився провалилась провалилося провалено провалені провалений провалена провалене збій збої'.split(' '),
 )
 // R80: explicit imperative run-command forms used only to distinguish a request
 // to run tests ("lance les tests", "запусти тести") from a failure report.
@@ -2563,6 +2674,19 @@ const TIME_QUESTION_TERMS = new Set([
 const RERUN_WORDS = new Set(
   'rerun reruns ponownie again retry retries powtorz powtorzyc wiederholen repetir reintentar encore'.split(' '),
 )
+// R84: general patterns for time questions in context sentences, capability
+// questions about the MCP server, and recurring reminder creation.
+// i18n-data: question patterns used only for query matching.
+const TIME_QUESTION_PATTERNS = [/\bwhat\s+time\s+is\s+it\b/]
+const CAPABILITY_QUESTION_PATTERNS = [
+  /\bwhat can (?:this |the )?(?:mcp )?server do\b/,
+  /\bco (?:ten )?(?:serwer mcp )?potrafi\b/,
+  /\bwelche (?:aufgaben|fahigkeiten|funktionen) kann (?:dieser )?(?:mcp )?server\b/,
+  /\bque puede hacer (?:este )?(?:servidor mcp|servidor)\b/,
+  /\bque peut faire (?:ce )?(?:serveur mcp|serveur)\b/,
+  /(?:^| )які можливості (?:це[ий] )?(?:mcp )?сервер/,
+]
+// i18n-data-end
 // i18n-data-end
 const READ_ONLY_DESCRIPTION = /Side effects:\s*read-only/i
 
@@ -2994,6 +3118,10 @@ export function searchToolCatalog(
     asksAboutFailure: query.asksAboutFailure,
     asksRerun: query.asksRerun,
     gitPresence: query.gitPresence,
+    asksFeedback: query.asksFeedback,
+    asksCapability: query.asksCapability,
+    recurringSchedule: query.recurringSchedule,
+    targetsFailedTests: query.targetsFailedTests,
     firstContentIndex: preparedTerms.findIndex((term) => !term.negated && !term.actionOnly),
     expandedWords,
   }
@@ -3016,11 +3144,40 @@ export function searchToolCatalog(
       const capability = capabilityBoost.get(tool.entry.name) ?? 0
       let score = base.score + capability
       if (trace && capability > 0) trace.events.push({ kind: 'capability', op: 'add', value: capability })
+      // R84: general intent refinements. Feedback reporting prefers the
+      // feedback tool; recurring reminders prefer the cron creator over a
+      // one-off memory note; capability questions prefer the capability lookup.
+      if (query.asksFeedback && (tool.groupTokens.has('feedback') || tool.nameTokens.has('feedback'))) {
+        score *= 2.5
+        trace?.events.push({ kind: 'feedback_boost', op: 'multiply', value: 2.5 })
+      }
+      if (query.recurringSchedule && tool.groupTokens.has('memory')) {
+        score *= 0.35
+        trace?.events.push({ kind: 'recurring_memory_demote', op: 'multiply', value: 0.35 })
+      }
+      if (query.recurringSchedule && tool.nameTokens.has('cron') && (tool.action.has('set') || tool.nameTokens.has('create'))) {
+        score *= 1.5
+        trace?.events.push({ kind: 'recurring_cron_boost', op: 'multiply', value: 1.5 })
+      }
+      if (query.asksCapability && tool.nameTokens.has('capability') && tool.nameTokens.has('lookup')) {
+        score *= 2.5
+        trace?.events.push({ kind: 'capability_question_boost', op: 'multiply', value: 2.5 })
+      }
+      if (query.asksRerun && query.asksAboutFailure && !query.targetsFailedTests) {
+        if (tool.nameTokens.has('test') && tool.action.has('run')) {
+          score *= 1.4
+          trace?.events.push({ kind: 'rerun_whole_suite', op: 'multiply', value: 1.4 })
+        }
+        if (tool.nameTokens.has('test') && tool.nameTokens.has('failed')) {
+          score *= 0.65
+          trace?.events.push({ kind: 'rerun_failed_target_demote', op: 'multiply', value: 0.65 })
+        }
+      }
       // A failure question ("what failed", "last failed test run") looks for a
       // report; destructive rerun/run tools must not win just because they share
       // the words test/run, even with a capability-category boost. An explicit
       // rerun/again request keeps the action bias.
-      if (query.asksAboutFailure && !query.asksRerun) {
+      if (query.asksAboutFailure && !query.asksRerun && !query.asksFeedback) {
         const factor = READ_ONLY_DESCRIPTION.test(tool.entry.description) ? 1.5 : 0.5
         score *= factor
         trace?.events.push({ kind: factor > 1 ? 'failure_read_only' : 'failure_penalty', op: 'multiply', value: factor })

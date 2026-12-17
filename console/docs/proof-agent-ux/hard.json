@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T00:26:14.550Z",
+  "generatedAt": "2026-12-17T01:59:18.184Z",
   "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact tool_search payload with limit 5.",
   "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 with the missing explanation and nearest category. It counts as a rank-1 hit; a confident tool hit is a miss.",
   "queries": 66,
@@ -765,7 +765,7 @@
     "mrr": 0.9646,
     "noToolTotal": 6,
     "noToolCorrect": 6,
-    "avgSearchTokens": 228,
+    "avgSearchTokens": 227,
     "maxSearchTokens": 331,
     "misses": [
       {
@@ -941,7 +941,7 @@
   "levels": [
     {
       "multiplier": 1,
-      "tools": 377,
+      "tools": 378,
       "metrics": {
         "total": 66,
         "top1": 0.9394,
@@ -949,7 +949,7 @@
         "mrr": 0.9646,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 228,
+        "avgSearchTokens": 227,
         "maxSearchTokens": 331,
         "misses": [
           {
@@ -1125,7 +1125,7 @@
     },
     {
       "multiplier": 3,
-      "tools": 1131,
+      "tools": 1134,
       "metrics": {
         "total": 66,
         "top1": 0.9394,
@@ -1133,7 +1133,7 @@
         "mrr": 0.9583,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 218,
+        "avgSearchTokens": 217,
         "maxSearchTokens": 331,
         "misses": [
           {
@@ -1309,7 +1309,7 @@
     },
     {
       "multiplier": 5,
-      "tools": 1885,
+      "tools": 1890,
       "metrics": {
         "total": 66,
         "top1": 0.9394,
@@ -1317,7 +1317,7 @@
         "mrr": 0.9606,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 215,
+        "avgSearchTokens": 214,
         "maxSearchTokens": 308,
         "misses": [
           {

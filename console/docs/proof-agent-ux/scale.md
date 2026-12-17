@@ -1,6 +1,6 @@
 # R8b catalog scale report
 
-Generated: 2026-12-17T00:26:19.772Z
+Generated: 2026-12-17T01:59:15.378Z
 
 Same ranking function (`searchToolCatalog`) and the same query sets as `eval.md` (20 scenarios) and `agent-ux-bench-queries.json` (60 queries), run on x1, x3 and x5 synthetic catalogs.
 
@@ -14,9 +14,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 377 | 122,066 | 1.000 | 1.000 | 1.000 | 197 | 272 |
-| x3 | 1131 | 367,368 | 1.000 | 1.000 | 1.000 | 195 | 258 |
-| x5 | 1885 | 612,855 | 1.000 | 1.000 | 1.000 | 191 | 256 |
+| x1 | 378 | 122,373 | 1.000 | 1.000 | 1.000 | 197 | 272 |
+| x3 | 1134 | 368,293 | 1.000 | 1.000 | 1.000 | 195 | 258 |
+| x5 | 1890 | 614,399 | 1.000 | 1.000 | 1.000 | 191 | 256 |
 
 Misses per level:
 
@@ -34,9 +34,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 377 | 122,066 | 0.850 | 0.950 | 0.892 | 227 | 376 |
-| x3 | 1131 | 367,368 | 0.867 | 0.933 | 0.902 | 225 | 376 |
-| x5 | 1885 | 612,855 | 0.867 | 0.933 | 0.903 | 224 | 351 |
+| x1 | 378 | 122,373 | 0.850 | 0.950 | 0.892 | 227 | 376 |
+| x3 | 1134 | 368,293 | 0.867 | 0.933 | 0.902 | 225 | 376 |
+| x5 | 1890 | 614,399 | 0.867 | 0.933 | 0.903 | 224 | 351 |
 
 Misses per level:
 
@@ -57,7 +57,7 @@ No-tool rule: For a no_tool query the correct answer is that no tool matches: to
 | Top-3 | 1.000 |
 | MRR | 0.965 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 228 |
+| Avg search tokens | 227 |
 | Max search tokens | 331 |
 
 ### Before and after ranking fixes
@@ -206,6 +206,6 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 377 | 0.939 | 1.000 | 0.965 | 6/6 | 228 |
-| x3 | 1131 | 0.939 | 0.970 | 0.958 | 6/6 | 218 |
-| x5 | 1885 | 0.939 | 0.970 | 0.961 | 6/6 | 215 |
+| x1 | 378 | 0.939 | 1.000 | 0.965 | 6/6 | 227 |
+| x3 | 1134 | 0.939 | 0.970 | 0.958 | 6/6 | 217 |
+| x5 | 1890 | 0.939 | 0.970 | 0.961 | 6/6 | 214 |

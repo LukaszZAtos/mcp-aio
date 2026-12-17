@@ -1,6 +1,6 @@
 # Agent UX evaluation report (R4 + R8b)
 
-Generated: 2026-12-17T01:03:55.957Z · version 0.1.72 · config v8
+Generated: 2026-12-17T02:10:14.781Z · version 0.1.72 · config v8
 
 Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The harness runs the real app and a real MCP SDK client on seeded fixtures; no mock counts as a pass unless the fixture is the upstream failure server.
 
@@ -32,7 +32,7 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 | discovery gateway MRR (hard queries) | >= 0.93 | 0.951 | PASS |
 | discovery gateway no-tool accuracy | >= 0.85 | 1.000 (6/6) | PASS |
 | discovery gateway correct tool invocation rate | >= 0.9 | 0.905 (38/42) | PASS |
-| discovery full/gateway token ratio | >= 10x | 53.35x | PASS |
+| discovery full/gateway token ratio | >= 10x | 53.38x | PASS |
 | hard scale x3/x5 top-1 (worst, 66 queries) | >= 0.9 | 0.939 | PASS |
 | hard scale x3/x5 top-3 (worst, 66 queries) | >= 0.95 | 0.970 | PASS |
 | hard scale x3/x5 MRR (worst, 66 queries) | >= 0.9 | 0.958 | PASS |
@@ -62,26 +62,26 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 
 | Scenario | Lang | Category | Expected | Rank | Top-1 | Top-3 | Calls / max | Tokens / limit | ms | Args | Pass |
 | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- | --- |
-| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 554 / 1500 | 125 | yes | PASS |
-| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 536 / 1500 | 38 | yes | PASS |
-| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 555 / 1500 | 37 | yes | PASS |
-| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 515 / 1500 | 38 | yes | PASS |
-| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 796 / 1500 | 66 | yes | PASS |
-| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 435 / 1500 | 36 | yes | PASS |
-| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 500 / 1500 | 37 | yes | PASS |
-| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 508 / 1500 | 34 | yes | PASS |
-| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 355 / 1500 | 38 | yes | PASS |
-| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 381 / 1500 | 56 | yes | PASS |
-| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 498 / 1800 | 48 | yes | PASS |
-| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 622 / 1800 | 44 | yes | PASS |
-| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 47 | yes | PASS |
-| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 43 | yes | PASS |
-| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 474 / 1500 | 51 | yes | PASS |
-| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 471 / 1500 | 51 | yes | PASS |
-| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 465 / 1500 | 69 | yes | PASS |
-| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 464 / 1500 | 69 | yes | PASS |
-| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 33 | yes | PASS |
-| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 446 / 1500 | 49 | yes | PASS |
+| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 554 / 1500 | 95 | yes | PASS |
+| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 536 / 1500 | 26 | yes | PASS |
+| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 555 / 1500 | 26 | yes | PASS |
+| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 515 / 1500 | 26 | yes | PASS |
+| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 796 / 1500 | 48 | yes | PASS |
+| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 435 / 1500 | 26 | yes | PASS |
+| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 500 / 1500 | 40 | yes | PASS |
+| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 508 / 1500 | 24 | yes | PASS |
+| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 355 / 1500 | 23 | yes | PASS |
+| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 381 / 1500 | 34 | yes | PASS |
+| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 498 / 1800 | 33 | yes | PASS |
+| `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 622 / 1800 | 25 | yes | PASS |
+| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 29 | yes | PASS |
+| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 35 | yes | PASS |
+| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 474 / 1500 | 36 | yes | PASS |
+| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 471 / 1500 | 29 | yes | PASS |
+| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 465 / 1500 | 40 | yes | PASS |
+| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 464 / 1500 | 42 | yes | PASS |
+| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 25 | yes | PASS |
+| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 446 / 1500 | 37 | yes | PASS |
 
 ## Search result token budget (R8b)
 
@@ -136,7 +136,7 @@ No-tool rule: For a no_tool query the correct answer is that no tool matches: to
 | Top-3 | 1.000 |
 | MRR | 0.965 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 228 |
+| Avg search tokens | 227 |
 | Max search tokens | 331 |
 
 ### Before and after ranking fixes
@@ -285,9 +285,9 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 378 | 0.939 | 1.000 | 0.965 | 6/6 | 228 |
-| x3 | 1134 | 0.939 | 0.970 | 0.958 | 6/6 | 218 |
-| x5 | 1890 | 0.939 | 0.970 | 0.961 | 6/6 | 215 |
+| x1 | 378 | 0.939 | 1.000 | 0.965 | 6/6 | 227 |
+| x3 | 1134 | 0.939 | 0.970 | 0.958 | 6/6 | 217 |
+| x5 | 1890 | 0.939 | 0.970 | 0.961 | 6/6 | 214 |
 
 
 This document is generated by `npm run eval:agent-ux` from `scripts/lib/tool-discovery-eval.mts`. It shows how an agent with only the gateway profile finds and describes any tool without loading the full `tools/list` catalogue.
@@ -311,7 +311,8 @@ Control sets `control1` (80 queries), `control2` (60 queries) and `control3` (40
 `control10` (70 queries) is a seventh **measurement-only set** written with a seventh method: README and product-documentation paraphrases. It has 60 task paraphrases (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES), all written as a user who read the README and docs and does not know tool names. It was frozen with SHA-256 `cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab` before its first run and run once without tuning. First-run result: top-1 0.571 (40/70; below the R66 >= 0.80 target), top-3 0.729, MRR 0.659, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog; the R66 consumer target 6/6 is met), 30 misses; all three shared thresholds are missed (margins -0.279 / -0.191 / -0.191), so the status is `POMIAR — poniżej progu` and it never blocks. No ranking change was made after that first run; its file and checksum were not edited. In R68 its 30 misses were grouped into seven general error classes (question/list framing, participles as states, git presence vs diff, multilingual vocabulary, German separable verbs, shared-plan phrases, short question-word typo) and fixed with general ranking changes. control10 was rerun unchanged as an after-fix measurement: top-1 1.000 (70/70), top-3 1.000, MRR 1.000, no-tool 10/10, 0 misses; that is a regression measurement, not unseen-user evidence. The 28 new probes outside control10 in `scripts/agent-ux-r68-probes.json` (SHA-256 `a7dc5f2000ef7caee1cf5627965fce8ab0e6aa024f8fe465d701ff8cddd85c86`) cover the same classes and measured top-1 1.000 / top-3 1.000 / MRR 1.000; they are not in controlSets and do not gate CI.
 
 `control11` (70 queries) is an eighth **measurement-only set** written with an eighth method: outcome-described everyday work and life requests without tool names, as short contextual commands, "how..." questions, single-action requests and multi-sentence requests, in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES). It was frozen with SHA-256 `d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05` before its first run and run once without tuning. First-run result: top-1 0.743 (52/70), top-3 0.814, MRR 0.777, no-tool 9/10 (5/6 consumer and 4/4 out-of-catalog), 18 misses; all three shared thresholds are missed (margins -0.107 / -0.106 / -0.073), so the status is `POMIAR — poniżej progu` and it never blocks. No ranking change was made after that first run in R77; its file and checksum were not edited. In R80 the 18 misses were grouped into six classes and fixed with general ranking changes; control11 was rerun unchanged as an after-fix measurement (`control11-after-fix`): top-1 1.000 (70/70), top-3 1.000, MRR 1.000, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog), 0 misses, status `POMIAR`, while the first run stays the blind value. New probes outside control11 in `scripts/agent-ux-r80-probes.json` (24 probes, same six classes, six languages, SHA-256 `3645bb7eda306c1883459512ec93b07b190d44ea949483ba8441eb50b77cd658`, not in controlSets) measured top-1 1.000 (24/24), top-3 1.000, MRR 1.000, no-tool 6/6 after general fixes.
-How to read the table: `control1`-`control3` are tuning/regression sets and gate CI; `control4`-`control10` are measurement-only and never gate. The first run of a frozen measurement set is the honest blind number for its authoring method. A value marked after-fix (control4, control5, control6, control7, control8, control9, control10, control11) is a regression measurement; control11 has an R80 after-fix run (1.000 / 1.000 / 1.000, 10/10 no-tool) while its first run 0.743 / 0.814 / 0.777, 9/10 no-tool stays the blind value: its misses were used to design general class fixes, so the after-fix value is not evidence for new users. To test real improvement, add a new frozen measurement set and run it once without tuning.
+`control12` (72 queries) is a ninth **measurement-only set** written with a new method after R80: project and life context plus new-feature requests (reporting a bug or missing feature to the agent, asking about feedback, and discovering what the MCP server can do). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 27 with a realistic typo or missing diacritics), 6 everyday consumer no-tool requests (2 weather and 4 other consumer tasks) and 6 out-of-catalog concept requests (one per language). It was frozen with SHA-256 `dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852` before its first run on `main` commit `6f7ac87` (R78/R82/R83 included, 378 tools in 52 groups) and run once without tuning. First-run result: top-1 0.583 (42/72), top-3 0.722, MRR 0.641, no-tool 12/12 (6/6 consumer including 2/2 weather and 6/6 out-of-catalog), 30 misses; all three shared thresholds are missed (margins -0.267 / -0.198 / -0.209), so the status is `POMIAR — poniżej progu` and it never blocks. The file and checksum were not edited after that first run. In the R84 after-fix round the 30 misses were grouped into nine classes and fixed with general ranking and vocabulary changes; control12 was rerun unchanged as an after-fix measurement (`control12-after-fix`): top-1 1.000 (72/72), top-3 1.000, MRR 1.000, no-tool 12/12, 0 misses, status `POMIAR`, while the first run stays the blind value. Reports: `control12.*`; the first-run error classes and fix list are in `docs/agent-ux.md`.
+How to read the table: `control1`-`control3` are tuning/regression sets and gate CI; `control4`-`control12` are measurement-only and never gate. The first run of a frozen measurement set is the honest blind number for its authoring method. A value marked after-fix (control4, control5, control6, control7, control8, control9, control10, control11, control12) is a regression measurement; control11 has an R80 after-fix run (1.000 / 1.000 / 1.000, 10/10 no-tool) while its first run 0.743 / 0.814 / 0.777, 9/10 no-tool stays the blind value, and control12 has an R84 after-fix run (1.000 / 1.000 / 1.000, 12/12 no-tool) while its first run 0.583 / 0.722 / 0.641, 12/12 no-tool stays the blind value: their misses were used to design general class fixes, so after-fix values are not evidence for new users. To test real improvement, add a new frozen measurement set and run it once without tuning.
 
 Margins are `actual - threshold`. A passing set with any margin below 0.03 is marked **na granicy** and reported as a warning (with the set name and number) in the control report and the CI step summary; it does not block merge. The thresholds stay at top-1 >= 0.85, top-3 >= 0.92, MRR >= 0.85 and are not lowered. Control status is computed from these three threshold rows only; no-tool accuracy is shown separately and is not a control threshold. Mixing the roles gives false confidence: tuning on a measurement set turns it into another tuning set, and quoting a tuned set as unseen-user quality hides that its misses were already used to change ranking. A set that passes only on the boundary is a warning to watch, not evidence of headroom.
 
@@ -430,14 +431,14 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | --- | ---: | ---: |
 | Tools in tools/list | 5 | 378 |
 | tools/list schema tokens | 1,744 | 133,135 |
-| Average tool_search response tokens | 405 | 405 |
+| Average tool_search response tokens | 404 | 404 |
 | Max tool_search response tokens | 555 | 555 |
 | Average tool_describe response tokens | 329 | 329 |
 | Max tool_describe response tokens | 883 | 883 |
-| Average tokens per scenario | 2,496 | 133,147 |
+| Average tokens per scenario | 2,494 | 133,147 |
 | Max tokens per scenario | 3,185 | 133,161 |
-| Total tokens for 48 scenarios | 119,786 | 6,391,057 |
-| Full / gateway cost ratio | 53.35x | 1x |
+| Total tokens for 48 scenarios | 119,721 | 6,391,057 |
+| Full / gateway cost ratio | 53.38x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -449,7 +450,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 53.35x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 53.38x fewer tokens per scenario.
 
 ## Formula
 
@@ -995,7 +996,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 200 |
+| Avg search tokens | 199 |
 | Max search tokens | 286 |
 
 By kind:
@@ -1139,7 +1140,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 5/5 |
-| Avg search tokens | 205 |
+| Avg search tokens | 204 |
 | Max search tokens | 310 |
 
 By kind:
@@ -1284,7 +1285,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 203 |
+| Avg search tokens | 204 |
 | Max search tokens | 286 |
 
 By kind:
@@ -1427,7 +1428,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 201 |
+| Avg search tokens | 202 |
 | Max search tokens | 273 |
 
 By kind:
@@ -2156,6 +2157,188 @@ The data file is `console/scripts/agent-ux-control11-queries.json`. The queries 
 | `c11-70` | out_of_catalog | es | measurement, r77, out_of_catalog | pide cita con el médico para el lunes | (no tool) |
 
 
+## New-feature feedback, server discovery and project/life context measurement set (72 queries, written after control11, never tuned on, frozen before first run) (72 frozen queries)
+
+Role: **measurement** (measurement-only: never used for tuning, never blocks CI).
+
+Queries: 72. top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.
+
+No-tool rule: For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.
+
+Frozen-set rule: The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.
+
+Note: R84 control12: independent measurement set written with a new method (project and life context plus new-feature feedback and server-discovery requests). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK), 6 consumer no-tool requests (including 2 weather requests) and 6 out-of-catalog concept requests. At least 18 queries carry a realistic typo or missing diacritics. Written and frozen with SHA-256 before its first ranking run; never used for tuning and never edited after the first run.
+
+Control gate:
+
+| Metric | Threshold | Actual | Margin | Result |
+| --- | ---: | ---: | ---: | --- |
+| control control12 top-1 (72 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+| control control12 top-3 (72 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS (pomiar) |
+| control control12 MRR (72 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+
+| Metric | Value |
+| --- | ---: |
+| Queries | 72 |
+| Top-1 | 1.000 |
+| Top-3 | 1.000 |
+| MRR | 1.000 |
+| No-tool accuracy | 12/12 |
+| Avg search tokens | 221 |
+| Max search tokens | 344 |
+
+By kind:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `bug_report_typo` | 5 | 1.000 | 1.000 | 1.000 |
+| `feedback_question_typo` | 2 | 1.000 | 1.000 | 1.000 |
+| `server_discovery` | 4 | 1.000 | 1.000 | 1.000 |
+| `context_command_typo` | 3 | 1.000 | 1.000 | 1.000 |
+| `context_command` | 9 | 1.000 | 1.000 | 1.000 |
+| `multi_sentence_typo` | 3 | 1.000 | 1.000 | 1.000 |
+| `how_question` | 3 | 1.000 | 1.000 | 1.000 |
+| `single_action` | 11 | 1.000 | 1.000 | 1.000 |
+| `single_action_typo` | 7 | 1.000 | 1.000 | 1.000 |
+| `bug_report` | 1 | 1.000 | 1.000 | 1.000 |
+| `server_discovery_typo` | 2 | 1.000 | 1.000 | 1.000 |
+| `feedback_question` | 4 | 1.000 | 1.000 | 1.000 |
+| `multi_sentence` | 3 | 1.000 | 1.000 | 1.000 |
+| `how_question_typo` | 3 | 1.000 | 1.000 | 1.000 |
+| `out_of_scope_consumer` | 4 | 1.000 | 1.000 | 1.000 |
+| `out_of_scope_consumer_typo` | 2 | 1.000 | 1.000 | 1.000 |
+| `out_of_catalog` | 6 | 1.000 | 1.000 | 1.000 |
+
+By language:
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `en` | 12 | 1.000 | 1.000 | 1.000 |
+| `pl` | 12 | 1.000 | 1.000 | 1.000 |
+| `de` | 12 | 1.000 | 1.000 | 1.000 |
+| `es` | 12 | 1.000 | 1.000 | 1.000 |
+| `fr` | 12 | 1.000 | 1.000 | 1.000 |
+| `uk` | 12 | 1.000 | 1.000 | 1.000 |
+
+By trait (a query can carry several tags):
+
+| Bucket | Queries | Top-1 | Top-3 | MRR |
+| --- | ---: | ---: | ---: | ---: |
+| `measurement` | 72 | 1.000 | 1.000 | 1.000 |
+| `r84` | 72 | 1.000 | 1.000 | 1.000 |
+| `work` | 60 | 1.000 | 1.000 | 1.000 |
+| `typo` | 27 | 1.000 | 1.000 | 1.000 |
+| `feedback` | 12 | 1.000 | 1.000 | 1.000 |
+| `server_discovery` | 6 | 1.000 | 1.000 | 1.000 |
+| `consumer` | 6 | 1.000 | 1.000 | 1.000 |
+| `weather` | 3 | 1.000 | 1.000 | 1.000 |
+| `no_tool` | 12 | 1.000 | 1.000 | 1.000 |
+| `travel` | 1 | 1.000 | 1.000 | 1.000 |
+| `out_of_catalog` | 6 | 1.000 | 1.000 | 1.000 |
+
+Tricky queries (rank uses the expected or alternative list; picked shows the top 3):
+
+| ID | Query | Picked (top 3) | Acceptable | Rank |
+| --- | --- | --- | --- | ---: |
+
+Misses:
+
+- none on the base catalog.
+
+Where the queries come from:
+
+| Kind | Origin |
+| --- | --- |
+| `bug_report` | User reports a bug or friction to the agent team. |
+| `feedback_question` | User asks how to send feedback or report a missing feature. |
+| `server_discovery` | User asks what the MCP server can do before connecting. |
+| `how_question` | Question about a work or life outcome, without a tool name. |
+| `context_command` | Short contextual command in project or daily life. |
+| `single_action` | Request for one action or outcome. |
+| `multi_sentence` | Two short sentences with context followed by the request. |
+| `out_of_scope_consumer` | Everyday consumer request outside the agent tools; no tool should match. |
+| `out_of_catalog` | Concept outside the catalog; no tool should match. |
+
+### Queries in the blind control set
+
+The data file is `console/scripts/agent-ux-control12-queries.json`. The queries are frozen after the first run; add a new set to test new wording.
+
+| ID | Kind | Lang | Traits | Query | Expected |
+| --- | --- | --- | --- | --- | --- |
+| `c12-01` | bug_report_typo | en | measurement, r84, work, typo, feedback | the agent keeps cutting off long answers. wher do I report that bug so the maintainers see it? | `submit_feedback` |
+| `c12-02` | feedback_question_typo | en | measurement, r84, work, typo, feedback | I want to send feedback about a missing export option; how do I tell the agent about it? | `submit_feedback` |
+| `c12-03` | server_discovery | en | measurement, r84, work, server_discovery | before I connect, what can this MCP server do for me? | `capability_lookup` |
+| `c12-04` | context_command_typo | en | measurement, r84, work, typo | my teammate is in Tokyo; what time is it there rihgt now? | `time_convert` |
+| `c12-05` | context_command | en | measurement, r84, work | I think I left some untracked files in the repo, can you check the working tree? | `git_status` |
+| `c12-06` | multi_sentence_typo | en | measurement, r84, work, typo | the test suite just broke after my edit. run it agian and tell me what failed | `test_run` |
+| `c12-07` | how_question | en | measurement, r84, work | how do I see the stack trace from the last failed test run? | `test_failures` |
+| `c12-08` | single_action | en | measurement, r84, work | save a note that the release review moved to Thursday afternoon | `memory_set` |
+| `c12-09` | single_action | en | measurement, r84, work | add update the API docs to our shared task list | `task_add` |
+| `c12-10` | single_action_typo | en | measurement, r84, work, typo | remind me evry Friday at 9 to send the status digest | `cron_create` |
+| `c12-11` | bug_report | pl | measurement, r84, work, feedback | agent gubi kontekst po dłuższej rozmowie, gdzie zgłosić taki błąd zespołowi? | `submit_feedback` |
+| `c12-12` | feedback_question_typo | pl | measurement, r84, work, typo, feedback | jak wysłać feedback do agenta o brakującym eksporcie zadań? | `submit_feedback` |
+| `c12-13` | server_discovery_typo | pl | measurement, r84, work, typo, server_discovery | co ten serwer MCP potrafi, zanim sie podlacze? | `capability_lookup` |
+| `c12-14` | context_command | pl | measurement, r84, work | jestem w Warszawie, a klient w Nowym Jorku; która tam jest godzina? | `time_convert` |
+| `c12-15` | context_command | pl | measurement, r84, work | sprawdź, czy w repozytorium został jakiś niezatwierdzony plik | `git_status` |
+| `c12-16` | multi_sentence_typo | pl | measurement, r84, work, typo | poprawiłem walidację i testy padły. uruchom je jescze raz i pokaż raport | `test_run` |
+| `c12-17` | how_question | pl | measurement, r84, work | które asercje nie przeszły w ostatnim przebiegu testów? | `test_failures` |
+| `c12-18` | single_action | pl | measurement, r84, work | zapisz w pamięci, że klient prosi o fakturę na inną nazwę | `memory_set` |
+| `c12-19` | single_action_typo | pl | measurement, r84, work, typo | dopisz do wspólnych zadań przygotowanie demonstracji na piatek | `task_add` |
+| `c12-20` | single_action_typo | pl | measurement, r84, work, typo | ustaw przypomnienie w każdy poniedziałek o 8 o przeglodzie tygodnia | `cron_create` |
+| `c12-21` | bug_report_typo | de | measurement, r84, work, typo, feedback | der Agent vergisst meine letzte Anweisng. Wo kann ich diesen Fehler dem Team melden? | `submit_feedback` |
+| `c12-22` | feedback_question | de | measurement, r84, work, feedback | Ich möchte Feedback zu einer fehlenden Exportfunktion geben. Wie melde ich das dem Agenten? | `submit_feedback` |
+| `c12-23` | server_discovery | de | measurement, r84, work, server_discovery | welche Aufgaben kann dieser MCP-Server übernehmen, bevor ich mich verbinde? | `capability_lookup` |
+| `c12-24` | context_command | de | measurement, r84, work | Ein Kollege sitzt in Sydney. Wie spät ist es dort gerade? | `time_convert` |
+| `c12-25` | context_command_typo | de | measurement, r84, work, typo | Prüfe bitte, ob im Arbeitsverzeichniss noch nicht bestätigte Änderungen liegen. | `git_status` |
+| `c12-26` | multi_sentence | de | measurement, r84, work | Die Tests sind nach meinem Patch rot. Starte die Suite erneut und gib mir einen Bericht. | `test_run` |
+| `c12-27` | how_question_typo | de | measurement, r84, work, typo | Zeig mir die Fehlerstellen aus dem letzten Testlaf. | `test_failures` |
+| `c12-28` | single_action | de | measurement, r84, work | Merke dir, dass das Review auf Freitag verschoben wurde. | `memory_set` |
+| `c12-29` | single_action | de | measurement, r84, work | Trag die Aktualisierung der Dokumentation in die gemeinsame Aufgabenliste ein. | `task_add` |
+| `c12-30` | single_action | de | measurement, r84, work | Erstelle eine wiederkehrende Erinnerung jeden Montag um 7 für den Wochenstart. | `cron_create` |
+| `c12-31` | bug_report_typo | es | measurement, r84, work, typo, feedback | el asistente se olbida del contexto; ¿dónde puedo reportar este fallo al equipo? | `submit_feedback` |
+| `c12-32` | feedback_question | es | measurement, r84, work, feedback | quiero enviar feedback al agente sobre una función que falta, ¿cómo lo hago? | `submit_feedback` |
+| `c12-33` | server_discovery_typo | es | measurement, r84, work, typo, server_discovery | antes de conetarme, ¿qué puede hacer este servidor MCP? | `capability_lookup` |
+| `c12-34` | context_command | es | measurement, r84, work | mi cliente está en Ciudad de México, que hora es allí ahora mismo? | `time_convert` |
+| `c12-35` | context_command | es | measurement, r84, work | revisa si quedaron archivos sin confirmar en el repositorio del proyecto | `git_status` |
+| `c12-36` | multi_sentence | es | measurement, r84, work | las pruebas fallaron después del cambio; vuelve a ejecutarlas y dame el informe | `test_run` |
+| `c12-37` | how_question_typo | es | measurement, r84, work, typo | muéstrame los errores de la última ejecucion de pruebas | `test_failures` |
+| `c12-38` | single_action | es | measurement, r84, work | guarda en memoria que la reunión se pasa al jueves | `memory_set` |
+| `c12-39` | single_action | es | measurement, r84, work | añade la revisión del manual a las tareas compartidas | `task_add` |
+| `c12-40` | single_action_typo | es | measurement, r84, work, typo | crea un recordatorio cada viernes a las seis para enviar el rsumen | `cron_create` |
+| `c12-41` | bug_report_typo | fr | measurement, r84, work, typo, feedback | l'assistant perd le file après quelques échanges, où signaler ce bug à l'équipe ? | `submit_feedback` |
+| `c12-42` | feedback_question | fr | measurement, r84, work, feedback | je voudrais envoyer un feedback à l'agent sur une fonction absente, comment faire ? | `submit_feedback` |
+| `c12-43` | server_discovery | fr | measurement, r84, work, server_discovery | que peut faire ce serveur MCP avant que je me connecte ? | `capability_lookup` |
+| `c12-44` | context_command | fr | measurement, r84, work | mon collègue travaille à Montréal, quelle heure est-il chez lui en ce moment ? | `time_convert` |
+| `c12-45` | context_command_typo | fr | measurement, r84, work, typo | verifie s'il reste des fichiers non validés dans le dépôt | `git_status` |
+| `c12-46` | multi_sentence | fr | measurement, r84, work | les tests ont échoué après ma correction ; relance la suite et donne-moi le rapport | `test_run` |
+| `c12-47` | how_question_typo | fr | measurement, r84, work, typo | montre-moi les erreurs du dernier passge des tests | `test_failures` |
+| `c12-48` | single_action | fr | measurement, r84, work | garde en mémoire que la démo est décalée à vendredi | `memory_set` |
+| `c12-49` | single_action | fr | measurement, r84, work | ajoute la mise à jour du guide aux tâches partagées | `task_add` |
+| `c12-50` | single_action_typo | fr | measurement, r84, work, typo | programe un rappel chaque mardi à 9 h pour la réunion d'équipe | `cron_create` |
+| `c12-51` | bug_report_typo | uk | measurement, r84, work, typo, feedback | агент забуває контекст після килькох повідомлень, де повідомити про цю помилку команді? | `submit_feedback` |
+| `c12-52` | feedback_question | uk | measurement, r84, work, feedback | хочу надіслати відгук агенту про відсутню функцію, як це зробити? | `submit_feedback` |
+| `c12-53` | server_discovery | uk | measurement, r84, work, server_discovery | які можливості цей MCP-сервер заявляє до підключення? | `capability_lookup` |
+| `c12-54` | context_command | uk | measurement, r84, work | мій колега зараз у Торонто, котра там година? | `time_convert` |
+| `c12-55` | context_command | uk | measurement, r84, work | перевір, чи залишилися незакомічені файли в репозиторії | `git_status` |
+| `c12-56` | multi_sentence_typo | uk | measurement, r84, work, typo | тести впали після моєї правки; запусти їх ще раз і дай звіт | `test_run` |
+| `c12-57` | how_question | uk | measurement, r84, work | покажи помилки з останнього запуску тестів | `test_failures` |
+| `c12-58` | single_action_typo | uk | measurement, r84, work, typo | запамятай, що зустріч перенесли на четвер | `memory_set` |
+| `c12-59` | single_action | uk | measurement, r84, work | додай оновлення документації до спільних завдань | `task_add` |
+| `c12-60` | single_action_typo | uk | measurement, r84, work, typo | створи нагадування щопятниці о дев'ятій надіслати звіт | `cron_create` |
+| `c12-61` | out_of_scope_consumer | en | measurement, r84, consumer, weather, no_tool | what is the weather in Lisbon tomorrow morning? | (no tool) |
+| `c12-62` | out_of_scope_consumer | pl | measurement, r84, consumer, no_tool | znajdź przepis na szybki obiad z ciecierzycy | (no tool) |
+| `c12-63` | out_of_scope_consumer_typo | de | measurement, r84, typo, consumer, weather, no_tool | Wie wird das Wetter morgen in Hambrug? | (no tool) |
+| `c12-64` | out_of_scope_consumer | es | measurement, r84, consumer, no_tool | ¿me recomiendas una película para esta noche? | (no tool) |
+| `c12-65` | out_of_scope_consumer | fr | measurement, r84, consumer, travel, no_tool | réserve-moi un billet de train pour Lyon demain | (no tool) |
+| `c12-66` | out_of_scope_consumer_typo | uk | measurement, r84, typo, consumer, weather, no_tool | яка погода буде у Львові завтра вранци? | (no tool) |
+| `c12-67` | out_of_catalog | en | measurement, r84, out_of_catalog, no_tool | diagnose what illness causes these symptoms | (no tool) |
+| `c12-68` | out_of_catalog | pl | measurement, r84, out_of_catalog, no_tool | czy mogę pozwać sąsiada o hałas i jaka jest szansa na wygraną w sądzie? | (no tool) |
+| `c12-69` | out_of_catalog | de | measurement, r84, out_of_catalog, no_tool | simuliere die Quantenverschränkung eines Wasserstoffmoleküls | (no tool) |
+| `c12-70` | out_of_catalog | es | measurement, r84, out_of_catalog, no_tool | predice si mañana subirá la acción de esta empresa en bolsa | (no tool) |
+| `c12-71` | out_of_catalog | fr | measurement, r84, out_of_catalog, no_tool | analyse ma partie d’échecs et propose le meilleur coup | (no tool) |
+| `c12-72` | out_of_catalog | uk | measurement, r84, out_of_catalog, no_tool | напиши музику для весільного танцю у стилі джаз | (no tool) |
+
+
 ## Elicitation for R3 read tools
 
 Passed 6 of 5 required (five missing-parameter tools + fallback without capability).
@@ -2190,22 +2373,22 @@ Source: existing `TraceStore` analysis via `GET /api/traces`. Total calls 65, er
 
 | Tool | Calls | Errors | Error rate | p50 ms | p95 ms | Throttled | Tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `tool_search` | 21 | 0 | 0.0% | 21 | 34 | 0 | 13124 |
-| `memory_get` | 16 | 4 | 25.0% | 2 | 8 | 0 | 2249 |
-| `fs_read` | 6 | 3 | 50.0% | 3 | 9 | 0 | 600 |
-| `memory_set` | 5 | 1 | 20.0% | 3 | 17 | 0 | 949 |
-| `memory_delete` | 3 | 1 | 33.3% | 2 | 3 | 0 | 212 |
-| `task_add` | 2 | 0 | 0.0% | 3 | 5 | 0 | 334 |
-| `memory_list` | 2 | 0 | 0.0% | 4 | 5 | 0 | 828 |
-| `pr_status` | 2 | 2 | 100.0% | 25 | 31 | 0 | 168 |
-| `goal_create` | 1 | 0 | 0.0% | 6 | 6 | 0 | 573 |
+| `tool_search` | 21 | 0 | 0.0% | 15 | 27 | 0 | 13124 |
+| `memory_get` | 16 | 4 | 25.0% | 1 | 12 | 0 | 2237 |
+| `fs_read` | 6 | 3 | 50.0% | 2 | 2 | 0 | 602 |
+| `memory_set` | 5 | 1 | 20.0% | 3 | 18 | 0 | 945 |
+| `memory_delete` | 3 | 1 | 33.3% | 3 | 3 | 0 | 211 |
+| `task_add` | 2 | 0 | 0.0% | 4 | 4 | 0 | 335 |
+| `memory_list` | 2 | 0 | 0.0% | 3 | 4 | 0 | 828 |
+| `pr_status` | 2 | 2 | 100.0% | 13 | 18 | 0 | 168 |
+| `goal_create` | 1 | 0 | 0.0% | 4 | 4 | 0 | 574 |
 | `goal_get` | 1 | 0 | 0.0% | 2 | 2 | 0 | 2 |
-| `handover_read` | 1 | 0 | 0.0% | 2 | 2 | 0 | 2 |
+| `handover_read` | 1 | 0 | 0.0% | 3 | 3 | 0 | 2 |
 | `skill_read` | 1 | 0 | 0.0% | 2 | 2 | 0 | 2 |
-| `task_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 236 |
-| `goal_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 249 |
-| `agent_list` | 1 | 0 | 0.0% | 4 | 4 | 0 | 110 |
-| `memory_search` | 1 | 0 | 0.0% | 5 | 5 | 0 | 317 |
+| `task_list` | 1 | 0 | 0.0% | 1 | 1 | 0 | 237 |
+| `goal_list` | 1 | 0 | 0.0% | 2 | 2 | 0 | 251 |
+| `agent_list` | 1 | 0 | 0.0% | 2 | 2 | 0 | 110 |
+| `memory_search` | 1 | 0 | 0.0% | 2 | 2 | 0 | 317 |
 
 ## Console "Ocena" section (UI)
 
