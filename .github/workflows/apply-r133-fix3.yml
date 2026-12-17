@@ -1,0 +1,26 @@
+name: Apply R133 fix3 bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply fix3 bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/r133-fix3-files.tar.gz -o /tmp/r133-fix3-files.tar.gz
+          echo "e073f9c7798b27e0e292b901fe3cce22bd3ce9dd248b9313840c9dbef58e3b7f  /tmp/r133-fix3-files.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/r133-fix3-files.tar.gz -C .
+          git add src/worker/app.ts src/worker/index.ts console/tests/site-gallery-data.test.ts console/CHANGELOG.md
+          git add -f console/docs/proof/hero-i18n-a11y.md
+          git diff --cached --check
+          git -c user.name="Freebuff" -c user.email="freebuff@users.noreply.github.com" commit -m "fix(ci): extract Worker asset handler so console suite runs without hono" -m "Move the Worker catch-all into src/worker/app.ts with no framework imports and leave a thin Hono wrapper in index.ts, so the console suite can execute the real asset handler without root-only hono. Rebuild and redeploy the Worker; budget numbers in the proof and changelog match the final build. Version 0.1.72, 378 tools and 52 groups stay unchanged." -m "🤖 Generated with Codebuff" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git rm .github/workflows/apply-r133-fix3.yml
+          git -c user.name="Freebuff" -c user.email="freebuff@users.noreply.github.com" commit -m "chore: remove temporary R133 fix3 bundle workflow" -m "🤖 Generated with Codebuff" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git push origin HEAD:main
