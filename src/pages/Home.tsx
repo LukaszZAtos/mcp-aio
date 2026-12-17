@@ -54,6 +54,9 @@ const LazyCta = deferred('cta', 'band-panel rhythm-short', () =>
 const LazyStart = deferred('start', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Start').then((m) => ({ default: m.Start })),
 )
+const LazyCalculator = deferred('kalkulator', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Calculator').then((m) => ({ default: m.Calculator })),
+)
 const LazyInstall = deferred('install', 'scroll-mt-24 band-panel rhythm-tall', () =>
   import('../sections/Install').then((m) => ({ default: m.Install })),
 )
@@ -101,6 +104,7 @@ const RENDER: Record<string, () => ReactElement> = {
   connect: LazyConnect,
   profiles: LazyProfileGuide,
   pricing: LazyPricing,
+  kalkulator: LazyCalculator,
   faq: LazyFaq,
   cta: LazyCta,
 }

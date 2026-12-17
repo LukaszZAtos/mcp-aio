@@ -195,7 +195,8 @@ export function Catalogue() {
               </a>{' '}
               · {date}
             </p>
-            <table className="mt-4 w-full border-collapse text-left">
+            <div className="mt-4 min-w-0 w-full overflow-x-auto" tabIndex={0} role="region" aria-label={c.compare.tableCaption}>
+            <table className="w-full border-collapse text-left">
               <caption className="sr-only">{c.compare.tableCaption}</caption>
               <thead>
                 <tr className="t-mono text-faint">
@@ -225,6 +226,7 @@ export function Catalogue() {
                 ))}
               </tbody>
             </table>
+            </div>
             <p className="mt-3 t-mono leading-[1.5] text-faint">{c.compare.note}</p>
           </div>
 

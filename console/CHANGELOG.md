@@ -46,6 +46,47 @@ R80 24/24, R88 24/24, R91 24/24. Version stays 0.1.72; no tool added
 (378 tools in 52 groups). Reports in `docs/proof-agent-ux/r106-probes.{md,json}`
 and docs in `console/docs/agent-ux.md`; fresh `dependency-scan.md` included.
 
+### Interactive token cost calculator (R107)
+
+Added the lazy `#kalkulator` section in all six site languages (EN, PL, DE, ES,
+FR, UK): a radio group chooses one of the seven client profiles (gateway 5 tools
+/ 2,443 tokens, minimal 21 / 11,435, coding 40 / 20,666, orchestrator 57 /
+32,523, research 176 / 86,156, ops 223 / 110,335, full 378 / 186,101), a range
+slider and a number field (1–10,000 calls, default 10, labelled with
+`aria-label`, keyboard accessible) set calls per session, and two numbers update
+live in an `aria-live="polite"` region: input tokens for the session
+(per-call tokens × calls) and the percentage saved against `full`. A comparison
+bar grows once when it scrolls into view via `IntersectionObserver` with
+`transition-[width] duration-700 ease-out motion-reduce:transition-none`; no
+external dependency is added. Every number comes from existing repository
+evidence checked by `console/tests/site-calculator-data.test.ts`: per-profile
+schema tokens and tool counts from `console/docs/proof-agent-ux/tasks.json`
+(measured 2026-12-16, `tokensMeasured: true`, `gpt-tokenizer r50k_base@4.1.2`,
+mirrored in `src/cost-data.ts`), and the hard-query reference from
+`console/docs/tool-discovery.md` and `console/docs/proof-agent-ux/eval.json`
+(2026-12-17, 48 hard queries: schema-only gateway 1,744 vs full 133,135, average
+task 2,494 vs 133,147); the source note with file links and dates is shown under
+the result, together with 378 tools in 52 groups and 7 profiles. The older
+`132,472` / `2,190` / `132,484` figures exist only in earlier history and are
+not used.
+
+The new test checks the seven profiles against the evidence files, percentage
+and session arithmetic, clamping for `NaN`, `Infinity`, fractions and out-of-range
+values, the six language copies, and a real JSDOM render with profile and call
+changes plus focus; it is part of the console `npm test` chain. The calculator
+is a separate lazy chunk in `src/pages/Home.tsx`/`src/sections/layouts.ts` and
+uses only React; copy lives in `lazy-*.ts` (`calculator` block) in all six
+languages and numbers are locale-formatted. Small responsive fixes found while
+checking 320 px keep the whole page at zero overflow: the logo wordmark hides
+below 360 px (the aria-label stays), install lists and pre blocks get `min-w-0`,
+buttons can wrap at narrow widths, the hero title breaks long words, and the
+proof and catalogue comparison tables sit in focusable scrollable regions. `qa-r107.mjs` covers 6 languages × 1440/390/320 px plus
+reduced motion at 390 px: axe 0 at 1440/390, 0 overflow at 320/390, live
+updates, bar animation once and 200 responses for the lazy gallery WebP URLs.
+Version stays 0.1.72; budgets and Lighthouse thresholds are unchanged. Initial
+main JS is 99.8/100 kB gzip and the EN page 111.9/120 kB; the ES lazy gallery set
+stays 1797.6/1800 kB with 56 files (the gallery is untouched; the calculator is a
+separate lazy chunk).
 ### Start in 2 minutes section with copyable host configs (R105)
 
 Added the lazy `#start` section in all six site languages (EN, PL, DE, ES, FR,

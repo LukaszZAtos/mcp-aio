@@ -30,6 +30,7 @@ export type LazyCopy = {
   learning: (typeof lazyEn)['learning']
   mcpApps: (typeof lazyEn)['mcpApps']
   connect: (typeof lazyEn)['connect']
+  calculator: (typeof lazyEn)['calculator']
   start: (typeof lazyEn)['start']
   cta: (typeof lazyEn)['cta']
   groupBodies: (typeof lazyEn)['groupBodies']
@@ -932,6 +933,35 @@ export const lazyEn = {
       allow: 'allow',
       caption: 'The consent gate and the receipts log, as the server runs them; the rules behind step 02 are listed beside this figure in the six rules.',
     },
+  },
+  calculator: {
+    eyebrow: 'Token calculator',
+    title: 'How much the tool list costs on every call',
+    sub: 'Pick a profile and the number of calls in your session. Every call pays the selected tools/list schema once; the result shows the input tokens and the saving against the full profile.',
+    profilesLabel: 'Profile',
+    profilesAria: 'Choose a tool profile',
+    profileMeta: (tools: string, tokens: string) => `${tools} tools · ${tokens} tokens per call`,
+    callsHeading: 'Calls in the session',
+    callsLabel: 'Calls',
+    callsAria: 'Number of calls in the session',
+    sliderAria: 'Calls in the session slider',
+    callsHint: (min: string, max: string) => `${min} to ${max} calls`,
+    sessionLabel: 'Input tokens per session',
+    tokensUnit: 'tokens',
+    savingsLabel: 'Saving vs full',
+    savingsNote: (full: string) => `Full profile: ${full} tokens per call`,
+    comparisonHeading: 'Tokens per call: selected profile vs full',
+    selectedLabel: (name: string) => `${name} (selected)`,
+    fullLabel: 'Full',
+    perCall: (tokens: string) => `${tokens} tokens/call`,
+    barAria: (name: string, profile: string, full: string) => `Tokens per call: ${name} ${profile}, full ${full}`,
+    barNote: 'Both bars share one scale and compare the tools/list schema tokens paid on each call.',
+    liveResult: (name: string, calls: string, tokens: string, pct: string) => `${name}, ${calls} calls: ${tokens} input tokens per session, ${pct}% less than full.`,
+    sourcePrefix: 'Sources:',
+    sourceNote: (tools: string, groups: string, profiles: string, schemaGateway: string, schemaFull: string, schemaOnlyGateway: string, schemaOnlyFull: string, taskGateway: string, taskFull: string) => `${profiles} profiles, ${tools} tools in ${groups} groups. Measured tools/list schema: ${schemaGateway}–${schemaFull} tokens (gpt-tokenizer r50k_base). Hard-query reference: schema-only ${schemaOnlyGateway} vs ${schemaOnlyFull}; average task ${taskGateway} vs ${taskFull} tokens.`,
+    sourceTasks: 'console/docs/proof-agent-ux/tasks.json',
+    sourceDiscovery: 'console/docs/tool-discovery.md',
+    sourceEval: 'console/docs/proof-agent-ux/eval.json',
   },
   start: {
     heading: {

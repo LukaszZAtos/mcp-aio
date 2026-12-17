@@ -29,11 +29,11 @@ bun run build       # dist/client (assets) + dist/agent_env/index.js (Worker)
 
 | Route | What it is |
 | --- | --- |
-| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the quality section (`#quality`, alias `#accuracy`) with nine frozen measurement sets through control12, its baseline vs after-fix panel and the informational combined row, the local usage-learning section with its simulated top-1 growth, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the `#start` section with three short steps and copyable host configs for Claude Code, Cursor/VS Code and Codex, the questions list and the closing call to action |
+| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the quality section (`#quality`, alias `#accuracy`) with nine frozen measurement sets through control12, its baseline vs after-fix panel and the informational combined row, the local usage-learning section with its simulated top-1 growth, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the `#start` section with three short steps and copyable host configs for Claude Code, Cursor/VS Code and Codex, the interactive `#kalkulator` token cost calculator with seven profiles, session call slider/field and live savings against `full`, the questions list and the closing call to action |
 | anything else | 404 |
 
 Section links use hashes: `/#start`, `/#savings`, `/#charts`, `/#tools`, `/#compare`,
-`/#budget`, `/#console`, `/#quality`, `/#learning`, `/#security`, `/#whats-new`, `/#install`, `/#faq`. The quality section also answers to its old anchor `/#accuracy`.
+`/#budget`, `/#kalkulator`, `/#console`, `/#quality`, `/#learning`, `/#security`, `/#whats-new`, `/#install`, `/#faq`. The quality section also answers to its old anchor `/#accuracy`.
 The four sections that describe the product (`/#agents`, `/#themes`,
 `/#languages`, `/#distribution`) sit behind the header's **Product** menu, so
 ten top-level links still fit at 1024 px.
@@ -69,6 +69,13 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `bun run check:facts --write` to refresh the generated rows.
 - The measured manifest cost and CI result: `MEASURED` in `src/facts.ts`, with
   the command and commit that produced them in the comment above it.
+- Token cost calculator (R107): `src/calculator-data.ts` reads the seven profile
+  schema costs from `src/cost-data.ts` and `console/docs/proof-agent-ux/tasks.json`
+  (measured 2026-12-16 with `gpt-tokenizer r50k_base@4.1.2`), and the hard-query
+  reference from `console/docs/tool-discovery.md` and
+  `console/docs/proof-agent-ux/eval.json` (2026-12-17). The `#kalkulator` section
+  renders lazily with localized copy in all six languages; `console/tests/site-calculator-data.test.ts`
+  checks the numbers, arithmetic and rendered interaction.
 - Every other string, command and link: `src/content.ts`. Change it first.
 - Console hero capture: `public/images/console-overview.png` is a 2880×1800 PNG
   of console 0.1.49, captured from the built console at 1440×900 with
