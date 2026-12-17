@@ -371,9 +371,9 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
               <p className="font-mono tabular-nums text-xs text-muted-ink">
                 {__t('rozmiar-wyjscia-wtdkeb')}{' '}
                 {effectiveTrace?.outputChars !== undefined
-                  ? `${effectiveTrace.outputChars.toLocaleString('pl-PL')} zn.`
+                  ? `${effectiveTrace.outputChars.toLocaleString('pl-PL')} ${__t('r130.charsShort')}`
                   : effectiveOutput
-                    ? `${effectiveOutput.length.toLocaleString('pl-PL')} zn.`
+                    ? `${effectiveOutput.length.toLocaleString('pl-PL')} ${__t('r130.charsShort')}`
                     : '—'}
               </p>
             </div>
@@ -554,7 +554,7 @@ export function TechnicalEvidenceModal({ subject, onClose, onOpenTimeline }: Tec
                       disabled={grepping || !grepPattern.trim()}
                       className="px-3 py-1 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                     >
-                      {grepping ? 'Szukanie…' : __t('szukaj-w-artefakcie-rwzilz')}
+                      {grepping ? __t('r130.searching') : __t('szukaj-w-artefakcie-rwzilz')}
                     </button>
                     {grepResult && (
                       <button

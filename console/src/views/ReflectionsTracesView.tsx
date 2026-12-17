@@ -392,10 +392,10 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   className="px-2 py-1 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="all">{__t('waga-wszystkie-kigzo6')}</option>
-                  <option value="critical">critical</option>
-                  <option value="high">high</option>
-                  <option value="medium">medium</option>
-                  <option value="low">low</option>
+                  <option value="critical">{__t('r130.risk.critical')}</option>
+                  <option value="high">{__t('r130.risk.high')}</option>
+                  <option value="medium">{__t('r130.risk.medium')}</option>
+                  <option value="low">{__t('r130.risk.low')}</option>
                 </select>
                 <select
                   aria-label={__t('filtruj-wedlug-statusu-weryfikacji-jsalro')}
@@ -406,10 +406,10 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                   className="px-2 py-1 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="all">{__t('status-wszystkie-7cxf8c')}</option>
-                  <option value="observation_only">observation_only</option>
-                  <option value="hypothesis">hypothesis</option>
-                  <option value="verified_by_eval">verified_by_eval</option>
-                  <option value="applied_to_skill">applied_to_skill</option>
+                  <option value="observation_only">{__t('r130.reflections.observation_only')}</option>
+                  <option value="hypothesis">{__t('r130.reflections.hypothesis')}</option>
+                  <option value="verified_by_eval">{__t('r130.reflections.verified_by_eval')}</option>
+                  <option value="applied_to_skill">{__t('r130.reflections.applied_to_skill')}</option>
                 </select>
               </div>
             </div>
@@ -1025,7 +1025,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     type="text"
                     value={optSaveSlug}
                     onChange={(e) => setOptSaveSlug(e.target.value)}
-                    placeholder="np. fast-workspace-audit"
+                    placeholder={__t('r130.example', { example: 'fast-workspace-audit' })}
                     className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                   />
                 </div>

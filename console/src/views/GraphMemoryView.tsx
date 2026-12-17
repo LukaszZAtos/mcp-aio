@@ -1343,7 +1343,7 @@ export function GraphMemoryView({
                     >
                       {timelineSessions.map((s) => (
                         <option key={s.sessionId} value={s.sessionId}>
-                          {s.title} · {s.agent} · {s.stepsCount} kr. · {s.status} ({formatTimestamp(s.startedAt)})
+                          {s.title} · {s.agent} · {s.stepsCount} {__t('r130.stepsShort')} · {s.status} ({formatTimestamp(s.startedAt)})
                         </option>
                       ))}
                     </select>
@@ -1538,7 +1538,7 @@ export function GraphMemoryView({
                       className="flex-1 min-w-[180px] accent-blue-600 cursor-pointer"
                     />
                     <span className="font-mono tabular-nums text-xs text-ink whitespace-nowrap">
-                      {__t('punkt-dqj0xr')}{' '}{safeGlobalCutoffIdx + 1}/{globalChronoTimestamps.length} · do{' '}
+                      {__t('punkt-dqj0xr')}{' '}{safeGlobalCutoffIdx + 1}/{globalChronoTimestamps.length} · {__t('r130.until')}{' '}
                       {formatTimestamp(activeTimelineCutoffIso)}
                     </span>
                   </div>
@@ -2207,7 +2207,7 @@ export function GraphMemoryView({
                       {renderHighlightedText(selectedMemoryRecord.value, activeHighlightTerms)}
                     </p>
                     <p className="text-micro font-mono text-muted-ink pt-1">
-                      {__t('tagi-uqf3zw')}{' '}{selectedMemTagsText || __t('brak-vgti7p')} · Autorzy: {selectedMemAuthorsText || '—'}
+                      {__t('tagi-uqf3zw')}{' '}{selectedMemTagsText || __t('brak-vgti7p')} · {__t('r130.authors')} {selectedMemAuthorsText || '—'}
                     </p>
                   </div>
                 )}
@@ -2311,7 +2311,7 @@ export function GraphMemoryView({
                       {renderHighlightedText(mem.value, activeHighlightTerms)}
                     </p>
                     <p className="text-xs text-muted-ink font-mono tabular-nums">
-                      {__t('tagi-uqf3zw')}{' '}{tagsText || __t('brak-vgti7p')} · Autorzy: {authorsText || '—'} · {formatTimestamp(mem.updatedAt)}
+                      {__t('tagi-uqf3zw')}{' '}{tagsText || __t('brak-vgti7p')} · {__t('r130.authors')} {authorsText || '—'} · {formatTimestamp(mem.updatedAt)}
                     </p>
                   </div>
                   <button

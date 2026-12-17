@@ -870,7 +870,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                     required
                     value={writeFilePath}
                     onChange={(e) => setWriteFilePath(e.target.value)}
-                    placeholder="np. input/sample.json"
+                    placeholder={__t('r130.example', { example: 'input/sample.json' })}
                     className="w-full px-3 py-1.5 text-xs font-mono rounded border border-line bg-surface"
                   />
                 </div>
@@ -984,10 +984,10 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                   className="px-2.5 py-1 text-xs rounded border border-line bg-surface"
                 >
                   <option value="all">{__t('wszystkie-statusy-v5v84t')}</option>
-                  <option value="succeeded">succeeded</option>
+                  <option value="succeeded">{__t('r130.status.succeeded')}</option>
                   <option value="blocked">{__t('blocked-zablokowane-q2guad')}</option>
-                  <option value="failed">failed</option>
-                  <option value="timed_out">timed_out</option>
+                  <option value="failed">{__t('r130.status.failed')}</option>
+                  <option value="timed_out">{__t('r130.status.timed_out')}</option>
                 </select>
               </div>
             </div>

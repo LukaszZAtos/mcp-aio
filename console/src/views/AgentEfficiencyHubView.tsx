@@ -481,7 +481,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-xs text-muted-ink block">{__t('rejestr-hipotez-dead-ends-vv5rtz')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ink">
-                {summary.confirmedHypothesesCount} potw. · {summary.refutedDeadEndsBlocked} obalonych
+                {__t('r130.hypothesesSummary', { confirmed: summary.confirmedHypothesesCount, refuted: summary.refutedDeadEndsBlocked })}
               </span>
               <span className="block text-micro font-mono tabular-nums text-muted-ink">
                 {__t('blokada-powtarzania-slepych-uliczek-i52g84')}</span>
@@ -490,7 +490,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-xs text-muted-ink block">{__t('uziemienie-referencji-grounding-r5gc4y')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ok">
-                {summary.averageGroundingScorePct}% prawdy
+                {__t('r130.truthPct', { pct: summary.averageGroundingScorePct })}
               </span>
               <span className="block text-micro font-mono tabular-nums text-muted-ink">
                 {__t('weryfikacja-sciezek-i-narzedzi-mcp-vyf4uh')}</span>
@@ -645,7 +645,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                 </span>
               </div>
               <p className="text-xs text-ink">
-                {__t('narzedzie-mcp-6vb1oj')}{' '}<code className="font-mono">{activePillarMeta.mcpToolName}</code> · Endpoint:{' '}
+                {__t('narzedzie-mcp-6vb1oj')}{' '}<code className="font-mono">{activePillarMeta.mcpToolName}</code> {__t('r130.endpoint')}{' '}
                 <code className="font-mono">{activePillarMeta.apiEndpoint}</code>
               </p>
             </div>
@@ -1069,7 +1069,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="p-4 rounded-md bg-raised border border-line space-y-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                   <span>
-                    {__t('grounding-score-8b20gq')}{' '}<strong>{groundResult.groundingScorePct}%</strong> ({groundResult.verifiedCount} prawdziwych · {groundResult.hallucinatedCount} {__t('halucynacji-74xhrb')}{' '}</span>
+                    {__t('grounding-score-8b20gq')}{' '}<strong>{groundResult.groundingScorePct}%</strong> {__t('r130.groundingCounts', { verified: groundResult.verifiedCount, hallucinated: groundResult.hallucinatedCount })}{' '}</span>
                   <span
                     className={
                       groundResult.isSafeToPublish
@@ -1098,7 +1098,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     </span>
                     {groundResult.hallucinatedReferences.map((r, i) => (
                       <div key={`hal-${i}`} className="font-mono text-xs text-danger">
-                        ✕ [{r.refType}] &quot;{r.rawReference}&quot; → sugerowane: <strong>{r.closestValidSuggestion}</strong>
+                        ✕ [{r.refType}] &quot;{r.rawReference}&quot; → {__t('r130.suggested', { value: r.closestValidSuggestion })}
                       </div>
                     ))}
                   </div>
@@ -1154,16 +1154,14 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="p-4 rounded-md bg-raised border border-line space-y-2 text-xs font-mono tabular-nums">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    {__t('klasyfikacja-9j1xli')}{' '}<strong>{routeResult.complexityClassification}</strong> → Tier:{' '}
-                    <strong className="text-accent">{routeResult.recommendedTier}</strong>
+                    {__t('klasyfikacja-9j1xli')}{' '}<strong>{routeResult.complexityClassification}</strong> {__t('r130.tierLabel')} <strong className="text-accent">{routeResult.recommendedTier}</strong>
                   </span>
                   <span className="text-ok font-semibold">
-                    {__t('oszczednosc-kosztu-5vs0h2')}{routeResult.costSavingsPct}% (${routeResult.estimatedCostUsd} vs frontier ${routeResult.baselineFrontierCostUsd})
+                    {__t('oszczednosc-kosztu-5vs0h2')}{routeResult.costSavingsPct}% {__t('r130.costCompare', { cost: routeResult.estimatedCostUsd, frontier: routeResult.baselineFrontierCostUsd })}
                   </span>
                 </div>
                 <p className="font-sans text-ink">
-                  {__t('wybrany-model-kcqgc2')}{' '}<strong className="font-mono">{routeResult.primaryModel}</strong> (Failover:{' '}
-                  <code className="font-mono">{routeResult.failoverModel}</code>) — {routeResult.rationale}
+                  {__t('wybrany-model-kcqgc2')}{' '}<strong className="font-mono">{routeResult.primaryModel}</strong> {__t('r130.failoverLabel')} <code className="font-mono">{routeResult.failoverModel}</code>) — {routeResult.rationale}
                 </p>
               </div>
             )}

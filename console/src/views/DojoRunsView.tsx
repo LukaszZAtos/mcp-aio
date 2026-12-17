@@ -1146,7 +1146,7 @@ export function DojoRunsView({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Agent Persona Modeler (YAML · {personaReport?.archetypes.length ?? 4})
+            {__t('r130.personaTabPrefix')}{personaReport?.archetypes.length ?? 4})
           </button>
           <button
             type="button"
@@ -1185,7 +1185,7 @@ export function DojoRunsView({
             }`}
           >
             <ShieldAlert className="w-3.5 h-3.5" />
-            Health Guardian ({guardianData?.activeStuckCount ?? 0} {__t('zawieszonych-3grdlo')}{' '}</button>
+            {__t('r130.healthGuardianPrefix')}{guardianData?.activeStuckCount ?? 0} {__t('zawieszonych-3grdlo')}{' '}</button>
           <button
             type="button"
             onClick={() => setMode('templates')}
@@ -2448,7 +2448,7 @@ export function DojoRunsView({
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="text-ok font-semibold">
-                      Zresetowane i ponowione: {gData?.totalRetriedCount ?? 0}
+                      {__t('r130.dojoResetRetried', { count: gData?.totalRetriedCount ?? 0 })}
                     </span>
                   </div>
                 </div>
@@ -2569,7 +2569,7 @@ export function DojoRunsView({
                           <div className="flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums text-muted-ink">
                             <span>{__t('incydenty-rhx6pc')}{' '}{cfg.totalStuckIncidents}</span>
                             <span aria-hidden="true">·</span>
-                            <span>Auto-Reset: {cfg.autoResetCount}</span>
+                            <span>{__t('r130.autoResetLabel', { count: cfg.autoResetCount })}</span>
                             <span aria-hidden="true">·</span>
                             <span className="text-ok">
                               {__t('odzyskane-645e4x')}{' '}{cfg.successfulRecoveries}
@@ -2958,7 +2958,7 @@ export function DojoRunsView({
                                       : 'text-accent'
                                 }`}
                               >
-                                [ETAP {ev.stageIndex}/4 · {ev.eventType.toUpperCase()}]
+                                {__t('r130.dojoStage', { stage: ev.stageIndex, event: ev.eventType.toUpperCase() })}
                               </span>
                               <span aria-hidden="true">·</span>
                               <span>{__t('run-m3dddc')}{' '}{ev.stuckRunId}</span>
@@ -4256,7 +4256,7 @@ export function DojoRunsView({
                     disabled={launching}
                     className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                   >
-                    {launching ? 'Kolejkowanie…' : __t('uruchom-proces-e26ue6')}
+                    {launching ? __t('r130.queuing') : __t('uruchom-proces-e26ue6')}
                   </button>
                 </div>
               </div>
@@ -4396,7 +4396,7 @@ export function DojoRunsView({
                     <code className="font-mono">
                       {lastSkillSuggestionReceipt.adoptedSkillSlug ?? 'unutilized-mcp-tools'}
                     </code>{' '}
-                    (+{lastSkillSuggestionReceipt.estimatedSuccessRateLiftPct}% est. lift)
+                    {__t('r130.estLift', { pct: lastSkillSuggestionReceipt.estimatedSuccessRateLiftPct })}
                   </span>
                   <p className="text-xs font-mono tabular-nums text-ok">
                     {__t('zaadoptowane-narzedzia-mcp-k1tyqg')}{' '}{lastSkillSuggestionReceipt.adoptedMcpTools.join(', ')} {__t('pokwitowanie-sha-256-iugyf1')}{' '}
@@ -4650,7 +4650,7 @@ export function DojoRunsView({
                       </div>
                       <p className="text-xs font-mono tabular-nums text-muted-ink">
                         {__t('stan-op6x5p')}{' '}<strong className="text-ink">{selectedDetail.run.status}</strong> {__t('kroki-jr2xbe')}{' '}{selectedDetail.run.stepsUsed}/{selectedDetail.run.maxSteps} {__t('tokeny-wyjsc-as6pjw')}{' '}
-                        {selectedDetail.run.tokensUsed}/{selectedDetail.run.maxTokenBudget} · Start:{' '}
+                        {selectedDetail.run.tokensUsed}/{selectedDetail.run.maxTokenBudget} · {__t('r130.startedAtLabel')}{' '}
                         {formatTimestamp(selectedDetail.run.startedAt ?? selectedDetail.run.createdAt)}
                         {selectedDetail.run.skillSlug
                           ? ` · Skill: ${selectedDetail.run.skillSlug}@${selectedDetail.run.skillVersion ?? 'latest'}`

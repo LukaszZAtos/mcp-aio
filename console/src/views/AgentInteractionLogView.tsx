@@ -32,7 +32,7 @@ interface AgentInteractionLogViewProps {
 const KIND_LABELS: Record<InteractionLogKind, { label: string; colorClass: string }> = {
   task_partition: { label: __t('podzial-zadan-g1e4fk'), colorClass: 'text-accent' },
   reasoning: { label: __t('dialog-rozumowanie-jwanxi'), colorClass: 'text-ink' },
-  handoff: { label: 'Handoff', colorClass: 'text-warn' },
+  handoff: { label: __t('r130.handoff'), colorClass: 'text-warn' },
   contract_publish: { label: __t('kontrakt-api-1hvvtf'), colorClass: 'text-ok' },
   tool_call: { label: __t('wywolanie-mcp-yjflua'), colorClass: 'text-accent' },
   tool_result: { label: __t('wynik-narzedzia-4def0l'), colorClass: 'text-ink' },
@@ -240,12 +240,12 @@ export function AgentInteractionLogView({
               htmlFor="ilog-speaker-input"
               className="block text-xs font-medium text-ink mb-1"
             >
-              Agent / Nadawca
+              {__t('r130.speakerLabel')}
             </label>
             <input
               id="ilog-speaker-input"
               type="text"
-              placeholder="np. Alpha, Beta, agent-backend"
+              placeholder={__t('r130.example', { example: 'Alpha, Beta, agent-backend' })}
               value={speakerFilter}
               onChange={(e) => setSpeakerFilter(e.target.value)}
               className="w-full px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
@@ -503,7 +503,7 @@ export function AgentInteractionLogView({
                   <div className={`text-xs font-semibold ${KIND_LABELS[selectedEntry.kind]?.colorClass ?? ''}`}>
                     {KIND_LABELS[selectedEntry.kind]?.label ?? selectedEntry.kind}
                     {selectedEntry.round !== null ? __t('runda-0-2j3s3g', { 0: selectedEntry.round }) : ''}
-                    {selectedEntry.turnIndex !== null ? ` · Tura #${selectedEntry.turnIndex}` : ''}
+                    {selectedEntry.turnIndex !== null ? ` ${__t('r130.turnNumber', { n: selectedEntry.turnIndex })}` : ''}
                   </div>
                   <div className="text-xs text-ink flex items-center gap-1.5 flex-wrap">
                     <span className="font-medium">{selectedEntry.fromAgent}</span>
@@ -529,7 +529,7 @@ export function AgentInteractionLogView({
               <div className="space-y-2 text-xs font-mono">
                 {selectedEntry.collaborationId && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-muted-ink">Collaboration ID:</span>
+                    <span className="text-muted-ink">{__t('r130.collaborationId')}</span>
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-ink truncate">
                         {selectedEntry.collaborationId}

@@ -483,7 +483,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
             }`}
           >
             <ShieldAlert className={`w-3.5 h-3.5 ${openComplianceCount > 0 ? 'text-warn' : 'text-ok'}`} />
-            Auto-Compliance Auditor Dojo ({openComplianceCount})
+            {__t('r130.compliancePrefix')}{openComplianceCount})
           </button>
           <button
             type="button"
@@ -622,10 +622,10 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       onChange={(e) => setNewRuleCondition(e.target.value as typeof newRuleCondition)}
                       className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                     >
-                      <option value="always">always</option>
-                      <option value="http_mutating">http_mutating</option>
-                      <option value="workspace_write">workspace_write</option>
-                      <option value="git_mutating">git_mutating</option>
+                      <option value="always">{__t('r130.condition.always')}</option>
+                      <option value="http_mutating">{__t('r130.condition.http_mutating')}</option>
+                      <option value="workspace_write">{__t('r130.condition.workspace_write')}</option>
+                      <option value="git_mutating">{__t('r130.condition.git_mutating')}</option>
                     </select>
                   </div>
                   <div>
@@ -638,9 +638,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         onChange={(e) => setNewRuleAction(e.target.value as PolicyAction)}
                         className="flex-1 px-2 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                       >
-                        <option value="allow">allow</option>
-                        <option value="require_approval">require_approval</option>
-                        <option value="deny">deny</option>
+                        <option value="allow">{__t('r130.action.allow')}</option>
+                        <option value="require_approval">{__t('r130.action.requireApproval')}</option>
+                        <option value="deny">{__t('r130.action.deny')}</option>
                       </select>
                       <select
                         aria-label={__t('poziom-ryzyka-nowej-reguly-qige60')}
@@ -648,9 +648,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         onChange={(e) => setNewRuleRisk(e.target.value as RiskLevel)}
                         className="w-24 px-2 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                       >
-                        <option value="low">low</option>
-                        <option value="medium">medium</option>
-                        <option value="high">high</option>
+                        <option value="low">{__t('r130.risk.low')}</option>
+                        <option value="medium">{__t('r130.risk.medium')}</option>
+                        <option value="high">{__t('r130.risk.high')}</option>
                       </select>
                     </div>
                   </div>
@@ -689,7 +689,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           <span className="font-mono font-semibold text-ink">{dr.toolPattern}</span>
                           <span className="text-muted-ink">·</span>
                           <span className="font-mono text-muted-ink">
-                            warunek: {dr.matchCondition ?? 'always'}
+                            {__t('r130.conditionPrefix')} {__t(`r130.condition.${dr.matchCondition ?? 'always'}`)}
                           </span>
                           {isNew && (
                             <>
@@ -701,7 +701,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                             <>
                               <span className="text-muted-ink">·</span>
                               <span className="font-medium text-warn">
-                                {__t('zmieniono-z-f39t6t')}{' '}{liveMatch?.action}
+                                {__t('zmieniono-z-f39t6t')}{' '}{liveMatch?.action === 'allow' ? __t('r130.action.allow') : liveMatch?.action === 'deny' ? __t('r130.action.deny') : __t('r130.action.requireApproval')}
                               </span>
                             </>
                           )}
@@ -716,9 +716,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           onChange={(e) => updateDraftRule(dr.id, { riskLevel: e.target.value as RiskLevel })}
                           className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
                         >
-                          <option value="low">low</option>
-                          <option value="medium">medium</option>
-                          <option value="high">high</option>
+                          <option value="low">{__t('r130.risk.low')}</option>
+                          <option value="medium">{__t('r130.risk.medium')}</option>
+                          <option value="high">{__t('r130.risk.high')}</option>
                         </select>
                         <select
                           aria-label={__t('akcja-w-drafcie-dla-0-40l2p7', { 0: dr.id })}
@@ -726,9 +726,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           onChange={(e) => updateDraftRule(dr.id, { action: e.target.value as PolicyAction })}
                           className="px-2.5 py-1 text-xs font-mono rounded bg-raised border border-line"
                         >
-                          <option value="allow">allow</option>
-                          <option value="require_approval">require_approval</option>
-                          <option value="deny">deny</option>
+                          <option value="allow">{__t('r130.action.allow')}</option>
+                          <option value="require_approval">{__t('r130.action.requireApproval')}</option>
+                          <option value="deny">{__t('r130.action.deny')}</option>
                         </select>
                         {isNew && (
                           <button
@@ -1206,7 +1206,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ok">
                         <CheckCircle2 className="w-4 h-4" />
-                        Zremediowano ({selectedFinding.remediatedAt ? formatTimestamp(selectedFinding.remediatedAt) : 'ok'})
+                        {__t('r130.remediated', { time: selectedFinding.remediatedAt ? formatTimestamp(selectedFinding.remediatedAt) : 'ok' })}
                       </span>
                     )}
 
@@ -1345,7 +1345,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       </div>
                       <p className="text-xs text-ink truncate mt-1">{__t('cel-4sqann')}{' '}{item.target}</p>
                       <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-                        {item.id} · hash: {item.paramsHash.slice(0, 12)} · agent: {item.agent}
+                        {item.id} · {__t('r130.hashLabel')} {item.paramsHash.slice(0, 12)} · {__t('r130.agentLabel')} {item.agent}
                       </p>
                     </button>
                   ))}
@@ -1377,7 +1377,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                       <span className="font-mono break-all">{selectedApproval.paramsHash}</span>
                     </p>
                     <p className="font-mono tabular-nums text-muted-ink">
-                      {__t('utworzono-0eqqum')}{' '}{formatTimestamp(selectedApproval.createdAt)} · Wygasa: {formatTimestamp(selectedApproval.expiresAt)}
+                      {__t('utworzono-0eqqum')}{' '}{formatTimestamp(selectedApproval.createdAt)} · {__t('consents.item.expires', { time: formatTimestamp(selectedApproval.expiresAt) })}
                     </p>
                   </div>
 

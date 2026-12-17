@@ -390,7 +390,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               : 'text-ink hover:bg-raised'
           }`}
         >
-          Agent Pattern Analyzer &amp; Macro-Tools ({patterns.length} {__t('wzorcow-yh8w85')}{' '}{macros.length} {__t('aktywnych-hf5b4o')}{' '}</button>
+          {__t('r130.patternsTabPrefix')}{patterns.length} {__t('wzorcow-yh8w85')}{' '}{macros.length} {__t('aktywnych-hf5b4o')}{' '}</button>
         <button
           type="button"
           onClick={() => setSubTab('journal')}
@@ -411,7 +411,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               : 'text-ink hover:bg-raised'
           }`}
         >
-          Agent Insight Engine ({findings.length})
+          {__t('r130.insightEnginePrefix')}{findings.length})
         </button>
         <button
           type="button"
@@ -422,7 +422,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               : 'text-ink hover:bg-raised'
           }`}
         >
-          FinOps ROI &amp; Cross-Agent Cache ({roiReport?.monthlyProjection.roiMultiplier ?? 0}{__t('x-roi-uzasadnienie-zakupu-ng77wz')}{' '}</button>
+          {__t('r130.roiTabPrefix')}{roiReport?.monthlyProjection.roiMultiplier ?? 0}{__t('x-roi-uzasadnienie-zakupu-ng77wz')}{' '}</button>
       </div>
 
       {subTab === 'patterns' && (
@@ -1115,13 +1115,13 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
                 ${roiReport.monthlyProjection.monthlyGrossValueUsd.toLocaleString('en-US')} {__t('mies-x4defu')}{' '}</span>
               <span className="text-xs text-muted-ink font-mono tabular-nums block">
-                Netto: +${roiReport.monthlyProjection.monthlyNetValueUsd.toLocaleString('en-US')} · ${roiReport.monthlyProjection.valuePerSeatUsd}/seat
+                {__t('r130.optNet', { net: roiReport.monthlyProjection.monthlyNetValueUsd.toLocaleString('en-US'), seat: roiReport.monthlyProjection.valuePerSeatUsd })}
               </span>
             </div>
             <div className="pt-2 sm:pt-0 sm:px-3">
               <span className="text-xs text-muted-ink block">{__t('mnoznik-zwrotu-roi-multiple-k644u5')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-accent">
-                {roiReport.monthlyProjection.roiMultiplier}x ROI
+                {__t('r130.roiMultiple', { value: roiReport.monthlyProjection.roiMultiplier })}
               </span>
               <span className="text-xs text-muted-ink font-mono tabular-nums block">
                 {__t('zwrot-licencji-po-6v24xh')}{' '}{roiReport.monthlyProjection.paybackPeriodDays} {__t('dniach-roboczych-okhgsl')}{' '}</span>
@@ -1294,7 +1294,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
                     <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                       <tr>
                         <th className="px-3 py-2">{__t('narzedzie-skrot-sha-256-or66tc')}</th>
-                        <th className="px-3 py-2">Producent → Konsumenci</th>
+                        <th className="px-3 py-2">{__t('r130.producerConsumers')}</th>
                         <th className="px-3 py-2 text-right">{__t('trafienia-zysk-8qgw5y')}</th>
                       </tr>
                     </thead>

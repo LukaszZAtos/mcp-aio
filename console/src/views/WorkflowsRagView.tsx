@@ -450,7 +450,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
             }`}
           >
             <Workflow className="w-3.5 h-3.5" />
-            Workflows i Pipeline-y ({workflows.length})
+            {__t('r130.workflowsTab', { count: workflows.length })}
           </button>
           <button
             type="button"
@@ -462,7 +462,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            {__t('lokalna-baza-rag-2nrx3d')}{documents.length} dok. / {totalChunks} fragm.)
+            {__t('r130.ragTab', { docs: documents.length, chunks: totalChunks })}
           </button>
         </div>
 
@@ -1131,7 +1131,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                   disabled={searchingRag}
                   className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                 >
-                  {searchingRag ? 'Szukanie…' : __t('szukaj-43ywun')}
+                  {searchingRag ? __t('r130.searching') : __t('szukaj-43ywun')}
                 </button>
               </div>
 
@@ -1150,7 +1150,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                             {hit.sourcePath ?? hit.title} (L{hit.startLine}–{hit.endLine})
                           </span>
                           <span className="text-muted-ink">
-                            kolekcja: {hit.collection} · score: {hit.score}
+                            {__t('r130.ragHitMeta', { collection: hit.collection, score: hit.score })}
                           </span>
                         </div>
                         <pre tabIndex={0} className="p-2.5 rounded bg-raised text-ink text-xs font-mono overflow-auto max-h-40 whitespace-pre-wrap break-words">

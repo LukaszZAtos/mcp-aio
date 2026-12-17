@@ -2849,7 +2849,7 @@ export function D3FactSkillGraph({
               }`}
             >
               <Anchor className="w-3 h-3" />
-              <span>Pin-on-Drag</span>
+              <span>{__t('r130.pinOnDrag')}</span>
             </button>
 
             <button
@@ -2996,12 +2996,12 @@ export function D3FactSkillGraph({
             <Route className="w-3 h-3 text-warn shrink-0" />
             {transitionTelemetry.enteredCount > 0 && (
               <span className="text-ok tabular-nums">
-                +{transitionTelemetry.enteredCount} enter
+                +{transitionTelemetry.enteredCount} {__t('r130.enterLabel')}
               </span>
             )}
             {transitionTelemetry.exitedCount > 0 && (
               <span className="text-danger tabular-nums">
-                -{transitionTelemetry.exitedCount} exit
+                -{transitionTelemetry.exitedCount} {__t('r130.exitLabel')}
               </span>
             )}
             {transitionTelemetry.activePathEdgesCount > 0 && (
@@ -3171,7 +3171,7 @@ export function D3FactSkillGraph({
                         {Array.isArray(tooltipMemoryRecord.tags) && tooltipMemoryRecord.tags.length > 0
                           ? tooltipMemoryRecord.tags.join(', ')
                           : __t('brak-vgti7p')}{' '}
-                        · Autorzy:{' '}
+                        · {__t('r130.authors')}{' '}
                         {Array.isArray(tooltipMemoryRecord.authors) && tooltipMemoryRecord.authors.length > 0
                           ? tooltipMemoryRecord.authors.join(', ')
                           : 'system'}

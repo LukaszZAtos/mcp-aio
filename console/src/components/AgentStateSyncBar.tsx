@@ -259,7 +259,7 @@ export function AgentStateSyncBar({
               <div className="flex min-w-0 items-center gap-1.5 text-ph">
                 <Radio className="h-3.5 w-3.5 shrink-0 text-ok" aria-hidden="true" />
                 <span className="truncate font-mono text-micro uppercase tracking-wide">
-                  BroadcastChannel State Sync (rev #{lastLiveAlert.monotonicRevision ?? rev})
+                  {t('r130.broadcastSync', { rev: lastLiveAlert.monotonicRevision ?? rev })}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-2">

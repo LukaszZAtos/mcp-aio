@@ -1217,7 +1217,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
           <div className="lg:col-span-3 bg-surface border border-line rounded-lg overflow-hidden">
             <div className="px-4 py-3 border-b border-line flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                Misje ({projects.length})
+                {__t('r130.missions', { count: projects.length })}
               </h3>
             </div>
             <div className="divide-y divide-line max-h-[540px] overflow-y-auto">
@@ -1594,7 +1594,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <table className="w-full text-left text-xs border-collapse">
                       <thead className="bg-raised text-xs text-muted-ink border-b border-line">
                         <tr>
-                          <th className="py-2 px-3 font-medium">Agent / Workstream</th>
+                          <th className="py-2 px-3 font-medium">{__t('r130.agentWorkstream')}</th>
                           <th className="py-2 px-3 font-medium">{__t('priorytet-6zsmwr')}</th>
                           <th className="py-2 px-3 font-medium">{__t('typ-przeplywu-qztq4y')}</th>
                           <th className="py-2 px-3 font-medium text-right">{__t('tokeny-ld3rch')}</th>
@@ -1778,7 +1778,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1">
                         <label htmlFor="ws-agent-id" className="block text-xs font-medium">
-                          Agent ID (np. agent-backend)
+                          {__t('r130.agentIdPlaceholder', { example: 'agent-backend' })}
                         </label>
                         <input aria-label={__t('priorytet-dla-0-kqxzma')}
                           id="ws-agent-id"
@@ -1808,7 +1808,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                           type="text"
                           value={wsRole}
                           onChange={(e) => setWsRole(e.target.value)}
-                          placeholder="np. Backend / API"
+                          placeholder={__t('r130.example', { example: 'Backend / API' })}
                           className="w-full px-2.5 py-1.5 text-xs rounded bg-surface border border-line"
                         />
                       </div>
@@ -2280,7 +2280,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             type="text"
                             value={prTargetPathsRaw}
                             onChange={(e) => setPrTargetPathsRaw(e.target.value)}
-                            placeholder="np. server.ts, src/server/routes.ts"
+                            placeholder={__t('r130.example', { example: 'server.ts, src/server/routes.ts' })}
                             className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-surface border border-line"
                           />
                         </div>
@@ -2484,7 +2484,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                       >
                                         {peerCandidates.map((p) => (
                                           <option key={p.id} value={p.agentId}>
-                                            Recenzent: @{p.agentId} ({p.role})
+                                            {__t('r130.reviewerOption', { agent: p.agentId, role: p.role })}
                                           </option>
                                         ))}
                                         <option value="auditor-gamma">{__t('recenzent-auditor-gamma-security-qa-fbxocu')}</option>
@@ -2567,7 +2567,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             required
                             value={ctrName}
                             onChange={(e) => setCtrName(e.target.value)}
-                            placeholder="np. OrdersAPI v1 Schema"
+                            placeholder={__t('r130.example', { example: 'OrdersAPI v1 Schema' })}
                             className="w-full px-2.5 py-1.5 text-xs rounded bg-raised border border-line"
                           />
                         </div>
@@ -2675,7 +2675,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                                 {c.summary}
                               </pre>
                               {c.memoryKey && (
-                                <p className="text-micro font-mono text-muted-ink">MCP Memory key: {c.memoryKey}</p>
+                                <p className="text-micro font-mono text-muted-ink">{__t('r130.mcpMemoryKey')} {c.memoryKey}</p>
                               )}
                             </div>
                           ))
@@ -2691,7 +2691,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                         <div className="grid grid-cols-3 gap-2">
                           <div className="space-y-1">
                             <label htmlFor="msg-from" className="block text-xs font-medium">
-                              Od
+                              {__t('r130.fromLabel')}
                             </label>
                             <input
                               id="msg-from"
@@ -2722,7 +2722,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                               className="w-full px-2 py-1.5 text-xs rounded bg-raised border border-line"
                             >
                               <option value="directive">{__t('directive-36tcvu')}</option>
-                              <option value="handoff">Handoff</option>
+                              <option value="handoff">{__t('r130.handoff')}</option>
                               <option value="request_access">{__t('request-access-4al4hc')}</option>
                               <option value="blocker">{__t('bloker-72gmae')}</option>
                               <option value="status_update">{__t('status-update-ipow6k')}</option>
@@ -2737,7 +2737,7 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
                             type="text"
                             value={msgPathsRaw}
                             onChange={(e) => setMsgPathsRaw(e.target.value)}
-                            placeholder="np. src/types.ts"
+                            placeholder={__t('r130.example', { example: 'src/types.ts' })}
                             className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-raised border border-line"
                           />
                         </div>

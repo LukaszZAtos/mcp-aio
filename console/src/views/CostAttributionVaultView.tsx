@@ -607,7 +607,7 @@ export const AgentCostAttributionView: React.FC<{
                 ${report.summary.avgCostPerVerifiedOutcomeUsd.toFixed(4)}
               </div>
               <div className="text-xs text-muted-ink mt-1 font-mono tabular-nums">
-                {report.summary.workflowsAnalyzedCount} przeanalizowanych workflow · {report.summary.activeAgentsCount} {__t('agentow-f9z548')}{' '}</div>
+                {__t('r130.workflowsAnalyzed', { workflows: report.summary.workflowsAnalyzedCount, agents: report.summary.activeAgentsCount })}{' '}</div>
             </div>
 
             <div className="border border-line bg-surface rounded p-3.5">
@@ -1645,7 +1645,7 @@ export const KnowledgeVaultView: React.FC<{
                 type="text"
                 value={commitSlug}
                 onChange={(e) => setCommitSlug(e.target.value)}
-                placeholder="np. zero-trust-token-clamping"
+                placeholder={__t('r130.example', { example: 'zero-trust-token-clamping' })}
                 className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs font-mono"
               />
             </div>
@@ -1717,7 +1717,7 @@ export const KnowledgeVaultView: React.FC<{
                 type="text"
                 value={commitEvidence}
                 onChange={(e) => setCommitEvidence(e.target.value)}
-                placeholder="np. trc_01, server.ts"
+                placeholder={__t('r130.example', { example: 'trc_01, server.ts' })}
                 className="w-full px-2.5 py-1.5 rounded border border-line bg-raised text-xs font-mono"
               />
             </div>
@@ -1730,7 +1730,7 @@ export const KnowledgeVaultView: React.FC<{
               rows={5}
               value={commitContent}
               onChange={(e) => setCommitContent(e.target.value)}
-              placeholder="# Zweryfikowane ustalenie..."
+              placeholder={__t('r130.verifiedFindingPlaceholder')}
               className="w-full px-3 py-2 rounded border border-line bg-raised text-xs font-mono"
               required
             />

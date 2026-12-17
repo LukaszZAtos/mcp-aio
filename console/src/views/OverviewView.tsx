@@ -734,7 +734,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   type="text"
                   value={customSessionId}
                   onChange={(e) => setCustomSessionId(e.target.value)}
-                  placeholder="np. cursor-agent-1"
+                  placeholder={__t('r130.example', { example: 'cursor-agent-1' })}
                   maxLength={64}
                   className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line text-ink focus:outline-none focus:ring-1 focus:ring-accent"
                 />
@@ -820,7 +820,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${diagLoading ? 'animate-spin' : ''}`} />
-                {diagLoading ? 'Sprawdzanie…' : __t('sprawdz-srodowisko-tsw2v4')}
+                {diagLoading ? __t('r130.checking') : __t('sprawdz-srodowisko-tsw2v4')}
               </button>
             </div>
 

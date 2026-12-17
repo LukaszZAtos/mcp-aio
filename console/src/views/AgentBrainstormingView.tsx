@@ -913,7 +913,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     : 'border-line bg-surface text-ink'
                 }`}
               >
-                <span>{autoPulseEnabled ? 'Auto-Pulse: ON' : 'Auto-Pulse: OFF'}</span>
+                <span>{autoPulseEnabled ? __t('r130.autoPulseOn') : __t('r130.autoPulseOff')}</span>
               </button>
             </div>
           </div>
@@ -1481,9 +1481,9 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     <option value="amber">{__t('amber-zolty-7owngt')}</option>
                     <option value="sky">{__t('sky-blekitny-vz6dl5')}</option>
                     <option value="emerald">{__t('emerald-zielony-1qlb0s')}</option>
-                    <option value="violet">violet (fioletowy)</option>
+                    <option value="violet">{__t('r130.color.violet')}</option>
                     <option value="rose">{__t('rose-rozowy-9vzfwj')}</option>
-                    <option value="slate">slate (szary)</option>
+                    <option value="slate">{__t('r130.color.slate')}</option>
                   </select>
                 </div>
                 <div>
@@ -1498,10 +1498,10 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
                     onChange={(e) => setNewNotePriority(e.target.value as BrainstormingPriority)}
                     className="w-full px-2.5 py-1.5 font-mono rounded-md bg-raised border border-line"
                   >
-                    <option value="critical">critical</option>
-                    <option value="high">high</option>
-                    <option value="normal">normal</option>
-                    <option value="low">low</option>
+                    <option value="critical">{__t('r130.priority.critical')}</option>
+                    <option value="high">{__t('r130.priority.high')}</option>
+                    <option value="normal">{__t('r130.priority.normal')}</option>
+                    <option value="low">{__t('r130.priority.low')}</option>
                   </select>
                 </div>
               </div>

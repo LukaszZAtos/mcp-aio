@@ -337,7 +337,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           >
             {report?.summary.knowledgeGapsCount ?? 0} {__t('luk-n6rig3')}{' '}</span>
           <span className="text-xs text-muted-ink font-mono tabular-nums block">
-            {report?.summary.criticalGapsCount ?? 0} o priorytecie krytycznym
+            {__t('r130.criticalGaps', { count: report?.summary.criticalGapsCount ?? 0 })}
           </span>
         </div>
         <div className="pt-2 sm:pt-0 sm:px-3">
@@ -433,10 +433,10 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   onChange={(e) => setReqPriority(e.target.value as RequirementPriority)}
                   className="w-full px-2.5 py-1.5 rounded-md border border-line bg-raised text-ink"
                 >
-                  <option value="critical">CRITICAL</option>
-                  <option value="high">HIGH</option>
-                  <option value="normal">NORMAL</option>
-                  <option value="low">LOW</option>
+                  <option value="critical">{__t('r130.priority.critical')}</option>
+                  <option value="high">{__t('r130.priority.high')}</option>
+                  <option value="normal">{__t('r130.priority.normal')}</option>
+                  <option value="low">{__t('r130.priority.low')}</option>
                 </select>
               </div>
               <div>
@@ -484,7 +484,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               {__t('system-porownuje-wymagany-prog-bieglosci-pusjzu')}</p>
           </div>
           <span className="font-mono tabular-nums text-xs text-muted-ink">
-            {activeGaps.length} {__t('luk-do-uzupelnienia-qc76fs')}{' '}{knowledgeGaps.length - activeGaps.length} pokrytych
+            {__t('r130.gapsSummary', { active: activeGaps.length, covered: knowledgeGaps.length - activeGaps.length })}
           </span>
         </div>
 
@@ -562,7 +562,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                       <span className="text-muted-ink"> / {gap.minProficiencyScore}%</span>
                       {gap.isGap && (
                         <span className="block text-micro text-danger">
-                          deficyt -{gap.scoreDeficit}%
+                          {__t('r130.deficit', { pct: gap.scoreDeficit })}
                         </span>
                       )}
                     </td>
@@ -611,10 +611,10 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
             </div>
             <div className="hidden sm:flex items-center gap-3 text-xs text-muted-ink">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-ok" /> Ekspert (≥85%)
+                <span className="w-2 h-2 rounded-full bg-ok" /> {__t('r130.expertThreshold')}
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-accent" /> Kompetentny (60–84%)
+                <span className="w-2 h-2 rounded-full bg-accent" /> {__t('r130.competentThreshold')}
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-warn" /> {__t('w-trakcie-1-59-sqd23z')}{' '}</span>

@@ -795,7 +795,7 @@ export function McpCatalogBridgeView({
                   : 'text-ink hover:text-ink'
               }`}
             >
-              Universal Registry: Browse &amp; Pull ({uregEntries.length})
+              {__t('r130.registryTabPrefix')}{uregEntries.length})
             </button>
             <button
               type="button"
@@ -918,9 +918,9 @@ export function McpCatalogBridgeView({
                   className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="all">{__t('wszystkie-polityki-s09j4d')}</option>
-                  <option value="allow">allow</option>
-                  <option value="require_approval">require_approval</option>
-                  <option value="deny">deny</option>
+                  <option value="allow">{__t('r130.action.allow')}</option>
+                  <option value="require_approval">{__t('r130.action.requireApproval')}</option>
+                  <option value="deny">{__t('r130.action.deny')}</option>
                 </select>
                 <select
                   aria-label={__t('sortowanie-narzedzi-v8d4jf')}
@@ -1098,7 +1098,7 @@ export function McpCatalogBridgeView({
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-accent/50 text-ink hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Wrench className="w-3 h-3" />
-                        <span>{healBusy ? 'Wzbogacanie…' : __t('wzbogac-docstring-when-params-recovery-shfvdn')}</span>
+                        <span>{healBusy ? __t('r130.enriching') : __t('wzbogac-docstring-when-params-recovery-shfvdn')}</span>
                       </button>
                     )}
                     <button
@@ -1216,7 +1216,7 @@ export function McpCatalogBridgeView({
                               onClick={() => void handleDiagnoseToolError()}
                               className="px-2.5 py-1 text-xs rounded border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              {diagBusy ? 'Diagnozowanie…' : __t('diagnozuj-blad-playbook-samonaprawy-8a0fh1')}
+                              {diagBusy ? __t('r130.diagnosing') : __t('diagnozuj-blad-playbook-samonaprawy-8a0fh1')}
                             </button>
                           )}
                           <button
@@ -1503,7 +1503,7 @@ export function McpCatalogBridgeView({
                     id="bridge-secret"
                     value={bridgeSecretName}
                     onChange={(e) => setBridgeSecretName(e.target.value)}
-                    placeholder="np. github-mcp-token"
+                    placeholder={__t('r130.example', { example: 'github-mcp-token' })}
                     className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                   />
                 </div>
@@ -1515,7 +1515,7 @@ export function McpCatalogBridgeView({
                       id="bridge-envvar"
                       value={bridgeEnvVarName}
                       onChange={(e) => setBridgeEnvVarName(e.target.value)}
-                      placeholder="np. GITHUB_TOKEN"
+                      placeholder={__t('r130.example', { example: 'GITHUB_TOKEN' })}
                       className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                     />
                   </div>
@@ -2097,7 +2097,7 @@ export function McpCatalogBridgeView({
                       className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      <span>{promptRenderBusy ? 'Renderowanie…' : __t('renderuj-prompt-0-1r1w0q', { 0: selectedPrompt.name })}</span>
+                      <span>{promptRenderBusy ? __t('r130.rendering') : __t('renderuj-prompt-0-1r1w0q', { 0: selectedPrompt.name })}</span>
                     </button>
                   </div>
                 )}

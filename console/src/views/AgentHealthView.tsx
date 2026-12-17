@@ -238,7 +238,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
           >
             <div className="text-xs font-semibold">{__t('wszyscy-agenci-ycxwk6')}</div>
             <div className="mt-0.5 font-mono text-xs tabular-nums text-muted-ink">
-              Agregat ({days}d)
+              {__t('r130.aggregate', { days })}
             </div>
           </button>
 
@@ -314,7 +314,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                 <span className={`text-xs font-medium ${statusInfo.textClass}`}>{statusInfo.label}</span>
               </div>
               <p className="mt-2 font-mono text-xs tabular-nums text-muted-ink">
-                {formatNumber(profile.okCalls)} ok · {formatNumber(profile.totalCalls)} {__t('wywolan-wojuxi')}{' '}</p>
+                {formatNumber(profile.okCalls)} {__t('r130.ok')} · {formatNumber(profile.totalCalls)} {__t('wywolan-wojuxi')}{' '}</p>
             </div>
 
             <div className="rounded-lg border border-line bg-surface p-4">
@@ -355,7 +355,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
               </div>
               <p className="mt-2 break-words font-mono text-xs tabular-nums text-muted-ink">
                 {profile.skillUsage[0]
-                  ? `Top: ${profile.skillUsage[0].skill} (${profile.skillUsage[0].count}×)`
+                  ? __t('r130.topModel', { model: profile.skillUsage[0].skill, count: profile.skillUsage[0].count })
                   : __t('brak-zarejestrowanych-uzyc-skilli-87h683')}
               </p>
             </div>

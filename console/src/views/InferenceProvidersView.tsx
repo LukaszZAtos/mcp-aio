@@ -1031,7 +1031,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 required
                 value={defaultModel}
                 onChange={(e) => setDefaultModel(e.target.value)}
-                placeholder="np. Hermes-4-70B, mistral-large-latest, anthropic/claude-sonnet-4"
+                placeholder={__t('r130.example', { example: 'Hermes-4-70B, mistral-large-latest, anthropic/claude-sonnet-4' })}
                 className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
@@ -1076,7 +1076,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 list="vault-secret-options"
                 value={secretName}
                 onChange={(e) => setSecretName(e.target.value)}
-                placeholder="np. openrouter-api-key"
+                placeholder={__t('r130.example', { example: 'openrouter-api-key' })}
                 className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
               <datalist id="vault-secret-options">
@@ -1108,7 +1108,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 type="text"
                 value={envVarName}
                 onChange={(e) => setEnvVarName(e.target.value.toUpperCase())}
-                placeholder="np. OPENROUTER_API_KEY"
+                placeholder={__t('r130.example', { example: 'OPENROUTER_API_KEY' })}
                 className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>
@@ -1123,7 +1123,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 type="text"
                 value={refererHeader}
                 onChange={(e) => setRefererHeader(e.target.value)}
-                placeholder="https://twoja-domena.pl"
+                placeholder={__t('r130.exampleDomain')}
                 className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
               />
             </div>

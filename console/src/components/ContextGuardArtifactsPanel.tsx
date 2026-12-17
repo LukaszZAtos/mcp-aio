@@ -257,7 +257,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer disabled:grayscale disabled:cursor-not-allowed"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>{resetting ? 'Resetowanie…' : __t('resetuj-stan-sesji-gzdkyl')}</span>
+                <span>{resetting ? __t('r130.resetting') : __t('resetuj-stan-sesji-gzdkyl')}</span>
               </button>
               <button
                 type="button"
@@ -537,7 +537,7 @@ export function ContextGuardArtifactsPanel({ refreshSignal }: ContextGuardArtifa
                   onClick={() => void handleGrep()}
                   className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  {grepBusy ? 'Szukanie…' : __t('szukaj-43ywun')}
+                  {grepBusy ? __t('r130.searching') : __t('szukaj-43ywun')}
                 </button>
                 {grepResult && (
                   <button

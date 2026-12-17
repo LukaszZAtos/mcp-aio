@@ -475,7 +475,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
           >
             <GitCompare className="w-3.5 h-3.5" />
             <span>
-              Skill Pruning ({pruningReport?.clustersCount ?? 0} {__t('duplikatow-pccwwg')}{' '}</span>
+              {__t('r130.skillPruningPrefix')}{pruningReport?.clustersCount ?? 0} {__t('duplikatow-pccwwg')}{' '}</span>
           </button>
           <button
             type="button"
@@ -688,7 +688,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="np. api-security-review"
+                placeholder={__t('r130.example', { example: 'api-security-review' })}
                 className="w-full px-3 py-2 text-sm font-mono rounded-md bg-raised border border-line"
               />
             </div>
@@ -711,7 +711,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
               rows={6}
               value={newInstructions}
               onChange={(e) => setNewInstructions(e.target.value)}
-              placeholder="# Kroki procedury..."
+              placeholder={__t('r130.procedureStepsPlaceholder')}
               className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
             />
           </div>
@@ -809,7 +809,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-muted-ink">
               <span>
                 {__t('dopasowania-g6hcc7')}{' '}{semanticResult.hits.length} / {semanticResult.totalSkills} {__t('skilli-silnik-wektorowy-i92i2p')}{' '}
-                <strong className="text-ink">{semanticResult.engine}</strong> ({semanticResult.indexedSkills} zindeksowanych)
+                <strong className="text-ink">{semanticResult.engine}</strong> ({__t('r130.indexedCount', { count: semanticResult.indexedSkills })})
               </span>
               <button
                 type="button"
@@ -958,7 +958,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                 <div>
                   <h2 className="text-base font-semibold font-mono">{detail.skill.name}</h2>
                   <p className="text-xs text-muted-ink mt-0.5">
-                    {__t('aktualna-wersja-o4gauy')}{' '}<span className="font-mono">{detail.skill.latestVersion ?? 'v1'}</span> · Autorzy: {(Array.isArray(detail.skill.authors) ? detail.skill.authors.join(', ') : '') || '—'} {__t('aktualizacja-vduxt0')}{' '}{formatTimestamp(detail.skill.updatedAt)}
+                    {__t('aktualna-wersja-o4gauy')}{' '}<span className="font-mono">{detail.skill.latestVersion ?? 'v1'}</span> · {__t('r130.authors')} {(Array.isArray(detail.skill.authors) ? detail.skill.authors.join(', ') : '') || '—'} {__t('aktualizacja-vduxt0')}{' '}{formatTimestamp(detail.skill.updatedAt)}
                   </p>
                 </div>
 

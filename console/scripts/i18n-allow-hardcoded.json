@@ -1,63 +1,7 @@
 {
   "entries": [
     {
-      "text": "Universal Registry: Browse & Pull (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
       "text": "7. MCP Universal Registry (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Agent Persona Modeler (YAML ·",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Health Guardian (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Auto-Compliance Auditor Dojo (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Monitor kolejek (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Skill Pruning (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Agent Insight Engine (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Agent Pattern Analyzer & Macro-Tools (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "FinOps ROI & Cross-Agent Cache (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Cloudflare Account ID (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Cloudflare API Token — Pages Edit (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Graph Digest (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Memory Digest (",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "Skills Digest (",
       "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
     },
     {
@@ -73,23 +17,11 @@
       "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
     },
     {
-      "text": "przeanalizowanych workflow ·",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
       "text": "% · Tool Result",
       "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
     },
     {
-      "text": "vs frontier $",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
       "text": " · [LETHAL-TRIFECTA EXFILTRATION]",
-      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
-    },
-    {
-      "text": "BroadcastChannel State Sync (rev #",
       "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
     },
     {
@@ -145,22 +77,6 @@
       "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
     },
     {
-      "text": "Cloudflare API Token — Pages Edit (",
-      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
-    },
-    {
-      "text": "Cloudflare Account ID",
-      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
-    },
-    {
-      "text": "32-znakowy ID konta Cloudflare…",
-      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
-    },
-    {
-      "text": "Token z uprawnieniem Account → Cloudflare Pages → Edit…",
-      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
-    },
-    {
       "text": "agent-env-mcp-server/src/runtime.ts:518: export function buildMcpServerInstance(...)",
       "reason": "prefilled sample payload or query that the operator edits; it must stay valid code"
     },
@@ -185,23 +101,7 @@
       "reason": "technical product term used verbatim"
     },
     {
-      "text": "API Token:",
-      "reason": "technical term"
-    },
-    {
-      "text": "Account ID:",
-      "reason": "technical term"
-    },
-    {
       "text": "Project ID",
-      "reason": "technical term"
-    },
-    {
-      "text": "Collaboration ID:",
-      "reason": "technical term"
-    },
-    {
-      "text": "MCP Memory key:",
       "reason": "technical term"
     },
     {
@@ -297,10 +197,6 @@
       "reason": "algorithm proper name and formula fragment"
     },
     {
-      "text": "Handoff",
-      "reason": "protocol message name"
-    },
-    {
       "text": "Dojo Ready",
       "reason": "feature state name"
     },
@@ -321,10 +217,6 @@
       "reason": "feature proper name"
     },
     {
-      "text": "System Load Balancer & Global Resource Governor",
-      "reason": "feature proper name"
-    },
-    {
       "text": "Agent State Sync Service (Cross-Tab BroadcastChannel API)",
       "reason": "feature proper name"
     },
@@ -339,10 +231,6 @@
     {
       "text": "%PDF-1.4 Binary Stream Verified",
       "reason": "file-format marker and status label"
-    },
-    {
-      "text": "Agent ID (np. agent-backend)",
-      "reason": "placeholder example; translated form risks breaking the id format"
     },
     {
       "text": "auto-inject)",
@@ -385,22 +273,6 @@
       "reason": "routing legend fragment with an arrow"
     },
     {
-      "text": "violet (fioletowy)",
-      "reason": "palette colour name with its Polish equivalent in brackets"
-    },
-    {
-      "text": "slate (szary)",
-      "reason": "palette colour name with its Polish equivalent in brackets"
-    },
-    {
-      "text": "profile default",
-      "reason": "fragment naming a default profile next to a live value"
-    },
-    {
-      "text": "member(s) ·",
-      "reason": "unit fragment next to a live count"
-    },
-    {
       "text": "Quality & Regression Specialist",
       "reason": "built-in example role name (preset data)"
     },
@@ -437,10 +309,6 @@
       "reason": "example search phrase passed to a demo scenario"
     },
     {
-      "text": "\" → sugerowane:",
-      "reason": "sentence fragment after an interpolated value"
-    },
-    {
       "text": "Progressive Gateway Coder",
       "reason": "built-in example persona name (preset data)"
     },
@@ -469,10 +337,6 @@
       "reason": "metrics comparison label with symbols and a colon"
     },
     {
-      "text": "Zresetowane i ponowione:",
-      "reason": "label followed by a live counter; translating the fragment alone breaks word order"
-    },
-    {
       "text": "[AUTO-INJECT]",
       "reason": "protocol marker printed in a template preview"
     },
@@ -481,16 +345,8 @@
       "reason": "status fragment with a live count"
     },
     {
-      "text": "staged (--cached)",
-      "reason": "git status label with a command flag"
-    },
-    {
       "text": "Hermes-4-70B, Hermes-4-405B",
       "reason": "example list of model identifiers"
-    },
-    {
-      "text": "x ROI",
-      "reason": "unit suffix next to a live multiplier value"
     },
     {
       "text": "ls -la && cat README-SANDBOX.txt",
@@ -501,16 +357,8 @@
       "reason": "example list of runtime binaries"
     },
     {
-      "text": "o priorytecie krytycznym",
-      "reason": "sentence fragment after a live counter; translation would break word order"
-    },
-    {
       "text": "checkpoint(y)",
       "reason": "unit suffix next to a live counter"
-    },
-    {
-      "text": "Workflows i Pipeline-y (",
-      "reason": "heading fragment followed by a live counter in parentheses"
     },
     {
       "text": "range must be hour, day, week, month, all or custom",
@@ -531,6 +379,14 @@
     {
       "text": "Feedback entry not found.",
       "reason": "API 404 error for POST /api/feedback/:id/review; JSON error, not UI copy"
+    },
+    {
+      "text": "Alpha, Beta, agent-backend",
+      "reason": "example value passed to the translated placeholder template; must stay a technical sample"
+    },
+    {
+      "text": "OrdersAPI v1 Schema",
+      "reason": "example value passed to the translated placeholder template; must stay a technical sample"
     }
   ],
   "paths": [

@@ -131,7 +131,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
           <h2 className="text-sm font-semibold">{__t('git-i-kontrola-wersji-repozytorium-0phx2d')}</h2>
           {status?.isRepo ? (
             <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5">
-              {__t('galaz-hgvufw')}{' '}{status.branch ?? 'detached'} · Staged: {status.staged.length} {__t('zmienione-7nq2cy')}{' '}{status.unstaged.length} {__t('nowe-24myxp')}{' '}{status.untracked.length} {__t('stan-2um64k')}{' '}
+              {__t('galaz-hgvufw')}{' '}{status.branch ?? __t('r130.detached')} · {__t('r130.gitHeaderStaged')} {status.staged.length} {__t('zmienione-7nq2cy')}{' '}{status.unstaged.length} {__t('nowe-24myxp')}{' '}{status.untracked.length} {__t('stan-2um64k')}{' '}
               <span className={status.clean ? 'text-ok' : 'text-warn'}>
                 {status.clean ? __t('czysty-ht74bj') : __t('niezatwierdzone-zmiany-j7cdvl')}
               </span>
@@ -217,7 +217,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                         className="w-full px-5 py-2 text-left flex items-center justify-between hover:bg-raised cursor-pointer"
                       >
                         <span className="font-mono truncate">{f.path}</span>
-                        <span className="font-mono text-ok shrink-0">staged ({f.indexStatus})</span>
+                        <span className="font-mono text-ok shrink-0">{__t('r130.gitStaged')} ({f.indexStatus})</span>
                       </button>
                     ))}
                     {status.unstaged.map((f) => (
@@ -231,13 +231,13 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                         className="w-full px-5 py-2 text-left flex items-center justify-between hover:bg-raised cursor-pointer"
                       >
                         <span className="font-mono truncate">{f.path}</span>
-                        <span className="font-mono text-warn shrink-0">modified ({f.worktreeStatus})</span>
+                        <span className="font-mono text-warn shrink-0">{__t('r130.gitModified')} ({f.worktreeStatus})</span>
                       </button>
                     ))}
                     {status.untracked.map((path) => (
                       <div key={`n-${path}`} className="px-5 py-2 flex items-center justify-between text-muted-ink">
                         <span className="font-mono truncate">{path}</span>
-                        <span className="font-mono shrink-0">untracked</span>
+                        <span className="font-mono shrink-0">{__t('r130.gitUntracked')}</span>
                       </div>
                     ))}
                   </div>
@@ -322,7 +322,7 @@ export function GitControlView({ refreshSignal }: GitControlViewProps) {
                 <div>
                   <h3 className="text-sm font-semibold">{__t('podglad-roznic-git-diff-o8grn3')}</h3>
                   <p className="text-xs font-mono text-muted-ink">
-                    {__t('zakres-qyurj5')}{' '}{diffPath ?? __t('cale-repozytorium-2hyqyb')} {__t('tryb-h2bm6b')}{' '}{diffStaged ? 'staged (--cached)' : 'worktree'}
+                    {__t('zakres-qyurj5')}{' '}{diffPath ?? __t('cale-repozytorium-2hyqyb')} {__t('tryb-h2bm6b')}{' '}{diffStaged ? __t('r130.stagedCached') : 'worktree'}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-raised">

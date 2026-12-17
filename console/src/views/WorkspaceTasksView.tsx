@@ -1735,15 +1735,15 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         {snapshotDetail.snapshot.envelope.stateRootHash}
                       </p>
                       <p>
-                        <span className="text-muted-ink">Memory Digest ({snapshotDetail.snapshot.counts.memories}):</span>{' '}
+                        <span className="text-muted-ink">{__t('r130.memoryDigest', { count: snapshotDetail.snapshot.counts.memories })}</span>{' '}
                         {snapshotDetail.snapshot.envelope.memoryDigest}
                       </p>
                       <p>
-                        <span className="text-muted-ink">Graph Digest ({snapshotDetail.snapshot.counts.graphEdges}):</span>{' '}
+                        <span className="text-muted-ink">{__t('r130.graphDigest', { count: snapshotDetail.snapshot.counts.graphEdges })}</span>{' '}
                         {snapshotDetail.snapshot.envelope.graphDigest}
                       </p>
                       <p>
-                        <span className="text-muted-ink">Skills Digest ({snapshotDetail.snapshot.counts.skills}):</span>{' '}
+                        <span className="text-muted-ink">{__t('r130.skillsDigest', { count: snapshotDetail.snapshot.counts.skills })}</span>{' '}
                         {snapshotDetail.snapshot.envelope.skillsDigest}
                       </p>
                       <p>

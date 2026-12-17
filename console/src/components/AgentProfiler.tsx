@@ -272,7 +272,7 @@ export function AgentProfiler({
               <option value="">{__t('wszystkie-uruchomienia-dojo-rbe475')}</option>
               {(report?.recentRuns ?? []).map((run) => (
                 <option key={run.id} value={run.id}>
-                  {run.title.slice(0, 42)} ({run.status} · {run.stepsUsed} kr.)
+                  {run.title.slice(0, 42)} ({run.status} · {run.stepsUsed} {__t('r130.stepsShort')})
                 </option>
               ))}
             </select>
@@ -751,7 +751,7 @@ export function AgentProfiler({
                         <p className="font-sans font-semibold text-ink">{title}</p>
                         <p className={`text-2xl font-semibold ${accent}`}>{formatUsd(tier.estimatedCostUsd)}</p>
                         <p className="text-ink">
-                          {__t('lacznie-yr1ad4')}{' '}<strong>{tier.totalTokens.toLocaleString('pl-PL')}</strong> tok · {tier.steps} kr. · ~{(tier.estimatedDurationMs / 1000).toFixed(1)} s
+                          {__t('lacznie-yr1ad4')}{' '}<strong>{tier.totalTokens.toLocaleString('pl-PL')}</strong> tok · {tier.steps} {__t('r130.stepsShort')} · ~{(tier.estimatedDurationMs / 1000).toFixed(1)} s
                         </p>
                         <p className="text-xs text-muted-ink">
                           {__t('wejscie-50l6q5')}{' '}{tier.inputTokens.toLocaleString('pl-PL')} {__t('wyjscie-rol0oe')}{' '}{tier.outputTokens.toLocaleString('pl-PL')} {__t('narzedzia-g1ovi4')}{' '}{tier.toolResultTokens.toLocaleString('pl-PL')} {__t('narzut-powtorzen-0konee')}{' '}{tier.redundancyOverheadTokens.toLocaleString('pl-PL')}

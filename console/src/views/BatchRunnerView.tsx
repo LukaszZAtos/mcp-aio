@@ -815,7 +815,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                   : 'text-ink hover:text-ink'
               }`}
             >
-              Monitor kolejek ({batches.length})
+              {__t('r130.batchMonitorTab', { count: batches.length })}
             </button>
             <button
               type="button"
@@ -868,7 +868,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <h3 className="text-sm font-semibold text-ink">
-                  System Load Balancer &amp; Global Resource Governor
+                  {__t('r130.loadBalancerHeading')}
                 </h3>
                 <span className="text-muted-ink">·</span>
                 <span
@@ -921,7 +921,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                     : 'border-line text-ink'
                 }`}
               >
-                Auto-Throttling: {governor.config.autoThrottleEnabled ? __t('wlaczony-fp2t0a') : __t('wylaczony-dh6u5z')}
+                {__t('r130.autoThrottlingPrefix')} {governor.config.autoThrottleEnabled ? __t('wlaczony-fp2t0a') : __t('wylaczony-dh6u5z')}
               </button>
               <button
                 type="button"
@@ -937,7 +937,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             <div>
               <span className="text-xs font-sans text-muted-ink block">{__t('obciazenie-cpu-txkdry')}</span>
               <span className="font-semibold text-ink">
-                {governor.metrics.cpuLoadPct}% ({governor.metrics.cpuCores} rdzeni)
+                {governor.metrics.cpuLoadPct}% ({__t('r130.coresCount', { count: governor.metrics.cpuCores })})
               </span>
             </div>
             <div>
@@ -961,7 +961,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
             <div>
               <span className="text-xs font-sans text-muted-ink block">{__t('aktywne-procesy-batche-gv12uf')}</span>
               <span className="font-semibold text-ink">
-                {governor.metrics.activeRunsCount} run · {governor.metrics.activeBatchesCount} batch
+                {__t('r130.runsAndBatches', { runs: governor.metrics.activeRunsCount, batches: governor.metrics.activeBatchesCount })}
               </span>
             </div>
           </div>

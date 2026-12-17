@@ -237,6 +237,33 @@ The full suite also needed a test-only stabilisation in
 assertion, because the replay dialog focuses the button in an effect timer
 that can run after `act` returns (on failure the assertion inspected JSDOM
 nodes until the process was killed). No product behaviour changed there.
+### End of hardcoded console text (R130)
+
+Audited all 103 UI files in `console/src/` (views, navigation and shared
+components, error states, `aria-label`, `title`, `placeholder`, `alt`, dialog
+copy, dates/numbers, page headers and document title) for user-visible text
+written directly in code. Moved 142 new `r130.*` keys into the six-language
+catalog (PL, EN, DE, ES, FR, UK): 7,595 keys total, `i18n:gate` OK with 94
+allowlisted texts (down from 133) and one allowlisted path. The new keys cover
+Polish `np.` placeholder examples, loading/action states (`Szukanie…`,
+`Rejestrowanie…`, `Usuwanie…`, `Kolejkowanie…`, `Wzbogacanie…`,
+`Diagnozowanie…`, `Renderowanie…`, `Podpisywanie…`, `Sprawdzanie…`,
+`Resetowanie…`, `Archiwizowanie...`), priority/risk/policy/condition/status
+select labels, Git file states, Cloudflare credential labels and placeholders,
+Dojo/health/team/optimization/RAG/workspace fragments, and shared labels
+(`Autorzy:`, `← Wstecz`, `Wygasa:`, `Zremediowano`, `warunek:`, `Od`,
+`Recenzent`, `Misje`, `Agent / Workstream`, `Handoff`, `Producent →
+Konsumenci`, digest headings). Technical identifiers, protocol/model names,
+code samples and server API payloads stay verbatim. No behavior, layout, key
+bindings, version (0.1.72), tool count (378/52) or theme count (8) changed.
+
+`console/tests/feedback-view.test.ts` (existing suite, still 88) now checks
+that every `r130.*` key exists in all six catalogs, that non-PL values carry no
+Polish-only letters, that the retired allowlist entries stay gone, and that no
+UI source file reintroduces a hardcoded `np.` placeholder, `member(s) ·` label
+or `Zresetowane i ponowione` summary. Proof in
+`console/docs/proof/r130-i18n.md` covers 5 touched views × 8 themes × 6
+languages (240 axe scans) and 4 widths (120 checks) for overflow.
 
 ### Host header and JSON Content-Type validation on `/mcp` (R124)
 

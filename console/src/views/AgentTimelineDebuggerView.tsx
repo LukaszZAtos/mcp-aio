@@ -403,7 +403,7 @@ export function AgentTimelineDebuggerView({
               ) : (
                 filteredSessions.map((s) => (
                   <option key={s.sessionId} value={s.sessionId}>
-                    [{s.status}] {s.title.slice(0, 56)} — {s.sessionId} ({s.stepsCount} kr. · {s.totalTokens} {__t('tok-ref-x7c5dh')}{' '}
+                    [{s.status}] {s.title.slice(0, 56)} — {s.sessionId} ({s.stepsCount} {__t('r130.stepsShort')} · {s.totalTokens} {__t('tok-ref-x7c5dh')}{' '}
                     {s.reflectionsCount})
                   </option>
                 ))

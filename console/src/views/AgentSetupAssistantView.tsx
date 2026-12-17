@@ -518,7 +518,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     value={agentId}
                     onChange={(e) => setAgentId(e.target.value)}
                     className="w-full rounded-md border border-line-strong bg-raised px-3 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
-                    placeholder="np. agent-progressive-coder"
+                    placeholder={__t('r130.example', { example: 'agent-progressive-coder' })}
                   />
                 </div>
 
@@ -680,10 +680,10 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     }
                     className="rounded border border-line-strong bg-raised px-2 py-1.5 text-xs text-ink sm:col-span-2"
                   >
-                    <option value="runtime">runtime</option>
-                    <option value="security">security</option>
-                    <option value="limits">limits</option>
-                    <option value="credentials">credentials</option>
+                    <option value="runtime">{__t('r130.category.runtime')}</option>
+                    <option value="security">{__t('r130.category.security')}</option>
+                    <option value="limits">{__t('r130.category.limits')}</option>
+                    <option value="credentials">{__t('r130.category.credentials')}</option>
                   </select>
                   <button
                     type="button"
@@ -838,7 +838,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   onClick={() => setActiveStep(1)}
                   className="rounded-md border border-line-strong bg-raised px-3 py-1.5 text-xs text-ink hover:border-line-strong"
                 >
-                  ← Wstecz
+                  {__t('r130.back')}
                 </button>
                 <button
                   type="button"
@@ -1028,9 +1028,9 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     }
                     className="rounded border border-line-strong bg-raised px-2 py-1.5 text-xs text-ink sm:col-span-3"
                   >
-                    <option value="require_approval">require_approval</option>
-                    <option value="deny">deny</option>
-                    <option value="allow">allow</option>
+                    <option value="require_approval">{__t('r130.action.requireApproval')}</option>
+                    <option value="deny">{__t('r130.action.deny')}</option>
+                    <option value="allow">{__t('r130.action.allow')}</option>
                   </select>
                   <select
                     value={newRuleRisk}
@@ -1039,10 +1039,10 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                     }
                     className="rounded border border-line-strong bg-raised px-2 py-1.5 text-xs text-ink sm:col-span-3"
                   >
-                    <option value="critical">critical</option>
-                    <option value="high">high</option>
-                    <option value="medium">medium</option>
-                    <option value="low">low</option>
+                    <option value="critical">{__t('r130.risk.critical')}</option>
+                    <option value="high">{__t('r130.risk.high')}</option>
+                    <option value="medium">{__t('r130.risk.medium')}</option>
+                    <option value="low">{__t('r130.risk.low')}</option>
                   </select>
                   <button
                     type="button"
@@ -1068,7 +1068,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                   onClick={() => setActiveStep(2)}
                   className="rounded-md border border-line-strong bg-raised px-3 py-1.5 text-xs text-ink hover:border-line-strong"
                 >
-                  ← Wstecz
+                  {__t('r130.back')}
                 </button>
                 <button
                   type="button"
@@ -1121,7 +1121,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
                         <div className="text-xs text-muted-ink">{__t('zmienne-w-secretstore-1co8wh')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
-                          {applyResult.verification.appliedSecretsCount} zaszyfrowanych
+                          {__t('r130.encryptedCount', { count: applyResult.verification.appliedSecretsCount })}
                         </div>
                       </div>
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
@@ -1132,8 +1132,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
                         <div className="text-xs text-muted-ink">{__t('katalog-narzedzi-mcp-htot3l')}</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
-                          {applyResult.verification.estimatedToolCount} narz. (~
-                          {applyResult.verification.estimatedSchemaTokens} tok.)
+                          {__t('r130.toolTokenEstimate', { tools: applyResult.verification.estimatedToolCount, tokens: applyResult.verification.estimatedSchemaTokens })}
                         </div>
                       </div>
                       <div className="rounded border border-line-strong bg-raised/80 p-2.5">
@@ -1204,7 +1203,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       {__t('wczytaj-33tlu1')}</button>
                   </div>
                   <div className="mt-0.5 font-mono text-xs text-muted-ink tabular-nums">
-                    {prof.agentId} · {prof.estimatedToolCount} narz. MCP · {prof.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
+                    {prof.agentId} · {__t('r130.mcpToolCount', { count: prof.estimatedToolCount })} · {prof.safetyRules.length} {__t('regul-vxm7ra')}{' '}</div>
                   <div className="mt-1 text-xs text-muted-ink">
                     {__t('budzet-ajkor5')}{' '}{prof.maxTokenBudget.toLocaleString()} tok. · {Math.round(prof.maxMemoryBytes / 1024)} {__t('kb-ram-w90dio')}{' '}</div>
                 </div>

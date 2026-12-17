@@ -198,7 +198,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
           body: {
             name: 'cloudflare-account-id',
             value: cfAccountInput.trim(),
-            description: 'Cloudflare Account ID',
+            description: __t('r130.cfAccountDescription'),
             overwrite: true,
           },
         })
@@ -335,14 +335,14 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
             </div>
             <p className="text-xs text-muted-ink font-mono tabular-nums">
               <span>
-                API Token:{' '}
+                {__t('r130.cfApiToken')}{' '}
                 <strong className={status?.tokenConfigured ? 'text-ok' : 'text-warn'}>
                   {status ? sourceLabel(status.tokenSource) : '…'}
                 </strong>
               </span>
               <span aria-hidden="true"> · </span>
               <span>
-                Account ID:{' '}
+                {__t('r130.cfAccountId')}{' '}
                 <strong className={status?.accountConfigured ? 'text-ok' : 'text-warn'}>
                   {status ? sourceLabel(status.accountSource) : '…'}
                 </strong>
@@ -401,27 +401,27 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="cf-account-id" className="block text-xs font-medium mb-1">
-                  Cloudflare Account ID (<code className="font-mono">cloudflare-account-id</code>)
+                  {__t('r130.cfAccountLabel', { id: 'cloudflare-account-id' })}
                 </label>
                 <input
                   id="cf-account-id"
                   type="text"
                   value={cfAccountInput}
                   onChange={(e) => setCfAccountInput(e.target.value)}
-                  placeholder="32-znakowy ID konta Cloudflare…"
+                  placeholder={__t('r130.cfAccountPlaceholder')}
                   className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
               <div>
                 <label htmlFor="cf-api-token" className="block text-xs font-medium mb-1">
-                  Cloudflare API Token — Pages Edit (<code className="font-mono">cloudflare-api-token</code>)
+                  {__t('r130.cfTokenLabel', { id: 'cloudflare-api-token' })}
                 </label>
                 <input
                   id="cf-api-token"
                   type="password"
                   value={cfTokenInput}
                   onChange={(e) => setCfTokenInput(e.target.value)}
-                  placeholder="Token z uprawnieniem Account → Cloudflare Pages → Edit…"
+                  placeholder={__t('r130.cfTokenPlaceholder')}
                   className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
@@ -472,7 +472,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                   required
                   value={deployProjectName}
                   onChange={(e) => setDeployProjectName(e.target.value)}
-                  placeholder="np. moja-apka-ai"
+                  placeholder={__t('r130.example', { example: 'moja-apka-ai' })}
                   className="w-full px-3 py-2 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
@@ -724,7 +724,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                           onClick={() => void handleDeleteProject(selectedProject.name)}
                           className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent whitespace-nowrap shrink-0 cursor-pointer disabled:grayscale disabled:cursor-not-allowed"
                         >
-                          {deletingKey === `proj:${selectedProject.name}` ? 'Usuwanie…' : __t('potwierdz-usuniecie-5ag4nd')}
+                          {deletingKey === `proj:${selectedProject.name}` ? __t('r130.deleting') : __t('potwierdz-usuniecie-5ag4nd')}
                         </button>
                         <button
                           type="button"

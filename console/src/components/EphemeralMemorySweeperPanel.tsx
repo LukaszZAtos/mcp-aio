@@ -252,7 +252,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
             >
               <Archive className="h-3.5 w-3.5" />
               {sweeping
-                ? 'Archiwizowanie...'
+                ? __t('r130.archiving')
                 : __t('archiwizuj-niska-uzytecznosc-0-b5gwnt', { 0: overview.activeWindowStats.lowUtilityCandidateCount })}
             </button>
             <button

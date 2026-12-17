@@ -14,7 +14,7 @@
  *   npx tsx tests/feedback-view.test.ts
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { JSDOM } from 'jsdom'
@@ -1764,6 +1764,37 @@ try {
     }
   }
   globalThis.fetch = originalFetch
+}
+
+// --- R130: all console UI leftovers live in the six-language catalog ---------
+const r130Keys = baseCatalog.filter((entry) => entry.key.startsWith('r130.')).map((entry) => entry.key)
+assert.ok(r130Keys.length >= 140, `R130 catalog keys are present (${r130Keys.length})`)
+for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
+  for (const key of r130Keys) {
+    const value = (consentCatalogs[lang] as Record<string, string>)[key]
+    assert.ok(value && value.trim(), `${lang} catalog has R130 key ${key}`)
+    if (lang !== 'pl') {
+      assert.equal(/[ąćęłńśźż]/i.test(value), false, `${lang} R130 text ${key} has no Polish-only letters`)
+    }
+  }
+}
+const r130Allowlist = JSON.parse(readFileSync(join(consoleRoot, 'scripts', 'i18n-allow-hardcoded.json'), 'utf8')) as { entries: Array<{ text: string }> }
+for (const fixed of ['Memory Digest (', 'Graph Digest (', 'Skills Digest (', 'profile default', 'member(s) ·', 'staged (--cached)', 'Workflows i Pipeline-y (', 'o priorytecie krytycznym', 'BroadcastChannel State Sync (rev #']) {
+  assert.equal(r130Allowlist.entries.some((entry) => entry.text === fixed), false, `allowlist no longer permits ${fixed}`)
+}
+function walkR130(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) return entry.name === 'locales' ? [] : walkR130(full)
+    return /\.(tsx?|mts)$/.test(entry.name) ? [full] : []
+  })
+}
+const r130SourceFiles = walkR130(join(consoleRoot, 'src'))
+for (const file of r130SourceFiles) {
+  const source = readFileSync(file, 'utf8')
+  assert.equal(/placeholder=["'`]np\./.test(source), false, `${file} has no hardcoded Polish np. placeholder`)
+  assert.equal(source.includes('member(s) ·'), false, `${file} has no hardcoded member(s) label`)
+  assert.equal(source.includes('Zresetowane i ponowione'), false, `${file} has no hardcoded retry summary`)
 }
 
 console.log('feedback-view: parser, defensive states, cursor paging, filters, filtered counts, scope note, popstate, URL state, route and i18n catalog OK')

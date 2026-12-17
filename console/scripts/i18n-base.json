@@ -5993,5 +5993,715 @@
     "key": "consents.decision.error.failed",
     "pl": "Nie udało się zapisać decyzji. Spróbuj ponownie.",
     "en": "Could not save the decision. Try again."
+  },
+  {
+    "key": "r130.example",
+    "pl": "np. {example}",
+    "en": "e.g. {example}"
+  },
+  {
+    "key": "r130.searching",
+    "pl": "Szukanie…",
+    "en": "Searching…"
+  },
+  {
+    "key": "r130.resetting",
+    "pl": "Resetowanie…",
+    "en": "Resetting…"
+  },
+  {
+    "key": "r130.archiving",
+    "pl": "Archiwizowanie...",
+    "en": "Archiving..."
+  },
+  {
+    "key": "r130.checking",
+    "pl": "Sprawdzanie…",
+    "en": "Checking…"
+  },
+  {
+    "key": "r130.deleting",
+    "pl": "Usuwanie…",
+    "en": "Deleting…"
+  },
+  {
+    "key": "r130.queuing",
+    "pl": "Kolejkowanie…",
+    "en": "Queuing…"
+  },
+  {
+    "key": "r130.enriching",
+    "pl": "Wzbogacanie…",
+    "en": "Enriching…"
+  },
+  {
+    "key": "r130.diagnosing",
+    "pl": "Diagnozowanie…",
+    "en": "Diagnosing…"
+  },
+  {
+    "key": "r130.rendering",
+    "pl": "Renderowanie…",
+    "en": "Rendering…"
+  },
+  {
+    "key": "r130.signing",
+    "pl": "Podpisywanie…",
+    "en": "Signing…"
+  },
+  {
+    "key": "r130.registering",
+    "pl": "Rejestrowanie…",
+    "en": "Registering…"
+  },
+  {
+    "key": "r130.charsShort",
+    "pl": "zn.",
+    "en": "chars"
+  },
+  {
+    "key": "r130.stepsShort",
+    "pl": "kr.",
+    "en": "steps"
+  },
+  {
+    "key": "r130.authors",
+    "pl": "Autorzy:",
+    "en": "Authors:"
+  },
+  {
+    "key": "r130.back",
+    "pl": "← Wstecz",
+    "en": "← Back"
+  },
+  {
+    "key": "r130.ok",
+    "pl": "ok",
+    "en": "ok"
+  },
+  {
+    "key": "r130.leadSuffix",
+    "pl": "(lider)",
+    "en": "(lead)"
+  },
+  {
+    "key": "r130.memberCount",
+    "pl": "{count} członków",
+    "en": "{count} member(s)"
+  },
+  {
+    "key": "r130.profileDefault",
+    "pl": "profil domyślny",
+    "en": "default profile"
+  },
+  {
+    "key": "r130.privileged",
+    "pl": "uprzywilejowana",
+    "en": "privileged"
+  },
+  {
+    "key": "r130.offline",
+    "pl": "offline",
+    "en": "offline"
+  },
+  {
+    "key": "r130.awaitingHandoff",
+    "pl": "oczekuje na przekazanie",
+    "en": "awaiting handoff"
+  },
+  {
+    "key": "r130.handoff",
+    "pl": "przekazanie",
+    "en": "Handoff"
+  },
+  {
+    "key": "r130.priority.critical",
+    "pl": "Krytyczny",
+    "en": "Critical"
+  },
+  {
+    "key": "r130.priority.high",
+    "pl": "Wysoki",
+    "en": "High"
+  },
+  {
+    "key": "r130.priority.normal",
+    "pl": "Normalny",
+    "en": "Normal"
+  },
+  {
+    "key": "r130.priority.low",
+    "pl": "Niski",
+    "en": "Low"
+  },
+  {
+    "key": "r130.risk.critical",
+    "pl": "Krytyczne",
+    "en": "Critical"
+  },
+  {
+    "key": "r130.risk.high",
+    "pl": "Wysokie",
+    "en": "High"
+  },
+  {
+    "key": "r130.risk.medium",
+    "pl": "Średnie",
+    "en": "Medium"
+  },
+  {
+    "key": "r130.risk.low",
+    "pl": "Niskie",
+    "en": "Low"
+  },
+  {
+    "key": "r130.action.allow",
+    "pl": "Zezwól",
+    "en": "Allow"
+  },
+  {
+    "key": "r130.action.requireApproval",
+    "pl": "Wymagaj zgody",
+    "en": "Require approval"
+  },
+  {
+    "key": "r130.action.deny",
+    "pl": "Zabroń",
+    "en": "Deny"
+  },
+  {
+    "key": "r130.condition.always",
+    "pl": "Zawsze",
+    "en": "Always"
+  },
+  {
+    "key": "r130.condition.http_mutating",
+    "pl": "Mutujące HTTP",
+    "en": "Mutating HTTP"
+  },
+  {
+    "key": "r130.condition.workspace_write",
+    "pl": "Zapis w obszarze roboczym",
+    "en": "Workspace write"
+  },
+  {
+    "key": "r130.condition.git_mutating",
+    "pl": "Mutujące Git",
+    "en": "Mutating Git"
+  },
+  {
+    "key": "r130.category.runtime",
+    "pl": "Środowisko",
+    "en": "Runtime"
+  },
+  {
+    "key": "r130.category.security",
+    "pl": "Bezpieczeństwo",
+    "en": "Security"
+  },
+  {
+    "key": "r130.category.limits",
+    "pl": "Limity",
+    "en": "Limits"
+  },
+  {
+    "key": "r130.category.credentials",
+    "pl": "Poświadczenia",
+    "en": "Credentials"
+  },
+  {
+    "key": "r130.status.succeeded",
+    "pl": "Zakończone",
+    "en": "Succeeded"
+  },
+  {
+    "key": "r130.status.failed",
+    "pl": "Nieudane",
+    "en": "Failed"
+  },
+  {
+    "key": "r130.status.timed_out",
+    "pl": "Przekroczono czas",
+    "en": "Timed out"
+  },
+  {
+    "key": "r130.conditionPrefix",
+    "pl": "warunek:",
+    "en": "condition:"
+  },
+  {
+    "key": "r130.remediated",
+    "pl": "Zremediowano ({time})",
+    "en": "Remediated ({time})"
+  },
+  {
+    "key": "r130.hashLabel",
+    "pl": "skrót:",
+    "en": "hash:"
+  },
+  {
+    "key": "r130.agentLabel",
+    "pl": "agent:",
+    "en": "agent:"
+  },
+  {
+    "key": "r130.collaborationId",
+    "pl": "Identyfikator współpracy:",
+    "en": "Collaboration ID:"
+  },
+  {
+    "key": "r130.speakerLabel",
+    "pl": "Agent / nadawca",
+    "en": "Agent / sender"
+  },
+  {
+    "key": "r130.turnNumber",
+    "pl": "· Tura #{n}",
+    "en": "· Turn #{n}"
+  },
+  {
+    "key": "r130.detached",
+    "pl": "odłączona",
+    "en": "detached"
+  },
+  {
+    "key": "r130.gitStaged",
+    "pl": "w indeksie",
+    "en": "staged"
+  },
+  {
+    "key": "r130.gitModified",
+    "pl": "zmodyfikowany",
+    "en": "modified"
+  },
+  {
+    "key": "r130.gitUntracked",
+    "pl": "nieśledzony",
+    "en": "untracked"
+  },
+  {
+    "key": "r130.stagedCached",
+    "pl": "w indeksie (--cached)",
+    "en": "staged (--cached)"
+  },
+  {
+    "key": "r130.gitHeaderStaged",
+    "pl": "W indeksie:",
+    "en": "Staged:"
+  },
+  {
+    "key": "r130.cronDaily",
+    "pl": "Codziennie 02:00 UTC (0 2 * * *)",
+    "en": "Daily at 02:00 UTC (0 2 * * *)"
+  },
+  {
+    "key": "r130.color.violet",
+    "pl": "fioletowy",
+    "en": "violet"
+  },
+  {
+    "key": "r130.color.slate",
+    "pl": "szary",
+    "en": "slate"
+  },
+  {
+    "key": "r130.autoPulseOn",
+    "pl": "Auto-Pulse: WŁ.",
+    "en": "Auto-Pulse: ON"
+  },
+  {
+    "key": "r130.autoPulseOff",
+    "pl": "Auto-Pulse: WYŁ.",
+    "en": "Auto-Pulse: OFF"
+  },
+  {
+    "key": "r130.cfAccountPlaceholder",
+    "pl": "32-znakowy ID konta Cloudflare…",
+    "en": "32-character Cloudflare account ID…"
+  },
+  {
+    "key": "r130.cfTokenPlaceholder",
+    "pl": "Token z uprawnieniem Account → Cloudflare Pages → Edit…",
+    "en": "Token with Account → Cloudflare Pages → Edit permission…"
+  },
+  {
+    "key": "r130.cfAccountLabel",
+    "pl": "ID konta Cloudflare ({id})",
+    "en": "Cloudflare Account ID ({id})"
+  },
+  {
+    "key": "r130.cfTokenLabel",
+    "pl": "Token API Cloudflare — Pages Edit ({id})",
+    "en": "Cloudflare API Token — Pages Edit ({id})"
+  },
+  {
+    "key": "r130.cfApiToken",
+    "pl": "Token API:",
+    "en": "API Token:"
+  },
+  {
+    "key": "r130.cfAccountId",
+    "pl": "ID konta:",
+    "en": "Account ID:"
+  },
+  {
+    "key": "r130.hypothesesSummary",
+    "pl": "{confirmed} potw. · {refuted} obalonych",
+    "en": "{confirmed} confirmed · {refuted} refuted"
+  },
+  {
+    "key": "r130.truthPct",
+    "pl": "{pct}% prawdy",
+    "en": "{pct}% true"
+  },
+  {
+    "key": "r130.groundingCounts",
+    "pl": "({verified} prawdziwych · {hallucinated} halucynacji)",
+    "en": "({verified} true · {hallucinated} hallucinated)"
+  },
+  {
+    "key": "r130.suggested",
+    "pl": "sugerowane: {value}",
+    "en": "suggested: {value}"
+  },
+  {
+    "key": "r130.tier",
+    "pl": "→ Tier: {tier}",
+    "en": "→ Tier: {tier}"
+  },
+  {
+    "key": "r130.costCompare",
+    "pl": "(${cost} vs frontier ${frontier})",
+    "en": "(${cost} vs frontier ${frontier})"
+  },
+  {
+    "key": "r130.failover",
+    "pl": "(Failover: {model})",
+    "en": "(Failover: {model})"
+  },
+  {
+    "key": "r130.endpoint",
+    "pl": "· Endpoint:",
+    "en": "· Endpoint:"
+  },
+  {
+    "key": "r130.skillPruningPrefix",
+    "pl": "Skill Pruning (",
+    "en": "Skill Pruning ("
+  },
+  {
+    "key": "r130.indexedCount",
+    "pl": "{count} zindeksowanych",
+    "en": "{count} indexed"
+  },
+  {
+    "key": "r130.personaTabPrefix",
+    "pl": "Agent Persona Modeler (YAML · ",
+    "en": "Agent Persona Modeler (YAML · "
+  },
+  {
+    "key": "r130.healthGuardianPrefix",
+    "pl": "Health Guardian (",
+    "en": "Health Guardian ("
+  },
+  {
+    "key": "r130.compliancePrefix",
+    "pl": "Auto-Compliance Auditor Dojo (",
+    "en": "Auto-Compliance Auditor Dojo ("
+  },
+  {
+    "key": "r130.registryTabPrefix",
+    "pl": "Universal Registry: Browse & Pull (",
+    "en": "Universal Registry: Browse & Pull ("
+  },
+  {
+    "key": "r130.batchMonitorTab",
+    "pl": "Monitor kolejek ({count})",
+    "en": "Batch monitor ({count})"
+  },
+  {
+    "key": "r130.insightEnginePrefix",
+    "pl": "Agent Insight Engine (",
+    "en": "Agent Insight Engine ("
+  },
+  {
+    "key": "r130.patternsTabPrefix",
+    "pl": "Agent Pattern Analyzer & Macro-Tools (",
+    "en": "Agent Pattern Analyzer & Macro-Tools ("
+  },
+  {
+    "key": "r130.roiTabPrefix",
+    "pl": "FinOps ROI i pamięć podręczna między agentami (",
+    "en": "FinOps ROI & cross-agent cache ("
+  },
+  {
+    "key": "r130.roiMultiple",
+    "pl": "{value}x ROI",
+    "en": "{value}x ROI"
+  },
+  {
+    "key": "r130.optNet",
+    "pl": "Netto: +${net} · ${seat}/stanowisko",
+    "en": "Net: +${net} · ${seat}/seat"
+  },
+  {
+    "key": "r130.producerConsumers",
+    "pl": "Producent → Konsumenci",
+    "en": "Producer → Consumers"
+  },
+  {
+    "key": "r130.startedAtLabel",
+    "pl": "start:",
+    "en": "start:"
+  },
+  {
+    "key": "r130.memoryDigest",
+    "pl": "Memory Digest ({count}):",
+    "en": "Memory Digest ({count}):"
+  },
+  {
+    "key": "r130.graphDigest",
+    "pl": "Graph Digest ({count}):",
+    "en": "Graph Digest ({count}):"
+  },
+  {
+    "key": "r130.skillsDigest",
+    "pl": "Skills Digest ({count}):",
+    "en": "Skills Digest ({count}):"
+  },
+  {
+    "key": "r130.workflowsTab",
+    "pl": "Workflows i Pipeline-y ({count})",
+    "en": "Workflows and Pipelines ({count})"
+  },
+  {
+    "key": "r130.ragTab",
+    "pl": "Lokalna baza RAG ({docs} dok. / {chunks} fragm.)",
+    "en": "Local RAG base ({docs} docs / {chunks} chunks)"
+  },
+  {
+    "key": "r130.ragHitMeta",
+    "pl": "kolekcja: {collection} · score: {score}",
+    "en": "collection: {collection} · score: {score}"
+  },
+  {
+    "key": "r130.gapsSummary",
+    "pl": "{active} luk do uzupełnienia · {covered} pokrytych",
+    "en": "{active} gaps to close · {covered} covered"
+  },
+  {
+    "key": "r130.criticalGaps",
+    "pl": "{count} o priorytecie krytycznym",
+    "en": "{count} critical priority"
+  },
+  {
+    "key": "r130.deficit",
+    "pl": "deficyt -{pct}%",
+    "en": "deficit -{pct}%"
+  },
+  {
+    "key": "r130.expertThreshold",
+    "pl": "Ekspert (≥85%)",
+    "en": "Expert (≥85%)"
+  },
+  {
+    "key": "r130.competentThreshold",
+    "pl": "Kompetentny (60–84%)",
+    "en": "Competent (60–84%)"
+  },
+  {
+    "key": "r130.dojoResetRetried",
+    "pl": "Zresetowane i ponowione: {count}",
+    "en": "Reset and retried: {count}"
+  },
+  {
+    "key": "r130.autoResetLabel",
+    "pl": "Auto-Reset: {count}",
+    "en": "Auto-reset: {count}"
+  },
+  {
+    "key": "r130.dojoStage",
+    "pl": "[ETAP {stage}/4 · {event}]",
+    "en": "[STAGE {stage}/4 · {event}]"
+  },
+  {
+    "key": "r130.estLift",
+    "pl": "(+{pct}% est. lift)",
+    "en": "(+{pct}% est. lift)"
+  },
+  {
+    "key": "r130.liftPct",
+    "pl": "{pct}% wzrostu",
+    "en": "{pct}% lift"
+  },
+  {
+    "key": "r130.rootCause",
+    "pl": "Przyczyna źródłowa:",
+    "en": "Root cause:"
+  },
+  {
+    "key": "r130.agentWorkstream",
+    "pl": "Agent / Workstream",
+    "en": "Agent / Workstream"
+  },
+  {
+    "key": "r130.missions",
+    "pl": "Misje ({count})",
+    "en": "Missions ({count})"
+  },
+  {
+    "key": "r130.agentIdPlaceholder",
+    "pl": "Agent ID (np. {example})",
+    "en": "Agent ID (e.g. {example})"
+  },
+  {
+    "key": "r130.mcpMemoryKey",
+    "pl": "Klucz pamięci MCP:",
+    "en": "MCP Memory key:"
+  },
+  {
+    "key": "r130.reviewerOption",
+    "pl": "Recenzent: @{agent} ({role})",
+    "en": "Reviewer: @{agent} ({role})"
+  },
+  {
+    "key": "r130.fromLabel",
+    "pl": "Od",
+    "en": "From"
+  },
+  {
+    "key": "r130.topModel",
+    "pl": "Szczyt: {model} ({count}×)",
+    "en": "Top: {model} ({count}×)"
+  },
+  {
+    "key": "r130.aggregate",
+    "pl": "Agregat ({days}d)",
+    "en": "Aggregate ({days}d)"
+  },
+  {
+    "key": "r130.reflections.observation_only",
+    "pl": "tylko obserwacja",
+    "en": "observation only"
+  },
+  {
+    "key": "r130.reflections.hypothesis",
+    "pl": "hipoteza",
+    "en": "hypothesis"
+  },
+  {
+    "key": "r130.reflections.verified_by_eval",
+    "pl": "zweryfikowane przez ewaluację",
+    "en": "verified by eval"
+  },
+  {
+    "key": "r130.reflections.applied_to_skill",
+    "pl": "zastosowane w skillu",
+    "en": "applied to skill"
+  },
+  {
+    "key": "r130.tierLabel",
+    "pl": "→ Tier:",
+    "en": "→ tier:"
+  },
+  {
+    "key": "r130.failoverLabel",
+    "pl": "(Tryb awaryjny:",
+    "en": "(Failover:"
+  },
+  {
+    "key": "r130.encryptedCount",
+    "pl": "{count} zaszyfrowanych",
+    "en": "{count} encrypted"
+  },
+  {
+    "key": "r130.toolTokenEstimate",
+    "pl": "{tools} narz. (~{tokens} tok.)",
+    "en": "{tools} tools (~{tokens} tok.)"
+  },
+  {
+    "key": "r130.mcpToolCount",
+    "pl": "{count} narz. MCP",
+    "en": "{count} MCP tools"
+  },
+  {
+    "key": "r130.supportPrefix",
+    "pl": "• Poparcie:",
+    "en": "• Support:"
+  },
+  {
+    "key": "r130.pullArrow",
+    "pl": "← pobierz",
+    "en": "← pull"
+  },
+  {
+    "key": "r130.loadBalancerHeading",
+    "pl": "System równoważenia obciążenia i globalny zarządca zasobów",
+    "en": "System Load Balancer & Global Resource Governor"
+  },
+  {
+    "key": "r130.autoThrottlingPrefix",
+    "pl": "Automatyczne dławienie:",
+    "en": "Auto-throttling:"
+  },
+  {
+    "key": "r130.coresCount",
+    "pl": "{count} rdzeni",
+    "en": "{count} cores"
+  },
+  {
+    "key": "r130.runsAndBatches",
+    "pl": "{runs} przebiegów · {batches} batchy",
+    "en": "{runs} runs · {batches} batches"
+  },
+  {
+    "key": "r130.exampleDomain",
+    "pl": "https://twoja-domena.pl",
+    "en": "https://your-domain.example"
+  },
+  {
+    "key": "r130.until",
+    "pl": "· do",
+    "en": "· until"
+  },
+  {
+    "key": "r130.pinOnDrag",
+    "pl": "Przyciąganie przy przeciąganiu",
+    "en": "Pin-on-Drag"
+  },
+  {
+    "key": "r130.enterLabel",
+    "pl": "wejście",
+    "en": "enter"
+  },
+  {
+    "key": "r130.exitLabel",
+    "pl": "wyjście",
+    "en": "exit"
+  },
+  {
+    "key": "r130.verifiedFindingPlaceholder",
+    "pl": "# Zweryfikowane ustalenie...",
+    "en": "# Verified finding..."
+  },
+  {
+    "key": "r130.procedureStepsPlaceholder",
+    "pl": "# Kroki procedury...",
+    "en": "# Procedure steps..."
+  },
+  {
+    "key": "r130.workflowsAnalyzed",
+    "pl": "{workflows} przeanalizowanych workflow · {agents} agentów",
+    "en": "{workflows} workflows analyzed · {agents} agents"
+  },
+  {
+    "key": "r130.broadcastSync",
+    "pl": "Synchronizacja stanu BroadcastChannel (rewizja #{rev})",
+    "en": "BroadcastChannel state sync (rev #{rev})"
+  },
+  {
+    "key": "r130.cfAccountDescription",
+    "pl": "ID konta Cloudflare",
+    "en": "Cloudflare Account ID"
   }
 ]

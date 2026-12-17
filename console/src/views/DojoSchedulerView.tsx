@@ -31,7 +31,7 @@ interface DojoSchedulerViewProps {
 const CRON_PRESETS = [
   { label: __t('co-15-minut-15-3he6dy'), value: '*/15 * * * *' },
   { label: __t('co-godzine-0-qpn5eq'), value: '0 * * * *' },
-  { label: 'Codziennie 02:00 UTC (0 2 * * *)', value: '0 2 * * *' },
+  { label: __t('r130.cronDaily'), value: '0 2 * * *' },
   { label: __t('wlasny-interwal-minutowy-094bab'), value: '' },
 ]
 
@@ -237,7 +237,7 @@ export function DojoSchedulerView({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
             >
               <TimerReset className="w-3.5 h-3.5" />
-              {tickBusy ? 'Sprawdzanie…' : __t('sprawdz-nalezne-teraz-u011bx')}
+              {tickBusy ? __t('r130.checking') : __t('sprawdz-nalezne-teraz-u011bx')}
             </button>
             <button
               type="button"
@@ -439,10 +439,10 @@ export function DojoSchedulerView({
                 onChange={(e) => setPriority(e.target.value as WorkstreamPriority)}
                 className="w-full px-3 py-2 text-xs rounded-md bg-raised border border-line"
               >
-                <option value="critical">critical</option>
-                <option value="high">high</option>
-                <option value="normal">normal</option>
-                <option value="low">low</option>
+                <option value="critical">{__t('r130.priority.critical')}</option>
+                <option value="high">{__t('r130.priority.high')}</option>
+                <option value="normal">{__t('r130.priority.normal')}</option>
+                <option value="low">{__t('r130.priority.low')}</option>
               </select>
             </div>
 
@@ -532,7 +532,7 @@ export function DojoSchedulerView({
               disabled={creating}
               className="px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
             >
-              {creating ? 'Rejestrowanie…' : __t('zapisz-trwale-zadanie-dojo-9du69j')}
+              {creating ? __t('r130.registering') : __t('zapisz-trwale-zadanie-dojo-9du69j')}
             </button>
           </div>
         </form>
@@ -636,7 +636,7 @@ export function DojoSchedulerView({
                       </td>
                       <td className="py-3 px-3 align-top text-right font-mono tabular-nums text-xs whitespace-nowrap">
                         <div>{task.runCount} {__t('lacznie-5w6bwj')}</div>
-                        <div className="text-muted-ink">{task.offlineRunCount} offline</div>
+                        <div className="text-muted-ink">{task.offlineRunCount} {__t('r130.offline')}</div>
                       </td>
                       <td className="py-3 px-3 align-top text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">

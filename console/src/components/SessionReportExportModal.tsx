@@ -308,7 +308,7 @@ export function SessionReportExportModal({
                 <div className="p-3 rounded-md bg-raised border border-line">
                   <span className="text-muted-ink block">{__t('checkpointy-ewolucji-skilli-a165n4')}</span>
                   <p className="text-sm font-semibold font-mono tabular-nums mt-0.5 text-ok">
-                    {report.skillEvolutionCheckpoints.totalCheckpointsCount} {__t('pkt-gxyv8k')}{report.skillEvolutionCheckpoints.avgSuccessRateLiftPct}% lift
+                    {report.skillEvolutionCheckpoints.totalCheckpointsCount} {__t('pkt-gxyv8k')}{__t('r130.liftPct', { pct: report.skillEvolutionCheckpoints.avgSuccessRateLiftPct })}
                   </p>
                   <span className="text-xs font-mono text-muted-ink">
                     {__t('redukcja-tokenow-4vrfaw')}{report.skillEvolutionCheckpoints.avgTokenReductionPct}%
@@ -528,7 +528,7 @@ export function SessionReportExportModal({
                             </div>
                           </div>
                           <p className="text-xs text-ink">
-                            <strong>Root-Cause:</strong> {cp.rootCauseAnalysis}
+                            <strong>{__t('r130.rootCause')}</strong> {cp.rootCauseAnalysis}
                           </p>
                           {cp.parameterTweaksSummary.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 pt-1">

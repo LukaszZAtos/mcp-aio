@@ -2232,7 +2232,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     required
                     value={lockKey}
                     onChange={(e) => setLockKey(e.target.value)}
-                    placeholder="np. symbol:buildMcpServerInstance"
+                    placeholder={__t('r130.example', { example: 'symbol:buildMcpServerInstance' })}
                     className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono text-xs"
                   />
                 </label>
@@ -2458,7 +2458,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </div>
                     <h4 className="text-xs font-bold mt-1.5">{prop.title}</h4>
                     <p className="text-xs text-muted-ink mt-1">
-                      {__t('glosy-ig04dp')}{' '}{prop.votes.length} {__t('wymagane-jxup7x')}{' '}{prop.requiredVotersCount} • Poparcie:{' '}
+                      {__t('glosy-ig04dp')}{' '}{prop.votes.length} {__t('wymagane-jxup7x')}{' '}{prop.requiredVotersCount} {__t('r130.supportPrefix')}{' '}
                       {prop.approvalRatioPct}{__t('prog-utwtcg')}{' '}{prop.quorumThresholdPct}%)
                     </p>
                   </div>
@@ -3155,8 +3155,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     >
                       <option value="idle">{__t('idle-gotowy-gujrnj')}</option>
                       <option value="busy">{__t('busy-w-trakcie-zadania-6ian3x')}</option>
-                      <option value="awaiting_handoff">awaiting_handoff</option>
-                      <option value="offline">offline</option>
+                      <option value="awaiting_handoff">{__t('r130.awaitingHandoff')}</option>
+                      <option value="offline">{__t('r130.offline')}</option>
                     </select>
                   </label>
                   <label className="space-y-1">
@@ -3208,7 +3208,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   disabled={presSubmitting}
                   className="w-full px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
-                  {presSubmitting ? 'Rejestrowanie…' : __t('wyslij-heartbeat-obecnosci-agenta-7q3rrq')}
+                  {presSubmitting ? __t('r130.registering') : __t('wyslij-heartbeat-obecnosci-agenta-7q3rrq')}
                 </button>
               </form>
             </div>
@@ -3779,7 +3779,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       type="text"
                       value={uregSlug}
                       onChange={(e) => setUregSlug(e.target.value)}
-                      placeholder="np. multi-agent-orchestration"
+                      placeholder={__t('r130.example', { example: 'multi-agent-orchestration' })}
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface font-mono"
                     />
                   </label>
@@ -4260,7 +4260,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         <code className="font-mono text-ok">
                           {rcp.targetAgentId}
                         </code>{' '}
-                        ← pull{' '}
+                        {__t('r130.pullArrow')}{' '}
                         <code className="font-mono text-accent">
                           {rcp.skillSlug}@{rcp.semver}
                         </code>

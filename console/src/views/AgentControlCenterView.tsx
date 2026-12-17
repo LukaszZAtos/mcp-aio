@@ -1061,7 +1061,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                   <p className="text-micro text-ph-dim">{AGENT_TEXT.registry.groups}</p>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {selected.agent.allowedGroups.length === 0 ? (
-                      <span className="text-micro text-ph-dim">profile default</span>
+                      <span className="text-micro text-ph-dim">{__t('r130.profileDefault')}</span>
                     ) : (
                       selected.agent.allowedGroups.map((group) => (
                         <span key={group} className="border border-ph-faint px-1.5 py-0.5 font-mono text-micro">{group}</span>
@@ -1156,9 +1156,9 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                         }
                         className="mt-1 border-2 border-ph-faint bg-bg/40 px-2 py-1.5 text-ph outline-none focus:border-ph"
                       >
-                        <option value="low">low</option>
-                        <option value="normal">normal</option>
-                        <option value="high">high</option>
+                        <option value="low">{__t('r130.priority.low')}</option>
+                        <option value="normal">{__t('r130.priority.normal')}</option>
+                        <option value="high">{__t('r130.priority.high')}</option>
                       </select>
                     </label>
                     <label className="flex min-w-0 items-center gap-2 text-micro">
@@ -1200,11 +1200,11 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                             >
                               {AGENT_TEXT.commands.statuses[command.status]}
                             </span>
-                            <span className="font-mono text-ph-dim">{command.priority}</span>
+                            <span className="font-mono text-ph-dim">{__t(`r130.priority.${command.priority}`)}</span>
                             {command.requiresApproval && (
                               <span className="inline-flex items-center gap-1 text-warn">
                                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                                privileged
+                                {__t('r130.privileged')}
                               </span>
                             )}
                             <span className="ml-auto font-mono text-ph-dim">{formatTimestamp(command.createdAt)}</span>
@@ -1332,7 +1332,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                       <div className="min-w-0">
                         <p className="truncate text-body" title={swarm.name}>{swarm.name}</p>
                         <p className="text-micro text-ph-dim">
-                          {swarm.mode} · {swarm.memberIds.length} member(s) · {swarm.status}
+                          {swarm.mode} · {__t('r130.memberCount', { count: swarm.memberIds.length })} · {swarm.status}
                         </p>
                       </div>
                       <button
@@ -1367,7 +1367,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                               <tr key={`${swarm.id}-${member.agentId}`} className="border-b border-ph-faint/40">
                                 <th scope="row" className="py-1 pr-2 font-normal">
                                   {member.agentName}
-                                  {swarm.leadAgentId === member.agentId && <span className="ml-1 text-ph-dim">(lead)</span>}
+                                  {swarm.leadAgentId === member.agentId && <span className="ml-1 text-ph-dim">{__t('r130.leadSuffix')}</span>}
                                 </th>
                                 <td className="py-1 pr-2 font-mono">{member.status}</td>
                                 <td className="max-w-[280px] py-1 pr-2">

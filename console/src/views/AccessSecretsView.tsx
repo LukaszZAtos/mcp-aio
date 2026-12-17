@@ -409,7 +409,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                   type="text"
                   value={tokenDefaultSession}
                   onChange={(e) => setTokenDefaultSession(e.target.value)}
-                  placeholder="np. cursor-ci-bot"
+                  placeholder={__t('r130.example', { example: 'cursor-ci-bot' })}
                   maxLength={64}
                   className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />

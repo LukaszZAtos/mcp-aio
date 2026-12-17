@@ -280,7 +280,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                     required
                     value={newSlug}
                     onChange={(e) => setNewSlug(e.target.value)}
-                    placeholder="np. security-audit"
+                    placeholder={__t('r130.example', { example: 'security-audit' })}
                     className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                   />
                 </div>
@@ -495,7 +495,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   required
                   value={procCommand}
                   onChange={(e) => setProcCommand(e.target.value)}
-                  placeholder="np. node -e 'setInterval(() => console.log(Date.now()), 2000)'"
+                  placeholder={__t('r130.example', { example: "node -e 'setInterval(() => console.log(Date.now()), 2000)'" })}
                   className="w-full px-3 py-1.5 text-xs font-mono rounded-md bg-raised border border-line"
                 />
               </div>
@@ -590,7 +590,7 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   .filter((p) => p.id === selectedProcId)
                   .map((p) => (
                     <p key={p.id} className="text-xs font-mono text-muted-ink break-all">
-                      {p.command} · {p.workdir}/{p.cwd} · start: {formatTimestamp(p.startedAt)}
+                      {p.command} · {p.workdir}/{p.cwd} · {__t('r130.startedAtLabel')} {formatTimestamp(p.startedAt)}
                       {p.exitCode !== null ? ` · exit=${p.exitCode}` : ''}
                     </p>
                   ))}
