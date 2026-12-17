@@ -5073,5 +5073,440 @@
     "key": "discovery.error.retry",
     "pl": "Spróbuj ponownie",
     "en": "Try again"
+  },
+  {
+    "key": "nav.deliveries",
+    "pl": "Dostarczenia zdarzeń",
+    "en": "Event deliveries"
+  },
+  {
+    "key": "navShort.deliveries",
+    "pl": "Dostarczenia",
+    "en": "Deliveries"
+  },
+  {
+    "key": "deliveries.title",
+    "pl": "Dostarczenia zdarzeń",
+    "en": "Event deliveries"
+  },
+  {
+    "key": "deliveries.badge",
+    "pl": "log webhooków · ręczny replay",
+    "en": "webhook log · manual replay"
+  },
+  {
+    "key": "deliveries.subtitle",
+    "pl": "Panel czyta istniejący dziennik dostarczeń R97/R100 z podsumowaniem, filtrami, kursorami i lekkimi polami prób. Treść zdarzenia, adres URL, sekrety i nagłówki nie są wyświetlane.",
+    "en": "This panel reads the existing R97/R100 delivery log with summary, filters, cursors and light attempt fields. Event content, URLs, secrets and headers are never shown."
+  },
+  {
+    "key": "deliveries.loading",
+    "pl": "Ładowanie dostarczeń…",
+    "en": "Loading deliveries…"
+  },
+  {
+    "key": "deliveries.refresh",
+    "pl": "Odśwież dostarczenia",
+    "en": "Refresh deliveries"
+  },
+  {
+    "key": "deliveries.live.count",
+    "pl": "Pokazano {shown} z {total} prób.",
+    "en": "Showing {shown} of {total} attempts."
+  },
+  {
+    "key": "deliveries.live.replay",
+    "pl": "Replay zakończony: nowy webhook-id {webhookId}.",
+    "en": "Replay complete: new webhook-id {webhookId}."
+  },
+  {
+    "key": "deliveries.error.forbidden.title",
+    "pl": "Brak dostępu do dostarczeń",
+    "en": "Delivery log access is not available"
+  },
+  {
+    "key": "deliveries.error.forbidden.help",
+    "pl": "Sesja nie ma uprawnienia traces:read wymaganego przez /api/events/deliveries.",
+    "en": "This session lacks the traces:read scope required by /api/events/deliveries."
+  },
+  {
+    "key": "deliveries.error.missing.title",
+    "pl": "Brakuje punktu /api/events/deliveries",
+    "en": "The /api/events/deliveries endpoint is missing"
+  },
+  {
+    "key": "deliveries.error.missing.help",
+    "pl": "Ta konsola nie udostępnia GET /api/events/deliveries.",
+    "en": "This console does not provide GET /api/events/deliveries."
+  },
+  {
+    "key": "deliveries.error.disabled.title",
+    "pl": "Dostawa webhooków jest wyłączona",
+    "en": "Webhook delivery is disabled"
+  },
+  {
+    "key": "deliveries.error.disabled.help",
+    "pl": "Ustaw AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, aby włączyć dziennik dostarczeń i ręczny replay.",
+    "en": "Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable the delivery log and manual replay."
+  },
+  {
+    "key": "deliveries.error.invalid.title",
+    "pl": "Nie można odczytać danych dostarczeń",
+    "en": "Delivery data cannot be read"
+  },
+  {
+    "key": "deliveries.error.invalid.help",
+    "pl": "Odpowiedź /api/events/deliveries ma nieprawidłowy kształt albo nieprawidłowy kursor i została odrzucona.",
+    "en": "The /api/events/deliveries response has an invalid shape or cursor and was rejected."
+  },
+  {
+    "key": "deliveries.error.failed.title",
+    "pl": "Nie udało się wczytać dostarczeń",
+    "en": "Could not load deliveries"
+  },
+  {
+    "key": "deliveries.error.failed.help",
+    "pl": "Sprawdź serwer konsoli i spróbuj ponownie.",
+    "en": "Check the console server and try again."
+  },
+  {
+    "key": "deliveries.error.retry",
+    "pl": "Spróbuj ponownie",
+    "en": "Try again"
+  },
+  {
+    "key": "deliveries.disabled.title",
+    "pl": "Webhooki są wyłączone",
+    "en": "Webhooks are disabled"
+  },
+  {
+    "key": "deliveries.disabled.help",
+    "pl": "AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0 lub brak tej zmiennej wyłącza webhooki. Ustaw AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, aby włączyć subskrypcje, dziennik dostarczeń i ręczny replay.",
+    "en": "AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0, or an unset variable, disables webhooks. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable subscriptions, the delivery log and manual replay."
+  },
+  {
+    "key": "deliveries.filters.title",
+    "pl": "Filtry",
+    "en": "Filters"
+  },
+  {
+    "key": "deliveries.filters.clear",
+    "pl": "Wyczyść filtry",
+    "en": "Clear filters"
+  },
+  {
+    "key": "deliveries.filters.outcome",
+    "pl": "Wynik",
+    "en": "Outcome"
+  },
+  {
+    "key": "deliveries.filters.outcome.all",
+    "pl": "Wszystkie",
+    "en": "All"
+  },
+  {
+    "key": "deliveries.filters.outcome.delivered",
+    "pl": "Dostarczone",
+    "en": "Delivered"
+  },
+  {
+    "key": "deliveries.filters.outcome.failed",
+    "pl": "Nieudane",
+    "en": "Failed"
+  },
+  {
+    "key": "deliveries.filters.outcome.exact",
+    "pl": "Dokładna wartość",
+    "en": "Exact value"
+  },
+  {
+    "key": "deliveries.filters.outcomeExact",
+    "pl": "Dokładny wynik",
+    "en": "Exact outcome"
+  },
+  {
+    "key": "deliveries.filters.outcomeExactPlaceholder",
+    "pl": "np. http_error",
+    "en": "e.g. http_error"
+  },
+  {
+    "key": "deliveries.filters.subscription",
+    "pl": "Subskrypcja",
+    "en": "Subscription"
+  },
+  {
+    "key": "deliveries.filters.allSubscriptions",
+    "pl": "Wszystkie subskrypcje",
+    "en": "All subscriptions"
+  },
+  {
+    "key": "deliveries.filters.limit",
+    "pl": "Limit na stronę",
+    "en": "Limit per page"
+  },
+  {
+    "key": "deliveries.filters.unknownSubscription",
+    "pl": "Nieznana subskrypcja",
+    "en": "Unknown subscription"
+  },
+  {
+    "key": "deliveries.outcome.delivered",
+    "pl": "dostarczone",
+    "en": "delivered"
+  },
+  {
+    "key": "deliveries.outcome.failed",
+    "pl": "nieudane",
+    "en": "failed"
+  },
+  {
+    "key": "deliveries.summary.title",
+    "pl": "Podsumowanie",
+    "en": "Summary"
+  },
+  {
+    "key": "deliveries.summary.scope",
+    "pl": "Liczby dotyczą przefiltrowanego zbioru przed limitem strony.",
+    "en": "Counts cover the filtered set before the page limit."
+  },
+  {
+    "key": "deliveries.summary.attempts",
+    "pl": "Próby",
+    "en": "Attempts"
+  },
+  {
+    "key": "deliveries.summary.delivered",
+    "pl": "Dostarczone",
+    "en": "Delivered"
+  },
+  {
+    "key": "deliveries.summary.failed",
+    "pl": "Nieudane",
+    "en": "Failed"
+  },
+  {
+    "key": "deliveries.summary.byResult",
+    "pl": "Rozkład wyników (byResult)",
+    "en": "Outcome breakdown (byResult)"
+  },
+  {
+    "key": "deliveries.summary.byResultEmpty",
+    "pl": "Brak wyników w tym filtrze.",
+    "en": "No outcomes match this filter."
+  },
+  {
+    "key": "deliveries.summary.loaded",
+    "pl": "Wczytano {shown} z {total} prób; subskrypcje: {subscriptions}.",
+    "en": "Loaded {shown} of {total} attempts; subscriptions: {subscriptions}."
+  },
+  {
+    "key": "deliveries.summary.unknown",
+    "pl": "nieznany",
+    "en": "unknown"
+  },
+  {
+    "key": "deliveries.list.title",
+    "pl": "Lista dostarczeń",
+    "en": "Delivery list"
+  },
+  {
+    "key": "deliveries.list.caption",
+    "pl": "Dostarczenia webhooków: czas, wynik, próba, subskrypcja, typ zdarzenia i identyfikator.",
+    "en": "Webhook deliveries: time, outcome, attempt, subscription, event type and identifier."
+  },
+  {
+    "key": "deliveries.list.empty",
+    "pl": "Brak dostarczeń webhooków",
+    "en": "No webhook deliveries"
+  },
+  {
+    "key": "deliveries.list.emptyHelp",
+    "pl": "Gdy subskrypcja wyśle zdarzenie, lekkie próby pojawią się tutaj.",
+    "en": "When a subscription sends an event, its light attempts appear here."
+  },
+  {
+    "key": "deliveries.list.loaded",
+    "pl": "{shown} z {total}",
+    "en": "{shown} of {total}"
+  },
+  {
+    "key": "deliveries.filteredEmpty.title",
+    "pl": "Brak dostarczeń dla tych filtrów",
+    "en": "No deliveries match these filters"
+  },
+  {
+    "key": "deliveries.filteredEmpty.help",
+    "pl": "Zmień wynik, subskrypcję lub limit albo wyczyść filtry.",
+    "en": "Change the outcome, subscription or limit, or clear the filters."
+  },
+  {
+    "key": "deliveries.more",
+    "pl": "Wczytaj więcej",
+    "en": "Load more"
+  },
+  {
+    "key": "deliveries.more.loading",
+    "pl": "Wczytuję…",
+    "en": "Loading more…"
+  },
+  {
+    "key": "deliveries.more.failed",
+    "pl": "Nie udało się wczytać kolejnej strony.",
+    "en": "Could not load the next page."
+  },
+  {
+    "key": "deliveries.note",
+    "pl": "Lista pokazuje tylko lekkie pola próby. Treść zdarzenia, adresy URL, sekrety i nagłówki nie są zwracane ani wyświetlane.",
+    "en": "The list shows only light attempt fields. Event content, URLs, secrets and headers are neither returned nor displayed."
+  },
+  {
+    "key": "deliveries.table.time",
+    "pl": "Czas",
+    "en": "Time"
+  },
+  {
+    "key": "deliveries.table.outcome",
+    "pl": "Wynik",
+    "en": "Outcome"
+  },
+  {
+    "key": "deliveries.table.attempt",
+    "pl": "Próba",
+    "en": "Attempt"
+  },
+  {
+    "key": "deliveries.table.subscription",
+    "pl": "Subskrypcja",
+    "en": "Subscription"
+  },
+  {
+    "key": "deliveries.table.event",
+    "pl": "Typ zdarzenia",
+    "en": "Event type"
+  },
+  {
+    "key": "deliveries.table.id",
+    "pl": "ID",
+    "en": "ID"
+  },
+  {
+    "key": "deliveries.value.unknown",
+    "pl": "nieznana",
+    "en": "unknown"
+  },
+  {
+    "key": "deliveries.row.unknownEvent",
+    "pl": "nieznany typ zdarzenia",
+    "en": "unknown event type"
+  },
+  {
+    "key": "deliveries.row.noWebhookId",
+    "pl": "brak webhook-id",
+    "en": "no webhook-id"
+  },
+  {
+    "key": "deliveries.row.replayBadge",
+    "pl": "ponowna próba · replay: true",
+    "en": "replay attempt · replay: true"
+  },
+  {
+    "key": "deliveries.replay.button",
+    "pl": "Odtwórz ponownie",
+    "en": "Replay"
+  },
+  {
+    "key": "deliveries.replay.aria",
+    "pl": "Odtwórz ponownie dostarczenie {id}",
+    "en": "Replay delivery {id}"
+  },
+  {
+    "key": "deliveries.replay.title",
+    "pl": "Potwierdź ręczny replay",
+    "en": "Confirm manual replay"
+  },
+  {
+    "key": "deliveries.replay.description",
+    "pl": "Wysłać ponownie zdarzenie {event} dla subskrypcji {subscription}? Powstanie nowy webhook-id, a próba zostanie zapisana z replay: true.",
+    "en": "Replay event {event} for subscription {subscription}? A new webhook-id is created and the attempt is logged with replay: true."
+  },
+  {
+    "key": "deliveries.replay.idLabel",
+    "pl": "Identyfikator webhooka",
+    "en": "Webhook ID"
+  },
+  {
+    "key": "deliveries.replay.cancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "deliveries.replay.confirm",
+    "pl": "Wyślij ponownie",
+    "en": "Replay now"
+  },
+  {
+    "key": "deliveries.replay.sending",
+    "pl": "Wysyłam…",
+    "en": "Sending…"
+  },
+  {
+    "key": "deliveries.replay.successTitle",
+    "pl": "Replay zakończony",
+    "en": "Replay complete"
+  },
+  {
+    "key": "deliveries.replay.success",
+    "pl": "Replay zakończony: {replayed} zdarzeń, dostarczone {delivered}, nieudane {failed}. Nowy webhook-id: {webhookId} (replay: true).",
+    "en": "Replay complete: {replayed} events, delivered {delivered}, failed {failed}. New webhook-id: {webhookId} (replay: true)."
+  },
+  {
+    "key": "deliveries.replay.unknownId",
+    "pl": "brak nowego webhook-id",
+    "en": "no new webhook-id"
+  },
+  {
+    "key": "deliveries.replay.error.forbidden",
+    "pl": "Ręczny replay wymaga uprawnienia admin.",
+    "en": "Manual replay requires the admin scope."
+  },
+  {
+    "key": "deliveries.replay.error.disabled",
+    "pl": "Webhooki są wyłączone. Ustaw AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 i spróbuj ponownie.",
+    "en": "Webhooks are disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 and try again."
+  },
+  {
+    "key": "deliveries.replay.error.rateLimited",
+    "pl": "Przekroczono limit ręcznego replay: 10 zdarzeń na minutę. Odczekaj i spróbuj ponownie.",
+    "en": "Manual replay rate limit exceeded: 10 events per minute. Wait and try again."
+  },
+  {
+    "key": "deliveries.replay.error.subscriptionUnknown",
+    "pl": "Nie znaleziono subskrypcji. Odśwież listę i spróbuj ponownie.",
+    "en": "Subscription not found. Refresh the list and try again."
+  },
+  {
+    "key": "deliveries.replay.error.subscriptionExpired",
+    "pl": "Subskrypcja wygasła. Utwórz nową subskrypcję, aby wysyłać zdarzenia.",
+    "en": "The subscription has expired. Create a new subscription to send events."
+  },
+  {
+    "key": "deliveries.replay.error.webhookUnknown",
+    "pl": "Nie znaleziono webhook-id w dzienniku tej subskrypcji.",
+    "en": "Webhook ID not found in this subscription's log."
+  },
+  {
+    "key": "deliveries.replay.error.eventGone",
+    "pl": "Zdarzenia nie ma już w buforze; nie można go odtworzyć.",
+    "en": "The event is no longer in the retained buffer and cannot be replayed."
+  },
+  {
+    "key": "deliveries.replay.error.invalid",
+    "pl": "Serwer odrzucił żądanie ręcznego replay.",
+    "en": "The server rejected the manual replay request."
+  },
+  {
+    "key": "deliveries.replay.error.failed",
+    "pl": "Ręczny replay nie powiódł się. Spróbuj ponownie.",
+    "en": "Manual replay failed. Try again."
   }
 ]

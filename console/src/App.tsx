@@ -36,6 +36,7 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
+  Webhook,
   Workflow,
   Wrench,
   X,
@@ -207,6 +208,9 @@ const FeedbackView = lazy(() =>
 const DiscoveryView = lazy(() =>
   import('./views/DiscoveryView').then((m) => ({ default: m.DiscoveryView })),
 )
+const DeliveriesView = lazy(() =>
+  import('./views/DeliveriesView').then((m) => ({ default: m.DeliveriesView })),
+)
 const CallHealthView = lazy(() =>
   import('./views/CallHealthView').then((m) => ({ default: m.CallHealthView })),
 )
@@ -287,6 +291,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'search', labelKey: 'nav.search', icon: Search, actionKey: 'nav.action.efficiency-audit' },
   { id: 'feedback', labelKey: 'nav.feedback', icon: MessageSquareText, actionKey: 'nav.action.efficiency-audit' },
   { id: 'discovery', labelKey: 'nav.discovery', icon: BookMarked, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'deliveries', labelKey: 'nav.deliveries', icon: Webhook, actionKey: 'nav.action.efficiency-audit' },
   { id: 'call-health', labelKey: 'nav.call-health', icon: HeartPulse, actionKey: 'nav.action.efficiency-audit' },
   { id: 'costs', labelKey: 'nav.costs', icon: Coins, actionKey: 'nav.action.efficiency-audit' },
   { id: 'skills', labelKey: 'nav.skills', icon: ListChecks, actionKey: 'nav.action.efficiency-audit' },
@@ -1102,6 +1107,7 @@ export default function App() {
           {section === 'search' && <SearchProbeView />}
           {section === 'feedback' && <FeedbackView refreshSignal={refreshSignal} />}
           {section === 'discovery' && <DiscoveryView refreshSignal={refreshSignal} />}
+          {section === 'deliveries' && <DeliveriesView refreshSignal={refreshSignal} />}
           {section === 'call-health' && <CallHealthView refreshSignal={refreshSignal} />}
           {section === 'costs' && <CostsView refreshSignal={refreshSignal} />}
           {section === 'skills' && <SkillsGateView refreshSignal={refreshSignal} />}

@@ -280,6 +280,48 @@ non-JSON documents, timeout, SSRF/redirect guards, cache/TTL and entry cap, kill
 switch, DCR compatibility, discovery and the full authorize → login → consent →
 code → token flow through the live server. Docs updated (runbook section 38,
 README and host guide). Version stays 0.1.72; tools, ranking and gates unchanged.
+### Event deliveries console view (R109)
+
+Added the `?view=deliveries` console view (**Event deliveries**, sidebar and
+Ctrl/Cmd+K palette) for the R97/R100 webhook delivery log and manual replay. It
+reads the existing store behavior through three thin console HTTP adapters
+(`console/server.ts` + `console/src/server/event-deliveries.ts`):
+`GET /api/events/deliveries` and `GET /api/events/subscriptions`
+(`traces:read`), and `POST /api/events/replay` (`admin`). The server joins the
+missing `eventName` from the subscription list with a retained event-buffer
+fallback, whitelists only light delivery fields (drops error text, owner id,
+URL, headers, secrets, content and unknown fields), returns
+`enabled:false`/empty data for GET when webhooks are disabled, answers
+`503 webhooks_disabled` for disabled replay, and maps replay errors to stable
+codes (`replay_rate_limited`, `subscription_unknown`, `subscription_expired`,
+`webhook_unknown`, `event_gone`, `invalid_cursor`, `invalid_target`,
+`invalid_request`, `replay_failed`). Server events files were not changed.
+
+The lazy `DeliveriesView` shows summary attempts/delivered/failed and
+`byResult` counts for the filtered set before `limit`, filters for outcome
+(all / delivered / failed / exact value), subscription and limit
+(10/25/50/100), URL state with `popstate`, a semantic six-column table with
+screen-reader caption (time, outcome, attempt, subscription, event type, ID;
+no content/URL/secrets/headers), cursor **Load more** that keeps the filtered
+summary, and **Clear filters**. Manual replay opens a modal dialog (never
+`window.confirm`) with event/subscription description and `replay: true`,
+focus/Escape/Cancel handling; after confirming it reloads the list, shows a
+success notice with the new `msg_replay_…` webhook-id and `(replay: true)`,
+announces it in the single `aria-live` region, and moves focus to the notice
+heading. Loading, empty, filtered-empty, error+retry, invalid data, replay
+errors and disabled webhooks (`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0` with
+explanation) are localized. Added 87 catalog keys in PL, EN, DE, ES, FR and UK
+(catalog 7356 keys; zero hardcoded JSX text, `i18n:gate` PASS), defensive
+parser/filter/error helpers in `console/src/lib/deliveries.ts`, tests
+`console/tests/deliveries.test.ts` and
+`console/tests/deliveries-view.test.ts` (in the `npm test` chain), route
+entries in the width/axe scripts, docs `console/docs/deliveries.md`, browser
+proof `console/docs/proof/deliveries-a11y.md` (axe 0 violations, 48 scans;
+0 px overflow, 24 measurements; 0 console/page/API errors; real loopback
+replay with `msg_replay_…` and `replay: true`), and screenshots
+`deliveries-en-1440.png`, `deliveries-pl-1440.png`,
+`deliveries-pl-375.png`. Version stays 0.1.72; tools, ranking and gates are
+unchanged.
 
 ### Start in 2 minutes section with copyable host configs (R105)
 

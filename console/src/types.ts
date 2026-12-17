@@ -24,6 +24,7 @@ export type NavSection =
   | 'search'
   | 'feedback'
   | 'discovery'
+  | 'deliveries'
   | 'call-health'
   | 'costs'
   | 'audit'
