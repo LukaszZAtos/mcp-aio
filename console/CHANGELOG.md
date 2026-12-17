@@ -349,6 +349,26 @@ unchanged; ranking unchanged. Proof: `docs/events.md` and
 limit, result filter, isolation, TTL and cap, replay signing and rate limit,
 list_changed for the right token only, disabled errors). Version stays 0.1.72.
 
+### Events: delivery summary and webhook CLI filters (R100)
+
+R100 adds `summary` to `events/deliveries`: `{ attempts, delivered, failed,
+byResult }` counted from the same filtered set as the query (`subscriptionId`,
+`outcome` and the cursor range), before `limit` pagination. Empty matches
+return zero counters and an empty `byResult`; replay attempts are counted,
+TTL-pruned attempts are not, another token never sees a foreign summary, and
+the operator sees all. The outcome filter accepts `outcome` (delivered,
+failed, or an exact outcome) with `result` kept as the older alias; no event
+content, URL, secret or headers enter the response. The local `events
+deliveries` CLI in the console stdio CLI adds `--outcome`/`--result`,
+optional `--subscriptionId` (aliases `--subscription-id`, `--subscription`),
+`--limit` and `--cursor`, and prints the same JSON shape and summary as the
+MCP method. Tests in `tests/events-extension.test.ts` cover the CLI and MCP
+parity, summary without filters, filtered by outcome, after replay, empty
+filters, token isolation, operator visibility and TTL. Console panel and i18n
+files are untouched. Docs: `docs/events.md`, `README.md`. No new tools (378 in
+52 groups, gateway five entries and 2,443 measured tokens), ranking unchanged,
+version stays 0.1.72.
+
 ### Large results: complete or artifact, never a silent preview (R86)
 
 R86 closes gap L4 from the round 11 research. The runtime envelope for tool

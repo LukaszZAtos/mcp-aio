@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
@@ -12,6 +12,9 @@ import { renderHostConfig } from './hostconfig.js'
 import { createUnifiedStores } from './runtime.js'
 import { describeRegistry, findIrreversibleAction, IRREVERSIBLE_ACTIONS } from './irreversible/registry.js'
 import { ConsentStore, parseConsentDuration } from './store/consents.js'
+import { EventStore } from './store/events.js'
+import { TokenStore } from './store/tokens.js'
+import { WebhookError, WebhookService } from './store/webhooks.js'
 import { describeMigrationReport, migrateAgentHome } from './store/schema.js'
 import { resolveMcpProfileSelection, sanitizeAgentLabel, sanitizeSessionId } from './tools/env.js'
 import { startUi } from './ui/server.js'
@@ -31,6 +34,55 @@ function readFlagValue(args: string[], flag: string): string | undefined {
   const prefix = `${flag}=`
   const inline = args.find((arg) => arg.startsWith(prefix))
   return inline ? inline.slice(prefix.length) : undefined
+}
+
+function cliFlag(args: string[], ...names: string[]): string | undefined {
+  for (const name of names) {
+    const idx = args.indexOf(`--${name}`)
+    if (idx >= 0 && args[idx + 1] && !args[idx + 1]!.startsWith('--')) return args[idx + 1]
+    const inline = args.find((arg) => arg.startsWith(`--${name}=`))
+    if (inline) return inline.slice(name.length + 3)
+  }
+  return undefined
+}
+
+async function runEventsCommand(args: string[]): Promise<number> {
+  const subcommand = (args[0] ?? '').toLowerCase()
+  if (subcommand !== 'deliveries' && subcommand !== 'list-deliveries') {
+    process.stderr.write(
+      `Usage: events deliveries [--subscriptionId <id>] [--outcome <outcome|delivered|failed>] [--limit <n>] [--cursor <cursor>]\n`,
+    )
+    return 1
+  }
+  const subscriptionId = cliFlag(args, 'subscriptionId', 'subscription-id', 'subscription')
+  const outcome = cliFlag(args, 'outcome', 'result')
+  const cursor = cliFlag(args, 'cursor')
+  const limitRaw = cliFlag(args, 'limit')
+  const limit = limitRaw === undefined ? undefined : Number.parseInt(limitRaw, 10)
+  if (limitRaw !== undefined && (!Number.isFinite(limit) || (limit as number) < 1 || (limit as number) > 100)) {
+    process.stderr.write('--limit must be an integer from 1 to 100.\n')
+    return 1
+  }
+  const events = new EventStore(join(config.home, 'events'))
+  await events.init()
+  const webhooks = new WebhookService(events, new TokenStore(join(config.home, 'tokens.json')))
+  try {
+    const page = await webhooks.listDeliveries({
+      access: { operator: true },
+      ...(subscriptionId ? { subscriptionId } : {}),
+      ...(outcome ? { outcome } : {}),
+      ...(cursor ? { cursor } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+    })
+    process.stdout.write(`${JSON.stringify({ resultType: 'complete', ...page }, null, 2)}\n`)
+    return 0
+  } catch (error) {
+    if (error instanceof WebhookError) {
+      process.stderr.write(`${error.message}\n`)
+      return 1
+    }
+    throw error
+  }
 }
 
 async function runConsentCommand(args: string[]): Promise<number> {
@@ -180,7 +232,8 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts config <host>             Ready host snippet\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state export <file> [--with-secrets]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state import <file> [--force]\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts state verify <file>\n`,
+        `  npx tsx agent-env-mcp-server/src/index.ts state verify <file>\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts events deliveries [--subscriptionId <id>] [--outcome <outcome|delivered|failed>] [--limit <n>] [--cursor <cursor>]\n`,
     )
     return
   }
@@ -199,6 +252,11 @@ async function main(): Promise<void> {
 
   if (args[0] === 'state') {
     process.exitCode = await runStateCommand(args.slice(1), config.home)
+    return
+  }
+
+  if (args[0] === 'events') {
+    process.exitCode = await runEventsCommand(args.slice(1))
     return
   }
 

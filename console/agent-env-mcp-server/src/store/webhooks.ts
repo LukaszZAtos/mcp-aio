@@ -416,8 +416,16 @@ export class WebhookService {
     subscriptionId?: string
     cursor?: string | null
     limit?: number
+    /** Outcome filter; `result` is the older alias. */
+    outcome?: string
     result?: string
-  }): Promise<{ deliveries: PublicWebhookDeliveryRecord[]; cursor: string; hasMore: boolean; truncated: boolean }> {
+  }): Promise<{
+    deliveries: PublicWebhookDeliveryRecord[]
+    summary: { attempts: number; delivered: number; failed: number; byResult: Record<string, number> }
+    cursor: string
+    hasMore: boolean
+    truncated: boolean
+  }> {
     if (!webhooksEnabled()) {
       throw new WebhookError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/deliveries.', {
         hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
@@ -454,7 +462,7 @@ export class WebhookService {
       fromSeq = decoded
     }
     const limit = Math.min(Math.max(query.limit ?? 50, 1), 100)
-    const resultFilter = query.result?.trim()
+    const resultFilter = (query.outcome ?? query.result)?.trim()
     const matches = (entry: WebhookDeliveryRecord): boolean => {
       if (entry.seq <= fromSeq) return false
       if (subscriptionFilter && entry.subscriptionId !== subscriptionFilter) return false
@@ -470,11 +478,21 @@ export class WebhookService {
     const latestSeq = file.nextSeq - 1
     const oldestSeq = file.entries.length > 0 ? file.entries[0]!.seq : latestSeq + 1
     const matching = file.entries.filter(matches)
+    const byResult: Record<string, number> = {}
+    let delivered = 0
+    let failed = 0
+    for (const entry of matching) {
+      byResult[entry.outcome] = (byResult[entry.outcome] ?? 0) + 1
+      if (entry.outcome === 'delivered') delivered += 1
+      else failed += 1
+    }
+    const summary = { attempts: matching.length, delivered, failed, byResult }
     const page = matching.slice(0, limit)
     const hasMore = matching.length > limit
     const lastSeq = page.length > 0 ? page[page.length - 1]!.seq : latestSeq
     return {
       deliveries: page.map(publicDelivery),
+      summary,
       cursor: encodeEventCursor(hasMore ? lastSeq : Math.max(lastSeq, fromSeq)),
       hasMore,
       truncated: file.entries.length > 0 && fromSeq > 0 && fromSeq < oldestSeq - 1,

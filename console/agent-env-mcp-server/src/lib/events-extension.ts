@@ -245,6 +245,7 @@ const deliveriesParamsSchema = z.object({
   subscriptionId: z.string().min(1).max(120).optional(),
   cursor: z.string().max(500).nullable().optional(),
   limit: z.number().int().min(1).max(100).optional(),
+  outcome: z.string().min(1).max(80).optional(),
   result: z.string().min(1).max(80).optional(),
 })
 
@@ -531,6 +532,7 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           ...(params.subscriptionId !== undefined ? { subscriptionId: params.subscriptionId } : {}),
           ...(params.cursor !== undefined ? { cursor: params.cursor } : {}),
           ...(params.limit !== undefined ? { limit: params.limit } : {}),
+          ...(params.outcome !== undefined ? { outcome: params.outcome } : {}),
           ...(params.result !== undefined ? { result: params.result } : {}),
         }))
         return { resultType: 'complete', ...page }

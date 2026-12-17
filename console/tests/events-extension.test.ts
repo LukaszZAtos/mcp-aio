@@ -5,6 +5,7 @@
  *   npx tsx tests/events-extension.test.ts
  */
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -940,6 +941,18 @@ async function main(): Promise<void> {
       assert.equal(mainDeliveries.error, undefined, JSON.stringify(mainDeliveries.error))
       const deliveryEntries = mainDeliveries.result.deliveries as Array<Record<string, any>>
       assert.ok(deliveryEntries.length >= 1, 'delivery attempts must be logged')
+      // Summary from the same filtered set: attempts, delivered, failed and byResult.
+      const mainSummary = mainDeliveries.result.summary as Record<string, any>
+      assert.equal(mainSummary.attempts, deliveryEntries.length)
+      assert.equal(mainSummary.delivered + mainSummary.failed, mainSummary.attempts)
+      assert.equal(Object.values(mainSummary.byResult as Record<string, number>).reduce((sum, count) => sum + count, 0), mainSummary.attempts)
+      const emptyFilter = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'timeout' })
+      assert.deepEqual(emptyFilter.result.deliveries, [])
+      assert.deepEqual(emptyFilter.result.summary, { attempts: 0, delivered: 0, failed: 0, byResult: {} }, 'empty filters give empty counters')
+      const deliveredSummaryBefore = (await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered', limit: 100 })).result.summary as Record<string, any>
+      const pagedDelivered = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered', limit: 1 })
+      assert.equal((pagedDelivered.result.deliveries as unknown[]).length, 1)
+      assert.deepEqual(pagedDelivered.result.summary, deliveredSummaryBefore, 'summary counts the whole filtered set, not just the page')
       const logEntry = deliveryEntries.find((entry) => entry.webhookId === firstDelivery.headers['webhook-id'])
       assert.ok(logEntry, 'the first delivery must be in the log')
       assert.equal(logEntry.attempt, 1)
@@ -969,13 +982,20 @@ async function main(): Promise<void> {
       assert.equal((pageTwo.result.deliveries as unknown[]).length, 1)
       assert.notEqual((pageTwo.result.deliveries as Array<Record<string, any>>)[0]!.seq, (pageOne.result.deliveries as Array<Record<string, any>>)[0]!.seq)
       // Result filter: the refused redirect is logged as failed.
-      const failedLog = await rpc(adminToken, 'profile=full', 'events/deliveries', { subscriptionId: redirectSub.result.subscription.id, result: 'failed' })
+      const failedLog = await rpc(adminToken, 'profile=full', 'events/deliveries', { subscriptionId: redirectSub.result.subscription.id, outcome: 'failed' })
       const failedEntries = failedLog.result.deliveries as Array<Record<string, any>>
       assert.ok(failedEntries.length >= 1)
       assert.ok(failedEntries.every((entry) => entry.outcome !== 'delivered'))
       assert.ok(failedEntries.some((entry) => entry.outcome === 'redirect_refused' && entry.httpStatus === 302))
-      const deliveredLog = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, result: 'delivered' })
+      assert.equal(failedLog.result.summary.attempts, failedEntries.length)
+      assert.equal(failedLog.result.summary.failed, failedLog.result.summary.attempts)
+      assert.equal(failedLog.result.summary.delivered, 0)
+      assert.equal(failedLog.result.summary.byResult.redirect_refused, failedEntries.filter((entry) => entry.outcome === 'redirect_refused').length)
+      const failedAlias = await rpc(adminToken, 'profile=full', 'events/deliveries', { subscriptionId: redirectSub.result.subscription.id, result: 'failed' })
+      assert.deepEqual(failedAlias.result.summary, failedLog.result.summary, 'result is an alias of outcome')
+      const deliveredLog = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered' })
       assert.ok((deliveredLog.result.deliveries as Array<Record<string, any>>).every((entry) => entry.outcome === 'delivered'))
+      assert.equal(deliveredLog.result.summary.failed, 0)
       // Isolation: another token cannot read a foreign subscription's log.
       const foreignLog = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: redirectSub.result.subscription.id })
       assert.ok(foreignLog.error, 'another token must not read a foreign subscription log')
@@ -983,6 +1003,9 @@ async function main(): Promise<void> {
       assert.ok(bExternalLog.error)
       const bAllLog = await rpc(agentB, 'profile=full', 'events/deliveries', {})
       assert.deepEqual(bAllLog.result.deliveries, [], 'another token sees no foreign deliveries')
+      assert.deepEqual(bAllLog.result.summary, { attempts: 0, delivered: 0, failed: 0, byResult: {} }, 'another token sees no foreign summary')
+      const operatorAll = await rpc(adminToken, 'profile=full', 'events/deliveries', { limit: 100 })
+      assert.ok(operatorAll.result.summary.attempts >= failedLog.result.summary.attempts + mainSummary.attempts, 'operator summary covers all tokens')
       const badCursor = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, cursor: 'not-a-cursor' })
       assert.ok(badCursor.error)
       // TTL and entry cap: an old injected attempt disappears; the prune keeps at most the event cap.
@@ -1002,8 +1025,10 @@ async function main(): Promise<void> {
         httpStatus: 200,
         error: null,
       })
+      const beforeOld = await rpc(adminToken, 'profile=full', 'events/deliveries', { limit: 100 })
       const afterOld = await rpc(adminToken, 'profile=full', 'events/deliveries', { limit: 100 })
       assert.equal((afterOld.result.deliveries as Array<Record<string, any>>).some((entry) => entry.webhookId === 'msg_old_expired'), false, 'old delivery attempts expire like events')
+      assert.deepEqual(afterOld.result.summary, beforeOld.result.summary, 'expired attempts do not count in the summary')
       const pruneHelper = stores.webhooks as unknown as {
         pruneDeliveries: (file: { version: 1; nextSeq: number; entries: Array<Record<string, unknown>> }, now: number) => { entries: unknown[] }
       }
@@ -1056,6 +1081,45 @@ async function main(): Promise<void> {
       const foreignReplay = await rpc(agentB, 'profile=full', 'events/replay', { subscriptionId: mainId, cursor: replayCursorBase })
       assert.ok(foreignReplay.error)
       assert.match(JSON.stringify(foreignReplay.error), /Unknown webhook subscription/)
+
+      // Summary after replay includes replay attempts (byResult.delivered).
+      const afterReplayLog = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered', limit: 100 })
+      assert.ok((afterReplayLog.result.summary as Record<string, any>).delivered >= deliveredSummaryBefore.delivered + 2, 'replay attempts are counted in the summary')
+      assert.ok((afterReplayLog.result.deliveries as Array<Record<string, any>>).some((entry) => entry.replay === true))
+      // CLI: events deliveries uses the same outcome/subscriptionId filters and summary as MCP.
+      const runEventsCli = (cliArgs: string[]): Promise<{ status: number | null; stdout: string; stderr: string }> => {
+        return new Promise((resolveCli, rejectCli) => {
+          const child = spawn(join(consoleRoot, 'node_modules', '.bin', 'tsx'), [join(consoleRoot, 'agent-env-mcp-server', 'src', 'index.ts'), ...cliArgs], {
+            cwd: consoleRoot,
+            env: { ...process.env, AGENT_ENV_HOME: home, AGENT_ENV_EVENTS_WEBHOOK_ENABLED: '1' },
+            stdio: ['ignore', 'pipe', 'pipe'],
+          })
+          let stdout = ''
+          let stderr = ''
+          child.stdout.on('data', (chunk) => { stdout += String(chunk) })
+          child.stderr.on('data', (chunk) => { stderr += String(chunk) })
+          child.on('error', rejectCli)
+          child.on('close', (status) => resolveCli({ status, stdout, stderr }))
+        })
+      }
+      const cliDelivered = await runEventsCli(['events', 'deliveries', '--subscriptionId', mainId, '--outcome', 'delivered', '--limit', '1'])
+      assert.equal(cliDelivered.status, 0, cliDelivered.stderr)
+      const cliDeliveredPayload = JSON.parse(cliDelivered.stdout) as Record<string, any>
+      const mcpDeliveredFiltered = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered', limit: 1 })
+      assert.deepEqual(cliDeliveredPayload.summary, mcpDeliveredFiltered.result.summary, 'CLI summary matches MCP for the same outcome/subscriptionId filter')
+      assert.equal(cliDeliveredPayload.deliveries.length, 1)
+      assert.equal(cliDeliveredPayload.deliveries[0].webhookId, (mcpDeliveredFiltered.result.deliveries as Array<Record<string, any>>)[0]!.webhookId)
+      assert.equal(JSON.stringify(cliDeliveredPayload).includes(RAW_SECRET), false)
+      const cliFailed = await runEventsCli(['events', 'deliveries', '--subscriptionId', redirectSub.result.subscription.id, '--outcome', 'failed'])
+      assert.equal(cliFailed.status, 0, cliFailed.stderr)
+      const cliFailedPayload = JSON.parse(cliFailed.stdout) as Record<string, any>
+      assert.deepEqual(cliFailedPayload.summary, failedLog.result.summary, 'CLI failed summary matches MCP')
+      assert.ok(cliFailedPayload.deliveries.every((entry: Record<string, any>) => entry.outcome !== 'delivered'))
+      const cliAll = await runEventsCli(['events', 'deliveries', '--outcome', 'delivered', '--limit', '1'])
+      assert.equal(cliAll.status, 0, cliAll.stderr)
+      const cliAllPayload = JSON.parse(cliAll.stdout) as Record<string, any>
+      const mcpAllDelivered = await rpc(adminToken, 'profile=full', 'events/deliveries', { outcome: 'delivered', limit: 1 })
+      assert.deepEqual(cliAllPayload.summary, mcpAllDelivered.result.summary, 'CLI without subscriptionId matches operator MCP summary')
 
       // 9c. notifications/events/list_changed: only the owning token's open stream sees it.
       const adminStream = await openStream(adminToken, { name: 'feedback.created', cursor: null })

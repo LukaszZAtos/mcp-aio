@@ -1,4 +1,4 @@
-# Events (R89 poll, R92 push, R94 webhook, R97 log/replay/list_changed)
+# Events (R89 poll, R92 push, R94 webhook, R97 log/replay/list_changed, R100 summary/CLI)
 
 R89 closes gap L2 from the round 11 research
 (`docs/research/round11-2026-12.md`): the server records lightweight events and
@@ -191,13 +191,21 @@ headers; `ownerId` is kept only for isolation and is not returned.
   events lock. TTL is the event buffer TTL (`AGENT_ENV_EVENTS_TTL_MS`, 24 h)
   and the entry cap is the event buffer cap (`AGENT_ENV_EVENTS_MAX_ENTRIES`,
   500).
-- `events/deliveries { subscriptionId?, cursor?, limit?, result? }` returns
-  `{ resultType: "complete", deliveries, cursor, hasMore, truncated }`.
+- `events/deliveries { subscriptionId?, cursor?, limit?, outcome? }` returns
+  `{ resultType: "complete", deliveries, summary, cursor, hasMore, truncated }`.
   `cursor` is opaque (omit it to start from the oldest retained attempt);
-  `limit` is 1–100 (default 50); `result` filters by outcome, with `delivered`
-  and `failed` aliases. The subscription must belong to the caller; the
-  operator sees all. A removed subscription keeps its log until the log TTL,
-  and only its owner or the operator can read it.
+  `limit` is 1–100 (default 50); `outcome` filters by result, with `delivered`
+  and `failed` aliases (`result` is accepted as the older alias). The
+  subscription must belong to the caller; the operator sees all. A removed
+  subscription keeps its log until the log TTL, and only its owner or the
+  operator can read it.
+- `summary` is computed from the same filtered set as the query
+  (`subscriptionId`, `outcome`, and the `cursor` range), before `limit`
+  pagination: `{ attempts, delivered, failed, byResult }`. `byResult` maps
+  every outcome present in the set to its count. Empty matches give
+  `{ attempts: 0, delivered: 0, failed: 0, byResult: {} }`; replay attempts
+  and TTL pruning use the same log, and another token never sees a foreign
+  subscription's summary.
 - The method is disabled with the rest of webhooks and answers `-32000` with
   a hint.
 
@@ -226,6 +234,26 @@ same shape as the other event notifications:
 It carries no event body, URL or secret. Another token's stream never receives
 it. The notification needs the webhook switch only for the subscription
 change itself; streams keep working when webhooks are disabled.
+
+### Local CLI (R100)
+
+`agent-env-mcp events deliveries` (console stdio CLI:
+`npx tsx agent-env-mcp-server/src/index.ts events deliveries ...`) reads the
+same log and applies the same filters as `events/deliveries`:
+
+```
+events deliveries [--subscriptionId <id>] [--outcome <outcome|delivered|failed>]
+                  [--limit <n>] [--cursor <cursor>]
+```
+
+Flags: `--subscriptionId` (aliases `--subscription-id`, `--subscription`) is
+optional; `--outcome` (alias `--result`) is optional; `--limit` is 1–100;
+`--cursor` continues a page. It prints the same JSON shape as the MCP method
+(`resultType: "complete"`, `deliveries`, `summary`, `cursor`, `hasMore`,
+`truncated`). The CLI reads `AGENT_ENV_HOME` (same as the store) and honours
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`; without the switch it exits non-zero
+with the same hint. No event content, URL, secret or headers are stored or
+printed.
 
 ## Event types and real sources
 
@@ -339,6 +367,10 @@ switch is on.
   signature, replay log entries, rate limit and isolation; disabled-method
   errors; `notifications/events/list_changed` for created, expired and deleted
   on the owning token's stream only, without URL or secret;
+- R100: delivery `summary` from the same filtered set (no filters, filtered
+  outcome, after replay, empty filters, token isolation, operator, TTL) and
+  the `events deliveries` CLI with `--outcome`/`--subscriptionId`/`--limit`
+  matching the MCP result and summary;
 - store unit checks: TTL, entry cap, truncation cursor, redaction and dropped
   forbidden fields. The test removes its temporary home and unit directory.
 
