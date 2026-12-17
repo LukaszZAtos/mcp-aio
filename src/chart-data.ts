@@ -54,6 +54,7 @@ export const GROUP_COUNTS: GroupCount[] = [
   { group: 'governance', tools: 2 },
   { group: 'optimization_advice', tools: 2 },
   { group: 'discovery', tools: 1 },
+  { group: 'feedback', tools: 1 },
   { group: 'http', tools: 1 },
   { group: 'product', tools: 1 },
   { group: 'web', tools: 1 },

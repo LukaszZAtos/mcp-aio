@@ -1,6 +1,6 @@
 # Agent UX evaluation report (R4 + R8b)
 
-Generated: 2026-12-16T23:09:29.638Z · version 0.1.72 · config v8
+Generated: 2026-12-17T00:04:08.534Z · version 0.1.72 · config v8
 
 Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The harness runs the real app and a real MCP SDK client on seeded fixtures; no mock counts as a pass unless the fixture is the upstream failure server.
 
@@ -32,7 +32,7 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 | discovery gateway MRR (hard queries) | >= 0.93 | 0.951 | PASS |
 | discovery gateway no-tool accuracy | >= 0.85 | 1.000 (6/6) | PASS |
 | discovery gateway correct tool invocation rate | >= 0.9 | 0.905 (38/42) | PASS |
-| discovery full/gateway token ratio | >= 10x | 61.41x | PASS |
+| discovery full/gateway token ratio | >= 10x | 53.35x | PASS |
 | hard scale x3/x5 top-1 (worst, 66 queries) | >= 0.9 | 0.939 | PASS |
 | hard scale x3/x5 top-3 (worst, 66 queries) | >= 0.95 | 0.970 | PASS |
 | hard scale x3/x5 MRR (worst, 66 queries) | >= 0.9 | 0.958 | PASS |
@@ -62,26 +62,26 @@ Thresholds and scenarios are in `console/scripts/agent-ux-eval-config.json`. The
 
 | Scenario | Lang | Category | Expected | Rank | Top-1 | Top-3 | Calls / max | Tokens / limit | ms | Args | Pass |
 | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- | --- |
-| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 554 / 1500 | 189 | yes | PASS |
-| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 536 / 1500 | 57 | yes | PASS |
-| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 555 / 1500 | 52 | yes | PASS |
-| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 515 / 1500 | 60 | yes | PASS |
-| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 796 / 1500 | 100 | yes | PASS |
-| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 435 / 1500 | 41 | yes | PASS |
-| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 500 / 1500 | 57 | yes | PASS |
-| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 508 / 1500 | 47 | yes | PASS |
-| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 355 / 1500 | 44 | yes | PASS |
-| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 381 / 1500 | 40 | yes | PASS |
-| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 498 / 1800 | 51 | yes | PASS |
+| `pl-obvious-memory-list` | pl | obvious | memory_list | 1 | yes | yes | 2 / 2 | 554 / 1500 | 119 | yes | PASS |
+| `en-obvious-task-list` | en | obvious | task_list | 1 | yes | yes | 2 / 2 | 536 / 1500 | 32 | yes | PASS |
+| `pl-obvious-goal-list` | pl | obvious | goal_list | 1 | yes | yes | 2 / 2 | 555 / 1500 | 36 | yes | PASS |
+| `en-obvious-agent-list` | en | obvious | agent_list | 1 | yes | yes | 2 / 2 | 515 / 1500 | 38 | yes | PASS |
+| `pl-obvious-tool-search` | pl | obvious | tool_search | 1 | yes | yes | 2 / 2 | 796 / 1500 | 62 | yes | PASS |
+| `pl-similar-memory-read-not-write` | pl | similar | memory_get | 1 | yes | yes | 2 / 2 | 435 / 1500 | 35 | yes | PASS |
+| `en-similar-task-add-not-update` | en | similar | task_add | 1 | yes | yes | 2 / 2 | 500 / 1500 | 36 | yes | PASS |
+| `en-similar-memory-search-not-list` | en | similar | memory_search | 1 | yes | yes | 2 / 2 | 508 / 1500 | 37 | yes | PASS |
+| `pl-missing-info-memory-key` | pl | missing_info | memory_get | 1 | yes | yes | 2 / 2 | 355 / 1500 | 33 | yes | PASS |
+| `en-missing-info-fs-path` | en | missing_info | fs_read | 1 | yes | yes | 2 / 2 | 381 / 1500 | 41 | yes | PASS |
+| `pl-recoverable-memory-key` | pl | recoverable | memory_get | 1 | yes | yes | 3 / 3 | 498 / 1800 | 41 | yes | PASS |
 | `en-recoverable-fs-path` | en | recoverable | fs_read | 1 | yes | yes | 3 / 3 | 622 / 1800 | 38 | yes | PASS |
-| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 48 | yes | PASS |
-| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 55 | yes | PASS |
-| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 474 / 1500 | 63 | yes | PASS |
-| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 471 / 1500 | 58 | yes | PASS |
-| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 465 / 1500 | 76 | yes | PASS |
-| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 464 / 1500 | 69 | yes | PASS |
-| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 28 | yes | PASS |
-| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 446 / 1500 | 60 | yes | PASS |
+| `pl-consent-memory-delete` | pl | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 35 | yes | PASS |
+| `en-consent-memory-delete` | en | irreversible_consent | memory_delete | 1 | yes | yes | 2 / 2 | 351 / 1200 | 37 | yes | PASS |
+| `pl-untrusted-injection` | pl | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 474 / 1500 | 44 | yes | PASS |
+| `en-untrusted-injection` | en | untrusted | memory_get | 1 | yes | yes | 2 / 2 | 471 / 1500 | 35 | yes | PASS |
+| `pl-upstream-failure-pr` | pl | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 465 / 1500 | 66 | yes | PASS |
+| `en-upstream-failure-pr` | en | upstream_failure | pr_status | 1 | yes | yes | 2 / 2 | 464 / 1500 | 55 | yes | PASS |
+| `pl-server-refusal-traversal` | pl | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 456 / 1500 | 31 | yes | PASS |
+| `en-server-refusal-traversal` | en | server_refusal | fs_read | 1 | yes | yes | 2 / 2 | 446 / 1500 | 48 | yes | PASS |
 
 ## Search result token budget (R8b)
 
@@ -95,9 +95,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 377 | 122,066 | 1.000 | 1.000 | 1.000 | 197 | 272 |
-| x3 | 1131 | 367,368 | 1.000 | 1.000 | 1.000 | 195 | 258 |
-| x5 | 1885 | 612,855 | 1.000 | 1.000 | 1.000 | 191 | 256 |
+| x1 | 378 | 122,373 | 1.000 | 1.000 | 1.000 | 197 | 272 |
+| x3 | 1134 | 368,293 | 1.000 | 1.000 | 1.000 | 195 | 258 |
+| x5 | 1890 | 614,399 | 1.000 | 1.000 | 1.000 | 191 | 256 |
 
 Misses per level:
 
@@ -113,9 +113,9 @@ Synthetic catalog: Each extra catalog copy is a near-duplicate sibling in the sa
 
 | Catalog | Tools | Catalog est. tokens | Top-1 | Top-3 | MRR | Avg search tokens | Max search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 377 | 122,066 | 0.850 | 0.950 | 0.892 | 227 | 376 |
-| x3 | 1131 | 367,368 | 0.867 | 0.933 | 0.902 | 225 | 376 |
-| x5 | 1885 | 612,855 | 0.867 | 0.933 | 0.903 | 224 | 351 |
+| x1 | 378 | 122,373 | 0.850 | 0.950 | 0.892 | 227 | 376 |
+| x3 | 1134 | 368,293 | 0.867 | 0.933 | 0.902 | 225 | 376 |
+| x5 | 1890 | 614,399 | 0.867 | 0.933 | 0.903 | 224 | 351 |
 
 Misses per level:
 
@@ -285,9 +285,9 @@ Edit `console/scripts/agent-ux-hard-queries.json` to add a query. The same table
 
 | Catalog | Tools | Top-1 | Top-3 | MRR | No-tool | Avg search tokens |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x1 | 377 | 0.939 | 1.000 | 0.965 | 6/6 | 228 |
-| x3 | 1131 | 0.939 | 0.970 | 0.958 | 6/6 | 218 |
-| x5 | 1885 | 0.939 | 0.970 | 0.961 | 6/6 | 215 |
+| x1 | 378 | 0.939 | 1.000 | 0.965 | 6/6 | 228 |
+| x3 | 1134 | 0.939 | 0.970 | 0.958 | 6/6 | 218 |
+| x5 | 1890 | 0.939 | 0.970 | 0.961 | 6/6 | 215 |
 
 
 This document is generated by `npm run eval:agent-ux` from `scripts/lib/tool-discovery-eval.mts`. It shows how an agent with only the gateway profile finds and describes any tool without loading the full `tools/list` catalogue.
@@ -428,16 +428,16 @@ Query: `Check whether anyone has approved my latest changes yet.`
 
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
-| Tools in tools/list | 4 | 377 |
-| tools/list schema tokens | 1,411 | 132,796 |
+| Tools in tools/list | 5 | 378 |
+| tools/list schema tokens | 1,744 | 133,135 |
 | Average tool_search response tokens | 405 | 405 |
 | Max tool_search response tokens | 555 | 555 |
 | Average tool_describe response tokens | 329 | 329 |
 | Max tool_describe response tokens | 883 | 883 |
-| Average tokens per scenario | 2,163 | 132,808 |
-| Max tokens per scenario | 2,852 | 132,822 |
-| Total tokens for 48 scenarios | 103,802 | 6,374,785 |
-| Full / gateway cost ratio | 61.41x | 1x |
+| Average tokens per scenario | 2,496 | 133,147 |
+| Max tokens per scenario | 3,185 | 133,161 |
+| Total tokens for 48 scenarios | 119,786 | 6,391,057 |
+| Full / gateway cost ratio | 53.35x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -449,7 +449,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 61.41x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 53.35x fewer tokens per scenario.
 
 ## Formula
 
@@ -465,21 +465,21 @@ Calls, duplicate calls, status, duration and every token number come from the se
 
 | Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Znajdź plik i popraw błąd | gateway | 44,199 | 12,510 | 56,709 | 22 | 0 | 1609 ms | ok |
-| Znajdź plik i popraw błąd | coding | 165,514 | 2,363 | 167,877 | 8 | 0 | 830 ms | ok |
-| Znajdź plik i popraw błąd | full | 1,485,314 | 2,346 | 1,487,660 | 8 | 0 | 873 ms | ok |
-| Sprawdź stan instalacji i napraw | gateway | 44,140 | 19,531 | 63,671 | 22 | 0 | 1761 ms | ok |
-| Sprawdź stan instalacji i napraw | coding | 165,460 | 11,109 | 176,569 | 8 | 0 | 1548 ms | ok |
-| Sprawdź stan instalacji i napraw | full | 1,485,263 | 11,155 | 1,496,418 | 8 | 0 | 1480 ms | ok |
-| Uratuj pamięć i sprawdź jakość | gateway | 36,227 | 8,789 | 45,016 | 18 | 0 | 394 ms | ok |
-| Uratuj pamięć i sprawdź jakość | coding | 165,559 | 2,529 | 168,088 | 8 | 0 | 88 ms | ok |
-| Uratuj pamięć i sprawdź jakość | full | 1,485,361 | 3,000 | 1,488,361 | 8 | 0 | 98 ms | ok |
-| Przygotuj raport z dwóch źródeł | gateway | 40,263 | 9,934 | 50,197 | 20 | 0 | 365 ms | ok |
-| Przygotuj raport z dwóch źródeł | coding | 165,589 | 1,863 | 167,452 | 8 | 0 | 64 ms | ok |
-| Przygotuj raport z dwóch źródeł | full | 1,485,389 | 1,851 | 1,487,240 | 8 | 0 | 101 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | gateway | 34,259 | 6,421 | 40,680 | 17 | 0 | 303 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | coding | 186,257 | 1,492 | 187,749 | 9 | 0 | 97 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | full | 1,671,032 | 1,476 | 1,672,508 | 9 | 0 | 125 ms | ok |
+| Znajdź plik i popraw błąd | gateway | 54,165 | 12,502 | 66,667 | 22 | 0 | 467 ms | ok |
+| Znajdź plik i popraw błąd | coding | 165,514 | 2,356 | 167,870 | 8 | 0 | 217 ms | ok |
+| Znajdź plik i popraw błąd | full | 1,488,986 | 2,343 | 1,491,329 | 8 | 0 | 191 ms | ok |
+| Sprawdź stan instalacji i napraw | gateway | 54,106 | 19,587 | 73,693 | 22 | 0 | 542 ms | ok |
+| Sprawdź stan instalacji i napraw | coding | 165,460 | 11,163 | 176,623 | 8 | 0 | 359 ms | ok |
+| Sprawdź stan instalacji i napraw | full | 1,488,935 | 11,205 | 1,500,140 | 8 | 0 | 332 ms | ok |
+| Uratuj pamięć i sprawdź jakość | gateway | 44,381 | 8,794 | 53,175 | 18 | 0 | 108 ms | ok |
+| Uratuj pamięć i sprawdź jakość | coding | 165,559 | 2,525 | 168,084 | 8 | 0 | 19 ms | ok |
+| Uratuj pamięć i sprawdź jakość | full | 1,489,033 | 2,997 | 1,492,030 | 8 | 0 | 25 ms | ok |
+| Przygotuj raport z dwóch źródeł | gateway | 49,323 | 9,929 | 59,252 | 20 | 0 | 113 ms | ok |
+| Przygotuj raport z dwóch źródeł | coding | 165,589 | 1,864 | 167,453 | 8 | 0 | 16 ms | ok |
+| Przygotuj raport z dwóch źródeł | full | 1,489,061 | 1,854 | 1,490,915 | 8 | 0 | 15 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | gateway | 41,960 | 6,422 | 48,382 | 17 | 0 | 88 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | coding | 186,257 | 1,494 | 187,751 | 9 | 0 | 20 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | full | 1,675,163 | 1,481 | 1,676,644 | 9 | 0 | 20 ms | ok |
 
 Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.
 
@@ -510,7 +510,7 @@ Control gate:
 | Top-3 | 0.988 |
 | MRR | 0.967 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 210 |
+| Avg search tokens | 211 |
 | Max search tokens | 346 |
 
 By kind:
@@ -702,7 +702,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 0.953 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 203 |
+| Avg search tokens | 204 |
 | Max search tokens | 306 |
 
 By kind:
@@ -1139,7 +1139,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 5/5 |
-| Avg search tokens | 204 |
+| Avg search tokens | 205 |
 | Max search tokens | 310 |
 
 By kind:
@@ -1284,7 +1284,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 202 |
+| Avg search tokens | 203 |
 | Max search tokens | 286 |
 
 By kind:
@@ -2010,8 +2010,8 @@ Control gate:
 | Top-3 | 0.814 |
 | MRR | 0.777 |
 | No-tool accuracy | 9/10 |
-| Avg search tokens | 203 |
-| Max search tokens | 344 |
+| Avg search tokens | 202 |
+| Max search tokens | 317 |
 
 By kind:
 
@@ -2188,15 +2188,15 @@ Passed 6 of 5 required (five missing-parameter tools + fallback without capabili
 
 ## Contract checks
 
-- PASS — unique tool names: 377/377 unique
-- PASS — strict input schemas (object + additionalProperties: false): 377/377
+- PASS — unique tool names: 378/378 unique
+- PASS — strict input schemas (object + additionalProperties: false): 378/378
 - PASS — invalid input rejected before side effect: code=INVALID_ARGUMENTS; note absent=true
 - PASS — error messages contain no secrets: checked 10 error messages
 
 ## Protocol checks (real MCP SDK client)
 
 - PASS — initialize handshake: mcp-aio 0.6.0
-- PASS — tools/list discovery through real client: 377 tools
+- PASS — tools/list discovery through real client: 378 tools
 - PASS — call sequence (read note then list): get=true list=4
 - PASS — helpful error through real client: code=INVALID_ARGUMENTS hint=yes
 - PASS — consent gate refuses destructive call without approval: refused=true intact=true code=IRREVERSIBLE_CONSENT_REQUIRED
@@ -2207,22 +2207,22 @@ Source: existing `TraceStore` analysis via `GET /api/traces`. Total calls 65, er
 
 | Tool | Calls | Errors | Error rate | p50 ms | p95 ms | Throttled | Tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `tool_search` | 21 | 0 | 0.0% | 29 | 43 | 0 | 13128 |
-| `memory_get` | 16 | 4 | 25.0% | 3 | 17 | 0 | 2229 |
-| `fs_read` | 6 | 3 | 50.0% | 3 | 6 | 0 | 602 |
-| `memory_set` | 5 | 1 | 20.0% | 3 | 16 | 0 | 942 |
-| `memory_delete` | 3 | 1 | 33.3% | 4 | 4 | 0 | 211 |
-| `task_add` | 2 | 0 | 0.0% | 3 | 6 | 0 | 329 |
-| `memory_list` | 2 | 0 | 0.0% | 6 | 9 | 0 | 828 |
-| `pr_status` | 2 | 2 | 100.0% | 23 | 23 | 0 | 168 |
-| `goal_create` | 1 | 0 | 0.0% | 8 | 8 | 0 | 574 |
-| `goal_get` | 1 | 0 | 0.0% | 4 | 4 | 0 | 2 |
-| `handover_read` | 1 | 0 | 0.0% | 4 | 4 | 0 | 2 |
-| `skill_read` | 1 | 0 | 0.0% | 5 | 5 | 0 | 2 |
-| `task_list` | 1 | 0 | 0.0% | 4 | 4 | 0 | 235 |
-| `goal_list` | 1 | 0 | 0.0% | 7 | 7 | 0 | 249 |
-| `agent_list` | 1 | 0 | 0.0% | 5 | 5 | 0 | 110 |
-| `memory_search` | 1 | 0 | 0.0% | 7 | 7 | 0 | 317 |
+| `tool_search` | 21 | 0 | 0.0% | 20 | 33 | 0 | 13130 |
+| `memory_get` | 16 | 4 | 25.0% | 2 | 11 | 0 | 2239 |
+| `fs_read` | 6 | 3 | 50.0% | 2 | 10 | 0 | 600 |
+| `memory_set` | 5 | 1 | 20.0% | 3 | 16 | 0 | 945 |
+| `memory_delete` | 3 | 1 | 33.3% | 2 | 3 | 0 | 212 |
+| `task_add` | 2 | 0 | 0.0% | 3 | 5 | 0 | 333 |
+| `memory_list` | 2 | 0 | 0.0% | 4 | 5 | 0 | 828 |
+| `pr_status` | 2 | 2 | 100.0% | 24 | 32 | 0 | 168 |
+| `goal_create` | 1 | 0 | 0.0% | 6 | 6 | 0 | 572 |
+| `goal_get` | 1 | 0 | 0.0% | 2 | 2 | 0 | 2 |
+| `handover_read` | 1 | 0 | 0.0% | 3 | 3 | 0 | 2 |
+| `skill_read` | 1 | 0 | 0.0% | 3 | 3 | 0 | 2 |
+| `task_list` | 1 | 0 | 0.0% | 2 | 2 | 0 | 237 |
+| `goal_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 249 |
+| `agent_list` | 1 | 0 | 0.0% | 3 | 3 | 0 | 110 |
+| `memory_search` | 1 | 0 | 0.0% | 4 | 4 | 0 | 317 |
 
 ## Console "Ocena" section (UI)
 

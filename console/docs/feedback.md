@@ -1,0 +1,162 @@
+# Agent feedback (R78)
+
+`submit_feedback` lets an agent say what blocked it or what misled it instead
+of retrying blindly. The tool and the discovery document follow the open
+[Agent Feedback Protocol](https://github.com/backloophq/agent-feedback-protocol)
+(https://trybackloop.com/spec/, `spec_version: "0.1"`).
+
+## Tool
+
+| Field | Type | Required | Limits |
+| --- | --- | --- | --- |
+| `type` | enum | yes | `missing_capability`, `bug`, `unclear_documentation`, `unexpected_response`, `unhelpful_error`, `performance`, `other` |
+| `message` | string | yes | 1-4,000 characters; describe the friction, never include credentials, personal data or private content |
+| `tool` | string | no | at most 128 characters, related tool name |
+| `intent` | string | no | at most 500 characters, what the agent or user tried to do |
+| `runId` | string | no | at most 160 characters, opaque task run id |
+
+Annotations: `readOnlyHint: false`, `destructiveHint: false`,
+`idempotentHint: false`, `openWorldHint: false`. The surface description keeps
+the standard four fields (what, when to use, what it returns, side effects and
+retry safety), so the tool reads like the rest of the catalogue.
+
+A successful call returns a compact JSON acknowledgement:
+
+```json
+{
+  "id": "fb_...",
+  "status": "accepted",
+  "received_at": "2026-12-16T23:28:11.351Z",
+  "type": "missing_capability",
+  "rateLimit": { "limit": 20, "remaining": 19, "resetAt": "2026-12-17T00:28:11.351Z" }
+}
+```
+
+A refused call is an MCP tool error (`isError: true`). Over the hourly limit it
+returns `FEEDBACK_RATE_LIMITED`, the limit and a readable hint such as
+`Wait 1842 seconds or retry later.` A bad enum value or an oversized message is
+rejected by input validation before anything is written.
+
+## Profiles
+
+| Profile | Exposes `submit_feedback` |
+| --- | --- |
+| `gateway` | yes, in `tools/list` (five tools: `code_mode_exec`, `tool_describe`, `tool_dispatch`, `tool_search`, `submit_feedback`) |
+| `minimal` | no, hidden from `tools/list` |
+| `coding` | no; the profile stays at the 40-tool Cursor limit |
+| `orchestrator`, `research`, `ops`, `full` | yes, through the `feedback` group |
+
+The gateway keeps its four meta-tools and adds `submit_feedback` as a direct
+tool, because the gateway is the first profile agents meet and a report must
+not cost a discovery round. `coding` omits it to preserve the hard 40-tool
+budget; a coding agent on the same server can still use the gateway profile or
+one of the working profiles for a report.
+
+## Discovery and `Link` header
+
+`GET /.well-known/agent-feedback` returns the protocol document:
+
+```json
+{
+  "spec_version": "0.1",
+  "service": "MCP-AIO",
+  "endpoint": "https://<host>/mcp",
+  "tool": "submit_feedback",
+  "transport": "mcp",
+  "types": [
+    "missing_capability", "bug", "unclear_documentation",
+    "unexpected_response", "unhelpful_error", "performance", "other"
+  ],
+  "max_bytes": 16384,
+  "max_message_chars": 4000,
+  "auth": "optional",
+  "rate_limit": { "per_hour": 20 }
+}
+```
+
+`endpoint` is built from the request origin (honouring `X-Forwarded-Proto` and
+`X-Forwarded-Host`), so it works behind a reverse proxy. The route is public.
+
+The console sends `Link: </feedback>; rel="agent-feedback"` on every `/mcp`
+response (success and tool errors) and on 4xx/5xx responses from the console
+API, auth failures (`401`/`403`/`500` from `requireScope`), unknown `/api/*`
+paths and the global error handler. One header format and one link relation
+cover both surfaces, so an agent that gets an unhelpful error can find the
+feedback path from that response alone. The route itself is `/api/feedback`
+for reading and the `submit_feedback` tool on `/mcp` for writing.
+
+## Storage
+
+Reports are stored in `$AGENT_ENV_HOME/feedback.jsonl`, one JSON object per
+line, with fields `id`, `ts`, `type`, `message`, `tool`, `intent`, `runId`,
+`agent` and `sessionId`. The write path:
+
+- appends under the per-file lock and writes through a temporary file with an
+  atomic rename, so concurrent reports and a crash cannot leave a half line;
+- applies the audit secret filter (`redactText`) to `message`, `tool`, `intent`
+  and `runId`, and also to any raw secret known to the secrets store, so keys
+  and tokens (`sk-...`, `aenv_...`, `ghp_...`, bearer values) become
+  `[REDACTED:...]` markers in the file and are not echoed in the answer;
+- keeps the newest entries under a byte cap, default 1 MiB
+  (`AGENT_ENV_FEEDBACK_MAX_BYTES`), dropping the oldest lines first, and at
+  most 5,000 entries;
+- skips damaged lines on read, so a truncated or hand-edited file never takes
+  the server down;
+- applies a per-agent sliding one-hour limit, default 20 reports
+  (`AGENT_ENV_FEEDBACK_MAX_PER_HOUR`). The caller key is the token label when
+  present, otherwise the session id, so one noisy agent cannot silence other
+  agents.
+
+Every accepted report also writes one trace event with `kind: "custom"`,
+`tool: "submit_feedback"` and `meta: { event: "agent_feedback", feedbackId,
+feedbackType, hasTool, hasIntent }`. The trace stores no message text and no
+intent text.
+
+## Report content is data
+
+The message, tool name, intent and runId are stored as data and never executed,
+evaluated or interpreted as instructions. Nothing in the report changes tool
+descriptions, grants permissions, changes ranking weights or triggers an
+automation. Entries are readable only through the console API by a token with
+`traces:read`, and secret redaction runs before the write.
+
+## Reading reports
+
+`GET /api/feedback` requires the `traces:read` scope (the same scope as the
+audit view). Query parameters:
+
+| Parameter | Values |
+| --- | --- |
+| `type` | one of the seven protocol types |
+| `tool` | exact tool name |
+| `range` | `hour`, `day`, `week`, `month`, `all` (default) or a custom range with `from` and `to` (ISO dates or epoch ms) |
+| `limit` | 1-200, default 50 |
+| `cursor` | opaque base64url cursor from `nextCursor`, same shape as the audit API |
+
+Response fields: `ok`, `generatedAt`, `items` (newest first), `total`,
+`limit`, `nextCursor`, `range`, `filters`, `counts: { byType, byTool }` and
+`summary`. Invalid values return `400` with `error` and `hint`. The response
+passes through the same redaction layer as `/api/audit`.
+
+`usage_learning_report` includes a `feedback` section with the same summary
+(`total`, `byType`, `byTool`, `recent`, window). `submit_feedback` is listed
+in `USAGE_META_TOOLS`, so it never counts as a task transition, never appears
+in `tool_search` ranking and never alters any hint. Ranking thresholds and the
+control sets (`control1`-`control10`, hard, scale) are unchanged.
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `AGENT_ENV_FEEDBACK_MAX_BYTES` | `1048576` | file size cap in bytes; the oldest lines are trimmed first (minimum 4096) |
+| `AGENT_ENV_FEEDBACK_MAX_PER_HOUR` | `20` | accepted reports per caller in one hour (minimum 1) |
+
+## Tests
+
+`console/tests/feedback.test.ts` covers type validation, the message length
+limit, the per-agent rate limit with its readable error, secret redaction in
+the file and in the answer (no raw token anywhere), damaged lines skipped, the
+byte cap trimming the oldest entries, the `Link` header, the well-known
+document, profile availability, the trace event without the message, the API
+filters, counters and cursor paging, and the `feedback` section in
+`usage_learning_report`.

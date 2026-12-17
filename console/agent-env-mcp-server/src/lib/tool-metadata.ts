@@ -33,7 +33,7 @@ export function iconBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * Twelve glyphs cover the 47 groups. One picture per group would be 47 files
+ * Twelve glyphs cover the tool groups. One picture per group would be 47 files
  * for a list a person scans in seconds; twelve stay recognisable and under the
  * 60 KB budget.
  */
@@ -63,6 +63,7 @@ export const GROUP_ICONS: Record<string, string> = {
   cloudflare: 'net',
   sources: 'net',
   agents: 'agent',
+  feedback: 'agent',
   agent_self: 'agent',
   orchestrator: 'agent',
   collaborations: 'agent',

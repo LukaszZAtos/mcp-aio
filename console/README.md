@@ -1,6 +1,6 @@
 # MCP-AIO — All-in-One Workspace, Tooling & Agent Evolution Platform
 
-> **Start with the gateway profile.** New host configurations use `--profile gateway`: 4 meta-tools instead of the full catalogue, the same accuracy on the 48-query discovery evaluation at about 60x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Start with `gateway`; widen to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work, and to `--profile full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves. See [docs/tool-discovery.md](docs/tool-discovery.md).
+> **Start with the gateway profile.** New host configurations use `--profile gateway`: 4 meta-tools plus `submit_feedback` instead of the full catalogue, the same accuracy on the 48-query discovery evaluation at about 53x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Start with `gateway`; widen to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work, and to `--profile full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves. See [docs/tool-discovery.md](docs/tool-discovery.md).
 
 Local usage learning (R54, R63, R69, R72) counts calls and `tool_search` outcomes in `AGENT_ENV_HOME`, adds a small decaying ranking bonus and pins up to 5 most-used tools in the gateway profile, learns `previous tool -> next tool` pairs and attaches a short `next_likely` hint to successful JSON results, keeps pairs, boundary state and hint counters across process restarts, counts failed calls (unknown tool, validation, missing field, wrong type) by tool and kind, and adds up to 2 close tool names or one `Try: field: type.` correction sentence to errors. It reports where tokens are wasted, the top transitions with process vs persisted source counts, estimated saved steps and failure counters through the read-only `usage_learning_report` tool and `GET /api/usage-learning`; see [docs/usage-learning.md](docs/usage-learning.md).
 
@@ -17,7 +17,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (377 Tools Across 51 Groups)](#3-mcp-tool-catalog-377-tools-across-51-groups)
+3. [MCP Tool Catalog (378 Tools Across 52 Groups)](#3-mcp-tool-catalog-378-tools-across-52-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -106,7 +106,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (377 Tools Across 51 Groups)
+## 3. MCP Tool Catalog (378 Tools Across 52 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
@@ -120,6 +120,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `governance` | `policy_status`, `policy_simulate` | Active policy rules inspection and What-If rule simulation |
 | `product` | `product_metrics` | The five product metrics from one source: TTFS, autonomy rate, cost per task, approval time and learning quality, for the last 7 and 30 days, with the SLO table and one alert per breached target (`SLO_<METRIC>_<WARNING|CRITICAL>`). Counted from the trace, the C1 ledger, the C6 receipts, the approval gate and the learning stores; a metric without data says `no_data`, never a made-up number. The same module feeds the `Metryki produktu` view in the console |
 | `audit` | `audit_bundle`, `audit_verify` | Signed audit bundle: one JSON file with the trace, the outcome ledger, the consents, the cost receipts (C6) and the SHA-256 of every state file, sealed with the Ed25519 key the checkpoints use and written under `$AGENT_ENV_HOME/audit/bundles/`. `audit_verify` checks it with nothing but the file: it recomputes every record digest, the content digest and the event root, verifies the signature with the embedded public key and compares the bytes to the canonical form, so a changed byte comes back as `AUDIT_CONTENT_CHANGED` with the section, index and id of the record that moved. Stable codes: `AUDIT_BUNDLE_NOT_FOUND`, `AUDIT_BUNDLE_UNREADABLE`, `AUDIT_BUNDLE_FORMAT_UNSUPPORTED`, `AUDIT_SIGNATURE_INVALID`, `AUDIT_BYTES_CHANGED`, `AUDIT_BUNDLE_TOO_LARGE` (a bundle over 5 MB is refused, not trimmed) |
+| `feedback` | `submit_feedback` | Agent Feedback Protocol v0.1: one tool to report missing capabilities, bugs, unclear documentation, unexpected responses, unhelpful errors, performance problems or other friction. Reports are redacted, stored atomically in `$AGENT_ENV_HOME/feedback.jsonl` with a 1 MiB / 5,000-entry cap and 20 reports per agent per hour, and read through `GET /api/feedback` (`traces:read`). Exposed on `gateway` (fifth tool), `orchestrator`, `research`, `ops` and `full`; hidden in `minimal` and omitted from `coding` to keep its 40-tool limit. See [docs/feedback.md](docs/feedback.md) |
 | `memory` | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable key-value memory with tags, authorship, and search |
 | `graph` | `graph_link`, `graph_neighbors`, `knowledge_context` | Relational graph linking memories, skills, traces, tasks, and evals |
 | `skills` | `skill_create`, `skill_list`, `skill_read`, `skill_delete`, `skill_semantic_search` | Versioned `SKILL.md` procedures and semantic vector search |
@@ -150,7 +151,7 @@ The server also exposes native **MCP resources (`resources/list`)** under `agent
 
 ---
 
-Tool discovery on `gateway`: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, one-sentence description, when to use), `tool_describe` returns the full input schema and an example call for up to 5 names, and `tool_dispatch` runs the chosen tool. A typical search answer is about 435 tokens, and the whole gateway `tools/list` is 1361 tokens against 127629 for the full profile. See [docs/tool-discovery.md](docs/tool-discovery.md) for an example, the cost table and the evaluation.
+Tool discovery on `gateway`: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, one-sentence description, when to use), `tool_describe` returns the full input schema and an example call for up to 5 names, and `tool_dispatch` runs the chosen tool. A typical search answer is about 435 tokens, and the whole gateway `tools/list` is 1,744 schema tokens against 133,135 for the full profile. See [docs/tool-discovery.md](docs/tool-discovery.md) for an example, the cost table and the evaluation.
 
 ---
 

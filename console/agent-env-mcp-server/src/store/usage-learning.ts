@@ -14,7 +14,8 @@ import { dirname } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 
-export const USAGE_META_TOOLS = new Set(['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec'])
+// submit_feedback is bookkeeping, not a task step; it must not steer ranking or hints.
+export const USAGE_META_TOOLS = new Set(['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback'])
 export const USAGE_PENDING_TTL_MS = 5 * 60_000
 const MAX_TOOLS = 400
 const MAX_QUERIES = 200

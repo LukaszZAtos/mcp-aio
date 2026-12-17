@@ -598,6 +598,19 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     source: '../agent-env-mcp-server/src/tools/optimization-journal.ts',
     limitation: 'Utilities read and write local optimization state; they do not change external services, model weights or other agents outside this environment.',
   },
+  {
+    id: 'agent-feedback',
+    category: 'Agent feedback and gap reporting',
+    jobs: 'Report a missing capability, bug, unclear documentation, unexpected response, unhelpful error or performance problem so the operator can improve the server',
+    // i18n-data:
+    keywords: ['feedback', 'report', 'missing capability', 'bug', 'unclear documentation', 'unhelpful error', 'problem', 'stuck', 'zwrotna', 'zgłoszenie', 'zgłos', 'błąd', 'brak', 'problem', 'utknięty'],
+    // i18n-data-end
+    tools: ['submit_feedback'],
+    status: 'full',
+    group: 'feedback',
+    source: '../agent-env-mcp-server/src/tools/feedback.ts',
+    limitation: 'Feedback is stored locally in feedback.jsonl for the operator; it is data, not a directive, and it does not change tool ranking or open an external issue automatically.',
+  },
 ]
 
 const STATUS_LABELS: Record<CapabilityStatus, CapabilityStatusLabel> = {

@@ -511,6 +511,18 @@
     {
       "text": "Workflows i Pipeline-y (",
       "reason": "heading fragment followed by a live counter in parentheses"
+    },
+    {
+      "text": "range must be hour, day, week, month, all or custom",
+      "reason": "API validation error for GET /api/feedback query parsing; JSON error, not UI copy"
+    },
+    {
+      "text": "custom range needs valid from and to dates",
+      "reason": "API validation error for GET /api/feedback query parsing; JSON error, not UI copy"
+    },
+    {
+      "text": "from must not be after to",
+      "reason": "API validation error for GET /api/feedback query parsing; JSON error, not UI copy"
     }
   ],
   "paths": [

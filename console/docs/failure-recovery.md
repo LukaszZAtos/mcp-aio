@@ -23,7 +23,7 @@ CI runs the same suite inside the `client-interop` job on Node 22 with a
 Every tool description in `tools/list` carries one `Retry safety:` field,
 derived from the tool's MCP annotations (`readOnlyHint`, `idempotentHint`):
 
-| Field | Rule | Count (377 tools) | Examples |
+| Field | Rule | Count (378 tools) | Examples |
 | --- | --- | ---: | --- |
 | `Retry safety: safe_read_only.` | Reads only; repeating has no state change. | 171 | `memory_get`, `web_fetch`, `fs_read`, `git_log`, `tool_search` |
 | `Retry safety: safe_idempotent (same arguments have no extra effect).` | Read/write whose repeated call with the same arguments has no extra effect. | 108 | `memory_set`, `task_add`, `fs_write`, `handover_save` |

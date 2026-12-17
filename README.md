@@ -1,12 +1,14 @@
 # MCP-AIO: product page
 
-> **Start with the gateway profile.** New host configurations use `--profile gateway`: 4 meta-tools instead of the full catalogue, the same accuracy on the 48-query discovery evaluation at about 60x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Start with `gateway`; widen to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work, and to `--profile full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md).
+> **Start with the gateway profile.** New host configurations use `--profile gateway`: 4 meta-tools plus `submit_feedback` instead of the full catalogue, the same accuracy on the 48-query discovery evaluation at about 53x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Start with `gateway`; widen to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work, and to `--profile full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md).
 
 The marketing page for **MCP-AIO**, the MCP server and console in the
 [mcp-aio](https://github.com/LukaszZAtos/mcp-aio) repository: memory, skills,
 files, a sandbox, goals, an orchestrator, RAG, Docker and Cloudflare hosting,
 inference and a console — 88 tools in 22 groups from one MCP server, and a
-console catalogue of 377 tools in 51 groups.
+console catalogue of 378 tools in 52 groups.
+
+Agents can report missing capabilities, bugs, unclear documentation, unexpected responses, unhelpful errors, performance problems and other friction with the `submit_feedback` tool (Agent Feedback Protocol v0.1); the console exposes `GET /.well-known/agent-feedback` and `GET /api/feedback`. See [console/docs/feedback.md](console/docs/feedback.md).
 
 ```sh
 bun install
@@ -39,7 +41,7 @@ ten top-level links still fit at 1024 px.
   adds no size, colour or spacing of its own.
 - The tool registry: `console/agent-env-mcp-server/src/tools/env.ts`. All 88 tools
   live there, in twenty-two groups, and the console catalogue adds the interface
-  and keeps its own count of 377 tools in 51 groups over the same registry.
+  and keeps its own count of 378 tools in 52 groups over the same registry.
 
 Tool discovery on the `gateway` profile: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, one-sentence description, when to use), `tool_describe` returns the full input schema and an example call for up to 5 names, and `tool_dispatch` runs the chosen tool. An agent can find and call any tool without loading the full catalogue. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md) for an example, the cost table and the evaluation.
 - The numbers the page quotes: `src/facts.ts`. `scripts/check-facts.mjs` compares

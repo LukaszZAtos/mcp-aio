@@ -59,6 +59,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   { group: 'governance', tools: ['policy_status', 'policy_simulate'] },
   { group: 'audit', tools: ['audit_bundle', 'audit_verify'] },
+  { group: 'feedback', tools: ['submit_feedback'] },
   { group: 'product', tools: ['product_metrics'] },
   {
     group: 'sources',
@@ -461,12 +462,12 @@ export interface McpClientProfile {
 export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   {
     id: 'gateway',
-    name: 'Progressive gateway + code mode (4 tools, -98% tokens)',
+    name: 'Progressive gateway + code mode + feedback (5 tools, -98% tokens)',
     description:
-      'Only 4 meta-tools in context (tool_search, tool_describe, tool_dispatch, code_mode_exec) with dynamic discovery, schema lookup, dispatch and a JS code mode sandbox. Saves about 98% of the schema tokens per turn while fully enforcing the approval gate and the token limit.',
+      'Only 4 meta-tools in context (tool_search, tool_describe, tool_dispatch, code_mode_exec) plus submit_feedback, with dynamic discovery, schema lookup, dispatch and a JS code mode sandbox. Saves about 98% of the schema tokens per turn while fully enforcing the approval gate and the token limit.',
     recommendedFor: 'Cursor, Claude Code, long multi-step sessions and minimal context cost',
     groups: ['gateway'],
-    extraTools: ['tool_search'],
+    extraTools: ['tool_search', 'submit_feedback'],
     access: 'write',
   },
   {
@@ -509,6 +510,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
       'artifacts',
       'handovers',
       'orchestrator',
+      'feedback',
     ],
     access: 'write',
   },
@@ -532,6 +534,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
       'reflections',
       'artifacts',
       'optimization_journal',
+      'feedback',
     ],
     access: 'read',
   },
@@ -565,6 +568,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
       'inference',
       'artifacts',
       'optimization_journal',
+      'feedback',
     ],
     access: 'write',
   },

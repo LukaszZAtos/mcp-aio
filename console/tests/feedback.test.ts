@@ -1,0 +1,400 @@
+/**
+ * R78 agent feedback suite.
+ *
+ * Covers the Agent Feedback Protocol v0.1 binding:
+ * - submit_feedback validation (type enum, message limit), redaction of secrets
+ *   in the stored file and in the answer, per-agent rate limit with a readable
+ *   error, trace event without the full message, and no ranking change;
+ * - feedback.jsonl bounds: damaged lines are skipped and the oldest entries are
+ *   trimmed when the byte limit is reached;
+ * - GET /.well-known/agent-feedback discovery document;
+ * - Link: </feedback>; rel="agent-feedback" on MCP tool errors and HTTP errors;
+ * - GET /api/feedback with type/tool/range filters, counters and cursor paging;
+ * - profile availability: gateway and working profiles expose the tool, minimal
+ *   does not.
+ *
+ * Run from console/:
+ *   npx tsx tests/feedback.test.ts
+ */
+import assert from 'node:assert/strict'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { FeedbackStore, FEEDBACK_TYPES } from '../agent-env-mcp-server/src/store/feedback.js'
+
+const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+const MODERN = '2026-07-28'
+const RAW_API_KEY = 'sk-proj-FEEDBACKSECRETABCDEFGHIJKLMNOPQRSTUV'
+const RAW_AENV_TOKEN = 'aenv_feedbacksecretabcdefghijklmnopqrstuvwxyz'
+const LINK_HEADER = '</feedback>; rel="agent-feedback"'
+
+function homeConfig(home: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir: consoleRoot,
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    sandboxDir: join(home, 'sandbox'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+  }
+}
+
+function payloadOf(contentType: string, text: string): Record<string, unknown> {
+  if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, unknown>
+  const data = text
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .filter(Boolean)
+  return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, unknown>
+}
+
+async function storeUnitChecks(): Promise<void> {
+  const root = join('/tmp', `feedback-store-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const file = join(root, 'feedback.jsonl')
+  try {
+    // Damaged lines never break the store.
+    await mkdir(root, { recursive: true })
+    await writeFile(
+      file,
+      `${JSON.stringify({ id: 'fb_ok_1', ts: new Date().toISOString(), type: 'other', message: 'valid line', agent: 'a1', sessionId: 's1' })}\nnot-json\n${JSON.stringify({ nope: true })}\n`,
+      'utf8',
+    )
+    const damaged = new FeedbackStore(file)
+    assert.equal((await damaged.list()).length, 1, 'damaged lines are skipped and the valid line stays')
+
+    // A small byte budget keeps the newest entries and drops the oldest first.
+    const trimmed = new FeedbackStore(file, { maxBytes: 4_096, maxPerHour: 100 })
+    for (let i = 0; i < 40; i += 1) {
+      await trimmed.submit({
+        type: 'performance',
+        message: `entry number ${i} ${'x'.repeat(120)}`,
+        agent: 'trim-agent',
+        sessionId: 's1',
+      })
+    }
+    const raw = await readFile(file, 'utf8')
+    assert.ok(Buffer.byteLength(raw, 'utf8') <= 4_096, `feedback file must stay under the byte cap, got ${Buffer.byteLength(raw, 'utf8')}`)
+    const kept = (await trimmed.list()).map((entry) => entry.message)
+    assert.ok(kept.some((message) => message.includes('entry number 39')), 'newest entry must survive trimming')
+    assert.ok(!kept.some((message) => message.includes('entry number 0 ')), 'oldest entry must be trimmed first')
+
+    // Extra secrets are redacted before the write.
+    await trimmed.submit({
+      type: 'bug',
+      message: `token ${RAW_AENV_TOKEN} and key ${RAW_API_KEY}`,
+      agent: 'secret-agent',
+      sessionId: 's1',
+      extraSecrets: [RAW_API_KEY],
+    })
+    const afterSecret = await readFile(file, 'utf8')
+    assert.equal(afterSecret.includes(RAW_AENV_TOKEN), false, 'aenv token must not reach feedback.jsonl')
+    assert.equal(afterSecret.includes(RAW_API_KEY), false, 'extra secret must not reach feedback.jsonl')
+    assert.ok(afterSecret.includes('[REDACTED'), 'redaction marker must replace the secret')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+async function main(): Promise<void> {
+  await storeUnitChecks()
+
+  process.env.AGENT_ENV_FEEDBACK_MAX_PER_HOUR = '3'
+  const home = join('/tmp', `feedback-test-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(home, { recursive: true })
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(homeConfig(home), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((done) => server.once('listening', () => done()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'feedback-test-password' }),
+    })
+    assert.equal(claim.status, 201, 'auth claim must succeed')
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const minted = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify({
+        label: 'feedback-test',
+        role: 'admin',
+        scopes: ['mcp:call', 'mcp:write', 'traces:read'],
+      }),
+    })
+    const mintedBody = (await minted.json()) as { token?: string; error?: string }
+    assert.ok(mintedBody.token, `token mint failed: ${mintedBody.error ?? minted.status}`)
+    const token = mintedBody.token!
+
+    interface CallReply {
+      status: number
+      headers: Headers
+      result: Record<string, any>
+      text: string
+    }
+    const rpc = async (
+      profile: string,
+      method: string,
+      params: Record<string, unknown>,
+      options: { agent?: string; name?: string; authorization?: string | null } = {},
+    ): Promise<CallReply> => {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': MODERN,
+        'Mcp-Method': method,
+        'X-MCP-Agent': options.agent ?? 'feedback-agent',
+      }
+      const authorization = options.authorization === undefined ? `Bearer ${token}` : options.authorization
+      if (authorization) headers.Authorization = authorization
+      if (method === 'tools/call') headers['Mcp-Name'] = String(options.name ?? '')
+      const bodyParams = {
+        ...params,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': MODERN,
+          'io.modelcontextprotocol/clientInfo': { name: 'feedback-test', version: '1.0.0' },
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+      }
+      const response = await fetch(`${base}/mcp?profile=${profile}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: bodyParams }),
+      })
+      const bodyText = await response.text()
+      const payload = payloadOf(response.headers.get('content-type') ?? '', bodyText)
+      const result = (payload.result ?? {}) as Record<string, any>
+      const text = ((result.content as Array<{ type?: string; text?: string }> | undefined) ?? [])
+        .map((item) => (item?.type === 'text' ? item.text ?? '' : ''))
+        .join('\n')
+      return { status: response.status, headers: response.headers, result, text }
+    }
+    const submit = async (
+      args: Record<string, unknown>,
+      options: { agent?: string; profile?: string } = {},
+    ): Promise<CallReply> =>
+      rpc(options.profile ?? 'full', 'tools/call', { name: 'submit_feedback', arguments: args }, {
+        agent: options.agent ?? 'feedback-agent',
+        name: 'submit_feedback',
+      })
+
+    // 1. Discovery document.
+    const wellKnown = await fetch(`${base}/.well-known/agent-feedback`)
+    assert.equal(wellKnown.status, 200)
+    const doc = (await wellKnown.json()) as Record<string, any>
+    assert.equal(doc.spec_version, '0.1')
+    assert.equal(doc.tool, 'submit_feedback')
+    assert.ok(String(doc.endpoint).endsWith('/mcp'), 'endpoint must point at the MCP endpoint')
+    assert.deepEqual(doc.types, [...FEEDBACK_TYPES])
+    assert.equal(doc.auth, 'optional')
+    assert.equal(doc.max_bytes, 16_384)
+
+    // 2. Profile availability: gateway and working profiles expose the tool,
+    // minimal does not. Gateway has 4 meta-tools + submit_feedback = 5.
+    const listTools = async (profile: string): Promise<string[]> => {
+      const reply = await rpc(profile, 'tools/list', {}, { name: '' })
+      assert.equal(reply.status, 200, `tools/list failed for ${profile}`)
+      return ((reply.result.tools as Array<{ name: string }>) ?? []).map((tool) => tool.name)
+    }
+    const gatewayTools = await listTools('gateway')
+    assert.equal(gatewayTools.length, 5, 'gateway must expose 4 meta-tools and submit_feedback')
+    assert.ok(gatewayTools.includes('submit_feedback'))
+    for (const profile of ['orchestrator', 'research', 'ops', 'full']) {
+      const tools = await listTools(profile)
+      assert.ok(tools.includes('submit_feedback'), `${profile} must expose submit_feedback`)
+    }
+    const minimalTools = await listTools('minimal')
+    assert.equal(minimalTools.includes('submit_feedback'), false, 'minimal must not expose submit_feedback in tools/list')
+
+    // 3. Validation: bad type and long message are rejected before any effect.
+    const before = (await new FeedbackStore(join(home, 'feedback.jsonl')).list()).length
+    const badType = await submit({ type: 'not_a_type', message: 'x' })
+    assert.equal(badType.result.isError, true, 'unknown type must be rejected')
+    const longMessage = await submit({ type: 'bug', message: 'x'.repeat(4_001) })
+    assert.equal(longMessage.result.isError, true, 'message over the limit must be rejected')
+    const badLink = badType.headers.get('link')
+    assert.equal(badLink, LINK_HEADER, 'tool errors must carry the agent-feedback Link header')
+    assert.equal((await new FeedbackStore(join(home, 'feedback.jsonl')).list()).length, before, 'rejected calls must not write entries')
+
+    // 4. Accepted submission: redaction in file and answer, trace without the message.
+    const secretMessage = `No filter for hiring role; key ${RAW_API_KEY}; token ${RAW_AENV_TOKEN}`
+    const first = await submit({
+      type: 'missing_capability',
+      message: secretMessage,
+      tool: 'memory_search',
+      intent: 'Find companies hiring GTM engineers',
+      runId: 'run-78-1',
+    }, { agent: 'feedback-agent' })
+    assert.equal(first.headers.get('link'), LINK_HEADER, 'every /mcp response carries the feedback link')
+    assert.equal(first.result.isError, undefined, `valid feedback must pass: ${first.text}`)
+    const ack = JSON.parse(first.text) as Record<string, any>
+    assert.equal(ack.status, 'accepted')
+    assert.match(ack.id, /^fb_/)
+    assert.ok(ack.received_at)
+    assert.equal(first.text.includes(RAW_API_KEY), false, 'answer must not echo the secret')
+    assert.equal(first.text.includes(RAW_AENV_TOKEN), false, 'answer must not echo the aenv token')
+    const fileText = await readFile(join(home, 'feedback.jsonl'), 'utf8')
+    assert.equal(fileText.includes(RAW_API_KEY), false, 'file must not contain the API key')
+    assert.equal(fileText.includes(RAW_AENV_TOKEN), false, 'file must not contain the aenv token')
+    assert.ok(fileText.includes('[REDACTED'), 'file must hold a redaction marker')
+    const firstLine = JSON.parse(fileText.trim().split('\n')[0]!) as Record<string, any>
+    assert.equal(firstLine.type, 'missing_capability')
+    assert.equal(firstLine.tool, 'memory_search')
+    assert.equal(firstLine.intent, 'Find companies hiring GTM engineers')
+    assert.equal(firstLine.runId, 'run-78-1')
+    assert.equal(firstLine.agent, 'feedback-agent')
+
+    const traceText = await readFile(join(home, 'traces', 'events.jsonl'), 'utf8')
+    const traceEvent = traceText
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, any>)
+      .find((event) => event.tool === 'submit_feedback' && event.meta?.event === 'agent_feedback')
+    assert.ok(traceEvent, 'submit_feedback must write a trace event')
+    assert.equal(traceEvent.kind, 'custom')
+    assert.equal(traceEvent.meta?.event, 'agent_feedback')
+    assert.equal(traceEvent.meta?.feedbackType, 'missing_capability')
+    assert.equal(traceEvent.meta?.feedbackId, ack.id)
+    assert.equal(JSON.stringify(traceEvent).includes('Find companies hiring'), false, 'trace must not store the full message or intent')
+
+    // 5. Second and third submissions succeed, then the fourth hits the rate limit.
+    const second = await submit({ type: 'bug', message: 'search ignores the locale', tool: 'tool_search' }, { agent: 'feedback-agent' })
+    assert.equal(second.result.isError, undefined)
+    const third = await submit({ type: 'unhelpful_error', message: 'error did not name the field', tool: 'memory_get' }, { agent: 'feedback-agent' })
+    assert.equal(third.result.isError, undefined)
+    const limited = await submit({ type: 'other', message: 'one more' }, { agent: 'feedback-agent' })
+    assert.equal(limited.result.isError, true, 'fourth submission in an hour must be refused')
+    assert.ok(limited.text.includes('FEEDBACK_RATE_LIMITED'), 'rate limit error must expose a stable code')
+    assert.ok(/Wait \d+ seconds/.test(limited.text), 'rate limit must give a readable wait hint')
+    const otherAgent = await submit({ type: 'other', message: 'another agent is independent' }, { agent: 'second-agent' })
+    assert.equal(otherAgent.result.isError, undefined, 'rate limit is per agent')
+
+    // 6. GET /api/feedback: filters, counters and cursor paging.
+    const apiHeaders = { Authorization: `Bearer ${token}` }
+    const apiAllResponse = await fetch(`${base}/api/feedback`, { headers: apiHeaders })
+    assert.equal(apiAllResponse.status, 200)
+    const apiAll = (await apiAllResponse.json()) as Record<string, any>
+    assert.equal(apiAll.ok, true)
+    assert.equal(apiAll.total, 4, 'four accepted entries so far')
+    assert.equal(apiAll.counts.byType.missing_capability, 1)
+    assert.equal(apiAll.counts.byType.bug, 1)
+    assert.equal(apiAll.counts.byTool.memory_search, 1)
+    assert.equal(apiAll.counts.byTool.tool_search, 1)
+    assert.equal(apiAll.items[0].type, 'other', 'newest entry first')
+
+    const filteredResponse = await fetch(`${base}/api/feedback?type=bug&tool=tool_search&range=day`, { headers: apiHeaders })
+    assert.equal(filteredResponse.status, 200)
+    const filtered = (await filteredResponse.json()) as Record<string, any>
+    assert.equal(filtered.total, 1)
+    assert.equal(filtered.items[0].type, 'bug')
+    assert.equal(filtered.filters.type, 'bug')
+    assert.equal(filtered.filters.tool, 'tool_search')
+    assert.equal(filtered.range.preset, 'day')
+
+    const badQuery = await fetch(`${base}/api/feedback?type=nope`, { headers: apiHeaders })
+    assert.equal(badQuery.status, 400)
+    const noAuth = await fetch(`${base}/api/feedback`)
+    assert.equal(noAuth.status, 401)
+    assert.equal(noAuth.headers.get('link'), LINK_HEADER, 'HTTP 4xx carries the feedback link')
+
+    const pageOneResponse = await fetch(`${base}/api/feedback?limit=2`, { headers: apiHeaders })
+    const pageOne = (await pageOneResponse.json()) as Record<string, any>
+    assert.equal(pageOne.items.length, 2)
+    assert.ok(pageOne.nextCursor, 'first page must give a cursor')
+    const pageTwoResponse = await fetch(`${base}/api/feedback?limit=2&cursor=${encodeURIComponent(pageOne.nextCursor)}`, { headers: apiHeaders })
+    const pageTwo = (await pageTwoResponse.json()) as Record<string, any>
+    assert.equal(pageTwo.items.length, 2)
+    assert.equal(pageTwo.nextCursor, null)
+    const ids = [...pageOne.items, ...pageTwo.items].map((item: Record<string, any>) => item.id)
+    assert.equal(new Set(ids).size, 4, 'cursor paging must not duplicate or drop entries')
+    for (const item of pageOne.items) {
+      assert.equal(JSON.stringify(item).includes(RAW_API_KEY), false)
+      assert.equal(JSON.stringify(item).includes(RAW_AENV_TOKEN), false)
+    }
+
+    // 7. usage_learning_report has a feedback section (no ranking change).
+    const report = await rpc('full', 'tools/call', { name: 'usage_learning_report', arguments: {} }, { name: 'usage_learning_report' })
+    const reportJson = JSON.parse(report.text) as Record<string, any>
+    assert.ok(reportJson.feedback, 'usage_learning_report must include the feedback section')
+    assert.equal(reportJson.feedback.total, 4)
+    assert.equal(reportJson.feedback.byType.missing_capability, 1)
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()))
+    await stopBackground()
+    await rm(home, { recursive: true, force: true })
+    delete process.env.AGENT_ENV_FEEDBACK_MAX_PER_HOUR
+  }
+  console.log('feedback.test.ts: ok')
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})

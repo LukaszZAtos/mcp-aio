@@ -6913,7 +6913,7 @@ async function runTests(): Promise<void> {
           Authorization: `Bearer ${sessionToken}`,
         }
 
-        // 17a. Verify gateway profile metadata & exact 4 exposed tools (4 x 65 estimated schema tokens)
+        // 17a. Verify gateway profile metadata & exact 5 exposed tools (4 meta-tools + submit_feedback)
         const profRes = await fetch(`${base}/api/mcp/profiles`, {
           headers: adminHeaders,
         })
@@ -6928,19 +6928,19 @@ async function runTests(): Promise<void> {
         }
         const gwProfile = profBody.profiles.find((p) => p.id === 'gateway')
         assert.ok(gwProfile, 'Expected gateway profile in /api/mcp/profiles')
-        assert.equal(gwProfile.toolCount, 4)
-        assert.equal(gwProfile.estimatedSchemaTokensPerTurn, 260)
+        assert.equal(gwProfile.toolCount, 5)
+        assert.equal(gwProfile.estimatedSchemaTokensPerTurn, 325)
         assert.equal(gwProfile.cursorCompatible, true)
 
         const listGw = await callMcpRpc('/mcp?profile=gateway&session=gw_s17_main', sessionToken, 'tools/list', {})
         assert.equal(listGw.res.status, 200)
         assert.equal(listGw.res.headers.get('x-mcp-profile'), 'gateway')
-        assert.equal(listGw.res.headers.get('x-mcp-tool-count'), '4')
-        assert.equal(listGw.res.headers.get('x-mcp-estimated-schema-tokens'), '260')
+        assert.equal(listGw.res.headers.get('x-mcp-tool-count'), '5')
+        assert.equal(listGw.res.headers.get('x-mcp-estimated-schema-tokens'), '325')
         const gwTools = ((listGw.body.result as { tools?: Array<{ name: string }> })?.tools ?? [])
           .map((t) => t.name)
           .sort()
-        assert.deepEqual(gwTools, ['code_mode_exec', 'tool_describe', 'tool_dispatch', 'tool_search'])
+        assert.deepEqual(gwTools, ['code_mode_exec', 'submit_feedback', 'tool_describe', 'tool_dispatch', 'tool_search'])
 
         // 17b. tool_search discovers hidden tools, tool_dispatch executes them + enforces Approval Gate + blocks recursion
         const searchRes = await callMcpRpc('/mcp?profile=gateway&session=gw_s17_main', sessionToken, 'tools/call', {

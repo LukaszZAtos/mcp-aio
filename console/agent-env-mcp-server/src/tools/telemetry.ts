@@ -6,6 +6,7 @@ import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { perCallBudgetSnapshot, tokenBudgetFromConfig, tokenBudgetSnapshot, type TokenBudgetSnapshot } from '../lib/token-budget.js'
+import type { FeedbackStore } from '../store/feedback.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { TraceStore } from '../store/traces.js'
@@ -119,6 +120,7 @@ export function registerTraceTools(
   skillGate?: SkillGateService,
   usageLearning?: UsageLearningStore,
   catalogTools?: () => string[],
+  feedback?: FeedbackStore,
 ): void {
   server.registerTool(
     'trace_record',
@@ -274,12 +276,14 @@ export function registerTraceTools(
         if (!usageLearning) {
           return fail('Usage learning is not available in this server instance.')
         }
-        return okJson(
-          usageLearning.report({
-            limit: args.limit,
-            catalogTools: catalogTools ? catalogTools() : undefined,
-          }),
-        )
+        const report = usageLearning.report({
+          limit: args.limit,
+          catalogTools: catalogTools ? catalogTools() : undefined,
+        })
+        return okJson({
+          ...report,
+          feedback: feedback ? await feedback.summary() : null,
+        })
       } catch (error) {
         return fail(describeError(error))
       }

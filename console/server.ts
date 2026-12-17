@@ -23,6 +23,8 @@ import {
   MCP_REGISTRY_NAME,
   MCP_SERVER_NAME,
   MCP_TRANSPORT,
+  AGENT_FEEDBACK_LINK,
+  agentFeedbackDiscovery,
   protectedResourceMetadataUrl,
   readProductVersion,
 } from './src/server/well-known.js'
@@ -38,6 +40,8 @@ import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomi
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
 import { redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
 import { auditCsv, buildAudit, parseAuditQuery } from './audit.js'
+import { parseFeedbackQuery } from './src/server/feedback-query.js'
+import { FEEDBACK_MAX_MESSAGE_CHARS, FEEDBACK_MAX_PER_HOUR, FEEDBACK_TYPES } from './agent-env-mcp-server/src/store/feedback.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
 import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib/list-order.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
@@ -645,16 +649,19 @@ export async function createMcpAioApp(
         const caller = await extractCaller(req)
         const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
         if (!caller) {
+          res.setHeader('Link', AGENT_FEEDBACK_LINK)
           res.status(401).json({ error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang) })
           return
         }
         if (!hasScope(caller, scope)) {
+          res.setHeader('Link', AGENT_FEEDBACK_LINK)
           res.status(403).json({ error: localizeServerText(`Brak wymaganego uprawnienia (${scope}) dla tego zasobu.`, lang) })
           return
         }
         ;(req as Request & { caller?: AuthenticatedCaller }).caller = caller
         next()
       } catch (error) {
+        res.setHeader('Link', AGENT_FEEDBACK_LINK)
         res.status(500).json({ error: describeError(error) })
       }
     }
@@ -1084,6 +1091,19 @@ export async function createMcpAioApp(
   app.get('/.well-known/mcp-registry-auth', (_req, res) =>
     sendWellKnown(res, 200, { serverName: MCP_REGISTRY_NAME, version: wellKnownVersion }),
   )
+  // R78: Agent Feedback Protocol discovery. Public on purpose: an agent reads
+  // it before it needs help, and the document carries no secrets or tool list.
+  app.get('/.well-known/agent-feedback', (req, res) =>
+    sendWellKnown(
+      res,
+      200,
+      agentFeedbackDiscovery(requestBaseUrl(req), {
+        types: FEEDBACK_TYPES,
+        maxMessageChars: FEEDBACK_MAX_MESSAGE_CHARS,
+        maxPerHour: FEEDBACK_MAX_PER_HOUR,
+      }),
+    ),
+  )
   app.get('/.well-known/*', (_req, res) => sendWellKnown(res, 404, { error: 'not_found' }))
 
   // --- Remote MCP Streamable HTTP Endpoint (/mcp) ---
@@ -1224,6 +1244,9 @@ export async function createMcpAioApp(
   })
 
   app.all('/mcp', async (req, res) => {
+    // R78: every /mcp response carries the feedback link, so a tool error that
+    // arrives inside SSE or JSON-RPC already has it before headers are sent.
+    res.setHeader('Link', AGENT_FEEDBACK_LINK)
     let cleanupLegacyInFlight = (): void => undefined
     try {
       const rawOrigin = req.headers.origin
@@ -4289,6 +4312,29 @@ export async function createMcpAioApp(
         return probeToolSearch(buildProbeCatalog(tools, toolGroupByName), parsed.data.query, lang)
       })
       sendRedactedJson(res, 200, { ok: true, ...result })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R78: local agent feedback entries from feedback.jsonl with type/tool/range
+  // filters, counters per type and per tool, and keyset cursor paging.
+  app.get('/api/feedback', requireScope('traces:read'), async (req, res) => {
+    try {
+      const parsed = parseFeedbackQuery(req.query as Record<string, unknown>)
+      if (!parsed.ok) {
+        sendRedactedJson(res, 400, { ok: false, error: parsed.error })
+        return
+      }
+      const page = await stores.feedback.query({ ...parsed.query, cursor: parsed.cursor })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        ...page,
+        range: { preset: parsed.query.range ?? 'all', ...page.range },
+        limit: parsed.query.limit ?? 50,
+        filters: { type: parsed.query.type ?? null, tool: parsed.query.tool ?? null },
+      })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
@@ -13001,6 +13047,7 @@ export async function createMcpAioApp(
   })
 
   app.all('/api/*', (req, res) => {
+    res.setHeader('Link', AGENT_FEEDBACK_LINK)
     res.status(404).json({ error: localizeServerText('Nieznany endpoint API.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
   })
 

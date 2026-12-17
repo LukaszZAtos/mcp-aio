@@ -56,6 +56,35 @@ per language, and all images keep `loading="lazy"`. Version stays 0.1.72.
 
 Added `control11`, a frozen 70-query measurement set written with an eighth authoring method: outcome-described everyday work and life requests without tool names, as short contextual commands, "how..." questions, single-action requests and multi-sentence requests in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 18 with realistic typos or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES). File `console/scripts/agent-ux-control11-queries.json`, SHA-256 `d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05` (sidecar `.sha256` and config `sha256`, verified before the run), role `measurement` (non-blocking), thresholds unchanged. First run without tuning: top-1 0.743 (52/70), top-3 0.814, MRR 0.777, no-tool 9/10 (5/6 consumer and 4/4 out-of-catalog), 18 misses; margins -0.107 / -0.106 / -0.073, status `POMIAR — poniżej progu`. Per language (top-1 / top-3 / MRR): EN 0.750 / 0.833 / 0.792 (12), PL 0.833 / 0.833 / 0.833 (12), DE 0.667 / 0.667 / 0.667 (12), ES 0.833 / 0.917 / 0.875 (12), FR 0.727 / 0.818 / 0.776 (11), UK 0.636 / 0.818 / 0.712 (11). No ranking change was made after the first run; all 18 misses stay as measured and are grouped for diagnosis only: time-of-day/time-zone questions (5), git presence/status vs diff/commit and uncommitted nouns (4), "add update X to shared tasks/docs" action-object conflict (4), explicit test-run request in failure/detect context (3), "how do I see failed tests" question in Ukrainian (1), weather no-tool false positive (1). Regressions unchanged from R68: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control10 1.000/1.000/1.000 with no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10; combined 683 queries 0.959 / 0.980 / 0.968, no-tool 84/85; hard and scale match R68 (hard base/x1 0.939/1.000/0.965, x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000 and benchmark unchanged); R68 probes 28/28. Reports updated: `docs/agent-ux.md` (method, 11-set table, combined 683, gate row, first-run classes), `docs/proof-agent-ux/control.{md,json,svg}`, `control11.{md,json}`, generated `docs/tool-search-quality.md`, `src/lib/tool-search-quality.ts`, `docs/tool-discovery.md`, and this changelog. Version stays 0.1.72.
 
+### Agent feedback: `submit_feedback` and `/.well-known/agent-feedback` (R78)
+
+R78 adds the Agent Feedback Protocol v0.1 binding so an agent can report
+missing capabilities, bugs, unclear documentation, unexpected responses,
+unhelpful errors, performance problems and other friction with one tool call.
+`submit_feedback` (new group `feedback`, 378 tools in 52 groups) takes a
+required `type` enum and `message` (1-4,000 characters) plus optional `tool`,
+`intent` and `runId`; it returns `{ id, status: "accepted", received_at, type,
+rateLimit }`. The tool sits in `gateway` (now five tools in `tools/list`:
+four meta-tools plus `submit_feedback`) and in `orchestrator`, `research`,
+`ops` and `full`; `minimal` hides it from `tools/list` and `coding` keeps its
+40-tool Cursor limit. Reports append atomically to
+`$AGENT_ENV_HOME/feedback.jsonl`, pass through the audit secret redaction,
+are trimmed oldest-first at 1 MiB (5,000 entries max), accept 20 reports per
+agent per hour with a readable `FEEDBACK_RATE_LIMITED` error and a wait hint,
+and write a trace event with type and id but not the message text. Damaged
+lines are skipped. `GET /.well-known/agent-feedback` returns the discovery
+document and `Link: </feedback>; rel="agent-feedback"` is sent on every `/mcp`
+response and on 4xx/5xx from the console API, auth and the error handler.
+`GET /api/feedback` (`traces:read`) serves `type`/`tool`/`range` filters,
+audit-style cursor paging and counters per type and per tool;
+`usage_learning_report` adds a `feedback` summary. Report content is data and
+never changes `tool_search` ranking or hints (`submit_feedback` is in
+`USAGE_META_TOOLS`). Gateway `tools/list` grows from 1,990 to 2,443 measured
+tokens (+453, only the new definition); minimal and coding schema tokens do
+not change. Control1-control10, hard and scale values stay the same. Proof:
+`docs/feedback.md` and the R78 section in `docs/agent-ux.md`; tests in
+`tests/feedback.test.ts`. Version stays 0.1.72.
+
 ### Product page learning section adds the failure-learning stage (R73)
 
 The `#learning` section now shows the R69 failure-learning stage under the
@@ -292,7 +321,7 @@ store changes nothing. On the `gateway` profile, up to 5 most-used tools are
 auto-pinned: a pinned strong match (score at least 70% of the best) moves to the
 front of `tool_search` results; `tools/list` stays at 4 meta-tools. The new
 read-only tool `usage_learning_report` (group `traces`, so `ops` and `full`;
-full catalogue 376 -> 377 tools) and `GET /api/usage-learning` report the most
+full catalogue 376 -> 378 tools) and `GET /api/usage-learning` report the most
 expensive tools by result tokens, zero-hit searches, never-used tools, recent
 query outcomes, learned weight and pinned list. Configuration:
 `AGENT_ENV_USAGE_LEARNING_FILE`, `AGENT_ENV_USAGE_LEARNING_TTL_MS`,
@@ -477,9 +506,9 @@ button; the `CatalogSearchPanel` chunk (11.8 kB gzip) is requested only after a
 click and carries the real snapshot from
 `console/docs/proof-agent-ux/tools-snapshot.json` and
 `console/agent-env-mcp-server/src/tools/env.ts`, generated into
-`src/catalog-data.ts` by `check:facts`: 376 tools in 51 groups, with each tool's
+`src/catalog-data.ts` by `check:facts`: 376 tools in 52 groups, with each tool's
 description, groups and available profiles. Search runs in the browser over
-name, description, group and profile; group chips filter all 51 groups; results
+name, description, group and profile; group chips filter all 52 groups; results
 show name, description, group and profile labels. An empty result names the
 missing query or group and computes the nearest group from the snapshot instead
 of showing absent tools. The interface is translated in EN, DE, ES, FR and UK;

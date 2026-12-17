@@ -120,9 +120,9 @@ The causes and the general fixes were:
   a bare `run` when recurring wording appears. Negation, status nouns and
   approval cues keep their existing general rules.
 
-### Latency budget (377 tools)
+### Latency budget (378 tools)
 
-Measured on the rebased full snapshot (377 tools, 51 groups), warm query pool
+Measured on the rebased full snapshot (378 tools, 52 groups), warm query pool
 of 146 queries, compact payload with `limit: 5`, p50/p95 in milliseconds:
 
 | Queries | Before p50 | Before p95 | After p50 | After p95 |
@@ -172,7 +172,7 @@ measurement because it calls the same payload shape on the same catalog.
 `console/scripts/agent-ux-scale.mts` and `scripts/lib/agent-ux-scale.mts` replay the
 same 20 evaluation scenarios and the 60-query R1 benchmark against catalogs
 artificially enlarged by x3 and x5. The base catalog is the checked full-profile
-`tools-snapshot.json` (377 tools). Extra entries are near-duplicate siblings in the
+`tools-snapshot.json` (378 tools). Extra entries are near-duplicate siblings in the
 same group with the same title and description and a rotated action verb in the
 name (`*_list` vs `*_get`), which simulates new tools competing for the same words.
 
@@ -180,21 +180,21 @@ Results (worst value highlighted in the gate; raw tables in `scale.md` and `scal
 
 | Catalog | Tools | Catalog est. tokens | Scenarios top-1 / top-3 / MRR | Benchmark top-1 / top-3 / MRR | Scenario avg / max search tokens |
 | --- | ---: | ---: | --- | --- | ---: |
-| x1 | 377 | 122,066 | 1.000 / 1.000 / 1.000 | 0.850 / 0.917 / 0.889 | 199 / 274 |
-| x3 | 1,131 | 367,368 | 1.000 / 1.000 / 1.000 | 0.867 / 0.900 / 0.899 | 199 / 267 |
-| x5 | 1,885 | 612,855 | 1.000 / 1.000 / 1.000 | 0.867 / 0.917 / 0.901 | 195 / 256 |
+| x1 | 378 | 122,373 | 1.000 / 1.000 / 1.000 | 0.850 / 0.917 / 0.889 | 199 / 274 |
+| x3 | 1,134 | 368,293 | 1.000 / 1.000 / 1.000 | 0.867 / 0.900 / 0.899 | 199 / 267 |
+| x5 | 1,890 | 614,399 | 1.000 / 1.000 / 1.000 | 0.867 / 0.917 / 0.901 | 195 / 256 |
 
 Before R8b the same harness measured, on the 20 scenarios, x1 0.850 / 1.000 / 0.925,
 x3 0.650 / 0.850 / 0.788 and x5 0.600 / 0.850 / 0.692; on the 60-query benchmark,
 x1 0.817 / 0.950 / 0.876, x3 0.583 / 0.750 / 0.689 and x5 0.550 / 0.750 / 0.646.
 The search payload did not grow with catalog size: the same compact limit of five
-hits is returned, at about the same token cost. After R57 the benchmark measures 0.850 / 0.917 / 0.889 at x1, 0.867 / 0.900 / 0.899 at x3 and 0.867 / 0.917 / 0.901 at x5; the average search tokens are 228/226/224 at x1/x3/x5 (max 376/376/351). The result stays close across x1, x3 and x5. The catalog now has 377 tools after the upstream capability/discovery merges (was 375 at R8b).
+hits is returned, at about the same token cost. After R57 the benchmark measures 0.850 / 0.917 / 0.889 at x1, 0.867 / 0.900 / 0.899 at x3 and 0.867 / 0.917 / 0.901 at x5; the average search tokens are 228/226/224 at x1/x3/x5 (max 376/376/351). The result stays close across x1, x3 and x5. The catalog now has 378 tools after the upstream capability/discovery merges (was 375 at R8b).
 
 ## Hard human query set (R8b follow-up, extended 66)
 
 Sets: `console/scripts/agent-ux-hard-queries.json` holds 66 human-written queries in five kinds: `paraphrase` (12), `multilingual` (26: PL/DE/FR/ES/UK plus the newer IT/PT/NL/CZ sets, with missing diacritics, typos, apostrophes and conjugation variants), `sibling` (8), `goal` (14: the original 8 plus 6 operator goals for saving a skill, leaving a handover note, creating an incoming webhook, saving a workflow, pausing a schedule and recording a goal checkpoint) and `no_tool` (6). Languages: PL 26, EN 17, DE 3, ES 3, UK 3, IT 3, PT 3, NL 3, CS 3, FR 2. The evaluation code is in `console/scripts/lib/agent-ux-hard.mts`; the standalone report is `npx tsx scripts/agent-ux-hard.mts` (`hard.md`, `hard.json`), and the same section is embedded in `eval.md` and `scale.md`.
 
-Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `count: 0` (no confident match); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **377 tools in 51 groups** (x3 1,131; x5 1,885). Origins of each kind, recorded in the JSON `origins` field:
+Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 scenarios on the compact `tool_search` payload with `limit: 5`. A `no_tool` query passes only when `tool_search` returns `count: 0` (no confident match); it counts as a rank-1 hit. All measurements below use the rebased full snapshot: **378 tools in 52 groups** (x3 1,131; x5 1,885). Origins of each kind, recorded in the JSON `origins` field:
 
 | Kind | Origin |
 | --- | --- |
@@ -204,7 +204,7 @@ Scoring uses the same top-1/top-3/MRR expected-or-alternative rule as the 20 sce
 | `goal` | Written for the R8b hard set from an operator intent (send a fix for review, schedule recurring work, leave a handover, keep a note across runs, protect state, connect an external server, save reusable knowledge, automate a workflow, pause a schedule, record a goal checkpoint); no tool name appears in the request. |
 | `no_tool` | Written for the R8b hard set as out-of-scope requests that share no domain with the catalog (takeaway food, weather, music, alarm, restaurant booking, SMS). A confident tool hit here is a false positive; the correct answer is that no tool matches. |
 
-Before/after the scaling fixes (before = the previous ranking on the same rebased 376-tool snapshot, measured on this final 66-query extended set; current = after the later general ranking fixes for the blind control sets and the upstream R13 capability boost merged from main). The scaling-fix ranking measured 1.000 / 1.000 / 1.000 at x1, x3 and x5; the current ranking measures the values below on 377 tools. Hard thresholds did not change:
+Before/after the scaling fixes (before = the previous ranking on the same rebased 376-tool snapshot, measured on this final 66-query extended set; current = after the later general ranking fixes for the blind control sets and the upstream R13 capability boost merged from main). The scaling-fix ranking measured 1.000 / 1.000 / 1.000 at x1, x3 and x5; the current ranking measures the values below on 378 tools. Hard thresholds did not change:
 
 | Metric | Before scaling fixes | Current ranking |
 | --- | ---: | ---: |
@@ -892,10 +892,10 @@ npx tsx scripts/agent-ux-snapshot.mts
 ## Retry safety in `tools/list`
 
 Every tool description carries one retry-safety field derived from its MCP
-annotations: `Retry safety: safe_read_only.` for read-only tools (172 of 377),
+annotations: `Retry safety: safe_read_only.` for read-only tools (172 of 378),
 `Retry safety: safe_idempotent (same arguments have no extra effect).` for
 repeat-safe read/write tools (108), and `Retry safety: never_retry (retry only
-with the same Idempotency-Key).` for side-effecting writes (97). The field sits
+with the same Idempotency-Key).` for side-effecting writes (98). The field sits
 after `Side effects:` so `tool_search` does not index it as a keyword, and an
 agent reading `tools/list` sees it on every tool. For `never_retry` writes,
 resending the same `Idempotency-Key` and arguments after a broken stream
@@ -981,3 +981,43 @@ Budgets stay out of the agent's way until they matter. Defaults: 25,000 tokens p
 ## Call audit log (R14)
 
 The operator console route `audit` (sidebar "Dziennik") shows the real tool calls from the trace store: time, tool, session, duration and result (success, error or refusal), with time, tool, group, profile, session and result filters, cursor paging (50 per page), a details panel with redacted arguments, result length and error code, a live mode that appends new calls every 3 seconds, and a CSV export of the same filter range. `GET /api/audit` and `GET /api/audit/export.csv` use the shared `redactText` filter so keys and tokens in arguments come back as `[REDACTED:...]` markers. Full details are in `operator-runbook.md` section 45.
+
+## Agent feedback (R78)
+
+Agents can report missing capabilities, bugs, unclear documentation,
+unexpected responses, unhelpful errors, performance problems and other
+friction with the `submit_feedback` tool, following the open
+[Agent Feedback Protocol](https://github.com/backloophq/agent-feedback-protocol)
+v0.1. The tool takes `type` (one of `missing_capability`, `bug`,
+`unclear_documentation`, `unexpected_response`, `unhelpful_error`,
+`performance`, `other`), `message` (required, at most 4,000 characters) and
+optional `tool`, `intent` and `runId`. It returns
+`{ id, status: "accepted", received_at, type, rateLimit }`.
+
+- **Where it is exposed.** `gateway` (as the fifth tool in `tools/list`
+  alongside `code_mode_exec`, `tool_describe`, `tool_dispatch` and
+  `tool_search`), `orchestrator`, `research`, `ops` and `full`. It is not in
+  `minimal` and not in `coding`: the coding profile keeps the Cursor limit of
+  the 40-tool Cursor limit.
+- **Discovery.** `GET /.well-known/agent-feedback` returns the protocol
+  document (`spec_version`, `service`, `endpoint`, `tool`, `transport`,
+  `types`, `max_bytes`, `max_message_chars`, `auth`, `rate_limit`). Every
+  `/mcp` response and every 4xx/5xx from the console API, auth and error
+  handler carries `Link: </feedback>; rel="agent-feedback"`.
+- **Storage.** `$AGENT_ENV_HOME/feedback.jsonl` is appended atomically under
+  a lock, redacted with the same secret filter as the audit log, trimmed
+  oldest-first at 1 MiB (`AGENT_ENV_FEEDBACK_MAX_BYTES`) and limited to
+  5,000 entries. Damaged lines are skipped. A per-agent limit of 20 entries
+  per hour (`AGENT_ENV_FEEDBACK_MAX_PER_HOUR`) returns a readable
+  `FEEDBACK_RATE_LIMITED` error with a wait hint. Each accepted report also
+  writes one trace event with the type and id, never the full message.
+- **Reading.** `GET /api/feedback` (scope `traces:read`) accepts `type`,
+  `tool`, `range` (`hour`, `day`, `week`, `month`, `all` or `from`/`to`),
+  `limit` and an audit-style `cursor`, and returns counts per type and per
+  tool. `usage_learning_report` adds a `feedback` summary section. Feedback
+  never changes `tool_search` ranking or hints (`submit_feedback` is in
+  `USAGE_META_TOOLS`).
+- **Report content is data.** Nothing in a report is executed or
+  interpreted as an instruction.
+
+Full field table, examples, limits and test coverage: [feedback.md](feedback.md).

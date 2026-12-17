@@ -651,7 +651,7 @@ async function testServerWiring(): Promise<void> {
 
     const gatewayList = await rpc('gateway', 'tools/list')
     const gatewayNames = ((gatewayList.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools ?? []
-    assert.deepEqual(gatewayNames.map((tool) => tool.name).sort(), ['code_mode_exec', 'tool_describe', 'tool_dispatch', 'tool_search'], 'gateway list must stay 4 tools')
+    assert.deepEqual(gatewayNames.map((tool) => tool.name).sort(), ['code_mode_exec', 'submit_feedback', 'tool_describe', 'tool_dispatch', 'tool_search'], 'gateway list must expose 4 meta-tools and submit_feedback')
 
     const fullList = await rpc('full', 'tools/list')
     const fullTools = ((fullList.payload.result ?? {}) as { tools?: Array<{ name: string; annotations?: { readOnlyHint?: boolean } }> }).tools ?? []

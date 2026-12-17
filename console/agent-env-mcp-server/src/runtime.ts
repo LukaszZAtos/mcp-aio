@@ -110,6 +110,7 @@ import { WorkflowStore } from './store/workflows.js'
 import { registerAgentControlTools } from './tools/agents.js'
 import { registerAppTools } from './tools/apps.js'
 import { registerAuditTools } from './tools/audit.js'
+import { registerFeedbackTools } from './tools/feedback.js'
 import { registerArtifactTools } from './tools/artifacts.js'
 import { registerAutomationTools } from './tools/automations.js'
 import { registerBridgeTools } from './tools/bridge.js'
@@ -165,6 +166,7 @@ import { registerDiscoveryTools } from './tools/discovery.js'
 import { registerSymbolTools } from './tools/symbols.js'
 import { registerPlanningNotebookTool } from './tools/notebook.js'
 import { PlanningNotebookStore } from './store/planning-notebook.js'
+import { FeedbackStore } from './store/feedback.js'
 
 /** Homes whose quarantine report already reached the log in this process. */
 const loggedQuarantineHomes = new Set<string>()
@@ -179,6 +181,8 @@ export interface UnifiedStores {
   usageLearning: UsageLearningStore
   /** R10: skill promotion registry fed from the trace. */
   skillGate: SkillGateService
+  /** R78: local agent feedback entries from submit_feedback. */
+  feedback: FeedbackStore
   tokens: TokenStore
   appStore: AppStore
   apps: AppsManager
@@ -865,6 +869,7 @@ export async function createUnifiedStores(
   const skills = new SkillStore(cfg.skillsDir)
   const handovers = new HandoverStore(cfg.handoversDir)
   const resume = new ResumeStore(join(cfg.home, 'resume.json'))
+  const feedback = new FeedbackStore(join(cfg.home, 'feedback.jsonl'))
   const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention, {
     maxEntries: cfg.traceCacheMaxEntries,
     maxBytes: cfg.traceCacheMaxBytes,
@@ -972,6 +977,7 @@ export async function createUnifiedStores(
     traces.init(),
     usageLearning.init(),
     skillGate.init(),
+    feedback.init(),
     tokens.init(),
     appStore.init(),
     agentControl.init(),
@@ -1045,6 +1051,7 @@ export async function createUnifiedStores(
     traces,
     usageLearning,
     skillGate,
+    feedback,
     tokens,
     appStore,
     apps,
@@ -2673,11 +2680,25 @@ export function buildMcpServerInstance(
     outcomes: outcomeStore,
     secrets: stores.secrets,
   })
-  registerTraceTools(server, stores.traces, context, stores.handovers, stores.config, stores.skillGate, stores.usageLearning, () =>
-    dispatchCatalogRegistry.map((entry) => entry.name),
+  registerTraceTools(
+    server,
+    stores.traces,
+    context,
+    stores.handovers,
+    stores.config,
+    stores.skillGate,
+    stores.usageLearning,
+    () => dispatchCatalogRegistry.map((entry) => entry.name),
+    stores.feedback,
   )
   // D5: one signed file that carries the trace, the consents, the results and
   // the costs out of this machine, plus the offline verifier for it.
+  registerFeedbackTools(server, {
+    feedback: stores.feedback,
+    traces: stores.traces,
+    secrets: stores.secrets,
+    context,
+  })
   registerAuditTools(server, {
     config: stores.config,
     traces: stores.traces,

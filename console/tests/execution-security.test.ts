@@ -304,7 +304,7 @@ async function testDigestEndpoints(app: StartedApp, token: string): Promise<void
   const discoverMeta = discoverResult.capabilities?.experimental?.[TOOLS_DIGEST_EXTENSION_ID]
   assert.ok(discoverMeta, 'server/discover must advertise the tools digest in capabilities.experimental')
   assert.match(String(discoverMeta?.toolsDigest ?? ''), /^[a-f0-9]{64}$/)
-  assert.equal(discoverMeta?.toolsCount, 4, 'gateway advertises four meta-tools')
+  assert.equal(discoverMeta?.toolsCount, 5, 'gateway advertises four meta-tools and submit_feedback')
 
   const init = await gateway(
     'initialize',

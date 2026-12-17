@@ -356,7 +356,7 @@ async function main(): Promise<void> {
         assert.equal(savings.dispatchReason, null)
         assert.equal(savings.gatewayMetaOverheadPerCall, 26, 'observed overhead: (90 + 180 - 140) / 5')
         assert.equal(savings.gatewayMetaOverheadTotal, 78, 'overhead per call times three full calls')
-        assert.equal(savings.gatewaySchemaTokensPerTask, 1990)
+        assert.equal(savings.gatewaySchemaTokensPerTask, 2443)
         assert.ok(savings.fullSchemaTokensPerTask > 20_000)
         assert.equal(savings.schemaTokensSource, 'measured')
         assert.equal(savings.schemaTokenizer, 'gpt-tokenizer')
