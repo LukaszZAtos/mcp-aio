@@ -1,6 +1,8 @@
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { readProductVersion, SERVER_CARD_NAME } from './lib/server-identity.js'
+
 function intEnv(name: string, fallback: number): number {
   const raw = process.env[name]?.trim()
   if (!raw) return fallback
@@ -240,8 +242,8 @@ const home = resolve(
 )
 
 export const config: Config = {
-  name: 'mcp-aio',
-  version: '0.6.0',
+  name: SERVER_CARD_NAME,
+  version: readProductVersion('0.1.72'),
   agentLabel: process.env.AGENT_ENV_LABEL?.trim() || 'agent',
   home,
   workspaceDir,

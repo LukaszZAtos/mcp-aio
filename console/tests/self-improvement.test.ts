@@ -6396,7 +6396,7 @@ async function runTests(): Promise<void> {
         assert.equal(discoverBody.result.resultType, 'complete')
         assert.ok(discoverBody.result.instructions && discoverBody.result.instructions.length > 0)
         const discoverInfo = discoverBody.result._meta?.['io.modelcontextprotocol/serverInfo']
-        assert.equal(discoverInfo?.name, 'mcp-aio')
+        assert.equal(discoverInfo?.name, 'io.github.LukaszZAtos/agent-env')
         assert.match(String(discoverInfo?.version), /^\d+\.\d+\.\d+$/)
 
         // 15f-ii. Modern tools/list carries `resultType` and `_meta.serverInfo`.
@@ -6540,7 +6540,7 @@ async function runTests(): Promise<void> {
           result: { protocolVersion?: string; serverInfo?: { name?: string }; capabilities?: { tools?: unknown } }
         }
         assert.equal(legacyInit.result.protocolVersion, '2025-06-18')
-        assert.equal(legacyInit.result.serverInfo?.name, 'mcp-aio')
+        assert.equal(legacyInit.result.serverInfo?.name, 'io.github.LukaszZAtos/agent-env')
         assert.ok(legacyInit.result.capabilities?.tools)
 
         // 15f-vi. Both eras see exactly the same tools and the same count.

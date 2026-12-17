@@ -17,8 +17,9 @@ import { z } from 'zod'
 
 import { isModernRequest } from '../irreversible/mrtr.js'
 import type { TaskJobRecord, TaskJobStore, TaskJobView } from '../store/task-jobs.js'
+import { TASKS_EXTENSION_ID } from './server-identity.js'
 
-export const TASKS_EXTENSION_ID = 'io.modelcontextprotocol/tasks'
+export { TASKS_EXTENSION_ID }
 export const TASK_POLL_INTERVAL_MS = 500
 const MINUTE = 60_000
 

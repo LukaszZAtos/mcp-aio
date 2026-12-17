@@ -395,7 +395,7 @@ async function main(): Promise<void> {
         const negotiated = await post(legacyInitialize(version))
         assert.equal(negotiated.status, 200, `initialize ${version} must answer 200`)
         assert.equal(negotiated.payload?.result?.protocolVersion, version, `initialize must echo ${version}`)
-        assert.equal(negotiated.payload?.result?.serverInfo?.name, 'mcp-aio')
+        assert.equal(negotiated.payload?.result?.serverInfo?.name, 'io.github.LukaszZAtos/agent-env')
       }
       const unknown = await post(legacyInitialize('1999-01-01'))
       assert.equal(unknown.status, 200, 'an unknown initialize version still negotiates')
@@ -423,7 +423,7 @@ async function main(): Promise<void> {
       assert.equal(modernOk.payload?.result?.resultType, 'complete', '2026-07-28 results carry resultType')
       assert.equal(
         modernOk.payload?.result?._meta?.['io.modelcontextprotocol/serverInfo']?.name,
-        'mcp-aio',
+        'io.github.LukaszZAtos/agent-env',
         '2026-07-28 results carry serverInfo in _meta',
       )
 
@@ -635,7 +635,7 @@ async function main(): Promise<void> {
       assert.equal(initialize.payload?.jsonrpc, '2.0')
       assert.equal(initialize.payload?.id, 1)
       assert.equal(initialize.payload?.result?.protocolVersion, LEGACY_WITH_HEADER)
-      assert.equal(initialize.payload?.result?.serverInfo?.name, 'mcp-aio')
+      assert.equal(initialize.payload?.result?.serverInfo?.name, 'io.github.LukaszZAtos/agent-env')
       assert.ok(initialize.payload?.result?.capabilities?.tools, 'initialize advertises tools capability')
 
       const initializedNote = await post(
@@ -674,7 +674,7 @@ async function main(): Promise<void> {
       const client = new Client({ name: 'transport-conformance-client', version: '1.0.0' })
       try {
         await client.connect(transport)
-        assert.equal(client.getServerVersion()?.name, 'mcp-aio', 'the SDK client sees the server identity')
+        assert.equal(client.getServerVersion()?.name, 'io.github.LukaszZAtos/agent-env', 'the SDK client sees the server identity')
         const listed = await client.listTools()
         assert.equal(listed.tools.length, 5, 'gateway profile lists four meta-tools and submit_feedback')
       } finally {

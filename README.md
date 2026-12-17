@@ -42,6 +42,11 @@ ten top-level links still fit at 1024 px.
 - The tool registry: `console/agent-env-mcp-server/src/tools/env.ts`. All 88 tools
   live there, in twenty-two groups, and the console catalogue adds the interface
   and keeps its own count of 378 tools in 52 groups over the same registry.
+- Server Card and AI Catalog: `GET /server-card` (`application/mcp-server-card+json`)
+  and `GET /.well-known/ai-catalog.json` (`application/ai-catalog+json`) let a host
+  or catalog discover the server before connecting, without tokens or the tool list.
+  Both come from the same identity as `server/discover` and `console/package.json`;
+  see [console/docs/server-card.md](console/docs/server-card.md).
 
 Tool discovery on the `gateway` profile: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, one-sentence description, when to use), `tool_describe` returns the full input schema and an example call for up to 5 names, and `tool_dispatch` runs the chosen tool. An agent can find and call any tool without loading the full catalogue. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md) for an example, the cost table and the evaluation.
 - The numbers the page quotes: `src/facts.ts`. `scripts/check-facts.mjs` compares

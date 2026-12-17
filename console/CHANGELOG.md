@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Server Card and AI Catalog discovery before connection (R82)
+
+Added `GET /server-card` with media type `application/mcp-server-card+json` and `GET /.well-known/ai-catalog.json` with `application/ai-catalog+json`, so a host or catalog can discover the server before connecting without learning the tool list. Both documents are built from the shared identity in `console/agent-env-mcp-server/src/lib/server-identity.ts`, which also feeds `server/discover` and `initialize`: name `io.github.LukaszZAtos/agent-env`, product version 0.1.72 from `src/facts.ts`/`console/package.json`, `resourceUrl` and remote URL `<base>/mcp`, transport `streamable-http`, protocol versions `["2026-07-28"]` matching `server/discover`, and `extensionsInfo` for the Tasks extension (`io.modelcontextprotocol/tasks`, equal to `discover.capabilities.extensions`). Responses are public, stable and cacheable with `Cache-Control: public, max-age=3600`, strong `ETag` and `If-None-Match` -> `304`, CORS headers per SEP-2127 and `Vary: Accept`; missing `Accept`, wildcards, the exact card/catalog media type and `application/json` succeed, while an incompatible `Accept` returns a clear `406` JSON error naming the accepted type. Card and catalog contain no tokens, secrets or tool names. `console/tests/server-card.test.ts` validates the card against the locally copied official Server Card schema (`console/tests/fixtures/server-card.schema.json`, no network), checks equality of name, version, resourceUrl, remotes and extensionsInfo with live `server/discover` and `console/package.json`, checks ETag/304, Accept and leak rules, and is part of `npm test`. Documentation is in `console/docs/server-card.md`, with a README mention. Version stays 0.1.72. No ranking thresholds or control sets changed.
+
 ### Console gallery refreshes usage-learning captures (R81)
 
 The six `?view=learning` tiles in the `#console` gallery now show the current

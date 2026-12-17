@@ -13,21 +13,35 @@ import { z } from 'zod'
 
 import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from './agent-env-mcp-server/src/ai/router.js'
 import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
-import { type Config } from './agent-env-mcp-server/src/config.js'
+import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
 import { runDueGoldenEvaluations } from './agent-env-mcp-server/src/eval/nightly.js'
 import { renderHostConfig } from './agent-env-mcp-server/src/hostconfig.js'
 import {
   MCP_AUTH,
   MCP_ENDPOINT,
+  MCP_PROTOCOL_ERAS,
   MCP_REGISTRY_NAME,
   MCP_SERVER_NAME,
   MCP_TRANSPORT,
   AGENT_FEEDBACK_LINK,
   agentFeedbackDiscovery,
+  SERVER_CARD_NAME,
   protectedResourceMetadataUrl,
   readProductVersion,
 } from './src/server/well-known.js'
+import {
+  AI_CATALOG_MEDIA_TYPE,
+  AI_CATALOG_PATH,
+  DISCOVERY_CACHE_CONTROL,
+  SERVER_CARD_MEDIA_TYPE,
+  SERVER_CARD_PATH,
+  acceptsMediaType,
+  buildAiCatalog,
+  buildServerCard,
+  etagFor,
+  ifNoneMatchMatches,
+} from './src/server/server-card.js'
 import { OAuthService, type OAuthResult, type OAuthSession } from './src/server/oauth.js'
 import {
   DEFAULT_LEGACY_MCP_LIMITS,
@@ -157,10 +171,7 @@ interface SseStreamTicket {
  * lists only the modern revision by design (2025-era revisions are negotiated
  * in `initialize`), so this table is also what `/api/mcp/profiles` reports.
  */
-export const MCP_PROTOCOL_ERAS = {
-  modern: '2026-07-28',
-  legacy: ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'],
-} as const
+export { MCP_PROTOCOL_ERAS }
 
 interface AuthenticatedCaller {
   role: 'admin' | 'agent'
@@ -303,7 +314,14 @@ export async function createMcpAioApp(
   },
 ) {
   startupDiag('app-enter')
-  const stores: UnifiedStores = await createUnifiedStores(customConfig, {
+  const baseConfig = customConfig ?? defaultConfig
+  // R82: the live server identity and the Server Card share one source.
+  const identityConfig: Config = {
+    ...baseConfig,
+    name: SERVER_CARD_NAME,
+    version: readProductVersion(baseConfig.version),
+  }
+  const stores: UnifiedStores = await createUnifiedStores(identityConfig, {
     allowLocalBridge: options?.allowLocalBridge,
     allowLocalInference: options?.allowLocalInference,
   })
@@ -971,6 +989,46 @@ export async function createMcpAioApp(
     res.setHeader('Cache-Control', 'public, max-age=300')
     res.status(status).json(body)
   }
+  // R82: SEP-2127 Server Card and AI Catalog. Public, advisory documents read
+  // before a client connects; they never include credentials or tool names.
+  // Both are stable functions of the base URL and the shared identity, so an
+  // ETag can validate them and a repeated GET returns identical bytes.
+  const setDiscoveryCors = (res: Response): void => {
+    res.setHeader('Access-Control-Allow-Origin', '*')
+    res.setHeader('Access-Control-Allow-Methods', 'GET')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match')
+    res.setHeader('Access-Control-Expose-Headers', 'ETag')
+  }
+  const sendDiscoveryDocument = (
+    req: Request,
+    res: Response,
+    options: { mediaType: string; body: unknown; acceptHint: string },
+  ): void => {
+    res.setHeader('Vary', 'Accept')
+    setDiscoveryCors(res)
+    if (!acceptsMediaType(req.get('accept'), options.mediaType)) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Accept', options.mediaType)
+      res.status(406).json({
+        error: 'not_acceptable',
+        message: `Accept must allow ${options.mediaType} (or */*, application/*, application/json).`,
+        accepted: [options.mediaType],
+        hint: options.acceptHint,
+      })
+      return
+    }
+    const serialized = JSON.stringify(options.body)
+    const etag = etagFor(serialized)
+    res.setHeader('Content-Type', `${options.mediaType}; charset=utf-8`)
+    res.setHeader('Cache-Control', DISCOVERY_CACHE_CONTROL)
+    res.setHeader('ETag', etag)
+    if (ifNoneMatchMatches(req.get('if-none-match'), etag)) {
+      res.status(304).end()
+      return
+    }
+    res.status(200).send(serialized)
+  }
   // Spec: Streamable HTTP servers MUST validate the Origin header and answer
   // 403 when a present Origin is not allowed. Missing Origin stays allowed so
   // non-browser clients keep working. Allowed browser origins come from the
@@ -1078,6 +1136,24 @@ export async function createMcpAioApp(
     } catch (error) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
+  })
+  app.get(SERVER_CARD_PATH, (req, res) =>
+    sendDiscoveryDocument(req, res, {
+      mediaType: SERVER_CARD_MEDIA_TYPE,
+      body: buildServerCard({ baseUrl: requestBaseUrl(req), version: wellKnownVersion }),
+      acceptHint: `Send Accept: ${SERVER_CARD_MEDIA_TYPE} to get the Server Card.`,
+    }),
+  )
+  app.get(AI_CATALOG_PATH, (req, res) =>
+    sendDiscoveryDocument(req, res, {
+      mediaType: AI_CATALOG_MEDIA_TYPE,
+      body: buildAiCatalog({ baseUrl: requestBaseUrl(req) }),
+      acceptHint: `Send Accept: ${AI_CATALOG_MEDIA_TYPE} to get the AI Catalog.`,
+    }),
+  )
+  app.options([SERVER_CARD_PATH, AI_CATALOG_PATH], (_req, res) => {
+    setDiscoveryCors(res)
+    res.status(204).end()
   })
   app.get('/.well-known/mcp-server', (_req, res) =>
     sendWellKnown(res, 200, {
