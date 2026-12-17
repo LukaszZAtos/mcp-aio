@@ -2,10 +2,10 @@ import { PLAYBOOK_TITLES_LINE } from './lib/playbooks.js'
 
 export const MANUAL_SUMMARY = [
   'You are connected to MCP-AIO, an all-in-one persistent agent environment.',
-  'Call env_overview or knowledge_context first to orient yourself across workspace files, memory notes, skills, tasks, RAG collections, workflows, and inference providers.',
-  'After a restart, read agentenv://resume.',
-  'Use fs_list / fs_grep before reading large files, prefer fs_edit for targeted edits, keep secrets in SecretStore ({{secret:name}}), and respect Policy Gate approvals for high-risk mutations.',
-  'On the gateway profile, call tool_search first (it accepts Polish or English), then tool_describe for schemas, then tool_dispatch with the exact name and arguments; use code_mode_exec for multi-step chains.',
+  'For setup read agentenv://playbooks/first-run (skill playbook-first-run).',
+  'Verify roots.workspace via env_overview before file access. On gateway use tool_search, tool_describe, then tool_dispatch with {"tool":"env_overview","args":{}}.',
+  'Use knowledge_context for relevant context. After a restart read agentenv://resume.',
+  'Use fs_list / fs_grep before fs_read, prefer fs_edit for targeted edits, keep secrets in SecretStore and respect Policy Gate approvals.',
   PLAYBOOK_TITLES_LINE,
 ].join(' ')
 
@@ -22,7 +22,7 @@ export const MANUAL = `# MCP-AIO Operator & Agent Manual
 ## Playbooks (start here for common tasks)
 The start instructions carry only the short title list. The full macro prompt is one resource read away, so the whole set never fills the context.
 
-1. **first-run - First run**: orient in a new environment, write a plan, save what matters.
+1. **first-run - Agent setup**: configure a client, verify the workspace and discover tools without writing data.
 2. **fix-test - Fix a failing test**: detect the runner, run, read failures, edit, rerun only the failures, confirm green.
 3. **research-rag - Research with RAG**: collections, index, search, verify citations, scan fetched text, save findings.
 4. **deploy - Deploy**: \`deploy_plan\`, clean tree, \`deploy_run\` with confirm and planId, \`deploy_status\`.

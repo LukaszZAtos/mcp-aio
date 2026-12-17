@@ -333,10 +333,16 @@ async function main(): Promise<void> {
     // Playbook entry is readable and matches its manifest too.
     const playbookEntry = skills.find((skill) => skill.frontmatter.name === 'playbook-first-run')!
     assert.ok(playbookEntry)
+    assert.equal(playbookEntry.uri, 'skill://mcp-aio/playbook-first-run/SKILL.md')
     const playbookResource = (playbookEntry.resources as Array<Record<string, any>>)[0]!
     const playbookRead = await rpc('full', 'resources/read', { uri: playbookResource.uri })
     const playbookText = playbookRead.result.contents?.[0]?.text as string
     assert.match(playbookText, /^---\nname: playbook-first-run\ndescription: /)
+    assert.ok(playbookText.includes('roots.workspace'))
+    assert.ok(playbookText.includes('/mcp?profile=gateway'))
+    const guide = await rpc('gateway', 'resources/read', { uri: 'agentenv://playbooks/first-run' })
+    assert.equal(guide.error, undefined)
+    assert.ok(playbookText.endsWith(guide.result.contents[0].text))
     assert.equal(`sha256:${createHash('sha256').update(playbookText, 'utf8').digest('hex')}`, playbookResource.digest)
 
     // 5. skills/get returns the same entry shape and a hint for an unknown URI.
