@@ -816,11 +816,11 @@ export const lazyFr: LazyCopy = {
     head: {
       eyebrow: 'Hôtes · Docker',
       title: 'Connecter en une minute',
-      sub: `Six hôtes, un seul point de terminaison distant et un seul en-tête bearer. Le profil passerelle expose ${fmt(MEASURED.manifest.gateway.tools)} outils et coûte ${fmt(MEASURED.manifest.gateway.tokens)} jetons\u00A0; Docker donne le même serveur dans un seul conteneur en lecture seule.`,
+      sub: `Sept hôtes, un seul point de terminaison distant et un seul en-tête bearer. Le profil passerelle expose ${fmt(MEASURED.manifest.gateway.tools)} outils et coûte ${fmt(MEASURED.manifest.gateway.tokens)} jetons\u00A0; Docker donne le même serveur dans un seul conteneur en lecture seule.`,
     },
     hosts: {
       title: 'Choisissez votre hôte',
-      introPrefix: 'Six configurations prêtes copiées depuis',
+      introPrefix: 'Sept configurations prêtes copiées depuis',
       introSuffix: '. Exportez AENV_TOKEN avec la portée mcp:call\u00A0; la variable reste dans l’environnement, jamais dans le fichier.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Point de terminaison',
@@ -852,6 +852,10 @@ export const lazyFr: LazyCopy = {
         'gemini-cli': {
           note: 'Utilise httpUrl pour Streamable HTTP et un alias sans tirets bas (mcp-aio, pas mcp_aio). Gemini CLI étend $AENV_TOKEN.',
           options: { config: 'Configuration · .gemini/settings.json' },
+        },
+        'hermes-agent': {
+          note: 'Utilise mcp_servers dans ~/.hermes/config.yaml avec le transport Streamable HTTP par défaut. Placez AENV_TOKEN dans ~/.hermes/.env ; Hermes développe ${AENV_TOKEN} et ${env:AENV_TOKEN}. La CLI demande l’authentification ; --auth header enregistre le jeton comme MCP_<NAME>_API_KEY.',
+          options: { config: 'Configuration · ~/.hermes/config.yaml', cli: 'CLI · hermes mcp add' },
         },
       },
     },
@@ -1068,7 +1072,7 @@ export const lazyFr: LazyCopy = {
       },
     },
     hostsTitle: 'Configurations d’hôte à copier',
-    hostsNote: 'Chaque bloc n’utilise qu’une variable d’environnement : aucun jeton n’est stocké dans le fichier. Exportez AENV_TOKEN dans le shell qui lance l’hôte ; le jeton s’affiche une fois.',
+    hostsNote: 'Chaque bloc n’utilise qu’une variable d’environnement : aucun jeton n’est stocké dans le fichier. Exportez AENV_TOKEN dans le shell qui lance l’hôte ; le jeton s’affiche une fois. Pour Hermes Agent, placez AENV_TOKEN dans ~/.hermes/.env.',
     copyAria: (host: string, file: string) => `Copier la configuration de ${host} (${file})`,
     blockAria: (host: string, file: string) => `Configuration de ${host} pour ${file}`,
     readmeLabel: 'Configurations d’hôte',

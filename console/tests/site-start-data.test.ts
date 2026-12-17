@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { APPROVAL_ENV, APPROVAL_FACTS, AUTHORIZATION_DENIALS } from '../../src/approvals-data.ts'
+import { HOSTS } from '../../src/connect-content.ts'
 import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
 import { START_ENDPOINT, START_HOSTS } from '../../src/start-data.ts'
 import { DPOP_ENV, TRANSPORT_ERRORS, TRANSPORT_FACTS } from '../../src/transport-data.ts'
@@ -58,6 +59,22 @@ const COPIED: Record<string, string> = {
   es: 'Copiado',
   fr: 'Copié',
   uk: 'Скопійовано',
+}
+const HERMES_NOTES: Record<string, string> = {
+  en: 'Uses mcp_servers in ~/.hermes/config.yaml with the default Streamable HTTP transport. Put AENV_TOKEN in ~/.hermes/.env; Hermes expands ${AENV_TOKEN} and ${env:AENV_TOKEN}. The CLI asks about auth; --auth header stores the token as MCP_<NAME>_API_KEY.',
+  pl: 'Używa mcp_servers w ~/.hermes/config.yaml z domyślnym transportem Streamable HTTP. Umieść AENV_TOKEN w ~/.hermes/.env; Hermes rozwija ${AENV_TOKEN} i ${env:AENV_TOKEN}. CLI pyta o uwierzytelnianie; --auth header zapisuje token jako MCP_<NAME>_API_KEY.',
+  de: 'Nutzt mcp_servers in ~/.hermes/config.yaml mit dem Standardtransport Streamable HTTP. Legen Sie AENV_TOKEN in ~/.hermes/.env ab; Hermes expandiert ${AENV_TOKEN} und ${env:AENV_TOKEN}. Die CLI fragt nach der Anmeldung; --auth header speichert das Token als MCP_<NAME>_API_KEY.',
+  es: 'Usa mcp_servers en ~/.hermes/config.yaml con el transporte Streamable HTTP predeterminado. Pon AENV_TOKEN en ~/.hermes/.env; Hermes expande ${AENV_TOKEN} y ${env:AENV_TOKEN}. La CLI pregunta por la autenticación; --auth header guarda el token como MCP_<NAME>_API_KEY.',
+  fr: 'Utilise mcp_servers dans ~/.hermes/config.yaml avec le transport Streamable HTTP par défaut. Placez AENV_TOKEN dans ~/.hermes/.env ; Hermes développe ${AENV_TOKEN} et ${env:AENV_TOKEN}. La CLI demande l’authentification ; --auth header enregistre le jeton comme MCP_<NAME>_API_KEY.',
+  uk: 'Використовує mcp_servers у ~/.hermes/config.yaml із типовим транспортом Streamable HTTP. Покладіть AENV_TOKEN у ~/.hermes/.env; Hermes розгортає ${AENV_TOKEN} і ${env:AENV_TOKEN}. CLI запитує автентифікацію; --auth header зберігає токен як MCP_<NAME>_API_KEY.',
+}
+const HERMES_OPTIONS: Record<string, [string, string]> = {
+  en: ['Config · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
+  pl: ['Konfiguracja · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
+  de: ['Konfiguration · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
+  es: ['Configuración · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
+  fr: ['Configuration · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
+  uk: ['Конфігурація · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
 }
 const OAUTH_TITLES: Record<string, string> = {
   en: 'OAuth 2.1 login: DCR and CIMD',
@@ -130,11 +147,11 @@ async function main(): Promise<void> {
   assert.equal(START_ENDPOINT, 'https://mcp.zielu.uk/mcp?profile=gateway')
   assert.deepEqual(
     START_HOSTS.map((host) => host.id),
-    ['claude-code', 'cursor-vscode', 'codex'],
+    ['claude-code', 'cursor-vscode', 'codex', 'hermes-agent'],
   )
   const blocks = START_HOSTS.flatMap((host) => host.blocks.map((block) => ({ host, block })))
-  assert.equal(blocks.length, 4, 'three host cards and four config blocks')
-  assert.deepEqual(blocks.map(({ block }) => block.file), ['.mcp.json', '.cursor/mcp.json', '.mcp.json', '~/.codex/config.toml'])
+  assert.equal(blocks.length, 6, 'four host cards and six config blocks')
+  assert.deepEqual(blocks.map(({ block }) => block.file), ['.mcp.json', '.cursor/mcp.json', '.mcp.json', '~/.codex/config.toml', '~/.hermes/config.yaml', 'hermes mcp add'])
 
   // Every block matches a fenced block in the documented host file.
   const docs: Record<string, string> = {
@@ -142,13 +159,14 @@ async function main(): Promise<void> {
     'cursor.md': await readFile(join(root, 'console', 'docs', 'hosts', 'cursor.md'), 'utf8'),
     'vscode.md': await readFile(join(root, 'console', 'docs', 'hosts', 'vscode.md'), 'utf8'),
     'codex.md': await readFile(join(root, 'console', 'docs', 'hosts', 'codex.md'), 'utf8'),
+    'hermes.md': await readFile(join(root, 'console', 'docs', 'hosts', 'hermes.md'), 'utf8'),
   }
   for (const { host, block } of blocks) {
     const doc = block.doc ? docs[block.doc] : undefined
     assert.ok(doc, `${host.id} ${block.id} has a host doc`)
     assert.ok(doc.includes('```') && doc.includes(block.code), `${host.id} ${block.id} matches console/docs/hosts/${block.doc}`)
     assert.ok(block.code.includes(START_ENDPOINT), `${block.id} uses the documented endpoint`)
-    assert.match(block.code, /AENV_TOKEN/, `${block.id} uses the environment variable placeholder`)
+    if (block.id !== 'hermes-cli') assert.match(block.code, /AENV_TOKEN/, `${block.id} uses the environment variable placeholder`)
     assert.ok(!/aenv_[A-Za-z0-9]{8,}/.test(block.code), `${block.id} has no token value`)
     assert.ok(!/Bearer\s+(?!\$\{)/.test(block.code), `${block.id} has no literal bearer token`)
     assert.ok(!/sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(block.code), `${block.id} has no secret`)
@@ -158,6 +176,57 @@ async function main(): Promise<void> {
   assert.ok(!blocks[1]!.block.code.includes('"type"'), 'Cursor has no type field')
   assert.ok(blocks[2]!.block.code.includes('"type": "http"'), 'VS Code declares http')
   assert.ok(blocks[3]!.block.code.includes('bearer_token_env_var = "AENV_TOKEN"'), 'Codex reads the env variable')
+
+  // R134: Hermes Agent uses mcp_servers in ~/.hermes/config.yaml and the CLI.
+  assert.equal(blocks[4]!.host.id, 'hermes-agent')
+  assert.equal(blocks[4]!.block.id, 'hermes-config')
+  assert.equal(blocks[4]!.block.code, [
+    'mcp_servers:',
+    '  mcp-aio:',
+    '    url: "https://mcp.zielu.uk/mcp?profile=gateway"',
+    '    headers:',
+    '      Authorization: "Bearer ${AENV_TOKEN}"',
+  ].join('\n'), 'Hermes YAML matches the remote HTTP example')
+  assert.equal(blocks[5]!.host.id, 'hermes-agent')
+  assert.equal(blocks[5]!.block.id, 'hermes-cli')
+  assert.equal(blocks[5]!.block.code, [
+    'hermes mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway',
+    'hermes mcp test mcp-aio',
+    'hermes mcp list',
+    'hermes mcp configure mcp-aio',
+  ].join('\n'), 'Hermes CLI add/test/list/configure steps')
+  const hermesHost = HOSTS.find((host) => host.id === 'hermes-agent')
+  assert.ok(hermesHost, 'connect host list includes Hermes Agent')
+  assert.equal(hermesHost!.label, 'Hermes Agent')
+  assert.equal(hermesHost!.doc, 'hermes.md')
+  assert.deepEqual(hermesHost!.options.map((option) => option.id), ['config', 'cli'])
+  assert.equal(hermesHost!.options[0]!.code, blocks[4]!.block.code, 'connect YAML equals the start block')
+  assert.equal(hermesHost!.options[1]!.code, blocks[5]!.block.code, 'connect CLI equals the start block')
+  assert.ok(hermesHost!.options[0]!.code.includes('Authorization: "Bearer ${AENV_TOKEN}"'), 'Hermes YAML uses the env placeholder')
+  assert.ok(!hermesHost!.options[0]!.code.includes('aenv_'), 'Hermes YAML has no raw token')
+  assert.equal(blocks[4]!.block.code.includes('https://mcp.zielu.uk/mcp?profile=gateway'), true, 'Hermes URL is exact')
+  const hermesDoc = docs['hermes.md']!
+  for (const marker of [
+    'https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp',
+    'https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference',
+    'https://hermes-agent.nousresearch.com/docs/reference/cli-commands',
+    'https://hermes-agent.nousresearch.com/docs/user-guide/configuration',
+    'AENV_TOKEN',
+    '~/.hermes/.env',
+    '${env:AENV_TOKEN}',
+    'transport: sse',
+    '--auth header',
+    '--auth oauth',
+    'hermes mcp login',
+    'hermes mcp remove mcp-aio',
+    'tools.include',
+    'tools.exclude',
+    'enabled',
+    'timeout',
+    'connect_timeout',
+  ]) {
+    assert.ok(hermesDoc.includes(marker), `hermes.md mentions ${marker}`)
+  }
 
   // OAuth 2.1 / CIMD facts come from the repository docs and server source.
   const oauthDocs = {
@@ -619,6 +688,19 @@ async function main(): Promise<void> {
     const copy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
     assert.ok(copy.includes('start: {'), `${lang} lazy copy has the start block`)
     assert.ok(copy.includes(`eyebrow: '${EYEBROWS[lang]}'`), `${lang} has a localized eyebrow`)
+    const hermesStart = copy.indexOf("'hermes-agent': {")
+    assert.ok(hermesStart >= 0, `${lang} connect copy has the hermes-agent item`)
+    const hermesEnd = copy.indexOf('\n        },', hermesStart)
+    const hermesBlock = copy.slice(hermesStart, hermesEnd + 10)
+    assert.ok(hermesBlock.includes(HERMES_NOTES[lang]!), `${lang} has the localized Hermes note`)
+    assert.ok(hermesBlock.includes(HERMES_OPTIONS[lang]![0]), `${lang} has the localized Hermes YAML label`)
+    assert.ok(hermesBlock.includes(HERMES_OPTIONS[lang]![1]), `${lang} has the localized Hermes CLI label`)
+    assert.ok(copy.includes('~/.hermes/.env'), `${lang} hostsNote mentions ~/.hermes/.env`)
+    if (lang === 'pl') {
+      assert.match(hermesBlock, /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/, 'pl Hermes copy has Polish text')
+    } else {
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(hermesBlock), `${lang} Hermes copy has no Polish diacritics`)
+    }
     for (const marker of [
       'stepsTitle:',
       'steps: [',
@@ -773,9 +855,28 @@ async function main(): Promise<void> {
       assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(oauthText), `${lang}: OAuth card has no Polish text`)
       assert.ok(!oauthText.includes(OAUTH_TITLES.pl), `${lang}: OAuth card has no Polish title`)
     }
-    assert.equal(container.querySelectorAll('[data-start-host]').length, 3, `${lang}: three host cards`)
+    assert.equal(container.querySelectorAll('[data-start-host]').length, 4, `${lang}: four host cards`)
+    const hermesCard = container.querySelector('[data-start-host="hermes-agent"]') as HTMLElement | null
+    assert.ok(hermesCard, `${lang}: Hermes Agent card renders`)
+    const hermesText = hermesCard.textContent ?? ''
+    for (const marker of [
+      'Hermes Agent',
+      '~/.hermes/config.yaml',
+      'mcp_servers:',
+      'mcp-aio:',
+      'https://mcp.zielu.uk/mcp?profile=gateway',
+      'Authorization: "Bearer ${AENV_TOKEN}"',
+      'hermes mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway',
+      'hermes mcp test mcp-aio',
+    ]) {
+      assert.ok(hermesText.includes(marker), `${lang}: Hermes card shows ${marker}`)
+    }
+    assert.ok(!/aenv_[A-Za-z0-9]{8,}/.test(hermesText), `${lang}: Hermes card has no raw token`)
+    if (lang !== 'pl') {
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(hermesText), `${lang}: Hermes card has no Polish diacritics`)
+    }
     const pres = Array.from(container.querySelectorAll('[data-start-block] pre')) as HTMLPreElement[]
-    assert.equal(pres.length, 4, `${lang}: four config blocks`)
+    assert.equal(pres.length, 6, `${lang}: six config blocks`)
     for (const [index, pre] of pres.entries()) {
       const expected = blocks[index]!.block
       assert.equal(pre.textContent, expected.code, `${lang}: ${expected.id} renders exact code`)
@@ -785,7 +886,7 @@ async function main(): Promise<void> {
       assert.ok(pre.className.includes('overflow-x-auto'), `${lang}: ${expected.id} scrolls horizontally inside`)
     }
     const buttons = Array.from(container.querySelectorAll('[data-start-block] button')) as HTMLButtonElement[]
-    assert.equal(buttons.length, 4, `${lang}: one copy button per block`)
+    assert.equal(buttons.length, 6, `${lang}: one copy button per block`)
     for (const [index, button] of buttons.entries()) {
       assert.equal(button.tagName, 'BUTTON', `${lang}: copy control ${index} is a button`)
       assert.equal(button.getAttribute('type'), 'button')
@@ -990,7 +1091,7 @@ async function main(): Promise<void> {
     rootEl.unmount()
     container.remove()
   }
-  console.log('site start data tests passed: 3 host cards, 4 blocks match docs, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
+  console.log('site start data tests passed: 4 host cards, 6 blocks match docs, Hermes Agent YAML + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
 }
 
 main().catch((error) => {

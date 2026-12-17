@@ -822,11 +822,11 @@ export const lazyUk: LazyCopy = {
     head: {
       eyebrow: 'Хости · Docker',
       title: 'Підключення за хвилину',
-      sub: `Шість хостів, одна віддалена кінцева точка й один заголовок bearer. Профіль шлюзу відкриває ${fmt(MEASURED.manifest.gateway.tools)} інструменти й коштує ${fmt(MEASURED.manifest.gateway.tokens)} токенів; Docker дає той самий сервер в одному контейнері лише для читання.`,
+      sub: `Сім хостів, одна віддалена кінцева точка й один заголовок bearer. Профіль шлюзу відкриває ${fmt(MEASURED.manifest.gateway.tools)} інструменти й коштує ${fmt(MEASURED.manifest.gateway.tokens)} токенів; Docker дає той самий сервер в одному контейнері лише для читання.`,
     },
     hosts: {
       title: 'Виберіть свій хост',
-      introPrefix: 'Шість готових конфігурацій скопійовано з',
+      introPrefix: 'Сім готових конфігурацій скопійовано з',
       introSuffix: '. Експортуйте AENV_TOKEN з областю mcp:call; змінна залишається в середовищі, ніколи у файлі.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Кінцева точка',
@@ -858,6 +858,10 @@ export const lazyUk: LazyCopy = {
         'gemini-cli': {
           note: 'Використовує httpUrl для Streamable HTTP і псевдонім без підкреслень (mcp-aio, а не mcp_aio). Gemini CLI розгортає $AENV_TOKEN.',
           options: { config: 'Конфігурація · .gemini/settings.json' },
+        },
+        'hermes-agent': {
+          note: 'Використовує mcp_servers у ~/.hermes/config.yaml із типовим транспортом Streamable HTTP. Покладіть AENV_TOKEN у ~/.hermes/.env; Hermes розгортає ${AENV_TOKEN} і ${env:AENV_TOKEN}. CLI запитує автентифікацію; --auth header зберігає токен як MCP_<NAME>_API_KEY.',
+          options: { config: 'Конфігурація · ~/.hermes/config.yaml', cli: 'CLI · hermes mcp add' },
         },
       },
     },
@@ -1074,7 +1078,7 @@ export const lazyUk: LazyCopy = {
       },
     },
     hostsTitle: 'Конфігурації хостів для копіювання',
-    hostsNote: 'Кожен блок використовує лише змінну середовища: токен не зберігається у файлі. Експортуйте AENV_TOKEN у оболонці, яка запускає хост; токен показується один раз.',
+    hostsNote: 'Кожен блок використовує лише змінну середовища: токен не зберігається у файлі. Експортуйте AENV_TOKEN у оболонці, яка запускає хост; токен показується один раз. Для Hermes Agent покладіть AENV_TOKEN у ~/.hermes/.env.',
     copyAria: (host: string, file: string) => `Скопіювати конфігурацію ${host} (${file})`,
     blockAria: (host: string, file: string) => `Конфігурація ${host} для ${file}`,
     readmeLabel: 'Конфігурації хостів',

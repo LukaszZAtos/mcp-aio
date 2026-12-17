@@ -22,7 +22,7 @@ header).
 | Windsurf | [windsurf.md](windsurf.md) | `mcp_config.json` (`mcpServers`) | Uses `serverUrl` and `headers`; `${env:AENV_TOKEN}` interpolation. | — |
 | VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; input variable or `${AENV_TOKEN}`. | `config vscode` |
 | Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; `url` is SSE. Use alias `mcp-aio` (no underscore). | `config gemini-cli` |
-| Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry with `url` and `headers: Authorization: Bearer ${AENV_TOKEN}`. | `config hermes` |
+| Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry with `url` and `headers: Authorization: Bearer ${AENV_TOKEN}`; `AENV_TOKEN` lives in `~/.hermes/.env`. CLI: `hermes mcp add`. [Official MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) · [config reference](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference) · [CLI](https://hermes-agent.nousresearch.com/docs/reference/cli-commands) · [configuration/.env](https://hermes-agent.nousresearch.com/docs/user-guide/configuration). | `config hermes` |
 
 ### Local stdio config generator
 

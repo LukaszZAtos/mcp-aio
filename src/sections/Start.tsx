@@ -110,7 +110,7 @@ export function Start() {
         <div className="col-span-12 mt-10 border-t border-line pt-8" data-start-hosts>
           <h3 className="t-body font-semibold text-fg">{s.hostsTitle}</h3>
           <p className="mt-1.5 max-w-[80ch] t-body-sm leading-[1.45] text-muted">{s.hostsNote}</p>
-          <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-3">
+          <div className="mt-5 grid min-w-0 gap-4 md:grid-cols-2">
             {START_HOSTS.map((host) => (
               <article key={host.id} className="min-w-0 rounded-card border border-line-strong bg-panel p-4" data-start-host={host.id}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

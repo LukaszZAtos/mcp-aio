@@ -12,7 +12,7 @@ export type StartBlock = {
 }
 
 export type StartHost = {
-  id: 'claude-code' | 'cursor-vscode' | 'codex'
+  id: 'claude-code' | 'cursor-vscode' | 'codex' | 'hermes-agent'
   label: string
   blocks: StartBlock[]
 }
@@ -97,6 +97,35 @@ export const START_HOSTS: StartHost[] = [
           '[mcp_servers.mcp-aio]',
           `url = "${START_ENDPOINT}"`,
           'bearer_token_env_var = "AENV_TOKEN"',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'hermes-agent',
+    label: 'Hermes Agent',
+    blocks: [
+      {
+        id: 'hermes-config',
+        file: '~/.hermes/config.yaml',
+        doc: 'hermes.md',
+        code: [
+          'mcp_servers:',
+          '  mcp-aio:',
+          `    url: "${START_ENDPOINT}"`,
+          '    headers:',
+          '      Authorization: "Bearer ${AENV_TOKEN}"',
+        ].join('\n'),
+      },
+      {
+        id: 'hermes-cli',
+        file: 'hermes mcp add',
+        doc: 'hermes.md',
+        code: [
+          `hermes mcp add mcp-aio --url ${START_ENDPOINT}`,
+          'hermes mcp test mcp-aio',
+          'hermes mcp list',
+          'hermes mcp configure mcp-aio',
         ].join('\n'),
       },
     ],

@@ -5,6 +5,39 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Hermes Agent host instructions and start card (R134)
+
+Added Hermes Agent (Nous Research) as the seventh host in `#connect` and the
+fourth card in `#start`. `src/connect-hosts-d.ts` holds the `hermes-agent` host
+with two copyable options: `config` (the `mcp_servers` entry for
+`~/.hermes/config.yaml`) and `cli` (`hermes mcp add`, `test`, `list`,
+`configure`). `src/start-data.ts` exports the same two blocks in the Hermes
+Agent card; `src/sections/Start.tsx` lays out the four cards in a two-column
+grid from `md` so `#start` still fits 1024 px.
+
+The YAML is the exact remote HTTP example from the Hermes Agent docs:
+`mcp_servers.mcp-aio` with `url: "https://mcp.zielu.uk/mcp?profile=gateway"`
+and `headers.Authorization: "Bearer ${AENV_TOKEN}"`. The token itself stays in
+`~/.hermes/.env`; Hermes expands `${AENV_TOKEN}` and `${env:AENV_TOKEN}` from
+the active profile's `.env`. `console/docs/hosts/hermes.md` was rewritten with
+links to the official MCP, config reference, CLI and configuration docs and
+covers the default Streamable HTTP transport (`transport: sse` only for legacy
+SSE), CLI auth (`--auth header` stores `MCP_<NAME>_API_KEY` in `.env`,
+`--auth oauth` plus `hermes mcp login`), `remove`, and the `enabled`, `timeout`,
+`connect_timeout`, `tools.include` and `tools.exclude` keys. The hosts README
+row links the same official docs.
+
+All visible Hermes Agent copy is in the six i18n catalogs (EN, PL, DE, ES, FR,
+UK), with the host count updated from six to seven and `hostsNote` mentioning
+`~/.hermes/.env`; the product name is not translated and non-PL catalogs have
+no Polish diacritics. `console/tests/site-start-data.test.ts` now checks the
+seventh connect host and its two options, the fourth start card and six blocks,
+the exact URL and YAML `${AENV_TOKEN}` placeholder with no raw token, both YAML
+and CLI steps, official doc links, and localized Hermes copy in all six
+languages. Version stays 0.1.72, 378 tools and 52 groups are unchanged, no
+budget or gate threshold was raised, and there was no publish, tag or force
+push. Browser proof is recorded in `console/docs/proof/hermes-agent.md`.
+
 ### Localized hero console captures in six languages (R133)
 
 The hero screenshot under the heading now comes from a capture in the active

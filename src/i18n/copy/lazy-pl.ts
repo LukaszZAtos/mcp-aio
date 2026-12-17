@@ -822,11 +822,11 @@ export const lazyPl: LazyCopy = {
     head: {
       eyebrow: 'Hosty · Docker',
       title: 'Połącz w minutę',
-      sub: `Sześć hostów, jeden zdalny punkt końcowy i jeden nagłówek bearer. Profil gateway udostępnia ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })} i kosztuje ${fmt(MEASURED.manifest.gateway.tokens)} tokenów; Docker daje ten sam serwer jako jeden kontener tylko do odczytu.`,
+      sub: `Siedem hostów, jeden zdalny punkt końcowy i jeden nagłówek bearer. Profil gateway udostępnia ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })} i kosztuje ${fmt(MEASURED.manifest.gateway.tokens)} tokenów; Docker daje ten sam serwer jako jeden kontener tylko do odczytu.`,
     },
     hosts: {
       title: 'Wybierz swój host',
-      introPrefix: 'Sześć gotowych konfiguracji skopiowanych z',
+      introPrefix: 'Siedem gotowych konfiguracji skopiowanych z',
       introSuffix: '. Wyeksportuj AENV_TOKEN z zakresem mcp:call; zmienna zostaje w środowisku, nigdy w pliku.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Punkt końcowy',
@@ -858,6 +858,10 @@ export const lazyPl: LazyCopy = {
         'gemini-cli': {
           note: 'Używa httpUrl dla Streamable HTTP i aliasu bez podkreśleń (mcp-aio, a nie mcp_aio). Gemini CLI rozwija $AENV_TOKEN.',
           options: { config: 'Konfiguracja · .gemini/settings.json' },
+        },
+        'hermes-agent': {
+          note: 'Używa mcp_servers w ~/.hermes/config.yaml z domyślnym transportem Streamable HTTP. Umieść AENV_TOKEN w ~/.hermes/.env; Hermes rozwija ${AENV_TOKEN} i ${env:AENV_TOKEN}. CLI pyta o uwierzytelnianie; --auth header zapisuje token jako MCP_<NAME>_API_KEY.',
+          options: { config: 'Konfiguracja · ~/.hermes/config.yaml', cli: 'CLI · hermes mcp add' },
         },
       },
     },
@@ -1074,7 +1078,7 @@ export const lazyPl: LazyCopy = {
       },
     },
     hostsTitle: 'Konfiguracje hostów do skopiowania',
-    hostsNote: 'Każdy blok używa tylko zmiennej środowiskowej: token nie jest zapisany w pliku. Wyeksportuj AENV_TOKEN w powłoce, która uruchamia hosta; token pokazuje się raz.',
+    hostsNote: 'Każdy blok używa tylko zmiennej środowiskowej: token nie jest zapisany w pliku. Wyeksportuj AENV_TOKEN w powłoce, która uruchamia hosta; token pokazuje się raz. Dla Hermes Agent umieść AENV_TOKEN w ~/.hermes/.env.',
     copyAria: (host: string, file: string) => `Skopiuj konfigurację ${host} (${file})`,
     blockAria: (host: string, file: string) => `Konfiguracja ${host} dla ${file}`,
     readmeLabel: 'Konfiguracje hostów',

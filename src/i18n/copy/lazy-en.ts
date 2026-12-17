@@ -839,11 +839,11 @@ export const lazyEn = {
     head: {
       eyebrow: 'Hosts · Docker',
       title: 'Connect in a minute',
-      sub: 'Six hosts, one remote endpoint and one bearer header. The gateway profile exposes 3 tools and costs 1,153 tokens; Docker gives the same server as one read-only container.',
+      sub: 'Seven hosts, one remote endpoint and one bearer header. The gateway profile exposes 3 tools and costs 1,153 tokens; Docker gives the same server as one read-only container.',
     },
     hosts: {
       title: 'Pick your host',
-      introPrefix: 'Six ready configs copied from',
+      introPrefix: 'Seven ready configs copied from',
       introSuffix: '. Export AENV_TOKEN with the mcp:call scope; the variable stays in the environment, never in the file.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Endpoint',
@@ -875,6 +875,10 @@ export const lazyEn = {
         'gemini-cli': {
           note: 'Uses httpUrl for Streamable HTTP and an alias without underscores (mcp-aio, not mcp_aio). Gemini CLI expands $AENV_TOKEN.',
           options: { config: 'Config · .gemini/settings.json' },
+        },
+        'hermes-agent': {
+          note: 'Uses mcp_servers in ~/.hermes/config.yaml with the default Streamable HTTP transport. Put AENV_TOKEN in ~/.hermes/.env; Hermes expands ${AENV_TOKEN} and ${env:AENV_TOKEN}. The CLI asks about auth; --auth header stores the token as MCP_<NAME>_API_KEY.',
+          options: { config: 'Config · ~/.hermes/config.yaml', cli: 'CLI · hermes mcp add' },
         },
       },
     },
@@ -1091,7 +1095,7 @@ export const lazyEn = {
       },
     },
     hostsTitle: 'Host configs to copy',
-    hostsNote: 'Every block uses an environment variable only: no token is stored in the file. Export AENV_TOKEN in the shell that starts the host; the token is shown once.',
+    hostsNote: 'Every block uses an environment variable only: no token is stored in the file. Export AENV_TOKEN in the shell that starts the host; the token is shown once. For Hermes Agent, put AENV_TOKEN in ~/.hermes/.env.',
     copyAria: (host: string, file: string) => `Copy config for ${host} (${file})`,
     blockAria: (host: string, file: string) => `${host} configuration for ${file}`,
     readmeLabel: 'Host configurations',
