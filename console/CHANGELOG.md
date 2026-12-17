@@ -11,8 +11,8 @@ Notable changes to the operator console in `console/`. The format follows
 per-session/window search-cost counters (`searchWindows`, keyed by
 `sha256(sessionId).slice(0, 16)`, no raw query text): `searchCalls`,
 `describeCalls`, `dispatchCalls`, `dispatchSuccesses`, `searchTokens` and
-estimated `schemaSavedTokens` from the existing profile metric
-(`resolveMcpProfileSelection`, `coding` minus `gateway`). The map has a 64-window
+estimated `schemaSavedTokens` from the existing measured profile snapshot
+(`MEASURED_SCHEMA_TOKENS`, `coding` minus `gateway`). The map has a 64-window
 cap, the same 30-day TTL and 256 KB byte cap as the rest of the store. After a
 successful `tool_search`, when a window has at least 3 searches without a
 successful `tool_dispatch` or `searchTokens > schemaSavedTokens`, the result gets

@@ -202,7 +202,8 @@ stored. Each window keeps only numbers:
 - `searchCalls`, `describeCalls`, `dispatchCalls` and `dispatchSuccesses`,
 - `searchTokens` (result tokens of `tool_search` calls),
 - `schemaSavedTokens` (estimated schema tokens saved by the gateway profile over
-the fixed `coding` profile, from `resolveMcpProfileSelection`),
+the fixed `coding` profile, from the measured profile snapshot
+`MEASURED_SCHEMA_TOKENS.coding - MEASURED_SCHEMA_TOKENS.gateway`),
 - `hintShown` and `lastSeen`.
 
 No query text, no tool-name rule and no result content is stored in

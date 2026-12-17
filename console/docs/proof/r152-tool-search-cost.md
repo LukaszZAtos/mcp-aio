@@ -19,9 +19,9 @@ zmian w `eval:agent-ux`.
   - Pola okna: `searchCalls`, `describeCalls`, `dispatchCalls`,
     `dispatchSuccesses`, `searchTokens`, `schemaSavedTokens`, `hintShown`,
     `lastSeen`.
-  - `schemaSavedTokens` liczone z istniejącej metryki profili:
-    `resolveMcpProfileSelection({ profile: 'coding' })` minus
-    `resolveMcpProfileSelection({ profile: 'gateway' })`.
+  - `schemaSavedTokens` liczone z istniejącej metryki profili/snapshotu:
+    `MEASURED_SCHEMA_TOKENS.coding.tokens` minus
+    `MEASURED_SCHEMA_TOKENS.gateway.tokens` (20666 - 2443 = 18223).
   - Limit 64 okien, ten sam TTL (30 dni) i cap 256 KB co reszta store.
   - `searchOverheadHint()` zwraca krótki tekst, gdy w oknie jest co najmniej
     `searchHintMinCalls` (domyślnie 3) wyszukiwań bez udanego `tool_dispatch`

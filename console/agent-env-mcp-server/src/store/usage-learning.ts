@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
-import { resolveMcpProfileSelection } from '../tools/env.js'
+import { MEASURED_SCHEMA_TOKENS } from '../lib/schema-tokens.generated.js'
 
 // submit_feedback is bookkeeping, not a task step; it must not steer ranking or hints.
 export const USAGE_META_TOOLS = new Set(['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback'])
@@ -414,15 +414,9 @@ function newToolStats(tool: string): ToolUsageEntry {
 }
 
 function schemaSavedTokensForFixedProfile(): number {
-  try {
-    const fixed = resolveMcpProfileSelection({ profile: 'coding' })
-    const gateway = resolveMcpProfileSelection({ profile: 'gateway' })
-    const fixedTokens = fixed.measuredSchemaTokensPerTurn ?? fixed.estimatedSchemaTokensPerTurn
-    const gatewayTokens = gateway.measuredSchemaTokensPerTurn ?? gateway.estimatedSchemaTokensPerTurn
-    return Math.max(0, Math.round(fixedTokens - gatewayTokens))
-  } catch {
-    return 0
-  }
+  const fixedTokens = MEASURED_SCHEMA_TOKENS.coding?.tokens ?? 0
+  const gatewayTokens = MEASURED_SCHEMA_TOKENS.gateway?.tokens ?? 0
+  return Math.max(0, Math.round(fixedTokens - gatewayTokens))
 }
 
 function searchWindowKey(sessionId?: string | null): string {
