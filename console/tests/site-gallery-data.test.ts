@@ -927,7 +927,12 @@ async function main(): Promise<void> {
     }
   }
 
-  const worker = (await import('../../src/worker/index.ts')).default
+  // Import the root Worker through a runtime path so the console tsconfig does
+  // not pull in root-only dependencies such as hono during `npm run lint`.
+  const workerImportPath = '../../src/worker/index.ts'
+  const worker = (await import(workerImportPath)).default as {
+    fetch: (request: Request, env: never) => Promise<Response>
+  }
   const workerEnv = {
     ASSETS: {
       fetch: async () => new Response(indexSource, { headers: { 'content-type': 'text/html; charset=utf-8' } }),

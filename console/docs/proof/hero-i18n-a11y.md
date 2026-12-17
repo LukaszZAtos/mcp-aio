@@ -7,8 +7,8 @@ them at 1440x900 with device scale 2 (2880x1800 PNG) and records checksums,
 bytes, dimensions, version and facts in `src/hero.generated.json`.
 `public/images/hero/console-overview-<lang>.png` is the source set;
 `scripts/responsive-images.mjs` writes WebP 640/1280 and AVIF 640/960/1280/1920
-for each language into `public/images/resp/`, and the shared
-the shared legacy overview image is removed. `Hero` renders only the active
+for each language into `public/images/resp/`, and the former shared PNG is
+removed. `Hero` renders only the active
 language set, the Worker swaps the `imagesrcset` of the `hero-preload` link on
 `?lang=...`, and `applyMeta` swaps it again when the header language switcher
 changes language. `scripts/og-image.mjs` builds the 1200x630 sharing card from
