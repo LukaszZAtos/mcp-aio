@@ -87,6 +87,32 @@ Version stays 0.1.72; budgets and Lighthouse thresholds are unchanged. Initial
 main JS is 99.8/100 kB gzip and the EN page 111.9/120 kB; the ES lazy gallery set
 stays 1797.6/1800 kB with 56 files (the gallery is untouched; the calculator is a
 separate lazy chunk).
+
+### OAuth 2.1 Client ID Metadata Document alongside DCR (R108)
+
+`OAuthService` now accepts a Client ID Metadata Document (CIMD) `client_id`: an
+HTTPS URL with a document path. The server fetches the JSON document with
+HTTPS only (test switches `AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP` and
+`AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE`, like webhooks), no redirects, a DNS-pinned
+connection after refusing private, loopback, link-local and cloud-metadata
+addresses, a timeout (`AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS`, default 3000 ms) and a
+size limit (`AGENT_ENV_OAUTH_CIMD_MAX_BYTES`, default 5120 bytes). It requires a
+JSON content type, exact `client_id` match, `client_name`, safe `redirect_uris`
+(HTTPS or HTTP loopback), only `authorization_code`/`code` and
+`token_endpoint_auth_method: none`, refuses `client_secret`, and returns generic
+OAuth JSON errors (`invalid_client`/`invalid_request`, no redirect, no fetch
+details). Documents are cached in memory per process (`AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS`,
+default 5 min; `AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES`, default 100, LRU);
+consent and token exchange reuse the same DCR flow and `TokenStore` records, and
+DCR remains as the fallback. Discovery advertises
+`client_id_metadata_document_supported: true`; `AGENT_ENV_OAUTH_CIMD_ENABLED=0`
+is the kill switch (flag becomes `false`, DCR stays). `console/tests/oauth-discovery.test.ts`
+covers valid CIMD, mismatch, bad/unsafe redirects, missing fields, oversized and
+non-JSON documents, timeout, SSRF/redirect guards, cache/TTL and entry cap, kill
+switch, DCR compatibility, discovery and the full authorize → login → consent →
+code → token flow through the live server. Docs updated (runbook section 38,
+README and host guide). Version stays 0.1.72; tools, ranking and gates unchanged.
+
 ### Start in 2 minutes section with copyable host configs (R105)
 
 Added the lazy `#start` section in all six site languages (EN, PL, DE, ES, FR,

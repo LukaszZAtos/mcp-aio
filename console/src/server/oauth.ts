@@ -5,6 +5,7 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../../agent-env-mcp-se
 import { withLock } from '../../agent-env-mcp-server/src/lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from '../../agent-env-mcp-server/src/store/schema.js'
 import { MCP_SCOPES, type Scope } from '../../agent-env-mcp-server/src/store/tokens.js'
+import { cimdCachePolicy, cimdEnabled, fetchCimdClient, looksLikeCimdClientId } from './oauth-cimd.js'
 
 /**
  * OAuth 2.1 authorization server for the MCP endpoint.
@@ -330,6 +331,7 @@ export class OAuthService {
   private readonly clientsFile: string
   private readonly stateFile: string
   private readonly lockDir: string
+  private readonly cimdCache = new Map<string, { client: OAuthClient; expiresAt: number }>()
 
   constructor(private readonly options: OAuthServiceOptions) {
     this.clientsFile = join(options.home, 'oauth-clients.json')
@@ -478,6 +480,7 @@ export class OAuthService {
       authorization_endpoint: `${base}/authorize`,
       token_endpoint: `${base}/token`,
       registration_endpoint: `${base}/oauth/register`,
+      client_id_metadata_document_supported: cimdEnabled(),
       scopes_supported: [...MCP_SCOPES],
       response_types_supported: ['code'],
       grant_types_supported: ['authorization_code'],
@@ -554,7 +557,54 @@ export class OAuthService {
   private async findClient(clientId: string): Promise<OAuthClient | null> {
     if (!clientId) return null
     const clients = await this.loadClients()
-    return clients.find((client) => client.client_id === clientId) ?? null
+    const registered = clients.find((client) => client.client_id === clientId)
+    if (registered) return registered
+    if (!looksLikeCimdClientId(clientId) || !cimdEnabled()) return null
+    const now = this.now()
+    const cached = this.cimdCache.get(clientId)
+    if (cached && cached.expiresAt > now) {
+      // Refresh insertion order so the entry cap behaves as an LRU.
+      this.cimdCache.delete(clientId)
+      this.cimdCache.set(clientId, cached)
+      return cached.client
+    }
+    if (cached) this.cimdCache.delete(clientId)
+    try {
+      const fetched = await fetchCimdClient(clientId, { now })
+      const client: OAuthClient = {
+        ...fetched,
+        grant_types: ['authorization_code'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'none',
+      }
+      const { ttlMs, maxEntries } = cimdCachePolicy()
+      for (const [key, entry] of this.cimdCache) {
+        if (entry.expiresAt <= now) this.cimdCache.delete(key)
+      }
+      while (this.cimdCache.size >= maxEntries) {
+        const oldest = this.cimdCache.keys().next().value as string | undefined
+        if (oldest === undefined) break
+        this.cimdCache.delete(oldest)
+      }
+      this.cimdCache.set(clientId, { client, expiresAt: now + ttlMs })
+      return client
+    } catch {
+      return null
+    }
+  }
+
+  private cimdRequestError(error: 'invalid_client' | 'invalid_request'): OAuthResult {
+    return {
+      status: 400,
+      headers: { 'Cache-Control': 'no-store' },
+      json: {
+        error,
+        error_description:
+          error === 'invalid_client'
+            ? 'The client_id is unknown or its metadata is not valid.'
+            : 'The authorization request is invalid.',
+      },
+    }
   }
 
   async registerClient(input: unknown, clientKey: string): Promise<OAuthResult> {
@@ -716,8 +766,10 @@ ${adminWarning}
     }
     const clientId = get('client_id') ?? ''
     const redirectUri = get('redirect_uri') ?? ''
+    const isCimd = looksLikeCimdClientId(clientId)
     const client = await this.findClient(clientId)
     if (!client || !redirectUri || !client.redirect_uris.includes(redirectUri)) {
+      if (isCimd) return this.cimdRequestError(!client ? 'invalid_client' : 'invalid_request')
       return this.errorPage(
         'Invalid OAuth request',
         'The client_id is unknown or the redirect_uri does not exactly match a URI registered for that client.',
@@ -935,6 +987,9 @@ ${adminWarning}
     const verifier = typeof input.body.code_verifier === 'string' ? input.body.code_verifier : ''
     const client = await this.findClient(clientId)
     if (!client) {
+      if (looksLikeCimdClientId(clientId)) {
+        return invalid('invalid_client', 'The client_id is unknown or its metadata is not valid.')
+      }
       return invalid('invalid_grant', 'The authorization code is invalid, expired or already used.')
     }
     const codeHash = codeText ? sha256(codeText) : ''
