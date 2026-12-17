@@ -29,11 +29,11 @@ bun run build       # dist/client (assets) + dist/agent_env/index.js (Worker)
 
 | Route | What it is |
 | --- | --- |
-| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the first-result accuracy section with six frozen measurement sets, the local usage-learning section with its simulated top-1 growth, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the questions list and the closing call to action |
+| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the quality section (`#quality`, alias `#accuracy`) with nine frozen measurement sets through control12, its baseline vs after-fix panel and the informational combined row, the local usage-learning section with its simulated top-1 growth, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the questions list and the closing call to action |
 | anything else | 404 |
 
 Section links use hashes: `/#savings`, `/#charts`, `/#tools`, `/#compare`,
-`/#budget`, `/#console`, `/#accuracy`, `/#learning`, `/#security`, `/#whats-new`, `/#install`, `/#faq`.
+`/#budget`, `/#console`, `/#quality`, `/#learning`, `/#security`, `/#whats-new`, `/#install`, `/#faq`. The quality section also answers to its old anchor `/#accuracy`.
 The four sections that describe the product (`/#agents`, `/#themes`,
 `/#languages`, `/#distribution`) sit behind the header's **Product** menu, so
 ten top-level links still fit at 1024 px.
@@ -90,7 +90,9 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   counters, and scroll to the live server section so the R70 next-tool hint and
   R74 failed-calls sections are visible in the 1440×900 viewport. The search
   captures fill the query field with a localized example and wait for real
-  scored hits from the live catalog. Each shot checks
+  scored hits from the live catalog. The quality captures show the refreshed R87
+  console quality view with nine measurement sets through `control12`, the blind
+  baseline vs after-fix panel and the combined row. Each shot checks
   that the rendered console really uses that language: the `html lang`, the
   localized navigation, route heading, table headers and live section headings
   must match the console locale catalogue. A missing language catalogue, a missing translation or a
@@ -167,17 +169,29 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   it against the live URL on every push to main and by hand. The site is
   deployed outside GitHub Actions, so the run after a push measures the
   deployment that is live at that moment.
-- Accuracy section: `#accuracy` (`src/sections/Accuracy.tsx`, chart
-  `src/components/charts/AccuracyChart.tsx`) shows the first-result accuracy of
-  `tool_search` on the first runs of six frozen measurement sets (`control4`–`control9`):
-  0.433, 0.571, 0.733, 0.933, 0.917 and 0.900. `scripts/check-facts.mjs` regenerates
-  `src/accuracy-data.ts` from `console/docs/agent-ux.md`,
-  `console/docs/proof-agent-ux/eval.md`, `console/docs/proof-agent-ux/control.json`
-  and the frozen query files, with checksum, row, language, no-tool and no-tool
-  range validation; `bun run check:facts` fails on any drift. Only first runs are
-  shown; after-fix reruns and tuning sets `control1`–`control3` are excluded.
-  `console/tests/site-accuracy-data.test.ts` guards the values and the six language
-  copies. Proof captures live in `console/docs/proof/accuracy-{pl,en}-{1440,390}.png`.
+- Quality section: `#quality` (`src/sections/Accuracy.tsx`; old `#accuracy` stays
+  as an anchor alias; charts `src/components/charts/AccuracyChart.tsx` and
+  `src/components/charts/Control12Chart.tsx`) shows `tool_search` on nine frozen
+  measurement sets (`control4`–`control12`, 575 queries). The main chart and
+  table show only the blind first-run baseline of each set: 0.433, 0.571, 0.733,
+  0.933, 0.917, 0.900, 0.571, 0.743 and 0.583. `control12` (72 queries) is shown
+  separately as blind baseline 0.583 / 0.722 / 0.641, no-tool 12/12, and after-fix
+  rerun 1.000 / 1.000 / 1.000, no-tool 12/12; the copy says the first run is the
+  baseline and the after-fix values are regression reruns. The informational
+  combined box adds all 12 sets (755 queries): 0.987 / 0.999 / 0.992, no-tool
+  97/97, current after-fix metrics including tuning sets `control1`–`control3`.
+  `scripts/check-facts.mjs` regenerates `src/accuracy-data.ts` from
+  `console/docs/agent-ux.md`, `console/docs/proof-agent-ux/eval.md`, `control.json`,
+  `control12.json`, `control12.md` and the frozen query files. Its shared strict
+  validator `scripts/lib/control12-validation.mjs` checks types, ranges, checksum,
+  no-tool bounds, docs values, after-fix values and combined totals.
+  `console/tests/site-accuracy-data.test.ts` guards all values, negative validator
+  cases and the six language copies. Proof captures live in
+  `console/docs/proof/accuracy-{pl,en}-{1440,390}.png`. The `#learning` section also
+  has three compact capability notes in six languages (no new counts):
+  `submit_feedback` with `/.well-known/agent-feedback` and `GET /api/feedback`,
+  `/server-card` with `/.well-known/ai-catalog.json`, and `skills/list`,
+  `skills/get` (only `promoted` skills) with `resources/read`.
 - Usage-learning section: `#learning` (`src/sections/Learning.tsx`, chart
   `src/components/charts/LearningChart.tsx`) follows `#accuracy` as a lazy
   chunk and shows the R54 local usage-learning simulation: first-result

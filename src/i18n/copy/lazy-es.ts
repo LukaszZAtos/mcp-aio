@@ -3,7 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
-import { ACCURACY_FACTS } from '../../accuracy-data'
+import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
@@ -542,7 +542,7 @@ export const lazyEs: LazyCopy = {
         search: 'Sonda de búsqueda',
       },
       newViewDescriptions: {
-        quality: 'Primeras ejecuciones en conjuntos congelados, el gráfico de precisión y los conjuntos de ajuste en una vista.',
+        quality: 'Primeras ejecuciones en conjuntos congelados hasta control12, el panel de base ciega frente a tras corregir, los conjuntos de ajuste y la fila combinada en una vista.',
         learning: 'La simulación 20 % → 90 %, antes y después por conjunto y datos en vivo del servidor con sugerencia del siguiente recurso y llamadas fallidas.',
         search: 'Una consulta en lenguaje natural, resultados puntuados y los motivos de cada resultado desde la consola local.',
       },
@@ -557,18 +557,14 @@ export const lazyEs: LazyCopy = {
 },
   accuracy: {
     eyebrow: 'Búsqueda de herramientas · conjuntos nuevos',
-    title: 'Una búsqueda que mejora con preguntas nuevas',
-    sub: `Acierto del primer resultado de tool_search en seis conjuntos nuevos y congelados: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Cada punto es la primera ejecución de su conjunto, antes de corregir nada para ese conjunto.`,
-    latestLabel: 'Último conjunto · control9',
-    latestNote: (hits: string, total: string) => `${hits} de ${total} consultas devolvieron primero la herramienta esperada; control9 usa abreviaturas de chat de soporte y preguntas de runbook.`,
-    gainLabel: 'Aumento de control4 a control9',
-    gainNote: 'subida absoluta del acierto del primer resultado',
-    chartTitle: 'Acierto del primer resultado en seis conjuntos nuevos',
-    axisLabel: 'acierto del primer resultado',
+    title: 'Las preguntas nuevas muestran la base; los resultados tras corregir van aparte',
+    sub: `Acierto ciego del primer resultado de tool_search en ${fmt(ACCURACY_FACTS.sets)} conjuntos de medición congelados (control4–control12), ${fmt(ACCURACY_FACTS.totalQueries)} consultas: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. El gráfico y la tabla muestran solo la primera ejecución de cada conjunto, antes de corregir nada para ese conjunto.`,
+    chartTitle: `Acierto ciego del primer resultado en ${fmt(ACCURACY_FACTS.sets)} conjuntos nuevos`,
+    axisLabel: 'acierto del primer resultado (base ciega)',
     queriesLabel: (count: string) => `${count} consultas`,
     noToolLabel: (count: string) => `${count} sin herramienta`,
-    tableCaption: 'Primera ejecución de cada uno de los seis conjuntos de medición congelados: número de consultas, estilo de consulta, fecha y acierto del primer resultado de tool_search.',
-    columns: { set: 'Conjunto', style: 'Estilo de consulta', queries: 'Consultas', date: 'Fecha', accuracy: 'Primer resultado' },
+    tableCaption: `Primera ejecución ciega de cada uno de los ${fmt(ACCURACY_FACTS.sets)} conjuntos de medición congelados (control4–control12): número de consultas, estilo de consulta, fecha y acierto del primer resultado de tool_search.`,
+    columns: { set: 'Conjunto', style: 'Estilo de consulta', queries: 'Consultas', date: 'Fecha', accuracy: 'Base ciega' },
     styles: {
       control4: 'preguntas de usuario nuevo',
       control5: 'tickets de flujo de trabajo',
@@ -576,14 +572,28 @@ export const lazyEs: LazyCopy = {
       control7: 'fragmentos de barra de búsqueda',
       control8: 'comandos dictados por voz',
       control9: 'abreviaturas de chat de soporte y preguntas de runbook',
+      control10: 'paráfrasis de la documentación del producto',
+      control11: 'metas cotidianas de trabajo y vida',
+      control12: 'comentarios, descubrimiento del servidor y contexto de proyecto/vida',
     },
+    control12Title: 'control12: base ciega frente a resultado tras corregir',
+    control12Note: `control12 es un conjunto nuevo congelado de ${fmt(ACCURACY_CONTROL12.queries)} consultas (${fmt(ACCURACY_CONTROL12.queries / ACCURACY_FACTS.languages)} por idioma, con erratas y peticiones no-tool). La primera ejecución es la base ciega; el resultado tras corregir es la repetición sobre las mismas consultas sin cambios después de correcciones generales de ranking.`,
+    control12Legend: { baseline: 'Base ciega', afterFix: 'Tras corregir' },
+    control12Metrics: { top1: 'top-1', top3: 'top-3', mrr: 'MRR', noTool: 'no-tool (proporción)' },
+    baselineLabel: 'base ciega de control12',
+    baselineNote: (hits: string, total: string, top3: string, mrr: string) => `${hits} de ${total} consultas acertaron en el puesto 1 en la primera ejecución ciega; top-3 ${top3}, MRR ${mrr}.`,
+    afterFixLabel: 'control12 tras corregir',
+    afterFixNote: (hits: string, total: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${hits} de ${total} consultas acertaron en el puesto 1 tras las correcciones; top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. Es una repetición de regresión, no evidencia con usuarios nuevos.`,
+    gainLabel: 'ganancia de control12 tras corregir',
+    gainNote: `subida absoluta de top-1 desde la base ciega hasta la repetición tras corregir en las mismas ${fmt(ACCURACY_CONTROL12.queries)} consultas`,
+    combinedLabel: `Los ${fmt(ACCURACY_FACTS.combinedSets)} conjuntos juntos · informativo`,
+    combinedNote: (sets: string, queries: string, top1: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${queries} consultas en ${sets} conjuntos: top-1 ${top1}, top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. Suma las métricas actuales tras corregir, incluidos los conjuntos de ajuste control1–control3; no es una primera ejecución ciega.`,
     notesTitle: 'Qué mide el gráfico y qué no',
     notes: [
-      'Solo se muestran las primeras ejecuciones: cada conjunto se congeló antes de su primera ejecución y se midió una vez antes de corregir nada para ese conjunto. Las ejecuciones posteriores de conjuntos antiguos tras las correcciones son pruebas de regresión, no evidencia con usuarios nuevos, así que no se incluyen aquí.',
+      'El gráfico y la tabla principales muestran solo la primera ejecución ciega de cada conjunto de medición (control4–control12): cada archivo se congeló antes de su primera ejecución y se midió una vez antes de corregir nada para ese conjunto. Las repeticiones tras corregir son pruebas de regresión sobre archivos sin cambios, mostradas aparte para control12, no evidencia con preguntas nuevas.',
       `Cada conjunto cubre ${fmt(ACCURACY_FACTS.languages)} idiomas (EN, DE, ES, FR, UK, PL) e incluye erratas o signos diacríticos ausentes; ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} peticiones por conjunto no tienen herramienta adecuada (no-tool).`,
-      `En el conjunto control9 (abreviaturas de chat de soporte y preguntas de runbook), ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} de ${fmt(ACCURACY_FACTS.latestNoToolTotal)} peticiones no-tool («no hay tal herramienta») se resolvieron bien.`,
-      'Los seis conjuntos usan estilos distintos: preguntas de usuario nuevo, tickets de flujo de trabajo, conversación de chat, fragmentos de barra de búsqueda, comandos dictados por voz y abreviaturas de chat de soporte con preguntas de runbook.',
-      `Los conjuntos de ajuste control1–control3 son aparte y no cuentan. Son mediciones sobre seis conjuntos fijos (${fmt(ACCURACY_FACTS.totalQueries)} consultas), no una garantía para cualquier consulta.`,
+      `Base de control12: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Tras corregir: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
+      `Los conjuntos de ajuste control1–control3 van aparte; la caja informativa de suma los añade a todos los conjuntos de medición (${fmt(ACCURACY_FACTS.combinedSets)} conjuntos, ${fmt(ACCURACY_FACTS.combinedQueries)} consultas, valores actuales tras corregir). Los conjuntos de medición son ${fmt(ACCURACY_FACTS.totalQueries)} consultas fijas, no una garantía para cualquier consulta.`,
     ],
   },
   learning: {
@@ -631,6 +641,28 @@ export const lazyEs: LazyCopy = {
     failureFailedReductionLabel: 'menos llamadas fallidas',
     failureTokensReductionLabel: 'menos tokens totales de las tareas (neto)',
     failureWhat: `Ante un nombre de herramienta desconocido, el servidor sugiere hasta ${fmt(FAILURE_LEARNING.maxCloseNames)} nombres cercanos del catálogo; un error de validación indica qué campo corregir.`,
+    capabilitiesTitle: 'Más formas de hablar con el servidor',
+    capabilitiesNote: 'Notas breves y verificadas de la versión actual del servidor. Sin cifras adicionales.',
+    capabilities: [
+      {
+        tag: 'Comentarios del agente',
+        title: 'Decir al servidor qué bloqueó al agente',
+        body: 'submit_feedback permite al agente informar de un bloqueo o de una respuesta engañosa. El protocolo de comentarios está en /.well-known/agent-feedback y los operadores leen los informes con GET /api/feedback y el alcance traces:read.',
+        endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Descubrimiento del servidor',
+        title: 'Server Card y AI Catalog',
+        body: 'GET /server-card describe el servidor para clientes compatibles con Server Cards, y /.well-known/ai-catalog.json incluye la tarjeta en un manifiesto AI Catalog. Ambos son endpoints de descubrimiento.',
+        endpoints: ['/server-card', '/.well-known/ai-catalog.json'],
+      },
+      {
+        tag: 'Skills por MCP',
+        title: 'Skills por MCP solo con estado promoted',
+        body: 'skills/list y skills/get listan y devuelven solo skills con estado de puerta promoted. Los archivos de skill se leen con el método estándar resources/read.',
+        endpoints: ['skills/list', 'skills/get', 'resources/read'],
+      },
+    ],
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

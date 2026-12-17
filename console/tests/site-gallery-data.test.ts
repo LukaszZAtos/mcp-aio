@@ -179,6 +179,10 @@ async function main(): Promise<void> {
     for (const [key, value] of Object.entries(copyValues[code]!)) {
       assert.ok(value.trim(), `${code} copy has non-empty ${key}`)
     }
+    assert.ok(
+      copyValues[code]!.qualityDescription!.includes('control12'),
+      `${code} quality tile description matches the current control12 measurement`,
+    )
     assert.ok(copyValues[code]!.countLabel!.includes('24'), `${code} countLabel has 24 theme shots`)
     assert.ok(copyValues[code]!.countLabel!.includes('3'), `${code} countLabel has 3 new views`)
     assert.ok(

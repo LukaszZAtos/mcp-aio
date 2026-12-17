@@ -1,9 +1,10 @@
 import { TriangleAlert } from '../components/icons'
 
 import { AccuracyChart } from '../components/charts/AccuracyChart'
+import { Control12Chart } from '../components/charts/Control12Chart'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
-import { ACCURACY_FACTS, ACCURACY_SETS } from '../accuracy-data'
+import { ACCURACY_COMBINED, ACCURACY_CONTROL12, ACCURACY_FACTS, ACCURACY_SETS } from '../accuracy-data'
 import { REPO } from '../content'
 import { formatNumber, useI18n, type Lang } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
@@ -30,15 +31,23 @@ function formatDate(iso: string, lang: Lang) {
 }
 
 /*
-  Search accuracy on fresh questions. Every value in the chart, the highlights
+  Search quality on fresh questions. Every value in the charts, the highlights
   and the table comes from src/accuracy-data.ts, which check-facts regenerates
-  from the committed first-run reports and the frozen query files. The section
-  never shows after-fix reruns as if they were first-run results.
+  and validates from the committed reports, control.json, control12.json and
+  the frozen query files. The main chart shows only blind first-run baselines;
+  control12's after-fix rerun and the informational combined row are separated
+  and labelled so a regression rerun is never presented as a baseline.
 */
 export function Accuracy() {
   const { lang, t } = useI18n()
   const lazy = useLazyCopy()
-  if (!lazy) return <section id="accuracy" className="scroll-mt-24 band-page rhythm-mid" aria-busy="true" />
+  if (!lazy) {
+    return (
+      <section id="quality" className="scroll-mt-24 band-page rhythm-mid" aria-busy="true">
+        <span id="accuracy" />
+      </section>
+    )
+  }
   const a = lazy.accuracy
   const num = (value: number, digits = 0) => formatNumber(value, lang, digits)
 
@@ -52,17 +61,54 @@ export function Accuracy() {
     noTool: a.noToolLabel(num(set.noTool)),
     date: formatDate(set.date, lang),
   }))
-  const latest = ACCURACY_SETS[ACCURACY_SETS.length - 1]!
-  const latestRow = rows[rows.length - 1]!
   const chartDesc = rows
     .map((row) => `${row.id} (${row.style}): ${row.display}, ${row.queries}, ${row.noTool}, ${row.date}`)
     .join('; ')
   const measuredDate = formatDate(ACCURACY_FACTS.measuredAt, lang)
 
+  const c12 = ACCURACY_CONTROL12
+  const ratio = (correct: number, total: number) => (total > 0 ? correct / total : 0)
+  const afterFixHits = Math.round(c12.afterFix.top1 * c12.queries)
+  const control12Metrics = [
+    {
+      key: 'top1',
+      label: a.control12Metrics.top1,
+      baseline: c12.baseline.top1,
+      baselineDisplay: num(c12.baseline.top1, 3),
+      afterFix: c12.afterFix.top1,
+      afterFixDisplay: num(c12.afterFix.top1, 3),
+    },
+    {
+      key: 'top3',
+      label: a.control12Metrics.top3,
+      baseline: c12.baseline.top3,
+      baselineDisplay: num(c12.baseline.top3, 3),
+      afterFix: c12.afterFix.top3,
+      afterFixDisplay: num(c12.afterFix.top3, 3),
+    },
+    {
+      key: 'mrr',
+      label: a.control12Metrics.mrr,
+      baseline: c12.baseline.mrr,
+      baselineDisplay: num(c12.baseline.mrr, 3),
+      afterFix: c12.afterFix.mrr,
+      afterFixDisplay: num(c12.afterFix.mrr, 3),
+    },
+    {
+      key: 'noTool',
+      label: a.control12Metrics.noTool,
+      baseline: ratio(c12.baseline.noToolCorrect, c12.baseline.noToolTotal),
+      baselineDisplay: `${num(c12.baseline.noToolCorrect)}/${num(c12.baseline.noToolTotal)}`,
+      afterFix: ratio(c12.afterFix.noToolCorrect, c12.afterFix.noToolTotal),
+      afterFixDisplay: `${num(c12.afterFix.noToolCorrect)}/${num(c12.afterFix.noToolTotal)}`,
+    },
+  ]
+
   return (
-    <section id="accuracy" className="scroll-mt-24 band-page rhythm-mid" aria-labelledby="accuracy-title">
+    <section id="quality" className="scroll-mt-24 band-page rhythm-mid" aria-labelledby="quality-title">
+      <span id="accuracy" />
       <Container>
-        <SectionHeading id="accuracy-title" eyebrow={a.eyebrow} title={a.title} sub={a.sub} />
+        <SectionHeading id="quality-title" eyebrow={a.eyebrow} title={a.title} sub={a.sub} />
 
         <div className="col-span-12 mt-10 grid gap-x-10 gap-y-10 border-t border-line pt-10 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
@@ -89,11 +135,11 @@ export function Accuracy() {
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.id} className="border-t border-line">
-                      <th scope="row" className="py-2.5 pr-2 text-left align-top font-normal t-mono whitespace-nowrap text-fg">{row.id}</th>
-                      <td className="py-2.5 pr-3 align-top t-body-sm leading-[1.4] text-muted">{row.style}</td>
-                      <td className="py-2.5 pr-5 text-right align-top t-mono tabular-nums whitespace-nowrap text-fg">{row.queriesCount}</td>
-                      <td className="py-2.5 pr-3 align-top t-mono whitespace-nowrap text-muted">{row.date}</td>
-                      <td className="py-2.5 text-right align-top t-mono tabular-nums whitespace-nowrap text-brand-text">{row.display}</td>
+                      <th scope="row" className="py-2 pr-2 text-left align-top font-normal t-mono whitespace-nowrap text-fg">{row.id}</th>
+                      <td className="py-2 pr-3 align-top t-body-sm leading-[1.4] text-muted">{row.style}</td>
+                      <td className="py-2 pr-5 text-right align-top t-mono tabular-nums whitespace-nowrap text-fg">{row.queriesCount}</td>
+                      <td className="py-2 pr-3 align-top t-mono whitespace-nowrap text-muted">{row.date}</td>
+                      <td className="py-2 text-right align-top t-mono tabular-nums whitespace-nowrap text-brand-text">{row.display}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -109,25 +155,71 @@ export function Accuracy() {
               <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/control.json`} target="_blank" rel="noreferrer" className={LINK}>
                 console/docs/proof-agent-ux/control.json
               </a>{' '}
+              ·{' '}
+              <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/control12.json`} target="_blank" rel="noreferrer" className={LINK}>
+                control12.json
+              </a>{' '}
               · <code className="font-mono text-[12px] text-soft">src/accuracy-data.ts</code> · {measuredDate}
             </p>
           </div>
 
           <div className="min-w-0 lg:col-span-5">
-            <ul className="grid gap-6 border-t border-line pt-5 sm:grid-cols-2 lg:border-t-0 lg:pt-0">
-              <li className="min-w-0">
-                <p className="t-h2 tabular-nums text-brand-text">{latestRow.display}</p>
-                <p className="mt-1.5 t-body-sm font-semibold text-fg">{a.latestLabel}</p>
+            <div className="rounded-card border border-line-strong bg-panel p-5 sm:p-6" data-control12>
+              <Control12Chart
+                metrics={control12Metrics}
+                baselineLabel={a.control12Legend.baseline}
+                afterFixLabel={a.control12Legend.afterFix}
+                title={a.control12Title}
+                desc={a.control12Note}
+              />
+            </div>
+
+            <ul className="mt-6 grid gap-5 border-t border-line pt-5 sm:grid-cols-2">
+              <li className="min-w-0" data-accuracy-control12-baseline>
+                <p className="t-h2 tabular-nums text-warn">{num(c12.baseline.top1, 3)}</p>
+                <p className="mt-1.5 t-body-sm font-semibold text-fg">{a.baselineLabel}</p>
                 <p className="mt-1 t-body-sm leading-[1.4] text-muted">
-                  {a.latestNote(num(latest.hits), num(latest.queries))}
+                  {a.baselineNote(num(c12.hits), num(c12.queries), num(c12.baseline.top3, 3), num(c12.baseline.mrr, 3))}
                 </p>
               </li>
-              <li className="min-w-0">
-                <p className="t-h2 tabular-nums text-proof">+{num(ACCURACY_FACTS.gain, 3)}</p>
-                <p className="mt-1.5 t-body-sm font-semibold text-fg">{a.gainLabel}</p>
-                <p className="mt-1 max-w-[24ch] t-body-sm leading-[1.4] text-muted">{a.gainNote}</p>
+              <li className="min-w-0" data-accuracy-control12-after-fix>
+                <p className="t-h2 tabular-nums text-proof">{num(c12.afterFix.top1, 3)}</p>
+                <p className="mt-1.5 t-body-sm font-semibold text-fg">{a.afterFixLabel}</p>
+                <p className="mt-1 t-body-sm leading-[1.4] text-muted">
+                  {a.afterFixNote(
+                    num(afterFixHits),
+                    num(c12.queries),
+                    num(c12.afterFix.top3, 3),
+                    num(c12.afterFix.mrr, 3),
+                    num(c12.afterFix.noToolCorrect),
+                    num(c12.afterFix.noToolTotal),
+                  )}
+                </p>
+              </li>
+              <li className="min-w-0 sm:col-span-2" data-accuracy-control12-gain>
+                <p className="t-h3 tabular-nums text-proof">+{num(ACCURACY_FACTS.gain, 3)}</p>
+                <p className="mt-1 t-body-sm font-semibold text-fg">{a.gainLabel}</p>
+                <p className="mt-1 t-body-sm leading-[1.4] text-muted">{a.gainNote}</p>
               </li>
             </ul>
+
+            <div className="mt-6 rounded-card border border-line-strong bg-panel p-4" data-accuracy-combined>
+              <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-brand-text">{a.combinedLabel}</p>
+              <p className="mt-1.5 t-body font-semibold tabular-nums text-fg">
+                {num(ACCURACY_COMBINED.top1, 3)} / {num(ACCURACY_COMBINED.top3, 3)} / {num(ACCURACY_COMBINED.mrr, 3)}
+              </p>
+              <p className="mt-1.5 t-body-sm leading-[1.45] text-muted">
+                {a.combinedNote(
+                  num(ACCURACY_COMBINED.sets),
+                  num(ACCURACY_COMBINED.queries),
+                  num(ACCURACY_COMBINED.top1, 3),
+                  num(ACCURACY_COMBINED.top3, 3),
+                  num(ACCURACY_COMBINED.mrr, 3),
+                  num(ACCURACY_COMBINED.noToolCorrect),
+                  num(ACCURACY_COMBINED.noToolTotal),
+                )}
+              </p>
+            </div>
 
             <div className="mt-8 border-t border-line pt-6">
               <h3 className="flex items-center gap-2 t-body font-semibold text-fg">

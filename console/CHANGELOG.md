@@ -5,6 +5,34 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Site quality sync with control12 and capability notes (R87)
+
+Synced the marketing site with the real R84/R78/R82/R83 server data in six
+languages. The quality section is now `#quality` (`#accuracy` stays as an anchor
+alias) and shows nine frozen measurement sets (`control4`–`control12`, 575
+queries) from `src/accuracy-data.ts`: the chart and table show only blind
+first-run baselines (0.433, 0.571, 0.733, 0.933, 0.917, 0.900, 0.571, 0.743,
+0.583). `control12` (72 queries, SHA-256
+`dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852`) gets a
+separate baseline-vs-after-fix panel: blind baseline 0.583 / 0.722 / 0.641,
+no-tool 12/12; after-fix rerun 1.000 / 1.000 / 1.000, no-tool 12/12, with
+explicit baseline and regression wording. The informational combined box shows
+all 12 sets (755 queries): 0.987 / 0.999 / 0.992, no-tool 97/97, labelled as
+current after-fix metrics including tuning sets control1–control3.
+`scripts/check-facts.mjs` validates every set against the committed reports and
+query files, recomputes the combined row from `control.json`, and uses the new
+shared strict validator `scripts/lib/control12-validation.mjs` for
+`control12.json`/`control12.md` (types, ranges, checksum, docs, after-fix and
+combined); `console/tests/site-accuracy-data.test.ts` covers the new data and
+negative mutated cases. All six language copies get short capability mentions in
+`#learning` without invented counts: agent feedback (`submit_feedback`,
+`/.well-known/agent-feedback`, `GET /api/feedback`), Server Card/AI Catalog
+(`/server-card`, `/.well-known/ai-catalog.json`) and Skills over MCP
+(`skills/list`, `skills/get`, only `promoted`, `resources/read`). The six
+existing `?view=quality` gallery captures were refreshed from the updated console
+quality view (still 162 captures / 324 WebP, same budgets). README updated; no
+version bump (0.1.72).
+
 ### Feedback console view (R85)
 
 Added the read-only `?view=feedback` console route for R78 agent feedback. It

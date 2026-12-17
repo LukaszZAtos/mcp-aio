@@ -136,7 +136,7 @@ const ROUTE_ALT = {
     overview: 'widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP',
     costs: 'widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu',
     audit: 'widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem',
-    quality: 'widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów, tabelą zestawów pomiarowych i grupą tuningową',
+    quality: 'widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów do control12, panelem ślepego pomiaru bazowego vs po poprawkach, tabelą zestawów pomiarowych, grupą tuningową i sumą zbiorczą',
     learning: 'widok Nauki z użycia ze zrzutem przewiniętym do danych z serwera: podpowiedź następnego narzędzia, nieudane wywołania i najczęściej używane narzędzia',
     search: 'widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami',
   },
@@ -144,7 +144,7 @@ const ROUTE_ALT = {
     overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',
     costs: 'the Costs view with token budgets, the most expensive tools table and cost by profile',
     audit: 'the Audit log view with call filters and a table of tool calls with time, session and result',
-    quality: 'the Tool search quality view with the first-run chart, the measurement sets table and the tuning sets group',
+    quality: 'the Tool search quality view with the first-run chart through control12, the blind baseline vs after-fix panel, the measurement sets table, the tuning sets group and the combined row',
     learning: 'the Usage learning view scrolled to live server data: next-tool hint statistics, failed calls and most-used tools',
     search: 'the Search probe view with a query field, a filled query and a list of scored hits with reasons',
   },
@@ -152,7 +152,7 @@ const ROUTE_ALT = {
     overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',
     costs: 'die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil',
     audit: 'die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis',
-    quality: 'die Ansicht Qualität der Werkzeugsuche mit dem Diagramm der ersten Läufe, der Tabelle der Messsätze und der Tuning-Gruppe',
+    quality: 'die Ansicht Qualität der Werkzeugsuche mit dem Diagramm der ersten Läufe bis control12, der Ansicht Baseline vs. nach Korrekturen, der Tabelle der Messsätze, der Tuning-Gruppe und der Summenzeile',
     learning: 'die Ansicht Nutzungslernen mit Live-Daten vom Server: Hinweis auf das nächste Werkzeug, fehlgeschlagene Aufrufe und meistgenutzte Werkzeuge',
     search: 'die Ansicht Suchprobe mit Abfragefeld, eingegebener Frage und einer Liste bewerteter Treffer mit Gründen',
   },
@@ -160,7 +160,7 @@ const ROUTE_ALT = {
     overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',
     costs: 'la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil',
     audit: 'la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado',
-    quality: 'la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones, la tabla de conjuntos de medición y el grupo de ajuste',
+    quality: 'la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones hasta control12, el panel de base ciega frente a tras corregir, la tabla de conjuntos de medición, el grupo de ajuste y la fila combinada',
     learning: 'la vista Aprendizaje por uso con datos en vivo del servidor: sugerencia del siguiente recurso, llamadas fallidas y herramientas más usadas',
     search: 'la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos',
   },
@@ -168,7 +168,7 @@ const ROUTE_ALT = {
     overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',
     costs: 'la vue Coûts avec les budgets de tokens, le tableau des outils les plus coûteux et le coût par profil',
     audit: 'la vue Journal avec les filtres d’appels et un tableau des appels d’outils avec heure, session et résultat',
-    quality: 'la vue Qualité de la recherche d’outils avec le graphique des premières exécutions, le tableau des jeux de mesure et le groupe de réglage',
+    quality: 'la vue Qualité de la recherche d’outils avec le graphique des premières exécutions jusqu’à control12, le panneau base à l’aveugle vs après corrections, le tableau des jeux de mesure, le groupe de réglage et la ligne combinée',
     learning: 'la vue Apprentissage par l’usage avec les données en direct du serveur : suggestion du prochain outil, appels échoués et outils les plus utilisés',
     search: 'la vue Sonde de recherche avec un champ de requête, une requête saisie et une liste de résultats notés avec leurs raisons',
   },
@@ -176,7 +176,7 @@ const ROUTE_ALT = {
     overview: 'вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP',
     costs: 'вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем',
     audit: 'вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом',
-    quality: 'вигляд «Якість пошуку інструментів» з графіком перших запусків, таблицею наборів вимірювання та групою налаштування',
+    quality: 'вигляд «Якість пошуку інструментів» з графіком перших прогонів до control12, панеллю сліпої бази проти результату після виправлень, таблицею наборів вимірювання, групою налаштування й підсумковим рядком',
     learning: 'вигляд «Навчання з використання» з живими даними сервера: підказка наступного інструмента, невдалі виклики та найуживаніші інструменти',
     search: 'вигляд «Проба пошуку» з полем запиту, введеним запитом і списком оцінених результатів із причинами',
   },
@@ -543,6 +543,16 @@ async function main() {
         { id: route, language: lang, heading: expectedHeading, columns: expectedColumns },
         { timeout: 30_000 },
       )
+      if (route === 'quality') {
+        await page.waitForFunction(
+          () => {
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            return text.includes('control12') && /0[.,]583/.test(text) && /1[.,]000/.test(text)
+          },
+          { timeout: 30_000 },
+        )
+      }
       if (ui.query) {
         const query = ui.query[lang]
         if (!query) throw new Error(`${lang}/${route}: no localized search query configured`)

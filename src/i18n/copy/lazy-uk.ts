@@ -3,7 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
-import { ACCURACY_FACTS } from '../../accuracy-data'
+import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
@@ -545,7 +545,7 @@ export const lazyUk: LazyCopy = {
         search: 'Проба пошуку',
       },
       newViewDescriptions: {
-        quality: 'Перші запуски на заморожених наборах, графік точності та набори налаштування в одному вигляді.',
+        quality: 'Перші прогони на заморожених наборах до control12, панель сліпої бази проти результату після виправлень, набори налаштування й підсумковий рядок в одному вигляді.',
         learning: 'Симуляція 20 % → 90 %, порівняння до і після та живі дані сервера з підказкою наступного інструмента й невдалими викликами.',
         search: 'Запит простою мовою, оцінені результати та причини кожного результату з локальної консолі.',
       },
@@ -560,18 +560,14 @@ export const lazyUk: LazyCopy = {
 },
   accuracy: {
     eyebrow: 'Пошук інструментів · свіжі набори',
-    title: 'Пошук, який покращується на свіжих запитаннях',
-    sub: `Точність першого результату tool_search на шести нових заморожених наборах: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Кожна точка — перший прогін на своєму наборі, до виправлень для цього набору.`,
-    latestLabel: 'Найновіший набір · control9',
-    latestNote: (hits: string, total: string) => `У ${hits} із ${total} запитів потрібний інструмент був першим; control9 — скорочення чату підтримки та запитання з runbook.`,
-    gainLabel: 'Приріст від control4 до control9',
-    gainNote: 'абсолютний приріст точності першого результату',
-    chartTitle: 'Точність першого результату на шести свіжих наборах',
-    axisLabel: 'точність першого результату',
+    title: 'Свіжі запитання показують базовий рівень; результати після виправлень окремо',
+    sub: `Сліпа точність першого результату tool_search на ${fmt(ACCURACY_FACTS.sets)} заморожених наборах вимірювання (control4–control12), ${fmt(ACCURACY_FACTS.totalQueries)} запитів: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Графік і таблиця показують лише перший прогін кожного набору, до виправлень для цього набору.`,
+    chartTitle: `Сліпа точність першого результату на ${fmt(ACCURACY_FACTS.sets)} свіжих наборах`,
+    axisLabel: 'точність першого результату (сліпа база)',
     queriesLabel: (count: string) => `${count} запитів`,
     noToolLabel: (count: string) => `${count} без інструмента`,
-    tableCaption: 'Перший прогін кожного з шести заморожених вимірювальних наборів: кількість запитів, стиль запитів, дата й точність першого результату tool_search.',
-    columns: { set: 'Набір', style: 'Стиль запитів', queries: 'Запити', date: 'Дата', accuracy: 'Перший результат' },
+    tableCaption: `Сліпий перший прогін кожного з ${fmt(ACCURACY_FACTS.sets)} заморожених вимірювальних наборів (control4–control12): кількість запитів, стиль запитів, дата й точність першого результату tool_search.`,
+    columns: { set: 'Набір', style: 'Стиль запитів', queries: 'Запити', date: 'Дата', accuracy: 'Сліпа база' },
     styles: {
       control4: 'запити нового користувача',
       control5: 'тікети робочого процесу',
@@ -579,14 +575,28 @@ export const lazyUk: LazyCopy = {
       control7: 'фрагменти панелі пошуку',
       control8: 'команди, продиктовані голосом',
       control9: 'скорочення чату підтримки та запитання з runbook',
+      control10: 'парафрази документації продукту',
+      control11: 'щоденні цілі роботи й життя',
+      control12: 'відгуки, виявлення сервера й контекст проєкту/життя',
     },
+    control12Title: 'control12: сліпа база проти результату після виправлень',
+    control12Note: `control12 — новий заморожений набір із ${fmt(ACCURACY_CONTROL12.queries)} запитів (${fmt(ACCURACY_CONTROL12.queries / ACCURACY_FACTS.languages)} на мову, з одруківками й запитами no-tool). Перший прогін — сліпа база; результат після виправлень — повторний прогін тих самих незмінених запитів після загальних виправлень ранжування.`,
+    control12Legend: { baseline: 'Сліпа база', afterFix: 'Після виправлень' },
+    control12Metrics: { top1: 'top-1', top3: 'top-3', mrr: 'MRR', noTool: 'no-tool (частка)' },
+    baselineLabel: 'сліпа база control12',
+    baselineNote: (hits: string, total: string, top3: string, mrr: string) => `${hits} із ${total} запитів влучили на місце 1 у першому сліпому прогоні; top-3 ${top3}, MRR ${mrr}.`,
+    afterFixLabel: 'control12 після виправлень',
+    afterFixNote: (hits: string, total: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${hits} із ${total} запитів влучили на місце 1 після виправлень; top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. Це прогін регресії, а не доказ на нових користувачах.`,
+    gainLabel: 'приріст control12 після виправлень',
+    gainNote: `абсолютний приріст top-1 від сліпої бази до прогону після виправлень на тих самих ${fmt(ACCURACY_CONTROL12.queries)} запитах`,
+    combinedLabel: `Усі ${fmt(ACCURACY_FACTS.combinedSets)} наборів разом · інформативно`,
+    combinedNote: (sets: string, queries: string, top1: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${queries} запитів у ${sets} наборах: top-1 ${top1}, top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. Це сума поточних показників після виправлень, включно з наборами налаштування control1–control3; це не сліпий перший прогін.`,
     notesTitle: 'Що показує графік, а що ні',
     notes: [
-      'Показано лише перші прогони: кожен набір заморозили перед першим прогоном і виміряли один раз, до виправлень для цього набору. Пізніші прогони старих наборів після виправлень — це перевірки регресії, а не доказ для нових користувачів, тому їх тут немає.',
+      'Головний графік і таблиця показують лише сліпий перший прогін кожного вимірювального набору (control4–control12): кожен файл заморозили перед першим прогоном і виміряли один раз, до виправлень для цього набору. Прогони після виправлень — це перевірки регресії на незмінених файлах, показані окремо для control12, а не доказ на нових запитаннях.',
       `Кожен набір охоплює ${fmt(ACCURACY_FACTS.languages)} мов (EN, DE, ES, FR, UK, PL) і містить одруківки або пропущені діакритичні знаки; у кожному — ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} запитів без відповідного інструмента (no-tool).`,
-      `У наборі control9 (скорочення чату підтримки та запитання з runbook) ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} із ${fmt(ACCURACY_FACTS.latestNoToolTotal)} запитів no-tool («немає такого інструмента») оброблено правильно.`,
-      'Шість наборів мають різні стилі: запити нового користувача, тікети робочого процесу, розмова в чаті, фрагменти панелі пошуку, команди, продиктовані голосом, та скорочення чату підтримки із запитаннями з runbook.',
-      `Набори для налаштування control1–control3 окремі й сюди не входять. Це вимірювання на шести фіксованих наборах (${fmt(ACCURACY_FACTS.totalQueries)} запитів), а не гарантія для кожного запиту.`,
+      `База control12: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Після виправлень: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
+      `Набори налаштування control1–control3 окремі; інформативний блок суми додає їх до всіх вимірювальних наборів (${fmt(ACCURACY_FACTS.combinedSets)} наборів, ${fmt(ACCURACY_FACTS.combinedQueries)} запитів, поточні показники після виправлень). Самі вимірювальні набори — це ${fmt(ACCURACY_FACTS.totalQueries)} фіксованих запитів, а не гарантія для кожного запиту.`,
     ],
   },
   learning: {
@@ -634,6 +644,28 @@ export const lazyUk: LazyCopy = {
     failureFailedReductionLabel: 'менше невдалих викликів',
     failureTokensReductionLabel: 'менше токенів завдань загалом (нетто)',
     failureWhat: `Для невідомої назви інструмента сервер пропонує до ${fmt(FAILURE_LEARNING.maxCloseNames)} близьких назв із каталогу, а помилка валідації вказує, яке поле виправити.`,
+    capabilitiesTitle: 'Більше способів говорити із сервером',
+    capabilitiesNote: 'Короткі перевірені нотатки з поточної версії сервера. Без додаткових цифр.',
+    capabilities: [
+      {
+        tag: 'Відгуки агентів',
+        title: 'Сказати серверу, що заблокувало агента',
+        body: 'submit_feedback дає агенту змогу повідомити про блокування або оманливу відповідь. Протокол відгуків доступний за /.well-known/agent-feedback, а оператори читають звіти через GET /api/feedback із областю traces:read.',
+        endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Виявлення сервера',
+        title: 'Server Card і AI Catalog',
+        body: 'GET /server-card описує сервер для клієнтів із підтримкою Server Cards, а /.well-known/ai-catalog.json додає картку до маніфесту AI Catalog. Обидва — точки виявлення.',
+        endpoints: ['/server-card', '/.well-known/ai-catalog.json'],
+      },
+      {
+        tag: 'Скіли через MCP',
+        title: 'Скіли через MCP лише зі статусом promoted',
+        body: 'skills/list і skills/get перелічують і повертають лише скіли зі статусом брами promoted. Файли скілів читаються стандартним методом resources/read.',
+        endpoints: ['skills/list', 'skills/get', 'resources/read'],
+      },
+    ],
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

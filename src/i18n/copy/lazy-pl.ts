@@ -3,7 +3,7 @@
   któraś z tych sekcji zbliża się do widoku, żeby początkowa strona pozostała mała.
 */
 import { REPO, DOCS } from '../../content'
-import { ACCURACY_FACTS } from '../../accuracy-data'
+import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
@@ -545,7 +545,7 @@ export const lazyPl: LazyCopy = {
         search: 'Próbnik wyszukiwania',
       },
       newViewDescriptions: {
-        quality: 'Pierwsze przebiegi na zamrożonych zestawach, wykres trafności i zestawy tuningowe w jednym widoku.',
+        quality: 'Pierwsze przebiegi na zamrożonych zestawach do control12, panel ślepego pomiaru bazowego vs po poprawkach, zestawy dostrajania i suma zbiorcza w jednym widoku.',
         learning: 'Symulacja 20% → 90%, zestawienie przed i po oraz żywe dane serwera z podpowiedzią następnego narzędzia i nieudanymi wywołaniami.',
         search: 'Zapytanie po ludzku, trafienia z punktacją i powody wyniku prosto z lokalnej konsoli.',
       },
@@ -560,18 +560,14 @@ export const lazyPl: LazyCopy = {
 },
   accuracy: {
     eyebrow: 'Wyszukiwanie narzędzi · świeże zestawy',
-    title: 'Wyszukiwanie, które poprawia się na świeżych pytaniach',
-    sub: `Trafność pierwszego wyniku tool_search na sześciu nowych, zamrożonych zestawach: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Każdy punkt to pierwszy przebieg na danym zestawie, przed poprawkami pod ten zestaw.`,
-    latestLabel: 'Najnowszy zestaw · control9',
-    latestNote: (hits: string, total: string) => `${hits} z ${total} zapytań miało oczekiwane narzędzie na pierwszym miejscu; control9 to skróty czatu wsparcia i pytania runbookowe.`,
-    gainLabel: 'Wzrost od control4 do control9',
-    gainNote: 'bezwzględny wzrost trafności pierwszego wyniku',
-    chartTitle: 'Trafność pierwszego wyniku na sześciu świeżych zestawach',
-    axisLabel: 'trafność pierwszego wyniku',
+    title: 'Świeże pytania pokazują pomiar bazowy; wyniki po poprawkach są osobno',
+    sub: `Ślepa trafność pierwszego wyniku tool_search na ${fmt(ACCURACY_FACTS.sets)} zamrożonych zestawach pomiarowych (control4–control12), ${fmt(ACCURACY_FACTS.totalQueries)} zapytań: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Wykres i tabela pokazują tylko pierwszy przebieg każdego zestawu, przed poprawkami pod ten zestaw.`,
+    chartTitle: `Ślepa trafność pierwszego wyniku na ${fmt(ACCURACY_FACTS.sets)} świeżych zestawach`,
+    axisLabel: 'trafność pierwszego wyniku (ślepy pomiar bazowy)',
     queriesLabel: (count: string) => `${count} zapytań`,
     noToolLabel: (count: string) => `${count} bez narzędzia`,
-    tableCaption: 'Pierwszy przebieg każdego z sześciu zamrożonych zestawów pomiarowych: liczba zapytań, styl zapytań, data i trafność pierwszego wyniku tool_search.',
-    columns: { set: 'Zestaw', style: 'Styl zapytań', queries: 'Zapytania', date: 'Data', accuracy: 'Pierwszy wynik' },
+    tableCaption: `Ślepy pierwszy przebieg każdego z ${fmt(ACCURACY_FACTS.sets)} zamrożonych zestawów pomiarowych (control4–control12): liczba zapytań, styl zapytań, data i trafność pierwszego wyniku tool_search.`,
+    columns: { set: 'Zestaw', style: 'Styl zapytań', queries: 'Zapytania', date: 'Data', accuracy: 'Ślepy pomiar bazowy' },
     styles: {
       control4: 'pytania nowego użytkownika',
       control5: 'zgłoszenia workflow',
@@ -579,14 +575,28 @@ export const lazyPl: LazyCopy = {
       control7: 'fragmenty paska wyszukiwania',
       control8: 'komendy głosowe',
       control9: 'skróty czatu wsparcia i pytania runbookowe',
+      control10: 'parafrazy dokumentacji produktu',
+      control11: 'codzienne cele pracy i życia',
+      control12: 'zgłoszenia, odkrywanie serwera i kontekst projektu/życia',
     },
+    control12Title: 'control12: ślepy pomiar bazowy vs wynik po poprawkach',
+    control12Note: `control12 to nowy zamrożony zestaw ${fmt(ACCURACY_CONTROL12.queries)} pytań (${fmt(ACCURACY_CONTROL12.queries / ACCURACY_FACTS.languages)} na język, z literówkami i pytaniami no-tool). Pierwszy przebieg to ślepy pomiar bazowy; wynik po poprawkach to ponowny przebieg na tych samych, niezmienionych pytaniach po ogólnych poprawkach rankingu.`,
+    control12Legend: { baseline: 'Pomiar bazowy', afterFix: 'Po poprawkach' },
+    control12Metrics: { top1: 'top-1', top3: 'top-3', mrr: 'MRR', noTool: 'no-tool (udział)' },
+    baselineLabel: 'control12: ślepy pomiar bazowy',
+    baselineNote: (hits: string, total: string, top3: string, mrr: string) => `${hits} z ${total} zapytań trafiło na miejsce 1 w pierwszym ślepym przebiegu; top-3 ${top3}, MRR ${mrr}.`,
+    afterFixLabel: 'control12 po poprawkach',
+    afterFixNote: (hits: string, total: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${hits} z ${total} zapytań trafiło na miejsce 1 po poprawkach; top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. To przebieg regresji, a nie dowód na nowych użytkownikach.`,
+    gainLabel: 'przyrost control12 po poprawkach',
+    gainNote: `bezwzględny wzrost top-1 od ślepego pomiaru bazowego do przebiegu po poprawkach na tych samych ${fmt(ACCURACY_CONTROL12.queries)} pytaniach`,
+    combinedLabel: `Wszystkie ${fmt(ACCURACY_FACTS.combinedSets)} zestawy razem · informacyjnie`,
+    combinedNote: (sets: string, queries: string, top1: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${queries} zapytań w ${sets} zestawach: top-1 ${top1}, top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. To suma bieżących wyników po poprawkach, razem z zestawami dostrojenia control1–control3; to nie jest ślepy pierwszy przebieg.`,
     notesTitle: 'Co pokazuje wykres, a czego nie',
     notes: [
-      'Pokazujemy tylko pierwsze przebiegi: każdy zestaw zamrożono przed pierwszym przebiegiem i zmierzono raz, przed poprawkami pod ten zestaw. Późniejsze przebiegi starszych zestawów po poprawkach to testy regresji, a nie dowód na nowych użytkownikach, więc nie są tu pokazane.',
+      'Główny wykres i tabela pokazują tylko ślepy pierwszy przebieg każdego zestawu pomiarowego (control4–control12): każdy plik zamrożono przed pierwszym przebiegiem i zmierzono raz, przed poprawkami pod ten zestaw. Przebiegi po poprawkach to testy regresji na niezmienionych plikach, pokazane osobno dla control12, a nie dowód na nowych pytaniach.',
       `Każdy zestaw obejmuje ${fmt(ACCURACY_FACTS.languages)} języków (EN, DE, ES, FR, UK, PL) i zawiera literówki lub brakujące znaki diakrytyczne; w każdym jest od ${fmt(ACCURACY_FACTS.noToolMin)} do ${fmt(ACCURACY_FACTS.noToolMax)} próśb bez pasującego narzędzia (no-tool).`,
-      `W zestawie control9 (skróty czatu wsparcia i pytania runbookowe) ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} z ${fmt(ACCURACY_FACTS.latestNoToolTotal)} próśb „nie mam takiego narzędzia” (no-tool) wypadło dobrze.`,
-      'Sześć zestawów ma różne style zapytań: pytania nowego użytkownika, zgłoszenia workflow, rozmowę czatową, fragmenty paska wyszukiwania, komendy głosowe oraz skróty czatu wsparcia z pytaniami runbookowymi.',
-      `Zestawy dostrajania control1–control3 są osobne i nie są tu liczone. To pomiar na sześciu stałych zestawach (${fmt(ACCURACY_FACTS.totalQueries)} zapytań), a nie gwarancja dla każdego zapytania.`,
+      `control12 — pomiar bazowy: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Po poprawkach: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
+      `Zestawy dostrojenia control1–control3 są osobne; informacyjne pole sumy dokłada je do wszystkich zestawów pomiarowych (${fmt(ACCURACY_FACTS.combinedSets)} zestawów, ${fmt(ACCURACY_FACTS.combinedQueries)} zapytań, bieżące wyniki po poprawkach). Same zestawy pomiarowe to ${fmt(ACCURACY_FACTS.totalQueries)} stałych pytań, a nie gwarancja dla każdego zapytania.`,
     ],
   },
   learning: {
@@ -634,6 +644,28 @@ export const lazyPl: LazyCopy = {
     failureFailedReductionLabel: 'mniej nieudanych wywołań',
     failureTokensReductionLabel: 'mniej tokenów zadań ogółem (netto)',
     failureWhat: `Przy nieznanej nazwie narzędzia serwer podaje maks. ${fmt(FAILURE_LEARNING.maxCloseNames)} bliskie nazwy z katalogu, a błąd walidacji mówi, które pole poprawić.`,
+    capabilitiesTitle: 'Więcej sposobów rozmowy z serwerem',
+    capabilitiesNote: 'Krótkie, sprawdzone wzmianki z bieżącej wersji serwera. Bez dodatkowych liczb.',
+    capabilities: [
+      {
+        tag: 'Zgłoszenia od agenta',
+        title: 'Powiedz serwerowi, co zablokowało agenta',
+        body: 'submit_feedback pozwala agentowi zgłosić blokadę lub mylącą odpowiedź. Protokół zgłoszeń jest pod /.well-known/agent-feedback, a operatorzy czytają zgłoszenia przez GET /api/feedback z zakresem traces:read.',
+        endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Karta serwera',
+        title: 'Server Card i AI Catalog',
+        body: 'GET /server-card opisuje serwer dla klientów obsługujących Server Cards, a /.well-known/ai-catalog.json wpisuje kartę do manifestu AI Catalog. To endpointy odkrywania.',
+        endpoints: ['/server-card', '/.well-known/ai-catalog.json'],
+      },
+      {
+        tag: 'Skille przez MCP',
+        title: 'Skille przez MCP tylko ze statusem promoted',
+        body: 'skills/list i skills/get listują i zwracają wyłącznie skille ze statusem bramki promoted. Pliki skilli czyta się standardową metodą resources/read.',
+        endpoints: ['skills/list', 'skills/get', 'resources/read'],
+      },
+    ],
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

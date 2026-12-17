@@ -3,7 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
-import { ACCURACY_FACTS } from '../../accuracy-data'
+import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
@@ -539,7 +539,7 @@ export const lazyFr: LazyCopy = {
         search: 'Sonde de recherche',
       },
       newViewDescriptions: {
-        quality: 'Premières exécutions sur des jeux figés, le graphique de précision et les jeux de réglage dans une seule vue.',
+        quality: 'Premiers passages sur les ensembles figés jusqu’à control12, le panneau base à l’aveugle vs après corrections, les ensembles de réglage et la ligne combinée dans une vue.',
         learning: 'La simulation 20 % → 90 %, avant/après par jeu et données en direct du serveur avec suggestion du prochain outil et appels échoués.',
         search: 'Une requête en langage naturel, des résultats notés et les raisons de chaque résultat depuis la console locale.',
       },
@@ -554,18 +554,14 @@ export const lazyFr: LazyCopy = {
 },
   accuracy: {
     eyebrow: 'Recherche d’outils · nouveaux ensembles',
-    title: 'Une recherche qui s’améliore sur de nouvelles questions',
-    sub: `Taux de réussite au premier résultat de tool_search sur six nouveaux ensembles figés : ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Chaque point est le premier passage sur son ensemble, avant toute correction pour cet ensemble.`,
-    latestLabel: 'Dernier ensemble · control9',
-    latestNote: (hits: string, total: string) => `${hits} requêtes sur ${total} ont renvoyé l’outil attendu en premier ; control9 utilise des raccourcis de chat d’assistance et des questions de runbook.`,
-    gainLabel: 'Progression de control4 à control9',
-    gainNote: 'hausse absolue du taux de réussite au premier résultat',
-    chartTitle: 'Réussite au premier résultat sur six nouveaux ensembles',
-    axisLabel: 'réussite au premier résultat',
+    title: 'Les questions neuves montrent la base ; les résultats après corrections restent à part',
+    sub: `Taux de réussite à l’aveugle au premier résultat de tool_search sur ${fmt(ACCURACY_FACTS.sets)} ensembles de mesure figés (control4–control12), ${fmt(ACCURACY_FACTS.totalQueries)} requêtes : ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Le graphique et le tableau montrent seulement le premier passage de chaque ensemble, avant toute correction pour cet ensemble.`,
+    chartTitle: `Réussite à l’aveugle au premier résultat sur ${fmt(ACCURACY_FACTS.sets)} nouveaux ensembles`,
+    axisLabel: 'réussite au premier résultat (base à l’aveugle)',
     queriesLabel: (count: string) => `${count} requêtes`,
     noToolLabel: (count: string) => `${count} sans outil`,
-    tableCaption: 'Premier passage sur chacun des six ensembles de mesure figés : nombre de requêtes, style de requête, date et taux de réussite au premier résultat de tool_search.',
-    columns: { set: 'Ensemble', style: 'Style de requête', queries: 'Requêtes', date: 'Date', accuracy: 'Premier résultat' },
+    tableCaption: `Premier passage à l’aveugle sur chacun des ${fmt(ACCURACY_FACTS.sets)} ensembles de mesure figés (control4–control12) : nombre de requêtes, style de requête, date et taux de réussite au premier résultat de tool_search.`,
+    columns: { set: 'Ensemble', style: 'Style de requête', queries: 'Requêtes', date: 'Date', accuracy: 'Base à l’aveugle' },
     styles: {
       control4: 'questions d’un nouvel utilisateur',
       control5: 'tickets de flux de travail',
@@ -573,14 +569,28 @@ export const lazyFr: LazyCopy = {
       control7: 'fragments de barre de recherche',
       control8: 'commandes dictées à la voix',
       control9: 'raccourcis de chat d’assistance et questions de runbook',
+      control10: 'paraphrases de la documentation produit',
+      control11: 'objectifs quotidiens de travail et de vie',
+      control12: 'retours, découverte du serveur et contexte projet/vie',
     },
+    control12Title: 'control12 : base à l’aveugle vs après corrections',
+    control12Note: `control12 est un nouvel ensemble figé de ${fmt(ACCURACY_CONTROL12.queries)} requêtes (${fmt(ACCURACY_CONTROL12.queries / ACCURACY_FACTS.languages)} par langue, avec fautes de frappe et demandes no-tool). Le premier passage est la base à l’aveugle ; le résultat après corrections est le second passage sur les mêmes requêtes inchangées après des corrections générales du classement.`,
+    control12Legend: { baseline: 'Base à l’aveugle', afterFix: 'Après corrections' },
+    control12Metrics: { top1: 'top-1', top3: 'top-3', mrr: 'MRR', noTool: 'no-tool (part)' },
+    baselineLabel: 'base à l’aveugle de control12',
+    baselineNote: (hits: string, total: string, top3: string, mrr: string) => `${hits} requêtes sur ${total} ont touché le rang 1 au premier passage à l’aveugle ; top-3 ${top3}, MRR ${mrr}.`,
+    afterFixLabel: 'control12 après corrections',
+    afterFixNote: (hits: string, total: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${hits} requêtes sur ${total} ont touché le rang 1 après corrections ; top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. C’est un passage de régression, pas une preuve sur des utilisateurs inédits.`,
+    gainLabel: 'gain de control12 après corrections',
+    gainNote: `hausse absolue du top-1 entre la base à l’aveugle et le passage après corrections sur les mêmes ${fmt(ACCURACY_CONTROL12.queries)} requêtes`,
+    combinedLabel: `Les ${fmt(ACCURACY_FACTS.combinedSets)} ensembles réunis · informatif`,
+    combinedNote: (sets: string, queries: string, top1: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${queries} requêtes sur ${sets} ensembles : top-1 ${top1}, top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. Ce total additionne les métriques actuelles après corrections, y compris les ensembles de réglage control1–control3 ; ce n’est pas un premier passage à l’aveugle.`,
     notesTitle: 'Ce que le graphique mesure, et ce qu’il ne mesure pas',
     notes: [
-      'Seuls les premiers passages sont affichés : chaque ensemble a été figé avant son premier passage et mesuré une fois avant les corrections pour cet ensemble. Les passages ultérieurs des anciens ensembles après corrections sont des tests de régression, pas une preuve sur de nouveaux utilisateurs ; ils ne figurent donc pas ici.',
+      'Le graphique et le tableau principaux montrent seulement le premier passage à l’aveugle de chaque ensemble de mesure (control4–control12) : chaque fichier a été figé avant son premier passage et mesuré une fois avant les corrections pour cet ensemble. Les passages après corrections sont des tests de régression sur des fichiers inchangés, montrés à part pour control12, pas une preuve sur des questions inédites.',
       `Chaque ensemble couvre ${fmt(ACCURACY_FACTS.languages)} langues (EN, DE, ES, FR, UK, PL) et contient des fautes de frappe ou des accents manquants ; ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} demandes par ensemble n’ont aucun outil correspondant (no-tool).`,
-      `Sur l’ensemble control9 (raccourcis de chat d’assistance et questions de runbook), ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} demandes no-tool sur ${fmt(ACCURACY_FACTS.latestNoToolTotal)} (« pas d’outil correspondant ») ont été bien traitées.`,
-      'Les six ensembles utilisent des styles différents : questions d’un nouvel utilisateur, tickets de flux de travail, conversation de chat, fragments de barre de recherche, commandes dictées à la voix et raccourcis de chat d’assistance avec questions de runbook.',
-      `Les ensembles de réglage control1–control3 sont séparés et exclus. Ce sont des mesures sur six ensembles fixes (${fmt(ACCURACY_FACTS.totalQueries)} requêtes), pas une garantie pour chaque requête.`,
+      `Base de control12 : top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Après corrections : top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
+      `Les ensembles de réglage control1–control3 sont séparés ; l’encadré informatif de total les ajoute à tous les ensembles de mesure (${fmt(ACCURACY_FACTS.combinedSets)} ensembles, ${fmt(ACCURACY_FACTS.combinedQueries)} requêtes, valeurs actuelles après corrections). Les ensembles de mesure eux-mêmes sont ${fmt(ACCURACY_FACTS.totalQueries)} requêtes fixes, pas une garantie pour chaque requête.`,
     ],
   },
   learning: {
@@ -628,6 +638,28 @@ export const lazyFr: LazyCopy = {
     failureFailedReductionLabel: 'd’appels échoués en moins',
     failureTokensReductionLabel: 'de jetons de tâches en moins au total (net)',
     failureWhat: `Pour un nom d’outil inconnu, le serveur propose jusqu’à ${fmt(FAILURE_LEARNING.maxCloseNames)} noms proches du catalogue\u00A0; une erreur de validation indique le champ à corriger.`,
+    capabilitiesTitle: 'D’autres façons de parler au serveur',
+    capabilitiesNote: 'Notes courtes et vérifiées du serveur actuel. Aucun chiffre supplémentaire n’est annoncé.',
+    capabilities: [
+      {
+        tag: 'Retours d’agents',
+        title: 'Dire au serveur ce qui a bloqué l’agent',
+        body: 'submit_feedback permet à un agent de signaler un blocage ou une réponse trompeuse. Le protocole de retours est à /.well-known/agent-feedback, et les opérateurs lisent les signalements via GET /api/feedback avec la portée traces:read.',
+        endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Découverte du serveur',
+        title: 'Server Card et AI Catalog',
+        body: 'GET /server-card décrit le serveur aux clients compatibles Server Cards, et /.well-known/ai-catalog.json inscrit la carte dans un manifeste AI Catalog. Ce sont deux points d’accès de découverte.',
+        endpoints: ['/server-card', '/.well-known/ai-catalog.json'],
+      },
+      {
+        tag: 'Skills via MCP',
+        title: 'Skills via MCP uniquement avec le statut promoted',
+        body: 'skills/list et skills/get listent et renvoient uniquement les skills dont le statut de porte est promoted. Les fichiers de skill se lisent avec la méthode standard resources/read.',
+        endpoints: ['skills/list', 'skills/get', 'resources/read'],
+      },
+    ],
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

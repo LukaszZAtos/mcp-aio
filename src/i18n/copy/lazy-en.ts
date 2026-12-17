@@ -3,7 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
-import { ACCURACY_FACTS } from '../../accuracy-data'
+import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 
@@ -560,7 +560,7 @@ export const lazyEn = {
         search: 'Search probe',
       },
       newViewDescriptions: {
-        quality: 'First runs on frozen sets, the accuracy chart and the tuning sets in one view.',
+        quality: 'First runs on frozen sets through control12, its blind baseline vs after-fix panel, the tuning sets and the combined row in one view.',
         learning: 'The 20% → 90% simulation, before-and-after per set and live server data with next-tool hints and failed calls.',
         search: 'A plain-language query, scored hits and the reasons behind each result from the local console.',
       },
@@ -575,18 +575,14 @@ export const lazyEn = {
 },
   accuracy: {
     eyebrow: 'Tool search · fresh sets',
-    title: 'Search that gets better on fresh questions',
-    sub: `First-result accuracy of tool_search on six new, frozen sets: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Each point is the first run on its set, before any fix for that set.`,
-    latestLabel: 'Latest set · control9',
-    latestNote: (hits: string, total: string) => `${hits} of ${total} queries returned the expected tool first; control9 uses support-chat shorthand and runbook questions.`,
-    gainLabel: 'Gain from control4 to control9',
-    gainNote: 'absolute increase in first-result accuracy',
-    chartTitle: 'First-result accuracy on six fresh sets',
-    axisLabel: 'first-result accuracy',
+    title: 'Fresh questions show the baseline; after-fix results stay separate',
+    sub: `Blind first-run accuracy of tool_search on ${fmt(ACCURACY_FACTS.sets)} frozen measurement sets (control4–control12), ${fmt(ACCURACY_FACTS.totalQueries)} queries: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. The chart and table show only the first run of each set, before any fix for that set.`,
+    chartTitle: `Blind first-run accuracy on ${fmt(ACCURACY_FACTS.sets)} fresh sets`,
+    axisLabel: 'first-result accuracy (blind baseline)',
     queriesLabel: (count: string) => `${count} queries`,
     noToolLabel: (count: string) => `${count} no-tool`,
-    tableCaption: 'First run on each of the six frozen measurement sets: query count, query style, date and first-result accuracy of tool_search.',
-    columns: { set: 'Set', style: 'Query style', queries: 'Queries', date: 'Date', accuracy: 'First result' },
+    tableCaption: `Blind first run on each of the ${fmt(ACCURACY_FACTS.sets)} frozen measurement sets (control4–control12): query count, query style, date and first-result accuracy of tool_search.`,
+    columns: { set: 'Set', style: 'Query style', queries: 'Queries', date: 'Date', accuracy: 'Blind baseline' },
     styles: {
       control4: 'first-time user prompts',
       control5: 'workflow tickets',
@@ -594,14 +590,28 @@ export const lazyEn = {
       control7: 'command-bar fragments',
       control8: 'voice-dictation commands',
       control9: 'support-chat shorthand and runbook questions',
+      control10: 'product-documentation paraphrases',
+      control11: 'everyday work and life outcomes',
+      control12: 'feedback, server discovery and project/life context',
     },
+    control12Title: 'control12: blind baseline vs after fix',
+    control12Note: `control12 is a new frozen set of ${fmt(ACCURACY_CONTROL12.queries)} queries (${fmt(ACCURACY_CONTROL12.queries / ACCURACY_FACTS.languages)} per language, with typos and no-tool requests). The first run is the blind baseline; the after-fix result is the rerun on the same unchanged queries after general ranking fixes.`,
+    control12Legend: { baseline: 'Blind baseline', afterFix: 'After fix' },
+    control12Metrics: { top1: 'top-1', top3: 'top-3', mrr: 'MRR', noTool: 'no-tool (ratio)' },
+    baselineLabel: 'control12 blind baseline',
+    baselineNote: (hits: string, total: string, top3: string, mrr: string) => `${hits} of ${total} queries hit at rank 1 on the first blind run; top-3 ${top3}, MRR ${mrr}.`,
+    afterFixLabel: 'control12 after fixes',
+    afterFixNote: (hits: string, total: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${hits} of ${total} queries hit at rank 1 on the after-fix rerun; top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. This is a regression rerun, not unseen-user evidence.`,
+    gainLabel: 'control12 gain after fixes',
+    gainNote: `absolute top-1 increase from the blind baseline to the after-fix rerun on the same ${fmt(ACCURACY_CONTROL12.queries)} queries`,
+    combinedLabel: `All ${fmt(ACCURACY_FACTS.combinedSets)} sets combined · informational`,
+    combinedNote: (sets: string, queries: string, top1: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${queries} queries across ${sets} sets: top-1 ${top1}, top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. This aggregates current after-fix metrics, including tuning sets control1–control3, and is not a blind first-run result.`,
     notesTitle: 'What the chart counts, and what it does not',
     notes: [
-      'Only first runs are shown: each set was frozen before its first run and measured once before fixes for that set. Later reruns of older sets after fixes are regression checks, not evidence on new questions, so they are not shown here.',
+      'The main chart and table show only the blind first run of each measurement set (control4–control12): every file was frozen before its first run and measured once before fixes for that set. After-fix reruns are regression checks on unchanged files, shown separately for control12, not evidence on unseen questions.',
       `Each set covers ${fmt(ACCURACY_FACTS.languages)} languages (EN, DE, ES, FR, UK, PL) and includes typos or missing diacritics; ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} requests per set have no matching tool (no-tool).`,
-      `On control9's support-chat shorthand set, ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} of ${fmt(ACCURACY_FACTS.latestNoToolTotal)} no-tool requests ("no such tool") were handled correctly.`,
-      'The six sets use different query styles: first-time user prompts, workflow tickets, conversational chat, command-bar fragments, voice-dictation commands and support-chat shorthand with runbook questions.',
-      `Tuning sets control1–control3 are separate and excluded. These are measurements on six fixed sets (${fmt(ACCURACY_FACTS.totalQueries)} queries), not a guarantee for every query.`,
+      `control12 baseline: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. After fixes: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
+      `Tuning sets control1–control3 are separate; the informational combined box adds them to all measurement sets (${fmt(ACCURACY_FACTS.combinedSets)} sets, ${fmt(ACCURACY_FACTS.combinedQueries)} queries, current after-fix values). The measurement sets themselves are ${fmt(ACCURACY_FACTS.totalQueries)} fixed queries, not a guarantee for every query.`,
     ],
   },
   learning: {
@@ -649,6 +659,28 @@ export const lazyEn = {
     failureFailedReductionLabel: 'fewer failed calls',
     failureTokensReductionLabel: 'fewer total task tokens (net)',
     failureWhat: `For an unknown tool name, the server suggests up to ${fmt(FAILURE_LEARNING.maxCloseNames)} close catalog names; a validation error names the field to fix.`,
+    capabilitiesTitle: 'More ways to talk to the server',
+    capabilitiesNote: 'Short, verified notes from the current server build. No extra counts are claimed here.',
+    capabilities: [
+      {
+        tag: 'Agent feedback',
+        title: 'Tell the server what blocked the agent',
+        body: 'submit_feedback lets an agent report a blocker or a misleading answer. Agents can discover the feedback protocol from /.well-known/agent-feedback, and operators read reports through GET /api/feedback with the traces:read scope.',
+        endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Server discovery',
+        title: 'Server Card and AI Catalog',
+        body: 'GET /server-card describes the server for clients that support Server Cards, and /.well-known/ai-catalog.json lists the card in an AI Catalog manifest. Both are discovery endpoints.',
+        endpoints: ['/server-card', '/.well-known/ai-catalog.json'],
+      },
+      {
+        tag: 'Skills over MCP',
+        title: 'Promoted skills through MCP',
+        body: 'skills/list and skills/get list and return only skills with gate status promoted. Skill files are read with the standard resources/read method.',
+        endpoints: ['skills/list', 'skills/get', 'resources/read'],
+      },
+    ],
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

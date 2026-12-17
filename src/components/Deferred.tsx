@@ -7,8 +7,9 @@ import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 
   anchors, section counts and overflow checks see the same page before the
   chunk arrives.
 */
-export function deferred(id: string, className: string, load: () => Promise<{ default: ComponentType }>) {
+export function deferred(id: string, className: string, load: () => Promise<{ default: ComponentType }>, alias?: string) {
   const Lazy = lazy(load)
+  const anchor = alias ? <span id={alias} /> : null
   return function DeferredSection() {
     const [show, setShow] = useState(false)
     const ref = useRef<HTMLElement>(null)
@@ -40,9 +41,21 @@ export function deferred(id: string, className: string, load: () => Promise<{ de
       }
     }, [show])
 
-    if (!show) return <section ref={ref} id={id} className={className} aria-busy="true" />
+    if (!show) {
+      return (
+        <section ref={ref} id={id} className={className} aria-busy="true">
+          {anchor}
+        </section>
+      )
+    }
     return (
-      <Suspense fallback={<section id={id} className={className} aria-busy="true" />}>
+      <Suspense
+        fallback={
+          <section id={id} className={className} aria-busy="true">
+            {anchor}
+          </section>
+        }
+      >
         <Lazy />
       </Suspense>
     )

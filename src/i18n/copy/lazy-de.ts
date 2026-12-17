@@ -3,7 +3,7 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
-import { ACCURACY_FACTS } from '../../accuracy-data'
+import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 import type { LazyCopy } from './lazy-en'
@@ -537,7 +537,7 @@ export const lazyDe: LazyCopy = {
         search: 'Suchprobe',
       },
       newViewDescriptions: {
-        quality: 'Erste Läufe auf eingefrorenen Sätzen, das Genauigkeitsdiagramm und die Tuning-Sätze in einer Ansicht.',
+        quality: 'Erste Läufe auf eingefrorenen Sätzen bis control12, die Ansicht Baseline vs. nach Korrekturen, die Tuning-Sätze und die Summenzeile in einer Ansicht.',
         learning: 'Die Simulation 20 % → 90 %, Vorher/Nachher pro Satz und Live-Daten des Servers mit Hinweisen zum nächsten Werkzeug und fehlgeschlagenen Aufrufen.',
         search: 'Eine Frage in natürlicher Sprache, bewertete Treffer und die Gründe für jedes Ergebnis aus der lokalen Konsole.',
       },
@@ -552,18 +552,14 @@ export const lazyDe: LazyCopy = {
 },
   accuracy: {
     eyebrow: 'Werkzeugsuche · frische Sätze',
-    title: 'Suche, die bei frischen Fragen besser wird',
-    sub: `Trefferquote beim ersten Ergebnis von tool_search auf sechs neuen, eingefrorenen Fragensätzen: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Jeder Punkt ist der erste Lauf auf seinem Satz, vor Korrekturen für diesen Satz.`,
-    latestLabel: 'Neuester Satz · control9',
-    latestNote: (hits: string, total: string) => `${hits} von ${total} Abfragen fanden das erwartete Werkzeug an erster Stelle; control9 sind Support-Chat-Kürzel und Runbook-Fragen.`,
-    gainLabel: 'Zuwachs von control4 bis control9',
-    gainNote: 'absoluter Anstieg der Trefferquote beim ersten Ergebnis',
-    chartTitle: 'Trefferquote beim ersten Ergebnis in sechs frischen Sätzen',
-    axisLabel: 'Trefferquote beim ersten Ergebnis',
+    title: 'Frische Fragen zeigen die Baseline; Ergebnisse nach Korrekturen stehen getrennt',
+    sub: `Blinde Trefferquote beim ersten Ergebnis von tool_search auf ${fmt(ACCURACY_FACTS.sets)} eingefrorenen Messsätzen (control4–control12), ${fmt(ACCURACY_FACTS.totalQueries)} Abfragen: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. Diagramm und Tabelle zeigen nur den ersten Lauf jedes Satzes, vor Korrekturen für diesen Satz.`,
+    chartTitle: `Blinde Trefferquote beim ersten Ergebnis in ${fmt(ACCURACY_FACTS.sets)} frischen Sätzen`,
+    axisLabel: 'Trefferquote beim ersten Ergebnis (blinde Baseline)',
     queriesLabel: (count: string) => `${count} Abfragen`,
     noToolLabel: (count: string) => `${count} ohne Werkzeug`,
-    tableCaption: 'Erster Lauf jedes der sechs eingefrorenen Messsätze: Anzahl der Abfragen, Fragenstil, Datum und Trefferquote beim ersten Ergebnis von tool_search.',
-    columns: { set: 'Satz', style: 'Fragenstil', queries: 'Abfragen', date: 'Datum', accuracy: 'Erstes Ergebnis' },
+    tableCaption: `Blinder erster Lauf jedes der ${fmt(ACCURACY_FACTS.sets)} eingefrorenen Messsätze (control4–control12): Anzahl der Abfragen, Fragenstil, Datum und Trefferquote beim ersten Ergebnis von tool_search.`,
+    columns: { set: 'Satz', style: 'Fragenstil', queries: 'Abfragen', date: 'Datum', accuracy: 'Blinde Baseline' },
     styles: {
       control4: 'Fragen neuer Nutzer',
       control5: 'Workflow-Tickets',
@@ -571,14 +567,28 @@ export const lazyDe: LazyCopy = {
       control7: 'Suchleisten-Fragmente',
       control8: 'Sprachdiktat-Befehle',
       control9: 'Support-Chat-Kürzel und Runbook-Fragen',
+      control10: 'Paraphrasen der Produktdokumentation',
+      control11: 'alltägliche Arbeits- und Lebensziele',
+      control12: 'Feedback, Server-Erkennung und Projekt-/Lebenskontext',
     },
+    control12Title: 'control12: blinde Baseline vs. nach Korrekturen',
+    control12Note: `control12 ist ein neuer eingefrorener Satz mit ${fmt(ACCURACY_CONTROL12.queries)} Abfragen (${fmt(ACCURACY_CONTROL12.queries / ACCURACY_FACTS.languages)} pro Sprache, mit Tippfehlern und no-tool-Anfragen). Der erste Lauf ist die blinde Baseline; das Ergebnis nach Korrekturen ist der erneute Lauf auf denselben unveränderten Abfragen nach allgemeinen Ranking-Korrekturen.`,
+    control12Legend: { baseline: 'Blinde Baseline', afterFix: 'Nach Korrekturen' },
+    control12Metrics: { top1: 'top-1', top3: 'top-3', mrr: 'MRR', noTool: 'no-tool (Anteil)' },
+    baselineLabel: 'control12 blinde Baseline',
+    baselineNote: (hits: string, total: string, top3: string, mrr: string) => `${hits} von ${total} Abfragen trafen im ersten blinden Lauf auf Platz 1; top-3 ${top3}, MRR ${mrr}.`,
+    afterFixLabel: 'control12 nach Korrekturen',
+    afterFixNote: (hits: string, total: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${hits} von ${total} Abfragen trafen nach den Korrekturen auf Platz 1; top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. Das ist ein Regressionstest, kein Beleg für ungesehene Nutzer.`,
+    gainLabel: 'Zuwachs von control12 nach Korrekturen',
+    gainNote: `absoluter Anstieg von top-1 von der blinden Baseline zum Lauf nach Korrekturen auf denselben ${fmt(ACCURACY_CONTROL12.queries)} Abfragen`,
+    combinedLabel: `Alle ${fmt(ACCURACY_FACTS.combinedSets)} Sätze zusammen · informativ`,
+    combinedNote: (sets: string, queries: string, top1: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${queries} Abfragen in ${sets} Sätzen: top-1 ${top1}, top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. Dies summiert aktuelle Werte nach Korrekturen, einschließlich der Tuning-Sätze control1–control3; es ist kein blinder erster Lauf.`,
     notesTitle: 'Was das Diagramm zählt – und was nicht',
     notes: [
-      'Nur erste Läufe werden gezeigt: Jeder Satz wurde vor dem ersten Lauf eingefroren und einmal vor Korrekturen für diesen Satz gemessen. Spätere Läufe älterer Sätze nach Korrekturen sind Regressionstests, kein Beleg für neue Nutzer, und werden hier deshalb nicht gezeigt.',
+      'Hauptdiagramm und Tabelle zeigen nur den blinden ersten Lauf jedes Messsatzes (control4–control12): Jede Datei wurde vor dem ersten Lauf eingefroren und einmal vor Korrekturen für diesen Satz gemessen. Läufe nach Korrekturen sind Regressionstests auf unveränderten Dateien, für control12 separat gezeigt, kein Beleg für ungesehene Fragen.',
       `Jeder Satz deckt ${fmt(ACCURACY_FACTS.languages)} Sprachen ab (EN, DE, ES, FR, UK, PL) und enthält Tippfehler oder fehlende diakritische Zeichen; ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} Anfragen pro Satz ohne passendes Werkzeug (no-tool).`,
-      `Im Satz control9 (Support-Chat-Kürzel und Runbook-Fragen) wurden ${fmt(ACCURACY_FACTS.latestNoToolCorrect)} von ${fmt(ACCURACY_FACTS.latestNoToolTotal)} no-tool-Anfragen („kein solches Werkzeug“) richtig behandelt.`,
-      'Die sechs Sätze nutzen verschiedene Fragenstile: Fragen neuer Nutzer, Workflow-Tickets, Gespräch im Chat, Suchleisten-Fragmente, Sprachdiktat-Befehle sowie Support-Chat-Kürzel und Runbook-Fragen.',
-      `Die Tuning-Sätze control1–control3 sind getrennt und zählen nicht mit. Das ist eine Messung an sechs festen Sätzen (${fmt(ACCURACY_FACTS.totalQueries)} Abfragen), keine Garantie für jede Anfrage.`,
+      `control12-Baseline: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Nach Korrekturen: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
+      `Die Tuning-Sätze control1–control3 sind getrennt; die informative Summenbox nimmt sie zu allen Messsätzen hinzu (${fmt(ACCURACY_FACTS.combinedSets)} Sätze, ${fmt(ACCURACY_FACTS.combinedQueries)} Abfragen, aktuelle Werte nach Korrekturen). Die Messsätze selbst sind ${fmt(ACCURACY_FACTS.totalQueries)} feste Abfragen, keine Garantie für jede Anfrage.`,
     ],
   },
   learning: {
@@ -626,6 +636,28 @@ export const lazyDe: LazyCopy = {
     failureFailedReductionLabel: 'weniger fehlgeschlagene Aufrufe',
     failureTokensReductionLabel: 'weniger Gesamt-Tokens der Aufgaben (netto)',
     failureWhat: `Bei einem unbekannten Werkzeugnamen schlägt der Server bis zu ${fmt(FAILURE_LEARNING.maxCloseNames)} ähnliche Katalognamen vor; ein Validierungsfehler nennt das zu korrigierende Feld.`,
+    capabilitiesTitle: 'Mehr Wege zum Server',
+    capabilitiesNote: 'Kurze, geprüfte Hinweise aus dem aktuellen Serverstand. Ohne weitere Zahlen.',
+    capabilities: [
+      {
+        tag: 'Agent-Feedback',
+        title: 'Dem Server sagen, was den Agenten blockiert',
+        body: 'Mit submit_feedback meldet ein Agent einen Blocker oder eine irreführende Antwort. Das Feedback-Protokoll steht unter /.well-known/agent-feedback; Betreiber lesen Meldungen über GET /api/feedback mit dem Scope traces:read.',
+        endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Server-Erkennung',
+        title: 'Server Card und AI Catalog',
+        body: 'GET /server-card beschreibt den Server für Clients mit Server-Card-Unterstützung, und /.well-known/ai-catalog.json führt die Karte in einem AI-Catalog-Manifest auf. Beides sind Discovery-Endpunkte.',
+        endpoints: ['/server-card', '/.well-known/ai-catalog.json'],
+      },
+      {
+        tag: 'Skills über MCP',
+        title: 'Skills über MCP nur mit Status promoted',
+        body: 'skills/list und skills/get listen und liefern nur Skills mit Gate-Status promoted. Skill-Dateien liest man mit der Standardmethode resources/read.',
+        endpoints: ['skills/list', 'skills/get', 'resources/read'],
+      },
+    ],
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

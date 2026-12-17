@@ -3,11 +3,12 @@ import { cx } from '../../lib/cx'
 import { DIAGRAM_FONT, useDraw } from '../diagrams/useDraw'
 
 /*
-  First-result accuracy on the six fresh measurement sets. The desktop chart
-  is an SVG column chart; on narrow screens the same sets stack vertically as
-  rows with full-width bars. Values come from src/accuracy-data.ts. Bars grow
-  once when the chart reaches the viewport and sit still under
-  prefers-reduced-motion. Every colour is a token from the page palette.
+  Blind first-run accuracy on the nine fresh measurement sets (control4 to
+  control12). The desktop chart is an SVG column chart; on narrow screens the
+  same sets stack vertically as rows with full-width bars. Values come from
+  src/accuracy-data.ts. Bars grow once when the chart reaches the viewport and
+  sit still under prefers-reduced-motion. Every colour is a token from the page
+  palette.
 */
 export type AccuracyDatum = {
   id: string
@@ -43,7 +44,7 @@ export function AccuracyChart({
   const { ref, drawn } = useDraw<HTMLDivElement>(900)
 
   const width = 720
-  const height = 314
+  const height = 318
   const left = 50
   const right = 704
   const top = 38
@@ -51,7 +52,7 @@ export function AccuracyChart({
   const plotWidth = right - left
   const plotHeight = bottom - top
   const slot = plotWidth / Math.max(data.length, 1)
-  const barWidth = Math.min(76, slot * 0.46)
+  const barWidth = Math.min(56, slot * 0.46)
   const ticks = [0, 0.5, 1]
   const yFor = (value: number) => bottom - value * plotHeight
   const tickText = (value: number) => (value === 0 ? '0' : formatNumber(value, lang, 1))
@@ -99,7 +100,7 @@ export function AccuracyChart({
           const fullHeight = Math.max(4, item.value * plotHeight)
           const y = bottom - fullHeight
           const tone = TONE[i % TONE.length]!
-          const delay = i * 100
+          const delay = i * 80
           const transition = `y 760ms cubic-bezier(.4, 0, .2, 1) ${delay}ms, height 760ms cubic-bezier(.4, 0, .2, 1) ${delay}ms`
           return (
             <g key={item.id} data-accuracy-set={item.id}>
@@ -123,46 +124,46 @@ export function AccuracyChart({
               />
               <text
                 x={centre}
-                y={y - 11}
+                y={y - 9}
                 textAnchor="middle"
                 fill={tone.text}
                 fontFamily={DIAGRAM_FONT}
-                fontSize="24"
+                fontSize="17"
                 fontWeight="600"
                 style={{
                   opacity: drawn ? 1 : 0,
-                  transition: `opacity 380ms ease-out ${delay + 260}ms`,
+                  transition: `opacity 380ms ease-out ${delay + 240}ms`,
                 }}
               >
                 {item.display}
               </text>
               <text
                 x={centre}
-                y={bottom + 25}
+                y={bottom + 21}
                 textAnchor="middle"
                 fill="var(--color-fg)"
                 fontFamily={DIAGRAM_FONT}
-                fontSize="17"
+                fontSize="12.5"
               >
                 {item.id}
               </text>
               <text
                 x={centre}
-                y={bottom + 45}
+                y={bottom + 38}
                 textAnchor="middle"
                 fill="var(--color-muted)"
                 fontFamily={DIAGRAM_FONT}
-                fontSize="13.5"
+                fontSize="10.5"
               >
                 {item.queries}
               </text>
               <text
                 x={centre}
-                y={bottom + 64}
+                y={bottom + 54}
                 textAnchor="middle"
                 fill="var(--color-faint)"
                 fontFamily={DIAGRAM_FONT}
-                fontSize="12.5"
+                fontSize="9.5"
               >
                 {item.date}
               </text>
@@ -192,7 +193,7 @@ export function AccuracyChart({
                     width: `${Math.max(3, item.value * 100)}%`,
                     background: tone.bar,
                     transform: drawn ? 'scaleX(1)' : 'scaleX(0)',
-                    transition: `transform 760ms cubic-bezier(.4, 0, .2, 1) ${i * 100}ms`,
+                    transition: `transform 760ms cubic-bezier(.4, 0, .2, 1) ${i * 80}ms`,
                   }}
                 />
               </span>

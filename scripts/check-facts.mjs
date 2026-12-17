@@ -20,6 +20,8 @@ import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { validateControl12Report, validateQualityMetrics } from './lib/control12-validation.mjs'
+
 const OWNER = 'LukaszZAtos'
 const REPO = 'mcp-aio'
 const REF = process.env.FACTS_REF || 'main'
@@ -54,6 +56,8 @@ const FAILURE_LEARNING_MD = 'console/docs/proof-agent-ux/failure-learning.md'
 const AGENT_UX_DOC = 'console/docs/agent-ux.md'
 const EVAL_DOC = 'console/docs/proof-agent-ux/eval.md'
 const CONTROL_JSON = 'console/docs/proof-agent-ux/control.json'
+const CONTROL12_JSON = 'console/docs/proof-agent-ux/control12.json'
+const CONTROL12_MD = 'console/docs/proof-agent-ux/control12.md'
 const CONSOLE_SCHEMA_TOKENS = 'console/agent-env-mcp-server/src/lib/schema-tokens.generated.ts'
 
 async function read(path) {
@@ -372,42 +376,78 @@ export const TASK_FACTS: {
 `
 
 /*
-  Search accuracy section data: only the first run of each fresh measurement
-  set (control4-control9), never the after-fix reruns. The first-run numbers come
-  from the committed reports (console/docs/agent-ux.md and
+  Search accuracy section data: the blind first run of each fresh measurement
+  set (control4-control12) and the after-fix reruns, sealed separately so the
+  page never presents a regression rerun as a first-run result. First-run
+  numbers come from the committed reports (console/docs/agent-ux.md and
   console/docs/proof-agent-ux/eval.md); query totals, language coverage, no-tool
-  totals, typo counts and the frozen SHA-256 checksums come from the query files
-  and control.json. check-facts seals every value against those sources and
-  regenerates src/accuracy-data.ts, so the chart cannot drift from the repository.
+  totals, typo counts and the frozen SHA-256 checksums come from the query files,
+  control.json and control12.json. The combined row is recomputed from all sets
+  in control.json. check-facts seals every value and regenerates
+  src/accuracy-data.ts, so the charts cannot drift from the repository.
 */
-const ACCURACY_IDS = ['control4', 'control5', 'control6', 'control7', 'control8', 'control9']
+const ACCURACY_IDS = [
+  'control4',
+  'control5',
+  'control6',
+  'control7',
+  'control8',
+  'control9',
+  'control10',
+  'control11',
+  'control12',
+]
 const accuracyDocTexts = {
   agentUx: await read(AGENT_UX_DOC),
   eval: await read(EVAL_DOC),
 }
 const controlJson = JSON.parse(await read(CONTROL_JSON))
 const controlSets = Array.isArray(controlJson.sets) ? controlJson.sets : []
+const control12Json = JSON.parse(await read(CONTROL12_JSON))
+const control12Md = await read(CONTROL12_MD)
+const round3 = (value) => Number(Number(value).toFixed(3))
+const round4 = (value) => Number(Number(value).toFixed(4))
 const mdParagraphs = (doc) =>
   doc
     .split(/\n\s*\n/)
     .map((part) => part.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
 const firstRunFromDoc = (doc, id, requireNoTool = true) => {
-  const para = mdParagraphs(doc).find((part) => part.startsWith(`\`${id}\``))
+  const marker = `\`${id}\``
+  let para = mdParagraphs(doc).find((part) => part.startsWith(marker))
+  if (!para) {
+    for (const part of mdParagraphs(doc)) {
+      const index = part.indexOf(marker)
+      if (index < 0) continue
+      const tail = part.slice(index)
+      if (/(?:measured top-1|first run was top-1|first-run result: top-1)/i.test(tail)) {
+        para = tail
+        break
+      }
+    }
+  }
   if (!para) throw new Error(`first-run accuracy paragraph for ${id} was not found`)
-  const top1Text = para.match(/(?:measured top-1|first run was top-1|first-run result: top-1)\s+([0-9.]+)/i)?.[1]
+  const top1Text = para.match(/(?:measured top-1|first run was top-1|first-run result: top-1)\s+([0-9]+(?:\.[0-9]+)?)/i)?.[1]
+  const top3Text = para.match(/top-3\s+([0-9]+(?:\.[0-9]+)?)/i)?.[1]
+  const mrrText = para.match(/MRR\s+([0-9]+(?:\.[0-9]+)?)/i)?.[1]
   const noTool = para.match(/no-tool\s+(\d+)\/(\d+)/i)
-  if (!top1Text || (requireNoTool && !noTool)) throw new Error(`first-run top-1 or no-tool value for ${id} was not found`)
+  if (!top1Text || !top3Text || !mrrText || (requireNoTool && !noTool)) {
+    throw new Error(`first-run top-1, top-3, MRR or no-tool value for ${id} was not found`)
+  }
   return {
     top1: Number(top1Text),
+    top3: Number(top3Text),
+    mrr: Number(mrrText),
     noToolCorrect: noTool ? Number(noTool[1]) : null,
     noToolTotal: noTool ? Number(noTool[2]) : null,
   }
 }
 const accuracyProblems = []
 const accuracyRows = []
+const control12Date = typeof control12Json.generatedAt === 'string' ? control12Json.generatedAt.slice(0, 10) : ''
 for (const id of ACCURACY_IDS) {
   const number = id.replace('control', '')
+  const isControl12 = id === 'control12'
   const queryPath = `console/scripts/agent-ux-control${number}-queries.json`
   const sidecarPath = `${queryPath}.sha256`
   const queryRaw = await read(queryPath)
@@ -420,16 +460,30 @@ for (const id of ACCURACY_IDS) {
   const computedHash = createHash('sha256').update(queryRaw).digest('hex')
   const queries = list.length
   const noTool = list.filter(
-    (q) => String(q?.kind ?? '').includes('no_tool') || (Array.isArray(q?.tags) && q.tags.includes('no_tool')),
+    (q) =>
+      String(q?.kind ?? '').includes('no_tool') ||
+      (Array.isArray(q?.tags) && q.tags.includes('no_tool')) ||
+      (Array.isArray(q?.expected) && q.expected.length === 0),
   ).length
   const typos = list.filter(
     (q) => (Array.isArray(q?.tags) && q.tags.includes('typo')) || String(q?.kind ?? '').includes('typo'),
   ).length
   const langs = new Set(list.map((q) => q?.lang))
   const allLangs = ['en', 'de', 'es', 'fr', 'uk', 'pl'].every((code) => langs.has(code)) && langs.size === 6
-  const date = typeof queryDoc.frozenAt === 'string' ? queryDoc.frozenAt : ''
+  const date =
+    typeof queryDoc.frozenAt === 'string' ? queryDoc.frozenAt : isControl12 ? control12Date : ''
   const hits = Math.round(expected.top1 * queries)
-  if (queryDoc.role !== 'measurement') accuracyProblems.push(`${id}: role ${queryDoc.role} is not measurement`)
+  const metrics = controlSet?.metrics ?? {}
+  const afterFix = {
+    top1: round3(metrics.top1 ?? NaN),
+    top3: round3(metrics.top3 ?? NaN),
+    mrr: round3(metrics.mrr ?? NaN),
+    noToolCorrect: metrics.noToolCorrect ?? 0,
+    noToolTotal: metrics.noToolTotal ?? 0,
+  }
+  if (!isControl12 && typeof queryDoc.role === 'string' && queryDoc.role !== 'measurement')
+    accuracyProblems.push(`${id}: role ${queryDoc.role} is not measurement`)
+  if (!isControl12 && queryDoc.role === undefined) accuracyProblems.push(`${id}: query file has no measurement role`)
   if (controlSet?.role !== 'measurement') accuracyProblems.push(`${id}: control.json role ${controlSet?.role} is not measurement`)
   if (controlSet?.queries !== queries) accuracyProblems.push(`${id}: control.json queries ${controlSet?.queries} != ${queries}`)
   if (controlSet?.file !== `scripts/agent-ux-control${number}-queries.json`)
@@ -437,50 +491,191 @@ for (const id of ACCURACY_IDS) {
   if (!sidecarHash || sidecarHash !== computedHash) accuracyProblems.push(`${id}: sidecar sha256 does not match the query file`)
   if (controlSet?.sha256 !== computedHash) accuracyProblems.push(`${id}: control.json sha256 does not match the query file`)
   if (expected.top1 !== fromAgentDoc.top1) accuracyProblems.push(`${id}: first-run top-1 differs between eval.md and agent-ux.md`)
+  if (expected.top3 !== fromAgentDoc.top3) accuracyProblems.push(`${id}: first-run top-3 differs between eval.md and agent-ux.md`)
+  if (expected.mrr !== fromAgentDoc.mrr) accuracyProblems.push(`${id}: first-run MRR differs between eval.md and agent-ux.md`)
   if (expected.noToolTotal !== null && (expected.noToolCorrect !== fromAgentDoc.noToolCorrect || expected.noToolTotal !== fromAgentDoc.noToolTotal))
     accuracyProblems.push(`${id}: first-run no-tool differs between eval.md and agent-ux.md`)
   if (fromAgentDoc.noToolTotal !== noTool) accuracyProblems.push(`${id}: no-tool total ${fromAgentDoc.noToolTotal} != ${noTool} query requests`)
   if (fromAgentDoc.noToolCorrect !== null && (fromAgentDoc.noToolCorrect < 0 || fromAgentDoc.noToolCorrect > noTool))
     accuracyProblems.push(`${id}: no-tool correct ${fromAgentDoc.noToolCorrect} is out of range for ${noTool} requests`)
   if (!Number.isFinite(expected.top1) || expected.top1 <= 0 || expected.top1 > 1) accuracyProblems.push(`${id}: top-1 ${expected.top1} is out of range`)
-  if (queries <= 0 || Number((hits / queries).toFixed(3)) !== expected.top1) accuracyProblems.push(`${id}: first-run top-1 ${expected.top1} does not match ${hits}/${queries}`)
+  if (!Number.isFinite(expected.top3) || expected.top3 < expected.top1 || expected.top3 > 1)
+    accuracyProblems.push(`${id}: top-3 ${expected.top3} is out of range`)
+  if (!Number.isFinite(expected.mrr) || expected.mrr < 0 || expected.mrr > 1) accuracyProblems.push(`${id}: MRR ${expected.mrr} is out of range`)
+  if (queries <= 0 || round3(hits / queries) !== expected.top1) accuracyProblems.push(`${id}: first-run top-1 ${expected.top1} does not match ${hits}/${queries}`)
   if (!allLangs) accuracyProblems.push(`${id}: expected all six languages, got ${[...langs].join(', ')}`)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) accuracyProblems.push(`${id}: frozenAt date ${date || '(missing)'} is not ISO`)
+  validateQualityMetrics(`${id}: after-fix`, { ...metrics, total: queries }, accuracyProblems)
+  if (isControl12) {
+    accuracyProblems.push(
+      ...validateControl12Report(control12Json, {
+        sha256: computedHash,
+        queryCount: queries,
+        noToolTotal: noTool,
+        noToolCorrect: fromAgentDoc.noToolCorrect,
+        docsFirst: expected,
+        expectedAfterFix: afterFix,
+        combinedExpected: controlJson.combined,
+      }).map((problem) => `control12: ${problem}`),
+    )
+    const mdFirst = `top-1: ${expected.top1.toFixed(3)} (${hits}/${queries}) | top-3: ${expected.top3.toFixed(3)} | MRR: ${expected.mrr.toFixed(3)} | no-tool: ${fromAgentDoc.noToolCorrect}/${fromAgentDoc.noToolTotal}`
+    const mdAfter = `top-1: ${afterFix.top1.toFixed(3)} (${Math.round(afterFix.top1 * queries)}/${queries}) | top-3: ${afterFix.top3.toFixed(3)} | MRR: ${afterFix.mrr.toFixed(3)} | no-tool: ${afterFix.noToolCorrect}/${afterFix.noToolTotal}`
+    if (!control12Md.includes(mdFirst)) accuracyProblems.push(`control12.md: missing first-run line "${mdFirst}"`)
+    if (!control12Md.includes(mdAfter)) accuracyProblems.push(`control12.md: missing after-fix line "${mdAfter}"`)
+    if (typeof control12Json.generatedAt === 'string' && !control12Md.includes(control12Json.generatedAt))
+      accuracyProblems.push('control12.md: generatedAt does not match control12.json')
+  }
   accuracyRows.push({
     id,
     queries,
     hits,
     top1: expected.top1,
+    top3: expected.top3,
+    mrr: expected.mrr,
     noTool,
     noToolCorrect: fromAgentDoc.noToolCorrect ?? 0,
     noToolTotal: fromAgentDoc.noToolTotal ?? noTool,
     typos,
     languages: langs.size,
     date,
+    baseline: {
+      top1: expected.top1,
+      top3: expected.top3,
+      mrr: expected.mrr,
+      noToolCorrect: fromAgentDoc.noToolCorrect ?? 0,
+      noToolTotal: fromAgentDoc.noToolTotal ?? noTool,
+    },
+    afterFix,
   })
 }
 const accuracyOk = accuracyProblems.length === 0
-const accuracyDate = accuracyRows.length && accuracyRows.every((row) => row.date === accuracyRows[0].date) ? accuracyRows[0].date : 'mixed'
+const accuracyDate = accuracyRows.reduce((latest, row) => (row.date > latest ? row.date : latest), '')
 const accuracyTotalQueries = accuracyRows.reduce((sum, row) => sum + row.queries, 0)
 const accuracyFirst = accuracyRows[0]?.top1 ?? 0
 const accuracyLast = accuracyRows[accuracyRows.length - 1]?.top1 ?? 0
-const accuracyGain = Number((accuracyLast - accuracyFirst).toFixed(3))
+const accuracyGain = round3((accuracyRows[accuracyRows.length - 1]?.afterFix.top1 ?? 0) - accuracyLast)
 const accuracyNoTool = accuracyRows.map((row) => row.noTool)
 const accuracyTypos = accuracyRows.map((row) => row.typos)
+const accuracyControl12Row = accuracyRows.find((row) => row.id === 'control12')
+const combinedQueryTotal = controlSets.reduce((sum, set) => sum + (Number.isInteger(set.queries) ? set.queries : 0), 0)
+const combinedHits = controlSets.reduce(
+  (sum, set) => sum + (Number.isInteger(set.queries) ? set.queries - (Array.isArray(set.metrics?.misses) ? set.metrics.misses.length : 0) : 0),
+  0,
+)
+const combinedTop3Hits = controlSets.reduce(
+  (sum, set) => sum + (Number.isFinite(set.metrics?.top3) && Number.isInteger(set.queries) ? Math.round(set.metrics.top3 * set.queries) : 0),
+  0,
+)
+const combinedMrrSum = controlSets.reduce(
+  (sum, set) => sum + (Number.isFinite(set.metrics?.mrr) && Number.isInteger(set.queries) ? set.metrics.mrr * set.queries : 0),
+  0,
+)
+const combinedNoToolCorrect = controlSets.reduce((sum, set) => sum + (set.metrics?.noToolCorrect ?? 0), 0)
+const combinedNoToolTotal = controlSets.reduce((sum, set) => sum + (set.metrics?.noToolTotal ?? 0), 0)
+const combinedMisses = combinedQueryTotal - combinedHits
+const reportedCombined = controlJson.combined
+if (!reportedCombined || typeof reportedCombined !== 'object') {
+  accuracyProblems.push('control.json: combined row is missing')
+} else {
+  if (reportedCombined.queries !== combinedQueryTotal)
+    accuracyProblems.push(`combined: queries ${reportedCombined.queries} != ${combinedQueryTotal}`)
+  if (combinedQueryTotal <= 0 || round4(combinedHits / combinedQueryTotal) !== reportedCombined.top1)
+    accuracyProblems.push(`combined: top1 ${reportedCombined.top1} != ${round4(combinedHits / combinedQueryTotal)}`)
+  if (combinedQueryTotal <= 0 || round4(combinedTop3Hits / combinedQueryTotal) !== reportedCombined.top3)
+    accuracyProblems.push(`combined: top3 ${reportedCombined.top3} != ${round4(combinedTop3Hits / combinedQueryTotal)}`)
+  if (combinedQueryTotal <= 0 || round4(combinedMrrSum / combinedQueryTotal) !== reportedCombined.mrr)
+    accuracyProblems.push(`combined: mrr ${reportedCombined.mrr} != ${round4(combinedMrrSum / combinedQueryTotal)}`)
+  if (reportedCombined.noToolCorrect !== combinedNoToolCorrect)
+    accuracyProblems.push(`combined: noToolCorrect ${reportedCombined.noToolCorrect} != ${combinedNoToolCorrect}`)
+  if (reportedCombined.noToolTotal !== combinedNoToolTotal)
+    accuracyProblems.push(`combined: noToolTotal ${reportedCombined.noToolTotal} != ${combinedNoToolTotal}`)
+  if (reportedCombined.misses !== combinedMisses)
+    accuracyProblems.push(`combined: misses ${reportedCombined.misses} != ${combinedMisses}`)
+}
+const accuracyCombined = {
+  sets: controlSets.length,
+  queries: combinedQueryTotal,
+  top1: combinedQueryTotal ? round3(combinedHits / combinedQueryTotal) : 0,
+  top3: combinedQueryTotal ? round3(combinedTop3Hits / combinedQueryTotal) : 0,
+  mrr: combinedQueryTotal ? round3(combinedMrrSum / combinedQueryTotal) : 0,
+  noToolCorrect: combinedNoToolCorrect,
+  noToolTotal: combinedNoToolTotal,
+  misses: combinedMisses,
+}
+const metricSetLiteral = (metrics) =>
+  `{ top1: ${metrics.top1}, top3: ${metrics.top3}, mrr: ${metrics.mrr}, noToolCorrect: ${metrics.noToolCorrect}, noToolTotal: ${metrics.noToolTotal} }`
 const generatedAccuracy = `/*
   Generated by scripts/check-facts.mjs from ${AGENT_UX_DOC},
-  ${EVAL_DOC}, ${CONTROL_JSON} and the frozen query files
-  console/scripts/agent-ux-control{4,5,6,7,8,9}-queries.json.
-  Only the first run of each new measurement set is recorded here; after-fix
-  reruns are regression measurements and are deliberately left out.
+  ${EVAL_DOC}, ${CONTROL_JSON}, ${CONTROL12_JSON}, ${CONTROL12_MD} and the frozen
+  query files console/scripts/agent-ux-control{4,5,6,7,8,9,10,11,12}-queries.json.
+  Each set keeps its blind first-run baseline and its after-fix regression rerun
+  in separate fields; the page never presents an after-fix value as first-run
+  results. The combined row aggregates current (after-fix) metrics from all
+  ${accuracyCombined.sets} sets in control.json and is informational.
   Do not edit by hand: run \`bun run check:facts --write\` after a measurement changes.
 */
 export type AccuracySetId = ${ACCURACY_IDS.map((id) => `'${id}'`).join(' | ')}
-export type AccuracySet = { id: AccuracySetId; queries: number; hits: number; top1: number; noTool: number; typos: number; languages: number; date: string }
+export type AccuracyMetricSet = { top1: number; top3: number; mrr: number; noToolCorrect: number; noToolTotal: number }
+export type AccuracySet = {
+  id: AccuracySetId
+  queries: number
+  hits: number
+  top1: number
+  top3: number
+  mrr: number
+  noTool: number
+  noToolCorrect: number
+  noToolTotal: number
+  typos: number
+  languages: number
+  date: string
+  baseline: AccuracyMetricSet
+  afterFix: AccuracyMetricSet
+}
 
 export const ACCURACY_SETS: AccuracySet[] = [
-${accuracyRows.map((row) => `  { id: '${row.id}', queries: ${row.queries}, hits: ${row.hits}, top1: ${row.top1}, noTool: ${row.noTool}, typos: ${row.typos}, languages: ${row.languages}, date: ${JSON.stringify(row.date)} },`).join('\n')}
+${accuracyRows.map((row) => `  { id: '${row.id}', queries: ${row.queries}, hits: ${row.hits}, top1: ${row.top1}, top3: ${row.top3}, mrr: ${row.mrr}, noTool: ${row.noTool}, noToolCorrect: ${row.noToolCorrect}, noToolTotal: ${row.noToolTotal}, typos: ${row.typos}, languages: ${row.languages}, date: ${JSON.stringify(row.date)}, baseline: ${metricSetLiteral(row.baseline)}, afterFix: ${metricSetLiteral(row.afterFix)} },`).join('\n')}
 ]
+
+export const ACCURACY_CONTROL12: {
+  id: 'control12'
+  queries: number
+  hits: number
+  date: string
+  file: string
+  sha256: string
+  baseline: AccuracyMetricSet
+  afterFix: AccuracyMetricSet
+} = {
+  id: 'control12',
+  queries: ${accuracyControl12Row?.queries ?? 0},
+  hits: ${accuracyControl12Row?.hits ?? 0},
+  date: ${JSON.stringify(accuracyControl12Row?.date ?? '')},
+  file: ${JSON.stringify(control12Json.firstRun?.file ?? '')},
+  sha256: ${JSON.stringify(control12Json.firstRun?.sha256 ?? '')},
+  baseline: ${metricSetLiteral(accuracyControl12Row?.baseline ?? { top1: 0, top3: 0, mrr: 0, noToolCorrect: 0, noToolTotal: 0 })},
+  afterFix: ${metricSetLiteral(accuracyControl12Row?.afterFix ?? { top1: 0, top3: 0, mrr: 0, noToolCorrect: 0, noToolTotal: 0 })},
+}
+
+export const ACCURACY_COMBINED: {
+  sets: number
+  queries: number
+  top1: number
+  top3: number
+  mrr: number
+  noToolCorrect: number
+  noToolTotal: number
+  misses: number
+} = {
+  sets: ${accuracyCombined.sets},
+  queries: ${accuracyCombined.queries},
+  top1: ${accuracyCombined.top1},
+  top3: ${accuracyCombined.top3},
+  mrr: ${accuracyCombined.mrr},
+  noToolCorrect: ${accuracyCombined.noToolCorrect},
+  noToolTotal: ${accuracyCombined.noToolTotal},
+  misses: ${accuracyCombined.misses},
+}
 
 export const ACCURACY_FACTS: {
   measuredAt: string
@@ -490,12 +685,20 @@ export const ACCURACY_FACTS: {
   first: number
   last: number
   gain: number
+  latestAfterFix: number
   latestNoToolCorrect: number
   latestNoToolTotal: number
   noToolMin: number
   noToolMax: number
   typoMin: number
   typoMax: number
+  combinedSets: number
+  combinedQueries: number
+  combinedTop1: number
+  combinedTop3: number
+  combinedMrr: number
+  combinedNoToolCorrect: number
+  combinedNoToolTotal: number
   measured: boolean
 } = {
   measuredAt: ${JSON.stringify(accuracyDate)},
@@ -505,12 +708,20 @@ export const ACCURACY_FACTS: {
   first: ${accuracyFirst},
   last: ${accuracyLast},
   gain: ${accuracyGain},
+  latestAfterFix: ${accuracyRows[accuracyRows.length - 1]?.afterFix.top1 ?? 0},
   latestNoToolCorrect: ${accuracyRows[accuracyRows.length - 1]?.noToolCorrect ?? 0},
   latestNoToolTotal: ${accuracyRows[accuracyRows.length - 1]?.noToolTotal ?? 0},
   noToolMin: ${accuracyNoTool.length ? Math.min(...accuracyNoTool) : 0},
   noToolMax: ${accuracyNoTool.length ? Math.max(...accuracyNoTool) : 0},
   typoMin: ${accuracyTypos.length ? Math.min(...accuracyTypos) : 0},
   typoMax: ${accuracyTypos.length ? Math.max(...accuracyTypos) : 0},
+  combinedSets: ${accuracyCombined.sets},
+  combinedQueries: ${accuracyCombined.queries},
+  combinedTop1: ${accuracyCombined.top1},
+  combinedTop3: ${accuracyCombined.top3},
+  combinedMrr: ${accuracyCombined.mrr},
+  combinedNoToolCorrect: ${accuracyCombined.noToolCorrect},
+  combinedNoToolTotal: ${accuracyCombined.noToolTotal},
   measured: ${accuracyOk},
 }
 `
