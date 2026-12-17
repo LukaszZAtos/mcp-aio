@@ -57,7 +57,7 @@
   "consents.error.failed.help": "Le serveur a renvoyé une erreur. Réessayez.",
   "consents.error.retry": "Réessayer",
   "consents.disabled.title": "Les approbations hors bande sont désactivées",
-  "consents.disabled.help": "Activez la fonction sur le serveur avec AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 et redémarrez le serveur. La liste n’est pas vide : la fonction est désactivée.",
+  "consents.disabled.help": "Activez la fonction sur le serveur avec AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 et redémarrez le serveur. La liste des approbations est masquée tant que la fonction est désactivée.",
   "consents.empty.title": "Aucune approbation en attente",
   "consents.empty.allTitle": "Aucune approbation hors bande",
   "consents.empty.help": "Lorsqu’un agent demande l’approbation d’une action irréversible, la demande apparaît ici.",

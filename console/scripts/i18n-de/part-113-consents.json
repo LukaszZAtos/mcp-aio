@@ -57,7 +57,7 @@
   "consents.error.failed.help": "Der Server hat einen Fehler gemeldet. Versuche es erneut.",
   "consents.error.retry": "Erneut versuchen",
   "consents.disabled.title": "Zustimmungen außerhalb des Kanals sind deaktiviert",
-  "consents.disabled.help": "Aktiviere die Funktion auf dem Server mit AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 und starte den Server neu. Die Liste ist nicht leer — die Funktion ist deaktiviert.",
+  "consents.disabled.help": "Aktiviere die Funktion auf dem Server mit AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 und starte den Server neu. Die Genehmigungsliste ist ausgeblendet, solange die Funktion deaktiviert ist.",
   "consents.empty.title": "Keine ausstehenden Zustimmungen",
   "consents.empty.allTitle": "Keine Zustimmungen außerhalb des Kanals",
   "consents.empty.help": "Wenn ein Agent eine Zustimmung für eine unumkehrbare Aktion anfragt, erscheint die Anfrage hier.",

@@ -1,6 +1,6 @@
 {
   "nav.skills-evals": "Fähigkeiten und Bewertungen",
-  "navShort.skills-evals": "Fähigkeiten & Bewertungen",
+  "navShort.skills-evals": "Fähigkeiten",
   "skills.title": "Fähigkeiten",
   "skills.subtitle": "Trace-basierte Skill-Bramke: Zustand, Läufe, Erfolgsquote, Konfidenzgrenze, Kosten und Alter des Kandidaten sowie fehlende Bedingungen vor der Beförderung.",
   "skills.lastRead": "Letzter Abruf: {when}",

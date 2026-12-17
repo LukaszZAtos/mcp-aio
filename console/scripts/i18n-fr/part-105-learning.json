@@ -1,6 +1,6 @@
 {
  "nav.learning": "Apprentissage par l’usage",
- "navShort.learning": "Apprentissage par l’usage",
+ "navShort.learning": "Apprentissage",
  "learning.title": "Apprentissage par l’usage",
  "learning.subtitle": "Comment le serveur apprend de l’usage local et où partent les tokens. Les chiffres du rapport sont une simulation ; la section ci-dessous montre les données de ce serveur.",
  "learning.generated": "Rapport de simulation : {when}",

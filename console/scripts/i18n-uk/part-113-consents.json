@@ -57,7 +57,7 @@
   "consents.error.failed.help": "Сервер повернув помилку. Спробуйте ще раз.",
   "consents.error.retry": "Спробувати ще раз",
   "consents.disabled.title": "Погодження поза каналом вимкнено",
-  "consents.disabled.help": "Увімкніть функцію на сервері через AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 і перезапустіть сервер. Список не порожній — функцію вимкнено.",
+  "consents.disabled.help": "Увімкніть функцію на сервері через AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 і перезапустіть сервер. Список схвалень приховано, поки функцію вимкнено.",
   "consents.empty.title": "Немає очікуваних погоджень",
   "consents.empty.allTitle": "Немає погоджень поза каналом",
   "consents.empty.help": "Коли агент запросить погодження незворотної дії, запит з’явиться тут.",

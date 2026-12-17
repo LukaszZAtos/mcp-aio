@@ -57,7 +57,7 @@
   "consents.error.failed.help": "El servidor devolvió un error. Inténtalo de nuevo.",
   "consents.error.retry": "Reintentar",
   "consents.disabled.title": "Las aprobaciones fuera de banda están desactivadas",
-  "consents.disabled.help": "Activa la función en el servidor con AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 y reinicia el servidor. La lista no está vacía: la función está desactivada.",
+  "consents.disabled.help": "Activa la función en el servidor con AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 y reinicia el servidor. La lista de aprobaciones está oculta mientras la función está desactivada.",
   "consents.empty.title": "No hay aprobaciones pendientes",
   "consents.empty.allTitle": "No hay aprobaciones fuera de banda",
   "consents.empty.help": "Cuando un agente solicite aprobación para una acción irreversible, la solicitud aparecerá aquí.",

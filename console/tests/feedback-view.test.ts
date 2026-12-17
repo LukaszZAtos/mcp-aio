@@ -1729,7 +1729,7 @@ try {
   consentText = consentDisabled.container.textContent ?? ''
   assert.ok(consentText.includes('Out-of-band approvals are disabled'), 'disabled state title is visible')
   assert.ok(consentText.includes('AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1'), 'disabled state explains where to enable')
-  assert.ok(consentText.includes('The list is not empty'), 'disabled state is not shown as an empty list')
+  assert.ok(consentText.includes('The approvals list is hidden while the feature is disabled'), 'disabled state is not shown as an empty list')
   assert.equal(consentDisabled.container.querySelector('#consents-filter-status'), null, 'disabled state hides filters')
   assert.equal(consentDisabled.container.querySelector('[data-consent-id]'), null, 'disabled state shows no rows')
   assert.ok(consentDisabled.container.querySelector('[data-consents-disabled="true"]'), 'disabled marker is present')
@@ -1797,4 +1797,38 @@ for (const file of r130SourceFiles) {
   assert.equal(source.includes('Zresetowane i ponowione'), false, `${file} has no hardcoded retry summary`)
 }
 
-console.log('feedback-view: parser, defensive states, cursor paging, filters, filtered counts, scope note, popstate, URL state, route and i18n catalog OK')
+// --- R147: UI polish regressions ---------------------------------------------
+const r147Keys = ['app.skipToMain', 'search.lists.placeholder']
+for (const key of r147Keys) {
+  assert.ok(baseKeys.has(key), `R147 base catalog has ${key}`)
+  for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
+    const value = (consentCatalogs[lang] as Record<string, string>)[key]
+    assert.ok(value && value.trim(), `${lang} catalog has R147 key ${key}`)
+    if (lang !== 'pl') assert.equal(/[ąćęłńśźż]/i.test(value), false, `${lang} R147 text ${key} has no Polish-only letters`)
+  }
+}
+for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
+  const help = (consentCatalogs[lang] as Record<string, string>)['consents.disabled.help']
+  assert.ok(help && help.trim(), `${lang} has consents.disabled.help`)
+  assert.equal(/not empty|nicht leer|no está vacía|n’est pas vide|не порожній|nie jest pusta/i.test(help), false, `${lang} disabled consent help no longer claims the list is not empty`)
+}
+assert.ok(/hidden|ukryta|ausgeblendet|oculta|masquée|приховано/i.test((consentCatalogs.en as Record<string, string>)['consents.disabled.help']), 'English disabled help says the list is hidden')
+assert.ok(appSource.includes('className="skip-link"'), 'App has a skip-to-main link')
+assert.ok(appSource.includes('id="main" tabIndex={-1}'), 'main is the skip-link target')
+assert.ok(appSource.includes('navShort.${currentNav.id}'), 'header route title uses the short rail label with the full name in title')
+assert.ok(appSource.includes("t('search.lists.placeholder')"), 'header search uses the short placeholder catalog key')
+const r147Css = readFileSync(join(consoleRoot, 'src', 'index.css'), 'utf8')
+assert.ok(r147Css.includes('.route-header h1') && r147Css.includes('.skip-link'), 'CSS keeps the route title on one line and styles the skip link')
+assert.ok(readFileSync(join(consoleRoot, 'server.ts'), 'utf8').includes('new Set(TOOL_GROUPS.flatMap((g) => g.tools)).size'), 'overview tool total counts unique tools')
+const { surfaceDescriptionFor } = await import('../agent-env-mcp-server/src/lib/tool-surface.ts')
+const searchDesc = surfaceDescriptionFor({ name: 'tool_search', baseDescription: 'Find tools.', readOnlyHint: true, hasOutputSchema: true })
+assert.ok(searchDesc.includes('use tool_describe'), 'tool_search points to tool_describe next')
+assert.equal(/use source_list/.test(searchDesc), false, 'tool_search does not send agents to source_list')
+const feedbackDesc = surfaceDescriptionFor({ name: 'submit_feedback', baseDescription: 'Report what blocked.', idempotentHint: false })
+assert.ok(feedbackDesc.includes('blocked') && feedbackDesc.includes('use tool_search'), 'submit_feedback explains when to use it and the capability lookup alternative')
+for (const desc of [searchDesc, feedbackDesc]) {
+  assert.ok(desc.length >= 120 && desc.length <= 350, `R147 meta description length is 120-350 (${desc.length})`)
+  assert.ok(/When to use: .+\./.test(desc) && /Returns: .+\./.test(desc) && /Side effects: .+\./.test(desc), 'R147 meta description keeps the surface shape')
+}
+
+console.log('feedback-view: parser, defensive states, cursor paging, filters, filtered counts, scope note, popstate, URL state, route, i18n catalog and R147 UI polish regressions OK')

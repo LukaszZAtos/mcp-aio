@@ -705,6 +705,12 @@
     .whitespace-nowrap {
       white-space: normal !important;
     }
+    /* The route title is one line at every width: it truncates with an
+       ellipsis (and keeps the full name in `title`), never wraps inside the
+       56px header and never clips the top or bottom of the letters. */
+    .route-header h1 {
+      white-space: nowrap !important;
+    }
     pre {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
@@ -874,6 +880,29 @@ summary,
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* First Tab stop on every screen: skips the 50-row navigation rail and lands
+   on <main id="main">. It stays off-screen until it has keyboard focus. */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  border: 2px solid var(--ph);
+  background: var(--ph);
+  color: var(--ph-ink);
+  padding: 0.5rem 0.75rem;
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  text-shadow: none;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
 /*

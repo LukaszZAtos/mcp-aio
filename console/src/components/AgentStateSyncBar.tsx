@@ -234,13 +234,16 @@ export function AgentStateSyncBar({
         title={t('sync.title')}
       >
         <Radio className="w-3.5 h-3.5 text-ok animate-pulse shrink-0" />
-        <span className="font-medium text-ok hidden sm:inline">
+        {/* Up to 1536px the trigger stays one compact chip (icon + rev #), so
+            the route title and the contextual action keep their room in every
+            language; the drawer shows the sessions and tabs on click. */}
+        <span className="font-medium text-ok hidden 2xl:inline">
           {t('sync.stateSync')}
         </span>
-        <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-ok/20 text-ink">
+        <span className="hidden sm:inline font-mono text-xs px-1.5 py-0.5 rounded bg-ok/20 text-ink">
           rev #{rev}
         </span>
-        <span className="hidden xl:inline font-mono text-xs text-ink">
+        <span className="hidden 2xl:inline font-mono text-xs text-ink">
           {t('sync.sessionsTabs', { sessions: sessionsCount, tabs: tabsCount })}
         </span>
       </button>

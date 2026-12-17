@@ -1,6 +1,6 @@
 {
   "nav.skills-evals": "Compétences et évaluations",
-  "navShort.skills-evals": "Compétences & éval.",
+  "navShort.skills-evals": "Compétences",
   "skills.title": "Compétences",
   "skills.subtitle": "Porte des compétences fondée sur la trace : état, exécutions, taux de réussite, borne de confiance, coût et âge du candidat, conditions manquantes avant promotion.",
   "skills.lastRead": "Dernière lecture : {when}",

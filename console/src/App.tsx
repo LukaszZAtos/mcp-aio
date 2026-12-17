@@ -785,6 +785,9 @@ export default function App() {
 
   return (
     <div className="relative flex min-h-screen bg-void text-ph">
+      <a href="#main" className="skip-link">
+        {t('app.skipToMain')}
+      </a>
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
         <div
@@ -951,9 +954,9 @@ export default function App() {
               <span className="hidden shrink-0 text-ph-faint xl:inline" aria-hidden="true">/</span>
               <h1
                 title={t(currentNav.labelKey)}
-                className="min-w-0 truncate whitespace-nowrap text-h1 uppercase tracking-wide"
+                className="min-w-0 truncate whitespace-nowrap text-h2 uppercase tracking-wide sm:text-h1"
               >
-                {t(currentNav.labelKey)}
+                {t(`navShort.${currentNav.id}` as CatalogKey)}
               </h1>
               <span className="leader hidden sm:block" aria-hidden="true" />
               {/* One search for the lists and tables of the current route. Esc
@@ -970,7 +973,7 @@ export default function App() {
                       changeSearch('', true)
                     }
                   }}
-                  placeholder={t('search.lists.label')}
+                  placeholder={t('search.lists.placeholder')}
                   aria-label={t('search.lists.label')}
                   className="h-8 w-32 border-2 border-ph-faint bg-bg pl-7 pr-2 text-body text-ph placeholder:text-ph-dim focus:border-ph xl:w-44"
                 />
@@ -1005,7 +1008,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleNavigate(currentNav.primaryActionTarget!)}
-                className="hidden min-h-8 shrink-0 cursor-pointer whitespace-nowrap bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] hover:brightness-110 lg:inline-flex lg:items-center"
+                className="hidden min-h-8 shrink-0 cursor-pointer whitespace-nowrap bg-ph px-3 text-body uppercase text-ph-ink [text-shadow:none] hover:brightness-110 xl:inline-flex xl:items-center"
               >
                 {t(currentNav.actionKey)}
               </button>
@@ -1017,7 +1020,7 @@ export default function App() {
             a card, a table or an alert. */}
         <div ref={setSyncBannerSlot} />
 
-        <main id="main" key={`${theme}:${lang}`} className="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
+        <main id="main" tabIndex={-1} key={`${theme}:${lang}`} className="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-3 pt-2 focus:outline-none sm:px-4 sm:pb-4 sm:pt-3">
           <ViewSearchProvider query={query} setQuery={changeSearch}>
           <Suspense
             fallback={

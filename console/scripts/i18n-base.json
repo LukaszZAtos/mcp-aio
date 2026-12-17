@@ -3481,8 +3481,8 @@
   },
   {
     "key": "navShort.quality",
-    "pl": "Jakość wyszukiwania narzędzi",
-    "en": "Tool search quality"
+    "pl": "Jakość",
+    "en": "Quality"
   },
   {
     "key": "nav.learning",
@@ -5931,8 +5931,8 @@
   },
   {
     "key": "consents.disabled.help",
-    "pl": "Włącz funkcję na serwerze, ustawiając AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1, i uruchom serwer ponownie. Lista nie jest pusta — funkcja jest wyłączona.",
-    "en": "Enable the feature on the server with AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 and restart the server. The list is not empty — the feature is disabled."
+    "pl": "Włącz funkcję na serwerze, ustawiając AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1, i uruchom serwer ponownie. Lista zgód jest ukryta, gdy funkcja jest wyłączona.",
+    "en": "Enable the feature on the server with AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 and restart the server. The approvals list is hidden while the feature is disabled."
   },
   {
     "key": "consents.empty.title",
@@ -6783,5 +6783,15 @@
     "key": "settings.autoUpdateResultRollback",
     "pl": "Wycofano do poprzedniej wersji",
     "en": "Rolled back to the previous version"
+  },
+  {
+    "key": "app.skipToMain",
+    "pl": "Przejdź do treści",
+    "en": "Skip to main content"
+  },
+  {
+    "key": "search.lists.placeholder",
+    "pl": "Szukaj list",
+    "en": "Search lists"
   }
 ]
