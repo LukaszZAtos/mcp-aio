@@ -79,7 +79,7 @@ docker run -d --name agent-env -p 4319:4319 \
 
 The full console image and compose file live in [console/docker-compose.yml](console/docker-compose.yml). For a local `stdio` client, use the package in [agent-env-mcp-server](agent-env-mcp-server/README.md) or the GitHub Action in [.github/actions/agent-env](.github/actions/agent-env/action.yml).
 
-Server discovery: `/server-card`, `/.well-known/ai-catalog.json`, `/.well-known/agent-feedback` and `/.well-known/oauth-protected-resource`. An optional Ed25519-signed manifest (`AGENT_ENV_SERVER_MANIFEST_SIGNING=1`, off by default) adds `toolsDigest`, `signature` and `keyId` to `/server-card` and `/.well-known/mcp-server` and documents a client-side strict mode; see [console/docs/server-card.md](console/docs/server-card.md).
+Server discovery: `/server-card`, `/.well-known/ai-catalog.json`, `/.well-known/agent-feedback` and `/.well-known/oauth-protected-resource`. An optional Ed25519-signed manifest (`AGENT_ENV_SERVER_MANIFEST_SIGNING=1`, off by default) adds `toolsDigest`, `signature` and `keyId` to `/server-card` and `/.well-known/mcp-server` and documents a client-side strict mode; see [console/docs/server-card.md](console/docs/server-card.md). The MCP Registry entry in `agent-env-mcp-server/server.json` declares the public `streamable-http` remote `https://mcp.zielu.uk/mcp?profile=gateway`, so the registry's AI Catalog can show this Server Card once the entry is published; see [agent-env-mcp-server/docs/releasing.md](agent-env-mcp-server/docs/releasing.md#remote-endpoint-and-the-registry-ai-catalog-r142).
 
 ## Tool profiles
 

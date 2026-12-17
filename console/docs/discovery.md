@@ -168,4 +168,24 @@ command palette (it receives `NAV_ITEMS`), `scripts/i18n-widths.mts` and
   violations across 8 themes × 6 languages, 0 px overflow at 375/768/1024/1440
   px in 6 languages, 0 console/page/API errors, and refreshed screenshots
   `discovery-pl-1440.png`, `discovery-en-1440.png`, `discovery-pl-375.png`.
+
+## MCP Registry remote and AI Catalog (R142)
+
+The official MCP Registry entry in `agent-env-mcp-server/server.json` declares
+one public remote: `streamable-http` at
+`https://mcp.zielu.uk/mcp?profile=gateway`. The registry's experimental AI
+Catalog (`https://registry.modelcontextprotocol.io/.well-known/ai-catalog.json`)
+lists Server Cards only for entries with `remotes`. This repository already
+serves its own card at `https://mcp.zielu.uk/server-card` and its own catalog at
+`https://mcp.zielu.uk/.well-known/ai-catalog.json`; the registry catalog will
+show the same card only after the registry entry is published with this remote.
+
+The `2025-12-11` schema has no link field for a Server Card or AI Catalog URL;
+it allows `type`, `url`, `headers` and `variables` on a remote, and the registry
+derives the card from that remote. The remote URL keeps the gateway query
+because the schema permits a query string and the gateway profile is the
+documented low-token entry. No localhost, private address, credential or secret
+parameter is in `server.json`; `verify:registry` checks this offline. For a
+local registry or host, see
+[releasing.md](../../agent-env-mcp-server/docs/releasing.md#remote-endpoint-and-the-registry-ai-catalog-r142).
 - Version stays 0.1.72; no tool, ranking or gate thresholds changed.

@@ -15,6 +15,11 @@
  * check reads two files: no network, no install, no build, a few milliseconds,
  * so `npm test` can run it on every machine.
  *
+ * The public remote is checked the same way (R142): it must be the documented
+ * HTTPS gateway URL, with no credentials, local address or secret query
+ * parameter. The registry's AI Catalog only lists entries with `remotes`, so a
+ * missing or local-only remote would silently hide the Server Card.
+ *
  * Exit code 1 on any disagreement, naming the file and the two values.
  */
 import { readFileSync } from 'node:fs'
@@ -93,6 +98,67 @@ if (pkg && server) {
     entry.version === version,
     `server.json packages[0].version ${String(entry.version)} vs package.json version ${version}`,
   )
+
+  const remotes = Array.isArray(server.remotes) ? server.remotes : []
+  const remote = remotes[0] ?? {}
+  const expectedRemoteUrl = 'https://mcp.zielu.uk/mcp?profile=gateway'
+  check(
+    'the entry publishes a remote endpoint',
+    remotes.length >= 1,
+    'server.json has no remotes; the registry AI Catalog only shows Server Cards for entries with remotes',
+  )
+  check(
+    'the remote endpoint uses streamable-http',
+    remote.type === 'streamable-http',
+    `server.json remotes[0].type ${String(remote.type)}`,
+  )
+  const urlProblem = remoteUrlProblem(remote.url)
+  check(
+    'the remote endpoint is a public HTTPS URL without localhost, credentials or secret parameters',
+    urlProblem === '',
+    `server.json remotes[0].url ${String(remote.url)}${urlProblem ? ` -> ${urlProblem}` : ''}`,
+  )
+  check(
+    'the remote endpoint is the documented gateway URL',
+    remote.url === expectedRemoteUrl,
+    `server.json remotes[0].url ${String(remote.url)} vs ${expectedRemoteUrl}`,
+  )
+  check(
+    'the entry has only public HTTPS remotes',
+    remotes.every((item) => remoteUrlProblem(item.url) === ''),
+    'server.json remotes contain a non-public or unsafe URL',
+  )
+}
+
+function remoteUrlProblem(value) {
+  if (typeof value !== 'string' || value.trim() === '') return 'missing URL'
+  let url
+  try {
+    url = new URL(value)
+  } catch {
+    return 'not a valid URL'
+  }
+  if (url.protocol !== 'https:') return 'must use https://'
+  if (url.username !== '' || url.password !== '') return 'must not include credentials'
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '::1' ||
+    host === '0.0.0.0' ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^169\.254\./.test(host)
+  ) {
+    return 'must be a public host, not a local or private address'
+  }
+  const secretParam = [...url.searchParams.keys()].find((key) =>
+    /token|secret|password|passwd|auth|api[-_]?key|signature|^sig$/i.test(key),
+  )
+  if (secretParam) return `must not carry a secret query parameter (${secretParam})`
+  return ''
 }
 
 if (failures.length > 0) {

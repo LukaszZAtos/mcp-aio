@@ -35,6 +35,31 @@ block, copy buttons and keyboard access. Version stays 0.1.72, 378 tools and
 52 groups, budgets and gates were not raised, and there was no publish, tag,
 force push or nightly change. Browser proof is in
 `console/docs/proof/zero-config.md`.
+### Registry remote and AI Catalog visibility (R142, L8)
+
+Added `remotes` to `agent-env-mcp-server/server.json`: one `streamable-http`
+remote at `https://mcp.zielu.uk/mcp?profile=gateway`, the exact public gateway
+endpoint used by the host docs. The `2025-12-11` schema allows the query string
+and has no dedicated field for a Server Card or AI Catalog URL, so the entry
+keeps that URL and documents how the registry's AI Catalog derives the card
+from `remotes`; our own card and catalog remain at `https://mcp.zielu.uk/server-card`
+and `https://mcp.zielu.uk/.well-known/ai-catalog.json`. There is no localhost,
+private address, credential, header token or secret query parameter. The entry
+is not published from this repository and the registry AI Catalog will show the
+card only after the registry entry is published with this `remotes` field.
+
+`agent-env-mcp-server/scripts/verify-registry.mjs` (existing suite, still 88)
+now checks the remote type, public HTTPS URL, absence of credentials/local
+addresses/secret parameters and the exact gateway URL offline. Added the manual
+`npm run publish:registry` wrapper (`scripts/publish-registry.mjs`): requires
+`mcp-publisher` v1.8.27 or newer, validates first, retries only the missing
+package release failure (`package_version_not_found`, also called
+`missing_package_release`), and passes `--skip-existing` only so the CLI accepts
+an identical active version and still rejects changed content. No login, tag or
+registry publish was run. Docs updated in `agent-env-mcp-server/docs/releasing.md`,
+`agent-env-mcp-server/README.md`, `console/docs/discovery.md`, root `README.md`
+and proof in `console/docs/proof/r142-registry-remote.md`. Version stays 0.1.72,
+378 tools and 52 groups are unchanged; no server code changed.
 
 ### Tokenless OAuth entry with a narrow scope and one consent screen (R140)
 

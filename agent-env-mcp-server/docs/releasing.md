@@ -158,13 +158,17 @@ not in the tarball.
      | tar xz mcp-publisher && sudo mv mcp-publisher /usr/local/bin/
    ```
 
-4. Validate and publish from the package folder:
+4. Validate and publish from the package folder. The wrapper runs the same
+   `validate` first, requires `mcp-publisher` v1.8.27 or newer, and passes
+   `--skip-existing` so a rerun of an identical active version succeeds while
+   changed content still fails:
 
    ```sh
    cd agent-env-mcp-server
-   mcp-publisher validate server.json   # schema and registry rules, no publish (CI runs this line too)
-   mcp-publisher login github           # device flow in the browser
-   mcp-publisher publish server.json
+   npm run publish:registry -- --dry-run   # prints the two commands, no network, no publish
+   mcp-publisher validate server.json      # schema and registry rules, no publish (CI runs this line too)
+   mcp-publisher login github              # device flow in the browser; manual only
+   npm run publish:registry                # validate, then publish with v1.8.27 policies
    ```
 
 5. Read it back from the public API:
@@ -172,6 +176,49 @@ not in the tarball.
    ```sh
    curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.LukaszZAtos/agent-env-mcp-server"
    ```
+
+### Remote endpoint and the registry AI Catalog (R142)
+
+`server.json` now carries one public remote transport:
+
+```json
+"remotes": [
+  {
+    "type": "streamable-http",
+    "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+  }
+]
+```
+
+The URL is the exact public gateway endpoint the host docs use. The
+`2025-12-11` schema allows a query string in a remote URL (`^https?://[^\s]+$`),
+so `?profile=gateway` is kept: it starts a session with the five-entry gateway
+profile instead of the full registry. The entry has no localhost address, no
+credentials, no header token and no secret query parameter; the remote server
+still requires its normal client authentication. `verify:registry` checks these
+rules offline on every `npm test`, and CI runs `mcp-publisher validate`.
+
+The MCP Registry's experimental AI Catalog
+(`https://registry.modelcontextprotocol.io/.well-known/ai-catalog.json`) lists
+Server Card entries only for registry entries that have `remotes`. Our own
+remote already serves its Server Card at `https://mcp.zielu.uk/server-card` and
+its AI Catalog at `https://mcp.zielu.uk/.well-known/ai-catalog.json`. The
+registry AI Catalog will include this Server Card only after the registry entry
+itself is published with this `server.json`; the repository does not publish it
+and no login is needed for this change.
+
+The `2025-12-11` schema has no field for a Server Card or AI Catalog URL. Its
+remote object accepts only `type`, `url`, optional `headers` and `variables`;
+the top level has `websiteUrl`, `repository`, `title`, `icons` and `_meta` but
+no discovery-document link. The registry derives the card from the entry's
+remote, so no such field is added here.
+
+To add a remote locally (a self-hosted registry, a local catalog, or a host
+that reads its own copy of `server.json`), copy `server.json` to your local
+registry and set `remotes[0].url` to your own public HTTPS `/mcp` endpoint.
+Never commit `localhost`, a private address or a token; `verify:registry`
+rejects those. For a host without a registry, add the remote URL directly to
+the host configuration, for example `https://mcp.zielu.uk/mcp?profile=gateway`.
 
 ### Why the name has this exact casing
 
@@ -184,12 +231,27 @@ query above.
 
 ### What fails, and why
 
-| Message | Cause | Fix |
+The registry v1.8.27 publish error has a stable `code`, `retryable` and, when
+applicable, `retryAfterSeconds` and field issues. The missing package release
+code is `package_version_not_found` in the API (called `missing_package_release`
+in the R142 notes; the CLI's wording is "package version unavailable"). Only
+that code with `retryable: true` is retried, inside the bounded
+`--retry-timeout` window (default 4m); ambiguous network failures, schema
+errors, auth errors and duplicate versions stop immediately.
+
+`--skip-existing` does not mean "ignore the error": the CLI reads the active
+version back and succeeds only when it is identical to `server.json` (object
+key order and whitespace may differ). Changed content needs a new version.
+
+| Code or message | Cause | Fix |
 | --- | --- | --- |
-| `Registry validation failed for package` | The npm package is missing `mcpName`, or it does not match `server.json` | Add or correct `mcpName`, then publish a new npm version — the registry reads the published tarball, not the working tree |
-| `You do not have permission to publish this server` | The namespace does not match the logged-in GitHub account, or its casing differs | Log in as `LukaszZAtos`; keep the name exactly as above |
-| `version ... already exists` | A registry entry for that version is already published | Bump the version in `package.json`, `server.json` and the npm release together |
-| `Invalid or expired Registry JWT token` | The login token aged out | `mcp-publisher login github` again |
+| `package_version_not_found` (missing package release) | The registry cannot see that npm version yet | Wait for npm propagation; the CLI retries this code only, bounded by `--retry-timeout` |
+| `version_already_exists` / `version ... already exists` | A registry entry for that version is published | With `--skip-existing`, succeeds only for identical active content; otherwise bump the version |
+| `package_ownership_failed` / `Registry validation failed for package` | The npm package is missing `mcpName`, or it does not match `server.json` | Add or correct `mcpName`, then publish a new npm version — the registry reads the published tarball, not the working tree |
+| `package_registry_unavailable`, `package_invalid` | npm or the package metadata could not be read or validated | Check npm availability and the published tarball; retrying is not automatic |
+| `permission_denied` / `You do not have permission to publish this server` | The namespace does not match the logged-in GitHub account, or its casing differs | Log in as `LukaszZAtos`; keep the name exactly as above |
+| `invalid_schema` | A field fails schema or registry validation | Fix the field reported in the issues; do not retry unchanged |
+| `token_expired`, `token_invalid` / `Invalid or expired Registry JWT token` | The login token aged out | `mcp-publisher login github` again |
 
 Two limits worth knowing before promising anything: the registry is in preview,
 so its schema can move (the `$schema` URL in `server.json` pins
@@ -203,4 +265,5 @@ it refuses reddens the build instead of surfacing at `publish`, after the npm
 version the entry names can no longer change. A run that cannot download the CLI
 fails rather than skips, because an entry nobody validated is not a checked one.
 Neither workflow logs in or publishes to the registry; those two commands stay
-manual.
+manual. `npm run publish:registry` is a manual wrapper around the same CLI (no
+login, no CI publish); CI still only validates the entry.
