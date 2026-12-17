@@ -102,6 +102,9 @@ export interface Config {
   budgetsJournalFile: string
   adviceFile: string
   consentsFile: string
+  /** R114: SEP-2848 out-of-band approval requests instead of immediate refusal/MRTR. */
+  approvalsOutOfBandEnabled?: boolean
+  approvalsOutOfBandTtlMs?: number
   irreversibleGuard: boolean
   accessMode: 'read' | 'write'
   /** R5 part 2: AGENT_ENV_READONLY=1 hides every non-read-only tool and refuses its calls. */
@@ -301,6 +304,8 @@ export const config: Config = {
   budgetsJournalFile: resolve(process.env.AGENT_ENV_BUDGETS_JOURNAL_FILE?.trim() || join(home, 'budgets.jsonl')),
   adviceFile: resolve(process.env.AGENT_ENV_ADVICE_FILE?.trim() || join(home, 'optimization', 'advice.jsonl')),
   consentsFile: resolve(process.env.AGENT_ENV_CONSENTS_FILE?.trim() || join(home, 'consents', 'consents.jsonl')),
+  approvalsOutOfBandEnabled: boolEnv('AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED', false),
+  approvalsOutOfBandTtlMs: intEnv('AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS', 900_000),
   irreversibleGuard: boolEnv('AGENT_ENV_IRREVERSIBLE_GUARD', true),
   accessMode: process.env.AGENT_ENV_ACCESS?.trim().toLowerCase() === 'read' ? 'read' : 'write',
   readOnly: boolEnv('AGENT_ENV_READONLY', false),

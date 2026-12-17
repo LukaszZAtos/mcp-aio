@@ -2244,6 +2244,135 @@ AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
 
+### Strukturalne odmowy autoryzacji i zatwierdzanie poza pasmem (R114)
+
+R114 dodaje jeden strukturalny kształt odmowy autoryzacji (SEP-2643) oraz
+zatwierdzanie poza pasmem (SEP-2848) na istniejących zgodach i MRTR. Domyślnie
+nowe zachowanie jest wyłączone: dotychczasowe kody, teksty i przebieg MRTR
+zostają bez zmian. Włącza je `AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1`.
+
+#### Koperta odmowy
+
+Każda odmowa narzędzia zachowuje stary kod w treści (np.
+`IRREVERSIBLE_CONSENT_REQUIRED`, `APPROVAL_REQUIRED`, `READ_ONLY_MODE`,
+`MCP_SCOPE_ELEVATION_REQUIRED`) i dostaje kopertę w `structuredContent` oraz w
+`_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`. Wyjątkiem są
+odpowiedzi MRTR `MRTR_DECLINED`/`MRTR_CANCELLED`/`MRTR_STATE_MISMATCH`: ich
+`structuredContent` zostaje jak dotychczas pusty, a koperta jest tylko w
+`_meta` (zachowanie wsteczne):
+
+```json
+{
+  "version": 1,
+  "code": "CONSENT_REQUIRED",
+  "reason": "no_consent",
+  "requestable": true,
+  "retryable": true,
+  "approvable": true,
+  "requiredScopes": [],
+  "requestId": null,
+  "approvalId": null,
+  "actionId": "home_delete",
+  "paramsDigest": "<sha256>",
+  "status": "none",
+  "legacyCode": "IRREVERSIBLE_CONSENT_REQUIRED",
+  "remediation": {
+    "hint": "…",
+    "command": "npx agent-env-mcp-server --consent grant --action home_delete --by operator",
+    "url": null
+  }
+}
+```
+
+`requestable` mówi, czy da się poprosić o zgodę, `approvable` — czy operator
+może ją zatwierdzić, a `retryable` — czy ponowienie ma sens. `requestId` i
+`approvalId` to ten sam identyfikator żądania (gdy istnieje); `paramsDigest` to
+SHA-256 odcisku wywołania. Koperta nie zawiera argumentów, wyników, tokenów,
+nagłówków, sekretów ani ścieżek lokalnych; `remediation.command` używa nazwy
+`agent-env-mcp-server`, a `remediation.url` jest względnym adresem API.
+
+| Klasa odmowy | `code` w kopercie | `reason` | `requestable` / `approvable` / `retryable` |
+| --- | --- | --- | --- |
+| brak tokenu | `AUTH_TOKEN_MISSING` | `missing_token` | `false` / `false` / `true` |
+| zły token | `AUTH_TOKEN_INVALID` | `invalid_token` | `false` / `false` / `true` |
+| brak zakresu | `AUTH_SCOPE_REQUIRED` | `missing_scope` | `false` / `false` / `true`; `requiredScopes` |
+| podniesienie zakresu | `MCP_SCOPE_ELEVATION_REQUIRED` | `missing_scope` | `true` / `false` / `true`; `requiredScopes: ["mcp:write"]`, URL `/api/mcp/elevate` |
+| tryb tylko do odczytu | `READ_ONLY_MODE` | `read_only_access` | `false` / `false` / `false` |
+| brak zgody | `CONSENT_REQUIRED` | `no_consent` | `true` / `true` / `true` |
+| zgoda wygasła | `CONSENT_EXPIRED` | `expired` | `true` / `true` / `true` (poza pasmem: `false` / `false` / `false`) |
+| zgoda odwołana | `CONSENT_REVOKED` | `revoked` | `false` / `false` / `false` |
+| inne parametry | `CONSENT_PARAMS_MISMATCH` | `params_mismatch` | `true` / `true` / `true` |
+| drugi operator | `CONSENT_SECOND_EYE_REQUIRED` | `second_eye_required` | `true` / `true` / `true` |
+| odrzucona zgoda | `CONSENT_REJECTED` | `consent_rejected` | `true` / `false` / `false` |
+| użyty identyfikator | `CONSENT_ALREADY_USED` | `approval_used` | `true` / `false` / `false` |
+| oczekiwanie | `APPROVAL_PENDING` | `approval_pending` | `true` / `true` / `true` |
+| nieznany identyfikator | `APPROVAL_NOT_FOUND` | `approval_not_found` | `true` / `false` / `false` |
+| polityka `deny` | `POLICY_DENIED` | `policy_denied` | `false` / `false` / `false` |
+| polityka `require_approval` | `POLICY_APPROVAL_REQUIRED` | `policy_approval_required` | `true` / `true` / `true`; `approvalId` = `apr_...` |
+
+Odmowy HTTP `/mcp` (401/403) mają tę samą kopertę w
+`error.data.authorizationDenial` (obok starych kodów `-32001`/`-32003`), a
+odmowy REST `requireScope` i `/api/mcp/elevate` w polu `denial`. Odpowiedź 428
+operacji agentowych (`/api/agents/...`) ma `denial` oraz pola
+`code`/`reason`/`requestId`/`approvalId`.
+
+#### Zatwierdzanie poza pasmem
+
+Przy `AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1` wywołanie, które wymaga zgody
+dla powodu `no_consent`, `expired` lub `params_mismatch`, nie kończy się od razu
+odmową ani MRTR. Zwraca `isError: true` z kodem `APPROVAL_PENDING` i
+identyfikatorem `oob_...` (w kopercie: `requestId` = `approvalId`, `status:
+"pending"`). Nic nie jest wykonywane. Żądanie jest zapisane w
+`$AGENT_ENV_HOME/consents/approvals.jsonl` (tylko identyfikatory, akcja,
+narzędzie, odcisk, profil, token, aktor i czasy — bez argumentów i treści).
+TTL ustawia `AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS` (domyślnie 900000 ms,
+zakres 1000–86400000 ms).
+
+Operator zatwierdza lub odrzuca żądanie istniejącym mechanizmem zgód:
+
+```sh
+# CLI (to samo --consent co dotychczas)
+npx tsx agent-env-mcp-server/src/index.ts --consent approve --id oob_... --by operator
+npx tsx agent-env-mcp-server/src/index.ts --consent reject --id oob_... --by operator --note "nie teraz"
+npx tsx agent-env-mcp-server/src/index.ts --consent list --all
+
+# API konsoli (admin dla decyzji, traces:read dla listy)
+curl -H "Authorization: Bearer $ADMIN" http://127.0.0.1:3000/api/consents/oob
+curl -X POST -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json'   -d '{"decision":"approved"}' http://127.0.0.1:3000/api/consents/oob/oob_.../decide
+```
+
+Ponowienie tego samego wywołania z tym samym identyfikatorem w `_meta` (albo w
+nagłówku `X-MCP-Approval-Id`) wykonuje akcję dokładnie raz:
+
+```json
+{
+  "method": "tools/call",
+  "params": {
+    "name": "memory_delete",
+    "arguments": { "key": "notes/old" },
+    "_meta": {
+      "io.github.LukaszZAtos/agent-env/approvalId": "oob_..."
+    }
+  }
+}
+```
+
+Identyfikator jest związany z akcją, narzędziem, argumentami, profilem i
+tokenem (ten sam odcisk co MRTR). Zmiana któregokolwiek z nich daje
+`CONSENT_PARAMS_MISMATCH`; token B nie użyje zgody tokenu A. Po jednym
+wykonaniu identyfikator jest zużyty (`CONSENT_ALREADY_USED`). Odrzucenie daje
+`CONSENT_REJECTED`, wygaśnięcie `CONSENT_EXPIRED`, nieznany identyfikator
+`APPROVAL_NOT_FOUND`. Odrzucenie, wygaśnięcie i użycie nie wykonują akcji.
+Zgoda jednorazowa nie tworzy stałej zgody w `consents.jsonl`; kolejne wywołanie
+bez identyfikatora znów wraca jako `APPROVAL_PENDING`.
+
+Operacje REST `/api/agents/...` przechodzą tę samą bramkę zgód: przy włączonym
+przełączniku zwracają 428 z `APPROVAL_PENDING` i `oob_...`, a po zatwierdzeniu
+ponowienie z nagłówkiem `X-MCP-Approval-Id` (lub polem `approvalId` w ciele)
+przechodzi dalej. Akcje z `fourEyes`, `revoked` i tryb tylko do odczytu nie są
+`requestable` i zachowują dotychczasową odmowę. Przy wyłączonym przełączniku
+MRTR, stare kody i teksty działają bez zmian; nowa koperta jest tylko dodana.
+
 ## 33. Zadania długich narzędzi (rozszerzenie Tasks, rewizja 2026-07-28)
 
 Build, batch, deploy i ewaluacja trwają minuty. Klient, który poprosi o to
@@ -2811,6 +2940,17 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+### Odmowy autoryzacji i zgody poza pasmem (R114)
+
+Błędy tokenu i zakresu na `/mcp` oraz w REST mają stabilną kopertę
+`authorizationDenial` (kody `AUTH_TOKEN_MISSING`, `AUTH_TOKEN_INVALID`,
+`AUTH_SCOPE_REQUIRED`, `MCP_SCOPE_ELEVATION_REQUIRED`) z listą wymaganych
+zakresów i bezpieczną remediacją, bez tokenów i ścieżek. Zgody na akcje
+nieodwracalne można zatwierdzać poza pasmem (`AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1`)
+przez CLI `--consent approve|reject` albo API `/api/consents/oob`; szczegóły,
+kody i tabelę mapowania opisuje sekcja 32 („Strukturalne odmowy autoryzacji i
+zatwierdzanie poza pasmem (R114)”).
 
 ## 39. Wzór opisu narzędzia (R2)
 

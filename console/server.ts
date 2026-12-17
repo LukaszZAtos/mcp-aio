@@ -101,6 +101,18 @@ import {
   type AgentActivitySources,
 } from './agent-env-mcp-server/src/store/agent-control.js'
 import { classifyIrreversibleCall } from './agent-env-mcp-server/src/irreversible/guard.js'
+import {
+  approvalsOutOfBandEnabled,
+  OobApprovalStore,
+  oobApprovalsFileFor,
+} from './agent-env-mcp-server/src/irreversible/oob-approvals.js'
+import {
+  APPROVAL_ID_HEADER,
+  authDenial,
+  consentDenial,
+  makeAuthorizationDenial,
+  type AuthorizationDenial,
+} from './agent-env-mcp-server/src/lib/authorization-denial.js'
 import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
@@ -703,12 +715,29 @@ export async function createMcpAioApp(
         const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
         if (!caller) {
           res.setHeader('Link', AGENT_FEEDBACK_LINK)
-          res.status(401).json({ error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang) })
+          const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
+          const denial = authDenial({
+            code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
+            requiredScopes: [scope],
+            remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid token and the required scope.',
+          })
+          res.status(401).json({
+            error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang),
+            denial,
+          })
           return
         }
         if (!hasScope(caller, scope)) {
           res.setHeader('Link', AGENT_FEEDBACK_LINK)
-          res.status(403).json({ error: localizeServerText(`Brak wymaganego uprawnienia (${scope}) dla tego zasobu.`, lang) })
+          const denial = authDenial({
+            code: 'AUTH_SCOPE_REQUIRED',
+            requiredScopes: [scope],
+            remediationHint: `Use a token with the "${scope}" scope; ask the operator to issue one.`,
+          })
+          res.status(403).json({
+            error: localizeServerText(`Brak wymaganego uprawnienia (${scope}) dla tego zasobu.`, lang),
+            denial,
+          })
           return
         }
         ;(req as Request & { caller?: AuthenticatedCaller }).caller = caller
@@ -1229,11 +1258,22 @@ export async function createMcpAioApp(
           'WWW-Authenticate',
           `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
         )
-        res.status(401).json({ ok: false, error: 'Provide Authorization: Bearer <aenv_token>.' })
+        const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
+        const denial = authDenial({
+          code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
+          requiredScopes: ['mcp:call'],
+          remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid mcp:call token.',
+        })
+        res.status(401).json({ ok: false, error: 'Provide Authorization: Bearer <aenv_token>.', denial })
         return
       }
       if (!hasScope(caller, 'mcp:call')) {
-        res.status(403).json({ ok: false, error: 'Token lacks the "mcp:call" scope for /mcp.' })
+        const denial = authDenial({
+          code: 'AUTH_SCOPE_REQUIRED',
+          requiredScopes: ['mcp:call'],
+          remediationHint: 'Use a token with the "mcp:call" scope, then request the elevation again.',
+        })
+        res.status(403).json({ ok: false, error: 'Token lacks the "mcp:call" scope for /mcp.', denial })
         return
       }
       const requestedTtl =
@@ -1383,20 +1423,36 @@ export async function createMcpAioApp(
           'WWW-Authenticate',
           `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
         )
+        const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
+        const denial = authDenial({
+          code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
+          requiredScopes: ['mcp:call'],
+          remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid mcp:call token.',
+        })
         res.status(401).json({
           jsonrpc: '2.0',
-          error: { code: -32001, message: 'Unauthorized: Provide Authorization: Bearer <aenv_token>' },
+          error: {
+            code: -32001,
+            message: 'Unauthorized: Provide Authorization: Bearer <aenv_token>',
+            data: { authorizationDenial: denial, ...denial },
+          },
           id: null,
         })
         return
       }
 
       if (!hasScope(caller, 'mcp:call')) {
+        const denial = authDenial({
+          code: 'AUTH_SCOPE_REQUIRED',
+          requiredScopes: ['mcp:call'],
+          remediationHint: 'Use a token with the "mcp:call" scope; ask the operator to issue one.',
+        })
         res.status(403).json({
           jsonrpc: '2.0',
           error: {
             code: -32003,
             message: 'Forbidden: Token lacks required "mcp:call" scope for /mcp endpoint.',
+            data: { authorizationDenial: denial, ...denial },
           },
           id: null,
         })
@@ -1548,6 +1604,11 @@ export async function createMcpAioApp(
           : null
       const ownerKey = caller.tokenId ?? `tok_${bearerHash(req)}`
       const resilienceCallerId = ownerKey
+      const rawApprovalHeader = req.headers[APPROVAL_ID_HEADER]
+      const oobApprovalId =
+        typeof rawApprovalHeader === 'string' && /^oob_[A-Za-z0-9_-]{4,120}$/.test(rawApprovalHeader.trim())
+          ? rawApprovalHeader.trim()
+          : null
       const requestMethod = req.body && typeof req.body === 'object' ? (req.body as { method?: unknown }).method : undefined
       const toolCallName =
         req.body && typeof req.body === 'object'
@@ -1586,6 +1647,7 @@ export async function createMcpAioApp(
           // Roadmap P4: the confirmation state names the profile and the
           // token, so an approval for one caller never authorizes another.
           mrtr: { profileId: enforcedProfile.profileId, tokenId: caller.tokenId ?? null },
+          oobApprovalId,
           requestLogLevel,
           requestIsModern,
           mcpApps,
@@ -3361,6 +3423,61 @@ export async function createMcpAioApp(
     try {
       const evaluation = await stores.roiEngine.evaluateBudgetGuard(parsed.data, stores.patternAnalyzer)
       sendRedactedJson(res, 200, evaluation)
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
+  // --- R114: Out-of-band approvals (SEP-2848) ---
+  app.get('/api/consents/oob', requireScope('traces:read'), async (req, res) => {
+    try {
+      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
+      const status = typeof req.query.status === 'string' ? req.query.status : undefined
+      const includeInactive = req.query.all === '1' || req.query.all === 'true'
+      const approvals = await store.list({ status: status as never, includeInactive })
+      sendRedactedJson(res, 200, { ok: true, approvals })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/consents/oob/:id/decide', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      decision: z.enum(['approved', 'rejected']),
+      note: z.string().max(500).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'invalid_arguments', code: 'INVALID_ARGUMENTS' })
+      return
+    }
+    try {
+      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const result = await store.decide(req.params.id!, parsed.data.decision, caller?.label ?? 'operator', parsed.data.note ?? null)
+      if (!result.ok) {
+        const status = result.reason === 'not_found' ? 404 : result.reason === 'expired' ? 409 : 409
+        const code = result.reason === 'not_found' ? 'APPROVAL_NOT_FOUND' : result.reason === 'expired' ? 'CONSENT_EXPIRED' : 'CONSENT_ALREADY_DECIDED'
+        sendRedactedJson(res, status, {
+          ok: false,
+          code,
+          reason: result.reason,
+          approval: result.record,
+          denial: consentDenial({
+            reason: result.reason === 'expired' ? 'expired' : result.reason === 'not_found' ? 'approval_not_found' : 'consent_rejected',
+            actionId: result.record?.action ?? 'unknown',
+            paramsDigest: result.record?.digest ?? '',
+            requestId: result.record?.id ?? null,
+            status: result.record?.status === 'expired' ? 'expired' : undefined,
+            requestable: true,
+            retryable: false,
+            approvable: false,
+          }),
+        })
+        return
+      }
+      hub.publish('approval_updated', { approvalId: result.record.id, status: result.record.status })
+      sendRedactedJson(res, 200, { ok: true, approval: result.record })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
@@ -5804,16 +5921,154 @@ export async function createMcpAioApp(
     })
     if (decision.ok) return true
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
-    sendRedactedJson(res, 428, {
-      error: `IRREVERSIBLE_CONSENT_REQUIRED:${match.action.id}`,
-      action: match.action.id,
-      description: match.action.description,
-      paramsHash: match.paramsHash,
-      reason: decision.reason ?? 'no_consent',
-      requestedBy: caller?.label ?? 'operator',
-      hint: 'Grant consent in the approvals gate, then send the request again.',
+    const requestedBy = caller?.label ?? 'operator'
+    const reason = decision.reason ?? 'no_consent'
+    const rawApproval =
+      req.headers[APPROVAL_ID_HEADER] ??
+      (req.body && typeof req.body === 'object' ? (req.body as { approvalId?: unknown }).approvalId : undefined)
+    const approvalId =
+      typeof rawApproval === 'string' && /^oob_[A-Za-z0-9_-]{4,120}$/.test(rawApproval.trim()) ? rawApproval.trim() : null
+    const oobEnabled = approvalsOutOfBandEnabled(stores.config)
+    const requestable = reason === 'no_consent' || reason === 'expired' || reason === 'params_mismatch'
+    const rejection = (status: number, denial: AuthorizationDenial, message: string) => {
+      sendRedactedJson(res, status, {
+        ok: false,
+        error: message,
+        code: denial.code,
+        reason: denial.reason,
+        action: match.action.id,
+        description: match.action.description,
+        paramsHash: match.paramsHash,
+        requestId: denial.requestId,
+        approvalId: denial.approvalId,
+        requestedBy,
+        hint: denial.remediation.hint,
+        denial,
+      })
+      return false
+    }
+    if (oobEnabled && requestable) {
+      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
+      const tokenId = caller?.tokenId ?? null
+      const profileId = 'http-agent'
+      if (approvalId) {
+        const checked = await store.verifyAndConsume({
+          id: approvalId,
+          action: match.action.id,
+          tool,
+          args,
+          profileId,
+          tokenId,
+        })
+        if (checked.ok) return true
+        const requestId = checked.record?.id ?? approvalId
+        const status =
+          checked.record?.status === 'rejected'
+            ? 'rejected'
+            : checked.record?.status === 'expired'
+              ? 'expired'
+              : checked.record?.status === 'consumed'
+                ? 'consumed'
+                : checked.record?.status === 'pending'
+                  ? 'pending'
+                  : 'none'
+        if (checked.reason === 'approval_pending') {
+          const denial = consentDenial({
+            reason: 'approval_pending',
+            actionId: match.action.id,
+            paramsDigest: match.paramsHash,
+            requestId,
+            status: 'pending',
+            requestable: true,
+            retryable: true,
+            approvable: true,
+            remediation: {
+              hint: `Approve request ${requestId} with the CLI or POST /api/consents/oob/${requestId}/decide, then retry with header ${APPROVAL_ID_HEADER}: ${requestId}.`,
+              command: `npx agent-env-mcp-server --consent approve --id ${requestId} --by operator`,
+              url: `/api/consents/oob/${requestId}/decide`,
+            },
+          })
+          return rejection(428, denial, `APPROVAL_PENDING:${requestId} — Operation "${tool}" awaits out-of-band operator approval.`)
+        }
+        const deniedReason =
+          checked.reason === 'consent_rejected'
+            ? 'consent_rejected'
+            : checked.reason === 'expired'
+              ? 'expired'
+              : checked.reason === 'approval_used'
+                ? 'approval_used'
+                : checked.reason === 'approval_not_found'
+                  ? 'approval_not_found'
+                  : 'params_mismatch'
+        const code =
+          checked.reason === 'consent_rejected'
+            ? 'CONSENT_REJECTED'
+            : checked.reason === 'expired'
+              ? 'CONSENT_EXPIRED'
+              : checked.reason === 'approval_used'
+                ? 'CONSENT_ALREADY_USED'
+                : checked.reason === 'approval_not_found'
+                  ? 'APPROVAL_NOT_FOUND'
+                  : 'CONSENT_PARAMS_MISMATCH'
+        const denial = consentDenial({
+          reason: deniedReason,
+          actionId: match.action.id,
+          paramsDigest: match.paramsHash,
+          requestId: checked.reason === 'approval_not_found' ? null : requestId,
+          status,
+          requestable: true,
+          retryable: false,
+          approvable: false,
+          remediation: {
+            hint: 'Start a new request without an approval id when the operation is still wanted.',
+            command: null,
+            url: null,
+          },
+        })
+        denial.code = code
+        denial.approvalId = checked.reason === 'approval_not_found' ? null : requestId
+        return rejection(403, denial, `${code} — Operation "${tool}" cannot run with this approval request.`)
+      }
+      const record = await store.request({
+        action: match.action.id,
+        tool,
+        args,
+        profileId,
+        tokenId,
+        sessionId: `http:${caller?.label ?? 'operator'}`,
+        agent: caller?.label ?? 'operator',
+        requestedBy,
+        ttlMs: stores.config.approvalsOutOfBandTtlMs,
+      })
+      const denial = consentDenial({
+        reason: 'approval_pending',
+        actionId: match.action.id,
+        paramsDigest: match.paramsHash,
+        requestId: record.id,
+        status: 'pending',
+        requestable: true,
+        retryable: true,
+        approvable: true,
+        remediation: {
+          hint: `Approve request ${record.id} with the CLI or POST /api/consents/oob/${record.id}/decide, then retry with header ${APPROVAL_ID_HEADER}: ${record.id}.`,
+          command: `npx agent-env-mcp-server --consent approve --id ${record.id} --by operator`,
+          url: `/api/consents/oob/${record.id}/decide`,
+        },
+      })
+      return rejection(428, denial, `APPROVAL_PENDING:${record.id} — Operation "${tool}" awaits out-of-band operator approval.`)
+    }
+    const denial = consentDenial({
+      reason,
+      actionId: match.action.id,
+      paramsDigest: match.paramsHash,
+      requestable,
+      remediation: {
+        hint: 'Grant consent in the approvals gate, then send the request again.',
+        command: `npx agent-env-mcp-server --consent grant --action ${match.action.id} --by operator`,
+        url: null,
+      },
     })
-    return false
+    return rejection(428, denial, `IRREVERSIBLE_CONSENT_REQUIRED:${match.action.id}`)
   }
 
   function agentEvent(action: string, payload: Record<string, unknown>): void {

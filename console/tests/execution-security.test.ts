@@ -34,6 +34,8 @@ import {
   markUntrustedResult,
   sanitizeUntrustedText,
 } from '../agent-env-mcp-server/src/lib/untrusted.js'
+import { AUTHORIZATION_DENIAL_META_KEY } from '../agent-env-mcp-server/src/lib/authorization-denial.js'
+import { ConsentStore } from '../agent-env-mcp-server/src/store/consents.js'
 
 const MODERN = '2026-07-28'
 const HIDDEN_CHARS =
@@ -226,6 +228,15 @@ async function testReadOnly(): Promise<void> {
     assert.equal(parsed.ok, false)
     assert.equal(parsed.code, 'READ_ONLY_MODE', `write call must be refused, got ${JSON.stringify(parsed)}`)
     assert.match(String(parsed.hint ?? ''), /read-only/i)
+    const readOnlyResult = (denied.payload.result ?? {}) as {
+      structuredContent?: Record<string, any>
+      _meta?: Record<string, any>
+    }
+    assert.equal(readOnlyResult.structuredContent?.code, 'READ_ONLY_MODE')
+    assert.equal(readOnlyResult.structuredContent?.reason, 'read_only_access')
+    assert.equal(readOnlyResult.structuredContent?.requestable, false)
+    assert.equal(readOnlyResult.structuredContent?.approvable, false)
+    assert.equal(readOnlyResult._meta?.[AUTHORIZATION_DENIAL_META_KEY]?.code, 'READ_ONLY_MODE')
 
     const gateway = rpcCall(app.base, token, 'gateway')
     const gatewayList = await gateway('tools/list')
@@ -534,6 +545,14 @@ async function testProgressiveAuth(app: StartedApp, adminToken: string): Promise
   assert.equal(deniedBody.ok, false)
   assert.equal(deniedBody.code, 'MCP_SCOPE_ELEVATION_REQUIRED')
   assert.match(String(deniedBody.hint ?? ''), /\/api\/mcp\/elevate/)
+  const elevationDenial = ((denied.payload.result ?? {}) as { structuredContent?: Record<string, any> }).structuredContent
+  assert.equal(elevationDenial?.code, 'MCP_SCOPE_ELEVATION_REQUIRED')
+  assert.equal(elevationDenial?.reason, 'missing_scope')
+  assert.deepEqual(elevationDenial?.requiredScopes, ['mcp:write'])
+  assert.equal(elevationDenial?.requestable, true)
+  assert.equal(elevationDenial?.retryable, true)
+  assert.equal(elevationDenial?.approvable, false)
+  assert.equal(elevationDenial?.remediation?.url, '/api/mcp/elevate')
 
   const elevated = await fetch(`${app.base}/api/mcp/elevate`, {
     method: 'POST',
@@ -566,6 +585,441 @@ async function testProgressiveAuth(app: StartedApp, adminToken: string): Promise
   console.log('PASS progressive auth: write refused without elevation, passes after /api/mcp/elevate, grant logged')
 }
 
+
+async function testR114AuthorizationDenialsAndOob(): Promise<void> {
+  const mintToken = async (base: string, adminToken: string, label: string, scopes: string[]): Promise<string> => {
+    const res = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ label, role: 'agent', scopes }),
+    })
+    assert.equal(res.status, 201, `token ${label} must be minted`)
+    return ((await res.json()) as { token: string }).token
+  }
+  const callTool = async (
+    base: string,
+    token: string,
+    name: string,
+    args: Record<string, unknown>,
+    opts: {
+      legacy?: boolean
+      meta?: Record<string, unknown>
+      capabilities?: Record<string, unknown>
+      headers?: Record<string, string>
+    } = {},
+  ): Promise<{
+    status: number
+    payload: Record<string, any>
+    result: Record<string, any>
+    json: Record<string, any> | null
+    text: string
+  }> => {
+    const modern = !opts.legacy
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${token}`,
+      ...(modern ? { 'MCP-Protocol-Version': MODERN, 'Mcp-Method': 'tools/call', 'Mcp-Name': name } : {}),
+      ...(opts.headers ?? {}),
+    }
+    const params: Record<string, unknown> = { name, arguments: args }
+    if (modern) {
+      params._meta = {
+        'io.modelcontextprotocol/protocolVersion': MODERN,
+        'io.modelcontextprotocol/clientInfo': { name: 'r114-test', version: '1.0.0' },
+        'io.modelcontextprotocol/clientCapabilities': opts.capabilities ?? {},
+        ...(opts.meta ?? {}),
+      }
+    }
+    const res = await fetch(`${base}/mcp?profile=full`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ jsonrpc: '2.0', id: 114, method: 'tools/call', params }),
+    })
+    const text = await res.text()
+    const payload = payloadOf(res.headers.get('content-type') ?? '', text) as Record<string, any>
+    const result = (payload.result ?? {}) as Record<string, any>
+    const bodyText = resultText(payload)
+    let json: Record<string, any> | null = null
+    try {
+      json = JSON.parse(bodyText) as Record<string, any>
+    } catch {
+      json = null
+    }
+    return { status: res.status, payload, result, json, text: bodyText }
+  }
+  const envelopeOf = (result: Record<string, any>): Record<string, any> => {
+    const envelope = result.structuredContent as Record<string, any> | undefined
+    assert.ok(envelope && typeof envelope === 'object', `missing structuredContent denial: ${JSON.stringify(result)}`)
+    assert.deepEqual(result._meta?.[AUTHORIZATION_DENIAL_META_KEY], envelope, 'structuredContent and _meta carry the same denial')
+    return envelope
+  }
+  const assertNoLeak = (value: unknown, secrets: string[], label: string): void => {
+    const text = JSON.stringify(value)
+    for (const secret of secrets) {
+      assert.ok(!text.includes(secret), `${label} must not leak ${secret}`)
+    }
+  }
+
+  // ---- A. Denial classes, backward compatibility and switch off. ----
+  const home = join('/tmp', `exec-sec-r114-denials-${Date.now()}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const app = await startApp({
+    ...testConfig(home, workspace),
+    irreversibleGuard: true,
+    approvalsOutOfBandEnabled: false,
+  })
+  try {
+    const adminToken = await claimAdmin(app.base)
+    const tokenA = await mintToken(app.base, adminToken, 'r114-a', ['mcp:call', 'mcp:write', 'memory:read', 'memory:write'])
+    const tokenB = await mintToken(app.base, adminToken, 'r114-b', ['mcp:call', 'mcp:write', 'memory:read', 'memory:write'])
+    const noCallToken = await mintToken(app.base, adminToken, 'r114-no-call', ['traces:read'])
+
+    // Missing token.
+    const missingRes = await fetch(`${app.base}/mcp?profile=full`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    })
+    assert.equal(missingRes.status, 401)
+    const missingBody = (await missingRes.json()) as Record<string, any>
+    const missingDenial = missingBody.error?.data?.authorizationDenial
+    assert.equal(missingDenial?.code, 'AUTH_TOKEN_MISSING')
+    assert.equal(missingDenial?.reason, 'missing_token')
+    assert.deepEqual(missingDenial?.requiredScopes, ['mcp:call'])
+    assert.equal(missingDenial?.requestable, false)
+    assert.equal(missingDenial?.approvable, false)
+    assertNoLeak(missingBody, [home, '/tmp/'], 'missing token denial')
+
+    // Invalid token.
+    const invalidSecret = 'aenv_invalid_r114_secret_token'
+    const invalidRes = await fetch(`${app.base}/mcp?profile=full`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${invalidSecret}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    })
+    assert.equal(invalidRes.status, 401)
+    const invalidBody = (await invalidRes.json()) as Record<string, any>
+    assert.equal(invalidBody.error?.data?.authorizationDenial?.code, 'AUTH_TOKEN_INVALID')
+    assert.equal(invalidBody.error?.data?.authorizationDenial?.reason, 'invalid_token')
+    assertNoLeak(invalidBody, [invalidSecret, home, '/tmp/'], 'invalid token denial')
+
+    // Missing scope.
+    const scopeRes = await fetch(`${app.base}/mcp?profile=full`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${noCallToken}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    })
+    assert.equal(scopeRes.status, 403)
+    const scopeBody = (await scopeRes.json()) as Record<string, any>
+    const scopeDenial = scopeBody.error?.data?.authorizationDenial
+    assert.equal(scopeDenial?.code, 'AUTH_SCOPE_REQUIRED')
+    assert.equal(scopeDenial?.reason, 'missing_scope')
+    assert.deepEqual(scopeDenial?.requiredScopes, ['mcp:call'])
+    assert.equal(scopeDenial?.requestable, false)
+    assert.equal(scopeDenial?.approvable, false)
+    assertNoLeak(scopeBody, [noCallToken, home, '/tmp/'], 'missing scope denial')
+
+    // Seed a note and prove legacy consent refusal keeps its old code and gains the envelope.
+    const seeded = await callTool(app.base, tokenA, 'memory_set', { key: 'r114/deny-note', value: 'keep-me-r114' })
+    assert.equal(seeded.result.isError, undefined, `seed failed: ${seeded.text}`)
+    const legacyRefusal = await callTool(app.base, tokenA, 'memory_delete', { key: 'r114/deny-note' }, { legacy: true })
+    assert.equal(legacyRefusal.json?.code, 'IRREVERSIBLE_CONSENT_REQUIRED')
+    const legacyEnvelope = envelopeOf(legacyRefusal.result)
+    assert.equal(legacyEnvelope.code, 'CONSENT_REQUIRED')
+    assert.equal(legacyEnvelope.reason, 'no_consent')
+    assert.equal(legacyEnvelope.actionId, 'home_delete')
+    assert.equal(legacyEnvelope.requestable, true)
+    assert.equal(legacyEnvelope.approvable, true)
+    assert.equal(legacyEnvelope.retryable, true)
+    assert.equal(legacyEnvelope.approvalId, null)
+    assert.match(String(legacyEnvelope.paramsDigest), /^[a-f0-9]{64}$/)
+    assert.match(String(legacyEnvelope.remediation?.command), /--consent grant --action home_delete/)
+    assertNoLeak(legacyEnvelope, [home, '/tmp/', tokenA, 'keep-me-r114'], 'consent denial envelope')
+    const stillThere = await callTool(app.base, tokenA, 'memory_get', { key: 'r114/deny-note' })
+    assert.equal(stillThere.result.isError, undefined, 'refused delete must not run')
+
+    // Switch off: modern client with elicitation still gets MRTR input_required.
+    const mrtr = await callTool(
+      app.base,
+      tokenA,
+      'memory_delete',
+      { key: 'r114/deny-note' },
+      { capabilities: { elicitation: {} } },
+    )
+    assert.equal(mrtr.result.resultType, 'input_required', `switch off must keep MRTR: ${mrtr.text}`)
+    assert.ok(mrtr.result.requestState, 'MRTR must carry requestState')
+    assert.equal(mrtr.result.structuredContent, undefined, 'input_required is not a denial envelope')
+
+    // Revoked consent.
+    const consents = new ConsentStore(join(home, 'consents', 'consents.jsonl'))
+    await consents.init()
+    const revokedGrant = await consents.grant({ action: 'home_delete', grantedBy: 'op', ttlMs: 60_000 })
+    await consents.revoke({ id: revokedGrant.id, revokedBy: 'op' })
+    const revoked = await callTool(app.base, tokenA, 'memory_delete', { key: 'r114/deny-note' }, { legacy: true })
+    const revokedEnvelope = envelopeOf(revoked.result)
+    assert.equal(revokedEnvelope.code, 'CONSENT_REVOKED')
+    assert.equal(revokedEnvelope.reason, 'revoked')
+    assert.equal(revokedEnvelope.requestable, false)
+    assert.equal(revokedEnvelope.approvable, false)
+
+    // Expired consent (a different action, so the revoked record above does not win).
+    await consents.grant({ action: 'secret_write', grantedBy: 'op', ttlMs: 1_000, now: Date.now() - 5_000 })
+    const expired = await callTool(app.base, tokenA, 'secret_set', { name: 'R114_KEY', value: 'x' }, { legacy: true })
+    const expiredEnvelope = envelopeOf(expired.result)
+    assert.equal(expiredEnvelope.code, 'CONSENT_EXPIRED')
+    assert.equal(expiredEnvelope.reason, 'expired')
+    assert.equal(expiredEnvelope.status, 'expired')
+    assert.equal(expiredEnvelope.requestable, true)
+
+    // Policy deny.
+    const denyRule = await fetch(`${app.base}/api/policies/pol_r114_deny`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        toolPattern: 'memory_set',
+        riskLevel: 'high',
+        action: 'deny',
+        description: 'R114 test deny rule',
+        matchCondition: 'always',
+      }),
+    })
+    assert.equal(denyRule.status, 200, 'deny rule must be saved')
+    const deniedByPolicy = await callTool(app.base, tokenA, 'memory_set', { key: 'r114/policy', value: 'x' })
+    const policyEnvelope = envelopeOf(deniedByPolicy.result)
+    assert.equal(policyEnvelope.code, 'POLICY_DENIED')
+    assert.equal(policyEnvelope.reason, 'policy_denied')
+    assert.equal(policyEnvelope.requestable, false)
+    assert.equal(policyEnvelope.retryable, false)
+    assert.equal(policyEnvelope.approvable, false)
+    assertNoLeak(policyEnvelope, [home, '/tmp/', tokenA], 'policy deny envelope')
+
+    // Policy approval required: existing approval gate id and digest are in the envelope.
+    const approvalRequired = await callTool(app.base, tokenA, 'http_request', {
+      url: 'https://example.com/r114',
+      method: 'POST',
+      body: '{}',
+    })
+    assert.equal(approvalRequired.json?.code, 'APPROVAL_REQUIRED')
+    const policyApprovalEnvelope = envelopeOf(approvalRequired.result)
+    assert.equal(policyApprovalEnvelope.code, 'POLICY_APPROVAL_REQUIRED')
+    assert.equal(policyApprovalEnvelope.reason, 'policy_approval_required')
+    assert.equal(policyApprovalEnvelope.requestable, true)
+    assert.equal(policyApprovalEnvelope.retryable, true)
+    assert.equal(policyApprovalEnvelope.approvable, true)
+    assert.match(String(policyApprovalEnvelope.approvalId), /^apr_/)
+    assert.equal(policyApprovalEnvelope.approvalId, policyApprovalEnvelope.requestId)
+    assert.match(String(policyApprovalEnvelope.paramsDigest), /^[a-f0-9]{64}$/)
+    assertNoLeak(policyApprovalEnvelope, [home, '/tmp/', tokenA], 'policy approval envelope')
+
+    // Token B isolation is also checked in the OOB flow below; keep tokenB used.
+    assert.notEqual(tokenA, tokenB)
+  } finally {
+    await app.close()
+    await rm(home, { recursive: true, force: true })
+  }
+
+  // ---- B. Out-of-band approval: pending -> approve -> retry, reject, reuse, token isolation. ----
+  const oobHome = join('/tmp', `exec-sec-r114-oob-${Date.now()}`)
+  const oobWorkspace = join(oobHome, 'workspace')
+  await mkdir(oobWorkspace, { recursive: true })
+  const oobApp = await startApp({
+    ...testConfig(oobHome, oobWorkspace),
+    irreversibleGuard: true,
+    approvalsOutOfBandEnabled: true,
+    approvalsOutOfBandTtlMs: 60_000,
+  })
+  try {
+    const adminToken = await claimAdmin(oobApp.base)
+    const tokenA = await mintToken(oobApp.base, adminToken, 'r114-oob-a', ['mcp:call', 'mcp:write', 'memory:read', 'memory:write'])
+    const tokenB = await mintToken(oobApp.base, adminToken, 'r114-oob-b', ['mcp:call', 'mcp:write', 'memory:read', 'memory:write'])
+    const secretValue = 'SECRET_R114_ARG_VALUE_7c1d'
+    const seeded = await callTool(oobApp.base, tokenA, 'memory_set', { key: 'r114/oob-note', value: secretValue })
+    assert.equal(seeded.result.isError, undefined, `seed failed: ${seeded.text}`)
+
+    const pending = await callTool(oobApp.base, tokenA, 'memory_delete', { key: 'r114/oob-note' })
+    assert.equal(pending.result.isError, true, 'pending approval must not execute')
+    assert.equal(pending.json?.code, 'APPROVAL_PENDING')
+    const pendingEnvelope = envelopeOf(pending.result)
+    assert.equal(pendingEnvelope.code, 'APPROVAL_PENDING')
+    assert.equal(pendingEnvelope.reason, 'approval_pending')
+    assert.equal(pendingEnvelope.status, 'pending')
+    assert.equal(pendingEnvelope.requestable, true)
+    assert.equal(pendingEnvelope.retryable, true)
+    assert.equal(pendingEnvelope.approvable, true)
+    assert.match(String(pendingEnvelope.approvalId), /^oob_/)
+    assert.equal(pendingEnvelope.requestId, pendingEnvelope.approvalId)
+    assert.equal(pendingEnvelope.actionId, 'home_delete')
+    assert.match(String(pendingEnvelope.remediation?.command), /--consent approve --id oob_/)
+    assert.equal(pendingEnvelope.remediation?.url, `/api/consents/oob/${pendingEnvelope.approvalId}/decide`)
+    assertNoLeak(pendingEnvelope, [oobHome, '/tmp/', tokenA, secretValue, 'r114/oob-note'], 'pending denial envelope')
+    const approvalId = String(pendingEnvelope.approvalId)
+    const approvalMeta = { 'io.github.LukaszZAtos/agent-env/approvalId': approvalId }
+
+    const stillThere = await callTool(oobApp.base, tokenA, 'memory_get', { key: 'r114/oob-note' })
+    assert.equal(stillThere.result.isError, undefined, 'pending approval must not delete the note')
+
+    // Retry while pending keeps the same id and runs nothing.
+    const stillPending = await callTool(oobApp.base, tokenA, 'memory_delete', { key: 'r114/oob-note' }, { meta: approvalMeta })
+    assert.equal(stillPending.json?.code, 'APPROVAL_PENDING')
+    assert.equal(envelopeOf(stillPending.result).approvalId, approvalId)
+
+    // Approve through the console API.
+    const approveRes = await fetch(`${oobApp.base}/api/consents/oob/${approvalId}/decide`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ decision: 'approved', note: 'r114 ok' }),
+    })
+    const approveText = await approveRes.text()
+    assert.equal(approveRes.status, 200, `approve failed: ${approveText}`)
+    const approved = JSON.parse(approveText) as { ok?: boolean; approval?: Record<string, any> }
+    assert.equal(approved.ok, true)
+    assert.equal(approved.approval?.status, 'approved')
+    assert.equal(approved.approval?.id, approvalId)
+    assertNoLeak(approved, [secretValue, 'r114/oob-note', tokenA], 'approval API response')
+
+    // Token B cannot use token A's approval.
+    const otherToken = await callTool(oobApp.base, tokenB, 'memory_delete', { key: 'r114/oob-note' }, { meta: approvalMeta })
+    const otherEnvelope = envelopeOf(otherToken.result)
+    assert.equal(otherEnvelope.code, 'CONSENT_PARAMS_MISMATCH')
+    assert.equal(otherEnvelope.reason, 'params_mismatch')
+    assert.equal(otherEnvelope.retryable, false)
+    const stillThereAfterB = await callTool(oobApp.base, tokenA, 'memory_get', { key: 'r114/oob-note' })
+    assert.equal(stillThereAfterB.result.isError, undefined, 'token B must not consume or execute token A approval')
+
+    // Changed parameters cannot use the approval.
+    const changed = await callTool(oobApp.base, tokenA, 'memory_delete', { key: 'r114/oob-other' }, { meta: approvalMeta })
+    assert.equal(envelopeOf(changed.result).code, 'CONSENT_PARAMS_MISMATCH')
+    const stillThereAfterChanged = await callTool(oobApp.base, tokenA, 'memory_get', { key: 'r114/oob-note' })
+    assert.equal(stillThereAfterChanged.result.isError, undefined, 'changed parameters must not execute')
+
+    // Same token, same call, same id: executes once.
+    const executed = await callTool(oobApp.base, tokenA, 'memory_delete', { key: 'r114/oob-note' }, { meta: approvalMeta })
+    assert.notEqual(executed.result.isError, true, `approved retry must execute: ${executed.text}`)
+    const gone = await callTool(oobApp.base, tokenA, 'memory_get', { key: 'r114/oob-note' })
+    assert.equal(gone.result.isError, true, 'approved retry must delete the note')
+
+    // Reusing the id is refused and runs nothing.
+    const reused = await callTool(oobApp.base, tokenA, 'memory_delete', { key: 'r114/oob-note' }, { meta: approvalMeta })
+    const reusedEnvelope = envelopeOf(reused.result)
+    assert.equal(reusedEnvelope.code, 'CONSENT_ALREADY_USED')
+    assert.equal(reusedEnvelope.reason, 'approval_used')
+    assert.equal(reusedEnvelope.status, 'consumed')
+    assert.equal(reusedEnvelope.retryable, false)
+
+    // Rejection flow.
+    const seededReject = await callTool(oobApp.base, tokenA, 'memory_set', { key: 'r114/oob-reject', value: 'keep' })
+    assert.equal(seededReject.result.isError, undefined)
+    const rejectPending = await callTool(oobApp.base, tokenA, 'memory_delete', { key: 'r114/oob-reject' })
+    const rejectId = String(envelopeOf(rejectPending.result).approvalId)
+    const rejectRes = await fetch(`${oobApp.base}/api/consents/oob/${rejectId}/decide`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ decision: 'rejected', note: 'r114 no' }),
+    })
+    assert.equal(rejectRes.status, 200)
+    const rejected = await callTool(
+      oobApp.base,
+      tokenA,
+      'memory_delete',
+      { key: 'r114/oob-reject' },
+      { meta: { 'io.github.LukaszZAtos/agent-env/approvalId': rejectId } },
+    )
+    const rejectedEnvelope = envelopeOf(rejected.result)
+    assert.equal(rejectedEnvelope.code, 'CONSENT_REJECTED')
+    assert.equal(rejectedEnvelope.reason, 'consent_rejected')
+    assert.equal(rejectedEnvelope.status, 'rejected')
+    assert.equal(rejectedEnvelope.requestable, true)
+    assert.equal(rejectedEnvelope.retryable, false)
+    assert.equal(rejectedEnvelope.approvable, false)
+    const kept = await callTool(oobApp.base, tokenA, 'memory_get', { key: 'r114/oob-reject' })
+    assert.equal(kept.result.isError, undefined, 'rejected approval must not execute')
+
+    // Agent operation (REST) uses the same OOB flow and denial envelope.
+    const agentPending = await fetch(`${oobApp.base}/api/agents/agent_missing_r114/disable`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ reason: 'r114 test' }),
+    })
+    const agentPendingText = await agentPending.text()
+    assert.equal(agentPending.status, 428, `agent operation must wait for approval: ${agentPendingText}`)
+    const agentPendingBody = JSON.parse(agentPendingText) as Record<string, any>
+    assert.equal(agentPendingBody.denial?.code, 'APPROVAL_PENDING')
+    assert.match(String(agentPendingBody.approvalId), /^oob_/)
+    const agentApprovalId = String(agentPendingBody.approvalId)
+    const agentApprove = await fetch(`${oobApp.base}/api/consents/oob/${agentApprovalId}/decide`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ decision: 'approved' }),
+    })
+    assert.equal(agentApprove.status, 200)
+    const agentRetry = await fetch(`${oobApp.base}/api/agents/agent_missing_r114/disable`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+        'X-MCP-Approval-Id': agentApprovalId,
+      },
+      body: JSON.stringify({ reason: 'r114 test' }),
+    })
+    assert.notEqual(agentRetry.status, 428, 'approved agent operation must pass the consent gate')
+    const agentRetryBody = (await agentRetry.json()) as Record<string, any>
+    assert.notEqual(agentRetryBody.denial?.code, 'APPROVAL_PENDING')
+  } finally {
+    await oobApp.close()
+    await rm(oobHome, { recursive: true, force: true })
+  }
+
+  // ---- C. Expiry of an out-of-band request. ----
+  const expiryHome = join('/tmp', `exec-sec-r114-expiry-${Date.now()}`)
+  const expiryWorkspace = join(expiryHome, 'workspace')
+  await mkdir(expiryWorkspace, { recursive: true })
+  const expiryApp = await startApp({
+    ...testConfig(expiryHome, expiryWorkspace),
+    irreversibleGuard: true,
+    approvalsOutOfBandEnabled: true,
+    approvalsOutOfBandTtlMs: 1_000,
+  })
+  try {
+    const adminToken = await claimAdmin(expiryApp.base)
+    const token = await mintToken(expiryApp.base, adminToken, 'r114-expiry', ['mcp:call', 'mcp:write', 'memory:read', 'memory:write'])
+    const seeded = await callTool(expiryApp.base, token, 'memory_set', { key: 'r114/expire', value: 'keep-expired' })
+    assert.equal(seeded.result.isError, undefined)
+    const pending = await callTool(expiryApp.base, token, 'memory_delete', { key: 'r114/expire' })
+    const expiryId = String(envelopeOf(pending.result).approvalId)
+    await new Promise((resolveWait) => setTimeout(resolveWait, 1_250))
+    const expired = await callTool(
+      expiryApp.base,
+      token,
+      'memory_delete',
+      { key: 'r114/expire' },
+      { meta: { 'io.github.LukaszZAtos/agent-env/approvalId': expiryId } },
+    )
+    const expiredEnvelope = envelopeOf(expired.result)
+    assert.equal(expiredEnvelope.code, 'CONSENT_EXPIRED')
+    assert.equal(expiredEnvelope.reason, 'expired')
+    assert.equal(expiredEnvelope.status, 'expired')
+    assert.equal(expiredEnvelope.requestable, true)
+    assert.equal(expiredEnvelope.retryable, false)
+    assert.equal(expiredEnvelope.approvable, false)
+    const kept = await callTool(expiryApp.base, token, 'memory_get', { key: 'r114/expire' })
+    assert.equal(kept.result.isError, undefined, 'expired approval must not execute')
+  } finally {
+    await expiryApp.close()
+    await rm(expiryHome, { recursive: true, force: true })
+  }
+  console.log('PASS R114: denial classes, OOB pending/approve/retry/reject/reuse/expiry, token isolation, switch off')
+}
+
 async function main(): Promise<void> {
   testDigestPure()
   testUntrustedCorpus()
@@ -584,6 +1038,7 @@ async function main(): Promise<void> {
     await rm(home, { recursive: true, force: true })
   }
   await testReadOnly()
+  await testR114AuthorizationDenialsAndOob()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 

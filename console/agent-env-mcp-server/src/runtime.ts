@@ -98,9 +98,24 @@ import { defaultSources, SourceStore } from './store/sources.js'
 import { migrateAgentHome } from './store/schema.js'
 import { corruptionSummary, describeQuarantineForLog } from './store/quarantine.js'
 import { ConsentStore } from './store/consents.js'
-import { guardIrreversibleCall, type AccessMode } from './irreversible/guard.js'
+import { guardIrreversibleCall, type AccessMode, type IrreversibleRefusalReason } from './irreversible/guard.js'
 import { isModernRequest, maybeMrtrConfirmation, mrtrCodec } from './irreversible/mrtr.js'
+import {
+  approvalsOutOfBandEnabled,
+  approvalsOutOfBandTtlMs,
+  OobApprovalStore,
+  oobApprovalsFileFor,
+} from './irreversible/oob-approvals.js'
 import type { IrreversibleAction } from './irreversible/registry.js'
+import {
+  AUTHORIZATION_DENIAL_META_KEY,
+  approvalIdFromEnvelope,
+  attachAuthorizationDenial,
+  consentDenial,
+  makeAuthorizationDenial,
+  type AuthorizationDenial,
+  type AuthorizationDenialStatus,
+} from './lib/authorization-denial.js'
 import { createTasksExtension, createTaskResult, clientSupportsTasks, taskTtlFor, TASK_POLL_INTERVAL_MS } from './lib/tasks-extension.js'
 import { TaskJobStore, type TaskJobToolResult } from './store/task-jobs.js'
 import { SqliteStore } from './store/sqlite.js'
@@ -1500,6 +1515,8 @@ function installPolicyGuardAndFilter(
     irreversibleRegistry?: IrreversibleAction[]
     /** Who this server answers for: the call fingerprint names both. */
     mrtr?: { profileId: string; tokenId: string | null }
+    /** R114: out-of-band approval id from the HTTP header. */
+    oobApprovalId?: string | null
     /** Present when this server may answer a long tool with a task. */
     taskJobs?: TaskJobStore
     outcomes?: OutcomeStore
@@ -1863,10 +1880,36 @@ function installPolicyGuardAndFilter(
         })
         if (!verdict.allowed) {
           // Roadmap P4: in the modern era a missing consent becomes a
-          // confirmation round-trip, not a refusal. A preview, a revoked
-          // consent, four eyes and the legacy era keep the refusal below.
+          // confirmation round-trip, not a refusal. R114: with the out-of-band
+          // switch on, a requestable refusal returns APPROVAL_PENDING with an
+          // id or consumes an approved id; non-requestable reasons keep the
+          // refusal. A preview never waits for consent.
           let confirmed = false
           if (!verdict.preview) {
+            const approvalId =
+              approvalIdFromEnvelope(envelopeOfContext(ctx)) ?? options.oobApprovalId ?? null
+            const oob = await handleOutOfBandRefusal({
+              action: verdict.action,
+              reason: verdict.reason,
+              tool: name,
+              args: rawArgs,
+              paramsHash: (verdict.response.structuredContent as { paramsDigest?: string } | undefined)?.paramsDigest ?? '',
+              profileId: options.mrtr?.profileId ?? 'stdio',
+              tokenId: options.mrtr?.tokenId ?? null,
+              sessionId: options.sessionId,
+              agent: options.agent,
+              consentsFile: stores.config.consentsFile,
+              config: stores.config,
+              approvalId,
+            })
+            if (oob.kind === 'execute') {
+              confirmed = true
+              confirmedByMrtr = true
+            } else if (oob.kind === 'response') {
+              return oob.response
+            }
+          }
+          if (!confirmed && !verdict.preview) {
             const outcome = await maybeMrtrConfirmation({
               tool: name,
               args: rawArgs,
@@ -1880,7 +1923,9 @@ function installPolicyGuardAndFilter(
             if (outcome.kind === 'execute') {
               confirmed = true
               confirmedByMrtr = true
-            } else if (outcome.kind === 'response') return outcome.response
+            } else if (outcome.kind === 'response') {
+              return attachMrtrDenial(outcome.response as ToolTextResult, verdict.action)
+            }
           }
           if (!confirmed) return verdict.response
         }
@@ -1905,7 +1950,25 @@ function installPolicyGuardAndFilter(
       if (options.enforcePolicyGates) {
         const evaluation = await stores.policies.evaluateToolCall(name, rawArgs)
         if (evaluation.action === 'deny') {
-          return fail(`The security policy blocked the call to tool "${name}".`, evaluation.rule.description)
+          const refusal = fail(`The security policy blocked the call to tool "${name}".`, evaluation.rule.description)
+          return attachAuthorizationDenial(
+            refusal,
+            makeAuthorizationDenial({
+              code: 'POLICY_DENIED',
+              reason: 'policy_denied',
+              requestable: false,
+              retryable: false,
+              approvable: false,
+              actionId: evaluation.rule.id,
+              paramsDigest: evaluation.paramsHash,
+              legacyCode: 'TOOL_ERROR',
+              remediation: {
+                hint: 'The active policy rule denies this tool; ask the operator to review the rule. Do not retry the same call.',
+                command: null,
+                url: null,
+              },
+            }),
+          )
         }
         // A deny still denies; only the approval step is already answered by
         // the confirmation the person gave at the client.
@@ -1928,9 +1991,30 @@ function installPolicyGuardAndFilter(
             if (options.onApprovalRequired) {
               await options.onApprovalRequired(req.id, name, evaluation.rule.description)
             }
-            return fail(
+            const refusal = fail(
               `APPROVAL_REQUIRED:${req.id} — Operacja "${name}" wymaga zatwierdzenia operatora (${evaluation.riskLevel} risk).`,
               `Request ${req.id} awaits a decision in the approval gate (parameter digest: ${req.paramsHash.slice(0, 12)}).`,
+            )
+            return attachAuthorizationDenial(
+              refusal,
+              makeAuthorizationDenial({
+                code: 'POLICY_APPROVAL_REQUIRED',
+                reason: 'policy_approval_required',
+                requestable: true,
+                retryable: true,
+                approvable: true,
+                requestId: req.id,
+                approvalId: req.id,
+                actionId: evaluation.rule.id,
+                paramsDigest: req.paramsHash,
+                status: 'pending',
+                legacyCode: 'APPROVAL_REQUIRED',
+                remediation: {
+                  hint: `Approve request ${req.id} in the approval gate, then retry the same call.`,
+                  command: null,
+                  url: `/api/approvals/${req.id}/decide`,
+                },
+              }),
             )
           }
         }
@@ -2117,6 +2201,258 @@ function clientSupportsResources(ctx: ServerContext | undefined): boolean {
   return false
 }
 
+
+const OOB_REQUESTABLE_REASONS: ReadonlySet<IrreversibleRefusalReason> = new Set(['no_consent', 'expired', 'params_mismatch'])
+
+function envelopeOfContext(ctx: ServerContext | undefined): Record<string, unknown> | undefined {
+  const req = ctx?.mcpReq as { _meta?: unknown; envelope?: unknown } | undefined
+  const meta = req?._meta && typeof req._meta === 'object' ? (req._meta as Record<string, unknown>) : undefined
+  const envelope = req?.envelope && typeof req.envelope === 'object' ? (req.envelope as Record<string, unknown>) : undefined
+  if (meta && envelope) return { ...envelope, ...meta }
+  return meta ?? envelope
+}
+
+function oobRemediation(requestId: string, approve = true): AuthorizationDenial['remediation'] {
+  const verb = approve ? 'approve' : 'reject'
+  return {
+    hint: approve
+      ? `Approve request ${requestId} with the CLI or the console API, then retry the same call with _meta["io.github.LukaszZAtos/agent-env/approvalId"]="${requestId}".`
+      : `A new out-of-band request is needed: call the tool again without an approval id. Request ${requestId} cannot be reused.`,
+    command: `npx agent-env-mcp-server --consent ${verb} --id ${requestId} --by operator`,
+    url: `/api/consents/oob/${requestId}/decide`,
+  }
+}
+
+function oobDenialResponse(input: {
+  reason: string
+  action: IrreversibleAction
+  paramsDigest: string
+  requestId: string | null
+  status: AuthorizationDenialStatus
+  requestable: boolean
+  retryable: boolean
+  approvable: boolean
+  codeOverride?: AuthorizationDenial['code']
+  message: string
+}): ToolTextResult {
+  const denial = consentDenial({
+    reason: input.reason,
+    actionId: input.action.id,
+    paramsDigest: input.paramsDigest,
+    requestId: input.requestId,
+    status: input.status,
+    requestable: input.requestable,
+    retryable: input.retryable,
+    approvable: input.approvable,
+    remediation: input.requestId ? oobRemediation(input.requestId, input.approvable) : undefined,
+  })
+  if (input.codeOverride) denial.code = input.codeOverride
+  const response = failCode(denial.code, input.message, denial.remediation.hint ?? undefined)
+  return attachAuthorizationDenial(response, denial)
+}
+
+async function handleOutOfBandRefusal(input: {
+  action: IrreversibleAction
+  reason: IrreversibleRefusalReason
+  tool: string
+  args: Record<string, unknown>
+  paramsHash: string
+  profileId: string
+  tokenId: string | null
+  sessionId: string
+  agent: string
+  requestedBy?: string
+  consentsFile: string
+  config: Config
+  approvalId: string | null
+  now?: number
+}): Promise<{ kind: 'execute' } | { kind: 'response'; response: ToolTextResult } | { kind: 'none' }> {
+  if (!OOB_REQUESTABLE_REASONS.has(input.reason)) return { kind: 'none' }
+  if (!approvalsOutOfBandEnabled(input.config)) return { kind: 'none' }
+  const store = new OobApprovalStore(oobApprovalsFileFor(input.consentsFile))
+  const approvalId = input.approvalId
+  if (approvalId) {
+    const checked = await store.verifyAndConsume({
+      id: approvalId,
+      action: input.action.id,
+      tool: input.tool,
+      args: input.args,
+      profileId: input.profileId,
+      tokenId: input.tokenId,
+      now: input.now,
+    })
+    if (checked.ok) return { kind: 'execute' }
+    const record = checked.record
+    const status: AuthorizationDenialStatus =
+      record?.status === 'rejected'
+        ? 'rejected'
+        : record?.status === 'expired'
+          ? 'expired'
+          : record?.status === 'consumed'
+            ? 'consumed'
+            : record?.status === 'pending'
+              ? 'pending'
+              : 'none'
+    if (checked.reason === 'approval_pending') {
+      return {
+        kind: 'response',
+        response: oobDenialResponse({
+          reason: 'approval_pending',
+          action: input.action,
+          paramsDigest: input.paramsHash,
+          requestId: approvalId,
+          status: 'pending',
+          requestable: true,
+          retryable: true,
+          approvable: true,
+          message: `APPROVAL_PENDING:${approvalId} — Action "${input.action.id}" still awaits out-of-band operator approval.`,
+        }),
+      }
+    }
+    if (checked.reason === 'consent_rejected') {
+      return {
+        kind: 'response',
+        response: oobDenialResponse({
+          reason: 'consent_rejected',
+          action: input.action,
+          paramsDigest: input.paramsHash,
+          requestId: approvalId,
+          status: 'rejected',
+          requestable: true,
+          retryable: false,
+          approvable: false,
+          message: `CONSENT_REJECTED:${approvalId} — The operator rejected the approval request for action "${input.action.id}".`,
+        }),
+      }
+    }
+    if (checked.reason === 'expired') {
+      return {
+        kind: 'response',
+        response: oobDenialResponse({
+          reason: 'expired',
+          action: input.action,
+          paramsDigest: input.paramsHash,
+          requestId: approvalId,
+          status: 'expired',
+          requestable: true,
+          retryable: false,
+          approvable: false,
+          message: `CONSENT_EXPIRED:${approvalId} — The approval request for action "${input.action.id}" expired or the consent is no longer valid.`,
+        }),
+      }
+    }
+    if (checked.reason === 'approval_used') {
+      return {
+        kind: 'response',
+        response: oobDenialResponse({
+          reason: 'approval_used',
+          action: input.action,
+          paramsDigest: input.paramsHash,
+          requestId: approvalId,
+          status: 'consumed',
+          requestable: true,
+          retryable: false,
+          approvable: false,
+          message: `CONSENT_ALREADY_USED:${approvalId} — This approval was already consumed by one call and cannot be reused.`,
+        }),
+      }
+    }
+    if (checked.reason === 'approval_not_found') {
+      return {
+        kind: 'response',
+        response: oobDenialResponse({
+          reason: 'approval_not_found',
+          action: input.action,
+          paramsDigest: input.paramsHash,
+          requestId: null,
+          status: 'none',
+          requestable: true,
+          retryable: false,
+          approvable: false,
+          message: `APPROVAL_NOT_FOUND — No out-of-band approval request matches the supplied approval id for action "${input.action.id}".`,
+        }),
+      }
+    }
+    return {
+      kind: 'response',
+      response: oobDenialResponse({
+        reason: 'params_mismatch',
+        action: input.action,
+        paramsDigest: input.paramsHash,
+        requestId: approvalId,
+        status,
+        requestable: true,
+        retryable: false,
+        approvable: false,
+        message: `CONSENT_PARAMS_MISMATCH:${approvalId} — The approval request covers other parameters, another tool, profile or token.`,
+      }),
+    }
+  }
+  const record = await store.request({
+    action: input.action.id,
+    tool: input.tool,
+    args: input.args,
+    profileId: input.profileId,
+    tokenId: input.tokenId,
+    sessionId: input.sessionId,
+    agent: input.agent,
+    requestedBy: input.requestedBy,
+    ttlMs: approvalsOutOfBandTtlMs(input.config),
+    now: input.now,
+  })
+  return {
+    kind: 'response',
+    response: oobDenialResponse({
+      reason: 'approval_pending',
+      action: input.action,
+      paramsDigest: input.paramsHash,
+      requestId: record.id,
+      status: 'pending',
+      requestable: true,
+      retryable: true,
+      approvable: true,
+      message: `APPROVAL_PENDING:${record.id} — Action "${input.action.id}" awaits out-of-band operator approval. Nothing was executed.`,
+    }),
+  }
+}
+
+function attachMrtrDenial(response: ToolTextResult, action: IrreversibleAction): ToolTextResult {
+  if (response.isError !== true) return response
+  const text = (response.content ?? []).map((block) => block.text ?? '').join('\n')
+  let code = ''
+  try {
+    const parsed = JSON.parse(text) as { code?: unknown }
+    if (typeof parsed.code === 'string') code = parsed.code
+  } catch {
+    // Not JSON: leave the response unchanged apart from the generic envelope below.
+  }
+  if (!code.startsWith('MRTR_')) return response
+  const rejected = code === 'MRTR_DECLINED' || code === 'MRTR_CANCELLED'
+  const denial = consentDenial({
+    reason: rejected ? 'consent_rejected' : 'params_mismatch',
+    actionId: action.id,
+    paramsDigest: '',
+    status: rejected ? 'rejected' : 'none',
+    requestable: true,
+    retryable: false,
+    approvable: false,
+    remediation: {
+      hint: rejected
+        ? 'Run the call again when the action is wanted, or grant a standing consent for this action.'
+        : 'Start the call again without requestState, approve the same arguments, and send the state the server returned.',
+      command: null,
+      url: null,
+    },
+  })
+  denial.legacyCode = code
+  const existingMeta =
+    response._meta && typeof response._meta === 'object' && !Array.isArray(response._meta) ? response._meta : {}
+  return {
+    ...response,
+    _meta: { ...existingMeta, [AUTHORIZATION_DENIAL_META_KEY]: denial },
+  }
+}
+
 export function buildMcpServerInstance(
   stores: UnifiedStores,
   options?: {
@@ -2136,6 +2472,8 @@ export function buildMcpServerInstance(
     accessMode?: AccessMode
     irreversibleRegistry?: IrreversibleAction[]
     mrtr?: { profileId: string; tokenId: string | null }
+    /** R114: out-of-band approval id from the HTTP header, for all protocol eras. */
+    oobApprovalId?: string | null
     /** R9: explicit profile label for traces when no HTTP MRTR profile is set. */
     profile?: string
     taskJobs?: TaskJobStore
@@ -2969,10 +3307,21 @@ export function buildMcpServerInstance(
     const name = typeof params.name === 'string' ? params.name : null
     if (name && readOnlyRefusals.has(name)) {
       const hint = readOnlyRefusals.get(name) ?? ''
-      return failCode(
-        'READ_ONLY_MODE',
-        `Tool "${name}" is disabled because the server runs in read-only mode (AGENT_ENV_READONLY=1).`,
-        hint,
+      return attachAuthorizationDenial(
+        failCode(
+          'READ_ONLY_MODE',
+          `Tool "${name}" is disabled because the server runs in read-only mode (AGENT_ENV_READONLY=1).`,
+          hint,
+        ),
+        makeAuthorizationDenial({
+          code: 'READ_ONLY_MODE',
+          reason: 'read_only_access',
+          requestable: false,
+          retryable: false,
+          approvable: false,
+          legacyCode: 'READ_ONLY_MODE',
+          remediation: { hint, command: null, url: null },
+        }),
       )
     }
     if (name && options?.authorizeWrite) {
@@ -2990,10 +3339,30 @@ export function buildMcpServerInstance(
       if (isWrite) {
         const decision = options.authorizeWrite(target ?? name)
         if (!decision.allowed) {
-          return failCode(
-            decision.code ?? 'MCP_SCOPE_ELEVATION_REQUIRED',
+          const legacyCode = decision.code ?? 'MCP_SCOPE_ELEVATION_REQUIRED'
+          const refusal = failCode(
+            legacyCode,
             decision.message ?? `Tool "${target ?? name}" is a privileged write operation and the token has no write scope.`,
             decision.hint ?? 'Call POST /api/mcp/elevate with the same Bearer token, then retry the call.',
+          )
+          return attachAuthorizationDenial(
+            refusal,
+            makeAuthorizationDenial({
+              code: 'MCP_SCOPE_ELEVATION_REQUIRED',
+              reason: 'missing_scope',
+              requestable: true,
+              retryable: true,
+              approvable: false,
+              requiredScopes: [decision.requiredScope ?? 'mcp:write'],
+              legacyCode,
+              remediation: {
+                hint:
+                  decision.hint ??
+                  'Call POST /api/mcp/elevate with the same Bearer token, then retry the call.',
+                command: null,
+                url: '/api/mcp/elevate',
+              },
+            }),
           )
         }
       }

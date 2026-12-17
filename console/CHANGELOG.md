@@ -5,6 +5,48 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Structured authorization denials and out-of-band approvals (R114)
+
+Every authorization refusal now keeps its legacy code and text and adds one
+stable envelope in `structuredContent` and
+`_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`: `version`,
+`code`, `reason`, `requestable`, `retryable`, `approvable`, `requiredScopes`,
+`requestId`/`approvalId`, `actionId`, `paramsDigest`, `status`, `legacyCode`
+and a safe `remediation` (no arguments, results, tokens, headers, secrets or
+local paths). Separate codes cover `AUTH_TOKEN_MISSING`, `AUTH_TOKEN_INVALID`,
+`AUTH_SCOPE_REQUIRED`, `MCP_SCOPE_ELEVATION_REQUIRED`, `READ_ONLY_MODE`,
+`CONSENT_REQUIRED`, `CONSENT_EXPIRED`, `CONSENT_REVOKED`,
+`CONSENT_PARAMS_MISMATCH`, `CONSENT_SECOND_EYE_REQUIRED`, `CONSENT_REJECTED`,
+`CONSENT_ALREADY_USED`, `APPROVAL_PENDING`, `APPROVAL_NOT_FOUND`,
+`POLICY_DENIED` and `POLICY_APPROVAL_REQUIRED`; `/mcp` 401/403 carry the same
+envelope in `error.data.authorizationDenial`, REST `requireScope` and
+`/api/mcp/elevate` in `denial`, and agent operations return it on 428.
+
+Out-of-band approval (SEP-2848) is behind `AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED`
+(default off, so MRTR and old refusals are unchanged). When on, a requestable
+consent refusal (`no_consent`, `expired`, `params_mismatch`) returns
+`APPROVAL_PENDING` with an `oob_...` id and executes nothing. The request is
+stored in `$AGENT_ENV_HOME/consents/approvals.jsonl` with only ids, action,
+tool, digest, profile, token, actor and timestamps; TTL is
+`AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS` (default 900000 ms, 1000–86400000).
+Operators approve or reject with the existing consent CLI (`--consent
+approve|reject --id oob_...`) or console API (`GET /api/consents/oob`,
+`POST /api/consents/oob/:id/decide`). A retry with the same id in
+`_meta["io.github.LukaszZAtos/agent-env/approvalId"]` (or header
+`X-MCP-Approval-Id`) runs once; the id is bound to action, tool, arguments,
+profile and token, so another token or changed arguments get
+`CONSENT_PARAMS_MISMATCH`, a second use gets `CONSENT_ALREADY_USED`, rejection
+gets `CONSENT_REJECTED`, expiry gets `CONSENT_EXPIRED`, and unknown ids get
+`APPROVAL_NOT_FOUND`. Agent REST operations use the same gate and retry header.
+No new tool, no new dependency. `console/tests/execution-security.test.ts`
+(no new suite) covers every denial class and its fields/no-leak
+checks, switch-off MRTR compatibility, the full pending → approve → retry flow,
+rejection, expiry, reuse, changed parameters, token A/B isolation, and the
+agent REST flow. Docs updated: operator runbook section 32 (denials, codes and
+out-of-band flow) and section 38 (OAuth/security), README paragraph and env
+table, and this entry. Version stays 0.1.72; tools (378/52) and ranking are
+unchanged. Fresh `dependency-scan.md` from `security:scan` is included.
+
 ### OAuth 2.1 login card on the product page: DCR and CIMD (R113)
 
 Added one OAuth 2.1 login card to the lazy `#start` section
