@@ -27,11 +27,15 @@ export const SETUP_HOSTS = [
   'copilot-cli',
   'goose',
   'inspector',
+  'claude-desktop',
+  'zed',
+  'continue',
+  'hermes',
 ] as const
 
 export type SetupHost = (typeof SETUP_HOSTS)[number]
 export type SetupScope = 'project' | 'user'
-export type SetupAuth = 'oauth' | 'client-credentials'
+export type SetupAuth = 'oauth' | 'client-credentials' | 'token'
 export type SetupFormat = 'json' | 'toml' | 'yaml' | 'cli' | 'print'
 
 export class SetupError extends Error {
@@ -105,6 +109,7 @@ const COMMAND_FOR_HOST: Partial<Record<SetupHost, string>> = {
   'gemini-cli': 'gemini',
   'copilot-cli': 'copilot',
   goose: 'goose',
+  hermes: 'hermes',
 }
 
 const HOST_ALIASES: Record<string, SetupHost> = {
@@ -122,6 +127,12 @@ const HOST_ALIASES: Record<string, SetupHost> = {
   goose: 'goose',
   inspector: 'inspector',
   'mcp-inspector': 'inspector',
+  'claude-desktop': 'claude-desktop',
+  claude_desktop: 'claude-desktop',
+  zed: 'zed',
+  continue: 'continue',
+  hermes: 'hermes',
+  'hermes-agent': 'hermes',
 }
 
 function homeDir(env: NodeJS.ProcessEnv): string {
@@ -186,6 +197,19 @@ function candidatePaths(host: SetupHost, scope: SetupScope, cwd: string, env: No
         : [join(env.XDG_CONFIG_HOME?.trim() || join(home, '.config'), 'goose', 'config.yaml')]
       return scope === 'project' ? [join(project, '.goose', 'config.yaml')] : userPaths
     }
+    case 'claude-desktop': {
+      if (process.platform === 'win32' && apd) return [join(apd, 'Claude', 'claude_desktop_config.json')]
+      if (process.platform === 'darwin') return [join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')]
+      return [join(env.XDG_CONFIG_HOME?.trim() || join(home, '.config'), 'Claude', 'claude_desktop_config.json')]
+    }
+    case 'zed': {
+      if (process.platform === 'win32' && apd) return [join(apd, 'Zed', 'settings.json')]
+      return [join(env.XDG_CONFIG_HOME?.trim() || join(home, '.config'), 'zed', 'settings.json')]
+    }
+    case 'continue':
+      return [join(home, '.continue', 'config.json')]
+    case 'hermes':
+      return [join(home, '.hermes', 'config.yaml')]
     case 'windsurf':
       // Windsurf's config path is not stable in vendor docs. Never guess it.
       return env.WINDSURF_CONFIG?.trim() ? [env.WINDSURF_CONFIG.trim()] : []
@@ -210,8 +234,8 @@ export function setupTargetPath(
 function formatForHost(host: SetupHost): SetupFormat {
   if (host === 'inspector') return 'print'
   if (host === 'codex') return 'toml'
-  if (host === 'goose') return 'yaml'
-  if (host === 'cursor' || host === 'windsurf') return 'json'
+  if (host === 'goose' || host === 'hermes') return 'yaml'
+  if (host === 'cursor' || host === 'windsurf' || host === 'claude-desktop' || host === 'zed' || host === 'continue') return 'json'
   return 'cli'
 }
 
@@ -293,8 +317,11 @@ export function parseSetupArgs(args: string[], cwd = process.cwd(), env: NodeJS.
     throw new SetupError('INVALID_TOKEN_ENV', '--token-env must be an environment variable name, not a token value.')
   }
   const authRaw = (value('--auth') ?? (args.includes('--headless') ? 'client-credentials' : 'oauth')).trim().toLowerCase()
-  if (authRaw !== 'oauth' && authRaw !== 'client-credentials') {
-    throw new SetupError('INVALID_AUTH', `Invalid auth "${authRaw}". Use --auth oauth or --auth client-credentials.`)
+  if (authRaw !== 'oauth' && authRaw !== 'client-credentials' && authRaw !== 'token') {
+    throw new SetupError('INVALID_AUTH', `Invalid auth "${authRaw}". Use --auth oauth, --auth token (hermes only) or --auth client-credentials.`)
+  }
+  if (authRaw === 'token' && host !== undefined && host !== 'hermes') {
+    throw new SetupError('INVALID_AUTH', '--auth token is only supported for --host hermes; use --token-env <VAR> for other hosts to write an environment reference.')
   }
   const auth = authRaw as SetupAuth
   const oauthClientIdRaw = value('--oauth-client-id')
@@ -314,6 +341,7 @@ export function parseSetupArgs(args: string[], cwd = process.cwd(), env: NodeJS.
     throw new SetupError('OAUTH_CLIENT_ID_REQUIRED', '--auth client-credentials with --host copilot-cli requires --oauth-client-id <id> (the public client id from oauth-clients.json; it is not a secret).')
   }
   const configRaw = value('--config') ?? value('--path')
+  const tokenEnv = tokenEnvRaw ?? (auth === 'token' && host === 'hermes' ? 'AENV_TOKEN' : undefined)
   return {
     ...(host ? { host } : {}),
     scope: scopeRaw,
@@ -326,7 +354,7 @@ export function parseSetupArgs(args: string[], cwd = process.cwd(), env: NodeJS.
     ...(oauthClientId ? { oauthClientId } : {}),
     oauthScopes,
     ...(configRaw ? { configPath: configRaw } : {}),
-    ...(tokenEnvRaw ? { tokenEnv: tokenEnvRaw } : {}),
+    ...(tokenEnv ? { tokenEnv } : {}),
     cwd,
     env,
   }
@@ -352,6 +380,7 @@ function jsonEntryForHost(host: SetupHost, url: string, options: SetupOptions): 
   if (host === 'vscode') return { type: 'http', url, ...(headers ? { headers } : {}) }
   if (host === 'windsurf') return { serverUrl: url, ...(headers ? { headers } : {}) }
   if (host === 'gemini-cli') return { httpUrl: url, ...(headers ? { headers } : {}) }
+  if (host === 'zed') return { url, ...(headers ? { headers } : {}) }
   if (host === 'copilot-cli') {
     const entry: Record<string, unknown> = { type: 'http', url, tools: ['*'], ...(headers ? { headers } : {}) }
     if (options.auth === 'client-credentials') {
@@ -370,11 +399,14 @@ function jsonEntryForHost(host: SetupHost, url: string, options: SetupOptions): 
 
 function containerInfo(host: SetupHost): { key: string; nested?: string } {
   if (host === 'vscode') return { key: 'servers' }
+  if (host === 'zed') return { key: 'context_servers' }
   if (host === 'cursor' || host === 'windsurf') return { key: 'mcpServers' }
   if (host === 'claude-code') return { key: 'mcpServers' }
+  if (host === 'claude-desktop' || host === 'continue') return { key: 'mcpServers' }
   if (host === 'gemini-cli') return { key: 'mcpServers' }
   if (host === 'copilot-cli') return { key: 'mcpServers' }
   if (host === 'goose') return { key: 'extensions' }
+  if (host === 'hermes') return { key: 'mcp_servers' }
   return { key: 'mcpServers' }
 }
 
@@ -394,8 +426,28 @@ function inspectorCommand(url: string): string {
   return `npx @modelcontextprotocol/inspector --cli --transport http --server-url ${quoteCli(url)} --method tools/list`
 }
 
+function hermesUsesToken(options: SetupOptions): boolean {
+  return options.auth === 'token' || Boolean(options.tokenEnv)
+}
+
+function hermesEntryLines(url: string, options: SetupOptions): string[] {
+  const lines = [`  ${ENTRY_NAME}:`, `    url: "${url}"`]
+  if (hermesUsesToken(options)) {
+    const envName = options.tokenEnv?.trim() || 'AENV_TOKEN'
+    lines.push('    headers:', `      Authorization: "Bearer \${${envName}}"`)
+  } else {
+    lines.push('    auth: oauth')
+  }
+  return lines
+}
+
+function hermesSnippet(url: string, options: SetupOptions): string {
+  return `mcp_servers:\n${hermesEntryLines(url, options).join('\n')}\n`
+}
+
 function snippetForHost(host: SetupHost, url: string, options: SetupOptions): string {
   if (host === 'inspector') return `${inspectorCommand(url)}\n`
+  if (host === 'hermes') return hermesSnippet(url, options)
   if (host === 'codex') {
     return `[mcp_servers.${ENTRY_NAME}]\nurl = "${url}"\n${options.tokenEnv ? `bearer_token_env_var = "${options.tokenEnv}"\n` : ''}`
   }
@@ -437,7 +489,7 @@ export function candidatesForSetup(options: SetupOptions): SetupCandidate[] {
 function jsonContainsEntry(parsed: unknown): { found: boolean; legacy: boolean } {
   if (!parsed || typeof parsed !== 'object') return { found: false, legacy: false }
   const record = parsed as Record<string, unknown>
-  for (const container of ['mcpServers', 'servers', 'extensions']) {
+  for (const container of ['mcpServers', 'servers', 'extensions', 'context_servers']) {
     const block = record[container]
     if (block && typeof block === 'object') {
       const names = Object.keys(block as Record<string, unknown>)
@@ -453,7 +505,7 @@ function inspectJsonText(text: string): { found: boolean; legacy: boolean; url: 
     const parsed = JSON.parse(text) as Record<string, any>
     const status = jsonContainsEntry(parsed)
     if (!status.found) return { found: false, legacy: false, url: null, headers: false }
-    for (const container of ['mcpServers', 'servers', 'extensions']) {
+    for (const container of ['mcpServers', 'servers', 'extensions', 'context_servers']) {
       const block = parsed?.[container]
       if (!block || typeof block !== 'object') continue
       const entry = block[ENTRY_NAME] ?? block[LEGACY_ENTRY_NAME]
@@ -585,6 +637,92 @@ function inspectYamlGoose(text: string): { found: boolean; legacy: boolean; url:
   return { found: true, legacy: found[1] === LEGACY_ENTRY_NAME, url }
 }
 
+function mergeHermesYaml(existingText: string | null, url: string, options: SetupOptions): { content: string; changed: boolean } {
+  const entry = hermesEntryLines(url, options)
+  if (existingText === null || !existingText.trim()) {
+    return { content: `mcp_servers:\n${entry.join('\n')}\n`, changed: true }
+  }
+  const lines = existingText.split(/\r?\n/)
+  const inlineTop = lines.find((line) => /^mcp_servers\s*:/.test(line) && !/^mcp_servers:\s*(?:#.*)?$/.test(line))
+  if (inlineTop !== undefined) {
+    throw new SetupError('INVALID_CONFIG', 'Existing Hermes config has mcp_servers as an inline value; edit it manually or pass --config with a block-style mcp_servers mapping.')
+  }
+  const topIndex = lines.findIndex((line) => /^mcp_servers:\s*(?:#.*)?$/.test(line))
+  if (topIndex < 0) {
+    const prefix = existingText.endsWith('\n') ? existingText : `${existingText}\n`
+    return { content: `${prefix}${existingText.trim() ? '\n' : ''}mcp_servers:\n${entry.join('\n')}\n`, changed: true }
+  }
+  let sectionEnd = topIndex + 1
+  while (sectionEnd < lines.length) {
+    const line = lines[sectionEnd]!
+    if (line.trim() !== '' && !/^\s*#/.test(line) && !/^\s/.test(line)) break
+    sectionEnd += 1
+  }
+  for (let index = topIndex + 1; index < sectionEnd; index += 1) {
+    const line = lines[index]!
+    if (/^\t/.test(line) || /^ \t/.test(line)) {
+      throw new SetupError('INVALID_CONFIG', 'Existing Hermes config uses a tab indent in mcp_servers; refusing to merge. Fix the YAML or edit it manually.')
+    }
+    if (/^ {2}(?:mcp-aio|agent-env):\s*\{/.test(line)) {
+      throw new SetupError('INVALID_CONFIG', 'Existing Hermes mcp-aio/agent-env entry is an inline mapping; refusing to overwrite. Edit it manually or use --config with a block-style entry.')
+    }
+  }
+  const entryPattern = new RegExp(`^ {2}(${ENTRY_NAME}|${LEGACY_ENTRY_NAME}):\\s*(?:#.*)?$`)
+  const starts: number[] = []
+  for (let index = topIndex + 1; index < sectionEnd; index += 1) {
+    if (entryPattern.test(lines[index]!)) starts.push(index)
+  }
+  const out = lines.slice()
+  if (starts.length === 0) {
+    out.splice(topIndex + 1, 0, ...entry)
+    return { content: `${out.join('\n').replace(/\n*$/, '\n')}`, changed: true }
+  }
+  const replacements: Array<{ start: number; end: number }> = []
+  for (const start of starts) {
+    let end = start + 1
+    while (end < sectionEnd && (lines[end]!.trim() === '' || /^ {4,}/.test(lines[end]!))) end += 1
+    while (end > start + 1 && lines[end - 1]!.trim() === '') end -= 1
+    replacements.push({ start, end })
+  }
+  for (let index = replacements.length - 1; index >= 0; index -= 1) {
+    const span = replacements[index]!
+    const replacement = index === replacements.length - 1 ? entry : []
+    out.splice(span.start, span.end - span.start, ...replacement)
+  }
+  const content = `${out.join('\n').replace(/\n*$/, '\n')}`
+  return { content, changed: content !== `${existingText.replace(/\n*$/, '\n')}` }
+}
+
+function inspectYamlHermes(text: string): { found: boolean; legacy: boolean; url: string | null; auth: string | null; headers: boolean } {
+  const lines = text.split(/\r?\n/)
+  const topIndex = lines.findIndex((line) => /^mcp_servers:\s*(?:#.*)?$/.test(line))
+  if (topIndex < 0) return { found: false, legacy: false, url: null, auth: null, headers: false }
+  let sectionEnd = topIndex + 1
+  while (sectionEnd < lines.length) {
+    const line = lines[sectionEnd]!
+    if (line.trim() !== '' && !/^\s*#/.test(line) && !/^\s/.test(line)) break
+    sectionEnd += 1
+  }
+  const entryPattern = new RegExp(`^ {2}(${ENTRY_NAME}|${LEGACY_ENTRY_NAME}):\\s*(?:#.*)?$`)
+  let start = -1
+  let legacy = false
+  for (let index = topIndex + 1; index < sectionEnd; index += 1) {
+    const match = entryPattern.exec(lines[index]!)
+    if (match) {
+      start = index
+      legacy = match[1] === LEGACY_ENTRY_NAME
+    }
+  }
+  if (start < 0) return { found: false, legacy: false, url: null, auth: null, headers: false }
+  let end = start + 1
+  while (end < sectionEnd && (lines[end]!.trim() === '' || /^ {4,}/.test(lines[end]!))) end += 1
+  const block = lines.slice(start + 1, end).join('\n')
+  const url = /^ {4}url:\s*["']?([^"'\s]+)["']?\s*$/m.exec(block)?.[1] ?? null
+  const auth = /^ {4}auth:\s*["']?([^"'\s#]+)["']?/m.exec(block)?.[1] ?? null
+  const headers = /^ {4}headers:\s*(?:#.*)?$/m.test(block) && /Authorization:/i.test(block)
+  return { found: true, legacy, url, auth, headers }
+}
+
 function tokenEnvAllowed(options: SetupOptions): void {
   if (options.tokenEnv) {
     // Only a reference is written; the variable value is never read.
@@ -592,23 +730,27 @@ function tokenEnvAllowed(options: SetupOptions): void {
 }
 
 function authNotesForHost(host: SetupHost, options: SetupOptions): string[] {
-  if (options.auth !== 'client-credentials') return []
+  const notes: string[] = []
+  if (host === 'hermes') {
+    notes.push(`Hermes CLI alternative (interactive, not run by setup): hermes mcp add ${ENTRY_NAME} --url ${quoteCli(options.url)} --auth oauth and then hermes mcp login ${ENTRY_NAME}. OAuth over SSH works by pasting the redirect URL when Hermes asks. Hermes rejects URL-mode elicitation, so paid or out-of-band URLs are shown as text; keep the token (if used) in ~/.hermes/.env, never in config.yaml.`)
+    if (options.auth === 'token' || options.tokenEnv) {
+      notes.push(`Token variant writes only the \${${options.tokenEnv ?? 'AENV_TOKEN'}} reference to config.yaml; put the token value in ~/.hermes/.env or the active profile .env, never in an argument or a log.`)
+    }
+  }
+  if (options.auth !== 'client-credentials') return notes
   const secretNote = 'The client secret stays in the host keychain/credential store, never in this file, an argument or a log.'
   if (host === 'codex') {
-    return [`Headless OAuth: run \`codex mcp login --oauth-client-registration auto|cimd|dcr\` (choose auto, cimd or dcr). ${secretNote}`]
+    notes.push(`Headless OAuth: run \`codex mcp login --oauth-client-registration auto|cimd|dcr\` (choose auto, cimd or dcr). ${secretNote}`)
+  } else if (host === 'claude-code') {
+    notes.push(`Headless OAuth: set authServerMetadataUrl = "https://mcp.zielu.uk/.well-known/oauth-authorization-server" in the Claude Code MCP entry. ${secretNote}`)
+  } else if (host === 'gemini-cli') {
+    notes.push(`Headless OAuth: run /mcp auth mcp-aio inside Gemini CLI. ${secretNote}`)
+  } else if (host === 'copilot-cli') {
+    notes.push(`Copilot CLI client_credentials: requires Copilot CLI 1.0.124+ (oauthScopes; 1.0.125+ keeps the connection on token refresh). ${secretNote} Enable AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1 on the server and add the client to oauth-clients.json (client_id, scopes ["mcp:call"], client_secret_hash or jwks).`)
+  } else {
+    notes.push(`Headless client_credentials is written automatically for copilot-cli only; configure ${host}'s own OAuth login with the public client id. ${secretNote}`)
   }
-  if (host === 'claude-code') {
-    return [`Headless OAuth: set authServerMetadataUrl = "https://mcp.zielu.uk/.well-known/oauth-authorization-server" in the Claude Code MCP entry. ${secretNote}`]
-  }
-  if (host === 'gemini-cli') {
-    return [`Headless OAuth: run /mcp auth mcp-aio inside Gemini CLI. ${secretNote}`]
-  }
-  if (host === 'copilot-cli') {
-    return [
-      `Copilot CLI client_credentials: requires Copilot CLI 1.0.124+ (oauthScopes; 1.0.125+ keeps the connection on token refresh). ${secretNote} Enable AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1 on the server and add the client to oauth-clients.json (client_id, scopes ["mcp:call"], client_secret_hash or jwks).`,
-    ]
-  }
-  return [`Headless client_credentials is written automatically for copilot-cli only; configure ${host}'s own OAuth login with the public client id. ${secretNote}`]
+  return notes
 }
 
 async function pathExists(path: string): Promise<boolean> {
@@ -662,9 +804,10 @@ function detectHosts(options: SetupOptions): { host: SetupHost | null; candidate
     if (host === 'windsurf' || host === 'inspector') continue
     for (const scope of ['project', 'user'] as const) {
       for (const path of candidatePaths(host, scope, options.cwd, options.env)) {
-        if (existsSync(path)) {
+        const dirDetected = (host === 'claude-desktop' || host === 'zed' || host === 'continue' || host === 'hermes') && existsSync(dirname(path))
+        if (existsSync(path) || dirDetected) {
           found.add(host)
-          why.push(`${host}: config ${path} exists`)
+          why.push(`${host}: ${existsSync(path) ? 'config' : 'config directory'} ${path} exists`)
           break
         }
       }
@@ -705,6 +848,25 @@ export async function inspectFileForHost(host: SetupHost, path: string): Promise
       entryName: section[1] ?? ENTRY_NAME,
       url,
       auth: tokenEnv ? `environment variable ${tokenEnv} (value hidden)` : 'OAuth, no authorization header',
+      note: null,
+    }
+  }
+  if (host === 'hermes') {
+    const info = inspectYamlHermes(text)
+    if (!info.found) return { host, path, exists, found: false, entryName: null, url: null, auth: null, note: 'no mcp-aio server in mcp_servers' }
+    const auth = info.headers
+      ? (info.auth ? `auth: ${info.auth}; authorization header reference present (value hidden)` : 'authorization header reference present (value hidden)')
+      : info.auth === 'oauth'
+        ? 'OAuth (auth: oauth), no authorization header'
+        : 'OAuth, no authorization header'
+    return {
+      host,
+      path,
+      exists,
+      found: true,
+      entryName: info.legacy ? LEGACY_ENTRY_NAME : ENTRY_NAME,
+      url: info.url,
+      auth,
       note: null,
     }
   }
@@ -826,6 +988,10 @@ export async function runSetup(args: string[], context: { cwd?: string; env?: No
       detectedHost = detection.host
       detectionWhy = detection.why
     }
+    if (host && options.auth === 'token' && host !== 'hermes') {
+      throw new SetupError('INVALID_AUTH', '--auth token is only supported for --host hermes; use --token-env <VAR> for other hosts to write an environment reference.')
+    }
+    if (host === 'hermes' && options.auth === 'token' && !options.tokenEnv) options.tokenEnv = 'AENV_TOKEN'
     if (!host) {
       const candidates = candidatesForSetup(options)
       const plan: SetupPlan = {
@@ -878,7 +1044,14 @@ export async function runSetup(args: string[], context: { cwd?: string; env?: No
     }
 
     const legacyInspection = await inspectCliConfig(host, options)
-    const alreadyCurrent = options.auth !== 'client-credentials' && legacyInspection.found && legacyInspection.entryName === ENTRY_NAME && legacyInspection.url === options.url
+    const alreadyCurrent =
+      options.auth !== 'client-credentials' &&
+      options.auth !== 'token' &&
+      !options.tokenEnv &&
+      host !== 'hermes' &&
+      legacyInspection.found &&
+      legacyInspection.entryName === ENTRY_NAME &&
+      legacyInspection.url === options.url
     if (alreadyCurrent) {
       const reason = `mcp-aio is already configured in ${legacyInspection.path}`
       const plan: SetupPlan = {
@@ -1060,6 +1233,7 @@ export async function runSetup(args: string[], context: { cwd?: string; env?: No
     let merged: { content: string; changed: boolean }
     if (method === 'json') merged = mergeJson(existingText, host, options.url, options)
     else if (method === 'toml') merged = mergeToml(existingText, options.url, options)
+    else if (host === 'hermes') merged = mergeHermesYaml(existingText, options.url, options)
     else merged = mergeGooseYaml(existingText, options.url)
     const changed = !exists || merged.changed || merged.content !== existingText
     if (!changed) {

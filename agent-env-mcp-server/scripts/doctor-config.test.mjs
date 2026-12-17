@@ -288,6 +288,7 @@ test('config renders valid output for all thirteen hosts with matching name, pat
         assert.match(result.stdout, /^  mcp-aio:$/m, 'Hermes uses the mcp-aio server name')
         assert.match(result.stdout, /^    url: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"$/m, 'Hermes points at the gateway endpoint')
         assert.doesNotMatch(result.stdout, /Authorization|AENV_TOKEN/, 'Hermes defaults to OAuth without a token header')
+        assert.match(result.stdout, /^    auth: oauth$/m, 'Hermes default writes auth: oauth')
         assert.match(result.stdout, /--profile coding/, 'hermes comment explains how to widen to coding')
         assert.match(result.stdout, /--profile full/, 'hermes comment explains how to widen to full')
       } else if (host === 'inspector') {
@@ -355,7 +356,7 @@ test('config renders valid output for all thirteen hosts with matching name, pat
 test('config --oauth prints remote URL + OAuth for all nine setup hosts and token only as a reference', async () => {
   const home = await mkdtemp(join(tmpdir(), 'agent-env-config-oauth-'))
   try {
-    const setupHosts = ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector']
+    const setupHosts = ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'zed', 'continue', 'hermes']
     for (const host of setupHosts) {
       const result = run(['config', host, '--oauth'], cleanEnv(home))
       assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
@@ -375,6 +376,17 @@ test('config --oauth prints remote URL + OAuth for all nine setup hosts and toke
     assert.match(codexToken.stdout, /url = "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"/)
     const hermesToken = run(['config', 'hermes', '--token-env', 'AENV_TOKEN'], cleanEnv(home))
     assert.match(hermesToken.stdout, /Authorization: "Bearer \$\{AENV_TOKEN\}"/)
+    const hermesOauth = run(['config', 'hermes', '--oauth'], cleanEnv(home))
+    assert.match(hermesOauth.stdout, /^    auth: oauth$/m)
+    assert.ok(!/Authorization|AENV_TOKEN/.test(hermesOauth.stdout), 'Hermes --oauth writes auth: oauth and no header')
+    const hermesAuthToken = run(['config', 'hermes', '--oauth', '--auth', 'token'], cleanEnv(home))
+    assert.equal(hermesAuthToken.status, 0, hermesAuthToken.stdout + hermesAuthToken.stderr)
+    assert.match(hermesAuthToken.stdout, /Authorization: "Bearer \$\{AENV_TOKEN\}"/)
+    assert.ok(!/auth: oauth/.test(hermesAuthToken.stdout), 'Hermes --auth token does not write auth: oauth')
+    assert.ok(!/aenv_[0-9a-f]/.test(hermesAuthToken.stdout), 'no literal token in the Hermes token snippet')
+    const badHermesAuth = run(['config', 'claude-code', '--oauth', '--auth', 'token'], cleanEnv(home))
+    assert.equal(badHermesAuth.status, 1)
+    assert.match(badHermesAuth.stdout, /hermes/)
     const badProfile = run(['config', 'cursor', '--oauth', '--profile', 'nope'], cleanEnv(home))
     assert.equal(badProfile.status, 1)
     assert.match(badProfile.stdout, /Unknown profile/)
@@ -565,7 +577,10 @@ test('setup dry-run changes nothing, apply merges without duplicates and keeps o
     assert.equal(noHost.status, 0, noHost.stdout + noHost.stderr)
     const noHostPlan = JSON.parse(noHost.stdout)
     assert.equal(noHostPlan.host, null)
-    assert.equal(noHostPlan.candidates.length, 9)
+    assert.equal(noHostPlan.candidates.length, 13)
+    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes']) {
+      assert.ok(noHostPlan.candidates.some((item) => item.host === host), `candidate list includes ${host}`)
+    }
     assert.ok(noHostPlan.candidates.some((item) => item.host === 'claude-code' && item.command.includes('claude mcp add --transport http')))
     assert.ok(noHostPlan.candidates.some((item) => item.host === 'cursor' && item.snippet.includes('https://mcp.zielu.uk/mcp?profile=gateway')))
     assert.equal(existsSync(join(emptyProject, '.cursor')), false)
@@ -677,6 +692,279 @@ test('setup merges TOML and Goose YAML while keeping comments and other entries'
     const gooseAgain = run(['setup', '--host', 'goose', '--apply', '--scope', 'user', '--json'], env, project)
     assert.equal(JSON.parse(gooseAgain.stdout).action, 'unchanged')
     assert.equal((await readFile(goosePath, 'utf8')).match(/  mcp-aio:/g)?.length, 1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('setup --host hermes merges YAML with auth oauth, keeps other servers and keys and switches to token only on request', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-hermes-'))
+  const home = join(root, 'home')
+  const project = join(root, 'project')
+  try {
+    await mkdir(join(home, '.hermes'), { recursive: true })
+    await mkdir(project, { recursive: true })
+    const hermesPath = join(home, '.hermes', 'config.yaml')
+    const original = [
+      '# keep this comment',
+      'model: custom',
+      'mcp_servers:',
+      '  other:',
+      '    url: "https://other.example/mcp"',
+      '    headers:',
+      '      Authorization: "Bearer ${OTHER_TOKEN}"',
+      '    tools:',
+      '      include: [tool_search]',
+      '  agent-env:',
+      '    url: "https://old.example/mcp"',
+      '    auth: oauth',
+      'lifecycle:',
+      '  enabled: true',
+      '',
+    ].join('\n')
+    await writeFile(hermesPath, original, 'utf8')
+    const env = cleanEnv(home, { HOME: home, PATH: '/usr/bin:/bin' })
+
+    const dry = run(['setup', '--host', 'hermes', '--json'], env, project)
+    assert.equal(dry.status, 0, dry.stdout + dry.stderr)
+    const dryPlan = JSON.parse(dry.stdout)
+    assert.equal(dryPlan.method, 'yaml')
+    assert.equal(dryPlan.path, hermesPath)
+    assert.equal(dryPlan.wrote, false)
+    assert.match(dryPlan.snippet, /^mcp_servers:$/m)
+    assert.match(dryPlan.snippet, /^  mcp-aio:$/m)
+    assert.match(dryPlan.snippet, /^    url: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"$/m)
+    assert.match(dryPlan.snippet, /^    auth: oauth$/m, 'Hermes defaults to auth: oauth')
+    assert.ok(dryPlan.snippet.includes('other:') && dryPlan.snippet.includes('include: [tool_search]'), 'other Hermes servers and nested keys are kept')
+    assert.ok(dryPlan.snippet.includes('lifecycle:') && dryPlan.snippet.includes('# keep this comment') && dryPlan.snippet.includes('model: custom'), 'top-level keys and comments are kept')
+    assert.ok(!/agent-env:/.test(dryPlan.snippet), 'legacy agent-env Hermes entry is replaced by mcp-aio')
+    assert.ok(!/\$\{AENV_TOKEN\}|aenv_[0-9a-f]{8}/i.test(dryPlan.snippet), 'Hermes OAuth plan writes no AENV_TOKEN reference or secret')
+    const hermesEntrySnippet = dryPlan.snippet.slice(dryPlan.snippet.indexOf('  mcp-aio:'))
+    assert.ok(!/Authorization|AENV_TOKEN/i.test(hermesEntrySnippet), 'Hermes mcp-aio OAuth entry has no token header')
+    const notes = dryPlan.notes.join('\n')
+    assert.match(notes, /hermes mcp add mcp-aio --url https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --auth oauth/)
+    assert.match(notes, /hermes mcp login mcp-aio/)
+    assert.match(notes, /OAuth over SSH/)
+    assert.match(notes, /URL-mode elicitation/)
+    assert.equal(await readFile(hermesPath, 'utf8'), original, 'dry-run left Hermes config unchanged')
+    assert.ok(!existsSync(`${hermesPath}.bak`), 'dry-run created no backup')
+
+    const hermesSecret = run(['setup', '--host', 'hermes', '--auth', 'token', '--oauth-client-secret', 'hermes-secret-value', '--json'], env, project)
+    assert.equal(hermesSecret.status, 1)
+    assert.ok(!hermesSecret.stdout.includes('hermes-secret-value') && !hermesSecret.stderr.includes('hermes-secret-value'), 'Hermes secret is never echoed')
+    assert.match(hermesSecret.stdout, /keychain|not supported/)
+    const hermesTokenArg = run(['setup', '--host', 'hermes', '--auth', 'token', '--token', 'aenv_deadbeef_0123456789abcdef', '--json'], env, project)
+    assert.equal(hermesTokenArg.status, 1)
+    assert.ok(!hermesTokenArg.stdout.includes('aenv_deadbeef_0123456789abcdef'), 'Hermes token argument is never echoed')
+
+    const applied = run(['setup', '--host', 'hermes', '--apply', '--json'], env, project)
+    assert.equal(applied.status, 0, applied.stdout + applied.stderr)
+    const appliedPlan = JSON.parse(applied.stdout)
+    assert.equal(appliedPlan.wrote, true)
+    assert.equal(appliedPlan.backup, `${hermesPath}.bak`)
+    const merged = await readFile(hermesPath, 'utf8')
+    assert.match(merged, /^    auth: oauth$/m)
+    assert.ok(merged.includes('  other:') && merged.includes('      Authorization: "Bearer ${OTHER_TOKEN}"') && merged.includes('include: [tool_search]'))
+    assert.ok(merged.includes('lifecycle:') && merged.includes('  enabled: true') && merged.includes('# keep this comment') && merged.includes('model: custom'))
+    assert.equal(merged.match(/^  mcp-aio:$/gm)?.length, 1)
+    assert.ok(!/^  agent-env:/m.test(merged))
+    assert.ok(!/aenv_[0-9a-f]{8}_[0-9a-f]{32}/i.test(merged), 'Hermes config has no token value')
+    assert.equal((await stat(hermesPath)).mode & 0o777, 0o600, 'Hermes config mode is 0600')
+    assert.equal((await stat(`${hermesPath}.bak`)).mode & 0o777, 0o600, 'Hermes backup mode is 0600')
+    assert.equal(await readFile(`${hermesPath}.bak`, 'utf8'), original, 'Hermes backup is the previous file')
+    const again = run(['setup', '--host', 'hermes', '--apply', '--json'], env, project)
+    assert.equal(again.status, 0, again.stdout + again.stderr)
+    assert.equal(JSON.parse(again.stdout).action, 'unchanged')
+    assert.equal(JSON.parse(again.stdout).wrote, false)
+
+    const doctor = run(['doctor', 'http://127.0.0.1:9/mcp', '--host', 'hermes', '--json'], env, project)
+    assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr)
+    const doctorReport = JSON.parse(doctor.stdout)
+    const hostLine = doctorReport.lines.find((item) => item.label === 'host')
+    assert.equal(hostLine?.status, 'ok')
+    assert.match(hostLine.detail, /hermes: entry "mcp-aio" found in /)
+    assert.ok(hostLine.detail.includes(hermesPath))
+    assert.match(hostLine.detail, /url: https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway/)
+    assert.match(hostLine.detail, /auth: OAuth \(auth: oauth\)/)
+
+    const tokenDry = run(['setup', '--host', 'hermes', '--auth', 'token', '--json'], env, project)
+    assert.equal(tokenDry.status, 0, tokenDry.stdout + tokenDry.stderr)
+    const tokenPlan = JSON.parse(tokenDry.stdout)
+    assert.match(tokenPlan.snippet, /^    headers:$/m)
+    assert.match(tokenPlan.snippet, /^      Authorization: "Bearer \$\{AENV_TOKEN\}"$/m)
+    assert.ok(!/auth: oauth/.test(tokenPlan.snippet), 'Hermes token variant does not write auth: oauth')
+    assert.match(tokenPlan.notes.join('\n'), /AENV_TOKEN/)
+    assert.match(tokenPlan.notes.join('\n'), /~\/\.hermes\/\.env/)
+    assert.equal(await readFile(hermesPath, 'utf8'), merged, 'token dry-run leaves the OAuth file unchanged')
+
+    const tokenApplied = run(['setup', '--host', 'hermes', '--auth', 'token', '--apply', '--json'], env, project)
+    assert.equal(tokenApplied.status, 0, tokenApplied.stdout + tokenApplied.stderr)
+    const tokenYaml = await readFile(hermesPath, 'utf8')
+    assert.match(tokenYaml, /Authorization: "Bearer \$\{AENV_TOKEN\}"/)
+    assert.ok(!/auth: oauth/.test(tokenYaml))
+    assert.ok(tokenYaml.includes('  other:') && tokenYaml.includes('lifecycle:') && tokenYaml.includes('# keep this comment'), 'token apply keeps other Hermes config')
+    assert.ok(!/aenv_[0-9a-f]{8}_[0-9a-f]{32}/i.test(tokenYaml), 'token apply writes only the environment reference')
+    assert.equal((await stat(hermesPath)).mode & 0o777, 0o600)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('setup merges remote OAuth JSON entries for Claude Desktop, Zed and Continue and doctor sees each host', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-json-hosts-'))
+  const home = join(root, 'home')
+  const project = join(root, 'project')
+  const url = 'https://mcp.zielu.uk/mcp?profile=gateway'
+  try {
+    await mkdir(project, { recursive: true })
+    const cases = [
+      {
+        host: 'claude-desktop',
+        path: join(home, '.config', 'Claude', 'claude_desktop_config.json'),
+        key: 'mcpServers',
+        extra: { theme: 'dark' },
+        other: { command: 'echo', args: ['keep-me'] },
+        expectedEntry: { type: 'http', url },
+      },
+      {
+        host: 'zed',
+        path: join(home, '.config', 'zed', 'settings.json'),
+        key: 'context_servers',
+        extra: { theme: 'One Dark' },
+        other: { url: 'https://other.example/mcp' },
+        expectedEntry: { url },
+      },
+      {
+        host: 'continue',
+        path: join(home, '.continue', 'config.json'),
+        key: 'mcpServers',
+        extra: { models: [] },
+        other: { url: 'https://other.example/mcp' },
+        expectedEntry: { type: 'http', url },
+      },
+    ]
+    const env = cleanEnv(home, { HOME: home, PATH: '/usr/bin:/bin' })
+    for (const entry of cases) {
+      await mkdir(dirname(entry.path), { recursive: true })
+      const originalObject = { ...entry.extra, [entry.key]: { other: entry.other } }
+      const original = `${JSON.stringify(originalObject, null, 2)}\n`
+      await writeFile(entry.path, original, 'utf8')
+
+      const dry = run(['setup', '--host', entry.host, '--json'], env, project)
+      assert.equal(dry.status, 0, `${entry.host}: ${dry.stdout}${dry.stderr}`)
+      const plan = JSON.parse(dry.stdout)
+      assert.equal(plan.method, 'json', `${entry.host} uses a JSON merge`)
+      assert.equal(plan.path, entry.path)
+      assert.equal(plan.wrote, false)
+      const planned = JSON.parse(plan.snippet)
+      assert.deepEqual(planned[entry.key]['mcp-aio'], entry.expectedEntry, `${entry.host} has the remote OAuth entry`)
+      assert.deepEqual(planned[entry.key].other, entry.other, `${entry.host} keeps other servers in the plan`)
+      assert.deepEqual(planned[Object.keys(entry.extra)[0]], Object.values(entry.extra)[0], `${entry.host} keeps other top-level keys`)
+      assert.ok(!/Authorization|aenv_[0-9a-f]|client_secret/i.test(plan.snippet), `${entry.host} plan has no secret`)
+      assert.equal(await readFile(entry.path, 'utf8'), original, `${entry.host} dry-run left the file unchanged`)
+      assert.ok(!existsSync(`${entry.path}.bak`), `${entry.host} dry-run created no backup`)
+
+      const applied = run(['setup', '--host', entry.host, '--apply', '--json'], env, project)
+      assert.equal(applied.status, 0, `${entry.host}: ${applied.stdout}${applied.stderr}`)
+      const appliedPlan = JSON.parse(applied.stdout)
+      assert.equal(appliedPlan.wrote, true)
+      assert.equal(appliedPlan.backup, `${entry.path}.bak`)
+      const mergedText = await readFile(entry.path, 'utf8')
+      const merged = JSON.parse(mergedText)
+      assert.deepEqual(merged[entry.key]['mcp-aio'], entry.expectedEntry)
+      assert.deepEqual(merged[entry.key].other, entry.other, `${entry.host} keeps other servers on disk`)
+      assert.deepEqual(merged[Object.keys(entry.extra)[0]], Object.values(entry.extra)[0], `${entry.host} keeps top-level keys on disk`)
+      assert.ok(!/Authorization|aenv_[0-9a-f]|client_secret/i.test(mergedText), `${entry.host} file has no secret`)
+      assert.equal((await stat(entry.path)).mode & 0o777, 0o600, `${entry.host} config mode is 0600`)
+      assert.equal((await stat(`${entry.path}.bak`)).mode & 0o777, 0o600, `${entry.host} backup mode is 0600`)
+      assert.equal(await readFile(`${entry.path}.bak`, 'utf8'), original, `${entry.host} backup is the previous file`)
+      const again = run(['setup', '--host', entry.host, '--apply', '--json'], env, project)
+      assert.equal(again.status, 0, `${entry.host}: ${again.stdout}${again.stderr}`)
+      assert.equal(JSON.parse(again.stdout).action, 'unchanged', `${entry.host} apply is idempotent`)
+
+      const doctor = run(['doctor', 'http://127.0.0.1:9/mcp', '--host', entry.host, '--json'], env, project)
+      assert.equal(doctor.status, 0, `${entry.host}: ${doctor.stdout}${doctor.stderr}`)
+      const report = JSON.parse(doctor.stdout)
+      const hostLine = report.lines.find((item) => item.label === 'host')
+      assert.equal(hostLine?.status, 'ok', `${entry.host} doctor reports the entry`)
+      assert.ok(hostLine.detail.includes(entry.path), `${entry.host} doctor names the config path`)
+      assert.ok(hostLine.detail.includes(url), `${entry.host} doctor shows the stored URL`)
+      assert.ok(!doctor.stdout.includes('keep-me') && !/SUPER_SECRET|aenv_[0-9a-f]{8}_/i.test(doctor.stdout), `${entry.host} doctor prints no secret`)
+    }
+
+    const zedToken = run(['setup', '--host', 'zed', '--token-env', 'AENV_TOKEN', '--json'], env, project)
+    assert.equal(zedToken.status, 0, zedToken.stdout + zedToken.stderr)
+    const zedTokenPlan = JSON.parse(zedToken.stdout)
+    const zedTokenEntry = JSON.parse(zedTokenPlan.snippet).context_servers['mcp-aio']
+    assert.equal(zedTokenEntry.headers.Authorization, 'Bearer ${AENV_TOKEN}')
+    assert.ok(!/aenv_[0-9a-f]{8}_/i.test(zedTokenPlan.snippet), 'token variant writes only a reference')
+    const zedSecret = run(['setup', '--host', 'zed', '--token', 'aenv_deadbeef_0123456789abcdef', '--json'], env, project)
+    assert.equal(zedSecret.status, 1)
+    assert.ok(!zedSecret.stdout.includes('aenv_deadbeef_0123456789abcdef'))
+    const missing = run(['doctor', 'http://127.0.0.1:9/mcp', '--host', 'hermes', '--json'], cleanEnv(join(root, 'empty-home'), { HOME: join(root, 'empty-home'), PATH: '/usr/bin:/bin' }), project)
+    assert.equal(missing.status, 0, missing.stdout + missing.stderr)
+    assert.equal(JSON.parse(missing.stdout).lines.find((item) => item.label === 'host')?.status, 'warn', 'missing Hermes entry is a warn, not a fail')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('setup detects Hermes, Claude Desktop, Zed and Continue from their directory, command or config and lists 13 candidates', async () => {
+  const cases = [
+    { host: 'claude-desktop', dir: ['.config', 'Claude'] },
+    { host: 'zed', dir: ['.config', 'zed'] },
+    { host: 'continue', dir: ['.continue'] },
+    { host: 'hermes', dir: ['.hermes'] },
+  ]
+  for (const item of cases) {
+    const root = await mkdtemp(join(tmpdir(), `agent-env-detect-${item.host}-`))
+    const home = join(root, 'home')
+    const project = join(root, 'project')
+    try {
+      await mkdir(join(home, ...item.dir), { recursive: true })
+      await mkdir(project, { recursive: true })
+      const env = cleanEnv(home, { HOME: home, PATH: '/usr/bin:/bin' })
+      const result = run(['setup', '--print', '--json'], env, project)
+      assert.equal(result.status, 0, `${item.host}: ${result.stdout}${result.stderr}`)
+      const plan = JSON.parse(result.stdout)
+      assert.equal(plan.detectedHost, item.host, `${item.host} directory-only detection`)
+      assert.equal(plan.host, item.host)
+      assert.equal(plan.method, item.host === 'hermes' ? 'yaml' : 'json')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }
+
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-detect-hermes-command-'))
+  const home = join(root, 'home')
+  const project = join(root, 'project')
+  const fakeBin = join(root, 'bin')
+  try {
+    await mkdir(home, { recursive: true })
+    await mkdir(project, { recursive: true })
+    await mkdir(fakeBin, { recursive: true })
+    const noHost = run(['setup', '--print', '--json'], cleanEnv(home, { HOME: home, PATH: '/usr/bin:/bin' }), project)
+    assert.equal(noHost.status, 0, noHost.stdout + noHost.stderr)
+    const noHostPlan = JSON.parse(noHost.stdout)
+    assert.equal(noHostPlan.host, null)
+    assert.equal(noHostPlan.candidates.length, 13)
+    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes']) {
+      assert.ok(noHostPlan.candidates.some((candidate) => candidate.host === host), `candidate list includes ${host}`)
+    }
+    const hermesCandidate = noHostPlan.candidates.find((candidate) => candidate.host === 'hermes')
+    assert.match(hermesCandidate.snippet, /^    auth: oauth$/m)
+    assert.ok(!/Authorization|AENV_TOKEN/.test(hermesCandidate.snippet), 'Hermes candidate is OAuth first')
+    await writeFile(join(fakeBin, 'hermes'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    const env = cleanEnv(home, { HOME: home, PATH: `/usr/bin:/bin:${fakeBin}` })
+    const result = run(['setup', '--print', '--json'], env, project)
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    const plan = JSON.parse(result.stdout)
+    assert.equal(plan.detectedHost, 'hermes', 'hermes in PATH detects the host')
+    assert.match(plan.notes.join('\n'), /command "hermes" found in PATH/)
+    assert.equal(plan.method, 'yaml')
+    assert.equal(plan.command, null, 'Hermes build is YAML, not the interactive hermes mcp add command')
+    assert.match(plan.snippet, /^    auth: oauth$/m)
+    assert.ok(!/Authorization|AENV_TOKEN/.test(plan.snippet), 'detected Hermes plan stays OAuth first')
   } finally {
     await rm(root, { recursive: true, force: true })
   }

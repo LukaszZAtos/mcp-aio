@@ -234,7 +234,7 @@ try {
   const everyHost = run(bin, ['--print-host-config', 'all'], { cwd: installDir, env: cleanEnv() })
   check(
     '--print-host-config all covers the setup hosts and the getting-started names',
-    ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'json'].every((name) => everyHost.out.includes(name)) &&
+    ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'zed', 'continue', 'hermes', 'json'].every((name) => everyHost.out.includes(name)) &&
       everyHost.out.includes('mcp-aio') && !everyHost.out.includes('"agent-env"'),
     everyHost.out.slice(0, 200),
   )
@@ -305,6 +305,62 @@ try {
     copilotApplyRun.out.slice(0, 300),
   )
 
+  const hermesDir = join(installDir, 'hermes-check')
+  const hermesPath = join(hermesDir, 'config.yaml')
+  await mkdir(hermesDir, { recursive: true })
+  const hermesOriginal = '# other config\nmodel: verify\nmcp_servers:\n  other:\n    url: "https://other.example/mcp"\nlifecycle:\n  enabled: true\n'
+  await writeFile(hermesPath, hermesOriginal, 'utf8')
+  const hermesDryRun = run(bin, ['setup', '--host', 'hermes', '--config', hermesPath, '--json'], { cwd: installDir, env: cleanEnv() })
+  const hermesPlan = JSON.parse(hermesDryRun.out || '{}')
+  check(
+    'setup --host hermes plans auth: oauth YAML, keeps other servers and keys, and writes no token',
+    hermesDryRun.status === 0 && hermesPlan.mode === 'dry-run' && hermesPlan.method === 'yaml' && hermesPlan.wrote === false &&
+      /^    auth: oauth$/m.test(hermesPlan.snippet || '') && /^    url: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"$/m.test(hermesPlan.snippet || '') &&
+      (hermesPlan.snippet || '').includes('  other:') && (hermesPlan.snippet || '').includes('lifecycle:') && (hermesPlan.snippet || '').includes('# other config') &&
+      !/Authorization|AENV_TOKEN|aenv_[0-9a-f]{8,}/i.test(hermesPlan.snippet || '') &&
+      (await readFile(hermesPath, 'utf8')) === hermesOriginal,
+    hermesDryRun.out.slice(0, 300),
+  )
+  const hermesSecretRun = run(bin, ['setup', '--host', 'hermes', '--auth', 'token', '--token', 'aenv_deadbeef_0123456789abcdef', '--json'], { cwd: installDir, env: cleanEnv() })
+  check(
+    'setup --host hermes --auth token rejects a token argument and never echoes it',
+    hermesSecretRun.status === 1 && !hermesSecretRun.out.includes('aenv_deadbeef_0123456789abcdef') && /keychain|not supported/.test(hermesSecretRun.out),
+    hermesSecretRun.out.slice(0, 200),
+  )
+  const hermesApplyRun = run(bin, ['setup', '--host', 'hermes', '--config', hermesPath, '--apply', '--json'], { cwd: installDir, env: cleanEnv() })
+  const hermesApplied = JSON.parse(hermesApplyRun.out || '{}')
+  const hermesText = await readFile(hermesPath, 'utf8')
+  check(
+    'setup --apply merges Hermes YAML with a 0600 backup, keeps other servers and writes no token',
+    hermesApplyRun.status === 0 && hermesApplied.wrote === true && hermesApplied.backup === `${hermesPath}.bak` &&
+      /^  mcp-aio:$/m.test(hermesText) && /^    auth: oauth$/m.test(hermesText) && hermesText.includes('  other:') && hermesText.includes('lifecycle:') && hermesText.includes('# other config') &&
+      !/Authorization|AENV_TOKEN|aenv_[0-9a-f]{8,}/i.test(hermesText) &&
+      ((await stat(hermesPath)).mode & 0o777) === 0o600 && ((await stat(`${hermesPath}.bak`)).mode & 0o777) === 0o600 &&
+      (await readFile(`${hermesPath}.bak`, 'utf8')) === hermesOriginal,
+    hermesApplyRun.out.slice(0, 300),
+  )
+  const hermesDoctor = run(bin, ['doctor', 'http://127.0.0.1:9/mcp', '--host', 'hermes', '--config', hermesPath, '--json'], { cwd: installDir, env: cleanEnv() })
+  const hermesDoctorReport = JSON.parse(hermesDoctor.out || '{}')
+  check(
+    'doctor --host hermes reports the OAuth entry without secrets',
+    hermesDoctor.status === 0 && hermesDoctorReport.lines?.some((item) => item.label === 'host' && item.status === 'ok' && item.detail.includes('hermes: entry "mcp-aio" found') && item.detail.includes('auth: OAuth (auth: oauth)') && item.detail.includes('profile=gateway')),
+    hermesDoctor.out.slice(0, 300),
+  )
+  const hermesConfigDefault = run(bin, ['config', 'hermes', '--oauth'], { cwd: installDir, env: cleanEnv() })
+  const hermesConfigToken = run(bin, ['config', 'hermes', '--oauth', '--auth', 'token'], { cwd: installDir, env: cleanEnv() })
+  check(
+    'config hermes defaults to auth: oauth and --auth token writes only the ${AENV_TOKEN} header',
+    hermesConfigDefault.status === 0 && /^    auth: oauth$/m.test(hermesConfigDefault.out) && !/Authorization|AENV_TOKEN/.test(hermesConfigDefault.out) &&
+      hermesConfigToken.status === 0 && /Authorization: "Bearer \$\{AENV_TOKEN\}"/.test(hermesConfigToken.out) && !/auth: oauth/.test(hermesConfigToken.out) && !/aenv_[0-9a-f]{8}_/.test(hermesConfigToken.out),
+    `${hermesConfigDefault.out.slice(0, 120)} :: ${hermesConfigToken.out.slice(0, 120)}`,
+  )
+  const newHostConfigs = ['claude-desktop', 'zed', 'continue'].map((host) => ({ host, result: run(bin, ['config', host, '--oauth'], { cwd: installDir, env: cleanEnv() }) }))
+  check(
+    'config --oauth covers Claude Desktop, Zed and Continue with OAuth defaults and no token',
+    newHostConfigs.every(({ result }) => result.status === 0 && result.out.includes('https://mcp.zielu.uk/mcp?profile=gateway') && /mcp-aio|context_servers/.test(result.out) && !/Authorization|AENV_TOKEN|aenv_/.test(result.out)),
+    newHostConfigs.map(({ host, result }) => `${host}:${result.status}`).join(', '),
+  )
+
   const setupEmpty = join(installDir, 'empty-setup-check')
   await mkdir(setupEmpty, { recursive: true })
   const setupNoHost = run(bin, ['setup', '--print', '--json'], {
@@ -314,7 +370,8 @@ try {
   const noHostPlan = JSON.parse(setupNoHost.out)
   check(
     'setup --print --json without a host lists candidates',
-    setupNoHost.status === 0 && noHostPlan.host === null && Array.isArray(noHostPlan.candidates) && noHostPlan.candidates.length === 9,
+    setupNoHost.status === 0 && noHostPlan.host === null && Array.isArray(noHostPlan.candidates) && noHostPlan.candidates.length === 13 &&
+      ['claude-desktop', 'zed', 'continue', 'hermes'].every((name) => noHostPlan.candidates.some((candidate) => candidate.host === name)),
     setupNoHost.out.slice(0, 200),
   )
 

@@ -263,8 +263,8 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts --paid-consent grant --tool <name> --amount <n> --currency <CUR> --params <fingerprint> --caller <id> [--ttl 10m] [--by <name>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts doctor [url] [--json]     First-run diagnostics\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts config <host> [--remote|--oauth] [--auth oauth|client-credentials] [--oauth-client-id <id>] [--oauth-scopes <scopes>] [--profile <id>] [--token-env <VAR>]\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts setup [--host <id>] [--dry-run|--apply] [--scope project|user] [--url https://...] [--profile gateway] [--auth oauth|client-credentials] [--oauth-client-id <id>] [--oauth-scopes <scopes>] [--json] [--print]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts config <host> [--remote|--oauth] [--auth oauth|token|client-credentials] [--oauth-client-id <id>] [--oauth-scopes <scopes>] [--profile <id>] [--token-env <VAR>]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts setup [--host <id>] [--dry-run|--apply] [--scope project|user] [--url https://...] [--profile gateway] [--auth oauth|token|client-credentials] [--oauth-client-id <id>] [--oauth-scopes <scopes>] [--config <path>] [--json] [--print]\n` +
         `      Hosts: ${SETUP_HOSTS.join(', ')}\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state export <file> [--with-secrets]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state import <file> [--force]\n` +
@@ -343,8 +343,13 @@ async function main(): Promise<void> {
       return
     }
     const authRaw = (flag('--auth') ?? (rest.includes('--headless') ? 'client-credentials' : 'oauth')).trim().toLowerCase()
-    if (authRaw !== 'oauth' && authRaw !== 'client-credentials') {
-      process.stdout.write(`Invalid auth "${authRaw}". Use --auth oauth or --auth client-credentials.\n`)
+    if (authRaw !== 'oauth' && authRaw !== 'client-credentials' && authRaw !== 'token') {
+      process.stdout.write(`Invalid auth "${authRaw}". Use --auth oauth, --auth token (hermes only) or --auth client-credentials.\n`)
+      process.exitCode = 1
+      return
+    }
+    if (authRaw === 'token' && !['hermes', 'hermes-agent'].includes(host.trim().toLowerCase())) {
+      process.stdout.write('--auth token is only supported for config hermes; use --token-env <VAR> for other hosts to write an environment reference.\n')
       process.exitCode = 1
       return
     }
@@ -356,6 +361,7 @@ async function main(): Promise<void> {
       ...(flag('--token-env') || flag('--env-token') ? { tokenEnv: flag('--token-env') ?? flag('--env-token') } : {}),
       ...(flag('--url') ? { url: flag('--url') } : {}),
       ...(authRaw === 'client-credentials' ? { auth: 'client-credentials' as const } : {}),
+      ...(authRaw === 'token' ? { auth: 'token' as const } : {}),
       ...(flag('--oauth-client-id') ? { oauthClientId: flag('--oauth-client-id') } : {}),
       ...(authRaw === 'client-credentials' ? { oauthScopes } : {}),
     }

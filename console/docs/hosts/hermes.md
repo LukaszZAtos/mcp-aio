@@ -17,13 +17,18 @@ Official Hermes Agent docs (checked 2026-12-17):
 
 ## Config (`~/.hermes/config.yaml`)
 
+OAuth is the default; the entry carries only the URL and `auth: oauth`. Hermes
+detects 401, runs discovery, PKCE and token exchange, and stores its tokens in
+`~/.hermes/mcp-tokens/`.
+
 ```yaml
 mcp_servers:
   mcp-aio:
     url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    auth: oauth
 ```
 
-Fallback token variant (only if OAuth cannot be used):
+Fallback token variant (only on explicit request):
 
 ```yaml
 mcp_servers:
@@ -33,11 +38,45 @@ mcp_servers:
       Authorization: "Bearer ${AENV_TOKEN}"
 ```
 
-`node agent-env-mcp-server/dist/index.js config hermes --oauth` prints this
-OAuth block (local stdio is the default without `--oauth`); `setup --host
-hermes` is not a setup host because Hermes is not in the nine-host installer
-list. `npx agent-env-mcp-server config hermes --oauth` works after the npm
-release.
+`node agent-env-mcp-server/dist/index.js config hermes --oauth` prints the
+OAuth block with `auth: oauth`. `--auth token` (or the older explicit
+`--token-env AENV_TOKEN`) prints the header variant, only referencing
+`${AENV_TOKEN}`. `npx agent-env-mcp-server config hermes --oauth` works after
+the npm release.
+
+### Installer and doctor
+
+`hermes` is a `setup` host (alias `hermes-agent`) and is detected from the
+`hermes` command in `PATH` or from `~/.hermes/config.yaml` (or the `~/.hermes`
+directory). The default plan uses OAuth and merges the `mcp_servers` YAML in
+place without touching other servers, top-level keys or comments; `--apply`
+makes a 0600 backup and writes the file with mode 0600. An existing `agent-env`
+entry is renamed to `mcp-aio`. The merge is conservative: inline `mcp_servers`
+values, inline entries or tab indentation return a clear error instead of
+overwriting the file; pass `--config <path>` for a non-default profile file
+(`~/.hermes/profiles/...`).
+
+```sh
+node agent-env-mcp-server/dist/index.js setup --host hermes --dry-run --json
+node agent-env-mcp-server/dist/index.js setup --host hermes --apply --json
+node agent-env-mcp-server/dist/index.js setup --host hermes --auth token --apply --json
+node agent-env-mcp-server/dist/index.js doctor --host hermes --json
+```
+
+`setup` prints `hermes mcp add mcp-aio --url ... --auth oauth` and
+`hermes mcp login mcp-aio` only in `notes` as an interactive alternative; it
+never runs `hermes mcp add` itself. `setup` rejects `--token`,
+`--oauth-client-secret`, `--header` and similar secret arguments without
+echoing the value. The token variant writes only `${AENV_TOKEN}` (or the
+`--token-env` variable name), never a literal token.
+
+### OAuth over SSH and elicitation
+
+When Hermes runs over SSH, OAuth still works: Hermes prints the authorization
+URL and asks for the redirect URL; paste it back to finish the flow. Hermes
+rejects URL-mode elicitation (it does not open or approve those URLs in the
+browser); MCP-AIO returns the fallback text/URL for out-of-band steps, but
+Hermes will not perform URL-mode approval automatically.
 
 For the fallback variant, keep the token out of `config.yaml`. Put it in `~/.hermes/.env` for the active
 profile (or `~/.hermes/profiles/<name>/.env`):
@@ -64,8 +103,9 @@ hermes mcp list
 hermes mcp configure mcp-aio
 ```
 
-`hermes mcp add` asks about authentication. With `--auth header`, Hermes asks
-for the bearer token and writes it to `~/.hermes/.env` as
+`hermes mcp add` is interactive (it asks about authentication and tools), so
+`setup --apply` does not run it; it merges the YAML directly. With `--auth
+header`, Hermes asks for the bearer token and writes it to `~/.hermes/.env` as
 `MCP_<NAME>_API_KEY`. For an OAuth 2.1 server use `--auth oauth` and then
 `hermes mcp login <name>`. Other management commands:
 
@@ -76,7 +116,7 @@ hermes mcp remove mcp-aio
 
 ## Steps
 
-1. OAuth path: add the YAML entry above with only `url`, or run `hermes mcp add mcp-aio --url ...` and choose `--auth oauth` / `hermes mcp login mcp-aio`.
+1. OAuth path (default): add the YAML entry above with `url` and `auth: oauth`, or run `setup --host hermes --apply`, or run `hermes mcp add mcp-aio --url ... --auth oauth` then `hermes mcp login mcp-aio`.
 2. Fallback token path: create an `aenv_` token with the `mcp:call` scope in the console (Agents / Tokens, or `POST /api/tokens`), add the `headers` block above, and put `AENV_TOKEN` in `~/.hermes/.env`.
 3. Run `hermes mcp test mcp-aio`, then `hermes mcp list`.
 4. Start Hermes and call `tool_search`; widen the profile to `coding` or `full`

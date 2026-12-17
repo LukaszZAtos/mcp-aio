@@ -30,6 +30,32 @@ Trust Manifest when R138 is on, and no tool names or secrets. Docs updated in
 and proof in `console/docs/proof/r151-ai-catalog-v09.md`. Version stays
 0.1.72, 378 tools in 52 groups, no tool or ranking change, no publish, tag or
 force push.
+### Hermes Agent and the remaining config hosts in setup/doctor (R149, L3)
+
+`SETUP_HOSTS` grows from 9 to 13: `claude-desktop`, `zed`, `continue` and
+`hermes` (alias `hermes-agent`). `setup` detects the `hermes` command in `PATH`
+or the config file/directory for these hosts, merges JSON (`mcpServers` for
+Claude Desktop and Continue, `context_servers` for Zed) or Hermes YAML
+(`~/.hermes/config.yaml`, `mcp_servers`) without losing other servers, keys or
+comments, makes a 0600 backup and writes mode 0600. Unsupported inline YAML
+mappings and tab indentation fail with a clear error instead of overwriting;
+the YAML merge uses no new dependency. Hermes defaults to `auth: oauth`
+(alternative `hermes mcp add mcp-aio --url ... --auth oauth` and `hermes mcp
+login mcp-aio` appear only in `notes`; `setup` never runs the interactive
+command). The token variant is explicit: `--auth token` (Hermes only; or
+`--token-env VAR`) writes only `Authorization: Bearer ${AENV_TOKEN}` /
+`${VAR}`, never a literal token; `config hermes --oauth` prints `auth: oauth`
+by default and `config hermes --oauth --auth token` prints the header variant.
+`doctor --host hermes|claude-desktop|zed|continue` reports entry, path, URL and
+auth kind without printing secrets; `--oauth-client-id` remains required for
+Copilot `client_credentials`, and secret arguments stay rejected. Hermes
+profile files (`~/.hermes/profiles/...`) use `--config <path>`. Docs updated
+in `console/docs/hosts/hermes.md`, new `claude-desktop.md`, `zed.md`,
+`continue.md`, `hosts/README.md`, `doctor.md`, `console/README.md` and
+`CHANGELOG.md`; tests extended only in existing `doctor-config.test.mjs` and
+`verify-install.mjs` (88 suites unchanged). Version 0.1.72, 378 tools in 52
+groups, no server runtime, `server.json`, registry, nightly, site or MCP Apps
+changes. Proof: `console/docs/proof/r149-hosts-setup-doctor.md`.
 
 ### Opt-in automatic update from GitHub every 12 h (R148)
 

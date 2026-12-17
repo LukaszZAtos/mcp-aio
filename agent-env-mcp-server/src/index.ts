@@ -14,7 +14,7 @@ import { migrateAgentHome } from './store/schema.js'
 import { CloudflareDns } from './dns/cloudflare.js'
 import { checkToolchain } from './env/toolchain.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
-import { runSetupCommand } from './setup-installer.js'
+import { runSetupCommand, SETUP_HOSTS } from './setup-installer.js'
 import { engineInfo } from './lib/docker.js'
 import { ensureDir } from './lib/fsx.js'
 import { installOutboundRedaction } from './lib/outbound.js'
@@ -92,7 +92,8 @@ Usage:
   agent-env-mcp config <host>       ready host snippet (JSON/TOML) for claude-desktop,
                                     claude-code, cursor, vscode, zed, continue, gemini-cli
   agent-env-mcp setup [--host <id>]   detect a host, plan/apply the remote OAuth entry (dry-run by default)
-  agent-env-mcp config <host> [--remote|--oauth] [--auth oauth|client-credentials] [--oauth-client-id <id>] [--oauth-scopes <scopes>] [--profile <id>]   host snippet
+                                    hosts: ${SETUP_HOSTS.join(', ')}
+  agent-env-mcp config <host> [--remote|--oauth] [--auth oauth|token|client-credentials] [--oauth-client-id <id>] [--oauth-scopes <scopes>] [--profile <id>]   host snippet
   agent-env-mcp --print-host-config print a ready-to-paste host registration
                                     add a host: claude-code, claude-desktop, cursor,
                                     vscode, json, all (default all)
@@ -624,8 +625,12 @@ async function runConfigCommand(args: string[]): Promise<number> {
     return 1
   }
   const authRaw = (flag('--auth') ?? (rest.includes('--headless') ? 'client-credentials' : 'oauth')).trim().toLowerCase()
-  if (authRaw !== 'oauth' && authRaw !== 'client-credentials') {
-    out(`Invalid auth "${authRaw}". Use --auth oauth or --auth client-credentials.`)
+  if (authRaw !== 'oauth' && authRaw !== 'client-credentials' && authRaw !== 'token') {
+    out(`Invalid auth "${authRaw}". Use --auth oauth, --auth token (hermes only) or --auth client-credentials.`)
+    return 1
+  }
+  if (authRaw === 'token' && !['hermes', 'hermes-agent'].includes(host.trim().toLowerCase())) {
+    out('--auth token is only supported for config hermes; use --token-env <VAR> for other hosts to write an environment reference.')
     return 1
   }
   const scopesRaw = flag('--oauth-scopes')
@@ -636,6 +641,7 @@ async function runConfigCommand(args: string[]): Promise<number> {
     ...(flag('--token-env') || flag('--env-token') ? { tokenEnv: flag('--token-env') ?? flag('--env-token') } : {}),
     ...(flag('--url') ? { url: flag('--url') } : {}),
     ...(authRaw === 'client-credentials' ? { auth: 'client-credentials' as const } : {}),
+    ...(authRaw === 'token' ? { auth: 'token' as const } : {}),
     ...(flag('--oauth-client-id') ? { oauthClientId: flag('--oauth-client-id') } : {}),
     ...(authRaw === 'client-credentials' ? { oauthScopes } : {}),
   }

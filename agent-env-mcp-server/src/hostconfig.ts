@@ -11,6 +11,9 @@ export const HOSTS = [
   'goose',
   'inspector',
   'claude-desktop',
+  'zed',
+  'continue',
+  'hermes',
   'json',
 ] as const
 
@@ -23,7 +26,7 @@ export interface HostConfigOptions {
   agent?: string
   remote?: boolean
   oauth?: boolean
-  auth?: 'oauth' | 'client-credentials'
+  auth?: 'oauth' | 'client-credentials' | 'token'
   oauthClientId?: string
   oauthScopes?: string[]
   tokenEnv?: string
@@ -65,7 +68,7 @@ function tokenHeader(host: string, tokenEnv?: string): string | undefined {
 }
 
 function jsonRemote(host: string, url: string, tokenEnv?: string, options?: HostConfigOptions): string {
-  const key = host === 'vscode' ? 'servers' : 'mcpServers'
+  const key = host === 'vscode' ? 'servers' : host === 'zed' ? 'context_servers' : 'mcpServers'
   const header = tokenHeader(host, tokenEnv)
   const headers = header ? { headers: { Authorization: header } } : {}
   const clientCredentials = host === 'copilot-cli' && options?.auth === 'client-credentials'
@@ -74,6 +77,7 @@ function jsonRemote(host: string, url: string, tokenEnv?: string, options?: Host
     : NOTE
   let entry: Record<string, unknown>
   if (host === 'vscode') entry = { type: 'http', url, ...headers }
+  else if (host === 'zed') entry = { url, ...headers }
   else if (host === 'windsurf') entry = { serverUrl: url, ...headers }
   else if (host === 'gemini-cli') entry = { httpUrl: url, ...headers }
   else if (host === 'copilot-cli') {
@@ -146,7 +150,21 @@ ${snippet}`
     if (hostName === 'goose') {
       return `# ${NOTE}\nextensions:\n  mcp-aio:\n    type: streamable_http\n    uri: "${url}"\n    enabled: true\n    timeout: 300\n`
     }
+    if (hostName === 'hermes') {
+      const tokenVar = options?.tokenEnv?.trim() || (options?.auth === 'token' ? 'AENV_TOKEN' : undefined)
+      const auth = tokenVar
+        ? `    headers:\n      Authorization: "Bearer \${${tokenVar}}"\n`
+        : '    auth: oauth\n'
+      return `# ${NOTE}\nmcp_servers:\n  mcp-aio:\n    url: "${url}"\n${auth}`
+    }
     return jsonRemote(hostName, url, options?.tokenEnv, options)
+  }
+  if (hostName === 'hermes') {
+    const tokenVar = options?.tokenEnv?.trim() || (options?.auth === 'token' ? 'AENV_TOKEN' : undefined)
+    const auth = tokenVar
+      ? `    headers:\n      Authorization: "Bearer \${${tokenVar}}"\n`
+      : '    auth: oauth\n'
+    return `# ${NOTE}\nmcp_servers:\n  mcp-aio:\n    url: "${url}"\n${auth}`
   }
   if (hostName === 'vscode') {
     return JSON.stringify(

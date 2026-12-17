@@ -42,13 +42,32 @@ docker run --rm -v "$PWD:/work" -w /work mcp-aio-console:ci setup --host cursor 
 `npx agent-env-mcp-server ...` works only after the npm release is published
 (the package is not on npm yet); until then use `node dist/index.js` from
 `agent-env-mcp-server/` or `node console/bin/entrypoint.mjs` from the console.
-`setup` supports `--host claude-code|codex|cursor|vscode|windsurf|gemini-cli|copilot-cli|goose|inspector`,
+`setup` supports `--host claude-code|codex|cursor|vscode|windsurf|gemini-cli|copilot-cli|goose|inspector|claude-desktop|zed|continue|hermes`,
 `--scope project|user`, `--profile gateway` (default; other profiles only when
-passed explicitly), `--url <https://...>`, `--print`, `--json`, `--dry-run`
-(default) and `--apply`/`--write`. It recognizes both `mcp-aio` and the older
-`agent-env` entry, keeps other servers, makes a 0600 backup before writing, and
-never writes a token value. Windsurf's config path is vendor-dependent and is
-never guessed: pass `--config <path>` or set `WINDSURF_CONFIG`.
+passed explicitly), `--url <https://...>`, `--config <path>`, `--print`,
+`--json`, `--dry-run` (default) and `--apply`/`--write`. It recognizes both
+`mcp-aio` and the older `agent-env` entry, keeps other servers, makes a 0600
+backup before writing, and never writes a token value. Windsurf's config path
+is vendor-dependent and is never guessed: pass `--config <path>` or set
+`WINDSURF_CONFIG`.
+
+New in R149: `setup` and `doctor --host` also cover Claude Desktop
+(`claude_desktop_config.json`, `mcpServers`), Zed (`settings.json`,
+`context_servers`), Continue (`~/.continue/config.json`, `mcpServers`) and
+Hermes Agent (`~/.hermes/config.yaml`, `mcp_servers` YAML). Detection uses the
+config path or its directory, and `hermes` also detects the `hermes` command in
+`PATH`. Those hosts are user-level; `--config <path>` overrides the path.
+Hermes defaults to `auth: oauth` and merges YAML while keeping other servers,
+top-level keys and comments (inline mappings or tab indentation are refused
+with a clear error rather than overwritten). The token variant is explicit:
+`--auth token` (or `--token-env VAR`) writes only the `Bearer ${AENV_TOKEN}`
+(or `${VAR}`) reference, never a literal token; `--auth token` is rejected for
+other hosts. `setup` never runs interactive `hermes mcp add`; it prints the
+command (`hermes mcp add mcp-aio --url ... --auth oauth` and `hermes mcp login
+mcp-aio`) in `notes`. Hermes OAuth over SSH works by pasting the redirect URL;
+Hermes rejects URL-mode elicitation. See [hermes.md](hermes.md),
+[claude-desktop.md](claude-desktop.md), [zed.md](zed.md) and
+[continue.md](continue.md).
 
 OAuth is the default and unchanged. For a headless machine client, pass
 `--auth client-credentials --oauth-client-id <id> --oauth-scopes "mcp:call"`
@@ -78,10 +97,10 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 | GitHub Copilot CLI | [copilot-cli.md](copilot-cli.md) | `~/.copilot/mcp-config.json` or `.github/mcp.json` (`mcpServers`) | OAuth first; the entry needs `tools`. Headless `client_credentials` needs Copilot CLI 1.0.124+ and `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1`; secret stays in the Copilot keychain. | `config copilot-cli` (`--auth client-credentials` or `--headless`) |
 | Goose | [goose.md](goose.md) | `~/.config/goose/config.yaml` (`extensions`) | Remote extension `type: streamable_http`, OAuth first. | `config goose` |
 | MCP Inspector | [inspector.md](inspector.md) | no persistent config | CLI verifies a URL; not a persistent install. | `config inspector` |
-| Claude Desktop | — | `claude_desktop_config.json` | OAuth first or Bearer fallback. | `config claude-desktop` |
-| Zed | — | Zed `settings.json` (`context_servers`) | OAuth first or Bearer fallback. | `config zed` |
-| Continue | — | `~/.continue/config.json` (`mcpServers`) | OAuth first or Bearer fallback. | `config continue` |
-| Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry; OAuth first, token fallback in `headers`. | `config hermes` |
+| Claude Desktop | [claude-desktop.md](claude-desktop.md) | `claude_desktop_config.json` (`mcpServers`; Linux `~/.config/Claude/`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config claude-desktop` |
+| Zed | [zed.md](zed.md) | Zed `settings.json` (`context_servers`; `~/.config/zed/`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config zed` |
+| Continue | [continue.md](continue.md) | `~/.continue/config.json` (`mcpServers`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config continue` |
+| Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry with `auth: oauth` (default); explicit token variant uses `headers.Authorization: "Bearer ${AENV_TOKEN}"`; `setup` merges YAML, `--config` for profiles. | `config hermes` (`--auth token` for the explicit token variant) |
 
 ### Local stdio config generator
 
@@ -89,7 +108,10 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 and a `_comment` that explains widening to `--profile coding` or
 `--profile full`. Add `--oauth` (or `--remote`) for the remote URL + OAuth
 variant; add `--token-env AENV_TOKEN` only when the fallback environment
-reference is wanted. For `copilot-cli`, add `--auth client-credentials
+reference is wanted. For `hermes`, `config hermes --oauth` prints `auth: oauth`
+by default, and `config hermes --oauth --auth token` (or `--token-env
+AENV_TOKEN`) prints the explicit `${AENV_TOKEN}` header variant. For
+`copilot-cli`, add `--auth client-credentials
 --oauth-client-id <id>` (or `--headless`) and optional `--oauth-scopes "mcp:call"`
 to print the headless entry with `oauthGrantType`, `oauthPublicClient: false`,
 `oauthScopes` and `oauthClientId`; the default OAuth output stays unchanged.
@@ -98,8 +120,9 @@ The generator is documented in
 snippet is named `mcp-aio`, runs `node` on the built entry point
 `agent-env-mcp-server/dist/index.js`, and sets `AGENT_ENV_HOME` and
 `AGENT_ENV_WORKSPACE_DIR` to the resolved paths. `config hermes` prints a YAML
-`mcp_servers` entry (OAuth URL by default, token header only with `--token-env`).
-An unknown host prints the list of all thirteen available hosts.
+`mcp_servers` entry (`url` + `auth: oauth` by default; token header only with
+`--auth token` or `--token-env`). An unknown host prints the list of all
+thirteen available hosts.
 
 Run it from a built checkout with `node dist/index.js config <host> ...`, from
 the console with `node console/bin/entrypoint.mjs config <host> ...`, or via
@@ -119,7 +142,7 @@ the console with `node console/bin/entrypoint.mjs config <host> ...`, or via
 | Claude Desktop | `config claude-desktop` | `claude_desktop_config.json` | `mcpServers` |
 | Zed | `config zed` | Zed `settings.json` | `context_servers` |
 | Continue | `config continue` | `~/.continue/config.json` (`mcpServers`) | `mcpServers` |
-| Hermes Agent | `config hermes` | `~/.hermes/config.yaml` | `mcp_servers` (YAML) |
+| Hermes Agent | `config hermes` (`--oauth --auth token` for token) | `~/.hermes/config.yaml` | `mcp_servers` (YAML, default `auth: oauth`) |
 
 ## Authentication: OAuth 2.1 or an operator Bearer token
 

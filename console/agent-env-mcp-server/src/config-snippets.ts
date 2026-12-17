@@ -32,8 +32,8 @@ export interface ConfigSnippetOptions {
   profile?: string
   /** Environment variable name used only as a reference in the token variant. */
   tokenEnv?: string
-  /** OAuth flow: browser OAuth (default) or headless client_credentials. */
-  auth?: 'oauth' | 'client-credentials'
+  /** OAuth flow: browser OAuth (default), headless client_credentials, or Hermes token reference. */
+  auth?: 'oauth' | 'client-credentials' | 'token'
   /** Public OAuth client id for the Copilot CLI client_credentials entry (not a secret). */
   oauthClientId?: string
   /** Scopes for the Copilot CLI client_credentials entry (default: mcp:call). */
@@ -89,8 +89,11 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
   }
 
   if (normalized === 'hermes') {
-    const headers = tokenVar ? `    headers:\n      Authorization: "Bearer \${${tokenVar}}"\n` : ''
-    return `# ${note}\nmcp_servers:\n  ${SERVER_NAME}:\n    url: "${url}"\n${headers}`
+    const hermesTokenVar = tokenVar || (options?.auth === 'token' ? 'AENV_TOKEN' : undefined)
+    const authLines = hermesTokenVar
+      ? `    headers:\n      Authorization: "Bearer \${${hermesTokenVar}}"\n`
+      : '    auth: oauth\n'
+    return `# ${note}\nmcp_servers:\n  ${SERVER_NAME}:\n    url: "${url}"\n${authLines}`
   }
 
   if (normalized === 'codex') {
@@ -109,7 +112,8 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
 
   if (normalized === 'zed') {
     if (remote) {
-      return `${JSON.stringify({ _comment: note, context_servers: { [SERVER_NAME]: { url } } }, null, 2)}\n`
+      const headers = tokenVar ? { headers: { Authorization: authHeader } } : {}
+      return `${JSON.stringify({ _comment: note, context_servers: { [SERVER_NAME]: { url, ...headers } } }, null, 2)}\n`
     }
     return `${JSON.stringify(
       {

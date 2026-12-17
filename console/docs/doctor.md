@@ -23,11 +23,26 @@ default. A token or client secret is never accepted or written: `--token`,
 `--header`, `--oauth-client-secret` and similar secret arguments are rejected
 with a clear error pointing to the host keychain; `--token-env <VAR>` writes
 only an environment reference. The supported hosts are `claude-code`, `codex`,
-`cursor`, `vscode`, `windsurf`, `gemini-cli`, `copilot-cli`, `goose` and
-`inspector`.
+`cursor`, `vscode`, `windsurf`, `gemini-cli`, `copilot-cli`, `goose`,
+`inspector`, `claude-desktop`, `zed`, `continue` and `hermes` (alias
+`hermes-agent`).
 
-`--auth oauth|client-credentials` defaults to `oauth` and leaves the default
-output unchanged. For `copilot-cli`, `--auth client-credentials
+`--auth oauth|token|client-credentials` defaults to `oauth` and leaves the
+default output unchanged. `setup` and `doctor --host` cover all thirteen hosts:
+the original nine plus Claude Desktop (`claude_desktop_config.json`), Zed
+(`settings.json`, `context_servers`), Continue (`~/.continue/config.json`) and
+Hermes Agent (`~/.hermes/config.yaml`, `mcp_servers` YAML; alias
+`hermes-agent`). The new hosts are user-level and can be pointed at another
+file with `--config <path>`; detection uses the config file or its directory,
+and `hermes` also detects the `hermes` command in `PATH`. Hermes defaults to
+`auth: oauth` and merges YAML while keeping other servers, keys and comments
+(inline mappings or tab indentation fail with a clear error, never an
+overwrite); `--auth token` (Hermes only, or `--token-env VAR`) writes only the
+`Bearer ${AENV_TOKEN}` / `${VAR}` header reference, never a secret, and
+`--auth token` on another host is rejected. `setup` prints interactive
+`hermes mcp add ... --auth oauth` / `hermes mcp login mcp-aio` only in
+`notes`, never runs it; Hermes OAuth over SSH works by pasting the redirect
+URL, and Hermes rejects URL-mode elicitation. For `copilot-cli`, `--auth client-credentials
 --oauth-client-id <id> --oauth-scopes "mcp:call"` (or `--headless`; scopes
 default to `mcp:call`) writes `oauthGrantType: "client_credentials"`,
 `oauthPublicClient: false`, `oauthScopes` and `oauthClientId` into the JSON
@@ -187,7 +202,10 @@ node agent-env-mcp-server/dist/index.js config <host>
 ```
 
 The command prints one ready-to-paste local `stdio` snippet to stdout, or a
-remote OAuth entry with `--oauth`/`--remote`. For Copilot CLI headless machines,
+remote OAuth entry with `--oauth`/`--remote`. `config hermes --oauth` prints
+`url` + `auth: oauth`; `--auth token` (or `--token-env AENV_TOKEN`) prints only
+the `${AENV_TOKEN}` header reference and is rejected for other hosts. For
+Copilot CLI headless machines,
 add `--auth client-credentials --oauth-client-id <id>` (or `--headless`) and
 optional `--oauth-scopes "mcp:call"` to print `oauthGrantType:
 "client_credentials"`, `oauthPublicClient: false`, `oauthScopes` and
@@ -212,12 +230,14 @@ render time is printed to stderr.
 | Zed | `config zed` | Zed `settings.json` | `context_servers` (`command.path` / `args` / `env`) |
 | Continue | `config continue` | `~/.continue/config.json` | `mcpServers` |
 | Gemini CLI | `config gemini-cli` | `.gemini/settings.json` or `~/.gemini/settings.json` | `mcpServers` |
-| Hermes Agent | `config hermes` | `~/.hermes/config.yaml` | `mcp_servers` (remote YAML, `url` + `headers`) |
+| Hermes Agent | `config hermes` | `~/.hermes/config.yaml` | `mcp_servers` (remote YAML; `url` + `auth: oauth` by default, `headers` only on explicit token) |
 
-Eight hosts are supported. Seven emit a local `stdio` JSON snippet; Hermes Agent
-gets a YAML snippet for the remote `/mcp?profile=gateway` endpoint with
-`Authorization: Bearer ${AENV_TOKEN}`, because `~/.hermes/config.yaml` uses the
-`mcp_servers` block. An unknown host exits with code `1` and prints:
+The config table above lists the short host list; the generator in
+`config-snippets.ts` supports all thirteen hosts. Hermes Agent gets a YAML
+snippet for the remote `/mcp?profile=gateway` endpoint: `auth: oauth` by
+default, or `Authorization: Bearer ${AENV_TOKEN}` only with `--auth token` /
+`--token-env`, because `~/.hermes/config.yaml` uses the `mcp_servers` block.
+An unknown host exits with code `1` and prints the full list of hosts.
 
 ```text
 Unknown host "not-a-host". Available hosts: claude-desktop, claude-code, cursor, vscode, zed, continue, gemini-cli, hermes
@@ -316,3 +336,11 @@ access:
   entry exists and whether the endpoint answers; `--auth client-credentials`
   for Copilot writes the grant fields with no secret, default OAuth stays
   unchanged, and `--token`/`--oauth-client-secret` are rejected.
+- R149 hosts: `setup --host hermes` detects the command/config/directory,
+  merges `mcp_servers` YAML with `auth: oauth`, keeps other servers, keys and
+  comments, writes a 0600 backup, switches to the `${AENV_TOKEN}` header only
+  with `--auth token`, and prints `hermes mcp add`/`hermes mcp login` only in
+  `notes`; Claude Desktop, Zed and Continue merge JSON with remote OAuth,
+  keep other servers, and `doctor --host` reports each entry without secrets.
+  A missing `--oauth-client-id` for Copilot `client_credentials` remains an
+  error.
