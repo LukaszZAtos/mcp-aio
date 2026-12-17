@@ -161,8 +161,8 @@ sit in two groups) and rewrote the five gateway meta-tool descriptions
 (`tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`,
 `submit_feedback`) in `console/agent-env-mcp-server/src/lib/tool-surface.ts` so
 they name the right next step and alternative instead of `source_list` or
-"modify state"; the seven-profile `tools/list` snapshot is refreshed (900
-entries). The out-of-band approvals disabled message no longer says the
+"modify state"; the seven-profile `tools/list` snapshot and the site's
+`src/catalog-data.ts` are refreshed (900 entries). The out-of-band approvals disabled message no longer says the
 list is not empty; it says the list is hidden while the feature is disabled,
 in all six languages. Shortened several `navShort` labels (quality, learning,
 skills/evals in DE/ES/FR) so no header title clips at 1440, 1024 or 390 px.

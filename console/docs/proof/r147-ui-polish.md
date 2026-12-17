@@ -64,7 +64,9 @@ tokens appear below.
   English. `ukryta` and `wyłączona` stay.
 - `console/docs/proof-agent-ux/tools-snapshot.json`: refreshed with
   `npx tsx scripts/agent-ux-snapshot.mts --write` (7 profiles, 900 entries)
-  because the five meta-tool descriptions changed.
+  because the five meta-tool descriptions changed; the root site file
+  `src/catalog-data.ts` was regenerated with `node scripts/check-facts.mjs
+  --write` for the same five descriptions.
 - `console/tests/feedback-view.test.ts`: extended the existing suite (suite
   count stays 88) with R147 checks: new keys in 6 catalogs, disabled consent
   copy, skip link, header label, CSS rule, unique tool count and the five meta
