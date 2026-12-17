@@ -34,7 +34,7 @@ empty toward a remote server.
 4. Start `claude` in that directory. Approve the project MCP server when
    Claude Code asks.
 5. Check the server with `/mcp` (or `claude mcp list`); the entry should show a
-   checkmark and three tools.
+   checkmark and five tools.
 
 ## One command (alternative)
 

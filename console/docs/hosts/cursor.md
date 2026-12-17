@@ -29,7 +29,7 @@ Cursor reads MCP servers from `.cursor/mcp.json` in a project or
    `~/.cursor/mcp.json` for every project.
 4. Open **Customize > MCPs** and turn the `mcp-aio` server on. If the config
    was already open, reload the window.
-5. Confirm that `mcp-aio` is connected and lists three tools.
+5. Confirm that `mcp-aio` is connected and lists five tools.
 
 Do not put the token value in the file; keep `${env:AENV_TOKEN}`.
 

@@ -239,6 +239,8 @@ async function main(): Promise<void> {
     }
     assert.ok(instructions.includes('agentenv://playbooks'), 'client instructions do not name agentenv://playbooks')
 
+    assert.ok(instructions.includes('agentenv://playbooks/first-run'))
+    assert.ok(instructions.includes('playbook-first-run'))
     const listed = await client.listResources()
     const uris = listed.resources.map((resource) => resource.uri)
     assert.ok(uris.includes('agentenv://playbooks'), 'resource agentenv://playbooks is not listed')

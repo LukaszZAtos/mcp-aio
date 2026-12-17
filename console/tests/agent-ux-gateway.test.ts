@@ -220,6 +220,20 @@ async function main(): Promise<void> {
       .sort()
     assert.deepEqual(toolNames, ['code_mode_exec', 'submit_feedback', 'tool_describe', 'tool_dispatch', 'tool_search'])
 
+    // Execute the onboarding examples exactly as a tools-only client would.
+    const uri = 'agentenv://playbooks/first-run'
+    const setup = await rpc('resources/read', { uri }, uri)
+    assert.equal(setup.status, 200)
+    assert.equal(setup.payload.error, undefined)
+    const guide = (setup.payload.result as { contents: Array<{ text: string }> }).contents[0]!.text
+    const examples = [...guide.matchAll(/(tool_search|tool_describe|tool_dispatch) (\{.*?\}\}?)(?=[,.])/g)]
+    assert.deepEqual(examples.map(match => match[1]), ['tool_search', 'tool_describe', 'tool_dispatch'])
+    for (const [, tool, args] of examples) {
+      const result = await call(tool!, JSON.parse(args!))
+      assert.equal(result.isError, false, tool)
+      assert.ok(result.text.includes(tool === 'tool_dispatch' ? 'workspace' : 'env_overview'))
+    }
+
     // 2. Search accuracy on the shared query file.
     const queryFile = JSON.parse(
       await readFile(join(consoleRoot, 'scripts', 'agent-ux-bench-queries.json'), 'utf8'),

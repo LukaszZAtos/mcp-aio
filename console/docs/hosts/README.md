@@ -1,8 +1,10 @@
 # Host configurations for MCP-AIO
 
+[Konfiguracja agenta i pierwszy odczyt po polsku](../agent-start-pl.md)
+
 Every host connects to the same remote MCP endpoint with a scoped bearer token.
-The recommended and generated default is `gateway`, which exposes 4 meta-tools (`tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`):
-`tool_search`, `tool_dispatch` and `code_mode_exec`. The server selects the
+The recommended and generated default is `gateway`, which exposes 4 meta-tools (`tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`)
+plus `submit_feedback`. The server selects the
 profile with the `?profile=gateway` query parameter (or the `X-MCP-Profile: gateway`
 header).
 
@@ -185,7 +187,7 @@ not want a browser consent step.
 
 ## Check the connection
 
-After you save the config, the host should show `mcp-aio` with three tools. From a
+After you save the config, the host should show `mcp-aio` with five tools. From a
 shell you can check the same endpoint and profile before you start the host.
 For a local install, `npx agent-env-mcp-server doctor [url]` does these checks
 in one command (Node, `AGENT_ENV_HOME`, state files, read-only mode, port, token,
@@ -203,8 +205,8 @@ curl -sS -X POST 'https://mcp.zielu.uk/mcp?profile=gateway' \
   --data '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"host-check","version":"1.0.0"},"io.modelcontextprotocol/clientCapabilities":{}}}}'
 ```
 
-Expect three tool names in `result.tools`. The response headers include
-`X-MCP-Profile: gateway` and `X-MCP-Tool-Count: 3`.
+Expect five tool names in `result.tools`. The response headers include
+`X-MCP-Profile: gateway` and `X-MCP-Tool-Count: 5`.
 
 ## Transport conformance
 

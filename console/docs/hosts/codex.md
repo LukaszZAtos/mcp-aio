@@ -21,7 +21,7 @@ bearer_token_env_var = "AENV_TOKEN"
 3. Add the table above to `~/.codex/config.toml` (or `.codex/config.toml` in a
    trusted project).
 4. Start a new Codex session or IDE session. The server appears as `mcp-aio`.
-5. Ask Codex to call `tool_search`; the server has three tools in the gateway
+5. Ask Codex to call `tool_search`; the server has five tools in the gateway
    profile.
 
 The token stays out of the file: put the variable name in

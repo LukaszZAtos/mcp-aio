@@ -492,9 +492,10 @@ instructions (`server/discover` / `initialize`) carry only the short title list
 with resource URIs — the full body is read on demand, which keeps the context
 small.
 
-- `first-run` — **Pierwsze uruchomienie**: orient with `env_overview`,
-  `env_check`, `fs_list`, `knowledge_context`, then plan with `task_add` and
-  finish with `handover_save`.
+- `first-run` — **Agent setup**. Read `agentenv://playbooks/first-run` or
+  `skill://mcp-aio/playbook-first-run/SKILL.md` for client configuration,
+  gateway examples and a read-only workspace check.
+  [Konfiguracja agenta po polsku](docs/agent-start-pl.md).
 - `fix-test` — **Napraw test**: `test_detect`, `test_run`, `test_failures`,
   `fs_grep`, `fs_read`, `fs_edit`, `test_rerun_failed`, `test_run`.
 - `research-rag` — **Research z RAG**: `rag_collections`,
