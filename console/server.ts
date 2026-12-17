@@ -43,6 +43,7 @@ import {
   etagFor,
   ifNoneMatchMatches,
 } from './src/server/server-card.js'
+import { localDiscoveryBaseUrl, probeDiscovery } from './src/server/discovery.js'
 import { OAuthService, type OAuthResult, type OAuthSession } from './src/server/oauth.js'
 import {
   DEFAULT_LEGACY_MCP_LIMITS,
@@ -4428,6 +4429,23 @@ export async function createMcpAioApp(
         range: { preset: parsed.query.range ?? 'all', ...page.range },
         limit: parsed.query.limit ?? 50,
         filters: { type: parsed.query.type ?? null, tool: parsed.query.tool ?? null },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R101: read-only local discovery probe. Asks the loopback server for the
+  // Server Card, AI Catalog and Agent Feedback documents with their proper
+  // Accept headers, then proves ETag/304 and bad-Accept/406 behaviour. The
+  // response keeps only whitelisted fields: no secrets and no tool list.
+  app.get('/api/discovery', requireScope('traces:read'), async (req, res) => {
+    try {
+      const result = await probeDiscovery(localDiscoveryBaseUrl(req))
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        endpoints: result,
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })

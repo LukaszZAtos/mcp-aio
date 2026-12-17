@@ -4728,5 +4728,350 @@
     "key": "feedback.summary.rangeScope",
     "pl": "Liczby i liczba zgłoszeń dotyczą wszystkich zgłoszeń w wybranym zakresie czasu.",
     "en": "Counts and report totals cover all feedback in the selected time range."
+  },
+  {
+    "key": "nav.discovery",
+    "pl": "Karta serwera i katalog",
+    "en": "Server card & catalog"
+  },
+  {
+    "key": "navShort.discovery",
+    "pl": "Karta serwera",
+    "en": "Server card"
+  },
+  {
+    "key": "discovery.title",
+    "pl": "Karta serwera i katalog",
+    "en": "Server card & catalog"
+  },
+  {
+    "key": "discovery.badge",
+    "pl": "tylko odczyt · lokalne odkrycie",
+    "en": "read-only · local discovery"
+  },
+  {
+    "key": "discovery.subtitle",
+    "pl": "Konsola odpytuje lokalny serwer o /server-card, /.well-known/ai-catalog.json i /.well-known/agent-feedback. Widok pokazuje status, typ treści, ETag, 304, 406 i sparsowane pola bez sekretów.",
+    "en": "The console asks the local server for /server-card, /.well-known/ai-catalog.json and /.well-known/agent-feedback. The view shows status, content type, ETag, 304, 406 and parsed fields without secrets."
+  },
+  {
+    "key": "discovery.loading",
+    "pl": "Ładowanie karty serwera…",
+    "en": "Loading the server card…"
+  },
+  {
+    "key": "discovery.refresh",
+    "pl": "Odśwież odkrycie",
+    "en": "Refresh discovery"
+  },
+  {
+    "key": "discovery.overview.title",
+    "pl": "Karta serwera i katalog",
+    "en": "Server card & catalog"
+  },
+  {
+    "key": "discovery.overview.serverInfo",
+    "pl": "Informacje o serwerze",
+    "en": "Server info"
+  },
+  {
+    "key": "discovery.overview.version",
+    "pl": "Wersja z karty",
+    "en": "Card version"
+  },
+  {
+    "key": "discovery.overview.catalogSpecVersion",
+    "pl": "specVersion katalogu",
+    "en": "Catalog specVersion"
+  },
+  {
+    "key": "discovery.overview.feedbackMediaType",
+    "pl": "Typ mediów punktu zgłoszeń",
+    "en": "Feedback endpoint media type"
+  },
+  {
+    "key": "discovery.overview.resourceUrl",
+    "pl": "Adres zasobu",
+    "en": "Resource URL"
+  },
+  {
+    "key": "discovery.remotes.title",
+    "pl": "Transporty (remotes)",
+    "en": "Transports (remotes)"
+  },
+  {
+    "key": "discovery.remotes.empty",
+    "pl": "Karta nie deklaruje transportów.",
+    "en": "The card declares no transports."
+  },
+  {
+    "key": "discovery.remotes.type",
+    "pl": "Typ",
+    "en": "Type"
+  },
+  {
+    "key": "discovery.remotes.url",
+    "pl": "URL",
+    "en": "URL"
+  },
+  {
+    "key": "discovery.remotes.protocols",
+    "pl": "Wersje protokołu",
+    "en": "Protocol versions"
+  },
+  {
+    "key": "discovery.extensions.title",
+    "pl": "Rozszerzenia (extensionsInfo)",
+    "en": "Extensions (extensionsInfo)"
+  },
+  {
+    "key": "discovery.extensions.empty",
+    "pl": "Karta nie deklaruje rozszerzeń.",
+    "en": "The card declares no extensions."
+  },
+  {
+    "key": "discovery.extensions.delivery",
+    "pl": "Dostarczanie",
+    "en": "Delivery"
+  },
+  {
+    "key": "discovery.extensions.methods",
+    "pl": "Metody",
+    "en": "Methods"
+  },
+  {
+    "key": "discovery.extensions.none",
+    "pl": "brak",
+    "en": "none"
+  },
+  {
+    "key": "discovery.extension.tasks",
+    "pl": "Tasks",
+    "en": "Tasks"
+  },
+  {
+    "key": "discovery.extension.skills",
+    "pl": "Skills",
+    "en": "Skills"
+  },
+  {
+    "key": "discovery.extension.events",
+    "pl": "Events",
+    "en": "Events"
+  },
+  {
+    "key": "discovery.catalog.title",
+    "pl": "Wpisy katalogu",
+    "en": "Catalog entries"
+  },
+  {
+    "key": "discovery.catalog.empty",
+    "pl": "Katalog nie zawiera wpisów.",
+    "en": "The catalog has no entries."
+  },
+  {
+    "key": "discovery.catalog.identifier",
+    "pl": "Identyfikator",
+    "en": "Identifier"
+  },
+  {
+    "key": "discovery.catalog.type",
+    "pl": "Typ",
+    "en": "Type"
+  },
+  {
+    "key": "discovery.catalog.url",
+    "pl": "URL",
+    "en": "URL"
+  },
+  {
+    "key": "discovery.probes.title",
+    "pl": "Odpowiedzi punktów odkrycia",
+    "en": "Discovery endpoint responses"
+  },
+  {
+    "key": "discovery.probe.serverCard",
+    "pl": "Server Card",
+    "en": "Server Card"
+  },
+  {
+    "key": "discovery.probe.aiCatalog",
+    "pl": "AI Catalog",
+    "en": "AI Catalog"
+  },
+  {
+    "key": "discovery.probe.agentFeedback",
+    "pl": "Agent Feedback",
+    "en": "Agent Feedback"
+  },
+  {
+    "key": "discovery.probe.path",
+    "pl": "Ścieżka",
+    "en": "Path"
+  },
+  {
+    "key": "discovery.probe.status",
+    "pl": "Status",
+    "en": "Status"
+  },
+  {
+    "key": "discovery.probe.contentType",
+    "pl": "Typ treści",
+    "en": "Content type"
+  },
+  {
+    "key": "discovery.probe.etag",
+    "pl": "ETag",
+    "en": "ETag"
+  },
+  {
+    "key": "discovery.probe.notModified",
+    "pl": "304 po If-None-Match",
+    "en": "304 after If-None-Match"
+  },
+  {
+    "key": "discovery.probe.badAccept",
+    "pl": "406 przy złym Accept",
+    "en": "406 on bad Accept"
+  },
+  {
+    "key": "discovery.probe.yes",
+    "pl": "tak",
+    "en": "yes"
+  },
+  {
+    "key": "discovery.probe.no",
+    "pl": "nie",
+    "en": "no"
+  },
+  {
+    "key": "discovery.probe.unknown",
+    "pl": "brak",
+    "en": "unknown"
+  },
+  {
+    "key": "discovery.feedback.title",
+    "pl": "Punkt zgłoszeń",
+    "en": "Feedback endpoint"
+  },
+  {
+    "key": "discovery.feedback.specVersion",
+    "pl": "Wersja specyfikacji",
+    "en": "Spec version"
+  },
+  {
+    "key": "discovery.feedback.service",
+    "pl": "Usługa",
+    "en": "Service"
+  },
+  {
+    "key": "discovery.feedback.endpoint",
+    "pl": "Punkt końcowy",
+    "en": "Endpoint"
+  },
+  {
+    "key": "discovery.feedback.transport",
+    "pl": "Transport",
+    "en": "Transport"
+  },
+  {
+    "key": "discovery.feedback.types",
+    "pl": "Typy zgłoszeń",
+    "en": "Feedback types"
+  },
+  {
+    "key": "discovery.feedback.rateLimit",
+    "pl": "Limit na godzinę",
+    "en": "Rate limit per hour"
+  },
+  {
+    "key": "discovery.feedback.maxBytes",
+    "pl": "Maks. bajtów",
+    "en": "Max bytes"
+  },
+  {
+    "key": "discovery.feedback.maxMessageChars",
+    "pl": "Maks. znaków wiadomości",
+    "en": "Max message characters"
+  },
+  {
+    "key": "discovery.feedback.auth",
+    "pl": "Uwierzytelnianie",
+    "en": "Authentication"
+  },
+  {
+    "key": "discovery.raw.title",
+    "pl": "Surowy JSON",
+    "en": "Raw JSON"
+  },
+  {
+    "key": "discovery.raw.copy",
+    "pl": "Kopiuj JSON",
+    "en": "Copy JSON"
+  },
+  {
+    "key": "discovery.raw.copied",
+    "pl": "Skopiowano",
+    "en": "Copied"
+  },
+  {
+    "key": "discovery.live.loaded",
+    "pl": "Karta serwera i katalog załadowane.",
+    "en": "Server card and catalog loaded."
+  },
+  {
+    "key": "discovery.empty.title",
+    "pl": "Brak danych odkrycia",
+    "en": "No discovery data"
+  },
+  {
+    "key": "discovery.empty.help",
+    "pl": "Lokalny serwer nie zwrócił pól karty ani katalogu. Spróbuj ponownie.",
+    "en": "The local server returned no card or catalog fields. Try again."
+  },
+  {
+    "key": "discovery.error.forbidden.title",
+    "pl": "Dostęp do odkrycia jest niedostępny",
+    "en": "Discovery access is not available"
+  },
+  {
+    "key": "discovery.error.forbidden.help",
+    "pl": "Ten token nie ma uprawnienia traces:read albo odkrycie jest wyłączone.",
+    "en": "This token lacks the traces:read scope or discovery is disabled."
+  },
+  {
+    "key": "discovery.error.missing.title",
+    "pl": "Brakuje punktu /api/discovery",
+    "en": "The /api/discovery endpoint is missing"
+  },
+  {
+    "key": "discovery.error.missing.help",
+    "pl": "Ta konsola nie udostępnia GET /api/discovery.",
+    "en": "This console does not provide GET /api/discovery."
+  },
+  {
+    "key": "discovery.error.invalid.title",
+    "pl": "Nie można odczytać danych odkrycia",
+    "en": "Discovery data cannot be read"
+  },
+  {
+    "key": "discovery.error.invalid.help",
+    "pl": "Odpowiedź /api/discovery ma nieprawidłowy kształt i została odrzucona.",
+    "en": "The /api/discovery response has an invalid shape and was rejected."
+  },
+  {
+    "key": "discovery.error.failed.title",
+    "pl": "Nie udało się odpytać lokalnego serwera",
+    "en": "Could not probe the local server"
+  },
+  {
+    "key": "discovery.error.failed.help",
+    "pl": "Sprawdź serwer konsoli i spróbuj ponownie.",
+    "en": "Check the console server and try again."
+  },
+  {
+    "key": "discovery.error.retry",
+    "pl": "Spróbuj ponownie",
+    "en": "Try again"
   }
 ]

@@ -114,6 +114,24 @@ timeout, 90-second watchdog, cleanup in `finally`; local smoke time is about
 `console/README.md`. No tool, schema, ranking, control set, threshold or version
 changed: 378 tools in 52 groups, gateway five entries, 2,443 measured tokens,
 version stays 0.1.72. Fresh `dependency-scan.md` from `security:scan` included.
+### Discovery console view (R101)
+
+Added the read-only `?view=discovery` view (**Server card & catalog**) in the
+sidebar and the Ctrl/Cmd+K palette. `GET /api/discovery` (scope `traces:read`)
+probes the local loopback server for `/server-card`,
+`/.well-known/ai-catalog.json` and `/.well-known/agent-feedback` with their
+proper Accept types, and returns status, content type, ETag, the `304` result
+with `If-None-Match`, the `406` result with a bad Accept, and whitelisted
+parsed fields without secrets or a tool list. The view shows `serverInfo`,
+card version, catalog `specVersion`, remotes, `extensionsInfo` (Skills, Tasks,
+Events), feedback media type, endpoint probes and a collapsible Raw JSON block
+with copy. Added 69 catalog keys in PL, EN, DE, ES, FR and UK (catalog 7269
+keys), defensive parser `console/src/lib/discovery.ts`, tests
+`console/tests/discovery.test.ts` and `console/tests/discovery-view.test.ts`,
+route entries in the width/axe scripts, docs `console/docs/discovery.md` and
+browser proof `console/docs/proof/discovery-a11y.md` with refreshed screenshots
+`discovery-pl-1440.png`, `discovery-en-1440.png`, `discovery-pl-375.png`.
+Version stays 0.1.72; tools, ranking and gates are unchanged.
 
 ### Feedback counter scope note (R99)
 
