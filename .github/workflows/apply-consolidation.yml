@@ -15,8 +15,8 @@ jobs:
           fetch-depth: 0
       - name: Download and apply patch
         run: |
-          curl -fsSL 'https://tmpfiles.org/dl/1797526848.1c148dab3ebe94a8/wpANGp3uVZI2/payload.b64' -o /tmp/payload.b64
-          test "$(sha256sum /tmp/payload.b64 | cut -d' ' -f1)" = '7db097aeecff5555a2e8196f3a790635ea37081ed706d28b41e30770faf724b6'
+          curl -fsSL 'https://tmpfiles.org/dl/1797527154.9207e792e238d7ff/wCAJGd3H7LP8/payload.b64' -o /tmp/payload.b64
+          test "$(sha256sum /tmp/payload.b64 | cut -d' ' -f1)" = '342a5975e6fa2bb7c6508767522205dbe0a9df8ea26352c8da62ed1f605fbb0f'
           base64 -d /tmp/payload.b64 | gunzip > /tmp/change.patch
           git apply --check /tmp/change.patch
           git apply --index /tmp/change.patch
