@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Host header and JSON Content-Type validation on `/mcp` (R124)
+
+`/mcp` now validates the `Host` header before `Origin`, authentication and
+dispatch for POST, GET and DELETE in both protocol eras. A missing, empty or
+duplicate `Host` returns `421` with `code: "HOST_REQUIRED"`; a foreign,
+spoofed, malformed or DNS-rebinding `Host` returns `421` with
+`code: "HOST_NOT_ALLOWED"` and a message that lists neither allowed hosts nor
+internal addresses. Allowed hosts are loopback (`localhost`, `127.0.0.1`,
+`[::1]` with any port), hosts from `AGENT_ENV_PUBLIC_URL`, `APP_URL`, the
+configured deploy URL and `AGENT_ENV_MCP_ALLOWED_ORIGINS`, plus the new
+comma-separated `AGENT_ENV_HTTP_ALLOWED_HOSTS`; `X-Forwarded-Host` is not
+trusted. `POST /mcp` with a body must use `application/json` (parameters such
+as `; charset=utf-8` are allowed); any other type or a missing type returns
+`415` with a JSON problem body and `code: "UNSUPPORTED_MEDIA_TYPE"` before
+authentication. Empty `POST`, `GET` and `DELETE` keep their existing statuses,
+and `Origin` validation (403) is unchanged. Covered in section 1b of
+`tests/transport-conformance.test.ts` using raw HTTP for `Host` edge cases;
+`tests/host-smoke.test.ts` passes unchanged. Version stays 0.1.72, tools
+378/52 and the R78 limits and ranking are unchanged.
+
 ### Readable authorization denials and out-of-band approval card (R121)
 
 Added one card in the `#security` section (`src/sections/Control.tsx`, fed by

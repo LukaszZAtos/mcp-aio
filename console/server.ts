@@ -1145,6 +1145,76 @@ export async function createMcpAioApp(
     }
     return allowed
   }
+
+  // R124 (SEP-3609): validate Host before anything else on /mcp. A rebound page
+  // sends Host: evil.example and may omit Origin on the same-origin GET that
+  // opens the SSE stream, so Origin validation alone does not stop DNS
+  // rebinding. Allowed names are loopback, configured public origins and the
+  // explicit AGENT_ENV_HTTP_ALLOWED_HOSTS list; the raw Host is never used to
+  // widen this set and replies never list internal addresses.
+  const canonicalHostName = (raw: string): string => {
+    let value = raw.trim().toLowerCase()
+    if (value.startsWith('[') && value.endsWith(']')) value = value.slice(1, -1)
+    if (value.endsWith('.')) value = value.slice(0, -1)
+    return value
+  }
+  const hostNameFromHeader = (raw: string): string | null => {
+    const value = raw.trim().toLowerCase()
+    if (!value || /[,\s/@]/.test(value)) return null
+    if (value.startsWith('[')) {
+      const match = /^\[([0-9a-f:.]+)\](?::(\d{1,5}))?$/.exec(value)
+      if (!match) return null
+      return match[1].endsWith('.') ? match[1].slice(0, -1) : match[1]
+    }
+    const match = /^([a-z0-9.-]+)(?::(\d{1,5}))?$/.exec(value)
+    if (!match) return null
+    const host = match[1].replace(/\.$/, '')
+    if (!host || host.startsWith('.') || host.endsWith('.') || host.includes('..')) return null
+    return host
+  }
+  const hostNameFromConfig = (raw: string | undefined): string | null => {
+    const value = raw?.trim()
+    if (!value) return null
+    if (value.includes('://')) {
+      try {
+        return canonicalHostName(new URL(value).hostname)
+      } catch {
+        return null
+      }
+    }
+    return hostNameFromHeader(value)
+  }
+  const allowedMcpHostsFor = (): Set<string> => {
+    const allowed = new Set<string>(['localhost', '127.0.0.1', '::1'])
+    const add = (raw: string | undefined): void => {
+      const host = hostNameFromConfig(raw)
+      if (host) allowed.add(host)
+    }
+    add(process.env.AGENT_ENV_PUBLIC_URL?.trim())
+    add(process.env.APP_URL?.trim())
+    add(stores.config.deployUrl)
+    for (const candidate of stores.config.mcpAllowedOrigins ?? []) add(candidate)
+    for (const candidate of (process.env.AGENT_ENV_HTTP_ALLOWED_HOSTS ?? '').split(/[,\s]+/)) add(candidate)
+    return allowed
+  }
+  const sendHostDenied = (res: Response, code: 'HOST_REQUIRED' | 'HOST_NOT_ALLOWED', message: string): void => {
+    res.status(421).json({
+      jsonrpc: '2.0',
+      error: { code: -32000, message, data: { code } },
+      id: null,
+      code,
+    })
+  }
+
+  function hasPostBody(req: Request): boolean {
+    const transferEncoding = req.headers['transfer-encoding']
+    if (transferEncoding !== undefined) return true
+    const contentLength = req.headers['content-length']
+    if (contentLength === undefined) return false
+    const raw = Array.isArray(contentLength) ? contentLength[0] : contentLength
+    const parsed = Number.parseInt(String(raw).trim(), 10)
+    return Number.isFinite(parsed) && parsed > 0
+  }
   app.get('/.well-known/oauth-protected-resource', (req, res) =>
     sendWellKnown(res, 200, oauthService.protectedResourceMetadata(requestBaseUrl(req))),
   )
@@ -1425,6 +1495,21 @@ export async function createMcpAioApp(
     res.setHeader('Link', AGENT_FEEDBACK_LINK)
     let cleanupLegacyInFlight = (): void => undefined
     try {
+      // R124: Host validation for /mcp (SEP-3609). Missing, duplicated or
+      // non-allowlisted Host is refused before Origin, auth and dispatch.
+      const rawHostHeader = req.headers.host
+      const hostHeaderCount = Array.isArray(req.rawHeaders)
+        ? req.rawHeaders.reduce((count, value, index) => (index % 2 === 0 && String(value).toLowerCase() === 'host' ? count + 1 : count), 0)
+        : 0
+      if (typeof rawHostHeader !== 'string' || rawHostHeader.trim() === '' || hostHeaderCount > 1) {
+        sendHostDenied(res, 'HOST_REQUIRED', 'Misdirected Request: Host header is required for this endpoint.')
+        return
+      }
+      const presentedHost = hostNameFromHeader(rawHostHeader)
+      if (!presentedHost || !allowedMcpHostsFor().has(presentedHost)) {
+        sendHostDenied(res, 'HOST_NOT_ALLOWED', 'Misdirected Request: Host header is not allowed for this endpoint.')
+        return
+      }
       const rawOrigin = req.headers.origin
       if (rawOrigin !== undefined) {
         const presented = Array.isArray(rawOrigin) ? rawOrigin.join(',') : rawOrigin
@@ -1438,6 +1523,22 @@ export async function createMcpAioApp(
             })
             return
           }
+        }
+      }
+      // R124: POST /mcp with a body must be application/json (parameters such
+      // as charset=utf-8 are allowed). Empty POST, GET and DELETE keep their
+      // existing behaviour; the SDK still owns the legacy-era checks.
+      if (req.method === 'POST' && hasPostBody(req)) {
+        const rawContentType = req.headers['content-type']
+        const presentedContentType = Array.isArray(rawContentType) ? rawContentType.join(',') : (rawContentType ?? '')
+        const mediaType = presentedContentType.split(';', 1)[0].trim().toLowerCase()
+        if (mediaType !== 'application/json') {
+          res.status(415).json({
+            error: 'Unsupported Media Type: Content-Type must be application/json.',
+            message: 'Content-Type must be application/json.',
+            code: 'UNSUPPORTED_MEDIA_TYPE',
+          })
+          return
         }
       }
       const caller = await extractCaller(req)

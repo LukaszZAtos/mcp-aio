@@ -1981,6 +1981,48 @@ Błędy, które zobaczysz:
 - `-32003` / `-32001` — brak zakresu `mcp:call` albo brak tokenu; to zostaje bez
   zmian i dotyczy obu er.
 
+### Nagłówek `Host` i `Content-Type` na `/mcp` (R124 / SEP-3609)
+
+`/mcp` (POST, GET i DELETE, obie ery protokołu) wymaga nagłówka `Host` z
+dozwolonej listy. Walidacja działa przed `Origin`, uwierzytelnieniem i
+dispatch'em, więc obcy `Host` nie otworzy strumienia SSE ani nie wykona narzędzia:
+
+- Brak, pusty albo zduplikowany `Host` → `421` z
+  `{"jsonrpc":"2.0","error":{"code":-32000,"message":"Misdirected Request: Host header is required for this endpoint.","data":{"code":"HOST_REQUIRED"}},"id":null,"code":"HOST_REQUIRED"}`.
+- `Host` spoza listy (obcy, spoofowany, np. `localhost.evil.example`, albo
+  próba DNS rebinding) → `421` z kodem `HOST_NOT_ALLOWED` i komunikatem
+  `Misdirected Request: Host header is not allowed for this endpoint.`.
+  Odpowiedź nie wymienia dozwolonych hostów ani wewnętrznych adresów.
+- `Host` jest parsowany razem z portem (IPv6 w nawiasach), bez rozróżniania
+  wielkości liter i z ignorowanym końcowym kropką; w środku nie może mieć
+  przecinka, białych znaków, `/` ani `@`. `X-Forwarded-Host` nie rozszerza listy.
+
+Domyślnie dozwolone są loopback (`localhost`, `127.0.0.1`, `[::1]`) oraz
+hosty z konfiguracji publicznej: `AGENT_ENV_PUBLIC_URL`, `APP_URL`,
+`AGENT_ENV_DEPLOY_URL` / `stores.config.deployUrl` i
+`AGENT_ENV_MCP_ALLOWED_ORIGINS`. Dodatkowe hosty dodaje
+`AGENT_ENV_HTTP_ALLOWED_HOSTS` (lista rozdzielona przecinkami, np.
+`console.example,192.0.2.10:3000`). Pusta lista nic nie dodaje; nie ma
+wieloznacznika `*`.
+
+`POST /mcp` z treścią (nagłówek `Content-Length > 0` albo `Transfer-Encoding`)
+musi mieć `Content-Type` w postaci `application/json` z opcjonalnymi
+parametrami (`application/json; charset=utf-8` jest dozwolone). Inny typ,
+np. `text/plain`, albo brak typu → `415 Unsupported Media Type` z tekstem
+problemu w JSON:
+
+```json
+{"error":"Unsupported Media Type: Content-Type must be application/json.","message":"Content-Type must be application/json.","code":"UNSUPPORTED_MEDIA_TYPE"}
+```
+
+Sprawdzenie działa tylko dla `POST` z treścią; puste `POST`, `GET` i `DELETE`
+zachowują dotychczasowe odpowiedzi. Walidacja `Origin` zostaje bez zmian
+(403 dla obcego `Origin`, lista `AGENT_ENV_MCP_ALLOWED_ORIGINS`, publiczny
+origin z konfiguracji). Testy: sekcja 1b w `tests/transport-conformance.test.ts`
+(dobre/złe/spoofowane/rebinding `Host`, brak `Host`, `415` dla `text/plain` i
+braku typu, `application/json; charset=utf-8`, `GET`/`DELETE`/puste `POST`);
+`tests/host-smoke.test.ts` nadal przechodzi bez zmian po stronie klienta.
+
 ### Gdy trzeba wyłączyć legacy
 
 W `server.ts` zmień opcję na `legacy: 'reject'`:

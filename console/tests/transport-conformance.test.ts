@@ -25,7 +25,7 @@
  */
 import assert from 'node:assert/strict'
 import { mkdir, rm } from 'node:fs/promises'
-import { createServer as createLocalServer } from 'node:http'
+import { createServer as createLocalServer, request as httpRequest } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -186,7 +186,11 @@ async function main(): Promise<void> {
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
   if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
-  const base = `http://127.0.0.1:${address.port}`
+  const listenPort = (address as { port: number }).port
+  // R124: let a request without Host reach the app so the Host middleware can
+  // answer 421 JSON instead of Node's parser-level 400 (HTTP/1.1).
+  ;(server as unknown as { requireHostHeader: boolean }).requireHostHeader = false
+  const base = `http://127.0.0.1:${listenPort}`
 
   // Local slow upstream for the cancellation and resumption checks. The test
   // config allows loopback targets (ssrfAllowLocal) only for this suite.
@@ -302,6 +306,58 @@ async function main(): Promise<void> {
       return { res, status: res.status, headers: res.headers, text, contentType, payload: rpcPayload(contentType, text) }
     }
 
+    // R124: fetch forbids overriding Host (and always sends one), so Host
+    // validation tests use the raw HTTP client with setHost:false.
+    interface RawHttpOptions {
+      headers?: Record<string, string>
+      body?: string
+      omitHost?: boolean
+    }
+    async function rawHttp(method: string, path: string, options: RawHttpOptions = {}) {
+      return await new Promise<{
+        status: number
+        headers: Record<string, string | string[] | undefined>
+        text: string
+        contentType: string
+        json: Json | null
+      }>((resolve, reject) => {
+        const headers: Record<string, string> = { ...(options.headers ?? {}) }
+        if (options.body !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === 'content-length')) {
+          headers['Content-Length'] = String(Buffer.byteLength(options.body))
+        }
+        const req = httpRequest(
+          {
+            host: '127.0.0.1',
+            port: listenPort,
+            path,
+            method,
+            headers,
+            setHost: options.omitHost ? false : undefined,
+          },
+          (res) => {
+            const chunks: Buffer[] = []
+            res.on('data', (chunk: Buffer) => chunks.push(chunk))
+            res.on('end', () => {
+              const text = Buffer.concat(chunks).toString('utf8')
+              const contentType = String(res.headers['content-type'] ?? '')
+              let json: Json | null = null
+              if (contentType.includes('application/json')) {
+                try {
+                  json = JSON.parse(text) as Json
+                } catch {
+                  json = null
+                }
+              }
+              resolve({ status: res.statusCode ?? 0, headers: res.headers, text, contentType, json })
+            })
+          },
+        )
+        req.on('error', reject)
+        if (options.body !== undefined) req.write(options.body)
+        req.end()
+      })
+    }
+
     const sessionHeaders = (sessionId: string): Record<string, string> => ({
       'MCP-Protocol-Version': LEGACY_WITH_HEADER,
       'Mcp-Session-Id': sessionId,
@@ -384,6 +440,144 @@ async function main(): Promise<void> {
         403,
         'a client-supplied Host or X-Forwarded-Host cannot make its own origin allowed',
       )
+    })
+
+    // ---------------------------------------------------------------
+    // 1b. Host validation and JSON Content-Type (R124 / SEP-3609)
+    // ---------------------------------------------------------------
+    await section('1b. Host validation and JSON Content-Type', async () => {
+      const port = address.port
+      const postWithHost = (host: string, extra: Record<string, string> = {}) =>
+        rawHttp('POST', '/mcp?profile=gateway', {
+          headers: {
+            Host: host,
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${token}`,
+            'MCP-Protocol-Version': LEGACY_WITH_HEADER,
+            ...extra,
+          },
+          body: JSON.stringify(legacyList),
+        })
+
+      // Good Host values: loopback (with port), a configured origin host and
+      // the explicit allowlist from the environment.
+      for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`, 'allowed.example']) {
+        const good = await postWithHost(host)
+        assert.equal(good.status, 200, `Host ${host} must be allowed`)
+      }
+      const previousHosts = process.env.AGENT_ENV_HTTP_ALLOWED_HOSTS
+      const previousPublic = process.env.AGENT_ENV_PUBLIC_URL
+      try {
+        process.env.AGENT_ENV_HTTP_ALLOWED_HOSTS = 'extra.example, other.example:8443'
+        process.env.AGENT_ENV_PUBLIC_URL = 'https://public.example/console'
+        for (const host of ['extra.example', 'other.example:8443', 'public.example']) {
+          const good = await postWithHost(host)
+          assert.equal(good.status, 200, `Host ${host} from configuration must be allowed`)
+        }
+      } finally {
+        if (previousHosts === undefined) delete process.env.AGENT_ENV_HTTP_ALLOWED_HOSTS
+        else process.env.AGENT_ENV_HTTP_ALLOWED_HOSTS = previousHosts
+        if (previousPublic === undefined) delete process.env.AGENT_ENV_PUBLIC_URL
+        else process.env.AGENT_ENV_PUBLIC_URL = previousPublic
+      }
+
+      // Bad Host values: foreign, prefix tricks and a DNS-rebinding host.
+      for (const host of ['evil.example', 'localhost.evil.example', '127.0.0.1.evil.example', 'rebind.example:80']) {
+        const bad = await postWithHost(host)
+        assert.equal(bad.status, 421, `Host ${host} must be refused`)
+        assert.equal(bad.json?.code, 'HOST_NOT_ALLOWED')
+        assert.equal(bad.json?.error?.data?.code, 'HOST_NOT_ALLOWED')
+        assert.match(String(bad.json?.error?.message ?? ''), /Host header is not allowed/)
+        assert.ok(!bad.text.includes('127.0.0.1'), 'a Host refusal must not leak an internal address')
+        assert.ok(!bad.text.includes('allowed.example'), 'a Host refusal must not list allowed hosts')
+      }
+
+      const spoofedHost = await postWithHost('evil.example', { 'X-Forwarded-Host': `localhost:${port}` })
+      assert.equal(spoofedHost.status, 421, 'X-Forwarded-Host cannot make a foreign Host allowed')
+      const reboundOrigin = await postWithHost('rebind.example', { Origin: 'http://rebind.example' })
+      assert.equal(reboundOrigin.status, 421, 'a same-origin rebound request is refused by Host before Origin')
+      const reboundGet = await rawHttp('GET', '/mcp?profile=gateway', {
+        headers: {
+          Host: 'rebind.example',
+          Accept: 'text/event-stream',
+          Authorization: `Bearer ${token}`,
+        },
+      })
+      assert.equal(reboundGet.status, 421, 'a rebound GET (no Origin) is refused by Host')
+
+      const missingHost = await rawHttp('POST', '/mcp?profile=gateway', {
+        omitHost: true,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          'MCP-Protocol-Version': LEGACY_WITH_HEADER,
+        },
+        body: JSON.stringify(legacyList),
+      })
+      assert.equal(missingHost.status, 421, 'a missing Host header must be refused')
+      assert.equal(missingHost.json?.code, 'HOST_REQUIRED')
+
+      // Content-Type: text/plain and a missing type on a POST with a body get
+      // a JSON 415; application/json with parameters is accepted.
+      const postWithContentType = (contentType: string | null, bodyText = JSON.stringify(legacyList)) =>
+        rawHttp('POST', '/mcp?profile=gateway', {
+          headers: {
+            Host: `127.0.0.1:${port}`,
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${token}`,
+            'MCP-Protocol-Version': LEGACY_WITH_HEADER,
+            ...(contentType === null ? {} : { 'Content-Type': contentType }),
+          },
+          body: bodyText,
+        })
+      const textPlain = await postWithContentType('text/plain')
+      assert.equal(textPlain.status, 415, 'POST text/plain must be 415')
+      assert.equal(textPlain.json?.code, 'UNSUPPORTED_MEDIA_TYPE')
+      assert.match(String(textPlain.json?.error ?? ''), /application\/json/)
+      assert.ok(textPlain.contentType.includes('application/json'), '415 body is JSON')
+      const missingType = await postWithContentType(null)
+      assert.equal(missingType.status, 415, 'POST without Content-Type must be 415')
+      assert.equal(missingType.json?.code, 'UNSUPPORTED_MEDIA_TYPE')
+      const jsonWithCharset = await postWithContentType('application/json; charset=utf-8')
+      assert.equal(jsonWithCharset.status, 200, 'application/json with charset=utf-8 is accepted')
+
+      // GET, DELETE and empty POST keep their existing status with text/plain.
+      const plainGet = await rawHttp('GET', '/mcp?profile=gateway', {
+        headers: { Host: `127.0.0.1:${port}`, Accept: 'text/event-stream', Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' },
+      })
+      const baseGet = await rawHttp('GET', '/mcp?profile=gateway', {
+        headers: { Host: `127.0.0.1:${port}`, Accept: 'text/event-stream', Authorization: `Bearer ${token}` },
+      })
+      assert.equal(plainGet.status, baseGet.status, 'GET with text/plain is unchanged')
+      assert.notEqual(plainGet.status, 415)
+      const plainDelete = await rawHttp('DELETE', '/mcp?profile=gateway', {
+        headers: { Host: `127.0.0.1:${port}`, Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' },
+      })
+      const baseDelete = await rawHttp('DELETE', '/mcp?profile=gateway', {
+        headers: { Host: `127.0.0.1:${port}`, Authorization: `Bearer ${token}` },
+      })
+      assert.equal(plainDelete.status, baseDelete.status, 'DELETE with text/plain is unchanged')
+      assert.notEqual(plainDelete.status, 415)
+      const emptyPlain = await rawHttp('POST', '/mcp?profile=gateway', {
+        headers: {
+          Host: `127.0.0.1:${port}`,
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'text/plain',
+          'Content-Length': '0',
+        },
+      })
+      const emptyBase = await rawHttp('POST', '/mcp?profile=gateway', {
+        headers: {
+          Host: `127.0.0.1:${port}`,
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          'Content-Length': '0',
+        },
+      })
+      assert.equal(emptyPlain.status, emptyBase.status, 'empty POST with text/plain is unchanged')
     })
 
     // ---------------------------------------------------------------
