@@ -81,7 +81,6 @@ export function renderHostConfig(host: string, entryPath: string, options?: Host
   const normalized = (host || 'json').trim().toLowerCase()
   const alias = normalized === 'claude' ? 'claude-code' : normalized === 'codex-cli' ? 'codex' : normalized
   const remote = Boolean(options?.remote || options?.oauth)
-  const profile = options?.profile?.trim() || 'gateway'
   if (alias === 'all') {
     return HOSTS.map((name) => `# ${name}\n\n${renderHostConfig(name, entryPath, options)}`).join('\n---\n\n')
   }
